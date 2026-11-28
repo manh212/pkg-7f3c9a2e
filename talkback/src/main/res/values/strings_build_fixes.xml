@@ -35,4 +35,16 @@
   <string name="title_pref_continue_reading_screen_off">Continue reading when screen locks</string>
   <string name="title_pref_recalibrate_audio_path">Measure best audio source</string>
   <string name="summary_pref_recalibrate_audio_path">Manually re-probe low-latency audio path for this device</string>
+  <string name="title_pref_audio_path_manual_profile">Audio profile</string>
+  <string name="summary_pref_audio_path_manual_profile">Choose an available audio profile manually or use automatic switching</string>
+  <string name="audio_profile_option_auto">Automatic (auto-switch)</string>
+  <string name="audio_profile_option_numbered">Profile %1$d (%2$s)</string>
+  <string name="audio_profile_speed_very_fast">very fast</string>
+  <string name="audio_profile_speed_fast">fast</string>
+  <string name="audio_profile_speed_moderate">moderately fast</string>
+  <string name="audio_profile_speed_slightly_slow">slightly slow</string>
+  <string name="audio_profile_speed_slow">slow</string>
+  <string name="audio_profile_summary_auto">Automatic — %1$s</string>
+  <string name="audio_profile_summary_manual">Manual — %1$s</string>
+  <string name="audio_profile_probe_first_notice">Measuring available audio profiles first. Open this menu again in a moment.</string>
 </resources>
