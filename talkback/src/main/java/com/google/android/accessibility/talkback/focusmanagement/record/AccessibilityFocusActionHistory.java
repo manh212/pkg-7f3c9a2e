@@ -370,6 +370,11 @@ public final class AccessibilityFocusActionHistory {
                 || currentScreenState.getActiveWindow().getId() != windowId) {
               return;
             }
+            if (PackageManagerUtils.isTalkBackPackage(nodeCopy.getPackageName())) {
+              // Avoid forcing uncached Binder IPCs (getRootCompat / refresh) back onto Meridian's
+              // own main thread while scrolling or navigating its Settings/Commands RecyclerViews.
+              return;
+            }
             AccessibilityNodeInfoCompat activeRoot =
                 AccessibilityWindowInfoUtils.getRootCompat(currentScreenState.getActiveWindow());
             if (activeRoot == null) {
