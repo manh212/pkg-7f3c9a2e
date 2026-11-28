@@ -175,6 +175,11 @@
       android:persistent="false"
       android:title="@string/title_pref_recalibrate_audio_path"
       android:summary="@string/summary_pref_recalibrate_audio_path" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_audio_path_manual_profile"
+      android:persistent="false"
+      android:title="@string/title_pref_audio_path_manual_profile"
+      android:summary="@string/summary_pref_audio_path_manual_profile" />
   <PreferenceCategory
       android:key="pref_category_battery_management"
       android:title="@string/title_pref_category_battery_management">
