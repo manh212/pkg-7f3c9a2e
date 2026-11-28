@@ -145,15 +145,80 @@ internal class NativeAAudioOutput private constructor(@Volatile private var hand
       return if (best > 0) best else PROFILE_USE_AUDIOTRACK
     }
 
+    enum class SpeedTier(val code: Int) {
+      VERY_FAST(4),
+      FAST(3),
+      MODERATE(2),
+      SLIGHTLY_SLOW(1),
+      SLOW(0),
+    }
+
+    data class ProbedProfile(
+      val profileId: Int,
+      val speedTier: SpeedTier,
+      val score: Long,
+      val available: Boolean,
+    )
+
+    private val PROBE_ENTRY_REGEX = Regex("p(\\d+)=([^;\\]]+)")
+    private val MMAP_REGEX = Regex("mmap=(\\d+)")
+    private val BURST_REGEX = Regex("burst=(\\d+)")
+    private val BUF_REGEX = Regex("buf=(\\d+)")
+    private val SHARE_REGEX = Regex("share=(\\w+)")
+    private val CB_REGEX = Regex("cb=(\\d+)")
+    private val FMT_REGEX = Regex("fmt=(\\w+)")
+
+    /**
+     * Parses the native probe summary (`probe=[p1=...; p5=OK(...); ...]`) into accurately rated
+     * speed tiers based on actual measured MMAP, burst size, and buffer size rather than profile
+     * number order.
+     */
+    fun parseProbeSummary(summary: String): List<ProbedProfile> {
+      if (summary.isBlank()) return emptyList()
+      val bracketStart = summary.indexOf("probe=[")
+      val section = if (bracketStart >= 0) summary.substring(bracketStart + 7) else summary
+      val results = ArrayList<ProbedProfile>()
+      for (match in PROBE_ENTRY_REGEX.findAll(section)) {
+        val id = match.groupValues[1].toIntOrNull() ?: continue
+        val detail = match.groupValues[2].trim()
+        if (detail.startsWith("OK(")) {
+          val mmap = MMAP_REGEX.find(detail)?.groupValues?.get(1)?.toIntOrNull() == 1
+          val burst = BURST_REGEX.find(detail)?.groupValues?.get(1)?.toIntOrNull() ?: 512
+          val buf = BUF_REGEX.find(detail)?.groupValues?.get(1)?.toIntOrNull() ?: (burst * 2)
+          val shared = SHARE_REGEX.find(detail)?.groupValues?.get(1) == "shared"
+          val cb = CB_REGEX.find(detail)?.groupValues?.get(1)?.toIntOrNull() == 1
+          val fmt = FMT_REGEX.find(detail)?.groupValues?.get(1) ?: ""
+          var score = 0L
+          if (mmap) score += 1_000_000L
+          score -= burst.toLong() * 100L
+          score -= buf.toLong() * 10L
+          if (shared) score += 50L
+          if (!cb) score += 20L
+          if (fmt == "f32") score += 10L else if (fmt == "i32") score += 5L
+          val tier =
+            when {
+              mmap -> SpeedTier.VERY_FAST
+              burst <= 256 && buf <= 512 -> SpeedTier.FAST
+              burst <= 512 && buf <= 1024 -> SpeedTier.MODERATE
+              else -> SpeedTier.SLIGHTLY_SLOW
+            }
+          results.add(ProbedProfile(profileId = id, speedTier = tier, score = score, available = true))
+        }
+      }
+      return results.sortedWith(compareByDescending<ProbedProfile> { it.score }.thenBy { it.profileId })
+    }
+
     fun open(
       sampleRate: Int,
       androidUsage: Int,
       deviceId: Int = 0,
       initialBursts: Int = 2,
       preferredProfileId: Int = PROFILE_UNSET,
+      strictProfile: Boolean = false,
     ): NativeAAudioOutput? {
       if (!isAvailable) return null
-      val handle = nativeOpen(sampleRate, androidUsage, deviceId, initialBursts, preferredProfileId)
+      val handle =
+        nativeOpen(sampleRate, androidUsage, deviceId, initialBursts, preferredProfileId, strictProfile)
       lastOpenStatus =
         try {
           nativeGetLastOpenStatus()
@@ -179,6 +244,7 @@ internal class NativeAAudioOutput private constructor(@Volatile private var hand
       deviceId: Int,
       initialBursts: Int,
       preferredProfileId: Int,
+      strictProfile: Boolean,
     ): Long
 
     @JvmStatic private external fun nativeGetLastOpenStatus(): String

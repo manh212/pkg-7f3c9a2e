@@ -130,6 +130,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   @Volatile private var nativeOutput: NativeAAudioOutput? = null
   @Volatile private var aaudioStatus: String = "unattempted"
   @Volatile private var preferredAAudioProfile: Int = NativeAAudioOutput.PROFILE_UNSET
+  @Volatile private var manualProfileMode: Boolean = false
   @Volatile private var audioProbeSummary: String = ""
   @Volatile private var calibratingAudioPath = false
   @Volatile private var aaudioPermanentlyUnavailable = false
@@ -928,6 +929,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
   /** Temporarily yields AAudio MMAP to AudioTrack while external audio is playing. */
   internal fun yieldAAudioForExternalAudio() {
+    if (manualProfileMode) return
     val needsOffThreadRemake =
       synchronized(lock) {
         pendingAAudioRestore = false
@@ -946,6 +948,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
   /** Restores AAudio MMAP once external audio has finished. */
   internal fun restoreAAudioAfterExternalAudio() {
+    if (manualProfileMode) return
     val needsOffThreadRemake =
       synchronized(lock) {
         if (released || broken || aaudioPermanentlyUnavailable || nativeOutput != null) return
@@ -1302,52 +1305,89 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
    */
   private fun openOutput(): Boolean {
     prepareInitialDetour()
+    val manual = manualProfileMode
     if (calibratingAudioPath) {
       aaudioStatus = "calibrating_audio_paths"
-    } else if (yieldAAudioForExternalAudio) {
+    } else if (!manual && yieldAAudioForExternalAudio) {
       aaudioStatus = "yielded_for_external_audio"
-    } else if (isHeadphoneOutputActive()) {
+    } else if (!manual && isHeadphoneOutputActive()) {
       aaudioStatus = "audiotrack_for_headphones"
     } else if (preferredAAudioProfile == NativeAAudioOutput.PROFILE_USE_AUDIOTRACK) {
-      aaudioStatus = "calibrated_audiotrack"
+      aaudioStatus = if (manual) "manual_audiotrack" else "calibrated_audiotrack"
     } else {
-      val opened =
+      val requestedProfile = preferredAAudioProfile
+      var opened =
         NativeAAudioOutput.open(
           sampleRate = sampleRate,
           androidUsage = attributes.usage,
           deviceId = detour?.id ?: 0,
           initialBursts = if (smallBufferEnabled && !outgrewSmallBuffer) 1 else QUEUED_BURSTS,
-          preferredProfileId = preferredAAudioProfile,
+          preferredProfileId = requestedProfile,
+          strictProfile = manual && requestedProfile > 0,
         )
       aaudioStatus = NativeAAudioOutput.lastOpenStatus
-      if (opened != null) {
-        if (opened.sampleRate == sampleRate) {
-          aaudioPermanentlyUnavailable = false
-          if (fastFrames > 0) {
-            opened.setBufferSizeInFrames(fastFrames)
-          }
-          nativeOutput = opened
-          track = null
-          fastPath = true
-          everHadFastPath = true
-          underruns = opened.xRunCount
-          BatteryUsageTracker.onAudioBackendSelected(
-            if (opened.isMMapUsed) "AAudio MMAP" else "AAudio"
-          )
-          LogUtils.d(
-            TAG,
-            "Using native AAudio: %d Hz, burst=%d, buffer=%d/%d, mmap=%b",
-            opened.sampleRate,
-            opened.framesPerBurst,
-            opened.bufferSizeInFrames,
-            opened.bufferCapacityInFrames,
-            opened.isMMapUsed,
-          )
-          return true
-        }
+      if (opened != null && opened.sampleRate != sampleRate) {
         aaudioStatus = "sample_rate_mismatch(got=${opened.sampleRate},want=$sampleRate)"
         opened.close()
-        aaudioPermanentlyUnavailable = true
+        opened = null
+        if (!manual) {
+          aaudioPermanentlyUnavailable = true
+        }
+      }
+      if (opened == null && manual && requestedProfile > 0 && NativeAAudioOutput.isAvailable) {
+        // Manual profile truly could not open even after native retries: step down to the next
+        // lower available profile in the measured ranking and notify the user.
+        val lowerCandidates = findLowerProfiles(audioProbeSummary, requestedProfile)
+        var steppedProfile = NativeAAudioOutput.PROFILE_USE_AUDIOTRACK
+        for (candidate in lowerCandidates) {
+          if (candidate == NativeAAudioOutput.PROFILE_USE_AUDIOTRACK) {
+            steppedProfile = candidate
+            break
+          }
+          val retryOpen =
+            NativeAAudioOutput.open(
+              sampleRate = sampleRate,
+              androidUsage = attributes.usage,
+              deviceId = detour?.id ?: 0,
+              initialBursts = if (smallBufferEnabled && !outgrewSmallBuffer) 1 else QUEUED_BURSTS,
+              preferredProfileId = candidate,
+              strictProfile = true,
+            )
+          if (retryOpen != null && retryOpen.sampleRate == sampleRate) {
+            opened = retryOpen
+            aaudioStatus = NativeAAudioOutput.lastOpenStatus
+            steppedProfile = candidate
+            break
+          }
+          retryOpen?.close()
+        }
+        preferredAAudioProfile = steppedProfile
+        persistProfileSelection(appContext, attributes.usage, steppedProfile, manual = true)
+        notifyManualProfileFallback(appContext, requestedProfile, steppedProfile)
+      }
+      if (opened != null) {
+        aaudioPermanentlyUnavailable = false
+        if (fastFrames > 0) {
+          opened.setBufferSizeInFrames(fastFrames)
+        }
+        nativeOutput = opened
+        track = null
+        fastPath = true
+        everHadFastPath = true
+        underruns = opened.xRunCount
+        BatteryUsageTracker.onAudioBackendSelected(
+          if (opened.isMMapUsed) "AAudio MMAP" else "AAudio"
+        )
+        LogUtils.d(
+          TAG,
+          "Using native AAudio: %d Hz, burst=%d, buffer=%d/%d, mmap=%b",
+          opened.sampleRate,
+          opened.framesPerBurst,
+          opened.bufferSizeInFrames,
+          opened.bufferCapacityInFrames,
+          opened.isMMapUsed,
+        )
+        return true
       } else if (!NativeAAudioOutput.isAvailable) {
         aaudioPermanentlyUnavailable = true
       }
@@ -1375,12 +1415,18 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     val savedStamp = prefs.getString(PREF_AUDIO_PROBE_STAMP, null)
     val profileKey = PREF_AUDIO_PROBE_PROFILE_PREFIX + attributes.usage
     val summaryKey = PREF_AUDIO_PROBE_SUMMARY_PREFIX + attributes.usage
+    val savedManual = prefs.getBoolean(PREF_AUDIO_MANUAL_MODE, false)
     val savedProfile = prefs.getInt(profileKey, NativeAAudioOutput.PROFILE_UNSET)
+    manualProfileMode = savedManual && savedProfile != NativeAAudioOutput.PROFILE_UNSET
+    audioProbeSummary = prefs.getString(summaryKey, "") ?: ""
+    if (manualProfileMode) {
+      preferredAAudioProfile = savedProfile
+      return false
+    }
     if (shouldRunAudioCalibration(savedStamp, stamp, savedProfile)) {
       return true
     }
     preferredAAudioProfile = savedProfile
-    audioProbeSummary = prefs.getString(summaryKey, "") ?: ""
     return false
   }
 
@@ -1745,7 +1791,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
   /** Switches between AAudio and AudioTrack when headphones are connected or disconnected. */
   private fun syncHeadphoneAudioBackend() {
-    if (released || broken) return
+    if (released || broken || manualProfileMode) return
     val headphones = isHeadphoneOutputActive()
     val shouldSwitchToTrack: Boolean
     val shouldRestoreAAudio: Boolean
@@ -2002,6 +2048,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       }
     }
   }
+
+  data class AudioProfileOption(
+    val profileId: Int,
+    val displayNumber: Int,
+    val speedTier: Int,
+    val isStandardFallback: Boolean,
+  )
 
   companion object {
     private const val TAG = "LowLatencyAudio"
@@ -2452,7 +2505,192 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     private const val PREF_AUDIO_PROBE_STAMP = "pref_audio_path_probe_stamp"
     private const val PREF_AUDIO_PROBE_PROFILE_PREFIX = "pref_audio_path_profile_"
     private const val PREF_AUDIO_PROBE_SUMMARY_PREFIX = "pref_audio_path_probe_summary_"
+    private const val PREF_AUDIO_MANUAL_MODE = "pref_audio_path_manual_mode"
     private val calibratingKeys = HashSet<String>()
+
+    /** Speed tier constants exposed to settings UI without technical AAudio details. */
+    const val SPEED_TIER_VERY_FAST = 4
+    const val SPEED_TIER_FAST = 3
+    const val SPEED_TIER_MODERATE = 2
+    const val SPEED_TIER_SLIGHTLY_SLOW = 1
+    const val SPEED_TIER_SLOW = 0
+    const val PROFILE_STANDARD_FALLBACK = NativeAAudioOutput.PROFILE_USE_AUDIOTRACK
+
+    @JvmStatic
+    fun isManualAudioProfileMode(context: Context): Boolean =
+      runCatching {
+        SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
+          .getBoolean(PREF_AUDIO_MANUAL_MODE, false)
+      }.getOrDefault(false)
+
+    @JvmStatic
+    fun getSavedAudioProfile(context: Context): Int =
+      runCatching {
+        SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
+          .getInt(
+            PREF_AUDIO_PROBE_PROFILE_PREFIX + AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
+            NativeAAudioOutput.PROFILE_UNSET,
+          )
+      }.getOrDefault(NativeAAudioOutput.PROFILE_UNSET)
+
+    @JvmStatic
+    fun hasAudioProbeResults(context: Context): Boolean =
+      runCatching {
+        val summary =
+          SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
+            .getString(
+              PREF_AUDIO_PROBE_SUMMARY_PREFIX + AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
+              "",
+            )
+            .orEmpty()
+        summary.isNotBlank()
+      }.getOrDefault(false)
+
+    /**
+     * Returns all available audio profiles measured on this device, ordered fastest-first by actual
+     * measured probe characteristics, followed by the standard fallback profile.
+     */
+    @JvmStatic
+    fun getAvailableAudioProfiles(context: Context): List<AudioProfileOption> {
+      val summary =
+        runCatching {
+          SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
+            .getString(
+              PREF_AUDIO_PROBE_SUMMARY_PREFIX + AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
+              "",
+            )
+            .orEmpty()
+        }.getOrDefault("")
+      val probed = NativeAAudioOutput.parseProbeSummary(summary)
+      val options = ArrayList<AudioProfileOption>(probed.size + 1)
+      probed.forEachIndexed { index, item ->
+        options.add(
+          AudioProfileOption(
+            profileId = item.profileId,
+            displayNumber = index + 1,
+            speedTier = item.speedTier.code,
+            isStandardFallback = false,
+          )
+        )
+      }
+      options.add(
+        AudioProfileOption(
+          profileId = PROFILE_STANDARD_FALLBACK,
+          displayNumber = options.size + 1,
+          speedTier = SPEED_TIER_SLIGHTLY_SLOW,
+          isStandardFallback = true,
+        )
+      )
+      return options
+    }
+
+    /**
+     * Switches to manual mode with [profileId], disabling automatic audio profile switching and
+     * maintaining the chosen profile on all active players.
+     */
+    @JvmStatic
+    fun selectManualAudioProfile(context: Context, profileId: Int) {
+      val appContext = context.applicationContext
+      persistProfileSelection(
+        appContext,
+        AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
+        profileId,
+        manual = true,
+      )
+      for (player in players()) {
+        player.manualProfileMode = true
+        player.preferredAAudioProfile = profileId
+        player.aaudioPermanentlyUnavailable = false
+        player.pendingAAudioRestore = false
+        player.calibratingAudioPath = false
+        if (player.attributes.usage != AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY) {
+          persistProfileSelection(appContext, player.attributes.usage, profileId, manual = true)
+        }
+        ROUTES.execute {
+          if (!player.released) {
+            if (player.broken) player.recoverAfterRouteChange() else player.remake()
+          }
+        }
+      }
+    }
+
+    /** Returns to automatic mode (auto-probe and automatic audio profile switching). */
+    @JvmStatic
+    fun enableAutoAudioProfileMode(context: Context) {
+      val appContext = context.applicationContext
+      runCatching {
+        SharedPreferencesUtils.getSharedPreferences(appContext)
+          .edit()
+          .putBoolean(PREF_AUDIO_MANUAL_MODE, false)
+          .apply()
+      }
+      for (player in players()) {
+        player.manualProfileMode = false
+      }
+      recalibrateAudioPathNow(appContext)
+    }
+
+    private fun persistProfileSelection(
+      appContext: Context,
+      usage: Int,
+      profileId: Int,
+      manual: Boolean,
+    ) {
+      runCatching {
+        SharedPreferencesUtils.getSharedPreferences(appContext)
+          .edit()
+          .putBoolean(PREF_AUDIO_MANUAL_MODE, manual)
+          .putInt(PREF_AUDIO_PROBE_PROFILE_PREFIX + usage, profileId)
+          .apply()
+      }
+    }
+
+    internal fun findLowerProfiles(probeSummary: String, failedProfileId: Int): List<Int> {
+      val probed = NativeAAudioOutput.parseProbeSummary(probeSummary)
+      val failedIdx = probed.indexOfFirst { it.profileId == failedProfileId }
+      val lower = ArrayList<Int>()
+      if (failedIdx >= 0) {
+        for (i in (failedIdx + 1) until probed.size) {
+          lower.add(probed[i].profileId)
+        }
+      } else {
+        for (p in probed) {
+          if (p.profileId != failedProfileId) lower.add(p.profileId)
+        }
+      }
+      lower.add(PROFILE_STANDARD_FALLBACK)
+      return lower
+    }
+
+    private fun notifyManualProfileFallback(
+      appContext: Context,
+      failedProfileId: Int,
+      nextProfileId: Int,
+    ) {
+      val options = getAvailableAudioProfiles(appContext)
+      val nextDisplay =
+        options.firstOrNull { it.profileId == nextProfileId }?.displayNumber ?: options.size
+      val failedDisplay =
+        options.firstOrNull { it.profileId == failedProfileId }?.displayNumber ?: failedProfileId
+      LogUtils.w(
+        TAG,
+        "Manual audio profile p%d failed; stepped down to profile %d (display #%d)",
+        failedProfileId,
+        nextProfileId,
+        nextDisplay,
+      )
+      Handler(Looper.getMainLooper()).post {
+        runCatching {
+          val msg =
+            appContext.getString(
+              R.string.audio_path_manual_fallback_notice,
+              failedDisplay,
+              nextDisplay,
+            )
+          Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
+        }
+      }
+    }
     @Volatile private var calibrationNoticeStamp: String? = null
 
     private fun buildCalibrationStamp(@Suppress("UNUSED_PARAMETER") context: Context, sampleRate: Int): String {
@@ -2467,7 +2705,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       val appContext = context.applicationContext
       runCatching {
         val prefs = SharedPreferencesUtils.getSharedPreferences(appContext)
-        val editor = prefs.edit().remove(PREF_AUDIO_PROBE_STAMP)
+        val editor = prefs.edit().remove(PREF_AUDIO_PROBE_STAMP).putBoolean(PREF_AUDIO_MANUAL_MODE, false)
         for (key in prefs.all.keys) {
           if (key.startsWith(PREF_AUDIO_PROBE_PROFILE_PREFIX) ||
               key.startsWith(PREF_AUDIO_PROBE_SUMMARY_PREFIX)) {
@@ -2483,6 +2721,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       val activePlayers = players()
       if (activePlayers.isNotEmpty()) {
         for (player in activePlayers) {
+          player.manualProfileMode = false
           player.preferredAAudioProfile = NativeAAudioOutput.PROFILE_UNSET
           player.audioProbeSummary = ""
           player.calibratingAudioPath = true
