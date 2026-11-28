@@ -32,6 +32,7 @@ class FullScreenMonitor(
   companion object {
     const val KEY_APPS = "pref_full_screen_monitor_apps"
     const val KEY_MANUAL = "pref_full_screen_monitor_manual"
+    const val KEY_MANUAL_FROM_GESTURE = "pref_full_screen_monitor_manual_from_gesture"
     const val KEY_VOICE_PROFILE = "pref_full_screen_monitor_voice_profile"
     const val KEY_AUDIO_STREAM = "pref_full_screen_monitor_audio_stream"
 
@@ -60,9 +61,34 @@ class FullScreenMonitor(
     fun toggle(context: Context): Boolean {
       val prefs = SharedPreferencesUtils.getSharedPreferences(context)
       val enabled = !prefs.getBoolean(KEY_MANUAL, false)
-      prefs.edit().putBoolean(KEY_MANUAL, enabled).apply()
+      prefs.edit()
+        .putBoolean(KEY_MANUAL, enabled)
+        .putBoolean(KEY_MANUAL_FROM_GESTURE, enabled)
+        .apply()
       manualRevision++
       return enabled
+    }
+
+    @JvmStatic
+    fun setManualFromSettings(context: Context, enabled: Boolean) {
+      val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+      prefs.edit()
+        .putBoolean(KEY_MANUAL, enabled)
+        .putBoolean(KEY_MANUAL_FROM_GESTURE, false)
+        .apply()
+      manualRevision++
+    }
+
+    @JvmStatic
+    fun resetGestureToggle(context: Context) {
+      val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+      if (prefs.getBoolean(KEY_MANUAL_FROM_GESTURE, false)) {
+        prefs.edit()
+          .putBoolean(KEY_MANUAL, false)
+          .putBoolean(KEY_MANUAL_FROM_GESTURE, false)
+          .apply()
+        manualRevision++
+      }
     }
   }
 

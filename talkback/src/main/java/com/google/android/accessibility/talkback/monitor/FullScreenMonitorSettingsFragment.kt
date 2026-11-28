@@ -28,7 +28,7 @@ class FullScreenMonitorSettingsFragment :
       prefs.getBoolean(FullScreenMonitor.KEY_MANUAL, false),
     ) { checked ->
       if (checked != prefs.getBoolean(FullScreenMonitor.KEY_MANUAL, false)) {
-        FullScreenMonitor.toggle(context)
+        FullScreenMonitor.setManualFromSettings(context, checked)
         rebuild()
       }
     }
