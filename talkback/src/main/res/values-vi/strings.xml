@@ -1951,4 +1951,16 @@
   <string name="title_pref_continue_reading_screen_off">Tiếp tục đọc khi khóa màn hình</string>
   <string name="title_pref_recalibrate_audio_path">Đo lại nguồn âm thanh tốt nhất</string>
   <string name="summary_pref_recalibrate_audio_path">Đo thủ công đường dẫn âm thanh độ trễ thấp cho thiết bị này</string>
+  <string name="title_pref_audio_path_manual_profile">Cấu hình âm thanh</string>
+  <string name="summary_pref_audio_path_manual_profile">Chọn thủ công cấu hình âm thanh có sẵn hoặc dùng chế độ tự động chuyển</string>
+  <string name="audio_profile_option_auto">Tự động (tự chuyển cấu hình tối ưu)</string>
+  <string name="audio_profile_option_numbered">Cấu hình %1$d (%2$s)</string>
+  <string name="audio_profile_speed_very_fast">rất nhanh</string>
+  <string name="audio_profile_speed_fast">nhanh</string>
+  <string name="audio_profile_speed_moderate">không nhanh lắm</string>
+  <string name="audio_profile_speed_slightly_slow">hơi chậm</string>
+  <string name="audio_profile_speed_slow">chậm</string>
+  <string name="audio_profile_summary_auto">Tự động — %1$s</string>
+  <string name="audio_profile_summary_manual">Thủ công — %1$s</string>
+  <string name="audio_profile_probe_first_notice">Đang đo các cấu hình âm thanh có sẵn, vui lòng mở lại sau giây lát.</string>
 </resources>
