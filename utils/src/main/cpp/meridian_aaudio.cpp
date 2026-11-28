@@ -34,6 +34,7 @@
 #include <mutex>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -722,15 +723,32 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeOpen
     jint androidUsage,
     jint deviceId,
     jint initialBursts,
-    jint preferredProfileId) {
-  // Fast path: open the previously calibrated winning profile immediately.
+    jint preferredProfileId,
+    jboolean strictProfile) {
+  // Fast path: open the previously calibrated or manually selected profile immediately.
   if (const StreamProfile* preferred = findProfile(preferredProfileId)) {
     std::string status;
-    StreamHandle* h = tryOpenProfile(
-        *preferred, sampleRate, androidUsage, deviceId, initialBursts, /*verifyStart=*/false, status);
-    if (h != nullptr) {
-      setLastOpenStatus("cached(" + status + ")");
-      return static_cast<jlong>(reinterpret_cast<uintptr_t>(h));
+    const int maxAttempts = (strictProfile == JNI_TRUE) ? 3 : 1;
+    for (int attempt = 0; attempt < maxAttempts; ++attempt) {
+      StreamHandle* h = tryOpenProfile(
+          *preferred,
+          sampleRate,
+          androidUsage,
+          deviceId,
+          initialBursts,
+          /*verifyStart=*/(strictProfile == JNI_TRUE),
+          status);
+      if (h != nullptr) {
+        setLastOpenStatus((strictProfile == JNI_TRUE ? "manual(" : "cached(") + status + ")");
+        return static_cast<jlong>(reinterpret_cast<uintptr_t>(h));
+      }
+      if (attempt + 1 < maxAttempts) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+      }
+    }
+    if (strictProfile == JNI_TRUE) {
+      setLastOpenStatus("manual_failed(" + std::string(preferred->label) + "=" + status + ")");
+      return 0;
     }
   }
 
