@@ -2932,6 +2932,24 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
+  /**
+   * Resets transient and gesture-toggled modes to their safe defaults whenever Meridian starts or
+   * restarts: Explore by Touch is always re-enabled, Auto-Translation is always turned off, and
+   * transient gesture toggles (detailed focus mode, gesture-toggled full-screen monitor) default
+   * to off, while screen curtain, arrow-key navigation, and settings-configured preferences keep
+   * their saved state.
+   */
+  private void resetTransientModesOnServiceStart() {
+    if (prefs == null) {
+      return;
+    }
+    prefs.edit().putBoolean(getString(R.string.pref_explore_by_touch_key), true).apply();
+    com.google.android.accessibility.talkback.translation.TranslationSettings.INSTANCE.setAuto(
+        prefs, false);
+    FocusTextInsideItems.setOn(this, false);
+    com.google.android.accessibility.talkback.monitor.FullScreenMonitor.resetGestureToggle(this);
+  }
+
   @Override
   protected void onServiceConnected() {
     ExitAfterTurnOff.cancel();
@@ -2948,6 +2966,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     primesController.startTimer(TimerAction.START_UP);
 
     prefs = SharedPreferencesUtils.getSharedPreferences(this);
+    resetTransientModesOnServiceStart();
     GestureProfiles.load(prefs);
     VolumeKeyManager.migrate(this);
 
