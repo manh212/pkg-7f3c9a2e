@@ -223,7 +223,7 @@ class DictationFragment : TalkbackBaseFragment(R.xml.dictation_preferences) {
         .setNegativeButton(R.string.on_device_ai_cancel, null).show()
       isMetered() -> AlertDialog.Builder(requireContext())
         .setTitle(R.string.on_device_ai_metered_title)
-        .setMessage(size(SodaModels.DOWNLOAD_BYTES))
+        .setMessage(size(sodaModels.pendingDownloadBytes()))
         .setPositiveButton(R.string.on_device_ai_metered_download) { _, _ -> sodaModels.startDownload() }
         .setNegativeButton(R.string.on_device_ai_cancel, null).show()
       else -> sodaModels.startDownload()

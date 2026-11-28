@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class SodaService : Service() {
   private val worker = Executors.newSingleThreadExecutor { Thread(it, "soda-recognizer") }
+  private var punctuator: VietnamesePunctuator? = null
   private val messenger = Messenger(Handler(Looper.getMainLooper()) { message ->
     if (message.what == RECOGNIZE) {
       val reply = message.replyTo
@@ -41,6 +42,11 @@ class SodaService : Service() {
 
   override fun onDestroy() {
     worker.shutdownNow()
+    try {
+      punctuator?.close()
+    } catch (_: Throwable) {
+    }
+    punctuator = null
     super.onDestroy()
     Process.killProcess(Process.myPid())
   }
@@ -103,7 +109,7 @@ class SodaService : Service() {
 
     val answer = try {
       val models = SodaModels.get(this)
-      if (!models.isInstalled()) throw IOException("SODA data unavailable")
+      if (!models.isEngineInstalled()) throw IOException("SODA data unavailable")
       setStage("load")
       ensureLibraryLoaded(models)
       setStage("alloc")
@@ -187,9 +193,27 @@ class SodaService : Service() {
         }
       }
       if (failure.get()) throw IOException("SODA result decoding failed")
+      val raw = text.value()
+      val formatted =
+        if (raw.isNotBlank() && models.isPunctuationInstalled()) {
+          setStage("punctuate")
+          try {
+            val active =
+              punctuator
+                ?: VietnamesePunctuator(models.punctuationModel, models.punctuationVocab).also {
+                  punctuator = it
+                }
+            active.punctuate(raw)
+          } catch (e: Throwable) {
+            Log.w(TAG, "Vietnamese punctuation failed, using raw transcript", e)
+            raw
+          }
+        } else {
+          raw
+        }
       setStage("done")
       recordError(null)
-      text.value()
+      formatted
     } catch (e: Throwable) {
       errorDetail = "${e.javaClass.simpleName}: ${e.message}"
       recordError("$stage: $errorDetail")

@@ -9,10 +9,10 @@ import android.os.StatFs
 import android.os.SystemClock
 import com.google.android.accessibility.talkback.actor.gemini.local.ModelDownloader
 import com.google.android.accessibility.talkback.actor.gemini.local.ModelFiles
-import java.io.File
-import java.io.IOException
 import java.io.BufferedInputStream
 import java.io.DataInputStream
+import java.io.File
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -30,6 +30,8 @@ internal class SodaModels private constructor(context: Context) {
   val directory = File(root, "installed")
   val library get() = File(directory, LIBRARY)
   val languagePack get() = File(directory, "SODAModels")
+  val punctuationModel get() = File(directory, PUNCTUATION_MODEL_NAME)
+  val punctuationVocab get() = File(directory, PUNCTUATION_VOCAB_NAME)
   private val main = Handler(Looper.getMainLooper())
   private val worker = Executors.newSingleThreadExecutor { Thread(it, "soda-download") }
   private val listeners = CopyOnWriteArraySet<() -> Unit>()
@@ -38,10 +40,25 @@ internal class SodaModels private constructor(context: Context) {
   @Volatile var state: State = State.Idle
     private set
 
-  fun isInstalled() = File(directory, "complete").readTextOrNull() == INSTALL_ID &&
-    library.length() == LIBRARY_BYTES &&
-    File(languagePack, "metadata").length() == 2365L &&
-    File(languagePack, "SODA_punctuation_model.tflite").length() == 872912L
+  fun isEngineInstalled(): Boolean {
+    val id = File(directory, "complete").readTextOrNull()
+    return (id == LEGACY_INSTALL_ID || id == INSTALL_ID) &&
+      library.length() == LIBRARY_BYTES &&
+      File(languagePack, "metadata").length() == 2365L &&
+      File(languagePack, "SODA_punctuation_model.tflite").length() == 872912L
+  }
+
+  fun isPunctuationInstalled(): Boolean =
+    punctuationModel.length() == PUNCTUATION_MODEL_BYTES &&
+      punctuationVocab.length() == PUNCTUATION_VOCAB_BYTES
+
+  fun isInstalled(): Boolean =
+    File(directory, "complete").readTextOrNull() == INSTALL_ID &&
+      isEngineInstalled() &&
+      isPunctuationInstalled()
+
+  fun pendingDownloadBytes(): Long =
+    if (isEngineInstalled() && !isPunctuationInstalled()) PUNCTUATION_DOWNLOAD_BYTES else DOWNLOAD_BYTES
 
   fun addListener(listener: () -> Unit) { listeners.add(listener) }
   fun removeListener(listener: () -> Unit) { listeners.remove(listener) }
@@ -53,24 +70,43 @@ internal class SodaModels private constructor(context: Context) {
     worker.execute {
       try {
         root.mkdirs()
-        if (StatFs(root.path).availableBytes < 320_000_000L) {
+        val engineReady = isEngineInstalled()
+        val minSpace = if (engineReady) 220_000_000L else 480_000_000L
+        if (StatFs(root.path).availableBytes < minSpace) {
           update(State.Failed(ModelFiles.Failure.LOW_SPACE))
           return@execute
         }
+
         val apk = File(root, "engine.apk")
         val model = File(root, "vi.crx")
-        for ((index, artifact) in ARTIFACTS.withIndex()) {
-          val target = if (index == 0) apk else model
-          if (target.length() == artifact.size && target.inputStream().use(ModelFiles::sha256) == artifact.hash) continue
+        val punctModelTmp = File(root, "$PUNCTUATION_MODEL_NAME.dl")
+        val punctVocabTmp = File(root, "$PUNCTUATION_VOCAB_NAME.dl")
+
+        val plan = ArrayList<Pair<Artifact, File>>(4)
+        if (!engineReady) {
+          plan.add(ENGINE_ARTIFACTS[0] to apk)
+          plan.add(ENGINE_ARTIFACTS[1] to model)
+        }
+        plan.add(PUNCTUATION_ARTIFACTS[0] to punctModelTmp)
+        plan.add(PUNCTUATION_ARTIFACTS[1] to punctVocabTmp)
+
+        val totalBytes = plan.sumOf { it.first.size }
+        var completedBytes = 0L
+        for ((artifact, target) in plan) {
+          if (target.length() == artifact.size && target.inputStream().use(ModelFiles::sha256) == artifact.hash) {
+            completedBytes += artifact.size
+            update(State.Downloading((completedBytes * 95 / totalBytes).toInt().coerceIn(0, 95)))
+            continue
+          }
           var reported = 0L
+          val base = completedBytes
           val result = downloader.download(
             artifact.url, target, artifact.size, artifact.hash,
             onProgress = { bytes ->
               val now = SystemClock.elapsedRealtime()
               if (now - reported >= 500) {
                 reported = now
-                val base = if (index == 0) 0L else ARTIFACTS[0].size
-                update(State.Downloading(((base + bytes) * 95 / DOWNLOAD_BYTES).toInt().coerceIn(0, 95)))
+                update(State.Downloading(((base + bytes) * 95 / totalBytes).toInt().coerceIn(0, 95)))
               }
             },
             isCancelled = cancelled::get,
@@ -84,33 +120,48 @@ internal class SodaModels private constructor(context: Context) {
               update(State.Idle)
               return@execute
             }
-            ModelDownloader.Result.Done -> Unit
+            ModelDownloader.Result.Done -> {
+              completedBytes += artifact.size
+            }
           }
         }
+
         update(State.Downloading(96))
-        val staging = File(root, "staging")
-        staging.deleteRecursively()
-        staging.mkdirs()
-        try {
-          ZipFile(apk).use { zip ->
-            val entry = zip.getEntry("lib/arm64-v8a/$LIBRARY") ?: throw IOException("Missing SODA engine")
-            val output = File(staging, LIBRARY)
-            zip.getInputStream(entry).use { input -> output.outputStream().use { input.copyTo(it) } }
-            if (output.length() != LIBRARY_BYTES || output.inputStream().use(ModelFiles::sha256) != LIBRARY_HASH) {
-              throw IOException("SODA engine verification failed")
-            }
-            if (!output.setReadOnly()) throw IOException("Cannot protect SODA engine")
-          }
-          extractModel(model, staging, cancelled::get)
-          if (cancelled.get()) throw InterruptedException()
-          File(staging, "complete").writeText(INSTALL_ID)
-          directory.deleteRecursively()
-          if (!staging.renameTo(directory)) throw IOException("Cannot install SODA data")
-          apk.delete()
-          model.delete()
+        if (cancelled.get()) throw InterruptedException()
+
+        if (engineReady) {
+          moveFile(punctModelTmp, punctuationModel)
+          moveFile(punctVocabTmp, punctuationVocab)
+          if (!isPunctuationInstalled()) throw IOException("Punctuation model verification failed")
+          File(directory, "complete").writeText(INSTALL_ID)
           update(State.Idle)
-        } finally {
+        } else {
+          val staging = File(root, "staging")
           staging.deleteRecursively()
+          staging.mkdirs()
+          try {
+            ZipFile(apk).use { zip ->
+              val entry = zip.getEntry("lib/arm64-v8a/$LIBRARY") ?: throw IOException("Missing SODA engine")
+              val output = File(staging, LIBRARY)
+              zip.getInputStream(entry).use { input -> output.outputStream().use { input.copyTo(it) } }
+              if (output.length() != LIBRARY_BYTES || output.inputStream().use(ModelFiles::sha256) != LIBRARY_HASH) {
+                throw IOException("SODA engine verification failed")
+              }
+              if (!output.setReadOnly()) throw IOException("Cannot protect SODA engine")
+            }
+            extractModel(model, staging, cancelled::get)
+            if (cancelled.get()) throw InterruptedException()
+            moveFile(punctModelTmp, File(staging, PUNCTUATION_MODEL_NAME))
+            moveFile(punctVocabTmp, File(staging, PUNCTUATION_VOCAB_NAME))
+            File(staging, "complete").writeText(INSTALL_ID)
+            directory.deleteRecursively()
+            if (!staging.renameTo(directory)) throw IOException("Cannot install SODA data")
+            apk.delete()
+            model.delete()
+            update(State.Idle)
+          } finally {
+            staging.deleteRecursively()
+          }
         }
       } catch (_: InterruptedException) {
         update(State.Idle)
@@ -135,6 +186,17 @@ internal class SodaModels private constructor(context: Context) {
     }
   }
 
+  private fun moveFile(source: File, destination: File) {
+    destination.parentFile?.mkdirs()
+    if (destination.exists() && !destination.delete()) {
+      throw IOException("Cannot replace ${destination.name}")
+    }
+    if (!source.renameTo(destination)) {
+      source.inputStream().use { input -> destination.outputStream().use { input.copyTo(it) } }
+      source.delete()
+    }
+  }
+
   private fun update(next: State) {
     state = next
     main.post { listeners.forEach { it() } }
@@ -146,10 +208,20 @@ internal class SodaModels private constructor(context: Context) {
     const val LIBRARY = "libintegrated_shared_object.so"
     const val LIBRARY_BYTES = 33_995_120L
     const val LIBRARY_HASH = "663d680041624f87bfadc146686b3475781d2e1d84d5f8919df8a56ff097d3ab"
-    const val INSTALL_ID = "pixelboard-1.3.6_soda-vi-1.3071.0"
-    const val DOWNLOAD_BYTES = 182_934_930L
+    const val PUNCTUATION_MODEL_NAME = "vibert-capu.int8.onnx"
+    const val PUNCTUATION_MODEL_BYTES = 115_707_731L
+    const val PUNCTUATION_MODEL_HASH = "67278b23502bbd744538e2bd9a6748b61cce171cfba6c671c2e2a46f892166fa"
+    const val PUNCTUATION_VOCAB_NAME = "vibert-capu-vocab.txt"
+    const val PUNCTUATION_VOCAB_BYTES = 254_703L
+    const val PUNCTUATION_VOCAB_HASH = "b32ccb4ca8bee5eda7a0f55f7adebaa515be742c9f765151ffefcd29fcb542a1"
+    const val LEGACY_INSTALL_ID = "pixelboard-1.3.6_soda-vi-1.3071.0"
+    const val INSTALL_ID = "pixelboard-1.3.6_soda-vi-1.3071.0_capu-int8"
+    const val ENGINE_DOWNLOAD_BYTES = 182_934_930L
+    const val PUNCTUATION_DOWNLOAD_BYTES = PUNCTUATION_MODEL_BYTES + PUNCTUATION_VOCAB_BYTES
+    const val DOWNLOAD_BYTES = ENGINE_DOWNLOAD_BYTES + PUNCTUATION_DOWNLOAD_BYTES
+
     private data class Artifact(val url: String, val size: Long, val hash: String)
-    private val ARTIFACTS = listOf(
+    private val ENGINE_ARTIFACTS = listOf(
       Artifact(
         "https://github.com/Akshayykadam/PixelBoard/releases/download/1.3.6/PixelBoard-1.3.6.apk",
         127_683_634,
@@ -161,6 +233,19 @@ internal class SodaModels private constructor(context: Context) {
         "ea7f53a36184517025c598197fee6233ad4970a6965103f68b80a08b3e44fa74",
       ),
     )
+    private val PUNCTUATION_ARTIFACTS = listOf(
+      Artifact(
+        "https://huggingface.co/welcomyou/vibert-capu-onnx/resolve/main/vibert-capu.int8.onnx",
+        PUNCTUATION_MODEL_BYTES,
+        PUNCTUATION_MODEL_HASH,
+      ),
+      Artifact(
+        "https://huggingface.co/welcomyou/vibert-capu-onnx/resolve/main/vocab.txt",
+        PUNCTUATION_VOCAB_BYTES,
+        PUNCTUATION_VOCAB_HASH,
+      ),
+    )
+
     @Volatile private var instance: SodaModels? = null
     fun get(context: Context): SodaModels = instance ?: synchronized(this) {
       instance ?: SodaModels(context.applicationContext).also { instance = it }
