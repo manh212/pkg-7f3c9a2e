@@ -303,6 +303,43 @@ public class FocusManagerInternal {
    *   <li>The first non-title content on the active window.
    * </ol>
    */
+  /** Cooldown after a manual scroll inside Meridian's own UI to avoid same-process IPC stalls. */
+  private static final long OWN_PACKAGE_MANUAL_SCROLL_COOLDOWN_MS = 1500L;
+
+  private boolean isOwnPackageNode(@Nullable AccessibilityNodeInfoCompat node) {
+    return node != null && TextUtils.equals(node.getPackageName(), service.getPackageName());
+  }
+
+  private boolean isActiveWindowOwnPackage(@Nullable ScreenState state) {
+    if (state == null || state.getActiveWindow() == null) {
+      return false;
+    }
+    int activeId = state.getActiveWindow().getId();
+    FocusActionRecord lastRecord = history.getLastFocusActionRecord();
+    if (lastRecord != null && lastRecord.getFocusedNode() != null) {
+      AccessibilityNodeInfoCompat lastNode = lastRecord.getFocusedNode();
+      if (lastNode.getWindowId() == activeId) {
+        return isOwnPackageNode(lastNode);
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Refreshes {@code node} unless it belongs to Meridian's own process. Calling {@code refresh()}
+   * on an own-package node forces an uncached Binder IPC back onto this same main thread, which
+   * deadlocks until Android's 2-second AccessibilityInteractionClient timeout fires.
+   */
+  private boolean safeRefresh(@Nullable AccessibilityNodeInfoCompat node) {
+    if (node == null) {
+      return false;
+    }
+    if (isOwnPackageNode(node)) {
+      return true;
+    }
+    return node.refresh();
+  }
+
   boolean ensureAccessibilityFocusOnScreen(EventId eventId) {
     history.startRefocus();
     try {
@@ -354,6 +391,20 @@ public class FocusManagerInternal {
             TAG,
             String.format("%s: Return, recent WebView focus still active (throttled).", subTag));
         return true;
+      }
+    }
+
+    if (isActiveWindowOwnPackage(state)) {
+      if (TouchInteractionMonitor.isTouchPassedToApp()) {
+        LogUtils.d(TAG, String.format("%s: Return, own window has active touch pass-through.", subTag));
+        return false;
+      }
+      FocusActionRecord lastOwnRecord = history.getLastFocusActionRecord();
+      if (lastOwnRecord != null
+          && lastOwnRecord.getExtraInfo().sourceAction == FocusActionInfo.MANUAL_SCROLL
+          && (nowUptimeMs - lastOwnRecord.getActionTime()) < OWN_PACKAGE_MANUAL_SCROLL_COOLDOWN_MS) {
+        LogUtils.d(TAG, String.format("%s: Return, own window recently manually scrolled.", subTag));
+        return false;
       }
     }
 
@@ -564,7 +615,7 @@ public class FocusManagerInternal {
         && sameItemRestores < MAX_SAME_ITEM_RESTORES) {
       AccessibilityNodeInfoCompat sameRoot = AccessibilityNodeInfoUtils.getRoot(lastFocus);
       AccessibilityNodeInfoCompat sameItem =
-          (sameRoot != null && sameRoot.refresh()) ? findSameItemNearby(sameRoot, lastFocus) : null;
+          (sameRoot != null && safeRefresh(sameRoot)) ? findSameItemNearby(sameRoot, lastFocus) : null;
       if (sameItem != null) {
         lastSameItemRestoreTimeMs = nowMs;
         sameItemRestores++;
@@ -586,7 +637,7 @@ public class FocusManagerInternal {
     skipRefocus = true;
 
     AccessibilityNodeInfoCompat root = AccessibilityNodeInfoUtils.getRoot(lastFocus);
-    if (root == null || !root.refresh()) {
+    if (root == null || !safeRefresh(root)) {
       return false;
     }
 
@@ -632,7 +683,7 @@ public class FocusManagerInternal {
     }
     if (root == null || root.getWindowId() != activeWindow.getId()) {
       root = AccessibilityWindowInfoUtils.getRootCompat(activeWindow);
-      if (root == null || !root.refresh()) {
+      if (root == null || !safeRefresh(root)) {
         return false;
       }
     }
@@ -664,7 +715,7 @@ public class FocusManagerInternal {
       return false;
     }
     if (initialFocusType == FocusActionInfo.RESTORED_LAST_FOCUS
-        && (!nodeToFocus.refresh() || !nodeToFocus.isVisibleToUser())) {
+        && (!safeRefresh(nodeToFocus) || !nodeToFocus.isVisibleToUser())) {
       return false;
     }
     // Never restore focus onto a suppressed child inside a collapsed section/item.
@@ -776,7 +827,8 @@ public class FocusManagerInternal {
       if (latestRecord != null
           && currentFocus.equals(latestRecord.getFocusedNode())
           && (latestRecord.getExtraInfo().sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
-              || latestRecord.getExtraInfo().sourceAction == FocusActionInfo.TOUCH_EXPLORATION)) {
+              || latestRecord.getExtraInfo().sourceAction == FocusActionInfo.TOUCH_EXPLORATION
+              || latestRecord.getExtraInfo().sourceAction == FocusActionInfo.MANUAL_SCROLL)) {
         lastPaneCheckedFocus = currentFocus;
         lastSamePaneCheckUptimeMs = nowMs;
         return false;
@@ -790,11 +842,16 @@ public class FocusManagerInternal {
         && (nowMs - lastSamePaneCheckUptimeMs) < SAME_PANE_CHECK_THROTTLE_MS) {
       return false;
     }
+    if (!hasPendingSemanticRestore && isOwnPackageNode(currentFocus)) {
+      lastPaneCheckedFocus = currentFocus;
+      lastSamePaneCheckUptimeMs = nowMs;
+      return false;
+    }
     lastSamePaneCheckUptimeMs = nowMs;
     lastPaneCheckedFocus = currentFocus;
     AccessibilityNodeInfoCompat root =
         AccessibilityWindowInfoUtils.getRootCompat(activeWindow);
-    if (root == null || !root.refresh()) {
+    if (root == null || !safeRefresh(root)) {
       return false;
     }
     AccessibilityNodeInfoCompat semanticTarget =
