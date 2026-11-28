@@ -28,6 +28,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.provider.Settings;
+import android.app.AlertDialog;
 import android.widget.Toast;
 import androidx.fragment.app.FragmentManager;
 import androidx.preference.ListPreference;
@@ -503,7 +504,7 @@ public class DeveloperPrefFragment extends TalkbackBaseFragment {
         checkedItem = i + 1;
       }
     }
-    A11yAlertDialogWrapper.materialDialogBuilder(ctx)
+    new AlertDialog.Builder(ctx)
         .setTitle(R.string.title_pref_audio_path_manual_profile)
         .setSingleChoiceItems(
             labels,
