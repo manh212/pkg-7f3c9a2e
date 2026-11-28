@@ -28,6 +28,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.provider.Settings;
+import android.widget.Toast;
 import androidx.fragment.app.FragmentManager;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
@@ -47,6 +48,7 @@ import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.material.A11yAlertDialogWrapper;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
+import java.util.List;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /** Fragment holding a set of developer preferences. */
@@ -94,9 +96,18 @@ public class DeveloperPrefFragment extends TalkbackBaseFragment {
     initTouchExplorationPreference();
     initLatencyPreparationPreferences();
     Preference recalibrateAudioPref = findPreference("pref_recalibrate_audio_path");
+    Preference audioProfilePref = findPreference("pref_audio_path_manual_profile");
     if (recalibrateAudioPref != null) {
       recalibrateAudioPref.setOnPreferenceClickListener(preference -> {
         LowLatencyAudio.recalibrateAudioPathNow(requireContext());
+        updateAudioProfileSummary(audioProfilePref);
+        return true;
+      });
+    }
+    if (audioProfilePref != null) {
+      updateAudioProfileSummary(audioProfilePref);
+      audioProfilePref.setOnPreferenceClickListener(preference -> {
+        showAudioProfileDialog(preference);
         return true;
       });
     }
@@ -227,6 +238,7 @@ public class DeveloperPrefFragment extends TalkbackBaseFragment {
   public void onResume() {
     super.onResume();
     LatencyMeasurementSession.setCompletionListener(this::onLatencyMeasurementCompleted);
+    updateAudioProfileSummary(findPreference("pref_audio_path_manual_profile"));
 
     // Monitor the touch-explore system-setting.
     @Nullable TalkBackService talkBackService = TalkBackService.getInstance();
@@ -417,4 +429,97 @@ public class DeveloperPrefFragment extends TalkbackBaseFragment {
   // TODO: Separate function for duplicate OnPreferenceChangeListener code.
 
 
+
+  private String getSpeedTierLabel(int speedTier) {
+    switch (speedTier) {
+      case LowLatencyAudio.SPEED_TIER_VERY_FAST:
+        return getString(R.string.audio_profile_speed_very_fast);
+      case LowLatencyAudio.SPEED_TIER_FAST:
+        return getString(R.string.audio_profile_speed_fast);
+      case LowLatencyAudio.SPEED_TIER_MODERATE:
+        return getString(R.string.audio_profile_speed_moderate);
+      case LowLatencyAudio.SPEED_TIER_SLIGHTLY_SLOW:
+        return getString(R.string.audio_profile_speed_slightly_slow);
+      default:
+        return getString(R.string.audio_profile_speed_slow);
+    }
+  }
+
+  private String formatAudioProfileOption(LowLatencyAudio.AudioProfileOption option) {
+    return getString(
+        R.string.audio_profile_option_numbered,
+        option.getDisplayNumber(),
+        getSpeedTierLabel(option.getSpeedTier()));
+  }
+
+  private void updateAudioProfileSummary(@Nullable Preference pref) {
+    if (pref == null || !isAdded()) {
+      return;
+    }
+    Context ctx = requireContext();
+    boolean manual = LowLatencyAudio.isManualAudioProfileMode(ctx);
+    int savedProfile = LowLatencyAudio.getSavedAudioProfile(ctx);
+    List<LowLatencyAudio.AudioProfileOption> options =
+        LowLatencyAudio.getAvailableAudioProfiles(ctx);
+    LowLatencyAudio.AudioProfileOption active = null;
+    for (LowLatencyAudio.AudioProfileOption option : options) {
+      if (option.getProfileId() == savedProfile) {
+        active = option;
+        break;
+      }
+    }
+    if (active == null) {
+      pref.setSummary(
+          manual
+              ? getString(R.string.summary_pref_audio_path_manual_profile)
+              : getString(R.string.audio_profile_option_auto));
+      return;
+    }
+    String label = formatAudioProfileOption(active);
+    pref.setSummary(
+        getString(
+            manual ? R.string.audio_profile_summary_manual : R.string.audio_profile_summary_auto,
+            label));
+  }
+
+  private void showAudioProfileDialog(Preference pref) {
+    Context ctx = requireContext();
+    if (!LowLatencyAudio.hasAudioProbeResults(ctx)) {
+      LowLatencyAudio.recalibrateAudioPathNow(ctx);
+      Toast.makeText(ctx, R.string.audio_profile_probe_first_notice, Toast.LENGTH_LONG).show();
+      return;
+    }
+    List<LowLatencyAudio.AudioProfileOption> options =
+        LowLatencyAudio.getAvailableAudioProfiles(ctx);
+    CharSequence[] labels = new CharSequence[options.size() + 1];
+    labels[0] = getString(R.string.audio_profile_option_auto);
+    boolean manual = LowLatencyAudio.isManualAudioProfileMode(ctx);
+    int savedProfile = LowLatencyAudio.getSavedAudioProfile(ctx);
+    int checkedItem = 0;
+    for (int i = 0; i < options.size(); i++) {
+      LowLatencyAudio.AudioProfileOption option = options.get(i);
+      labels[i + 1] = formatAudioProfileOption(option);
+      if (manual && option.getProfileId() == savedProfile) {
+        checkedItem = i + 1;
+      }
+    }
+    A11yAlertDialogWrapper.materialDialogBuilder(ctx)
+        .setTitle(R.string.title_pref_audio_path_manual_profile)
+        .setSingleChoiceItems(
+            labels,
+            checkedItem,
+            (dialog, which) -> {
+              if (which == 0) {
+                LowLatencyAudio.enableAutoAudioProfileMode(ctx);
+              } else {
+                LowLatencyAudio.AudioProfileOption chosen = options.get(which - 1);
+                LowLatencyAudio.selectManualAudioProfile(ctx, chosen.getProfileId());
+              }
+              updateAudioProfileSummary(pref);
+              dialog.dismiss();
+            })
+        .setNegativeButton(android.R.string.cancel, null)
+        .create()
+        .show();
+  }
 }
