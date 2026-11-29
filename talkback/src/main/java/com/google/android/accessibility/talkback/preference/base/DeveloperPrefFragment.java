@@ -112,6 +112,16 @@ public class DeveloperPrefFragment extends TalkbackBaseFragment {
         return true;
       });
     }
+    TwoStatePreference smallBufferPref = findPreference(LowLatencyAudio.PREF_SMALL_AUDIO_BUFFER);
+    if (smallBufferPref != null) {
+      smallBufferPref.setChecked(LowLatencyAudio.isSmallAudioBufferEnabled(requireContext()));
+      smallBufferPref.setOnPreferenceChangeListener(
+          (preference, newValue) -> {
+            LowLatencyAudio.setSmallAudioBufferEnabled(
+                requireContext(), Boolean.TRUE.equals(newValue));
+            return true;
+          });
+    }
     DiagnosticsPreferenceActions.bindBatteryPreferences(this);
     if (!BuildVersionUtils.isAtLeastT()) {
       getPreferenceScreen().removePreferenceRecursively(LatencyExperiments.STATIONARY_TOUCH_DELAY_KEY);
