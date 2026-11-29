@@ -2,12 +2,19 @@ package com.google.android.accessibility.talkback.recognition
 
 import android.app.AlertDialog
 import android.app.KeyguardManager
+import android.content.Context
 import android.content.res.Configuration
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Rational
 import android.util.Size
+import android.view.KeyEvent
+import android.view.Surface
 import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
@@ -51,6 +58,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
+import kotlin.math.atan2
 
 @OptIn(markerClass = [TransformExperimental::class])
 internal class GuidedPhotoDialog(
@@ -75,6 +84,7 @@ internal class GuidedPhotoDialog(
   @Volatile private var dismissed = false
   @Volatile private var finished = false
   @Volatile private var capturing = false
+  @Volatile private var rollDegrees = 0f
   private var guidanceEnabled = false
   private var guidanceEpoch = 0
   private var focusReady = false
@@ -97,11 +107,35 @@ internal class GuidedPhotoDialog(
   private var capture: ImageCapture? = null
   private var detector: GuidedPhotoDetector? = null
   private var output: GuidedPhotoOutput? = null
+  private var lastSavedOutput: GuidedPhotoOutput? = null
+  private var sensorManager: SensorManager? = null
+  private val tiltListener = object : SensorEventListener {
+    override fun onSensorChanged(event: SensorEvent) {
+      val gx = event.values.getOrNull(0) ?: return
+      val gy = event.values.getOrNull(1) ?: return
+      val gz = event.values.getOrNull(2) ?: return
+      // Ignore tilt when the phone is held nearly flat (e.g. shooting documents on a table).
+      if (abs(gz) >= 7.5f) {
+        rollDegrees = 0f
+        return
+      }
+      val rotation = previewView.display?.rotation ?: Surface.ROTATION_0
+      val (rx, ry) = when (rotation) {
+        Surface.ROTATION_90 -> -gy to gx
+        Surface.ROTATION_180 -> -gx to -gy
+        Surface.ROTATION_270 -> gy to -gx
+        else -> gx to gy
+      }
+      rollDegrees = Math.toDegrees(atan2(rx.toDouble(), ry.toDouble())).toFloat()
+    }
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+  }
   private lateinit var previewView: PreviewView
   private lateinit var status: TextView
   private lateinit var flashButton: CheckBox
   private lateinit var cameraButton: Button
   private lateinit var againButton: Button
+  private lateinit var deleteButton: Button
   private lateinit var captureButton: Button
   private lateinit var modelButton: Button
   private lateinit var modelStatus: TextView
@@ -147,7 +181,7 @@ internal class GuidedPhotoDialog(
       scaleType = PreviewView.ScaleType.FIT_CENTER
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
-    column.addView(previewView, LinearLayout.LayoutParams(-1, (180 * density).toInt()))
+    column.addView(previewView, LinearLayout.LayoutParams(-1, (220 * density).toInt()))
     status = TextView(activity).apply {
       setText(R.string.guided_photo_search)
       textSize = 20f
@@ -180,14 +214,36 @@ internal class GuidedPhotoDialog(
       updateModelStatus()
     }
     againButton = button(R.string.guided_photo_again) { restart() }.apply { isEnabled = false }
+    deleteButton = button(R.string.guided_photo_delete_last) { deleteLastPhoto() }.apply {
+      isEnabled = false
+      visibility = View.GONE
+    }
     dialog = AlertDialog.Builder(activity)
       .setTitle(R.string.guided_photo_title)
       .setView(ScrollView(activity).apply { addView(column) })
       .setNegativeButton(R.string.live_recognition_close, null)
       .setOnDismissListener { cleanup() }
-      .create().also { it.show() }
+      .create().also { dlg ->
+        dlg.setOnKeyListener { _, keyCode, event ->
+          if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
+            event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            !finished && !capturing && capture != null) {
+            takePhoto()
+            true
+          } else {
+            false
+          }
+        }
+        dlg.show()
+      }
+    registerTiltSensor()
     handler.post(activeCheck)
-    beginSpeech(R.string.guided_photo_instructions)
+    if (!prefs.getBoolean(PREF_INTRO_SPOKEN, false)) {
+      prefs.edit().putBoolean(PREF_INTRO_SPOKEN, true).apply()
+      beginSpeech(R.string.guided_photo_instructions)
+    } else {
+      beginSpeech(if (front) R.string.guided_photo_front_active else R.string.guided_photo_back_active)
+    }
     OfflineModels.status.observe(activity, modelObserver)
     updateModelStatus()
     requestObjects()
@@ -196,6 +252,21 @@ internal class GuidedPhotoDialog(
 
   fun dismiss() {
     if (dialog?.isShowing == true) dialog?.dismiss() else cleanup()
+  }
+
+  private fun registerTiltSensor() {
+    val manager = activity.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+    val sensor = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
+      ?: manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+      ?: return
+    sensorManager = manager
+    manager.registerListener(tiltListener, sensor, SensorManager.SENSOR_DELAY_UI)
+  }
+
+  private fun unregisterTiltSensor() {
+    sensorManager?.unregisterListener(tiltListener)
+    sensorManager = null
+    rollDegrees = 0f
   }
 
   private fun allowed(): Boolean = !dismissed && !activity.isFinishing &&
@@ -228,13 +299,33 @@ internal class GuidedPhotoDialog(
   private fun restart() {
     if (!allowed() || capturing) return
     finished = false
+    lastSavedOutput = null
     againButton.isEnabled = false
+    deleteButton.isEnabled = false
+    deleteButton.visibility = View.GONE
     resetGuidance()
     guidanceEnabled = true
     captureButton.isEnabled = capture != null
     flashButton.isEnabled = camera?.cameraInfo?.hasFlashUnit() == true
     bindCamera()
     requestObjects()
+  }
+
+  private fun deleteLastPhoto() {
+    val target = lastSavedOutput ?: return
+    val deleted = target.deleteSaved()
+    if (deleted) {
+      lastSavedOutput = null
+      deleteButton.isEnabled = false
+      deleteButton.visibility = View.GONE
+      sound(R.raw.chime_down, 1.0f)
+      haptic(R.array.guided_photo_saved_pattern)
+      message(activity.getString(R.string.guided_photo_deleted))
+    } else {
+      sound(R.raw.lib_new_cancel)
+      haptic(R.array.guided_photo_error_pattern)
+      message(activity.getString(R.string.guided_photo_delete_failed))
+    }
   }
 
   private fun switchCamera() {
@@ -255,7 +346,10 @@ internal class GuidedPhotoDialog(
     flash = false
     flashButton.isChecked = false
     finished = false
+    lastSavedOutput = null
     againButton.isEnabled = false
+    deleteButton.isEnabled = false
+    deleteButton.visibility = View.GONE
     unbindCamera()
     resetGuidance()
     guidanceEnabled = false
@@ -336,7 +430,7 @@ internal class GuidedPhotoDialog(
               if (allowed() && token == generation && !finished && !capturing && guidanceEnabled) {
                 try {
                   val received = SystemClock.elapsedRealtime()
-                  process(result.copy(ageMs = received - now), received, input.transform)
+                  process(result.copy(ageMs = received - now, rollDegrees = rollDegrees), received, input.transform)
                 } catch (error: RuntimeException) {
                   LogUtils.w(TAG, "Camera guidance failed (%s)", error.javaClass.simpleName)
                   fail(R.string.live_recognition_camera_error)
@@ -377,6 +471,7 @@ internal class GuidedPhotoDialog(
         captureButton.isEnabled = true
         flashButton.isEnabled = camera?.cameraInfo?.hasFlashUnit() == true
         applyFlash()
+        sound(R.raw.lib_new_window_state)
       } catch (error: Exception) {
         LogUtils.w(TAG, "Guided camera failed (%s)", error.javaClass.simpleName)
         fail(R.string.live_recognition_camera_error)
@@ -396,8 +491,23 @@ internal class GuidedPhotoDialog(
     for (signal in controller.observe(frame.copy(focusReady = focusReady), now, front)) {
       when (signal) {
         is GuidedPhotoController.Signal.Say -> {
-          if (signal.message == R.string.guided_photo_two || signal.message == R.string.guided_photo_one) {
-            haptic(R.array.guided_photo_count_pattern)
+          when (signal.message) {
+            R.string.guided_photo_found, R.string.guided_photo_found_faces -> {
+              sound(R.raw.chime_up, 1.0f)
+              haptic(R.array.guided_photo_found_pattern)
+            }
+            R.string.guided_photo_three -> {
+              sound(R.raw.lib_new_tick, 0.95f)
+              haptic(R.array.guided_photo_count_pattern)
+            }
+            R.string.guided_photo_two -> {
+              sound(R.raw.lib_new_tick, 1.08f)
+              haptic(R.array.guided_photo_count_pattern)
+            }
+            R.string.guided_photo_one -> {
+              sound(R.raw.lib_new_tick, 1.22f)
+              haptic(R.array.guided_photo_count_pattern)
+            }
           }
           var text = when {
             signal.number != null -> activity.getString(signal.message, signal.number)
@@ -415,6 +525,23 @@ internal class GuidedPhotoDialog(
             if (!dismissed && generation == token) controller.spoken(signal.ticket, completed)
           }
         }
+        is GuidedPhotoController.Signal.Zone -> {
+          when (signal.zone) {
+            AlignmentZone.OUTER -> {
+              sound(R.raw.lib_new_tick, 0.85f)
+              haptic(R.array.guided_photo_zone_outer_pattern)
+            }
+            AlignmentZone.NEAR -> {
+              sound(R.raw.lib_new_tick, 1.12f)
+              haptic(R.array.guided_photo_zone_near_pattern)
+            }
+            AlignmentZone.LOCKED -> {
+              sound(R.raw.chime_up, 1.18f)
+              haptic(R.array.guided_photo_zone_locked_pattern)
+            }
+            AlignmentZone.NONE -> Unit
+          }
+        }
         is GuidedPhotoController.Signal.Guide -> {
           val prefix = if (cancelled) activity.getString(R.string.guided_photo_cancelled) + " " else ""
           message(prefix + activity.getString(signal.guidance.message))
@@ -424,7 +551,8 @@ internal class GuidedPhotoDialog(
         GuidedPhotoController.Signal.CancelCountdown -> {
           stopSpeech()
           cancelled = true
-          haptic(R.array.guided_photo_count_pattern)
+          sound(R.raw.chime_down, 0.95f)
+          haptic(R.array.guided_photo_cancel_pattern)
           status.setText(R.string.guided_photo_cancelled)
         }
         GuidedPhotoController.Signal.Capture -> takePhoto()
@@ -482,8 +610,7 @@ internal class GuidedPhotoDialog(
       catch (_: Exception) { captureFailed(); return }
     output = destination
     haptic(R.array.guided_photo_capture_pattern)
-    TalkBackService.getInstance()?.feedbackController?.playAuditoryWithoutHaptic(
-      R.raw.lib_new_camera_click, Performance.EVENT_ID_UNTRACKED)
+    sound(R.raw.lib_new_camera_click)
     try {
       shutter.takePicture(destination.options(front), mainExecutor, object : ImageCapture.OnImageSavedCallback {
         override fun onImageSaved(results: ImageCapture.OutputFileResults) {
@@ -493,11 +620,16 @@ internal class GuidedPhotoDialog(
           }
           try {
             destination.complete()
+            lastSavedOutput = destination
             output = null
             capturing = false
             finished = true
             cameraButton.isEnabled = true
             againButton.isEnabled = true
+            deleteButton.visibility = View.VISIBLE
+            deleteButton.isEnabled = true
+            sound(R.raw.complete)
+            haptic(R.array.guided_photo_saved_pattern)
             message(activity.getString(R.string.guided_photo_saved))
           } catch (_: Exception) {
             destination.discard()
@@ -522,6 +654,8 @@ internal class GuidedPhotoDialog(
     finished = true
     cameraButton.isEnabled = true
     againButton.isEnabled = true
+    sound(R.raw.lib_new_cancel)
+    haptic(R.array.guided_photo_error_pattern)
     message(activity.getString(R.string.guided_photo_save_failed))
   }
 
@@ -529,6 +663,13 @@ internal class GuidedPhotoDialog(
     camera?.cameraControl?.enableTorch(flash && camera?.cameraInfo?.hasFlashUnit() == true)
   }
 
+  /** Plays auditory cue strictly through Meridian's global FeedbackController settings. */
+  private fun sound(resId: Int, rate: Float = 1.0f, volume: Float = 1.0f) {
+    TalkBackService.getInstance()?.feedbackController?.playAuditoryWithoutHaptic(
+      resId, rate, volume, Performance.EVENT_ID_UNTRACKED)
+  }
+
+  /** Plays haptic cue strictly through Meridian's global FeedbackController settings. */
   private fun haptic(pattern: Int) {
     TalkBackService.getInstance()?.feedbackController?.playHaptic(pattern, Performance.EVENT_ID_UNTRACKED)
   }
@@ -564,6 +705,8 @@ internal class GuidedPhotoDialog(
     againButton.isEnabled = true
     output?.discard()
     output = null
+    sound(R.raw.lib_new_cancel)
+    haptic(R.array.guided_photo_error_pattern)
     message(activity.getString(resource))
   }
 
@@ -586,6 +729,7 @@ internal class GuidedPhotoDialog(
   private fun cleanup() {
     if (dismissed) return
     dismissed = true
+    unregisterTiltSensor()
     OfflineModels.status.removeObserver(modelObserver)
     handler.removeCallbacks(activeCheck)
     controller.reset()
@@ -593,6 +737,7 @@ internal class GuidedPhotoDialog(
     unbindCamera()
     output?.discard()
     output = null
+    lastSavedOutput = null
     worker.execute {
       try {
         detector?.close()
@@ -611,5 +756,6 @@ internal class GuidedPhotoDialog(
   companion object {
     private const val TAG = "GuidedPhoto"
     private const val FRONT_CAMERA = "pref_guided_photo_front_camera"
+    private const val PREF_INTRO_SPOKEN = "pref_guided_photo_intro_spoken"
   }
 }

@@ -15,6 +15,7 @@ import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetector
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import java.nio.ByteBuffer
+import kotlin.math.abs
 
 internal class GuidedPhotoDetector(private val context: Context) : AutoCloseable {
   private var faces = faceDetector(false)
@@ -68,10 +69,12 @@ internal class GuidedPhotoDetector(private val context: Context) : AutoCloseable
     val foundFaces = Tasks.await(faces.process(InputImage.fromBitmap(bitmap, 0)))
       .map { face ->
         val b = face.boundingBox
+        val facingCamera = abs(face.headEulerAngleY) <= 32f && abs(face.headEulerAngleZ) <= 25f
         PhotoSubject(
           "face:${face.trackingId ?: "untracked"}", context.getString(R.string.guided_photo_face),
           PhotoBox(b.left / width, b.top / height, b.right / width, b.bottom / height),
           PhotoSubjectKind.FACE,
+          facingCamera = facingCamera,
         )
       }
     if (!fastFaces) {

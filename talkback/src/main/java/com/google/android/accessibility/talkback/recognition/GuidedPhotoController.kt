@@ -8,6 +8,7 @@ import kotlin.math.min
 internal data class PhotoBox(val left: Float, val top: Float, val right: Float, val bottom: Float) {
   val width get() = right - left
   val height get() = bottom - top
+  val area get() = width * height
   val cx get() = (left + right) / 2
   val cy get() = (top + bottom) / 2
   val valid get() = listOf(left, top, right, bottom).all { it.isFinite() } && width > 0 && height > 0
@@ -23,6 +24,8 @@ internal data class PhotoBox(val left: Float, val top: Float, val right: Float, 
 }
 
 internal enum class PhotoSubjectKind { FACE, DOCUMENT, OBJECT }
+
+internal enum class AlignmentZone { NONE, OUTER, NEAR, LOCKED }
 
 internal data class PhotoSubject(
   val key: String,
@@ -58,6 +61,7 @@ internal data class PhotoObservation(
   val imageWidth: Int = 0,
   val imageHeight: Int = 0,
   val ageMs: Long = 0,
+  val rollDegrees: Float = 0f,
 )
 
 internal enum class PhotoGuidance(val message: Int) {
@@ -72,6 +76,12 @@ internal enum class PhotoGuidance(val message: Int) {
   RIGHT(R.string.guided_photo_right),
   UP(R.string.guided_photo_up),
   DOWN(R.string.guided_photo_down),
+  LEFT_UP(R.string.guided_photo_left_up),
+  LEFT_DOWN(R.string.guided_photo_left_down),
+  RIGHT_UP(R.string.guided_photo_right_up),
+  RIGHT_DOWN(R.string.guided_photo_right_down),
+  TILT_LEFT(R.string.guided_photo_tilt_left),
+  TILT_RIGHT(R.string.guided_photo_tilt_right),
   FLAT(R.string.guided_photo_flat),
   FACE_FORWARD(R.string.guided_photo_face_forward),
   PROCESSING(R.string.guided_photo_processing),
@@ -81,11 +91,12 @@ internal class GuidedPhotoController {
   sealed class Signal {
     data class Say(val ticket: Int, val message: Int, val argument: String? = null, val number: Int? = null) : Signal()
     data class Guide(val guidance: PhotoGuidance) : Signal()
+    data class Zone(val zone: AlignmentZone) : Signal()
     data object CancelSpeech : Signal()
     data object CancelCountdown : Signal()
     data object Capture : Signal()
   }
-  private enum class Speech { SUBJECT, TWO, ONE }
+  private enum class Speech { SUBJECT, THREE, TWO, ONE }
   private var subject: PhotoSubject? = null
   private var candidate: PhotoSubject? = null
   private var candidateSince = 0L
@@ -99,6 +110,7 @@ internal class GuidedPhotoController {
   private var stableSince: Long? = null
   private var countdownSince: Long? = null
   private var phase = 0
+  private var threeSpoken = false
   private var twoSpoken = false
   private var oneSpoken = false
   private var problemSince: Long? = null
@@ -106,18 +118,21 @@ internal class GuidedPhotoController {
   private var pendingGuideSince = 0L
   private var lastGuide: PhotoGuidance? = null
   private var lastGuideAt = Long.MIN_VALUE
+  private var lastZone = AlignmentZone.NONE
+  private var lastZoneAt = Long.MIN_VALUE
   private var captured = false
   var reason: PhotoGuidance? = PhotoGuidance.SEARCH
     private set
 
   fun started(ticket: Int, now: Long) {
-    if (tickets[ticket] == Speech.TWO && phase == 2 && countdownSince == null) countdownSince = now
+    if (tickets[ticket] == Speech.THREE && phase == 3 && countdownSince == null) countdownSince = now
   }
 
   fun spoken(ticket: Int, completed: Boolean) {
     val kind = tickets.remove(ticket) ?: return
     when (kind) {
       Speech.SUBJECT -> { subjectTicket = null; subjectSpoken = completed }
+      Speech.THREE -> threeSpoken = completed
       Speech.TWO -> twoSpoken = completed
       Speech.ONE -> oneSpoken = completed
     }
@@ -160,6 +175,7 @@ internal class GuidedPhotoController {
           stableSince = null
           problemSince = null
           pendingGuide = null
+          lastZone = AlignmentZone.NONE
         } else {
           if (current != null && now - missingSince!! >= LOST_GRACE_MS) cancel(signals)
           reason = PhotoGuidance.SEARCH
@@ -169,6 +185,7 @@ internal class GuidedPhotoController {
         reason = PhotoGuidance.SEARCH
         if (now - missingSince!! >= LOST_GRACE_MS) {
           cancel(signals)
+          lastZone = AlignmentZone.NONE
           guide(PhotoGuidance.SEARCH, now, signals)
         }
         return signals
@@ -190,6 +207,8 @@ internal class GuidedPhotoController {
     }
     val needed = guidance(selected, frame, frontCamera)
     if (needed != null) {
+      val zone = alignmentZone(selected, needed)
+      if (subjectSpoken && phase == 0) emitZone(zone, now, signals)
       problem(needed, now, signals)
       return signals
     }
@@ -200,13 +219,17 @@ internal class GuidedPhotoController {
     if (stableSince == null) stableSince = now
     if (now - stableSince!! < SETTLE_MS) return signals
     if (phase == 0) {
-      phase = 2
+      phase = 3
+      emitZone(AlignmentZone.LOCKED, now, signals)
       signals.add(Signal.CancelSpeech)
-      say(Speech.TWO, R.string.guided_photo_two, signals)
+      say(Speech.THREE, R.string.guided_photo_three, signals)
       return signals
     }
     val start = countdownSince ?: return signals
-    if (phase == 2 && twoSpoken && now - start >= 1_000L) {
+    if (phase == 3 && threeSpoken && now - start >= 1_000L) {
+      phase = 2
+      say(Speech.TWO, R.string.guided_photo_two, signals)
+    } else if (phase == 2 && twoSpoken && now - start >= 2_000L) {
       phase = 1
       say(Speech.ONE, R.string.guided_photo_one, signals)
     } else if (phase == 1 && oneSpoken && now - start >= COUNTDOWN_MS) {
@@ -231,9 +254,22 @@ internal class GuidedPhotoController {
     pendingGuide = null
     lastGuide = null
     lastGuideAt = Long.MIN_VALUE
+    lastZone = AlignmentZone.NONE
+    lastZoneAt = Long.MIN_VALUE
     captured = false
     reason = PhotoGuidance.SEARCH
     clearCountdown()
+  }
+
+  private fun emitZone(zone: AlignmentZone, now: Long, signals: MutableList<Signal>) {
+    if (zone == AlignmentZone.NONE) return
+    val changed = zone != lastZone
+    val interval = if (zone == AlignmentZone.LOCKED) 0L else ZONE_CUE_INTERVAL_MS
+    if (changed && (zone == AlignmentZone.LOCKED || lastZoneAt == Long.MIN_VALUE || now - lastZoneAt >= interval)) {
+      lastZone = zone
+      lastZoneAt = now
+      signals.add(Signal.Zone(zone))
+    }
   }
 
   private fun say(kind: Speech, message: Int, signals: MutableList<Signal>) {
@@ -246,6 +282,7 @@ internal class GuidedPhotoController {
     countdownSince = null
     stableSince = null
     phase = 0
+    threeSpoken = false
     twoSpoken = false
     oneSpoken = false
     tickets.entries.removeAll { it.value != Speech.SUBJECT }
@@ -253,6 +290,7 @@ internal class GuidedPhotoController {
 
   private fun cancel(signals: MutableList<Signal>) {
     if (phase != 0) signals.add(Signal.CancelCountdown)
+    if (lastZone == AlignmentZone.LOCKED) lastZone = AlignmentZone.NONE
     clearCountdown()
   }
 
@@ -278,25 +316,36 @@ internal class GuidedPhotoController {
   }
 
   companion object {
-    const val COUNTDOWN_MS = 2_000L
+    const val COUNTDOWN_MS = 3_000L
     const val MAX_FRAME_GAP_MS = 3_000L
     const val MAX_ANALYSIS_AGE_MS = 2_000L
     const val MIN_BRIGHTNESS = 15f
     const val MIN_SHARPNESS = 6f
+    const val FOCUS_BYPASS_SHARPNESS = 22f
+    const val MAX_ROLL_DEGREES = 15f
+    private const val EDGE_MARGIN = 0.025f
     private const val CONFIRM_MS = 250L
     private const val SETTLE_MS = 250L
     private const val LOST_GRACE_MS = 650L
     private const val BAD_GRACE_MS = 450L
     private const val GUIDE_SETTLE_MS = 450L
+    private const val ZONE_CUE_INTERVAL_MS = 900L
 
     fun select(subjects: List<PhotoSubject>, previous: PhotoSubject? = null): PhotoSubject? {
       val valid = subjects.filter { it.box.valid && it.confidence.isFinite() && it.confidence >= .5f }
       val faces = valid.filter { it.kind == PhotoSubjectKind.FACE }
       if (faces.isNotEmpty()) {
-        return faces.first().copy(key = "faces", box = PhotoBox(
-          faces.minOf { it.box.left }, faces.minOf { it.box.top },
-          faces.maxOf { it.box.right }, faces.maxOf { it.box.bottom }),
-          members = faces.sortedBy { it.box.cx })
+        // Filter out tiny background passersby (< 22% area of the primary face).
+        val primary = if (faces.size > 1) {
+          val maxArea = faces.maxOf { it.box.area }
+          faces.filter { it.box.area >= maxArea * 0.22f }.ifEmpty { faces }
+        } else {
+          faces
+        }
+        return primary.first().copy(key = "faces", box = PhotoBox(
+          primary.minOf { it.box.left }, primary.minOf { it.box.top },
+          primary.maxOf { it.box.right }, primary.maxOf { it.box.bottom }),
+          members = primary.sortedBy { it.box.cx })
       }
       previous?.takeIf { it.kind != PhotoSubjectKind.FACE }?.let { old ->
         valid.filter { it.key == old.key && it.box.overlaps(old.box) >= .2f }
@@ -317,29 +366,106 @@ internal class GuidedPhotoController {
       }
     }
 
+    internal fun alignmentZone(subject: PhotoSubject, needed: PhotoGuidance?): AlignmentZone {
+      if (needed == null) return AlignmentZone.LOCKED
+      val box = subject.box
+      val clipped = box.left < EDGE_MARGIN || box.right > 1f - EDGE_MARGIN ||
+        box.top < EDGE_MARGIN || box.bottom > 1f - EDGE_MARGIN
+      if (clipped || needed == PhotoGuidance.AWAY || needed == PhotoGuidance.CLOSER ||
+        needed == PhotoGuidance.SEARCH || needed == PhotoGuidance.LOW_LIGHT) {
+        return AlignmentZone.OUTER
+      }
+      val targetCy = if (subject.kind == PhotoSubjectKind.FACE) 0.44f else 0.50f
+      val dx = abs(box.cx - 0.50f)
+      val dy = abs(box.cy - targetCy)
+      return if (dx <= 0.24f && dy <= 0.24f) AlignmentZone.NEAR else AlignmentZone.OUTER
+    }
+
+    private fun combineDirection(horizontal: Int, vertical: Int, frontCamera: Boolean): PhotoGuidance? {
+      val mappedH = if (frontCamera) -horizontal else horizontal
+      return when {
+        mappedH < 0 && vertical < 0 -> PhotoGuidance.LEFT_UP
+        mappedH < 0 && vertical > 0 -> PhotoGuidance.LEFT_DOWN
+        mappedH > 0 && vertical < 0 -> PhotoGuidance.RIGHT_UP
+        mappedH > 0 && vertical > 0 -> PhotoGuidance.RIGHT_DOWN
+        mappedH < 0 -> PhotoGuidance.LEFT
+        mappedH > 0 -> PhotoGuidance.RIGHT
+        vertical < 0 -> PhotoGuidance.UP
+        vertical > 0 -> PhotoGuidance.DOWN
+        else -> null
+      }
+    }
+
     fun guidance(subject: PhotoSubject, frame: PhotoObservation, frontCamera: Boolean): PhotoGuidance? {
       val box = subject.box
-      val left = box.left < .008f
-      val right = box.right > .992f
-      val up = box.top < .008f
-      val down = box.bottom > .992f
+      val left = box.left < EDGE_MARGIN
+      val right = box.right > 1f - EDGE_MARGIN
+      val up = box.top < EDGE_MARGIN
+      val down = box.bottom > 1f - EDGE_MARGIN
       if ((left && right) || (up && down)) return PhotoGuidance.AWAY
-      if (left) return if (frontCamera) PhotoGuidance.RIGHT else PhotoGuidance.LEFT
-      if (right) return if (frontCamera) PhotoGuidance.LEFT else PhotoGuidance.RIGHT
-      if (up) return PhotoGuidance.UP
-      if (down) return PhotoGuidance.DOWN
+      if (subject.kind == PhotoSubjectKind.DOCUMENT && subject.documentState == DocumentAlignmentState.MOVE_AWAY) {
+        return PhotoGuidance.AWAY
+      }
+      if (subject.kind == PhotoSubjectKind.FACE && subject.faceCount == 1 && (box.width > 0.80f || box.height > 0.80f)) {
+        return PhotoGuidance.AWAY
+      }
+      val clipH = if (left) -1 else if (right) 1 else 0
+      val clipV = if (up) -1 else if (down) 1 else 0
+      combineDirection(clipH, clipV, frontCamera)?.let { return it }
+
       val qualities = subject.regions.mapNotNull { member ->
         frame.regions.filter { it.box.overlaps(member.box) >= .5f }
           .maxByOrNull { it.box.overlaps(member.box) }
       }
       if (frame.regions.isNotEmpty() && qualities.size != subject.regions.size) return PhotoGuidance.PROCESSING
+
+      // Distance check (too far / too small).
+      if (subject.kind == PhotoSubjectKind.DOCUMENT && subject.documentState == DocumentAlignmentState.MOVE_CLOSER) {
+        return PhotoGuidance.CLOSER
+      }
+      if (qualities.any { it.pixelWidth < 48 || it.pixelHeight < 48 }) return PhotoGuidance.CLOSER
+      if (subject.kind == PhotoSubjectKind.FACE && subject.faceCount == 1) {
+        val minSize = if (frontCamera) 0.15f else 0.11f
+        if (box.width < minSize && box.height < minSize) return PhotoGuidance.CLOSER
+      } else if (subject.kind == PhotoSubjectKind.OBJECT && box.width < 0.15f && box.height < 0.15f) {
+        return PhotoGuidance.CLOSER
+      }
+
+      // Active centering into target sweet spot (with 2-axis combined prompts).
+      val targetCy = if (subject.kind == PhotoSubjectKind.FACE) 0.44f else 0.50f
+      val tolX = if (subject.faceCount > 1) 0.22f else 0.16f
+      val tolY = if (subject.faceCount > 1) 0.22f else 0.18f
+      val dx = box.cx - 0.50f
+      val dy = box.cy - targetCy
+      val centerH = if (dx < -tolX) -1 else if (dx > tolX) 1 else 0
+      val centerV = if (dy < -tolY) -1 else if (dy > tolY) 1 else 0
+      combineDirection(centerH, centerV, frontCamera)?.let { return it }
+
+      // Document flatness.
+      if (subject.kind == PhotoSubjectKind.DOCUMENT && subject.documentState == DocumentAlignmentState.HOLD_FLAT) {
+        return PhotoGuidance.FLAT
+      }
+
+      // Phone horizon tilt (for upright shots, not flat top-down documents).
+      if (subject.kind != PhotoSubjectKind.DOCUMENT && frame.rollDegrees.isFinite() && abs(frame.rollDegrees) > MAX_ROLL_DEGREES) {
+        return if (frame.rollDegrees > 0f) PhotoGuidance.TILT_LEFT else PhotoGuidance.TILT_RIGHT
+      }
+
+      // Face pose check for single portraits/selfies.
+      if (subject.kind == PhotoSubjectKind.FACE && subject.faceCount == 1 && !subject.facingCamera) {
+        return PhotoGuidance.FACE_FORWARD
+      }
+
       val dark = if (qualities.isEmpty()) frame.brightness < MIN_BRIGHTNESS
         else qualities.any { !it.brightness.isFinite() || it.brightness < MIN_BRIGHTNESS }
       if (dark || !frame.brightness.isFinite()) return PhotoGuidance.LOW_LIGHT
-      if (qualities.any { it.pixelWidth < 24 || it.pixelHeight < 24 }) return PhotoGuidance.CLOSER
-      val blur = if (qualities.isEmpty()) frame.sharpness < MIN_SHARPNESS
-        else qualities.any { !it.sharpness.isFinite() || it.sharpness < MIN_SHARPNESS }
-      if (blur || !frame.sharpness.isFinite()) return PhotoGuidance.BLUR
+
+      val minSharpness = if (qualities.isEmpty()) frame.sharpness
+        else qualities.minOf { if (it.sharpness.isFinite()) it.sharpness else 0f }
+      if (!minSharpness.isFinite() || minSharpness < MIN_SHARPNESS) return PhotoGuidance.BLUR
+
+      if (!frame.focusReady && minSharpness < FOCUS_BYPASS_SHARPNESS) return PhotoGuidance.FOCUS
+
       val motion = if (qualities.isEmpty()) frame.movement > 28f
         else qualities.any { !it.movement.isFinite() || it.movement > 28f }
       if (motion || !frame.movement.isFinite()) return PhotoGuidance.STEADY

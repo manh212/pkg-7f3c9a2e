@@ -46,10 +46,14 @@ internal class GuidedPhotoOutput private constructor(
 
   fun discard() {
     runCatching { stream?.close() }
-    runCatching {
-      if (uri != null) context.contentResolver.delete(uri, null, null)
-      else file?.delete()
-    }
+    runCatching { deleteSaved() }
+  }
+
+  fun deleteSaved(): Boolean = try {
+    if (uri != null) context.contentResolver.delete(uri, null, null) > 0
+    else file?.delete() == true
+  } catch (_: Exception) {
+    false
   }
 
   companion object {
