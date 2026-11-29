@@ -43,6 +43,7 @@ constexpr const char* kTag = "MeridianAAudio";
 constexpr int32_t kChannelCount = 2;
 
 // NDK constants defined explicitly so this compiles cleanly with minSdk 26 headers.
+constexpr aaudio_format_t kFormatPcmI24Packed = 3;  // AAUDIO_FORMAT_PCM_I24_PACKED (API 31+)
 constexpr aaudio_format_t kFormatPcmI32 = 4;        // AAUDIO_FORMAT_PCM_I32 (API 31+)
 constexpr int32_t kSessionIdNone = -1;              // AAUDIO_SESSION_ID_NONE (API 28+)
 
@@ -170,6 +171,15 @@ inline int16_t floatToInt16(float sample) {
   return static_cast<int16_t>(std::clamp(scaled, -32768L, 32767L));
 }
 
+inline void floatToInt24(float sample, uint8_t* dst) {
+  const float clamped = std::clamp(sample, -1.0f, 1.0f);
+  const long scaled = std::lrintf(clamped * 8388607.0f);
+  const int32_t v = static_cast<int32_t>(std::clamp(scaled, -8388608L, 8388607L));
+  dst[0] = static_cast<uint8_t>(v & 0xFF);
+  dst[1] = static_cast<uint8_t>((v >> 8) & 0xFF);
+  dst[2] = static_cast<uint8_t>((v >> 16) & 0xFF);
+}
+
 inline int32_t floatToInt32(float sample) {
   const double clamped = std::clamp(static_cast<double>(sample), -1.0, 1.0);
   const long long scaled = std::llround(clamped * 2147483647.0);
@@ -205,6 +215,8 @@ constexpr StreamProfile kProfiles[] = {
     {10, "p10", true, AAUDIO_SHARING_MODE_SHARED, kFormatPcmI32, false, true, 31},
     {11, "p11", true, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_PCM_FLOAT, false, false, 26},
     {12, "p12", true, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_PCM_FLOAT, false, false, 26},
+    {13, "p13", true, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_UNSPECIFIED, false, false, 26},
+    {14, "p14", true, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_UNSPECIFIED, false, false, 26},
 };
 
 const StreamProfile* findProfile(int32_t profileId) {
@@ -227,6 +239,7 @@ struct StreamHandle {
 
   // Scratch buffers for blocking non-float writes.
   std::vector<int16_t> i16Scratch;
+  std::vector<uint8_t> i24Scratch;
   std::vector<int32_t> i32Scratch;
 
   // Lock-free SPSC ring buffer (only allocated when useCallback == true).
@@ -255,6 +268,8 @@ void zeroOutput(void* audioData, aaudio_format_t format, int32_t numFrames) {
   const size_t sampleCount = static_cast<size_t>(numFrames) * kChannelCount;
   if (format == AAUDIO_FORMAT_PCM_I16) {
     std::memset(audioData, 0, sampleCount * sizeof(int16_t));
+  } else if (format == kFormatPcmI24Packed) {
+    std::memset(audioData, 0, sampleCount * 3);
   } else if (format == kFormatPcmI32) {
     std::memset(audioData, 0, sampleCount * sizeof(int32_t));
   } else {
@@ -298,6 +313,13 @@ aaudio_data_callback_result_t onDataCallback(
         int16_t* out2 = out + count1;
         for (size_t i = 0; i < count2; ++i) out2[i] = floatToInt16(src2[i]);
       }
+    } else if (h->format == kFormatPcmI24Packed) {
+      auto* out = static_cast<uint8_t*>(audioData);
+      for (size_t i = 0; i < count1; ++i) floatToInt24(src1[i], out + i * 3);
+      if (count2 > 0) {
+        uint8_t* out2 = out + count1 * 3;
+        for (size_t i = 0; i < count2; ++i) floatToInt24(src2[i], out2 + i * 3);
+      }
     } else if (h->format == kFormatPcmI32) {
       auto* out = static_cast<int32_t*>(audioData);
       for (size_t i = 0; i < count1; ++i) out[i] = floatToInt32(src1[i]);
@@ -321,6 +343,9 @@ aaudio_data_callback_result_t onDataCallback(
     if (h->format == AAUDIO_FORMAT_PCM_I16) {
       auto* out = static_cast<int16_t*>(audioData) + offsetSamples;
       std::memset(out, 0, static_cast<size_t>(remaining) * kChannelCount * sizeof(int16_t));
+    } else if (h->format == kFormatPcmI24Packed) {
+      auto* out = static_cast<uint8_t*>(audioData) + offsetSamples * 3;
+      std::memset(out, 0, static_cast<size_t>(remaining) * kChannelCount * 3);
     } else if (h->format == kFormatPcmI32) {
       auto* out = static_cast<int32_t*>(audioData) + offsetSamples;
       std::memset(out, 0, static_cast<size_t>(remaining) * kChannelCount * sizeof(int32_t));
@@ -435,6 +460,8 @@ const char* formatName(aaudio_format_t format) {
       return "i16";
     case AAUDIO_FORMAT_PCM_FLOAT:
       return "f32";
+    case kFormatPcmI24Packed:
+      return "i24";
     case kFormatPcmI32:
       return "i32";
     default:
@@ -517,7 +544,9 @@ StreamHandle* tryOpenProfile(
   handle->format = profile.format;
 
   AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
-  AAudioStreamBuilder_setFormat(builder, profile.format);
+  if (profile.format != AAUDIO_FORMAT_UNSPECIFIED) {
+    AAudioStreamBuilder_setFormat(builder, profile.format);
+  }
   AAudioStreamBuilder_setChannelCount(builder, kChannelCount);
   if (profile.requestExplicitSampleRate && sampleRate > 0) {
     AAudioStreamBuilder_setSampleRate(builder, sampleRate);
@@ -568,6 +597,17 @@ StreamHandle* tryOpenProfile(
   const int32_t burst = std::max(1, AAudioStream_getFramesPerBurst(stream));
   const aaudio_sharing_mode_t actualSharing = AAudioStream_getSharingMode(stream);
   const aaudio_format_t actualFormat = AAudioStream_getFormat(stream);
+
+  const bool formatSupported =
+      actualFormat == AAUDIO_FORMAT_PCM_FLOAT || actualFormat == AAUDIO_FORMAT_PCM_I16 ||
+      actualFormat == kFormatPcmI24Packed || actualFormat == kFormatPcmI32;
+  if (!formatSupported) {
+    std::ostringstream oss;
+    oss << "unsupported_fmt=" << actualFormat;
+    outStatus = oss.str();
+    AAudioStream_close(stream);
+    return nullptr;
+  }
 
   if (perfMode != AAUDIO_PERFORMANCE_MODE_LOW_LATENCY) {
     std::ostringstream oss;
@@ -704,12 +744,18 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeProb
     }
   }
 
+  const std::string mmapPolicy = getSystemProperty("aaudio.mmap_policy");
+  const std::string mmapExcl = getSystemProperty("aaudio.mmap_exclusive_policy");
   std::ostringstream full;
   if (bestProfileId > 0) {
-    full << "best=" << bestDesc << " | probe=[" << report.str() << "]";
+    full << "best=" << bestDesc;
   } else {
-    full << "best=AudioTrack | probe=[" << report.str() << "]";
+    full << "best=AudioTrack";
   }
+  full << " | props=[mmap_policy=" << (mmapPolicy.empty() ? "unset" : mmapPolicy)
+       << ",mmap_excl=" << (mmapExcl.empty() ? "unset" : mmapExcl)
+       << ",usage=" << androidUsage << "]"
+       << " | probe=[" << report.str() << "]";
   setLastProbeSummary(full.str());
   __android_log_print(ANDROID_LOG_INFO, kTag, "Audio path probe finished: %s", full.str().c_str());
   return bestProfileId;
@@ -854,6 +900,15 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeWrit
       h->i16Scratch[i] = floatToInt16(ptr[i]);
     }
     written = AAudioStream_write(h->stream, h->i16Scratch.data(), numFrames, timeoutNanos);
+  } else if (h->format == kFormatPcmI24Packed) {
+    const size_t sampleCount = static_cast<size_t>(numFrames) * kChannelCount;
+    if (h->i24Scratch.size() < sampleCount * 3) {
+      h->i24Scratch.resize(sampleCount * 3);
+    }
+    for (size_t i = 0; i < sampleCount; ++i) {
+      floatToInt24(ptr[i], h->i24Scratch.data() + i * 3);
+    }
+    written = AAudioStream_write(h->stream, h->i24Scratch.data(), numFrames, timeoutNanos);
   } else if (h->format == kFormatPcmI32) {
     const size_t sampleCount = static_cast<size_t>(numFrames) * kChannelCount;
     if (h->i32Scratch.size() < sampleCount) {
