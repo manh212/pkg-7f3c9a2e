@@ -66,6 +66,11 @@ internal class NativeAAudioOutput private constructor(@Volatile private var hand
       if (handle != 0L) nativeSetBufferSizeInFrames(handle, frames) else -1
     }
 
+  fun getHardwareDelayNanos(): Long {
+    val current = handle
+    return if (current != 0L) nativeGetHardwareDelayNanos(current) else -1L
+  }
+
   fun pauseAndFlush() {
     synchronized(closeLock) {
       if (handle != 0L) nativePauseAndFlush(handle)
@@ -285,5 +290,7 @@ internal class NativeAAudioOutput private constructor(@Volatile private var hand
     @JvmStatic private external fun nativeIsPlaying(handle: Long): Boolean
 
     @JvmStatic private external fun nativeIsMMapUsed(handle: Long): Boolean
+
+    @JvmStatic private external fun nativeGetHardwareDelayNanos(handle: Long): Long
   }
 }

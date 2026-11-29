@@ -23,6 +23,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
+import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
@@ -36,7 +37,6 @@ import com.google.android.accessibility.utils.BatteryUsageTracker
 import com.google.android.accessibility.utils.LatencyExperiments
 import com.google.android.accessibility.utils.Performance
 import com.google.android.accessibility.utils.R
-import com.google.android.accessibility.utils.PerformanceHintHelper
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import java.nio.ByteBuffer
 import java.util.ArrayDeque
@@ -139,6 +139,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   @Volatile private var everHadFastPath = false
   @Volatile private var lastRoutedDeviceType: Int? = null
   @Volatile private var track: AudioTrack? = null
+  private var trackFramesWritten: Long = 0L
+  private val audioTimestamp = AudioTimestamp()
   // Set when no track can be made, or the track stops taking audio and cannot be remade. Then audio
   // plays the usual way.
   @Volatile private var broken = false
@@ -1014,7 +1016,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
   /** Stops using the low-latency track: everything waiting plays the usual way. */
   private fun giveUp() {
+    val notifyManualError: Boolean
+    val failedProfile: Int
+    val statusSnapshot: String
     synchronized(lock) {
+      notifyManualError = manualProfileMode && preferredAAudioProfile > 0
+      failedProfile = preferredAAudioProfile
+      statusSnapshot = aaudioStatus
       broken = true
       brokenAtMs = SystemClock.uptimeMillis()
       consecutiveGiveUps++
@@ -1029,6 +1037,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         interrupt(nativeOutput, track)
         lock.notifyAll()
       }
+    }
+    if (notifyManualError) {
+      notifyManualProfileError(appContext, failedProfile, statusSnapshot)
     }
   }
 
@@ -1074,7 +1085,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
   private fun run() {
     Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-    PerformanceHintHelper.registerWorkerThread(Process.myTid())
     val buffer = FloatArray(burstFrames * 2)
     while (true) {
       val currentNative: NativeAAudioOutput?
@@ -1198,8 +1208,15 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         for (stream in starts) {
           callbacks.execute { stream.reportAudioSubmitted(submittedAt) }
         }
-        for (stream in soundStarts) {
-          callbacks.execute { Performance.getInstance().onFirstSoundSubmitted(stream.id, submittedAt) }
+        if (soundStarts.isNotEmpty()) {
+          val hwDelayMs = estimateHardwareDelayMs(currentNative, output)
+          val heardAt = submittedAt + hwDelayMs
+          for (stream in soundStarts) {
+            callbacks.execute {
+              Performance.getInstance().onFirstSoundSubmitted(stream.id, submittedAt)
+              Performance.getInstance().onFirstSoundHeard(stream.id, heardAt)
+            }
+          }
         }
         continue
       }
@@ -1272,6 +1289,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   }
 
   private fun keepUpNative(output: NativeAAudioOutput) {
+    if (manualProfileMode) return
     val count = output.xRunCount
     if (starting || settleWrites > 0) {
       starting = false
@@ -1336,36 +1354,12 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           aaudioPermanentlyUnavailable = true
         }
       }
-      if (opened == null && manual && requestedProfile > 0 && NativeAAudioOutput.isAvailable) {
-        // Manual profile truly could not open even after native retries: step down to the next
-        // lower available profile in the measured ranking and notify the user.
-        val lowerCandidates = findLowerProfiles(audioProbeSummary, requestedProfile)
-        var steppedProfile = NativeAAudioOutput.PROFILE_USE_AUDIOTRACK
-        for (candidate in lowerCandidates) {
-          if (candidate == NativeAAudioOutput.PROFILE_USE_AUDIOTRACK) {
-            steppedProfile = candidate
-            break
-          }
-          val retryOpen =
-            NativeAAudioOutput.open(
-              sampleRate = sampleRate,
-              androidUsage = attributes.usage,
-              deviceId = detour?.id ?: 0,
-              initialBursts = if (smallBufferEnabled && !outgrewSmallBuffer) 1 else QUEUED_BURSTS,
-              preferredProfileId = candidate,
-              strictProfile = true,
-            )
-          if (retryOpen != null && retryOpen.sampleRate == sampleRate) {
-            opened = retryOpen
-            aaudioStatus = NativeAAudioOutput.lastOpenStatus
-            steppedProfile = candidate
-            break
-          }
-          retryOpen?.close()
-        }
-        preferredAAudioProfile = steppedProfile
-        persistProfileSelection(appContext, attributes.usage, steppedProfile, manual = true)
-        notifyManualProfileFallback(appContext, requestedProfile, steppedProfile)
+      if (opened == null && manual && requestedProfile > 0) {
+        // Manual mode never steps down or falls back to AudioTrack: surface the error and stop.
+        nativeOutput = null
+        track = null
+        notifyManualProfileError(appContext, requestedProfile, aaudioStatus)
+        return false
       }
       if (opened != null) {
         aaudioPermanentlyUnavailable = false
@@ -1409,7 +1403,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     smallBufferEnabled =
       runCatching {
         SharedPreferencesUtils.getSharedPreferences(appContext)
-          .getBoolean(PREF_SMALL_AUDIO_BUFFER, true)
+          .getBoolean(PREF_SMALL_AUDIO_BUFFER, false)
       }.getOrDefault(false)
     if (!NativeAAudioOutput.isAvailable) return false
     val stamp = buildCalibrationStamp(appContext, sampleRate)
@@ -1533,6 +1527,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       if (output.playState == AudioTrack.PLAYSTATE_PLAYING) {
         output.pause()
         output.flush()
+        trackFramesWritten = 0L
       }
     } catch (e: IllegalStateException) {
       // Released already.
@@ -1569,7 +1564,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         if (fastPath) {
           // Prime the fast mixer with one silent burst (~5.3 ms at 48 kHz) so the DAC/amp
           // unmutes cleanly on silence rather than popping on the first speech sample.
-          output.write(silentBurst, 0, silentBurst.size, AudioTrack.WRITE_BLOCKING)
+          val primedCount = output.write(silentBurst, 0, silentBurst.size, AudioTrack.WRITE_BLOCKING)
+          if (primedCount > 0) trackFramesWritten += primedCount / 2
         } else {
           waking = true
         }
@@ -1592,6 +1588,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         return false
       }
     if (count != buffer.size) return false
+    trackFramesWritten += count / 2
     lastWrite = SystemClock.uptimeMillis()
     waking = false
     try {
@@ -1600,6 +1597,40 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       return false
     }
     return true
+  }
+
+  private fun estimateHardwareDelayMs(
+    currentNative: NativeAAudioOutput?,
+    output: AudioTrack?,
+  ): Long {
+    if (currentNative != null) {
+      val nanos = currentNative.getHardwareDelayNanos()
+      if (nanos >= 0L) return nanos / 1_000_000L
+      val bufFrames = currentNative.bufferSizeInFrames.takeIf { it > 0 } ?: burstFrames
+      return maxOf(0L, bufFrames.toLong() * 1000L / maxOf(1, sampleRate))
+    }
+    if (output != null) {
+      val gotTs =
+        try {
+          output.getTimestamp(audioTimestamp)
+        } catch (_: IllegalStateException) {
+          false
+        }
+      if (gotTs) {
+        val pendingFrames = maxOf(0L, trackFramesWritten - audioTimestamp.framePosition)
+        val presentedNano =
+          audioTimestamp.nanoTime + (pendingFrames * 1_000_000_000L) / maxOf(1, sampleRate)
+        return maxOf(0L, (presentedNano - System.nanoTime()) / 1_000_000L)
+      }
+      val bufFrames =
+        try {
+          output.bufferSizeInFrames.takeIf { it > 0 } ?: burstFrames
+        } catch (_: IllegalStateException) {
+          burstFrames
+        }
+      return maxOf(0L, bufFrames.toLong() * 1000L / maxOf(1, sampleRate))
+    }
+    return 0L
   }
 
   private fun idleLimit(): Int =
@@ -1672,6 +1703,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         .setBufferSizeInBytes(minBytes)
         .build()
         .also {
+          trackFramesWritten = 0L
           detour?.let { device -> it.setPreferredDevice(device) }
           fitBuffer(it)
           // Moving to another output, such as Bluetooth, can lose or gain the fast path.
@@ -1889,6 +1921,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
    * burst at a time on the fast path, and double without it.
    */
   private fun keepUp(output: AudioTrack) {
+    if (manualProfileMode) return
     val count = output.underrunCount
     if (starting || settleWrites > 0) {
       starting = false
@@ -2080,7 +2113,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     private const val DEFAULT_BURST = 192
     private const val QUEUED_BURSTS = 2
     @JvmStatic
-    var smallBufferEnabled: Boolean = true
+    var smallBufferEnabled: Boolean = false
       set(value) {
         if (field == value) return
         field = value
@@ -2555,7 +2588,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     fun isSmallAudioBufferEnabled(context: Context): Boolean =
       runCatching {
         SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
-          .getBoolean(PREF_SMALL_AUDIO_BUFFER, true)
+          .getBoolean(PREF_SMALL_AUDIO_BUFFER, false)
       }.getOrDefault(false)
 
     @JvmStatic
@@ -2706,6 +2739,46 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       return lower
     }
 
+    @Volatile private var manualErrorSpeaker: ((String) -> Unit)? = null
+    @Volatile private var lastManualErrorNoticeMs: Long = 0L
+    private const val MANUAL_ERROR_NOTICE_COOLDOWN_MS = 5_000L
+
+    @JvmStatic
+    fun setManualErrorSpeaker(speaker: ((String) -> Unit)?) {
+      manualErrorSpeaker = speaker
+    }
+
+    private fun notifyManualProfileError(
+      appContext: Context,
+      failedProfileId: Int,
+      reason: String,
+    ) {
+      val now = SystemClock.uptimeMillis()
+      if (now - lastManualErrorNoticeMs < MANUAL_ERROR_NOTICE_COOLDOWN_MS) return
+      lastManualErrorNoticeMs = now
+      val options = getAvailableAudioProfiles(appContext)
+      val failedDisplay =
+        options.firstOrNull { it.profileId == failedProfileId }?.displayNumber ?: failedProfileId
+      LogUtils.e(
+        TAG,
+        "Manual audio profile p%d failed (%s); keeping profile without fallback",
+        failedProfileId,
+        reason,
+      )
+      Handler(Looper.getMainLooper()).post {
+        runCatching {
+          val msg =
+            appContext.getString(
+              R.string.audio_path_manual_error_notice,
+              failedDisplay,
+              reason,
+            )
+          Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
+          manualErrorSpeaker?.invoke(msg)
+        }
+      }
+    }
+
     private fun notifyManualProfileFallback(
       appContext: Context,
       failedProfileId: Int,
@@ -2740,7 +2813,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     private fun buildCalibrationStamp(@Suppress("UNUSED_PARAMETER") context: Context, sampleRate: Int): String {
       // Tie automatic calibration to the OS/ROM build fingerprint and sample rate only,
       // so updating Meridian itself keeps the saved optimal audio path without re-probing.
-      return "v5|${Build.FINGERPRINT}|$sampleRate"
+      return "v4|${Build.FINGERPRINT}|$sampleRate"
     }
 
     /** Clears saved audio-path calibration and re-runs the probe immediately on demand. */
