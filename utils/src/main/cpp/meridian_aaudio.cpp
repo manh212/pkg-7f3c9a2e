@@ -46,6 +46,8 @@ constexpr int32_t kChannelCount = 2;
 constexpr aaudio_format_t kFormatPcmI24Packed = 3;  // AAUDIO_FORMAT_PCM_I24_PACKED (API 31+)
 constexpr aaudio_format_t kFormatPcmI32 = 4;        // AAUDIO_FORMAT_PCM_I32 (API 31+)
 constexpr int32_t kSessionIdNone = -1;              // AAUDIO_SESSION_ID_NONE (API 28+)
+constexpr int32_t kAllowCaptureByNone = 3;          // AAUDIO_ALLOW_CAPTURE_BY_NONE (API 29+)
+constexpr int32_t kSpatializationBehaviorNever = 2; // AAUDIO_SPATIALIZATION_BEHAVIOR_NEVER (API 32+)
 
 std::mutex gStatusMutex;
 std::string gLastOpenStatus = "unattempted";
@@ -65,6 +67,8 @@ void setLastProbeSummary(const std::string& summary) {
 using SetUsageFn = void (*)(AAudioStreamBuilder*, aaudio_usage_t);
 using SetContentTypeFn = void (*)(AAudioStreamBuilder*, aaudio_content_type_t);
 using SetSessionIdFn = void (*)(AAudioStreamBuilder*, int32_t);
+using SetAllowedCapturePolicyFn = void (*)(AAudioStreamBuilder*, int32_t);
+using SetSpatializationBehaviorFn = void (*)(AAudioStreamBuilder*, int32_t);
 using IsMMapUsedFn = bool (*)(AAudioStream*);
 
 SetUsageFn resolveSetUsage() {
@@ -81,6 +85,18 @@ SetContentTypeFn resolveSetContentType() {
 SetSessionIdFn resolveSetSessionId() {
   static auto fn =
       reinterpret_cast<SetSessionIdFn>(dlsym(RTLD_DEFAULT, "AAudioStreamBuilder_setSessionId"));
+  return fn;
+}
+
+SetAllowedCapturePolicyFn resolveSetAllowedCapturePolicy() {
+  static auto fn = reinterpret_cast<SetAllowedCapturePolicyFn>(
+      dlsym(RTLD_DEFAULT, "AAudioStreamBuilder_setAllowedCapturePolicy"));
+  return fn;
+}
+
+SetSpatializationBehaviorFn resolveSetSpatializationBehavior() {
+  static auto fn = reinterpret_cast<SetSpatializationBehaviorFn>(
+      dlsym(RTLD_DEFAULT, "AAudioStreamBuilder_setSpatializationBehavior"));
   return fn;
 }
 
@@ -150,6 +166,8 @@ aaudio_usage_t mapAudioUsage(jint androidUsage) {
       return AAUDIO_USAGE_ASSISTANCE_NAVIGATION_GUIDANCE;
     case 13:  // USAGE_ASSISTANCE_SONIFICATION
       return AAUDIO_USAGE_ASSISTANCE_SONIFICATION;
+    case 14:  // USAGE_GAME
+      return AAUDIO_USAGE_GAME;
     case 16:  // USAGE_ASSISTANT
       return AAUDIO_USAGE_ASSISTANT;
     default:
@@ -195,6 +213,7 @@ struct StreamProfile {
   bool setContentTypeSpeech;
   bool requestExplicitSampleRate;
   int32_t minApiLevel;
+  bool preferGameUsage;
 };
 
 // Candidate AAudio profiles probed on first launch and after app/OS updates:
@@ -203,20 +222,24 @@ struct StreamProfile {
 // - p9..p10: callback mode with PCM_I32 (API 31+, for modern 32-bit MMAP mixPorts)
 // - p11..p12: callback mode with Unspecified sample rate (avoids HAL SRC fallback)
 constexpr StreamProfile kProfiles[] = {
-    {1, "p1", false, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_PCM_FLOAT, true, true, 26},
-    {2, "p2", false, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_PCM_FLOAT, false, false, 26},
-    {3, "p3", false, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_PCM_FLOAT, false, true, 26},
-    {4, "p4", false, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_PCM_I16, false, true, 26},
-    {5, "p5", true, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_PCM_FLOAT, false, true, 26},
-    {6, "p6", true, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_PCM_I16, false, true, 26},
-    {7, "p7", true, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_PCM_FLOAT, false, true, 26},
-    {8, "p8", true, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_PCM_I16, false, true, 26},
-    {9, "p9", true, AAUDIO_SHARING_MODE_EXCLUSIVE, kFormatPcmI32, false, true, 31},
-    {10, "p10", true, AAUDIO_SHARING_MODE_SHARED, kFormatPcmI32, false, true, 31},
-    {11, "p11", true, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_PCM_FLOAT, false, false, 26},
-    {12, "p12", true, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_PCM_FLOAT, false, false, 26},
-    {13, "p13", true, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_UNSPECIFIED, false, false, 26},
-    {14, "p14", true, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_UNSPECIFIED, false, false, 26},
+    {1, "p1", false, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_PCM_FLOAT, true, true, 26, false},
+    {2, "p2", false, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_PCM_FLOAT, false, false, 26, false},
+    {3, "p3", false, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_PCM_FLOAT, false, true, 26, false},
+    {4, "p4", false, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_PCM_I16, false, true, 26, false},
+    {5, "p5", true, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_PCM_FLOAT, false, true, 26, false},
+    {6, "p6", true, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_PCM_I16, false, true, 26, false},
+    {7, "p7", true, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_PCM_FLOAT, false, true, 26, false},
+    {8, "p8", true, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_PCM_I16, false, true, 26, false},
+    {9, "p9", true, AAUDIO_SHARING_MODE_EXCLUSIVE, kFormatPcmI32, false, true, 31, false},
+    {10, "p10", true, AAUDIO_SHARING_MODE_SHARED, kFormatPcmI32, false, true, 31, false},
+    {11, "p11", true, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_PCM_FLOAT, false, false, 26, false},
+    {12, "p12", true, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_PCM_FLOAT, false, false, 26, false},
+    {13, "p13", true, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_UNSPECIFIED, false, false, 26, false},
+    {14, "p14", true, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_UNSPECIFIED, false, false, 26, false},
+    // Game-usage variants (only active when user selects Media volume): bypasses OEM Dolby/EQ
+    // paths on some Chinese ROMs while keeping the Media volume slider.
+    {15, "p15", true, AAUDIO_SHARING_MODE_EXCLUSIVE, AAUDIO_FORMAT_UNSPECIFIED, false, false, 28, true},
+    {16, "p16", true, AAUDIO_SHARING_MODE_SHARED, AAUDIO_FORMAT_UNSPECIFIED, false, false, 28, true},
 };
 
 const StreamProfile* findProfile(int32_t profileId) {
@@ -527,6 +550,10 @@ StreamHandle* tryOpenProfile(
     outStatus = "api_unsupported";
     return nullptr;
   }
+  if (profile.preferGameUsage && androidUsage != 1) {
+    outStatus = "media_only";
+    return nullptr;
+  }
 
   AAudioStreamBuilder* builder = nullptr;
   aaudio_result_t res = AAudio_createStreamBuilder(&builder);
@@ -561,9 +588,10 @@ StreamHandle* tryOpenProfile(
     AAudioStreamBuilder_setErrorCallback(builder, onErrorCallback, handle.get());
   }
 
+  const jint effectiveUsage = profile.preferGameUsage ? 14 : androidUsage;
   if (android_get_device_api_level() >= 28) {
     if (auto setUsage = resolveSetUsage()) {
-      setUsage(builder, mapAudioUsage(androidUsage));
+      setUsage(builder, mapAudioUsage(effectiveUsage));
     }
     if (profile.setContentTypeSpeech) {
       if (auto setContentType = resolveSetContentType()) {
@@ -573,6 +601,18 @@ StreamHandle* tryOpenProfile(
     // Explicitly opt out of system audio effects session so effects never force a slow path.
     if (auto setSessionId = resolveSetSessionId()) {
       setSessionId(builder, kSessionIdNone);
+    }
+  }
+  // Opt out of playback capture (API 29+) and spatializer/Dolby mixing (API 32+) so OEM audio
+  // pipelines do not force Meridian off the lowest-latency path.
+  if (android_get_device_api_level() >= 29) {
+    if (auto setCapturePolicy = resolveSetAllowedCapturePolicy()) {
+      setCapturePolicy(builder, kAllowCaptureByNone);
+    }
+  }
+  if (android_get_device_api_level() >= 32) {
+    if (auto setSpatial = resolveSetSpatializationBehavior()) {
+      setSpatial(builder, kSpatializationBehaviorNever);
     }
   }
 
