@@ -182,7 +182,7 @@
       android:summary="@string/summary_pref_audio_path_manual_profile" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:key="pref_audio_small_buffer"
-      android:defaultValue="true"
+      android:defaultValue="false"
       android:title="@string/title_pref_audio_small_buffer"
       android:summary="@string/summary_pref_audio_small_buffer" />
   <PreferenceCategory
