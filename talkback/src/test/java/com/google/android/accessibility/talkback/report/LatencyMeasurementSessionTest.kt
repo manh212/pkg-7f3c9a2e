@@ -1,19 +1,18 @@
 package com.google.android.accessibility.talkback.report
 
 import android.content.Context
-import androidx.test.core.app.ApplicationProvider
-import com.google.android.accessibility.utils.Performance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LatencyMeasurementSessionTest {
-  private val context: Context = ApplicationProvider.getApplicationContext()
+  private val context: Context = RuntimeEnvironment.getApplication()
 
   @Test
   fun emptySamplesProducesHelpfulPrompt() {
@@ -29,10 +28,7 @@ class LatencyMeasurementSessionTest {
   }
 
   @Test
-  fun reportSeparatesCompletedFromInterruptedAndIncludesCacheAndBuffer() {
-    val perf = Performance()
-    perf.startNavigationMeasurement()
-    // Build report using gestureLabel and percentile verification
+  fun gestureLabelsAreReadableVietnamese() {
     assertEquals("Vuốt sang trái", LatencyMeasurementSession.gestureLabel("GESTURE_SWIPE_LEFT"))
     assertEquals("Vuốt sang phải", LatencyMeasurementSession.gestureLabel("GESTURE_SWIPE_RIGHT"))
     assertEquals("Nhấn đúp", LatencyMeasurementSession.gestureLabel("GESTURE_DOUBLE_TAP"))
