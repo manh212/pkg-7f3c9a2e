@@ -310,7 +310,6 @@ pref_screen_recognition_method
 pref_screen_recognition_settings
 pref_scripts_key
 pref_select_keymap
-pref_selection_mode_reading_control
 pref_selector_actions_key
 pref_selector_alarm_volume_key
 pref_selector_audio_focus_key
