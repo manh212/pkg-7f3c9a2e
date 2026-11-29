@@ -76,7 +76,7 @@ class GuidedPhotoControllerTest {
     val actualStart = run.now
     run.controller.started(three.ticket, actualStart)
     run.controller.spoken(three.ticket, true)
-    repeat(4) { run.sample(frame(), acknowledge = false) }
+    repeat(5) { run.sample(frame(), acknowledge = false) }
     val two = run.sayings().single { it.message == R.string.guided_photo_two }
     run.controller.spoken(two.ticket, true)
     repeat(4) { run.sample(frame(), acknowledge = false) }
