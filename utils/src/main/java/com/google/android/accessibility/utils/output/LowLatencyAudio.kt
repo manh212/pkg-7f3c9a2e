@@ -939,7 +939,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     if (profileId <= 0) return false
     val probed = NativeAAudioOutput.parseProbeSummary(audioProbeSummary)
     return probed.firstOrNull { it.profileId == profileId }?.speedTier ==
-      NativeAAudioOutput.SpeedTier.VERY_FAST
+      NativeAAudioOutput.Companion.SpeedTier.VERY_FAST
   }
 
   /** Temporarily yields AAudio MMAP to AudioTrack while external audio is playing. */
