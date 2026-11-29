@@ -88,6 +88,9 @@ public final class SettingsSearchIndex {
       resources = context.getResources();
       filter = new TalkBackPreferenceFilter(context);
       pending.add(new Screen(BASE + "TalkBackPreferenceFragment", R.xml.preferences, "", new Bundle(), false));
+      pending.add(
+          new Screen(
+              BASE + "ContextMenuFragment", R.xml.context_menu_preferences, "", new Bundle(), false));
     }
 
     public boolean step() {
