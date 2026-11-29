@@ -1952,6 +1952,8 @@
   <string name="title_pref_recalibrate_audio_path">Đo lại nguồn âm thanh tốt nhất</string>
   <string name="summary_pref_recalibrate_audio_path">Đo thủ công đường dẫn âm thanh độ trễ thấp cho thiết bị này</string>
   <string name="title_pref_audio_path_manual_profile">Cấu hình âm thanh</string>
+  <string name="title_pref_audio_small_buffer">Bộ đệm âm thanh nhỏ</string>
+  <string name="summary_pref_audio_small_buffer">Dùng 1 nhịp đệm để giảm thêm độ trễ phát âm thanh; tự động tăng lại nếu phát hiện rè hoặc hụt tiếng.</string>
   <string name="summary_pref_audio_path_manual_profile">Chọn thủ công cấu hình âm thanh có sẵn hoặc dùng chế độ tự động chuyển</string>
   <string name="audio_profile_option_auto">Tự động (tự chuyển cấu hình tối ưu)</string>
   <string name="audio_profile_option_numbered">Cấu hình %1$d (%2$s)</string>
