@@ -47,6 +47,7 @@ import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.FormFactorUtils;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.Role;
+import com.google.android.accessibility.utils.WebInterfaceUtils;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -70,11 +71,26 @@ public class EditingAndSelectingMenu implements NodeMenu {
     isAndroidWear = FormFactorUtils.isAndroidWear();
   }
 
+  private static boolean isNonEditableWebContent(AccessibilityNodeInfoCompat node) {
+    if (node == null || node.isEditable() || Role.getRole(node) == Role.ROLE_EDIT_TEXT) {
+      return false;
+    }
+    return AccessibilityNodeInfoUtils.isSelfOrAncestorRoleWebView(node)
+        || WebInterfaceUtils.isWebContainer(node)
+        || !TextUtils.isEmpty(AccessibilityNodeInfoUtils.getChromeRole(node));
+  }
+
   @Override
   public boolean accept(Context context, AccessibilityNodeInfoCompat node) {
     AccessibilityNodeInfoCompat editingNode =
         accessibilityFocusMonitor.getEditingNodeFromFocusedKeyboard(node);
-    return acceptEditingAndSelectingMenu(node, editingNode);
+    if (!acceptEditingAndSelectingMenu(node, editingNode)) {
+      return false;
+    }
+    if (editingNode == null && isNonEditableWebContent(node)) {
+      return !getMenuItemsForNode(context, node, /* includeAncestors= */ false).isEmpty();
+    }
+    return true;
   }
 
   private static boolean acceptEditingAndSelectingMenu(
@@ -187,7 +203,8 @@ public class EditingAndSelectingMenu implements NodeMenu {
       items.add(select);
     }
 
-    if (!node.isPassword()) {
+    boolean nonEditableWeb = isNonEditableWebContent(node);
+    if (!node.isPassword() && !nonEditableWeb) {
       items.add(
           ContextMenu.createMenuItem(
               context,
@@ -248,7 +265,7 @@ public class EditingAndSelectingMenu implements NodeMenu {
     }
 
     // TODO Use a checkable menu item once supported.
-    if (!isAndroidWear) {
+    if (!isAndroidWear && !nonEditableWeb) {
       final ContextMenuItem selectionMode;
       if (actorState.getDirectionNavigation().isSelectionModeActive()) {
         selectionMode =

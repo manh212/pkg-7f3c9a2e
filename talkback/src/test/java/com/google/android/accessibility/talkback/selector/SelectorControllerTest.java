@@ -21,97 +21,58 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
-import android.content.Context;
-import android.content.SharedPreferences;
 import android.view.accessibility.AccessibilityNodeInfo;
-import com.google.android.accessibility.talkback.R;
-import com.google.android.accessibility.utils.SharedPreferencesUtils;
-import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.RuntimeEnvironment;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.annotation.Config;
 
-/**
- * Tests the gate behind "Change reading control in selection mode": while the switch is off,
- * focus changes within web content must keep the user's reading control instead of replacing it
- * with a contextual setting, such as Actions. While the switch is on, or outside
- * web content, focus changes behave as before. The switch is off by default.
- */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public class SelectorControllerTest {
 
-  private Context context;
-  private SharedPreferences prefs;
-  private String selectionModeReadingControlKey;
-
-  @Before
-  public void setUp() {
-    context = RuntimeEnvironment.getApplication();
-    prefs = SharedPreferencesUtils.getSharedPreferences(context);
-    prefs.edit().clear().commit();
-    selectionModeReadingControlKey =
-        context.getString(R.string.pref_selection_mode_reading_control_key);
+  @Test
+  public void focusInsideWebView_keepsReadingControl() {
+    assertTrue(keepsReadingControlInWebContent(webChildNode()));
   }
 
   @Test
-  public void switchOff_focusInsideWebView_keepsReadingControl() {
-    setSwitch(false);
-    assertTrue(keepsReadingControlInWebContent(context, prefs, webChildNode()));
+  public void focusOnWebViewItself_keepsReadingControl() {
+    assertTrue(keepsReadingControlInWebContent(webViewNode()));
   }
 
   @Test
-  public void switchOff_focusOnWebViewItself_keepsReadingControl() {
-    setSwitch(false);
-    assertTrue(keepsReadingControlInWebContent(context, prefs, webViewNode()));
+  public void focusOnEditableWebText_allowsContextualReadingControl() {
+    AccessibilityNodeInfo input = node(webViewNode(), "android.widget.EditText");
+    input.setEditable(true);
+    assertFalse(keepsReadingControlInWebContent(input));
   }
 
   @Test
-  public void switchOn_focusInsideWebView_doesNotKeepReadingControl() {
-    setSwitch(true);
-    assertFalse(keepsReadingControlInWebContent(context, prefs, webChildNode()));
-  }
-
-  @Test
-  public void switchUnset_focusInsideWebView_keepsReadingControl() {
-    // The switch is off by default, so reading control is kept until the user turns it on.
-    assertTrue(keepsReadingControlInWebContent(context, prefs, webChildNode()));
-  }
-
-  @Test
-  public void switchOff_focusOutsideWebContent_doesNotKeepReadingControl() {
-    setSwitch(false);
+  public void focusOutsideWebContent_doesNotKeepReadingControl() {
     AccessibilityNodeInfo root = node(null, "android.widget.FrameLayout");
     AccessibilityNodeInfo button = node(root, "android.widget.Button");
-    assertFalse(keepsReadingControlInWebContent(context, prefs, button));
+    assertFalse(keepsReadingControlInWebContent(button));
   }
 
   @Test
-  public void switchOff_chromeWebActionsNodeWithoutWebViewAncestor_keepsReadingControl() {
-    setSwitch(false);
+  public void chromeWebActionsNodeWithoutWebViewAncestor_keepsReadingControl() {
     AccessibilityNodeInfo root = node(null, "android.widget.FrameLayout");
     AccessibilityNodeInfo link = node(root, "android.view.View");
     link.addAction(AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT);
     seal(root, link);
-    assertTrue(keepsReadingControlInWebContent(context, prefs, link));
+    assertTrue(keepsReadingControlInWebContent(link));
   }
 
   @Test
-  public void switchOff_chromeRoleNodeOrDescendantWithoutWebViewAncestor_keepsReadingControl() {
-    setSwitch(false);
+  public void chromeRoleNodeOrDescendantWithoutWebViewAncestor_keepsReadingControl() {
     AccessibilityNodeInfo root = node(null, "android.widget.FrameLayout");
     AccessibilityNodeInfo webContainer = node(root, "android.view.View");
     webContainer.getExtras().putCharSequence("AccessibilityNodeInfo.chromeRole", "rootWebArea");
     AccessibilityNodeInfo childText = node(webContainer, "android.widget.TextView");
-    assertTrue(keepsReadingControlInWebContent(context, prefs, webContainer));
-    assertTrue(keepsReadingControlInWebContent(context, prefs, childText));
-  }
-
-  private void setSwitch(boolean on) {
-    prefs.edit().putBoolean(selectionModeReadingControlKey, on).commit();
+    assertTrue(keepsReadingControlInWebContent(webContainer));
+    assertTrue(keepsReadingControlInWebContent(childText));
   }
 
   /** A node inside a web page: a text node within a container within the WebView. */

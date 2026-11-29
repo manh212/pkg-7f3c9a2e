@@ -4062,7 +4062,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (competingScreenReaderEnabled) {
       flags &= ~COMPETING_READER_INPUT_FLAGS;
     }
-    if (multiFingerGestureSupported && !competingScreenReaderEnabled) {
+    boolean touchExplorationActive =
+        supportsTouchScreen && exploreByTouch && !competingScreenReaderEnabled;
+    if (multiFingerGestureSupported && touchExplorationActive) {
       flags |=
           AccessibilityServiceInfo.FLAG_REQUEST_MULTI_FINGER_GESTURES
               | AccessibilityServiceInfo.FLAG_REQUEST_2_FINGER_PASSTHROUGH;
@@ -4071,13 +4073,13 @@ public class TalkBackService extends AccessibilityServiceCompat
           ~(AccessibilityServiceInfo.FLAG_REQUEST_MULTI_FINGER_GESTURES
               | AccessibilityServiceInfo.FLAG_REQUEST_2_FINGER_PASSTHROUGH);
     }
-    if (sendMotionEvents && !competingScreenReaderEnabled) {
+    if (sendMotionEvents && touchExplorationActive) {
       flags |= AccessibilityServiceInfo.FLAG_SEND_MOTION_EVENTS;
     } else {
       flags &= ~AccessibilityServiceInfo.FLAG_SEND_MOTION_EVENTS;
     }
     // Ensure the initial touch exploration request mode is correct.
-    if (supportsTouchScreen && exploreByTouch && !competingScreenReaderEnabled) {
+    if (touchExplorationActive) {
       flags |= AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE;
     } else {
       flags &= ~AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE;
@@ -5156,8 +5158,30 @@ public class TalkBackService extends AccessibilityServiceCompat
             || com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this))) {
       requestedState = false;
     }
-    requestServiceFlag(
-        AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE, requestedState);
+    int touchFlags = AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE;
+    if (FeatureSupport.isMultiFingerGestureSupported()) {
+      touchFlags |=
+          AccessibilityServiceInfo.FLAG_REQUEST_MULTI_FINGER_GESTURES
+              | AccessibilityServiceInfo.FLAG_REQUEST_2_FINGER_PASSTHROUGH;
+    }
+    requestServiceFlag(touchFlags, requestedState);
+    if (!requestedState) {
+      requestServiceFlag(FLAG_SERVICE_HANDLES_DOUBLE_TAP, false);
+    } else if (shouldHandleDoubleTap()) {
+      requestServiceFlag(FLAG_SERVICE_HANDLES_DOUBLE_TAP, true);
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      AccessibilityServiceInfo info = getServiceInfo();
+      if (info != null) {
+        int desiredSources = requestedState ? InputDevice.SOURCE_TOUCHSCREEN : 0;
+        if (info.getMotionEventSources() != desiredSources) {
+          info.setMotionEventSources(desiredSources);
+          setServiceInfo(info);
+        }
+      }
+    }
+    forgetTouchInteraction("touch exploration toggled");
+    VolumeKeyManager.reset();
     updateTouchInteractionMonitor();
     updateExtendedGestures();
     return isTouchExplorationEnabled();

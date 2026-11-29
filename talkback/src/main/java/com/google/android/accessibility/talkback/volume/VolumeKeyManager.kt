@@ -110,6 +110,7 @@ object VolumeKeyManager {
     var tapRunnable: Runnable? = null
     var jumpRunnable: Runnable? = null
     var tapCount = 0
+    var downUptimeMs = 0L
   }
 
   @JvmStatic
@@ -156,6 +157,7 @@ object VolumeKeyManager {
     val prefs = SharedPreferencesUtils.getSharedPreferences(service)
     press.service = service
     press.active = true
+    press.downUptimeMs = SystemClock.uptimeMillis()
     press.aborted = false
     press.holdFired = false
     press.singleFired = false
@@ -172,13 +174,23 @@ object VolumeKeyManager {
     // Multi-press is on exactly when a multi-press action is assigned for this
     // key in this state; there is no separate multi-press switch.
     press.multi = anyMultiAssigned(prefs, press.isUp, state)
+    if (other.active && (SystemClock.uptimeMillis() - other.downUptimeMs) > 10_000L) {
+      abort(other)
+      other.active = false
+      other.service = null
+    }
     if (other.active) {
       val alreadyAborted = other.aborted
+      val bothAction = prefs.getString(KEY_BOTH_ACTION, "TOGGLE_TOUCH_EXPLORATION")
+        ?: "TOGGLE_TOUCH_EXPLORATION"
       abort(other)
       abort(press)
+      if (bothAction == "TOGGLE_TOUCH_EXPLORATION") {
+        other.active = false
+        press.active = false
+      }
       if (!alreadyAborted) {
-        runAction(service, prefs.getString(KEY_BOTH_ACTION, "TOGGLE_TOUCH_EXPLORATION")
-          ?: "TOGGLE_TOUCH_EXPLORATION", press.touching)
+        runAction(service, bothAction, press.touching)
       }
       return true
     }

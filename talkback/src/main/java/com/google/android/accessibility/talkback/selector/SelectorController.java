@@ -1380,14 +1380,6 @@ public class SelectorController implements UserInputEventListener {
     };
   }
 
-  /**
-   * When selection mode starts, a reading control that moves through text stays, so selection goes
-   * by the characters, words, lines or paragraphs the user was reading by. Any other reading control
-   * changes to GRANULARITY_CHARACTERS. Users still can change setting by themselves. If users did
-   * not change the setting during the selection mode life time, system will change the setting back
-   * to its original value when the selection mode stops. The change of reading control can be
-   * turned off in the reading control settings, keeping the current reading control instead.
-   */
   @Override
   public void editTextOrSelectableTextSelected(boolean isSelected) {
     if (NavigationMode.isModeTwo(context)) {
@@ -1395,25 +1387,6 @@ public class SelectorController implements UserInputEventListener {
     }
     applyPendingSwitch();
     if (isSelected) {
-      if (!prefs.getBoolean(
-          context.getString(R.string.pref_selection_mode_reading_control_key),
-          context.getResources()
-              .getBoolean(R.bool.pref_selection_mode_reading_control_default))) {
-        // The user keeps their reading control: selection mode does not replace it, so there
-        // is also nothing to restore when selection mode ends.
-        return;
-      }
-      Setting current = getCurrentSetting(context, prefs);
-      if (selectionGranularityOf(current) != null) {
-        settingToRestore = null;
-        return;
-      }
-      settingToRestore = current;
-      setCurrentSetting(
-          EVENT_ID_UNTRACKED,
-          Setting.GRANULARITY_CHARACTERS,
-          /* announceType= */ AnnounceType.SILENCE,
-          /* showOverlay= */ false);
       return;
     }
 
@@ -1501,11 +1474,6 @@ public class SelectorController implements UserInputEventListener {
     return false;
   }
 
-  /**
-   * Returns whether focus moving to {@code nodeInfo} must leave the current reading control
-   * alone: the user turned off changing the reading control in selection mode — whose summary
-   * promises the current reading control is kept in web content — and the node is in web content.
-   */
   static boolean isWebContentNode(@Nullable AccessibilityNodeInfoCompat node) {
     if (node == null) {
       return false;
@@ -1524,16 +1492,14 @@ public class SelectorController implements UserInputEventListener {
         != null;
   }
 
-  static boolean keepsReadingControlInWebContent(
-      Context context, SharedPreferences prefs, AccessibilityNodeInfo nodeInfo) {
+  static boolean keepsReadingControlInWebContent(@Nullable AccessibilityNodeInfo nodeInfo) {
     if (nodeInfo == null) {
       return false;
     }
-    return !prefs.getBoolean(
-            context.getString(R.string.pref_selection_mode_reading_control_key),
-            context.getResources()
-                .getBoolean(R.bool.pref_selection_mode_reading_control_default))
-        && isWebContentNode(AccessibilityNodeInfoCompat.wrap(nodeInfo));
+    AccessibilityNodeInfoCompat compat = AccessibilityNodeInfoCompat.wrap(nodeInfo);
+    return isWebContentNode(compat)
+        && !compat.isEditable()
+        && Role.getRole(compat) != Role.ROLE_EDIT_TEXT;
   }
 
   private static final String PREF_BROWSE_MODE_REMEMBER_MODE = "pref_browse_mode_remember_mode";
@@ -1562,22 +1528,24 @@ public class SelectorController implements UserInputEventListener {
     }
     lastFocusedNode = null;
     classifyingNode = null;
-    if (keepsReadingControlInWebContent(context, prefs, nodeInfo)) {
-      // The user's reading control is kept in web content: focus changes within a web page
-      // must not replace it with a contextual setting, or restore a cached one, either.
-      return;
-    }
     AccessibilityNodeInfoCompat focusedNode = AccessibilityNodeInfoCompat.wrap(nodeInfo);
-    currentSetting = syncReadingControlForAppTransition(focusedNode, currentSetting);
-    if (isTextReadingControl(currentSetting)
-        && Role.getRole(focusedNode) != Role.ROLE_EDIT_TEXT
-        && accessibilityFocusMonitor.getEditingNodeFromFocusedKeyboard(focusedNode) != null) {
-      return;
-    }
     if (actionsSettingActivatedForEditText
         && currentSetting == ACTIONS
         && !isEditingContext(focusedNode)) {
       restoreSetting();
+      currentSetting = getCurrentSetting(context, prefs);
+    }
+    if (keepsReadingControlInWebContent(nodeInfo) && !isEditingContext(focusedNode)) {
+      if (isContextualSetting(currentSetting)
+          && isContextualSettingNotSupported(currentSetting, focusedNode)) {
+        restoreSetting();
+      }
+      return;
+    }
+    currentSetting = syncReadingControlForAppTransition(focusedNode, currentSetting);
+    if (isTextReadingControl(currentSetting)
+        && Role.getRole(focusedNode) != Role.ROLE_EDIT_TEXT
+        && accessibilityFocusMonitor.getEditingNodeFromFocusedKeyboard(focusedNode) != null) {
       return;
     }
     boolean autoSwitch =

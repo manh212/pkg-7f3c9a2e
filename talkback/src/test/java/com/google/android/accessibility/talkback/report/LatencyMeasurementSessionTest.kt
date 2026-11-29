@@ -1,8 +1,8 @@
 package com.google.android.accessibility.talkback.report
 
 import android.content.Context
+import com.google.android.accessibility.talkback.R
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,21 +16,12 @@ class LatencyMeasurementSessionTest {
 
   @Test
   fun emptySamplesProducesHelpfulPrompt() {
-    val report = LatencyMeasurementSession.buildReport(context, emptyList(), null)
-    assertTrue(report.contains("Không ghi nhận lượt vuốt"))
+    val report = LatencyMeasurementSession.buildReport(context, emptyList())
+    assertEquals(context.getString(R.string.message_latency_report_no_gestures), report)
   }
 
   @Test
-  fun percentileCalculatesMedianAndP90Accurately() {
-    val values = listOf(10L, 20L, 30L, 40L, 50L, 60L, 70L, 80L, 90L, 500L)
-    assertEquals(50L, LatencyMeasurementSession.percentile(values, 50))
-    assertEquals(90L, LatencyMeasurementSession.percentile(values, 90))
-  }
-
-  @Test
-  fun gestureLabelsAreReadableVietnamese() {
-    assertEquals("Vuốt sang trái", LatencyMeasurementSession.gestureLabel("GESTURE_SWIPE_LEFT"))
-    assertEquals("Vuốt sang phải", LatencyMeasurementSession.gestureLabel("GESTURE_SWIPE_RIGHT"))
-    assertEquals("Nhấn đúp", LatencyMeasurementSession.gestureLabel("GESTURE_DOUBLE_TAP"))
+  fun missingContextProducesNoReport() {
+    assertEquals("", LatencyMeasurementSession.buildReport(null, emptyList()))
   }
 }

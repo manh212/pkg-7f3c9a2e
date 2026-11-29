@@ -930,9 +930,21 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     return nativePlaying || trackPlaying
   }
 
+  /** Returns whether this player is currently using a VERY_FAST (MMAP) AAudio profile. */
+  internal fun isVeryFastAudioActive(): Boolean {
+    if (manualProfileMode) return false
+    val current = nativeOutput
+    if (current != null) return current.isMMapUsed
+    val profileId = preferredAAudioProfile
+    if (profileId <= 0) return false
+    val probed = NativeAAudioOutput.parseProbeSummary(audioProbeSummary)
+    return probed.firstOrNull { it.profileId == profileId }?.speedTier ==
+      NativeAAudioOutput.SpeedTier.VERY_FAST
+  }
+
   /** Temporarily yields AAudio MMAP to AudioTrack while external audio is playing. */
   internal fun yieldAAudioForExternalAudio() {
-    if (manualProfileMode) return
+    if (manualProfileMode || !isVeryFastAudioActive()) return
     val needsOffThreadRemake =
       synchronized(lock) {
         pendingAAudioRestore = false
@@ -1328,7 +1340,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     val manual = manualProfileMode
     if (calibratingAudioPath) {
       aaudioStatus = "calibrating_audio_paths"
-    } else if (!manual && yieldAAudioForExternalAudio) {
+    } else if (!manual && yieldAAudioForExternalAudio && isVeryFastAudioActive()) {
       aaudioStatus = "yielded_for_external_audio"
     } else if (!manual && isHeadphoneOutputActive()) {
       aaudioStatus = "audiotrack_for_headphones"
@@ -1400,13 +1412,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   }
 
   private fun loadOrCheckAudioCalibration(): Boolean {
-    smallBufferEnabled =
-      runCatching {
-        SharedPreferencesUtils.getSharedPreferences(appContext)
-          .getBoolean(PREF_SMALL_AUDIO_BUFFER, false)
-      }.getOrDefault(false)
     if (!NativeAAudioOutput.isAvailable) return false
-    val stamp = buildCalibrationStamp(appContext, sampleRate)
+    val stamp = buildCalibrationStamp()
     val prefs =
       try {
         SharedPreferencesUtils.getSharedPreferences(appContext)
@@ -1432,7 +1439,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   }
 
   private fun scheduleAudioPathCalibration() {
-    val stamp = buildCalibrationStamp(appContext, sampleRate)
+    val stamp = buildCalibrationStamp()
     val usageKey = "$stamp|${attributes.usage}"
     val shouldStart = synchronized(calibratingKeys) { calibratingKeys.add(usageKey) }
     if (!shouldStart) {
@@ -2476,11 +2483,12 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     private fun refreshExternalPlaybackNow(am: AudioManager?) {
       if (am == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+      if (players().none { it.isVeryFastAudioActive() }) return
       if (hasExternalPlaybackNow(am)) {
         routeHandler.removeCallbacksAndMessages(AAUDIO_RESTORE_TOKEN)
         if (!yieldAAudioForExternalAudio) {
           yieldAAudioForExternalAudio = true
-          LogUtils.d(TAG, "External audio active (detected on reopen); switching AAudio to AudioTrack")
+          LogUtils.d(TAG, "External audio active (detected on reopen); switching VERY_FAST AAudio to AudioTrack")
         }
         scheduleExternalPlaybackRecheck(am)
       }
@@ -2488,10 +2496,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     private fun onExternalPlaybackChanged(am: AudioManager, active: Boolean) {
       if (active) {
+        if (players().none { it.isVeryFastAudioActive() }) return
         routeHandler.removeCallbacksAndMessages(AAUDIO_RESTORE_TOKEN)
         if (!yieldAAudioForExternalAudio) {
           yieldAAudioForExternalAudio = true
-          LogUtils.d(TAG, "External audio active; temporarily switching AAudio to AudioTrack")
+          LogUtils.d(TAG, "External audio active; temporarily switching VERY_FAST AAudio to AudioTrack")
           for (player in players()) player.yieldAAudioForExternalAudio()
         }
       } else if (yieldAAudioForExternalAudio) {
@@ -2810,11 +2819,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     }
     @Volatile private var calibrationNoticeStamp: String? = null
 
-    private fun buildCalibrationStamp(@Suppress("UNUSED_PARAMETER") context: Context, sampleRate: Int): String {
-      // Tie automatic calibration to the OS/ROM build fingerprint and sample rate only,
-      // so updating Meridian itself keeps the saved optimal audio path without re-probing.
-      return "v4|${Build.FINGERPRINT}|$sampleRate"
-    }
+    private fun buildCalibrationStamp(): String = "v5"
 
     /** Clears saved audio-path calibration and re-runs the probe immediately on demand. */
     @JvmStatic
@@ -2849,7 +2854,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         val rate =
           audioManager?.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()
             ?: DEFAULT_RATE
-        val stamp = buildCalibrationStamp(appContext, rate)
+        val stamp = buildCalibrationStamp()
         val main = Handler(Looper.getMainLooper())
         main.post {
           runCatching {

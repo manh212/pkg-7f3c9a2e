@@ -161,12 +161,6 @@ public final class SelectorGroupsFragment extends TalkbackBaseFragment {
         0);
     addExistingSwitch(
         options,
-        R.string.pref_selection_mode_reading_control_key,
-        R.bool.pref_selection_mode_reading_control_default,
-        R.string.title_pref_selection_mode_reading_control,
-        R.string.summary_pref_selection_mode_reading_control);
-    addExistingSwitch(
-        options,
         R.string.pref_selector_links_controls_web_only_key,
         R.bool.pref_selector_links_controls_web_only_default,
         R.string.title_pref_selector_links_controls_web_only,
