@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.utils.Filter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +44,7 @@ public class PlayStoreCollapseScriptTest {
     assertEquals(List.of("Mở rộng nội dung"), labels(result));
     assertEquals(expand, result.actions().get(0).node);
     assertEquals(tiktok, CollapseEngine.matchContaining(expand, SCRIPTS).representative());
-    var filter = CollapseEngine.composeNodeFilter(node -> true, SCRIPTS);
+    var filter = CollapseEngine.composeNodeFilter(Filter.node(node -> true), SCRIPTS);
     assertTrue(filter.accept(tiktok));
     assertFalse(filter.accept(expand));
   }
@@ -187,7 +188,7 @@ public class PlayStoreCollapseScriptTest {
     AccessibilityNodeInfoCompat unknown = row(list, "Ví dụ\n4X\n18 MB\n");
     AccessibilityNodeInfoCompat unnamed = button(unknown, "");
     assertNull(match(unknown));
-    assertTrue(CollapseEngine.composeNodeFilter(node -> true, SCRIPTS).accept(unnamed));
+    assertTrue(CollapseEngine.composeNodeFilter(Filter.node(node -> true), SCRIPTS).accept(unnamed));
     AccessibilityNodeInfoCompat foreignList = list();
     foreignList.setPackageName("com.example.other");
     assertNull(match(row(foreignList, "Ví dụ\nĐã cài đặt\n")));
