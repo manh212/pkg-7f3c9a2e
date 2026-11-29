@@ -32,28 +32,37 @@ final class NavigationLatency {
     final String outcome;
     final long inputToCallbackMs;
     final long actionResultMs;
+    final long composedMs;
+    final long queuedMs;
     final long firstPcmMs;
     final long firstSoundPcmMs;
     final long audioSubmittedMs;
     final long soundSubmittedMs;
+    final int pcmCacheHit;
 
     GestureSample(
         String gesture,
         String outcome,
         long inputToCallbackMs,
         long actionResultMs,
+        long composedMs,
+        long queuedMs,
         long firstPcmMs,
         long firstSoundPcmMs,
         long audioSubmittedMs,
-        long soundSubmittedMs) {
+        long soundSubmittedMs,
+        int pcmCacheHit) {
       this.gesture = gesture;
       this.outcome = outcome;
       this.inputToCallbackMs = inputToCallbackMs;
       this.actionResultMs = actionResultMs;
+      this.composedMs = composedMs;
+      this.queuedMs = queuedMs;
       this.firstPcmMs = firstPcmMs;
       this.firstSoundPcmMs = firstSoundPcmMs;
       this.audioSubmittedMs = audioSubmittedMs;
       this.soundSubmittedMs = soundSubmittedMs;
+      this.pcmCacheHit = pcmCacheHit;
     }
   }
 
@@ -291,16 +300,21 @@ final class NavigationLatency {
       if (!trace.navigation) {
         continue;
       }
+      Long cacheHitVal = trace.details.get("pcm_cache_hit");
+      int cacheHit = cacheHitVal == null ? -1 : (cacheHitVal > 0 ? 1 : 0);
       samples.add(
           new GestureSample(
               AccessibilityServiceCompatUtils.gestureIdToString(trace.origin.getEventSubtype()),
               trace.outcome,
               trace.motionEnd < 0 ? -1 : trace.origin.getEventTimeMs() - trace.motionEnd,
               trace.elapsed[Stage.ACTION_RESULT.ordinal()],
+              trace.elapsed[Stage.COMPOSED.ordinal()],
+              trace.elapsed[Stage.QUEUED.ordinal()],
               trace.elapsed[Stage.FIRST_PCM.ordinal()],
               trace.elapsed[Stage.FIRST_SOUND_PCM.ordinal()],
               trace.elapsed[Stage.AUDIO_SUBMITTED.ordinal()],
-              trace.elapsed[Stage.SOUND_SUBMITTED.ordinal()]));
+              trace.elapsed[Stage.SOUND_SUBMITTED.ordinal()],
+              cacheHit));
     }
     int start = Math.max(0, samples.size() - Math.max(0, maxSamples));
     return new ArrayList<>(samples.subList(start, samples.size()));

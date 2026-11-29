@@ -201,20 +201,26 @@ public class Performance {
     public final String outcome;
     public final long inputToCallbackMs;
     public final long actionResultMs;
+    public final long composedMs;
+    public final long queuedMs;
     public final long firstPcmMs;
     public final long firstSoundPcmMs;
     public final long audioSubmittedMs;
     public final long soundSubmittedMs;
+    public final int pcmCacheHit;
 
     private NavigationGestureSample(NavigationLatency.GestureSample sample) {
       gesture = sample.gesture;
       outcome = sample.outcome;
       inputToCallbackMs = sample.inputToCallbackMs;
       actionResultMs = sample.actionResultMs;
+      composedMs = sample.composedMs;
+      queuedMs = sample.queuedMs;
       firstPcmMs = sample.firstPcmMs;
       firstSoundPcmMs = sample.firstSoundPcmMs;
       audioSubmittedMs = sample.audioSubmittedMs;
       soundSubmittedMs = sample.soundSubmittedMs;
+      pcmCacheHit = sample.pcmCacheHit;
     }
   }
 

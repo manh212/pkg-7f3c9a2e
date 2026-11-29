@@ -17,6 +17,8 @@
 package com.google.android.accessibility.talkback.preference.base;
 
 import android.content.ContentResolver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.SharedPreferences;
@@ -285,6 +287,18 @@ public class DeveloperPrefFragment extends TalkbackBaseFragment {
     A11yAlertDialogWrapper.materialDialogBuilder(context)
         .setTitle(R.string.title_latency_session_results)
         .setMessage(report)
+        .setNeutralButton(
+            android.R.string.copy,
+            (dialog, which) -> {
+              ClipboardManager clipboard = context.getSystemService(ClipboardManager.class);
+              if (clipboard != null) {
+                clipboard.setPrimaryClip(
+                    ClipData.newPlainText(
+                        getString(R.string.title_latency_session_results), report));
+                Toast.makeText(context, R.string.message_diagnostics_copied, Toast.LENGTH_SHORT)
+                    .show();
+              }
+            })
         .setPositiveButton(android.R.string.ok, null)
         .create()
         .show();
