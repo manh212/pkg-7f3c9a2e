@@ -1404,6 +1404,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   }
 
   private fun loadOrCheckAudioCalibration(): Boolean {
+    smallBufferEnabled =
+      runCatching {
+        SharedPreferencesUtils.getSharedPreferences(appContext)
+          .getBoolean(PREF_SMALL_AUDIO_BUFFER, false)
+      }.getOrDefault(false)
     if (!NativeAAudioOutput.isAvailable) return false
     val stamp = buildCalibrationStamp(appContext, sampleRate)
     val prefs =
@@ -2506,6 +2511,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     private const val PREF_AUDIO_PROBE_PROFILE_PREFIX = "pref_audio_path_profile_"
     private const val PREF_AUDIO_PROBE_SUMMARY_PREFIX = "pref_audio_path_probe_summary_"
     private const val PREF_AUDIO_MANUAL_MODE = "pref_audio_path_manual_mode"
+    const val PREF_SMALL_AUDIO_BUFFER = "pref_audio_small_buffer"
     private val calibratingKeys = HashSet<String>()
 
     /** Speed tier constants exposed to settings UI without technical AAudio details. */
@@ -2523,28 +2529,68 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           .getBoolean(PREF_AUDIO_MANUAL_MODE, false)
       }.getOrDefault(false)
 
+    private fun activeSpeechUsage(context: Context): Int =
+      runCatching {
+        when (FailoverTextToSpeech.speechStream(context.applicationContext)) {
+          FailoverTextToSpeech.STREAM_VALUE_MEDIA -> AudioAttributes.USAGE_MEDIA
+          FailoverTextToSpeech.STREAM_VALUE_RING -> AudioAttributes.USAGE_NOTIFICATION_RINGTONE
+          FailoverTextToSpeech.STREAM_VALUE_CALL -> AudioAttributes.USAGE_VOICE_COMMUNICATION
+          else -> AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
+        }
+      }.getOrDefault(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+
+    private fun readProbeSummaryForActiveUsage(context: Context): String {
+      val prefs = SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
+      val usage = activeSpeechUsage(context)
+      val primary = prefs.getString(PREF_AUDIO_PROBE_SUMMARY_PREFIX + usage, "").orEmpty()
+      if (primary.isNotBlank()) return primary
+      return prefs
+        .getString(PREF_AUDIO_PROBE_SUMMARY_PREFIX + AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY, "")
+        .orEmpty()
+    }
+
+    @JvmStatic
+    fun isSmallAudioBufferEnabled(context: Context): Boolean =
+      runCatching {
+        SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
+          .getBoolean(PREF_SMALL_AUDIO_BUFFER, false)
+      }.getOrDefault(false)
+
+    @JvmStatic
+    fun setSmallAudioBufferEnabled(context: Context, enabled: Boolean) {
+      val appContext = context.applicationContext
+      runCatching {
+        SharedPreferencesUtils.getSharedPreferences(appContext)
+          .edit()
+          .putBoolean(PREF_SMALL_AUDIO_BUFFER, enabled)
+          .apply()
+      }
+      smallBufferEnabled = enabled
+      for (player in players()) {
+        player.outgrewSmallBuffer = false
+        player.smallShortfalls = 0
+        ROUTES.execute {
+          if (!player.released) player.refitBuffer()
+        }
+      }
+    }
+
     @JvmStatic
     fun getSavedAudioProfile(context: Context): Int =
       runCatching {
-        SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
-          .getInt(
-            PREF_AUDIO_PROBE_PROFILE_PREFIX + AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
-            NativeAAudioOutput.PROFILE_UNSET,
-          )
+        val prefs = SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
+        val usage = activeSpeechUsage(context)
+        val primary = prefs.getInt(PREF_AUDIO_PROBE_PROFILE_PREFIX + usage, NativeAAudioOutput.PROFILE_UNSET)
+        if (primary != NativeAAudioOutput.PROFILE_UNSET) primary
+        else prefs.getInt(
+          PREF_AUDIO_PROBE_PROFILE_PREFIX + AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
+          NativeAAudioOutput.PROFILE_UNSET,
+        )
       }.getOrDefault(NativeAAudioOutput.PROFILE_UNSET)
 
     @JvmStatic
     fun hasAudioProbeResults(context: Context): Boolean =
-      runCatching {
-        val summary =
-          SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
-            .getString(
-              PREF_AUDIO_PROBE_SUMMARY_PREFIX + AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
-              "",
-            )
-            .orEmpty()
-        summary.isNotBlank()
-      }.getOrDefault(false)
+      runCatching { readProbeSummaryForActiveUsage(context).isNotBlank() }.getOrDefault(false)
 
     /**
      * Returns all available audio profiles measured on this device, ordered fastest-first by actual
@@ -2552,15 +2598,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
      */
     @JvmStatic
     fun getAvailableAudioProfiles(context: Context): List<AudioProfileOption> {
-      val summary =
-        runCatching {
-          SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
-            .getString(
-              PREF_AUDIO_PROBE_SUMMARY_PREFIX + AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
-              "",
-            )
-            .orEmpty()
-        }.getOrDefault("")
+      val summary = runCatching { readProbeSummaryForActiveUsage(context) }.getOrDefault("")
       val probed = NativeAAudioOutput.parseProbeSummary(summary)
       val options = ArrayList<AudioProfileOption>(probed.size + 1)
       probed.forEachIndexed { index, item ->
@@ -2591,12 +2629,16 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     @JvmStatic
     fun selectManualAudioProfile(context: Context, profileId: Int) {
       val appContext = context.applicationContext
-      persistProfileSelection(
-        appContext,
-        AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
-        profileId,
-        manual = true,
-      )
+      val activeUsage = activeSpeechUsage(appContext)
+      persistProfileSelection(appContext, activeUsage, profileId, manual = true)
+      if (activeUsage != AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY) {
+        persistProfileSelection(
+          appContext,
+          AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
+          profileId,
+          manual = true,
+        )
+      }
       for (player in players()) {
         player.manualProfileMode = true
         player.preferredAAudioProfile = profileId
@@ -2696,7 +2738,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     private fun buildCalibrationStamp(@Suppress("UNUSED_PARAMETER") context: Context, sampleRate: Int): String {
       // Tie automatic calibration to the OS/ROM build fingerprint and sample rate only,
       // so updating Meridian itself keeps the saved optimal audio path without re-probing.
-      return "v3|${Build.FINGERPRINT}|$sampleRate"
+      return "v4|${Build.FINGERPRINT}|$sampleRate"
     }
 
     /** Clears saved audio-path calibration and re-runs the probe immediately on demand. */
@@ -2741,7 +2783,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           }
         }
         ROUTES.execute {
-          val usage = AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
+          val usage = activeSpeechUsage(appContext)
           val bestProfile =
             NativeAAudioOutput.probeBestProfile(
               sampleRate = rate,
