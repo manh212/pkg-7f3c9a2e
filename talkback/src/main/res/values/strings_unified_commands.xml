@@ -41,7 +41,7 @@
 
     <string translatable="false" name="commands_added_to_meridian_menu">Đã thêm %1$s vào Menu Meridian.</string>
     <string translatable="false" name="commands_removed_from_meridian_menu">Đã bỏ %1$s khỏi Menu Meridian.</string>
-    <string translatable="false" name="commands_no_custom_menus_hint">Chưa có Menu tùy chỉnh nào. Hãy tạo menu mới trong Cài đặt đầu vào trước rồi quay lại đây để thêm lệnh.</string>
+    <string translatable="false" name="commands_no_custom_menus_hint">Chưa có Menu tùy chỉnh nào. Hãy tạo menu mới trong Menu và điều khiển đọc trước rồi quay lại đây để thêm lệnh.</string>
     <string translatable="false" name="commands_no_gesture_profiles_hint">Chưa có Hồ sơ cử chỉ nào. Hãy tạo hồ sơ mới trong Cài đặt đầu vào trước rồi quay lại đây để gán lệnh.</string>
     <string translatable="false" name="commands_no_app_gestures_hint">Chưa thêm ứng dụng nào. Hãy thêm ứng dụng trong Cài đặt đầu vào > Cử chỉ trong ứng dụng trước rồi quay lại đây để gán lệnh.</string>
 
