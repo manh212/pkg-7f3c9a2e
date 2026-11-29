@@ -36,6 +36,7 @@ import com.google.android.accessibility.utils.BatteryUsageTracker
 import com.google.android.accessibility.utils.LatencyExperiments
 import com.google.android.accessibility.utils.Performance
 import com.google.android.accessibility.utils.R
+import com.google.android.accessibility.utils.PerformanceHintHelper
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import java.nio.ByteBuffer
 import java.util.ArrayDeque
@@ -1073,6 +1074,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
   private fun run() {
     Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+    PerformanceHintHelper.registerWorkerThread(Process.myTid())
     val buffer = FloatArray(burstFrames * 2)
     while (true) {
       val currentNative: NativeAAudioOutput?
@@ -1407,7 +1409,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     smallBufferEnabled =
       runCatching {
         SharedPreferencesUtils.getSharedPreferences(appContext)
-          .getBoolean(PREF_SMALL_AUDIO_BUFFER, false)
+          .getBoolean(PREF_SMALL_AUDIO_BUFFER, true)
       }.getOrDefault(false)
     if (!NativeAAudioOutput.isAvailable) return false
     val stamp = buildCalibrationStamp(appContext, sampleRate)
@@ -2078,7 +2080,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     private const val DEFAULT_BURST = 192
     private const val QUEUED_BURSTS = 2
     @JvmStatic
-    var smallBufferEnabled: Boolean = false
+    var smallBufferEnabled: Boolean = true
       set(value) {
         if (field == value) return
         field = value
@@ -2553,7 +2555,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     fun isSmallAudioBufferEnabled(context: Context): Boolean =
       runCatching {
         SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
-          .getBoolean(PREF_SMALL_AUDIO_BUFFER, false)
+          .getBoolean(PREF_SMALL_AUDIO_BUFFER, true)
       }.getOrDefault(false)
 
     @JvmStatic
@@ -2738,7 +2740,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     private fun buildCalibrationStamp(@Suppress("UNUSED_PARAMETER") context: Context, sampleRate: Int): String {
       // Tie automatic calibration to the OS/ROM build fingerprint and sample rate only,
       // so updating Meridian itself keeps the saved optimal audio path without re-probing.
-      return "v4|${Build.FINGERPRINT}|$sampleRate"
+      return "v5|${Build.FINGERPRINT}|$sampleRate"
     }
 
     /** Clears saved audio-path calibration and re-runs the probe immediately on demand. */
