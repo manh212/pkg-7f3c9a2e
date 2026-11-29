@@ -207,6 +207,7 @@ public class Performance {
     public final long firstSoundPcmMs;
     public final long audioSubmittedMs;
     public final long soundSubmittedMs;
+    public final long soundHeardMs;
     public final int pcmCacheHit;
 
     private NavigationGestureSample(NavigationLatency.GestureSample sample) {
@@ -220,6 +221,7 @@ public class Performance {
       firstSoundPcmMs = sample.firstSoundPcmMs;
       audioSubmittedMs = sample.audioSubmittedMs;
       soundSubmittedMs = sample.soundSubmittedMs;
+      soundHeardMs = sample.soundHeardMs;
       pcmCacheHit = sample.pcmCacheHit;
     }
   }
@@ -331,6 +333,12 @@ public class Performance {
   public void onFirstSoundSubmitted(String utterance, long uptimeMs) {
     if (navigationTraceEnabled()) {
       navigationLatency.audio(utterance, NavigationLatency.Stage.SOUND_SUBMITTED, uptimeMs);
+    }
+  }
+
+  public void onFirstSoundHeard(String utterance, long uptimeMs) {
+    if (navigationTraceEnabled()) {
+      navigationLatency.audio(utterance, NavigationLatency.Stage.SOUND_HEARD, uptimeMs);
     }
   }
 

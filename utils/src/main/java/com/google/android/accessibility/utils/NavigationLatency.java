@@ -14,7 +14,7 @@ final class NavigationLatency {
   enum Stage {
     RESPONSE, COMPOSED, QUEUED, FIRST_PCM, AUDIO_SUBMITTED, TTS_START,
     PIVOT_READY, ORDER_READY, ACTION_RESULT, SCROLL_REQUEST, SCROLL_READY,
-    FIRST_SOUND_PCM, SOUND_SUBMITTED
+    FIRST_SOUND_PCM, SOUND_SUBMITTED, SOUND_HEARD
   }
   private static final int MAX_LINKS = 1024;
   private final LongSupplier clock;
@@ -38,6 +38,7 @@ final class NavigationLatency {
     final long firstSoundPcmMs;
     final long audioSubmittedMs;
     final long soundSubmittedMs;
+    final long soundHeardMs;
     final int pcmCacheHit;
 
     GestureSample(
@@ -51,6 +52,7 @@ final class NavigationLatency {
         long firstSoundPcmMs,
         long audioSubmittedMs,
         long soundSubmittedMs,
+        long soundHeardMs,
         int pcmCacheHit) {
       this.gesture = gesture;
       this.outcome = outcome;
@@ -62,6 +64,7 @@ final class NavigationLatency {
       this.firstSoundPcmMs = firstSoundPcmMs;
       this.audioSubmittedMs = audioSubmittedMs;
       this.soundSubmittedMs = soundSubmittedMs;
+      this.soundHeardMs = soundHeardMs;
       this.pcmCacheHit = pcmCacheHit;
     }
   }
@@ -314,6 +317,7 @@ final class NavigationLatency {
               trace.elapsed[Stage.FIRST_SOUND_PCM.ordinal()],
               trace.elapsed[Stage.AUDIO_SUBMITTED.ordinal()],
               trace.elapsed[Stage.SOUND_SUBMITTED.ordinal()],
+              trace.elapsed[Stage.SOUND_HEARD.ordinal()],
               cacheHit));
     }
     int start = Math.max(0, samples.size() - Math.max(0, maxSamples));
