@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="guided_photo_title">Chụp ảnh có hướng dẫn</string>
-  <string name="guided_photo_instructions">Hướng camera vào người hoặc đồ vật muốn chụp. Meridian tự nhận diện và đọc tên chủ thể hoặc số khuôn mặt. Không cần căn vào chính giữa. Nếu chủ thể bị cắt, máy sẽ hướng dẫn dịch điện thoại. Khi chủ thể đủ khung và đủ rõ, hãy giữ máy tương đối yên: máy nói hai, một rồi tự chụp sau ít nhất hai giây. Bạn cũng có thể chọn Chụp ngay.</string>
+  <string name="guided_photo_instructions">Hướng camera vào người, tài liệu hoặc đồ vật muốn chụp. Meridian tự nhận diện, phát âm thanh và rung theo cài đặt chung, đồng thời hướng dẫn căn chủ thể vào giữa khung hình. Khi chủ thể vào đúng khung và rõ nét, hãy giữ yên máy: máy đếm ba, hai, một rồi tự chụp. Bạn cũng có thể bấm phím âm lượng hoặc chọn Chụp ngay.</string>
   <string name="guided_photo_listen">Nghe hướng dẫn</string>
   <string name="guided_photo_search">Chưa thấy rõ chủ thể. Hãy hướng camera vào đối tượng và dịch máy chậm.</string>
   <string name="guided_photo_found_faces">Phát hiện %1$d khuôn mặt.</string>
@@ -21,14 +21,24 @@
   <string name="guided_photo_right">Hãy dịch điện thoại sang phải một chút.</string>
   <string name="guided_photo_up">Hãy dịch điện thoại lên trên một chút.</string>
   <string name="guided_photo_down">Hãy dịch điện thoại xuống dưới một chút.</string>
+  <string name="guided_photo_left_up">Hãy dịch điện thoại sang trái và lên trên một chút.</string>
+  <string name="guided_photo_left_down">Hãy dịch điện thoại sang trái và xuống dưới một chút.</string>
+  <string name="guided_photo_right_up">Hãy dịch điện thoại sang phải và lên trên một chút.</string>
+  <string name="guided_photo_right_down">Hãy dịch điện thoại sang phải và xuống dưới một chút.</string>
+  <string name="guided_photo_tilt_left">Máy đang bị nghiêng. Hãy xoay nhẹ đỉnh máy sang trái cho thẳng.</string>
+  <string name="guided_photo_tilt_right">Máy đang bị nghiêng. Hãy xoay nhẹ đỉnh máy sang phải cho thẳng.</string>
   <string name="guided_photo_flat">Hãy giữ điện thoại song song với tài liệu.</string>
   <string name="guided_photo_face_forward">Hãy hướng mặt thẳng về camera.</string>
+  <string name="guided_photo_three">Ba</string>
   <string name="guided_photo_two">Hai</string>
   <string name="guided_photo_one">Một</string>
   <string name="guided_photo_cancelled">Đã hủy đếm. Hãy căn lại và giữ yên máy.</string>
   <string name="guided_photo_capturing">Đang chụp ảnh.</string>
   <string name="guided_photo_saved">Đã lưu ảnh vào thư mục Ảnh/Meridian.</string>
   <string name="guided_photo_save_failed">Không lưu được ảnh. Hãy kiểm tra dung lượng rồi chọn Chụp ảnh khác để thử lại.</string>
+  <string name="guided_photo_delete_last">Xóa ảnh vừa chụp</string>
+  <string name="guided_photo_deleted">Đã xóa ảnh vừa chụp.</string>
+  <string name="guided_photo_delete_failed">Không xóa được ảnh vừa chụp.</string>
   <string name="guided_photo_again">Chụp ảnh khác</string>
   <string name="guided_photo_now">Chụp ngay</string>
   <string name="guided_photo_front">Chuyển sang camera trước</string>
