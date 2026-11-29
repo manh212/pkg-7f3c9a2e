@@ -180,6 +180,11 @@
       android:persistent="false"
       android:title="@string/title_pref_audio_path_manual_profile"
       android:summary="@string/summary_pref_audio_path_manual_profile" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:key="pref_audio_small_buffer"
+      android:defaultValue="false"
+      android:title="@string/title_pref_audio_small_buffer"
+      android:summary="@string/summary_pref_audio_small_buffer" />
   <PreferenceCategory
       android:key="pref_category_battery_management"
       android:title="@string/title_pref_category_battery_management">
