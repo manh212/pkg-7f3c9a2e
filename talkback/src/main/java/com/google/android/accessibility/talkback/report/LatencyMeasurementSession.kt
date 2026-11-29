@@ -237,6 +237,7 @@ object LatencyMeasurementSession {
   }
 
   private fun effectiveAudioOutMs(sample: Performance.NavigationGestureSample): Long = when {
+    sample.soundHeardMs >= 0 -> sample.soundHeardMs
     sample.soundSubmittedMs >= 0 -> sample.soundSubmittedMs
     sample.audioSubmittedMs >= 0 -> sample.audioSubmittedMs
     else -> -1L
