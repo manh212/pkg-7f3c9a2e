@@ -707,21 +707,22 @@ public class FailoverTextToSpeech {
   public FailoverTextToSpeech(Context context, boolean enableSpeechCache) {
     this.context = context;
     LowLatencyAudio.setManualErrorSpeaker(
-        msg ->
-            mHandler.post(
-                () -> {
-                  if (tts != null) {
-                    try {
-                      tts.speak(
-                          msg,
-                          TextToSpeech.QUEUE_FLUSH,
-                          null,
-                          "manual_audio_error_" + SystemClock.uptimeMillis());
-                    } catch (Exception ignored) {
-                    }
+        msg -> {
+          mHandler.post(
+              () -> {
+                if (tts != null) {
+                  try {
+                    tts.speak(
+                        msg,
+                        TextToSpeech.QUEUE_FLUSH,
+                        null,
+                        "manual_audio_error_" + SystemClock.uptimeMillis());
+                  } catch (Exception ignored) {
                   }
-                  return kotlin.Unit.INSTANCE;
-                }));
+                }
+              });
+          return kotlin.Unit.INSTANCE;
+        });
     ContextCompat.registerReceiver(
         context, mediaStateMonitor, mediaStateMonitor.getFilter(), RECEIVER_EXPORTED);
     if (enableSpeechCache) {
