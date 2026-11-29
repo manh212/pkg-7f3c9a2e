@@ -1409,7 +1409,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     smallBufferEnabled =
       runCatching {
         SharedPreferencesUtils.getSharedPreferences(appContext)
-          .getBoolean(PREF_SMALL_AUDIO_BUFFER, false)
+          .getBoolean(PREF_SMALL_AUDIO_BUFFER, true)
       }.getOrDefault(false)
     if (!NativeAAudioOutput.isAvailable) return false
     val stamp = buildCalibrationStamp(appContext, sampleRate)
@@ -2080,7 +2080,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     private const val DEFAULT_BURST = 192
     private const val QUEUED_BURSTS = 2
     @JvmStatic
-    var smallBufferEnabled: Boolean = false
+    var smallBufferEnabled: Boolean = true
       set(value) {
         if (field == value) return
         field = value
@@ -2555,7 +2555,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     fun isSmallAudioBufferEnabled(context: Context): Boolean =
       runCatching {
         SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
-          .getBoolean(PREF_SMALL_AUDIO_BUFFER, false)
+          .getBoolean(PREF_SMALL_AUDIO_BUFFER, true)
       }.getOrDefault(false)
 
     @JvmStatic
