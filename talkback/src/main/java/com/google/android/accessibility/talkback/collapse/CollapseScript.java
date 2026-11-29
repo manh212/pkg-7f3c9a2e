@@ -41,7 +41,8 @@ public abstract class CollapseScript {
      * ChatGPT reply), each with its own representative and composed label while sharing the
      * item's full set of child actions.
      */
-    SECTIONED_ROOT
+    SECTIONED_ROOT,
+    APP_TREE
   }
 
   /** Where a double-tap on the representative goes. */
@@ -253,6 +254,14 @@ public abstract class CollapseScript {
   /** Maximum number of synthesized click actions for one item; above it the item is untouched. */
   public final int maxActions() {
     return maxActions;
+  }
+
+  protected boolean isCandidateRoot(AccessibilityNodeInfoCompat node) {
+    return CollapseEngine.isCollectionItem(node);
+  }
+
+  protected @Nullable CollapsedItem resolveAppTree(ItemScan scan) {
+    return null;
   }
 
   /** Minimum fraction of the item's area the primary child must cover (pattern A). */

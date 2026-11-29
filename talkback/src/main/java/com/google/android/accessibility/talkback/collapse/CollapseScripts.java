@@ -32,6 +32,7 @@ public final class CollapseScripts {
     register(new MessengerCollapseScript());
     register(new ChatGptCollapseScript());
     register(new BaoMoiCollapseScript());
+    register(new PlayStoreCollapseScript());
   }
 
   private CollapseScripts() {}

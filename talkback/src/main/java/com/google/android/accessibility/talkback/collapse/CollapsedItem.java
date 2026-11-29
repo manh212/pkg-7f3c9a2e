@@ -53,6 +53,8 @@ public final class CollapsedItem {
     public final AccessibilityNodeInfoCompat node;
     public final boolean longClick;
     public final CharSequence label;
+    public final @Nullable CharSequence speech;
+    public final boolean checkable;
     public final Kind kind;
     /** Title resource for {@link Kind#MENU_ITEM} and {@link Kind#MENU_OPEN}; 0 for plain clicks. */
     public final @StringRes int labelResId;
@@ -77,7 +79,27 @@ public final class CollapsedItem {
     public final @Nullable String traySignatureText;
 
     public ChildAction(AccessibilityNodeInfoCompat node, boolean longClick, CharSequence label) {
+      this(node, longClick, label, null, false);
+    }
+
+    static ChildAction speak(
+        AccessibilityNodeInfoCompat node, CharSequence label, CharSequence speech) {
+      return new ChildAction(node, false, label, speech, false);
+    }
+
+    static ChildAction vote(AccessibilityNodeInfoCompat node, CharSequence label) {
+      return new ChildAction(node, false, label, null, true);
+    }
+
+    private ChildAction(
+        AccessibilityNodeInfoCompat node,
+        boolean longClick,
+        CharSequence label,
+        @Nullable CharSequence speech,
+        boolean checkable) {
       this.node = node;
+      this.speech = speech;
+      this.checkable = checkable;
       this.longClick = longClick;
       this.label = label;
       this.kind = Kind.CLICK;
@@ -106,6 +128,8 @@ public final class CollapsedItem {
       this.longClick = longClick;
       this.label = "";
       this.kind = kind;
+      this.speech = null;
+      this.checkable = false;
       this.labelResId = labelResId;
       this.sheetItemLabelViewId = sheetItemLabelViewId;
       this.menuStateVariants = menuStateVariants;
@@ -127,6 +151,8 @@ public final class CollapsedItem {
       this.longClick = false;
       this.label = label;
       this.kind = Kind.TRAY_ITEM;
+      this.speech = null;
+      this.checkable = false;
       this.labelResId = 0;
       this.sheetItemLabelViewId = null;
       this.menuStateVariants = null;

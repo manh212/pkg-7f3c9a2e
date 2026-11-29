@@ -112,6 +112,16 @@ public class CollapsedItemActions implements NodeMenu {
               ACTION_ID_BASE + (i << 10) + boundsHash(action.node, item.itemRoot()),
               Menu.NONE,
               title);
+      if (item.pattern() == CollapseScript.Pattern.APP_TREE) {
+        menuItem.setOnMenuItemClickListener(
+            ignored -> performAppTreeAction(context, item, action));
+        if (action.checkable) {
+          menuItem.setCheckable(true);
+          menuItem.setChecked(action.node.isChecked());
+        }
+        menuItems.add(menuItem);
+        continue;
+      }
       menuItem.setOnMenuItemClickListener(
           action.kind == ChildAction.Kind.MENU_ITEM
               ? new MenuItemClickListener(context, item, action, title, pipeline, analytics)
@@ -133,6 +143,32 @@ public class CollapsedItemActions implements NodeMenu {
       menuItems.add(menuItem);
     }
     return menuItems;
+  }
+
+  private boolean performAppTreeAction(Context context, CollapsedItem item, ChildAction selected) {
+    AccessibilityNodeInfoCompat root = item.itemRoot();
+    if (!CollapseEngine.isEnabled(context) || !nodeRefresher.refresh(root)) {
+      return false;
+    }
+    CollapsedItem current = CollapseEngine.matchItemRoot(root, CollapseScripts.all());
+    if (current == null
+        || !current.representative().equals(item.representative())
+        || !TextUtils.equals(current.composedLabel(), item.composedLabel())) {
+      return false;
+    }
+    for (ChildAction action : current.actions()) {
+      if (!action.node.equals(selected.node) || !TextUtils.equals(action.label, selected.label)) {
+        continue;
+      }
+      if (action.speech != null) {
+        return pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(action.speech));
+      }
+      return pipeline.returnFeedback(
+          EVENT_ID_UNTRACKED,
+          Feedback.nodeAction(action.node, AccessibilityNodeInfoCompat.ACTION_CLICK)
+              .vibration(R.array.view_clicked_pattern));
+    }
+    return false;
   }
 
   private static int boundsHash(

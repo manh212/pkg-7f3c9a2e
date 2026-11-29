@@ -184,9 +184,11 @@ public final class CollapseEngine {
     }
     AccessibilityNodeInfoCompat current = node;
     for (int depth = 0; current != null && depth < MAX_ITEM_SEARCH_DEPTH; depth++) {
-      if (isCollectionItem(current)) {
+      if (script.isCandidateRoot(current)) {
         List<CollapsedItem> items = matchAllCached(script, current, passCache);
-        return resolveItemForNode(node, items);
+        if (!items.isEmpty() || script.pattern() != CollapseScript.Pattern.APP_TREE) {
+          return resolveItemForNode(node, items);
+        }
       }
       current = current.getParent();
     }
@@ -276,7 +278,7 @@ public final class CollapseEngine {
 
   static List<CollapsedItem> matchAll(
       CollapseScript script, AccessibilityNodeInfoCompat itemRoot) {
-    if (itemRoot == null || !isCollectionItem(itemRoot)) {
+    if (itemRoot == null || !script.isCandidateRoot(itemRoot)) {
       return Collections.emptyList();
     }
     if (!script.packageName().contentEquals(packageName(itemRoot))) {
@@ -286,8 +288,14 @@ public final class CollapseEngine {
       return Collections.emptyList();
     }
     ItemScan scan = ItemScan.of(itemRoot);
-    if (scan == null
-        || scan.hasEssentialDescendant()
+    if (scan == null) {
+      return Collections.emptyList();
+    }
+    if (script.pattern() == CollapseScript.Pattern.APP_TREE) {
+      CollapsedItem item = script.resolveAppTree(scan);
+      return item == null ? Collections.emptyList() : Collections.singletonList(item);
+    }
+    if (scan.hasEssentialDescendant()
         || (scan.hasSeekControlDescendant() && !script.allowsSeekControlDescendant())
         || scan.hasScrollableDescendant()) {
       return Collections.emptyList();
@@ -306,7 +314,7 @@ public final class CollapseEngine {
           case COMPOSITE_ROOT -> matchCompositeRoot(script, itemRoot, scan);
           case ROOT_MENU -> matchRootMenu(script, itemRoot);
           case COMPOSITE_TRAY -> matchCompositeTray(script, itemRoot, scan);
-          case SECTIONED_ROOT -> null;
+          case SECTIONED_ROOT, APP_TREE -> null;
         };
     if (item != null) {
       return Collections.singletonList(item);
