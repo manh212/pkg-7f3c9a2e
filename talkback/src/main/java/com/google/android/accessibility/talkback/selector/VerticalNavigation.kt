@@ -34,6 +34,7 @@ import com.google.android.accessibility.talkback.focusmanagement.record.FocusAct
 import com.google.android.accessibility.utils.AccessibilityEventUtils
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils
 import com.google.android.accessibility.utils.Filter
+import com.google.android.accessibility.utils.LatencyExperiments
 import com.google.android.accessibility.utils.Performance.EventId
 import com.google.android.accessibility.utils.Role
 import com.google.android.accessibility.utils.WebInterfaceUtils
@@ -139,6 +140,19 @@ class VerticalNavigator(
       if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
         AccessibilityEventUtils.sourceCompat(event) == wait.list
       ) {
+        if (wait.lastListScroll < 0 && LatencyExperiments.Feature.NONBLOCKING_PREFETCH.enabled()) {
+          WindowNodePrefetcher.prefetchInBackground(
+            wait.list.windowId,
+            {
+              val list = AccessibilityNodeInfoCompat.obtain(wait.list)
+              if (list.refresh()) list else {
+                list.recycle()
+                null
+              }
+            },
+            ownPackage,
+          )
+        }
         wait.lastListScroll = event.eventTime
       }
     }
