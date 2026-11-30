@@ -794,6 +794,7 @@ public final class GrabAccessibilityHelper {
     s = RATING_ONLY_PATTERN.matcher(s).replaceAll("$1 sao");
     s = s.replace("  •  ", ", ").replace(" • ", ", ");
     s = MULTI_SPACE_PATTERN.matcher(s).replaceAll(" ").trim();
+    s = s.replace(" ,", ",");
     if ("Payment".equalsIgnoreCase(s)) {
       return "Thanh toán";
     }
@@ -842,7 +843,10 @@ public final class GrabAccessibilityHelper {
     List<String> extras = new ArrayList<>();
     for (String part : rawParts) {
       String cleaned = cleanGrabText(part);
-      if (cleaned.isEmpty() || "·".equals(cleaned) || "•".equals(cleaned)) {
+      if (cleaned.isEmpty()
+          || "·".equals(cleaned)
+          || "•".equals(cleaned)
+          || ",".equals(cleaned)) {
         continue;
       }
       if (BARE_PRICE_PATTERN.matcher(cleaned).matches()
@@ -867,7 +871,7 @@ public final class GrabAccessibilityHelper {
       ordered.add(price);
     }
     ordered.addAll(extras);
-    return TextUtils.join(", ", ordered);
+    return String.join(", ", ordered);
   }
 
   public static String formatVehicleOptionParts(List<String> rawParts) {
@@ -876,7 +880,7 @@ public final class GrabAccessibilityHelper {
     String pendingSeats = null;
     for (String raw : rawParts) {
       String c = cleanGrabText(raw);
-      if (c.isEmpty() || "·".equals(c) || "•".equals(c)) {
+      if (c.isEmpty() || "·".equals(c) || "•".equals(c) || ",".equals(c)) {
         continue;
       }
       if (c.endsWith("₫") && !c.contains("-")) {
@@ -893,6 +897,10 @@ public final class GrabAccessibilityHelper {
         continue;
       }
       if (c.matches("^\\+\\d+$")) {
+        if (pendingSeats != null) {
+          result.add(pendingSeats + " chỗ");
+          pendingSeats = null;
+        }
         result.add(c + " điểm");
         continue;
       }
@@ -911,7 +919,7 @@ public final class GrabAccessibilityHelper {
     if (pendingSeats != null) {
       result.add(pendingSeats + " chỗ");
     }
-    return TextUtils.join(", ", result);
+    return String.join(", ", result);
   }
 
   // ===== Structural matchers & label builders =====
