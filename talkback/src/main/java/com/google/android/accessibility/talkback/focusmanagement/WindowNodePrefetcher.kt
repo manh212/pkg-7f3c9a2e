@@ -214,6 +214,7 @@ object WindowNodePrefetcher {
     }
   }
 
+  private const val SIBLING_PREFETCH_WAIT_MS = 75L
   private val siblingPrefetchRunning = AtomicBoolean()
 
   @JvmStatic
@@ -223,7 +224,7 @@ object WindowNodePrefetcher {
       .map { it.unwrap() }.toList()
     if (read.isEmpty() || !siblingPrefetchRunning.compareAndSet(false, true)) return
     val done = CountDownLatch(read.size)
-    val expires = SystemClock.uptimeMillis() + MAX_WAIT_MS
+    val expires = SystemClock.uptimeMillis() + SIBLING_PREFETCH_WAIT_MS
     val flags = AccessibilityNodeInfo.FLAG_PREFETCH_SIBLINGS or
       AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE
     for (parent in read) {
@@ -241,7 +242,7 @@ object WindowNodePrefetcher {
       }
     }
     try {
-      done.await(MAX_WAIT_MS, TimeUnit.MILLISECONDS)
+      done.await(SIBLING_PREFETCH_WAIT_MS, TimeUnit.MILLISECONDS)
     } catch (e: InterruptedException) {
       Thread.currentThread().interrupt()
     }

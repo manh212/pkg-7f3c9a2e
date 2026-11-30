@@ -240,7 +240,10 @@ public final class NodePathDescription {
       AccessibilityNodeInfoCompat parent = nodes.isEmpty()
           ? current.getParent(AccessibilityNodeInfoCompat.FLAG_PREFETCH_ANCESTORS
               | AccessibilityNodeInfoCompat.FLAG_PREFETCH_UNINTERRUPTIBLE)
-          : current.getParent();
+          : null;
+      if (parent == null) {
+        parent = current.getParent();
+      }
       nodes.add(current);
       parents.add(parent);
       current = parent;

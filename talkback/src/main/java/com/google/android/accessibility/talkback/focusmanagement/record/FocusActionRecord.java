@@ -20,6 +20,7 @@ import static com.google.android.accessibility.utils.AccessibilityNodeInfoUtils.
 
 import android.os.Build;
 import android.os.Trace;
+import android.text.TextUtils;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.focusmanagement.record.NodePathDescription.Deadline;
@@ -379,6 +380,14 @@ public class FocusActionRecord {
     if (!currentlyInCollection && !record.collectionItem
         && (record.deferredPath == null || record.deferredPath.addSiblingContext)) {
       return true;
+    }
+    AccessibilityNodeInfoCompat recorded = record.focusedNode;
+    if (record.deferredPath != null && !record.deferredPath.addSiblingContext
+        && recorded.equals(node) && recorded.getChildCount() == 0 && node.getChildCount() == 0) {
+      CharSequence recordedText = AccessibilityNodeInfoUtils.getNodeText(recorded);
+      if (!TextUtils.isEmpty(recordedText)) {
+        return TextUtils.equals(recordedText, AccessibilityNodeInfoUtils.getNodeText(node));
+      }
     }
     NodePathDescription path = record.getNodePathDescription(deadline);
     return !deadline.shouldStop()
