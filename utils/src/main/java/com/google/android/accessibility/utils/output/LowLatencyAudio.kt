@@ -2399,9 +2399,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           val wasInCall = inCall
           inCall = isCallMode(mode)
           if (wasInCall && mode == AudioManager.MODE_NORMAL) remakeTracks()
-          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            onExternalPlaybackChanged(audioManager, hasExternalPlaybackNow(audioManager))
-          }
+          routeHandler.post { playbackWatcher?.let(::updateExternalPlayback) }
           followMediaAll()
         }
       val communicationListener =
