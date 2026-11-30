@@ -20,6 +20,7 @@ import android.media.AudioAttributes.USAGE_ALARM
 import android.media.AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
 import android.media.AudioAttributes.USAGE_ASSISTANT
 import android.media.AudioAttributes.USAGE_MEDIA
+import android.media.AudioAttributes.USAGE_UNKNOWN
 import android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION
 import android.media.AudioManager.FLAG_PLAY_SOUND
 import android.media.AudioManager.FLAG_SHOW_UI
@@ -180,11 +181,13 @@ class VolumeKeyVolumeTest {
 
   @Test
   fun nonSpeechPlaybackDoesNotSelectAccessibilityThroughAnAlias() {
-    assertNull(VolumeKeyVolume.selectActiveStream(
-      AudioManager.MODE_NORMAL,
-      listOf(VolumeKeyVolume.PlaybackSpec(AudioAttributes.USAGE_UNKNOWN, AudioManager.STREAM_ACCESSIBILITY)),
-      accessibilitySpeaking = false,
-    ))
+    assertNull(
+      selectActiveStream(
+        MODE_NORMAL,
+        listOf(PlaybackSpec(USAGE_UNKNOWN, STREAM_ACCESSIBILITY)),
+        accessibilitySpeaking = false,
+      ),
+    )
   }
 
   @Test
