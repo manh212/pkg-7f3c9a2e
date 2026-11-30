@@ -52,11 +52,9 @@ public final class SmartContextGestureSettingsFragmentTest {
     activity.getSupportFragmentManager().beginTransaction()
         .replace(android.R.id.content, fragment).commitNow();
 
-    SwitchPreferenceCompat dialog = fragment.findPreference("smart_context_builtin_dialog");
-    assertTrue(dialog != null);
-    dialog.setChecked(true);
+    SmartContextGestures.setBuiltinEnabled(activity, "dialog", true);
     assertTrue(SmartContextGestures.isBuiltinEnabled(activity, "dialog"));
-    dialog.setChecked(false);
+    SmartContextGestures.setBuiltinEnabled(activity, "dialog", false);
     assertFalse(SmartContextGestures.isBuiltinEnabled(activity, "dialog"));
 
     SwitchPreferenceCompat autoSwitch =

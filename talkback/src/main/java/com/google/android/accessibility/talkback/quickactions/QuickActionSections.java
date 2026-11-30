@@ -593,7 +593,7 @@ public final class QuickActionSections {
             Section.MENU,
             R.string.title_pref_selector_auto_switch,
             "pref_selector_auto_switch",
-            false),
+            true),
         QuickAction.open(
             Section.MENU,
             R.string.title_pref_quick_settings_items,

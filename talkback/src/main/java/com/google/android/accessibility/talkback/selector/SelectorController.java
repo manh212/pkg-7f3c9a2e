@@ -780,6 +780,10 @@ public class SelectorController implements UserInputEventListener {
   private Setting settingToRestore;
   private boolean actionsSettingActivatedForEditText;
   private boolean smartContextAutomaticallySelected;
+  private boolean smartContextSuspendedByElementSetting;
+  private @Nullable Setting lastUserReadingControl;
+  private String suppressedSmartContextPackage = "";
+  private int suppressedSmartContextWindowId = -1;
 
   public interface CommandPerformer {
     void perform(String action, EventId eventId);
@@ -860,6 +864,7 @@ public class SelectorController implements UserInputEventListener {
           if (TextUtils.equals(key, context.getString(R.string.pref_selector_smart_context_key))
               && !prefs.getBoolean(key, false)) {
             smartContextAutomaticallySelected = false;
+            smartContextSuspendedByElementSetting = false;
             settingToRestore = null;
             leaveDisabledSmartContext();
           }
@@ -912,11 +917,11 @@ public class SelectorController implements UserInputEventListener {
     // Initialize contextual Setting List by priority. The earlier the setting is added, the higher
     // the priority is.
     ImmutableList.Builder<ContextualSetting> contextualSettingsBuilder = ImmutableList.builder();
-    contextualSettingsBuilder.add(new SmartContextSetting());
     rowColumnGranularity = new RowColumnGranularity(collectionState, actorState);
     contextualSettingsBuilder.add(rowColumnGranularity);
     contextualSettingsBuilder.add(new AdjustableWidgetSetting());
     contextualSettingsBuilder.add(new ActionsSetting(nodeMenuCreator, accessibilityFocusMonitor));
+    contextualSettingsBuilder.add(new SmartContextSetting());
     contextualSettingsBuilder.add(new TypoGranularity(accessibilityFocusMonitor));
     clipboardHistorySetting = new ClipboardHistorySetting(accessibilityFocusMonitor);
     contextualSettingsBuilder.add(clipboardHistorySetting);
@@ -1301,8 +1306,14 @@ public class SelectorController implements UserInputEventListener {
       smartContextAutomaticallySelected = false;
     }
     Setting previousSetting = getCurrentSetting(context, prefs);
+    if (!isContextualSetting(newSetting)) {
+      lastUserReadingControl = newSetting;
+    } else if (!isContextualSetting(previousSetting) && lastUserReadingControl == null) {
+      lastUserReadingControl = previousSetting;
+    }
     updateSettingPref(context, newSetting);
-    if (SelectorGroupManager.isSupported()) {
+    if (SelectorGroupManager.isSupported()
+        && !(announceType == AnnounceType.SILENCE && isContextualSetting(newSetting))) {
       String groupId = SelectorGroupManager.currentGroupId(context);
       String itemId = SelectorGroupManager.itemId(context, newSetting);
       if (SelectorGroupManager.currentGroupContains(context, itemId)) {
@@ -1548,6 +1559,14 @@ public class SelectorController implements UserInputEventListener {
       currentSetting = getCurrentSetting(context, prefs);
     }
     if (keepsReadingControlInWebContent(nodeInfo) && !isEditingContext(focusedNode)) {
+      if (smartContextAutomaticallySelected
+          && currentSetting == Setting.SMART_CONTEXT_GESTURES
+          && !findContextualSetting(Setting.SMART_CONTEXT_GESTURES)
+              .map(setting -> setting.shouldActivateSetting(context, focusedNode)).orElse(false)) {
+        smartContextAutomaticallySelected = false;
+        restoreSetting();
+        return;
+      }
       if (isContextualSetting(currentSetting)
           && isContextualSettingNotSupported(currentSetting, focusedNode)) {
         restoreSetting();
@@ -1566,8 +1585,9 @@ public class SelectorController implements UserInputEventListener {
             context.getResources().getBoolean(R.bool.pref_selector_auto_switch_default));
     boolean smartAutoSwitch =
         prefs.getBoolean(com.google.android.accessibility.talkback.gesture.SmartContextGestures.PREF_AUTO_SWITCH, false);
+    boolean autoSwitchSuppressed = isAutoSwitchSuppressed(focusedNode);
     Optional<ContextualSetting> contextualMenu =
-        (autoSwitch || smartAutoSwitch)
+        ((autoSwitch || smartAutoSwitch) && !autoSwitchSuppressed)
             ? getMatchedContextualSettingForActivation(
                 context, focusedNode, hiddenSettings, autoSwitch)
             : Optional.empty();
@@ -1581,9 +1601,11 @@ public class SelectorController implements UserInputEventListener {
       }
       if (newSetting != currentSetting) {
         // Preserve the user's original control when switching away from auto-selected smart context.
-        if (!(smartContextAutomaticallySelected
-            && currentSetting == Setting.SMART_CONTEXT_GESTURES
-            && settingToRestore != null)) {
+        boolean suspendingSmartContext =
+            smartContextAutomaticallySelected
+                && currentSetting == Setting.SMART_CONTEXT_GESTURES
+                && newSetting != Setting.SMART_CONTEXT_GESTURES;
+        if (!(suspendingSmartContext && settingToRestore != null)) {
           settingToRestore = currentSetting;
         }
         actionsSettingActivatedForEditText =
@@ -1593,6 +1615,7 @@ public class SelectorController implements UserInputEventListener {
             newSetting,
             /* announceType= */ AnnounceType.SILENCE,
             /* showOverlay= */ false);
+        smartContextSuspendedByElementSetting = suspendingSmartContext;
         smartContextAutomaticallySelected = newSetting == Setting.SMART_CONTEXT_GESTURES;
         return;
       }
@@ -1710,7 +1733,9 @@ public class SelectorController implements UserInputEventListener {
 
     // A manual selector change overrides an automatic contextual selection.
     smartContextAutomaticallySelected = false;
+    smartContextSuspendedByElementSetting = false;
     settingToRestore = null;
+    suppressSmartContextForCurrentWindow();
     // Change the selected setting.
     // If the current settings is not valid, the index (-1) will fall-back to 0 or settingsSize - 1
     // depending on isNext
@@ -1748,7 +1773,9 @@ public class SelectorController implements UserInputEventListener {
   private boolean selectPreviousOrNextGroup(
       EventId eventId, AnnounceType announceType, boolean isNext) {
     smartContextAutomaticallySelected = false;
+    smartContextSuspendedByElementSetting = false;
     settingToRestore = null;
+    suppressSmartContextForCurrentWindow();
     if (!SelectorGroupManager.isSupported()) {
       return false;
     }
@@ -1801,7 +1828,9 @@ public class SelectorController implements UserInputEventListener {
   private boolean selectPreviousOrNextGroupItem(
       EventId eventId, AnnounceType announceType, boolean isNext, boolean showOverlay) {
     smartContextAutomaticallySelected = false;
+    smartContextSuspendedByElementSetting = false;
     settingToRestore = null;
+    suppressSmartContextForCurrentWindow();
     SelectorGroupManager.Group group = SelectorGroupManager.currentGroup(context);
     if (group == null || !group.enabled) {
       return false;
@@ -1874,6 +1903,13 @@ public class SelectorController implements UserInputEventListener {
         return false;
       }
       smartContextAutomaticallySelected = false;
+      smartContextSuspendedByElementSetting = false;
+      settingToRestore = null;
+      if (setting == Setting.SMART_CONTEXT_GESTURES) {
+        clearSmartContextSuppression();
+      } else {
+        suppressSmartContextForCurrentWindow();
+      }
       setCurrentSetting(eventId, setting, announceType, showOverlay);
       return true;
     }
@@ -2098,11 +2134,65 @@ public class SelectorController implements UserInputEventListener {
    * Restores the cached setting, or switches to the first allowed item if the cached setting is
    * rejected.
    */
+  private void suppressSmartContextForCurrentWindow() {
+    AccessibilityNodeInfoCompat focus =
+        accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
+    if (focus != null && focus.getPackageName() != null) {
+      suppressedSmartContextPackage = focus.getPackageName().toString();
+      suppressedSmartContextWindowId = focus.getWindowId();
+    }
+  }
+
+  private void clearSmartContextSuppression() {
+    suppressedSmartContextPackage = "";
+    suppressedSmartContextWindowId = -1;
+  }
+
+  private boolean isAutoSwitchSuppressed(@Nullable AccessibilityNodeInfoCompat node) {
+    if (suppressedSmartContextPackage.isEmpty() || node == null || node.getPackageName() == null) {
+      return false;
+    }
+    if (node.getWindowId() == suppressedSmartContextWindowId
+        && suppressedSmartContextPackage.equals(node.getPackageName().toString())) {
+      return true;
+    }
+    clearSmartContextSuppression();
+    return false;
+  }
+
   private void restoreSetting() {
+    if (smartContextSuspendedByElementSetting) {
+      smartContextSuspendedByElementSetting = false;
+      AccessibilityNodeInfoCompat focus =
+          accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
+      boolean smartStillActive =
+          focus != null
+              && !hiddenSettings.contains(Setting.SMART_CONTEXT_GESTURES)
+              && allowedSetting(Setting.SMART_CONTEXT_GESTURES, focus)
+              && findContextualSetting(Setting.SMART_CONTEXT_GESTURES)
+                  .map(s -> s.shouldActivateSetting(context, focus) && s.isNodeSupportSetting(context, focus))
+                  .orElse(false);
+      if (smartStillActive) {
+        setCurrentSetting(
+            EVENT_ID_UNTRACKED,
+            Setting.SMART_CONTEXT_GESTURES,
+            /* announceType= */ AnnounceType.SILENCE,
+            /* showOverlay= */ false);
+        smartContextAutomaticallySelected = true;
+        actionsSettingActivatedForEditText = false;
+        return;
+      }
+    }
     if (settingToRestore != null && allowedSetting(settingToRestore)) {
       setCurrentSetting(
           EVENT_ID_UNTRACKED,
           settingToRestore,
+          /* announceType= */ AnnounceType.SILENCE,
+          /* showOverlay= */ false);
+    } else if (lastUserReadingControl != null && allowedSetting(lastUserReadingControl)) {
+      setCurrentSetting(
+          EVENT_ID_UNTRACKED,
+          lastUserReadingControl,
           /* announceType= */ AnnounceType.SILENCE,
           /* showOverlay= */ false);
     } else {
@@ -2250,6 +2340,12 @@ public class SelectorController implements UserInputEventListener {
   private boolean selectSetting(
       @Nullable Setting setting, AnnounceType announceType, boolean showOverlay) {
     smartContextAutomaticallySelected = false;
+    smartContextSuspendedByElementSetting = false;
+    if (setting == Setting.SMART_CONTEXT_GESTURES) {
+      clearSmartContextSuppression();
+    } else {
+      suppressSmartContextForCurrentWindow();
+    }
     applyPendingSwitch();
     if (setting == null
         || (NavigationMode.isModeTwo(context) && setting == ACTIONS)
@@ -2677,6 +2773,7 @@ public class SelectorController implements UserInputEventListener {
       currentSetting = Setting.GRANULARITY_DEFAULT;
     }
     if (isContextualSetting(currentSetting)
+        && currentSetting != Setting.SMART_CONTEXT_GESTURES
         && !accessibilityFocusMonitor.hasAccessibilityFocus(/* useInputFocusIfEmpty= */ false)) {
       restoreSetting();
       currentSetting = getCurrentSetting(context, prefs);
@@ -3903,23 +4000,71 @@ public class SelectorController implements UserInputEventListener {
   private Optional<ContextualSetting> getMatchedContextualSettingForActivation(
       Context context, AccessibilityNodeInfoCompat node, List<Setting> hiddenSettings,
       boolean generalAutoSwitch) {
-    Optional<ContextualSetting> matchedSetting =
-        contextualSettings.stream()
-            .filter(
-                (s) ->
-                    !hiddenSettings.contains(s.getSetting())
-                        && (generalAutoSwitch || s.getSetting() == Setting.SMART_CONTEXT_GESTURES)
-                        && allowedSetting(s.getSetting(), node)
-                        && s.shouldActivateSetting(context, node)
-                        && s.isNodeSupportSetting(context, node))
-            .findFirst();
+    List<String> priorities = SmartContextGestures.enabledPriorities(context);
+    Optional<ContextualSetting> matchedSetting = Optional.empty();
+    String matchedItem = null;
+    for (String item : priorities) {
+      if (SmartContextGestures.ITEM_ELEMENT_CONTROLS.equals(item)) {
+        if (!generalAutoSwitch) continue;
+        Optional<ContextualSetting> element =
+            contextualSettings.stream()
+                .filter(
+                    (s) ->
+                        s.getSetting() != Setting.SMART_CONTEXT_GESTURES
+                            && !hiddenSettings.contains(s.getSetting())
+                            && allowedSetting(s.getSetting(), node)
+                            && s.shouldActivateSetting(context, node)
+                            && s.isNodeSupportSetting(context, node))
+                .findFirst();
+        if (element.isPresent()) {
+          matchedSetting = element;
+          matchedItem = item;
+          break;
+        }
+      } else {
+        Optional<ContextualSetting> smartMatch =
+            findContextualSetting(Setting.SMART_CONTEXT_GESTURES)
+                .filter(
+                    s ->
+                        !hiddenSettings.contains(Setting.SMART_CONTEXT_GESTURES)
+                            && allowedSetting(Setting.SMART_CONTEXT_GESTURES, node)
+                            && s instanceof SmartContextSetting smart
+                            && smart.matchesPriorityItem(context, node, item));
+        if (smartMatch.isPresent()) {
+          matchedSetting = smartMatch;
+          matchedItem = item;
+          break;
+        }
+      }
+    }
     Optional<ContextualSetting> currentSetting = findContextualSetting(getCurrentSetting(context));
     if (matchedSetting.isPresent()
         && currentSetting.isPresent()
         && currentSetting.get().isNodeSupportSetting(context, node)) {
-      int matchedSettingIndex = contextualSettings.indexOf(matchedSetting.get());
-      int currentSettingIndex = contextualSettings.indexOf(currentSetting.get());
-      if (currentSettingIndex >= 0 && currentSettingIndex < matchedSettingIndex) {
+      int matchedIndex;
+      int currentIndex;
+      if (currentSetting.get().getSetting() != Setting.SMART_CONTEXT_GESTURES) {
+        currentIndex = priorities.indexOf(SmartContextGestures.ITEM_ELEMENT_CONTROLS);
+        matchedIndex = priorities.indexOf(matchedItem);
+      } else {
+        currentIndex = Integer.MAX_VALUE;
+        for (int i = 0; i < priorities.size(); i++) {
+          String item = priorities.get(i);
+          if (!SmartContextGestures.ITEM_ELEMENT_CONTROLS.equals(item)
+              && currentSetting.get() instanceof SmartContextSetting smart
+              && smart.matchesPriorityItem(context, node, item)) {
+            currentIndex = i;
+            break;
+          }
+        }
+        matchedIndex = priorities.indexOf(matchedItem);
+      }
+      boolean currentHasHigherPriority =
+          (currentIndex >= 0 && matchedIndex >= 0 && currentIndex < matchedIndex)
+              || (currentIndex == matchedIndex
+                  && contextualSettings.indexOf(currentSetting.get())
+                      < contextualSettings.indexOf(matchedSetting.get()));
+      if (currentHasHigherPriority) {
         // The current setting still works and has higher priority than the matched setting, so no
         // need to activate the matched setting.
         LogUtils.w(

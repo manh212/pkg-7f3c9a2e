@@ -2,7 +2,11 @@ package com.google.android.accessibility.talkback.preference.base;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -27,16 +31,23 @@ import com.google.android.accessibility.talkback.gesture.SmartContextGestures.Ru
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.material.MaterialComponentUtils;
 import com.google.android.accessibility.utils.widget.DialogUtils;
+import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragment {
   private static final String[] MATCH_TYPES =
-      {"exact", "contains", "starts", "ends", "before", "after", "prefix", "suffix"};
+      {"exact", "contains", "starts", "ends", "before", "after", "prefix", "suffix", "id"};
+  private static final String[] ACTION_TYPES =
+      {Rule.ACTION_CLICK, Rule.ACTION_LONG_CLICK, Rule.ACTION_FOCUS};
+  private static final String[] SCROLL_MODES =
+      {Rule.SCROLL_DEFAULT, Rule.SCROLL_ALWAYS, Rule.SCROLL_NEVER};
 
   @Override
   public CharSequence getTitle() {
@@ -79,69 +90,276 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
     PreferenceScreen screen = getPreferenceManager().createPreferenceScreen(context);
     setPreferenceScreen(screen);
 
+    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
+    boolean textRulesEnabled = prefs.getBoolean(SmartContextGestures.PREF_TEXT_RULES_ENABLED, true);
+
     SwitchPreferenceCompat autoSwitch = new SwitchPreferenceCompat(context);
     autoSwitch.setKey(SmartContextGestures.PREF_AUTO_SWITCH);
     autoSwitch.setTitle(R.string.smart_context_auto_switch);
     autoSwitch.setSummary(R.string.smart_context_auto_switch_summary);
     autoSwitch.setDefaultValue(false);
+    autoSwitch.setOnPreferenceChangeListener((preference, newValue) -> {
+      if (Boolean.TRUE.equals(newValue)) {
+        String selectorKey = context.getString(R.string.pref_selector_smart_context_key);
+        if (!prefs.getBoolean(
+            selectorKey,
+            context.getResources().getBoolean(R.bool.pref_selector_smart_context_default))) {
+          prefs.edit().putBoolean(selectorKey, true).apply();
+        }
+      }
+      return true;
+    });
     screen.addPreference(autoSwitch);
 
-    PreferenceCategory common = category(screen, R.string.smart_context_common);
-    action(common, R.string.smart_context_up, ruleSummary(context, "", false),
-        () -> showRules(context, "", false, this::refresh));
-    action(common, R.string.smart_context_down, ruleSummary(context, "", true),
-        () -> showRules(context, "", true, this::refresh));
-
-    PreferenceCategory applications = category(screen, R.string.smart_context_applications);
-    TalkBackService service = TalkBackService.getInstance();
-    String current = service == null ? "" : SmartContextGestures.currentPackage(service);
-    if (!current.isEmpty() && !current.equals(context.getPackageName())) {
-      action(applications, R.string.smart_context_current_app, current,
-          () -> showApplication(context, current, this::refresh));
-    }
-    for (String name : applicationNames(context)) {
-      if (name.equals(current)) continue;
-      Preference row = new Preference(context);
-      row.setTitle(name);
-      row.setOnPreferenceClickListener(preference -> {
-        showApplication(context, name, this::refresh);
-        return true;
-      });
-      applications.addPreference(row);
-    }
-
-    PreferenceCategory builtins = category(screen, R.string.smart_context_integrations);
-    for (String name : SmartContextGestures.priorities(context)) {
-      SwitchPreferenceCompat toggle = new SwitchPreferenceCompat(context);
-      toggle.setKey("smart_context_builtin_" + name);
-      toggle.setTitle(SmartContextGestures.builtinTitle(name));
-      toggle.setDefaultValue(SmartContextGestures.builtinDefault(name));
-      builtins.addPreference(toggle);
-    }
     SwitchPreferenceCompat nearestSlider = new SwitchPreferenceCompat(context);
     nearestSlider.setKey(SmartContextGestures.PREF_NEAREST_SLIDER);
     nearestSlider.setTitle(R.string.smart_context_nearest_slider);
     nearestSlider.setSummary(R.string.smart_context_nearest_slider_summary);
     nearestSlider.setDefaultValue(false);
-    builtins.addPreference(nearestSlider);
+    screen.addPreference(nearestSlider);
 
+    ListPreference sliderStep = new ListPreference(context);
+    sliderStep.setKey(SmartContextGestures.PREF_SLIDER_STEP);
+    sliderStep.setTitle(R.string.smart_context_slider_step);
+    sliderStep.setEntries(new String[] {"1%", "5%", "10%"});
+    sliderStep.setEntryValues(new String[] {"1", "5", "10"});
+    sliderStep.setDefaultValue("5");
+    sliderStep.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
+    sliderStep.setEnabled(prefs.getBoolean(SmartContextGestures.PREF_NEAREST_SLIDER, false));
+    screen.addPreference(sliderStep);
+
+    Preference priorityPref = actionItem(
+        screen,
+        context.getString(R.string.smart_context_priority),
+        prioritySummary(context),
+        () -> showPriorities(context));
+
+    nearestSlider.setOnPreferenceChangeListener((preference, newValue) -> {
+      boolean enabled = Boolean.TRUE.equals(newValue);
+      prefs.edit().putBoolean(SmartContextGestures.PREF_NEAREST_SLIDER, enabled).apply();
+      sliderStep.setEnabled(enabled);
+      priorityPref.setSummary(prioritySummary(context));
+      return true;
+    });
+
+    // Group 1: Text-based rules (clean compact controls + dialogs)
+    PreferenceCategory textRulesCategory = category(screen, R.string.smart_context_text_rules_enabled);
     SwitchPreferenceCompat textRules = new SwitchPreferenceCompat(context);
     textRules.setKey(SmartContextGestures.PREF_TEXT_RULES_ENABLED);
     textRules.setTitle(R.string.smart_context_text_rules_enabled);
     textRules.setSummary(R.string.smart_context_text_rules_summary);
     textRules.setDefaultValue(true);
-    builtins.addPreference(textRules);
-    action(builtins, R.string.smart_context_priority, null, () -> showPriorities(context));
+    textRulesCategory.addPreference(textRules);
 
-    PreferenceCategory options = category(screen, R.string.smart_context_search);
+    Preference commonRulesPref = actionItem(
+        textRulesCategory,
+        context.getString(R.string.smart_context_common),
+        commonRulesSummary(context),
+        () -> showCommonRulesDialog(context, this::refresh));
+
+    Preference appRulesPref = actionItem(
+        textRulesCategory,
+        context.getString(R.string.smart_context_manage_apps),
+        appsSummary(context),
+        () -> showAppsDialog(context, this::refresh));
+
     ListPreference limit = new ListPreference(context);
     limit.setKey(SmartContextGestures.PREF_MAX_SCROLL);
     limit.setTitle(R.string.smart_context_scroll_limit);
-    limit.setEntries(new String[] {"5", "10", "20", "50", getString(R.string.smart_context_unlimited)});
-    limit.setEntryValues(new String[] {"5", "10", "20", "50", "-1"});
+    limit.setEntries(new String[] {
+        getString(R.string.smart_context_scroll_never),
+        "5", "10", "20", "50",
+        getString(R.string.smart_context_unlimited)
+    });
+    limit.setEntryValues(new String[] {"0", "5", "10", "20", "50", "-1"});
     limit.setDefaultValue("20");
     limit.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
-    options.addPreference(limit);
+    textRulesCategory.addPreference(limit);
+
+    SwitchPreferenceCompat speakAction = new SwitchPreferenceCompat(context);
+    speakAction.setKey(SmartContextGestures.PREF_SPEAK_ACTION);
+    speakAction.setTitle(R.string.smart_context_speak_action);
+    speakAction.setDefaultValue(false);
+    textRulesCategory.addPreference(speakAction);
+
+    commonRulesPref.setEnabled(textRulesEnabled);
+    appRulesPref.setEnabled(textRulesEnabled);
+    limit.setEnabled(textRulesEnabled);
+    speakAction.setEnabled(textRulesEnabled);
+    textRules.setOnPreferenceChangeListener((preference, newValue) -> {
+      boolean enabled = Boolean.TRUE.equals(newValue);
+      prefs.edit().putBoolean(SmartContextGestures.PREF_TEXT_RULES_ENABLED, enabled).apply();
+      commonRulesPref.setEnabled(enabled);
+      appRulesPref.setEnabled(enabled);
+      limit.setEnabled(enabled);
+      speakAction.setEnabled(enabled);
+      priorityPref.setSummary(prioritySummary(context));
+      return true;
+    });
+
+    // Group 2: Built-in integrations in a single multi-choice dialog
+    PreferenceCategory builtins = category(screen, R.string.smart_context_integrations);
+    Preference builtinsPref = actionItem(
+        builtins,
+        context.getString(R.string.smart_context_manage_builtins),
+        builtinsSummary(context),
+        null);
+    builtinsPref.setOnPreferenceClickListener(preference -> {
+      showBuiltinsDialog(context, () -> {
+        builtinsPref.setSummary(builtinsSummary(context));
+        priorityPref.setSummary(prioritySummary(context));
+      });
+      return true;
+    });
+  }
+
+  private static String commonRulesSummary(Context context) {
+    return context.getString(R.string.smart_context_up) + ": " + ruleSummary(context, "", false)
+        + "
+" + context.getString(R.string.smart_context_down) + ": " + ruleSummary(context, "", true);
+  }
+
+  private static void showCommonRulesDialog(Context context, Runnable refresh) {
+    String[] labels = {
+        context.getString(R.string.smart_context_up) + ": " + ruleSummary(context, "", false),
+        context.getString(R.string.smart_context_down) + ": " + ruleSummary(context, "", true)
+    };
+    display(context, MaterialComponentUtils.alertDialogBuilder(context)
+        .setTitle(R.string.smart_context_common)
+        .setItems(labels, (dialog, index) ->
+            showRules(context, "", index == 1, refresh)));
+  }
+
+  private static String appsSummary(Context context) {
+    Set<String> names = applicationNames(context);
+    if (names.isEmpty()) return context.getString(R.string.smart_context_no_app_rules);
+    StringBuilder result = new StringBuilder();
+    for (String name : names) {
+      if (result.length() > 0) result.append(", ");
+      result.append(appLabel(context, name));
+    }
+    return result.toString();
+  }
+
+  private static void showAppsDialog(Context context, Runnable refresh) {
+    List<String> labels = new ArrayList<>();
+    List<String> packages = new ArrayList<>();
+    labels.add("+ " + context.getString(R.string.smart_context_add_app));
+    packages.add(null);
+
+    TalkBackService service = TalkBackService.getInstance();
+    String current = service == null ? "" : SmartContextGestures.currentPackage(service);
+    if (!current.isEmpty() && !current.equals(context.getPackageName())) {
+      labels.add(context.getString(R.string.smart_context_current_app)
+          + ": " + appLabel(context, current));
+      packages.add(current);
+    }
+    for (String name : applicationNames(context)) {
+      if (name.equals(current)) continue;
+      labels.add(appLabel(context, name) + " ("
+          + context.getString(R.string.smart_context_up) + ": "
+          + modeLabel(context, SmartContextGestures.getMode(context, name, false))
+          + " • " + context.getString(R.string.smart_context_down) + ": "
+          + modeLabel(context, SmartContextGestures.getMode(context, name, true)) + ")");
+      packages.add(name);
+    }
+    display(context, MaterialComponentUtils.alertDialogBuilder(context)
+        .setTitle(R.string.smart_context_applications)
+        .setItems(labels.toArray(new String[0]), (dialog, index) -> {
+          String pkg = packages.get(index);
+          if (pkg == null) {
+            showAppPicker(context, () -> {
+              refresh.run();
+              showAppsDialog(context, refresh);
+            });
+          } else {
+            showApplication(context, pkg, () -> {
+              refresh.run();
+              showAppsDialog(context, refresh);
+            });
+          }
+        }));
+  }
+
+  private static String builtinsSummary(Context context) {
+    StringBuilder result = new StringBuilder();
+    for (String name : SmartContextGestures.priorities(context)) {
+      if (!SmartContextGestures.isBuiltinEnabled(context, name)) continue;
+      if (result.length() > 0) result.append(", ");
+      result.append(context.getString(SmartContextGestures.builtinTitle(name)));
+    }
+    return result.length() == 0
+        ? context.getString(R.string.smart_context_not_configured) : result.toString();
+  }
+
+  private static void showBuiltinsDialog(Context context, Runnable onUpdated) {
+    List<String> keys = SmartContextGestures.priorities(context);
+    String[] labels = new String[keys.size()];
+    boolean[] checked = new boolean[keys.size()];
+    for (int i = 0; i < keys.size(); i++) {
+      String key = keys.get(i);
+      labels[i] = context.getString(SmartContextGestures.builtinTitle(key));
+      checked[i] = SmartContextGestures.isBuiltinEnabled(context, key);
+    }
+    display(context, MaterialComponentUtils.alertDialogBuilder(context)
+        .setTitle(R.string.smart_context_integrations)
+        .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> {
+          SmartContextGestures.setBuiltinEnabled(context, keys.get(which), isChecked);
+          onUpdated.run();
+        })
+        .setPositiveButton(android.R.string.ok, null));
+  }
+
+  private static Preference actionItem(
+      PreferenceCategory parent, CharSequence title, CharSequence summary, Runnable handler) {
+    Preference item = new Preference(parent.getContext());
+    item.setTitle(title);
+    if (summary != null) item.setSummary(summary);
+    item.setOnPreferenceClickListener(preference -> {
+      handler.run();
+      return true;
+    });
+    parent.addPreference(item);
+    return item;
+  }
+
+  private static String appLabel(Context context, String packageName) {
+    try {
+      PackageManager pm = context.getPackageManager();
+      ApplicationInfo info = pm.getApplicationInfo(packageName, 0);
+      CharSequence label = pm.getApplicationLabel(info);
+      return TextUtils.isEmpty(label) ? packageName : label.toString();
+    } catch (PackageManager.NameNotFoundException ignored) {
+      return packageName;
+    }
+  }
+
+  private static void showAppPicker(Context context, Runnable refresh) {
+    PackageManager pm = context.getPackageManager();
+    Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+    List<ResolveInfo> resolved = pm.queryIntentActivities(launcher, 0);
+    Map<String, String> apps = new LinkedHashMap<>();
+    String selfPackage = context.getPackageName();
+    for (ResolveInfo info : resolved) {
+      if (info.activityInfo == null || info.activityInfo.packageName == null) continue;
+      String pkg = info.activityInfo.packageName;
+      if (pkg.equals(selfPackage) || apps.containsKey(pkg)) continue;
+      CharSequence label = info.loadLabel(pm);
+      apps.put(pkg, TextUtils.isEmpty(label) ? pkg : label.toString());
+    }
+    List<Map.Entry<String, String>> entries = new ArrayList<>(apps.entrySet());
+    Collator collator = Collator.getInstance();
+    entries.sort((a, b) -> collator.compare(a.getValue(), b.getValue()));
+    if (entries.isEmpty()) return;
+    String[] labels = new String[entries.size()];
+    for (int i = 0; i < entries.size(); i++) {
+      labels[i] = entries.get(i).getValue() + "
+" + entries.get(i).getKey();
+    }
+    display(context, MaterialComponentUtils.alertDialogBuilder(context)
+        .setTitle(R.string.smart_context_add_app)
+        .setItems(labels, (dialog, index) ->
+            showApplication(context, entries.get(index).getKey(), refresh)));
   }
 
   private static Set<String> applicationNames(Context context) {
@@ -192,42 +410,75 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
     parent.addPreference(item);
   }
 
+  private static String prioritySummary(Context context) {
+    List<String> items = SmartContextGestures.enabledPriorities(context);
+    if (items.isEmpty()) return context.getString(R.string.smart_context_not_configured);
+    StringBuilder result = new StringBuilder();
+    for (int i = 0; i < items.size(); i++) {
+      if (i > 0) result.append(" → ");
+      result.append(i + 1).append(". ").append(context.getString(SmartContextGestures.priorityTitle(items.get(i))));
+    }
+    return result.toString();
+  }
+
   private void showPriorities(Context context) {
-    List<String> items = SmartContextGestures.priorities(context);
-    String[] labels = new String[items.size()];
-    for (int i = 0; i < items.size(); i++)
-      labels[i] = (i + 1) + ". " + context.getString(SmartContextGestures.builtinTitle(items.get(i)));
+    List<String> enabledItems = SmartContextGestures.enabledPriorities(context);
+    if (enabledItems.isEmpty()) {
+      display(context, MaterialComponentUtils.alertDialogBuilder(context)
+          .setTitle(R.string.smart_context_priority)
+          .setMessage(R.string.smart_context_not_configured)
+          .setPositiveButton(android.R.string.ok, null));
+      return;
+    }
+    String[] labels = new String[enabledItems.size()];
+    for (int i = 0; i < enabledItems.size(); i++) {
+      labels[i] = (i + 1) + ". " + context.getString(SmartContextGestures.priorityTitle(enabledItems.get(i)));
+    }
     display(context, MaterialComponentUtils.alertDialogBuilder(context)
         .setTitle(R.string.smart_context_priority)
-        .setItems(labels, (dialog, choice) -> {
-          display(context, MaterialComponentUtils.alertDialogBuilder(context)
-              .setTitle(labels[choice])
-              .setItems(new String[] {
-                  context.getString(R.string.smart_context_move_up),
-                  context.getString(R.string.smart_context_move_down)},
-                  (d, direction) -> {
-                    int target = choice + (direction == 0 ? -1 : 1);
-                    if (target >= 0 && target < items.size()) {
-                      Collections.swap(items, choice, target);
-                      SmartContextGestures.setPriorities(context, items);
-                      refresh();
-                    }
-                    showPriorities(context);
-                  }));
-        }));
+        .setItems(labels, (dialog, choice) ->
+            display(context, MaterialComponentUtils.alertDialogBuilder(context)
+                .setTitle(labels[choice])
+                .setItems(new String[] {
+                    context.getString(R.string.smart_context_move_up),
+                    context.getString(R.string.smart_context_move_down)},
+                    (d, direction) -> {
+                      int target = choice + (direction == 0 ? -1 : 1);
+                      if (target >= 0 && target < enabledItems.size()) {
+                        List<String> all = SmartContextGestures.allPriorities(context);
+                        int fromIndex = all.indexOf(enabledItems.get(choice));
+                        int toIndex = all.indexOf(enabledItems.get(target));
+                        if (fromIndex >= 0 && toIndex >= 0) {
+                          Collections.swap(all, fromIndex, toIndex);
+                          SmartContextGestures.setPriorities(context, all);
+                          refresh();
+                        }
+                      }
+                      showPriorities(context);
+                    }))));
   }
 
   private static void showApplication(Context context, String packageName, Runnable refresh) {
-    String[] labels = {
-        context.getString(R.string.smart_context_up) + ": "
-            + modeLabel(context, SmartContextGestures.getMode(context, packageName, false)),
-        context.getString(R.string.smart_context_down) + ": "
-            + modeLabel(context, SmartContextGestures.getMode(context, packageName, true))
-    };
+    boolean hasRules = !SmartContextGestures.getRules(context, packageName, false).isEmpty()
+        || !SmartContextGestures.getRules(context, packageName, true).isEmpty();
+    List<String> items = new ArrayList<>();
+    items.add(context.getString(R.string.smart_context_up) + ": "
+        + modeLabel(context, SmartContextGestures.getMode(context, packageName, false)));
+    items.add(context.getString(R.string.smart_context_down) + ": "
+        + modeLabel(context, SmartContextGestures.getMode(context, packageName, true)));
+    if (hasRules) {
+      items.add(context.getString(R.string.smart_context_clear_app_rules));
+    }
     display(context, MaterialComponentUtils.alertDialogBuilder(context)
-        .setTitle(packageName)
-        .setItems(labels, (dialog, index) ->
-            showApplicationDirection(context, packageName, index == 1, refresh)));
+        .setTitle(appLabel(context, packageName))
+        .setItems(items.toArray(new String[0]), (dialog, index) -> {
+          if (index < 2) {
+            showApplicationDirection(context, packageName, index == 1, refresh);
+          } else {
+            SmartContextGestures.clearAppRules(context, packageName);
+            refresh.run();
+          }
+        }));
   }
 
   private static String modeLabel(Context context, String mode) {
@@ -281,6 +532,10 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
   public static void quickAdd(TalkBackService service) {
     String originalApp = SmartContextGestures.currentPackage(service);
     String text = SmartContextGestures.focusedText(service);
+    if (originalApp.isEmpty()) {
+      editRule(service, "", true, null, () -> {}, text);
+      return;
+    }
     String[] choices = {
         service.getString(R.string.smart_context_common),
         service.getString(R.string.smart_context_current_app)
@@ -301,7 +556,7 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
 
     EditText name = new EditText(context);
     name.setSingleLine(false);
-    name.setHint(R.string.smart_context_text);
+    name.setHint(R.string.smart_context_text_hint);
     name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
     name.setText(previous == null ? initialText : previous.text);
     layout.addView(name);
@@ -323,7 +578,8 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
         context.getString(R.string.smart_context_match_before),
         context.getString(R.string.smart_context_match_after),
         context.getString(R.string.smart_context_match_prefix),
-        context.getString(R.string.smart_context_match_suffix)
+        context.getString(R.string.smart_context_match_suffix),
+        context.getString(R.string.smart_context_match_id)
     });
     String initialMatch = previous == null ? "exact" : previous.match;
     int matchIndex = Arrays.asList(MATCH_TYPES).indexOf(initialMatch);
@@ -334,6 +590,33 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
     other.setHint(R.string.smart_context_other_text);
     other.setText(previous == null ? "" : previous.other);
     layout.addView(other);
+
+    label(layout, R.string.smart_context_action);
+    Spinner actionSpinner = spinner(context, new String[] {
+        context.getString(R.string.smart_context_action_click),
+        context.getString(R.string.smart_context_action_long_click),
+        context.getString(R.string.smart_context_action_focus)
+    });
+    String initialAction = previous == null ? Rule.ACTION_CLICK : previous.action;
+    int actionIndex = Arrays.asList(ACTION_TYPES).indexOf(initialAction);
+    actionSpinner.setSelection(Math.max(0, actionIndex));
+    layout.addView(actionSpinner);
+
+    CheckBox clickableOnly = new CheckBox(context);
+    clickableOnly.setText(R.string.smart_context_clickable_only);
+    clickableOnly.setChecked(previous != null && previous.clickableOnly);
+    layout.addView(clickableOnly);
+
+    label(layout, R.string.smart_context_scroll_mode);
+    Spinner scrollModeSpinner = spinner(context, new String[] {
+        context.getString(R.string.smart_context_scroll_default),
+        context.getString(R.string.smart_context_scroll_always),
+        context.getString(R.string.smart_context_scroll_never)
+    });
+    String initialScroll = previous == null ? Rule.SCROLL_DEFAULT : previous.scrollMode;
+    int scrollIndex = Arrays.asList(SCROLL_MODES).indexOf(initialScroll);
+    scrollModeSpinner.setSelection(Math.max(0, scrollIndex));
+    layout.addView(scrollModeSpinner);
 
     CheckBox caseSensitive = new CheckBox(context);
     caseSensitive.setText(R.string.smart_context_case_sensitive);
@@ -349,14 +632,14 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
     scroll.addView(layout);
 
     AlertDialog.Builder builder = MaterialComponentUtils.alertDialogBuilder(context)
-        .setTitle(R.string.smart_context_add)
+        .setTitle(previous == null ? R.string.smart_context_add : R.string.smart_context_edit_rules)
         .setView(scroll)
         .setPositiveButton(R.string.smart_context_save, null)
         .setNegativeButton(android.R.string.cancel, null);
     if (previous != null) {
       builder.setNeutralButton(R.string.smart_context_delete, (dialog, which) -> {
         List<Rule> rules = SmartContextGestures.getRules(context, packageName, defaultDown);
-        rules.removeIf(rule -> rule == previous || rule.toJson().toString().equals(previous.toJson().toString()));
+        removeFirstMatchingRule(rules, previous);
         SmartContextGestures.saveRules(context, packageName, defaultDown, rules);
         saved.run();
       });
@@ -375,17 +658,58 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
         return;
       }
       boolean down = direction.getSelectedItemPosition() == 1;
-      if (previous != null) {
+      int actionSelected = Math.max(0, actionSpinner.getSelectedItemPosition());
+      int scrollSelected = Math.max(0, scrollModeSpinner.getSelectedItemPosition());
+      Rule updated = new Rule(
+          value,
+          MATCH_TYPES[Math.max(0, selected)],
+          comparison,
+          caseSensitive.isChecked(),
+          enabled.isChecked(),
+          ACTION_TYPES[actionSelected],
+          clickableOnly.isChecked(),
+          SCROLL_MODES[scrollSelected]);
+      if (previous != null && down == defaultDown) {
         List<Rule> rules = SmartContextGestures.getRules(context, packageName, defaultDown);
-        rules.removeIf(rule -> rule.toJson().toString().equals(previous.toJson().toString()));
+        int index = findFirstMatchingRuleIndex(rules, previous);
+        if (index >= 0) {
+          rules.set(index, updated);
+        } else {
+          rules.add(updated);
+        }
         SmartContextGestures.saveRules(context, packageName, defaultDown, rules);
+        if (!packageName.isEmpty()) {
+          SmartContextGestures.setMode(context, packageName, defaultDown, SmartContextGestures.MODE_OWN);
+        }
+      } else {
+        if (previous != null) {
+          List<Rule> rules = SmartContextGestures.getRules(context, packageName, defaultDown);
+          removeFirstMatchingRule(rules, previous);
+          SmartContextGestures.saveRules(context, packageName, defaultDown, rules);
+        }
+        SmartContextGestures.addRule(context, packageName, down, updated);
       }
-      SmartContextGestures.addRule(context, packageName, down,
-          new Rule(value, MATCH_TYPES[Math.max(0, selected)], comparison,
-              caseSensitive.isChecked(), enabled.isChecked()));
       dialog.dismiss();
       saved.run();
     });
+  }
+
+  private static int findFirstMatchingRuleIndex(List<Rule> rules, Rule target) {
+    String targetJson = target.toJson().toString();
+    for (int i = 0; i < rules.size(); i++) {
+      Rule rule = rules.get(i);
+      if (rule == target || rule.toJson().toString().equals(targetJson)) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  private static void removeFirstMatchingRule(List<Rule> rules, Rule target) {
+    int index = findFirstMatchingRuleIndex(rules, target);
+    if (index >= 0) {
+      rules.remove(index);
+    }
   }
 
   private static Spinner spinner(Context context, String[] values) {

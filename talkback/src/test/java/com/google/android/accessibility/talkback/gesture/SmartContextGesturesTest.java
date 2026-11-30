@@ -252,4 +252,167 @@ public final class SmartContextGesturesTest {
     }
   }
 
+  @Test
+  public void afterModeDoesNotMatchOverlappingComparisonAndPrefixChecksLastMatch() {
+    assertFalse(new Rule("tiếp", "after", "tiếp theo", false, true)
+        .matches("chương tiếp theo"));
+    assertTrue(new Rule("chương", "after", "tiếp theo", false, true)
+        .matches("chương 1 tiếp theo chương 2"));
+    assertTrue(new Rule("chương", "prefix", "", false, true)
+        .matches("chương 1 chương 2"));
+  }
+
+  @Test
+  public void englishYesNoDialogIsRecognizedAndNotBlockedByTextRules() {
+    TargetService service = Robolectric.buildService(TargetService.class).get();
+    android.content.SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(service);
+    prefs.edit().clear().putBoolean("smart_context_builtin_dialog", true)
+        .putString(SmartContextGestures.PREF_MAX_SCROLL, "0").commit();
+    service.root = AccessibilityNodeInfo.obtain();
+    service.root.setPackageName("com.example.dialog");
+    service.root.setVisibleToUser(true);
+
+    AccessibilityNodeInfo yes = AccessibilityNodeInfo.obtain();
+    yes.setPackageName("com.example.dialog");
+    yes.setText("Yes");
+    yes.setEnabled(true);
+    yes.setVisibleToUser(true);
+    yes.setClickable(true);
+    yes.setBoundsInScreen(new Rect(10, 100, 100, 150));
+
+    AccessibilityNodeInfo no = AccessibilityNodeInfo.obtain();
+    no.setPackageName("com.example.dialog");
+    no.setText("No");
+    no.setEnabled(true);
+    no.setVisibleToUser(true);
+    no.setClickable(true);
+    no.setBoundsInScreen(new Rect(110, 100, 200, 150));
+
+    Shadows.shadowOf(service.root).addChild(yes);
+    Shadows.shadowOf(service.root).addChild(no);
+    int[] yesClicks = {0};
+    Shadows.shadowOf(yes).setOnPerformActionListener((action, args) -> {
+      if (action == AccessibilityNodeInfo.ACTION_CLICK) yesClicks[0]++;
+      return true;
+    });
+    ReflectionHelpers.callInstanceMethod(service.root, "setSealed", ClassParameter.from(boolean.class, true));
+    ReflectionHelpers.callInstanceMethod(yes, "setSealed", ClassParameter.from(boolean.class, true));
+    ReflectionHelpers.callInstanceMethod(no, "setSealed", ClassParameter.from(boolean.class, true));
+
+    SmartContextGestures.addRule(service, "", false, new Rule("Tiếp theo", "exact", "", false, true));
+    try {
+      assertTrue(SmartContextGestures.hasMatchingContext(service));
+      SmartContextGestures.perform(service, false);
+      assertEquals(1, yesClicks[0]);
+    } finally {
+      SmartContextGestures.cancel();
+      prefs.edit().clear().commit();
+    }
+  }
+
+  @Test
+  public void shortVideoTabWithoutLargePagerIsIgnored() {
+    TargetService service = Robolectric.buildService(TargetService.class).get();
+    android.content.SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(service);
+    prefs.edit().clear().putBoolean("smart_context_builtin_short_video", true).commit();
+    service.root = AccessibilityNodeInfo.obtain();
+    service.root.setPackageName("com.google.android.youtube");
+    service.root.setVisibleToUser(true);
+    service.root.setBoundsInScreen(new Rect(0, 0, 1080, 2400));
+
+    AccessibilityNodeInfo tab = AccessibilityNodeInfo.obtain();
+    tab.setPackageName("com.google.android.youtube");
+    tab.setContentDescription("Shorts");
+    tab.setVisibleToUser(true);
+    tab.setBoundsInScreen(new Rect(200, 2250, 400, 2400));
+    Shadows.shadowOf(service.root).addChild(tab);
+    ReflectionHelpers.callInstanceMethod(service.root, "setSealed", ClassParameter.from(boolean.class, true));
+    ReflectionHelpers.callInstanceMethod(tab, "setSealed", ClassParameter.from(boolean.class, true));
+    try {
+      assertFalse(SmartContextGestures.hasMatchingContext(service));
+    } finally {
+      prefs.edit().clear().commit();
+    }
+  }
+
+  @Test
+  public void multiKeywordPipeAndPermissionDialogAndPopupDismissWork() {
+    Rule multi = new Rule("Chương tiếp | Chương sau | Tiếp theo", "exact", "", false, true);
+    assertTrue(multi.matches("Chương sau"));
+    assertTrue(multi.matches("Tiếp theo"));
+    assertFalse(multi.matches("Quay lại"));
+
+    Rule idRule = new Rule("btn_send", "id", "", false, true);
+    assertTrue(idRule.matches("com.zing.zalo:id/btn_send"));
+    assertFalse(idRule.matches("com.zing.zalo:id/btn_back"));
+
+    assertTrue(SmartContextGestures.isVoipCallPackage("com.zing.zalo"));
+    assertTrue(SmartContextGestures.isVoipCallPackage("com.facebook.orca"));
+    assertFalse(SmartContextGestures.isVoipCallPackage("com.android.settings"));
+
+    TargetService service = Robolectric.buildService(TargetService.class).get();
+    android.content.SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(service);
+    prefs.edit().clear().putBoolean("smart_context_builtin_dialog", true).commit();
+    service.root = AccessibilityNodeInfo.obtain();
+    service.root.setPackageName("com.google.android.permissioncontroller");
+    service.root.setVisibleToUser(true);
+
+    AccessibilityNodeInfo allow = AccessibilityNodeInfo.obtain();
+    allow.setText("Trong khi dùng ứng dụng");
+    allow.setEnabled(true);
+    allow.setVisibleToUser(true);
+    allow.setClickable(true);
+    allow.setBoundsInScreen(new Rect(0, 100, 300, 150));
+
+    AccessibilityNodeInfo deny = AccessibilityNodeInfo.obtain();
+    deny.setText("Không cho phép");
+    deny.setEnabled(true);
+    deny.setVisibleToUser(true);
+    deny.setClickable(true);
+    deny.setBoundsInScreen(new Rect(0, 200, 300, 250));
+
+    Shadows.shadowOf(service.root).addChild(allow);
+    Shadows.shadowOf(service.root).addChild(deny);
+    ReflectionHelpers.callInstanceMethod(service.root, "setSealed", ClassParameter.from(boolean.class, true));
+    ReflectionHelpers.callInstanceMethod(allow, "setSealed", ClassParameter.from(boolean.class, true));
+    ReflectionHelpers.callInstanceMethod(deny, "setSealed", ClassParameter.from(boolean.class, true));
+    try {
+      assertTrue(SmartContextGestures.hasMatchingContext(service));
+    } finally {
+      prefs.edit().clear().commit();
+    }
+  }
+
+  @Test
+  public void alwaysScrollRuleStillScrollsWhenGlobalMaxScrollIsZero() {
+    TargetService service = Robolectric.buildService(TargetService.class).get();
+    android.content.SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(service);
+    prefs.edit().clear().putString(SmartContextGestures.PREF_MAX_SCROLL, "0").commit();
+    service.root = AccessibilityNodeInfo.obtain();
+    service.root.setPackageName("com.example.reader");
+    service.root.setVisibleToUser(true);
+    service.root.setScrollable(true);
+    service.root.addAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+    service.root.setBoundsInScreen(new Rect(0, 0, 1080, 2000));
+    int[] scrolls = {0};
+    Shadows.shadowOf(service.root).setOnPerformActionListener((action, args) -> {
+      if (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) scrolls[0]++;
+      return true;
+    });
+    ReflectionHelpers.callInstanceMethod(service.root, "setSealed", ClassParameter.from(boolean.class, true));
+
+    SmartContextGestures.addRule(
+        service,
+        "com.example.reader",
+        true,
+        new Rule("Chương tiếp", "exact", "", false, true, Rule.ACTION_CLICK, false, Rule.SCROLL_ALWAYS));
+    try {
+      SmartContextGestures.perform(service, true);
+      assertTrue(scrolls[0] >= 1);
+    } finally {
+      SmartContextGestures.cancel();
+      prefs.edit().clear().commit();
+    }
+  }
+
 }

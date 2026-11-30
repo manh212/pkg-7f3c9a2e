@@ -8,6 +8,7 @@
     <string name="smart_context_auto_switch_summary">Tự chọn cử chỉ ngữ cảnh thông minh khi màn hình có chức năng hoặc văn bản phù hợp đang được bật</string>
     <string name="smart_context_common">Cử chỉ chung cho tất cả ứng dụng</string>
     <string name="smart_context_applications">Cử chỉ riêng của từng ứng dụng</string>
+    <string name="smart_context_add_app">Thêm ứng dụng</string>
     <string name="smart_context_current_app">Ứng dụng hiện tại</string>
     <string name="smart_context_nearest_slider">Điều khiển thanh trượt gần nhất</string>
     <string name="smart_context_nearest_slider_summary">Khi bật, vuốt lên hoặc xuống trong cử chỉ thông minh để tìm và điều chỉnh thanh trượt gần tiêu điểm nhất trên màn hình. Đọc giá trị sau mỗi lần chỉnh.</string>
@@ -35,6 +36,7 @@
     <string name="smart_context_text_rules_summary">Bật hoặc tạm dừng các cử chỉ văn bản đã thiết lập mà không xóa chúng</string>
     <string name="smart_context_builtin_short_video">Video ngắn</string>
     <string name="smart_context_builtin_media">Phát và tạm dừng video</string>
+        <string name="smart_context_priority_element_controls">Điều khiển đọc theo phần tử (Thanh trượt, Bảng, Hành động)</string>
     <string name="smart_context_priority">Thứ tự ưu tiên</string>
     <string name="smart_context_scroll_limit">Số lần cuộn tối đa</string>
     <string name="smart_context_unlimited">Không giới hạn</string>
@@ -64,4 +66,23 @@
     <string name="smart_context_text_required">Hãy nhập văn bản</string>
     <string name="shortcut_value_smart_context_add" translatable="false">SMART_CONTEXT_ADD</string>
     <string name="shortcut_value_smart_context_read" translatable="false">SMART_CONTEXT_READ_APP</string>
+    <string name="smart_context_builtin_popup_dismiss">Đóng quảng cáo và thông báo bật lên</string>
+    <string name="smart_context_builtin_media_seek">Tua tới và tua lùi video, nhạc</string>
+    <string name="smart_context_slider_step">Bước điều chỉnh thanh trượt</string>
+    <string name="smart_context_speak_action">Đọc tên nút khi thực thi thành công</string>
+    <string name="smart_context_action">Hành động khi tìm thấy</string>
+    <string name="smart_context_action_click">Bấm</string>
+    <string name="smart_context_action_long_click">Nhấn giữ</string>
+    <string name="smart_context_action_focus">Chuyển tiêu điểm tới</string>
+    <string name="smart_context_match_id">Khớp theo ID giao diện</string>
+    <string name="smart_context_clickable_only">Chỉ tìm phần tử bấm được</string>
+    <string name="smart_context_no_scroll">Không tự động cuộn để tìm</string>
+    <string name="smart_context_text_hint">Văn bản cần tìm (dùng | để ngăn cách nhiều từ)</string>
+    <string name="smart_context_clear_app_rules">Xóa tất cả quy tắc của ứng dụng này</string>
+    <string name="smart_context_scroll_mode">Chế độ cuộn tìm kiếm</string>
+    <string name="smart_context_scroll_default">Theo cài đặt chung</string>
+    <string name="smart_context_scroll_always">Luôn cuộn để tìm</string>
+    <string name="smart_context_scroll_never">Không cuộn</string>
+    <string name="smart_context_manage_apps">Quản lý cử chỉ theo từng ứng dụng</string>
+    <string name="smart_context_manage_builtins">Chọn chức năng ngữ cảnh tích hợp</string>
 </resources>

@@ -16,6 +16,7 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils;
 public final class SmartContextSetting implements SelectorController.ContextualSetting {
   private static final long MATCH_CACHE_MS = 250;
   private String cachedPackage = "";
+  private int cachedWindowId = -1;
   private long lastChecked;
   private boolean cachedMatch;
 
@@ -43,12 +44,20 @@ public final class SmartContextSetting implements SelectorController.ContextualS
     String packageName = node.getPackageName().toString();
     if (!packageName.equals(SmartContextGestures.currentPackage(service))) return false;
 
+    int windowId = node.getWindowId();
     long now = SystemClock.uptimeMillis();
-    if (packageName.equals(cachedPackage) && now >= lastChecked
+    if (packageName.equals(cachedPackage) && windowId == cachedWindowId && now >= lastChecked
         && now - lastChecked < MATCH_CACHE_MS) return cachedMatch;
     cachedPackage = packageName;
+    cachedWindowId = windowId;
     lastChecked = now;
     cachedMatch = SmartContextGestures.hasMatchingContext(service);
     return cachedMatch;
+  }
+  public boolean matchesPriorityItem(
+      Context context, AccessibilityNodeInfoCompat node, String item) {
+    if (!shouldActivateSetting(context, node)) return false;
+    TalkBackService service = TalkBackService.getInstance();
+    return SmartContextGestures.matchesPriorityItem(service, item);
   }
 }

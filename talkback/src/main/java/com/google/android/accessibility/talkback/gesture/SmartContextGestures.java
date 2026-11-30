@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.gesture;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.media.AudioManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Path;
@@ -15,6 +16,7 @@ import android.text.TextUtils;
 import android.view.accessibility.AccessibilityNodeInfo;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.TalkBackService;
+import com.google.android.accessibility.talkback.selector.NavigationMode;
 import com.google.android.accessibility.utils.Performance;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.output.SpeechController;
@@ -36,38 +38,90 @@ public final class SmartContextGestures {
   public static final String MODE_INHERIT = "inherit";
   public static final String MODE_OWN = "own";
   public static final String MODE_OFF = "off";
-  public static final String[] BUILTINS = {"dialog", "call_incoming", "call_speaker", "call_active", "short_video", "media"};
+  public static final String[] BUILTINS = {
+      "call_incoming", "call_speaker", "call_active", "dialog",
+      "popup_dismiss", "short_video", "media_seek", "media"
+  };
   public static final String PREF_TEXT_RULES_ENABLED = "smart_context_text_rules_enabled";
   public static final String PREF_AUTO_SWITCH = "smart_context_auto_switch";
   public static final String PREF_MAX_SCROLL = "smart_context_max_scroll";
   public static final String PREF_NEAREST_SLIDER = "smart_context_nearest_visible_slider";
+  public static final String PREF_SLIDER_STEP = "smart_context_slider_step";
+  public static final String PREF_SPEAK_ACTION = "smart_context_speak_action";
   public static final String PREF_PRIORITIES = "smart_context_priorities";
+  public static final String ITEM_NEAREST_SLIDER = "nearest_slider";
+  public static final String ITEM_TEXT_RULES = "text_rules";
+  public static final String ITEM_ELEMENT_CONTROLS = "element_controls";
+  public static final String[] ALL_PRIORITY_ITEMS = {
+      "call_incoming", "call_speaker", "call_active", "dialog",
+      "popup_dismiss", ITEM_ELEMENT_CONTROLS, "short_video", ITEM_TEXT_RULES,
+      "media_seek", "media", ITEM_NEAREST_SLIDER
+  };
   private static final String RULE_PREFIX = "smart_context_rules_";
   private static final String MODE_PREFIX = "smart_context_mode_";
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
   private static final String LOG_TAG = "SmartContextGestures";
-  private static final String[] CALL_ANSWER = {"Trả lời", "Nhận cuộc gọi", "Answer", "Accept"};
+  private static final String[] CALL_ANSWER = {"Trả lời", "Nhận cuộc gọi", "Nghe máy", "Chấp nhận", "Answer", "Accept"};
   private static final String[] CALL_DECLINE = {"Từ chối", "Reject", "Decline"};
-  private static final String[] CALL_END = {"Kết thúc", "Ngắt cuộc gọi", "End call", "Hang up"};
-  private static final String[] CALL_MUTE = {"Tắt tiếng", "Bật tiếng", "Mute", "Unmute"};
-  private static final String[] CALL_SPEAKER = {"Loa ngoài", "Bật loa", "Tắt loa", "Loa", "Speakerphone", "Speaker"};
+  private static final String[] CALL_END = {"Kết thúc", "Ngắt cuộc gọi", "Gác máy", "End call", "Hang up"};
+  private static final String[] CALL_MUTE = {"Tắt tiếng", "Bật tiếng", "Tắt mic", "Bật mic", "Mute", "Unmute"};
+  private static final String[] CALL_SPEAKER = {"Loa ngoài", "Bật loa", "Tắt loa", "Speakerphone", "Speaker"};
+  private static final String[] MEDIA_LABELS = {"Tạm dừng", "Phát", "Pause", "Play"};
+  private static final String[] POPUP_DISMISS = {
+      "Bỏ qua quảng cáo", "Bỏ qua", "Skip ad", "Skip", "Đóng", "Close",
+      "Để sau", "Không, cảm ơn", "No thanks", "Maybe later"
+  };
   private static Search activeSearch;
+  private static Runnable sliderAnnounceRunnable;
 
   private SmartContextGestures() {}
 
   public static final class Rule {
+    public static final String ACTION_CLICK = "click";
+    public static final String ACTION_LONG_CLICK = "long_click";
+    public static final String ACTION_FOCUS = "focus";
+    public static final String SCROLL_DEFAULT = "default";
+    public static final String SCROLL_ALWAYS = "always";
+    public static final String SCROLL_NEVER = "never";
+
     public final String text;
     public final String match;
     public final String other;
     public final boolean caseSensitive;
     public final boolean enabled;
+    public final String action;
+    public final boolean clickableOnly;
+    public final String scrollMode;
 
     public Rule(String text, String match, String other, boolean caseSensitive, boolean enabled) {
+      this(text, match, other, caseSensitive, enabled, ACTION_CLICK, false, SCROLL_DEFAULT);
+    }
+
+    public Rule(
+        String text,
+        String match,
+        String other,
+        boolean caseSensitive,
+        boolean enabled,
+        String action,
+        boolean clickableOnly,
+        String scrollMode) {
       this.text = text.trim();
       this.match = match;
       this.other = other.trim();
       this.caseSensitive = caseSensitive;
       this.enabled = enabled;
+      this.action = TextUtils.isEmpty(action) ? ACTION_CLICK : action;
+      this.clickableOnly = clickableOnly;
+      this.scrollMode =
+          SCROLL_ALWAYS.equals(scrollMode) || SCROLL_NEVER.equals(scrollMode)
+              ? scrollMode : SCROLL_DEFAULT;
+    }
+
+    boolean allowsScroll(boolean globalScrollEnabled) {
+      if (SCROLL_ALWAYS.equals(scrollMode)) return true;
+      if (SCROLL_NEVER.equals(scrollMode)) return false;
+      return globalScrollEnabled;
     }
 
     public JSONObject toJson() {
@@ -78,40 +132,61 @@ public final class SmartContextGestures {
         value.put("other", other);
         value.put("case", caseSensitive);
         value.put("enabled", enabled);
+        if (!ACTION_CLICK.equals(action)) value.put("action", action);
+        if (clickableOnly) value.put("clickableOnly", true);
+        if (!SCROLL_DEFAULT.equals(scrollMode)) value.put("scrollMode", scrollMode);
       } catch (org.json.JSONException ignored) {
       }
       return value;
     }
 
     static Rule fromJson(JSONObject value) {
+      String scrollMode = value.optString("scrollMode", "");
+      if (scrollMode.isEmpty()) {
+        scrollMode = value.optBoolean("noScroll", false) ? SCROLL_NEVER : SCROLL_DEFAULT;
+      }
       return new Rule(
           value.optString("text"),
           value.optString("match", "exact"),
           value.optString("other"),
           value.optBoolean("case", false),
-          value.optBoolean("enabled", true));
+          value.optBoolean("enabled", true),
+          value.optString("action", ACTION_CLICK),
+          value.optBoolean("clickableOnly", false),
+          scrollMode);
     }
 
     boolean matches(String candidate) {
       if (!enabled || text.isEmpty() || candidate == null) return false;
       String value = candidate.trim();
-      String target = text;
       String comparison = other;
       if (!caseSensitive) {
         value = value.toLowerCase(Locale.ROOT);
-        target = target.toLowerCase(Locale.ROOT);
         comparison = comparison.toLowerCase(Locale.ROOT);
       }
+      String[] parts = text.split("\\|");
+      for (String raw : parts) {
+        String target = raw.trim();
+        if (target.isEmpty()) continue;
+        if (!caseSensitive) target = target.toLowerCase(Locale.ROOT);
+        if (matchesSingle(value, target, comparison)) return true;
+      }
+      return false;
+    }
+
+    private boolean matchesSingle(String value, String target, String comparison) {
       int position = value.indexOf(target);
       return switch (match) {
-        case "contains" -> position >= 0;
+        case "contains", "id" -> position >= 0;
         case "starts" -> value.startsWith(target);
         case "ends" -> value.endsWith(target);
         case "before" -> !comparison.isEmpty() && position >= 0
             && value.indexOf(comparison, position + target.length()) >= 0;
-        case "after" -> !comparison.isEmpty() && position >= 0
-            && value.lastIndexOf(comparison, position) >= 0;
-        case "prefix" -> position > 0;
+        case "after" -> {
+          int compPos = comparison.isEmpty() ? -1 : value.indexOf(comparison);
+          yield compPos >= 0 && value.indexOf(target, compPos + comparison.length()) >= 0;
+        }
+        case "prefix" -> value.lastIndexOf(target) > 0;
         case "suffix" -> position >= 0 && position + target.length() < value.length();
         default -> value.equals(target);
       };
@@ -185,6 +260,16 @@ public final class SmartContextGestures {
     if (!packageName.isEmpty()) setMode(context, packageName, down, MODE_OWN);
   }
 
+  public static void clearAppRules(Context context, String packageName) {
+    if (packageName.isEmpty()) return;
+    prefs(context).edit()
+        .remove(ruleKey(packageName, false))
+        .remove(ruleKey(packageName, true))
+        .remove(modeKey(packageName, false))
+        .remove(modeKey(packageName, true))
+        .apply();
+  }
+
   /** The default for a built-in Smart Context integration, before the user changes it. */
   public static boolean builtinDefault(String name) {
     return switch (name) {
@@ -219,6 +304,45 @@ public final class SmartContextGestures {
     prefs(context).edit().putString(PREF_PRIORITIES, TextUtils.join(",", values)).apply();
   }
 
+  public static List<String> allPriorities(Context context) {
+    List<String> result = new ArrayList<>();
+    String saved = prefs(context).getString(PREF_PRIORITIES, "");
+    List<String> all = Arrays.asList(ALL_PRIORITY_ITEMS);
+    for (String item : saved.split(",")) {
+      if (all.contains(item) && !result.contains(item)) result.add(item);
+    }
+    for (String item : ALL_PRIORITY_ITEMS) if (!result.contains(item)) result.add(item);
+    return result;
+  }
+
+  public static List<String> enabledPriorities(Context context) {
+    List<String> enabled = new ArrayList<>();
+    for (String item : allPriorities(context)) {
+      if (isPriorityItemEnabled(context, item)) enabled.add(item);
+    }
+    return enabled;
+  }
+
+  public static boolean isPriorityItemEnabled(Context context, String item) {
+    return switch (item) {
+      case ITEM_NEAREST_SLIDER -> isNearestSliderEnabled(context);
+      case ITEM_TEXT_RULES -> prefs(context).getBoolean(PREF_TEXT_RULES_ENABLED, true);
+      case ITEM_ELEMENT_CONTROLS -> prefs(context).getBoolean(
+          context.getString(R.string.pref_selector_auto_switch_key),
+          context.getResources().getBoolean(R.bool.pref_selector_auto_switch_default));
+      default -> Arrays.asList(BUILTINS).contains(item) && isBuiltinEnabled(context, item);
+    };
+  }
+
+  public static int priorityTitle(String item) {
+    return switch (item) {
+      case ITEM_NEAREST_SLIDER -> R.string.smart_context_nearest_slider;
+      case ITEM_TEXT_RULES -> R.string.smart_context_text_rules_enabled;
+      case ITEM_ELEMENT_CONTROLS -> R.string.smart_context_priority_element_controls;
+      default -> builtinTitle(item);
+    };
+  }
+
   public static int builtinTitle(String name) {
     return switch (name) {
       case "dialog" -> R.string.smart_context_builtin_dialog;
@@ -226,6 +350,8 @@ public final class SmartContextGestures {
       case "call_active" -> R.string.smart_context_builtin_call_active;
       case "call_speaker" -> R.string.smart_context_builtin_call_speaker;
       case "short_video" -> R.string.smart_context_builtin_short_video;
+      case "popup_dismiss" -> R.string.smart_context_builtin_popup_dismiss;
+      case "media_seek" -> R.string.smart_context_builtin_media_seek;
       default -> R.string.smart_context_builtin_media;
     };
   }
@@ -246,11 +372,43 @@ public final class SmartContextGestures {
   }
 
   public static void cancel() {
+    if (sliderAnnounceRunnable != null) {
+      MAIN.removeCallbacks(sliderAnnounceRunnable);
+      sliderAnnounceRunnable = null;
+    }
     Search current = activeSearch;
     if (current != null) {
       current.cancelled = true;
       activeSearch = null;
     }
+  }
+
+  /** Returns whether a specific Smart Context priority item matches the current screen. */
+  public static boolean matchesPriorityItem(TalkBackService service, String item) {
+    if (service == null || !isPriorityItemEnabled(service, item)) return false;
+    AccessibilityNodeInfo root = service.getRootInActiveWindow();
+    if (root == null || root.getPackageName() == null) return false;
+    String packageName = root.getPackageName().toString();
+    boolean callUi = isCallScreen(packageName, root);
+    return switch (item) {
+      case ITEM_NEAREST_SLIDER -> findNearestSlider(root) != null;
+      case ITEM_TEXT_RULES ->
+          findMatch(root, getEffectiveRules(service, packageName, false)) != null
+              || findMatch(root, getEffectiveRules(service, packageName, true)) != null;
+      case "call_incoming" -> callUi
+          && (findBuiltinMatch(root, CALL_ANSWER) != null
+              || findBuiltinMatch(root, CALL_DECLINE) != null);
+      case "call_active" -> callUi
+          && (findBuiltinMatch(root, CALL_END) != null
+              || findBuiltinMatch(root, CALL_MUTE) != null);
+      case "call_speaker" -> callUi && findBuiltinMatch(root, CALL_SPEAKER) != null;
+      case "short_video" -> isShortVideoContext(packageName, root);
+      case "dialog" -> isDialogContext(root);
+      case "popup_dismiss" -> findClickableBuiltinMatch(root, POPUP_DISMISS) != null;
+      case "media_seek" -> isMediaSeekContext(service, root);
+      case "media" -> findBuiltinMatch(root, MEDIA_LABELS) != null;
+      default -> false;
+    };
   }
 
   /**
@@ -266,7 +424,7 @@ public final class SmartContextGestures {
     if (findMatch(root, getEffectiveRules(service, packageName, false)) != null
         || findMatch(root, getEffectiveRules(service, packageName, true)) != null) return true;
 
-    boolean callUi = isCallUiPackage(packageName);
+    boolean callUi = isCallScreen(packageName, root);
     if (isBuiltinEnabled(service, "call_incoming") && callUi
         && (findBuiltinMatch(root, CALL_ANSWER) != null
             || findBuiltinMatch(root, CALL_DECLINE) != null)) return true;
@@ -277,8 +435,11 @@ public final class SmartContextGestures {
         && findBuiltinMatch(root, CALL_SPEAKER) != null) return true;
     if (isBuiltinEnabled(service, "short_video") && isShortVideoContext(packageName, root)) return true;
     if (isBuiltinEnabled(service, "dialog") && isDialogContext(root)) return true;
+    if (isBuiltinEnabled(service, "popup_dismiss")
+        && findClickableBuiltinMatch(root, POPUP_DISMISS) != null) return true;
+    if (isBuiltinEnabled(service, "media_seek") && isMediaSeekContext(service, root)) return true;
     return isBuiltinEnabled(service, "media")
-        && findBuiltinMatch(root, new String[]{"Tạm dừng", "Phát", "Pause", "Play", "Tiếp tục"}) != null;
+        && findBuiltinMatch(root, MEDIA_LABELS) != null;
   }
 
   private static boolean isShortVideoContext(String packageName, AccessibilityNodeInfo root) {
@@ -286,11 +447,25 @@ public final class SmartContextGestures {
     if (lower.contains("musically") || lower.contains("ugc.trill") || lower.contains("tiktok")) {
       return true;
     }
+    boolean hasLabel = false;
+    boolean hasLargePager = false;
+    Rect rootBounds = new Rect();
+    root.getBoundsInScreen(rootBounds);
     for (AccessibilityNodeInfo node : visibleNodes(root)) {
       String label = asText(node.getContentDescription()).toLowerCase(Locale.ROOT);
       if (label.equals("shorts") || label.equals("reels") || label.equals("video ngắn")) {
-        return true;
+        hasLabel = true;
       }
+      CharSequence className = node.getClassName();
+      if (className != null && className.toString().contains("ViewPager")) {
+        Rect pager = new Rect();
+        node.getBoundsInScreen(pager);
+        if (rootBounds.isEmpty()
+            || (pager.width() >= rootBounds.width() / 2 && pager.height() >= rootBounds.height() / 2)) {
+          hasLargePager = true;
+        }
+      }
+      if (hasLabel && hasLargePager) return true;
     }
     return false;
   }
@@ -299,12 +474,25 @@ public final class SmartContextGestures {
     return findMatch(root, Arrays.asList(
         new Rule("OK", "exact", "", false, true),
         new Rule("Đồng ý", "exact", "", false, true),
-        new Rule("Có", "exact", "", false, true))) != null
+        new Rule("Có", "exact", "", false, true),
+        new Rule("Yes", "exact", "", false, true),
+        new Rule("Xác nhận", "exact", "", false, true),
+        new Rule("Cho phép", "exact", "", false, true),
+        new Rule("Allow", "exact", "", false, true),
+        new Rule("Trong khi dùng ứng dụng", "exact", "", false, true),
+        new Rule("Chỉ lần này", "exact", "", false, true),
+        new Rule("While using the app", "exact", "", false, true),
+        new Rule("Only this time", "exact", "", false, true))) != null
         && findMatch(root, Arrays.asList(
             new Rule("Hủy", "exact", "", false, true),
             new Rule("Huỷ", "exact", "", false, true),
             new Rule("Cancel", "exact", "", false, true),
-            new Rule("Không", "exact", "", false, true))) != null;
+            new Rule("Không", "exact", "", false, true),
+            new Rule("No", "exact", "", false, true),
+            new Rule("Không cho phép", "exact", "", false, true),
+            new Rule("Từ chối", "exact", "", false, true),
+            new Rule("Don't allow", "exact", "", false, true),
+            new Rule("Deny", "exact", "", false, true))) != null;
   }
 
   public static void perform(TalkBackService service, boolean down) {
@@ -315,16 +503,11 @@ public final class SmartContextGestures {
       return;
     }
     boolean nearestSliderEnabled = isNearestSliderEnabled(service);
-    if (nearestSliderEnabled) {
-      AccessibilityNodeInfo root = service.getRootInActiveWindow();
-      if (root != null && adjustNearestSlider(service, root, down)) return;
-    }
     boolean builtin = false;
     for (String name : BUILTINS) builtin |= isBuiltinEnabled(service, name);
     List<Rule> rules = getEffectiveRules(service, packageName, down);
-    if (!builtin && rules.isEmpty()) {
-      say(service, service.getString(nearestSliderEnabled
-          ? R.string.smart_context_slider_not_found : R.string.smart_context_not_configured));
+    if (!builtin && !nearestSliderEnabled && rules.isEmpty()) {
+      say(service, service.getString(R.string.smart_context_not_configured));
       return;
     }
     Search search = new Search(service, packageName, down, rules);
@@ -334,8 +517,8 @@ public final class SmartContextGestures {
 
   public static void readCurrentApplication(TalkBackService service) {
     String packageName = currentPackage(service);
-    List<Rule> up = getRules(service, packageName, false);
-    List<Rule> down = getRules(service, packageName, true);
+    List<Rule> up = enabledAppRules(service, packageName, false);
+    List<Rule> down = enabledAppRules(service, packageName, true);
     if (packageName.isEmpty() || (up.isEmpty() && down.isEmpty())) {
       say(service, service.getString(R.string.smart_context_no_app_rules));
       return;
@@ -346,12 +529,23 @@ public final class SmartContextGestures {
     say(service, message.toString());
   }
 
+  private static List<Rule> enabledAppRules(Context context, String packageName, boolean down) {
+    if (packageName.isEmpty() || !MODE_OWN.equals(getMode(context, packageName, down))) {
+      return Collections.emptyList();
+    }
+    List<Rule> enabled = new ArrayList<>();
+    for (Rule rule : getRules(context, packageName, down)) {
+      if (rule.enabled) enabled.add(rule);
+    }
+    return enabled;
+  }
+
   private static void appendDirection(TalkBackService service, StringBuilder result, List<Rule> rules, boolean down) {
     if (rules.isEmpty()) return;
     result.append(". ").append(service.getString(down ? R.string.smart_context_down : R.string.smart_context_up)).append(": ");
-    for (Rule rule : rules) {
-      if (!rule.enabled) continue;
-      result.append(rule.text).append(", ");
+    for (int i = 0; i < rules.size(); i++) {
+      if (i > 0) result.append(", ");
+      result.append(rules.get(i).text);
     }
   }
 
@@ -366,10 +560,15 @@ public final class SmartContextGestures {
     final AccessibilityNodeInfo node;
     final long distance;
     final int order;
+    final String action;
     Candidate(AccessibilityNodeInfo node, long distance, int order) {
+      this(node, distance, order, Rule.ACTION_CLICK);
+    }
+    Candidate(AccessibilityNodeInfo node, long distance, int order, String action) {
       this.node = node;
       this.distance = distance;
       this.order = order;
+      this.action = action;
     }
   }
 
@@ -454,15 +653,36 @@ public final class SmartContextGestures {
     int scroll = increase
         ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
         : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
-    boolean adjusted = hasAction(target, scroll) && target.performAction(scroll);
-    if (!adjusted) adjusted = setSliderProgress(target, increase);
+    int stepPercent = sliderStepPercent(service);
+    boolean adjusted = stepPercent != 5
+        ? setSliderProgress(target, increase, stepPercent)
+        : (hasAction(target, scroll) && target.performAction(scroll));
+    if (!adjusted) adjusted = setSliderProgress(target, increase, stepPercent);
+    if (!adjusted) adjusted = hasAction(target, scroll) && target.performAction(scroll);
     // Even at an end stop, report its current value instead of invoking another action.
-    MAIN.postDelayed(() -> announceSliderValue(service, target), adjusted ? 130 : 30);
+    if (sliderAnnounceRunnable != null) {
+      MAIN.removeCallbacks(sliderAnnounceRunnable);
+    }
+    sliderAnnounceRunnable = () -> {
+      sliderAnnounceRunnable = null;
+      announceSliderValue(service, target);
+    };
+    MAIN.postDelayed(sliderAnnounceRunnable, adjusted ? 130 : 30);
     return true;
   }
 
+  private static int sliderStepPercent(Context context) {
+    try {
+      int value = Integer.parseInt(prefs(context).getString(PREF_SLIDER_STEP, "5"));
+      return value > 0 && value <= 50 ? value : 5;
+    } catch (NumberFormatException ignored) {
+      return 5;
+    }
+  }
+
   /** Some Material sliders expose SET_PROGRESS rather than forward/backward actions. */
-  private static boolean setSliderProgress(AccessibilityNodeInfo target, boolean increase) {
+  private static boolean setSliderProgress(
+      AccessibilityNodeInfo target, boolean increase, int stepPercent) {
     if (!hasAction(target,
         AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId())) return false;
     AccessibilityNodeInfo.RangeInfo range = target.getRangeInfo();
@@ -471,8 +691,9 @@ public final class SmartContextGestures {
     float maximum = range.getMax();
     if (!(maximum > minimum)) return false;
     float span = maximum - minimum;
+    float divisor = 100f / stepPercent;
     float step = range.getType() == AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT
-        ? Math.max(1f, Math.round(span / 20f)) : span / 20f;
+        ? Math.max(1f, Math.round(span / divisor)) : span / divisor;
     float desired = Math.max(minimum,
         Math.min(maximum, range.getCurrent() + (increase ? step : -step)));
     if (desired == range.getCurrent()) return false;
@@ -527,22 +748,29 @@ public final class SmartContextGestures {
         order++;
         continue;
       }
-      boolean matched = false;
+      Rule matchedRule = null;
       for (Rule rule : rules) {
-        if (rule.matches(asText(node.getText()))
-            || rule.matches(asText(node.getContentDescription()))
-            || (android.os.Build.VERSION.SDK_INT >= 28
-                && rule.matches(asText(node.getTooltipText())))) {
-          matched = true;
+        if (rule.clickableOnly && !isNodeOrAncestorClickable(node)) continue;
+        boolean hits;
+        if ("id".equals(rule.match)) {
+          hits = rule.matches(node.getViewIdResourceName());
+        } else {
+          hits = rule.matches(asText(node.getText()))
+              || rule.matches(asText(node.getContentDescription()))
+              || (android.os.Build.VERSION.SDK_INT >= 28
+                  && rule.matches(asText(node.getTooltipText())));
+        }
+        if (hits) {
+          matchedRule = rule;
           break;
         }
       }
-      if (matched) {
+      if (matchedRule != null) {
         Rect bounds = new Rect();
         node.getBoundsInScreen(bounds);
         if (!bounds.isEmpty()) {
           long distance = focusBounds.isEmpty() ? 0 : distance(bounds, focusBounds);
-          choices.add(new Candidate(node, distance, order));
+          choices.add(new Candidate(node, distance, order, matchedRule.action));
         }
       }
       order++;
@@ -558,6 +786,73 @@ public final class SmartContextGestures {
     return normalized.contains("incallui")
         || normalized.contains("dialer")
         || normalized.equals("com.android.phone");
+  }
+
+  static boolean isVoipCallPackage(String packageName) {
+    if (packageName == null) return false;
+    String normalized = packageName.toLowerCase(Locale.ROOT);
+    return normalized.equals("com.zing.zalo")
+        || normalized.equals("com.facebook.orca")
+        || normalized.equals("org.telegram.messenger")
+        || normalized.equals("com.whatsapp");
+  }
+
+  private static boolean isCallScreen(String packageName, AccessibilityNodeInfo root) {
+    if (isCallUiPackage(packageName)) return true;
+    if (!isVoipCallPackage(packageName) || root == null) return false;
+    boolean hasIncomingPair = findBuiltinMatch(root, CALL_ANSWER) != null
+        && findBuiltinMatch(root, CALL_DECLINE) != null;
+    boolean hasActiveControls = findBuiltinMatch(root, CALL_END) != null
+        && (findBuiltinMatch(root, CALL_MUTE) != null
+            || findBuiltinMatch(root, CALL_SPEAKER) != null);
+    return hasIncomingPair || hasActiveControls;
+  }
+
+  private static boolean isMediaSeekContext(TalkBackService service, AccessibilityNodeInfo root) {
+    if (findBuiltinMatch(root, MEDIA_LABELS) != null) return true;
+    AudioManager audioManager = service.getSystemService(AudioManager.class);
+    return audioManager != null && audioManager.isMusicActive();
+  }
+
+  private static boolean isNodeOrAncestorClickable(AccessibilityNodeInfo node) {
+    AccessibilityNodeInfo current = node;
+    for (int depth = 0; current != null && depth < 12; depth++) {
+      if (current.isEnabled() && current.isClickable()) return true;
+      current = current.getParent();
+    }
+    return false;
+  }
+
+  private static Candidate findClickableBuiltinMatch(AccessibilityNodeInfo root, String[] names) {
+    AccessibilityNodeInfo focus = root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+    Rect focusBounds = new Rect();
+    if (focus != null) focus.getBoundsInScreen(focusBounds);
+    List<Candidate> choices = new ArrayList<>();
+    int order = 0;
+    for (AccessibilityNodeInfo node : visibleNodes(root)) {
+      if (!node.isEnabled() || node.isEditable() || node.isPassword()
+          || !isNodeOrAncestorClickable(node)) {
+        order++;
+        continue;
+      }
+      for (String name : names) {
+        if (!matchesBuiltinLabel(asText(node.getText()), name)
+            && !matchesBuiltinLabel(asText(node.getContentDescription()), name)
+            && (android.os.Build.VERSION.SDK_INT < 28
+                || !matchesBuiltinLabel(asText(node.getTooltipText()), name))) continue;
+        Rect bounds = new Rect();
+        node.getBoundsInScreen(bounds);
+        if (!bounds.isEmpty()) {
+          long distance = focusBounds.isEmpty() ? 0 : distance(bounds, focusBounds);
+          choices.add(new Candidate(node, distance, order));
+        }
+        break;
+      }
+      order++;
+    }
+    if (choices.isEmpty()) return null;
+    choices.sort(Comparator.comparingLong((Candidate c) -> c.distance).thenComparingInt(c -> c.order));
+    return choices.get(0);
   }
 
   static boolean matchesBuiltinLabel(String candidate, String target) {
@@ -681,6 +976,7 @@ public final class SmartContextGestures {
     final String packageName;
     final boolean down;
     final List<Rule> rules;
+    final List<Rule> scrollableRules;
     final int limit;
     boolean cancelled;
     boolean backwards;
@@ -699,7 +995,17 @@ public final class SmartContextGestures {
       int requested = 20;
       try { requested = Integer.parseInt(prefs(service).getString(PREF_MAX_SCROLL, "20")); }
       catch (NumberFormatException ignored) {}
-      limit = requested < 0 ? Integer.MAX_VALUE : requested;
+      boolean globalScrollEnabled = requested != 0;
+      List<Rule> scrollable = new ArrayList<>();
+      for (Rule rule : rules) {
+        if (rule.allowsScroll(globalScrollEnabled)) scrollable.add(rule);
+      }
+      this.scrollableRules = scrollable;
+      if (requested == 0 && !scrollable.isEmpty()) {
+        limit = 20;
+      } else {
+        limit = requested < 0 ? Integer.MAX_VALUE : requested;
+      }
     }
 
     void step() {
@@ -724,24 +1030,25 @@ public final class SmartContextGestures {
         MAIN.postDelayed(this::step, 180);
         return;
       }
-      if (rules.isEmpty() && performBuiltins(root, false)) {
+      if (scrollCount == 0 && performByPriority(root)) {
         activeSearch = null;
         return;
       }
-      Candidate match = findMatch(root, rules);
-      if (match != null && activate(service, match.node)) {
-        activeSearch = null;
-        return;
+      if (scrollCount > 0) {
+        Candidate match = findMatch(root, scrollableRules);
+        if (match != null && executeRuleCandidate(service, match)) {
+          activeSearch = null;
+          return;
+        }
       }
-      // Video and phone controls must work even when a general text rule is configured.
-      // Do not fall back to unrelated media/dialog actions from an unmatched text rule.
-      if (!rules.isEmpty() && performBuiltins(root, true)) {
-        activeSearch = null;
-        return;
-      }
-      if (rules.isEmpty() || scrollCount >= limit) {
+      if (scrollableRules.isEmpty() || scrollCount >= limit) {
         beginRestore();
         return;
+      }
+      if (!backwards && limit > 1 && scrollCount >= (limit + 1) / 2) {
+        backwards = true;
+        unchanged = 0;
+        lastSignature = "";
       }
       String signature = visibleSignature(root);
       unchanged = signature.equals(lastSignature) ? unchanged + 1 : 0;
@@ -773,10 +1080,77 @@ public final class SmartContextGestures {
       MAIN.postDelayed(this::step, 180);
     }
 
+    boolean performByPriority(AccessibilityNodeInfo root) {
+      List<String> items = enabledPriorities(service);
+      int textIndex = items.indexOf(ITEM_TEXT_RULES);
+      for (int i = 0; i < items.size(); i++) {
+        String name = items.get(i);
+        if (ITEM_ELEMENT_CONTROLS.equals(name)) continue;
+        if (ITEM_NEAREST_SLIDER.equals(name)) {
+          boolean increase = NavigationMode.isModeTwo(service) ? down : !down;
+          if (adjustNearestSlider(service, root, increase)) return true;
+          continue;
+        }
+        if (ITEM_TEXT_RULES.equals(name)) {
+          Candidate match = findMatch(root, rules);
+          if (match != null && executeRuleCandidate(service, match)) return true;
+          continue;
+        }
+        // Do not fall back to unrelated media actions from an unmatched text rule placed above media.
+        if ("media".equals(name) && !rules.isEmpty() && textIndex >= 0 && textIndex < i) {
+          continue;
+        }
+        if (performSingleBuiltin(root, name)) return true;
+      }
+      return false;
+    }
+
+    boolean performSingleBuiltin(AccessibilityNodeInfo root, String name) {
+      if ("dialog".equals(name) && isDialog(root)) {
+        if (activateByNames(root, down
+            ? new String[]{"Hủy", "Huỷ", "Cancel", "Không", "No", "Không cho phép", "Từ chối", "Don't allow", "Deny"}
+            : new String[]{"Đồng ý", "OK", "Có", "Yes", "Xác nhận", "Cho phép", "Allow", "Trong khi dùng ứng dụng", "Chỉ lần này", "While using the app", "Only this time"})) return true;
+      }
+      if ("call_incoming".equals(name)) {
+        boolean incomingUi = isCallScreen(packageName, root)
+            && (findBuiltinMatch(root, CALL_ANSWER) != null
+                || findBuiltinMatch(root, CALL_DECLINE) != null);
+        if ((phoneState() == TelephonyManager.CALL_STATE_RINGING || incomingUi)
+            && activateByNames(root, down ? CALL_ANSWER : CALL_DECLINE)) {
+          return true;
+        }
+      }
+      if ("call_speaker".equals(name) && !down) {
+        boolean activeUi = isCallScreen(packageName, root)
+            && findBuiltinMatch(root, CALL_SPEAKER) != null;
+        if ((phoneState() == TelephonyManager.CALL_STATE_OFFHOOK || activeUi)
+            && activateByNames(root, CALL_SPEAKER)) return true;
+      }
+      if ("call_active".equals(name)) {
+        boolean activeUi = isCallScreen(packageName, root)
+            && (findBuiltinMatch(root, CALL_END) != null
+                || findBuiltinMatch(root, CALL_MUTE) != null);
+        if ((phoneState() == TelephonyManager.CALL_STATE_OFFHOOK || activeUi)
+            && activateByNames(root, down ? CALL_END : CALL_MUTE)) {
+          return true;
+        }
+      }
+      if ("short_video".equals(name) && isShortVideo(root)
+          && (swipeOrPageVideo(service, root, down) || scroll(root, down))) return true;
+      if ("popup_dismiss".equals(name)) {
+        Candidate popup = findClickableBuiltinMatch(root, POPUP_DISMISS);
+        if (popup != null && activate(service, popup.node)) return true;
+      }
+      if ("media_seek".equals(name) && isMediaSeekContext(service, root)
+          && MediaSeek.seek(service, down)) return true;
+      if ("media".equals(name) && activateByNames(root, MEDIA_LABELS)) return true;
+      return false;
+    }
+
     boolean performBuiltins(AccessibilityNodeInfo root, boolean essentialOnly) {
       for (String name : priorities(service)) {
         if (!isBuiltinEnabled(service, name)) continue;
-        if (essentialOnly && !("call_incoming".equals(name)
+        if (essentialOnly && !("dialog".equals(name) || "call_incoming".equals(name)
             || "call_speaker".equals(name) || "call_active".equals(name)
             || "short_video".equals(name))) continue;
         if ("dialog".equals(name) && isDialog(root)) {
@@ -809,15 +1183,22 @@ public final class SmartContextGestures {
           }
         }
         if ("short_video".equals(name) && isShortVideo(root)
-            && (pageVideo(root, down) || swipeVideo(service, root, down)
-                || scroll(root, down))) return true;
-        if ("media".equals(name) && activateByNames(root,
-            new String[]{"Tạm dừng", "Phát", "Pause", "Play", "Tiếp tục"})) return true;
+            && (swipeOrPageVideo(service, root, down) || scroll(root, down))) return true;
+        if ("media".equals(name) && activateByNames(root, MEDIA_LABELS)) return true;
       }
       return false;
     }
 
+    static boolean swipeOrPageVideo(TalkBackService service, AccessibilityNodeInfo root, boolean next) {
+      List<AccessibilityNodeInfo> nodes = visibleNodes(root);
+      return pageVideo(root, next, nodes) || swipeVideo(service, root, next, nodes);
+    }
+
     static boolean pageVideo(AccessibilityNodeInfo root, boolean next) {
+      return pageVideo(root, next, visibleNodes(root));
+    }
+
+    static boolean pageVideo(AccessibilityNodeInfo root, boolean next, List<AccessibilityNodeInfo> nodes) {
       int pageAction = 0;
       if (android.os.Build.VERSION.SDK_INT >= 29) {
         pageAction = next
@@ -827,9 +1208,17 @@ public final class SmartContextGestures {
       int scrollAction = next
           ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
           : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
-      for (AccessibilityNodeInfo node : visibleNodes(root)) {
+      Rect rootBounds = new Rect();
+      root.getBoundsInScreen(rootBounds);
+      for (AccessibilityNodeInfo node : nodes) {
         CharSequence className = node.getClassName();
         if (className == null || !className.toString().contains("ViewPager")) continue;
+        Rect pager = new Rect();
+        node.getBoundsInScreen(pager);
+        if (!rootBounds.isEmpty()
+            && (pager.width() < rootBounds.width() / 2 || pager.height() < rootBounds.height() / 2)) {
+          continue;
+        }
         if (pageAction != 0 && runIfSupported(node, pageAction)) return true;
         if (runIfSupported(node, scrollAction)) return true;
       }
@@ -844,9 +1233,17 @@ public final class SmartContextGestures {
     }
 
     static boolean swipeVideo(TalkBackService service, AccessibilityNodeInfo root, boolean next) {
+      return swipeVideo(service, root, next, visibleNodes(root));
+    }
+
+    static boolean swipeVideo(
+        TalkBackService service,
+        AccessibilityNodeInfo root,
+        boolean next,
+        List<AccessibilityNodeInfo> nodes) {
       Rect bounds = new Rect();
       root.getBoundsInScreen(bounds);
-      for (AccessibilityNodeInfo node : visibleNodes(root)) {
+      for (AccessibilityNodeInfo node : nodes) {
         CharSequence className = node.getClassName();
         if (className == null || !className.toString().contains("ViewPager")) continue;
         Rect pager = new Rect();
@@ -868,7 +1265,7 @@ public final class SmartContextGestures {
         Path path = new Path();
         path.moveTo(x, start);
         path.lineTo(x, end);
-        builder.addStroke(new GestureDescription.StrokeDescription(path, 0, 380));
+        builder.addStroke(new GestureDescription.StrokeDescription(path, 0, 150));
       }
       boolean dispatched = service.dispatchGesture(builder.build(), new AccessibilityService.GestureResultCallback() {
         @Override
@@ -895,16 +1292,7 @@ public final class SmartContextGestures {
     }
 
     boolean isDialog(AccessibilityNodeInfo root) {
-      boolean positive = findMatch(root, Arrays.asList(
-          new Rule("OK", "exact", "", false, true),
-          new Rule("Đồng ý", "exact", "", false, true),
-          new Rule("Có", "exact", "", false, true))) != null;
-      boolean negative = findMatch(root, Arrays.asList(
-          new Rule("Hủy", "exact", "", false, true),
-          new Rule("Huỷ", "exact", "", false, true),
-          new Rule("Cancel", "exact", "", false, true),
-          new Rule("Không", "exact", "", false, true))) != null;
-      return positive && negative;
+      return isDialogContext(root);
     }
 
     boolean isShortVideo(AccessibilityNodeInfo root) {
@@ -921,6 +1309,31 @@ public final class SmartContextGestures {
     void beginRestore() {
       restoring = true;
       MAIN.post(this::step);
+    }
+
+    private static boolean executeRuleCandidate(TalkBackService service, Candidate candidate) {
+      AccessibilityNodeInfo target = candidate.node;
+      boolean executed = switch (candidate.action) {
+        case Rule.ACTION_FOCUS -> target.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
+        case Rule.ACTION_LONG_CLICK -> longActivate(target);
+        default -> activate(service, target);
+      };
+      if (executed && prefs(service).getBoolean(PREF_SPEAK_ACTION, false)) {
+        String label = !TextUtils.isEmpty(target.getText())
+            ? target.getText().toString() : asText(target.getContentDescription());
+        if (!label.isEmpty()) say(service, label);
+      }
+      return executed;
+    }
+
+    private static boolean longActivate(AccessibilityNodeInfo target) {
+      AccessibilityNodeInfo current = target;
+      for (int depth = 0; current != null && depth < 12; depth++) {
+        if (current.isEnabled() && current.isLongClickable()
+            && current.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return true;
+        current = current.getParent();
+      }
+      return target.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK);
     }
 
     void finishFailure() {
