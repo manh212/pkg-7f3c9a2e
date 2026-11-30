@@ -30,8 +30,10 @@ import com.google.android.accessibility.talkback.monitor.RingerModeAndScreenMoni
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.text.SimpleDateFormat;
 import java.time.Clock;
 import java.util.Calendar;
+import java.util.Date;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -69,6 +71,20 @@ public final class DateTimeUtils {
   /** Returns the current time in text using the time format in advanced settings. */
   public static String getCurrentTime(Context context) {
     return getCurrentTime(context, getTimeFeedbackFormat(context));
+  }
+
+  public static String getCurrentTime(Context context, boolean includeSeconds) {
+    if (!includeSeconds) {
+      return getCurrentTime(context);
+    }
+    long millis = clock.millis();
+    boolean use24Hour = is24HourMode(context);
+    if (isVietnameseLocale(context)) {
+      return formatVietnameseSpokenTime(millis, use24Hour, true);
+    }
+    Locale locale = context.getResources().getConfiguration().getLocales().get(0);
+    String pattern = DateFormat.getBestDateTimePattern(locale, use24Hour ? "Hms" : "hms");
+    return new SimpleDateFormat(pattern, locale).format(new Date(millis));
   }
 
   /** Formats an arbitrary timestamp using Meridian's configured 12h/24h time format for speech. */
@@ -156,19 +172,21 @@ public final class DateTimeUtils {
     return locale != null && "vi".equalsIgnoreCase(locale.getLanguage());
   }
 
-  private static String formatVietnameseSpokenTime(long millis, boolean use24Hour) {
+  private static String formatVietnameseSpokenTime(
+      long millis, boolean use24Hour, boolean includeSeconds) {
     Calendar cal = Calendar.getInstance();
     cal.setTimeInMillis(millis);
     int hour24 = cal.get(Calendar.HOUR_OF_DAY);
     int minute = cal.get(Calendar.MINUTE);
-    if (use24Hour) {
-      return minute == 0
-          ? String.format(Locale.ROOT, "%d giờ", hour24)
-          : String.format(Locale.ROOT, "%d giờ %d phút", hour24, minute);
+    int hour = use24Hour ? hour24 : (hour24 + 11) % 12 + 1;
+    String time = minute != 0 || includeSeconds
+        ? String.format(Locale.ROOT, "%d giờ %d phút", hour, minute)
+        : String.format(Locale.ROOT, "%d giờ", hour);
+    if (includeSeconds) {
+      time += String.format(Locale.ROOT, " %d giây", cal.get(Calendar.SECOND));
     }
-    int hour12 = hour24 % 12;
-    if (hour12 == 0) {
-      hour12 = 12;
+    if (use24Hour) {
+      return time;
     }
     final String period;
     if (hour24 == 0) {
@@ -182,9 +200,7 @@ public final class DateTimeUtils {
     } else {
       period = "tối";
     }
-    return minute == 0
-        ? String.format(Locale.ROOT, "%d giờ %s", hour12, period)
-        : String.format(Locale.ROOT, "%d giờ %d phút %s", hour12, minute, period);
+    return time + " " + period;
   }
 
   private static String formatCurrentTime(
@@ -194,7 +210,7 @@ public final class DateTimeUtils {
     if (currentTimeFlags != 0) {
       boolean use24Hour = resolve24Hour(context, timeFormat);
       if (isVietnameseLocale(context)) {
-        return formatVietnameseSpokenTime(millis, use24Hour);
+        return formatVietnameseSpokenTime(millis, use24Hour, false);
       }
       currentTimeFlags |= use24Hour ? DateUtils.FORMAT_24HOUR : DateUtils.FORMAT_12HOUR;
       timeString = DateUtils.formatDateTime(context, millis, currentTimeFlags);

@@ -18,6 +18,7 @@ import com.google.android.accessibility.talkback.preference.TalkBackPreferenceFi
 import com.google.android.accessibility.talkback.quicksettings.QuickControl;
 import com.google.android.accessibility.talkback.selector.SelectorGroupManager;
 import com.google.android.accessibility.talkback.status.StatusItem;
+import com.google.android.accessibility.talkback.status.StatusSettings;
 import com.google.android.accessibility.utils.FeatureSupport;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.output.VoiceProfiles;
@@ -301,6 +302,16 @@ public final class SettingsSearchIndex {
                 false,
                 ""));
       }
+      add(
+          new Entry(
+              resources.getString(R.string.status_read_seconds),
+              "",
+              resources.getString(R.string.title_pref_status_readout),
+              "com.google.android.accessibility.talkback.status.StatusReadoutFragment",
+              StatusSettings.PREF_READ_SECONDS,
+              new Bundle(),
+              false,
+              ""));
       for (NotificationPart part : NotificationPart.values()) {
         add(
             new Entry(

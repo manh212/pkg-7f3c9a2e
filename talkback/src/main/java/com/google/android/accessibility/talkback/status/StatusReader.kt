@@ -154,7 +154,12 @@ class StatusReader(private val context: Context, private val batteryMonitor: Bat
 
   private fun describe(item: StatusItem, askForLocation: Boolean): String? =
     when (item) {
-      StatusItem.TIME -> DateTimeUtils.getCurrentTime(context)
+      StatusItem.TIME ->
+        DateTimeUtils.getCurrentTime(
+          context,
+          SharedPreferencesUtils.getSharedPreferences(context)
+            .getBoolean(StatusSettings.PREF_READ_SECONDS, false),
+        )
       StatusItem.BATTERY -> batteryMonitor.batteryStateDescription.trim()
       StatusItem.WIFI -> describeWifi(askForLocation)
       StatusItem.MOBILE -> describeMobile()

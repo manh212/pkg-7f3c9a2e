@@ -31,6 +31,8 @@
     <!-- Title of the settings screen that chooses what the status gesture speaks. [CHAR LIMIT=40] -->
     <string name="title_pref_status_readout" tools:ignore="MissingTranslation">Status readout</string>
 
+    <string name="status_read_seconds" tools:ignore="MissingTranslation">Đọc thời gian theo giây</string>
+
     <!-- Status readout settings: title of the time item. [CHAR LIMIT=40] -->
     <string name="status_item_time" tools:ignore="MissingTranslation">Time</string>
     <!-- Status readout settings: summary of the time item. [CHAR LIMIT=NONE] -->

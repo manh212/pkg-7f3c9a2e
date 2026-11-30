@@ -23,6 +23,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.preference.CheckBoxPreference
 import androidx.preference.PreferenceViewHolder
+import androidx.preference.SwitchPreferenceCompat
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
 import com.google.android.accessibility.talkback.preference.base.announce
@@ -46,6 +47,19 @@ class StatusReadoutFragment : TalkbackBaseFragment() {
     StatusSettings.order(prefs).forEachIndexed { index, item ->
       screen.addPreference(StatusItemPreference(context, item).apply { order = index })
     }
+    screen.addPreference(
+      SwitchPreferenceCompat(context).apply {
+        key = StatusSettings.PREF_READ_SECONDS
+        order = StatusItem.entries.size
+        setTitle(R.string.status_read_seconds)
+        isPersistent = false
+        isChecked = prefs.getBoolean(key, false)
+        setOnPreferenceChangeListener { _, newValue ->
+          prefs.edit().putBoolean(key, newValue as Boolean).apply()
+          true
+        }
+      },
+    )
     preferenceScreen = screen
   }
 
@@ -65,7 +79,7 @@ class StatusReadoutFragment : TalkbackBaseFragment() {
    */
   private fun focusAfterMove(index: Int) {
     val list = listView ?: return
-    val count = preferenceScreen.preferenceCount
+    val count = StatusItem.entries.size
     list.post {
       list.addOnLayoutChangeListener(
         object : View.OnLayoutChangeListener {

@@ -14,6 +14,7 @@
     <string name="status_ringer_silent">Im lặng</string>
     <string name="status_airplane_mode">Chế độ trên máy bay</string>
     <string name="title_pref_status_readout">Đọc trạng thái</string>
+    <string name="status_read_seconds">Đọc thời gian theo giây</string>
     <string name="status_item_time">Thời gian</string>
     <string name="status_item_time_summary">Thời gian hiện tại</string>
     <string name="status_item_battery">Pin</string>

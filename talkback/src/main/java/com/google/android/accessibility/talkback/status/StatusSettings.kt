@@ -24,6 +24,7 @@ import android.content.SharedPreferences
  * versions go at the end and are on.
  */
 object StatusSettings {
+  const val PREF_READ_SECONDS = "pref_status_read_seconds"
   private const val PREF_ORDER = "pref_status_item_order"
   private const val PREF_DISABLED = "pref_status_items_disabled"
   private const val SEPARATOR = ","
