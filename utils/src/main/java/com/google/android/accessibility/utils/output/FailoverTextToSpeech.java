@@ -716,23 +716,6 @@ public class FailoverTextToSpeech {
    */
   public FailoverTextToSpeech(Context context, boolean enableSpeechCache) {
     this.context = context;
-    LowLatencyAudio.setManualErrorSpeaker(
-        msg -> {
-          mHandler.post(
-              () -> {
-                if (tts != null) {
-                  try {
-                    tts.speak(
-                        msg,
-                        TextToSpeech.QUEUE_FLUSH,
-                        null,
-                        "manual_audio_error_" + SystemClock.uptimeMillis());
-                  } catch (Exception ignored) {
-                  }
-                }
-              });
-          return kotlin.Unit.INSTANCE;
-        });
     ContextCompat.registerReceiver(
         context, mediaStateMonitor, mediaStateMonitor.getFilter(), RECEIVER_EXPORTED);
     if (enableSpeechCache) {
@@ -2363,16 +2346,20 @@ public class FailoverTextToSpeech {
           text, ttsEngine, getUsedLocale(), bundle, player.getSampleRate(), chunkIndex, voiceName);
       Performance.getInstance().onNavigationPcmCacheResult(utteranceId, prepared != null);
       if (prepared != null) {
-        BatteryUsageTracker.onTtsCacheHitReclassify();
         if (queueMode != QUEUE_ADD) {
           if (hasActiveLowLatencyStream() || !unfinishedUtterances.isEmpty()) {
             BatteryUsageTracker.onTtsInterrupted();
           }
           LowLatencyAudio.stopAllStreams();
         }
-        LowLatencyAudio.SpeechStream stream = player.openStream(utteranceId,
+        LowLatencyAudio.@Nullable SpeechStream stream = player.openStream(utteranceId,
             floatParam(bundle, SpeechParam.VOLUME, 1f),
             floatParam(bundle, Engine.KEY_PARAM_PAN, 0f), null, null, lowLatencyListener);
+        if (stream == null) {
+          watchForEngineHang(queueMode, utteranceId);
+          return speakWithDirectOutput(text, queueMode, bundle, utteranceId);
+        }
+        BatteryUsageTracker.onTtsCacheHitReclassify();
         lowLatencyStreams.put(utteranceId, stream);
         lowLatencyRequests.put(utteranceId, new LowLatencyRequest(text, bundle, generation));
         Performance.getInstance().onFeedbackAudioAvailable(utteranceId, SystemClock.uptimeMillis());
@@ -2398,7 +2385,7 @@ public class FailoverTextToSpeech {
       // speech changes with the speech volume setting.
       LowLatencyAudio.stopAllStreams();
     }
-    LowLatencyAudio.SpeechStream stream =
+    LowLatencyAudio.@Nullable SpeechStream stream =
         player.openStream(
             utteranceId,
             floatParam(bundle, SpeechParam.VOLUME, 1f),
@@ -2406,6 +2393,9 @@ public class FailoverTextToSpeech {
             equalizerGains,
             compressorSettings,
             lowLatencyListener);
+    if (stream == null) {
+      return speakWithDirectOutput(text, queueMode, bundle, utteranceId);
+    }
     lowLatencyStreams.put(utteranceId, stream);
     lowLatencyRequests.put(utteranceId, new LowLatencyRequest(text, bundle, generation));
     // A flush makes the engine drop queued pieces without a callback, so their finished streams
@@ -2828,17 +2818,6 @@ public class FailoverTextToSpeech {
 
         @Override
         public void onPlayerFailed(String id) {
-          if (LowLatencyAudio.isManualAudioProfileMode(context)) {
-            mHandler.post(
-                () -> {
-                  startedLowLatencyUtterances.remove(id);
-                  preparedAudioUtterances.remove(id);
-                  lowLatencyStreams.remove(id);
-                  lowLatencyRequests.remove(id);
-                  utteranceProgressCallback.onStop(id, /* interrupted= */ false);
-                });
-            return;
-          }
           // Say it the usual way. The player is not used again until it is made again, but the
           // engine is not at fault, so a new player may use low latency with it.
           mHandler.post(

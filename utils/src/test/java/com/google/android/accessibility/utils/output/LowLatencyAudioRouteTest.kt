@@ -109,6 +109,22 @@ class LowLatencyAudioRouteTest {
   }
 
   @Test
+  fun recoveryWaitsForMicrophoneThenRetriesWithoutBackoff() {
+    assertFalse(
+      shouldAttemptRecovery(
+        brokenAtMs = 1_000L, nowMs = 12_000L, consecutiveGiveUps = 1,
+        force = true, recording = true, afterRecording = true,
+      )
+    )
+    assertTrue(
+      shouldAttemptRecovery(
+        brokenAtMs = 1_000L, nowMs = 1_001L, consecutiveGiveUps = 1,
+        force = false, afterRecording = true,
+      )
+    )
+  }
+
+  @Test
   fun audioCalibration_runsOnFirstLaunchAndAfterUpdatesOnly() {
     assertTrue(shouldRunAudioCalibration(null, "100|fp1|48000", 0))
     assertTrue(shouldRunAudioCalibration("100|fp1|48000", "101|fp1|48000", 1))

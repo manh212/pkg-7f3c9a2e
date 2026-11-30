@@ -148,6 +148,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   @Volatile private var broken = false
   @Volatile private var brokenAtMs = 0L
   @Volatile private var consecutiveGiveUps = 0
+  @Volatile private var recoveryAfterRecording = false
   private val recoveryInFlight = AtomicBoolean(false)
   // Set by shutdown. Nothing plays again, and the track is released.
   @Volatile private var released = false
@@ -207,7 +208,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     if (needsCalibration) {
       calibratingAudioPath = true
     }
-    openOutput()
+    if (!openOutput()) giveUp()
     if (needsCalibration) {
       scheduleAudioPathCalibration()
     }
@@ -677,8 +678,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     equalizer: IntArray?,
     compressor: SpeechCompressor.Settings?,
     listener: StreamListener,
-  ): SpeechStream {
+  ): SpeechStream? {
     synchronized(lock) {
+      if (released || broken || microphoneInUse) return null
       val stream =
         SpeechStream(
           id,
@@ -688,11 +690,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           compressor,
           listener,
         )
-      if (released || broken) {
-        // Shut down or given up on since it was got: said the usual way instead.
-        stream.abandon(playerFailed = true)
-        return stream
-      }
       streams += stream
       wake()
       return stream
@@ -853,7 +850,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   /** Starts the audio thread and its watchdog if they are not running. Called with [lock] held. */
   private fun wake() {
     idleFrames = 0
-    lastWrite = SystemClock.uptimeMillis()
     if (released || broken) {
       lock.notifyAll()
       return
@@ -872,6 +868,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   /** Schedules the stall watchdog if not already running. Called with [lock] held. */
   private fun ensureWatchdogLocked() {
     if (watchdog != null || released || broken) return
+    lastWrite = SystemClock.uptimeMillis()
     // Separate from the audio thread, so that a stuck track cannot stop it.
     watchdog =
       WATCHDOG.scheduleWithFixedDelay(
@@ -898,7 +895,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
    */
   private fun checkForStalls() {
     synchronized(lock) {
-      if (thread == null) return
+      if (thread == null || broken || released) return
       val now = SystemClock.uptimeMillis()
       val head = if (held) null else streams.peekFirst()
       if (head != null && head.isStalled(now)) {
@@ -908,8 +905,14 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       }
       val stuckFor = now - lastWrite
       val extra = if (waking) WAKE_STUCK_MS else 0L
-      if (stuckFor > TRACK_STUCK_MS + extra) {
-        LogUtils.e(TAG, "Track took no audio for %d ms", stuckFor)
+      if (microphoneInUse && nativeOutput != null && stuckFor > WRITE_STUCK_MS + extra) {
+        LogUtils.w(TAG, "AAudio took no audio for %d ms during recording", stuckFor)
+        giveUp()
+      } else if (stuckFor > TRACK_STUCK_MS + extra) {
+        LogUtils.e(
+          TAG, "Track took no audio for %d ms (microphone=%b, reopening=%b)",
+          stuckFor, microphoneInUse, remakeTrack,
+        )
         giveUp()
       } else if (stuckFor > WRITE_STUCK_MS + extra && !remakeTrack) {
         // Android stopped taking audio on this track, such as after its output changed.
@@ -1058,13 +1061,15 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
   /** Stops using the low-latency track: everything waiting plays the usual way. */
   private fun giveUp() {
-    val notifyManualError: Boolean
-    val failedProfile: Int
-    val statusSnapshot: String
     synchronized(lock) {
-      notifyManualError = manualProfileMode && preferredAAudioProfile > 0
-      failedProfile = preferredAAudioProfile
-      statusSnapshot = aaudioStatus
+      if (broken) return
+      recoveryAfterRecording = recoveryAfterRecording || microphoneInUse
+      if (manualProfileMode && preferredAAudioProfile > 0) {
+        LogUtils.w(
+          TAG, "Manual audio profile p%d unavailable (usage=%d, microphone=%b, output=%s)",
+          preferredAAudioProfile, attributes.usage, recoveryAfterRecording, aaudioStatus,
+        )
+      }
       broken = true
       brokenAtMs = SystemClock.uptimeMillis()
       consecutiveGiveUps++
@@ -1075,13 +1080,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         nativeOutput = null
         track?.release()
         track = null
+        if (recoveryAfterRecording && !microphoneInUse) {
+          ROUTES.execute { tryRecover() }
+        }
       } else {
         interrupt(nativeOutput, track)
         lock.notifyAll()
       }
-    }
-    if (notifyManualError) {
-      notifyManualProfileError(appContext, failedProfile, statusSnapshot)
     }
   }
 
@@ -1092,11 +1097,19 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   internal fun tryRecover(force: Boolean = false): Boolean {
     if (released || !broken) return !released && hasOutput()
     val now = SystemClock.uptimeMillis()
-    if (!shouldAttemptRecovery(brokenAtMs, now, consecutiveGiveUps, force)) return false
+    val canRecover =
+      shouldAttemptRecovery(
+        brokenAtMs, now, consecutiveGiveUps, force,
+        recording = microphoneInUse,
+        afterRecording = recoveryAfterRecording,
+      )
+    if (!canRecover) return false
     if (!recoveryInFlight.compareAndSet(false, true)) return false
     try {
       synchronized(lock) {
         if (released || !broken || thread != null) return !released && !broken && hasOutput()
+        if (microphoneInUse) return false
+        recoveryAfterRecording = false
         broken = false
         remakeTrack = false
         primed = false
@@ -1105,6 +1118,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           return true
         }
         broken = true
+        recoveryAfterRecording = recoveryAfterRecording || microphoneInUse
         brokenAtMs = SystemClock.uptimeMillis()
         if (!force) consecutiveGiveUps++
         return false
@@ -1297,6 +1311,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       primed = false
       nativeOut?.close()
       output?.release()
+      if (broken && recoveryAfterRecording && !microphoneInUse && !released) {
+        ROUTES.execute { tryRecover() }
+      }
       return
     }
     pauseOutputLocked(nativeOut, output)
@@ -1366,6 +1383,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
    * falls back transparently to [AudioTrack].
    */
   private fun openOutput(): Boolean {
+    if (microphoneInUse) {
+      recoveryAfterRecording = true
+      aaudioStatus = "deferred_during_recording"
+      return false
+    }
     prepareInitialDetour()
     val manual = manualProfileMode
     if (calibratingAudioPath || (!manual && calibrationDeferredForExternalPlayback)) {
@@ -1390,6 +1412,12 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           strictProfile = manual && requestedProfile > 0,
         )
       aaudioStatus = NativeAAudioOutput.lastOpenStatus
+      if (microphoneInUse) {
+        recoveryAfterRecording = true
+        opened?.close()
+        aaudioStatus = "deferred_during_recording"
+        return false
+      }
       if (opened != null && opened.sampleRate != sampleRate) {
         aaudioStatus = "sample_rate_mismatch(got=${opened.sampleRate},want=$sampleRate)"
         opened.close()
@@ -1405,10 +1433,12 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         aaudioStatus = "yielded_for_external_audio"
       }
       if (opened == null && manual && requestedProfile > 0) {
-        // Manual mode never steps down or falls back to AudioTrack: surface the error and stop.
         nativeOutput = null
         track = null
-        notifyManualProfileError(appContext, requestedProfile, aaudioStatus)
+        LogUtils.w(
+          TAG, "Cannot open manual audio profile p%d (usage=%d): %s",
+          requestedProfile, attributes.usage, aaudioStatus,
+        )
         return false
       }
       if (opened != null) {
@@ -2320,7 +2350,16 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
      */
     @JvmStatic
     fun setMicrophoneInUse(inUse: Boolean) {
+      if (microphoneInUse == inUse) return
       microphoneInUse = inUse
+      LogUtils.d(TAG, "Microphone capture active=%b", inUse)
+      if (!inUse) {
+        ROUTES.execute {
+          for (player in players()) {
+            if (player.recoveryAfterRecording) player.tryRecover()
+          }
+        }
+      }
     }
 
     @JvmStatic
@@ -2779,75 +2818,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       return lower
     }
 
-    @Volatile private var manualErrorSpeaker: ((String) -> Unit)? = null
-    @Volatile private var lastManualErrorNoticeMs: Long = 0L
-    private const val MANUAL_ERROR_NOTICE_COOLDOWN_MS = 5_000L
-
-    @JvmStatic
-    fun setManualErrorSpeaker(speaker: ((String) -> Unit)?) {
-      manualErrorSpeaker = speaker
-    }
-
-    private fun notifyManualProfileError(
-      appContext: Context,
-      failedProfileId: Int,
-      reason: String,
-    ) {
-      val now = SystemClock.uptimeMillis()
-      if (now - lastManualErrorNoticeMs < MANUAL_ERROR_NOTICE_COOLDOWN_MS) return
-      lastManualErrorNoticeMs = now
-      val options = getAvailableAudioProfiles(appContext)
-      val failedDisplay =
-        options.firstOrNull { it.profileId == failedProfileId }?.displayNumber ?: failedProfileId
-      LogUtils.e(
-        TAG,
-        "Manual audio profile p%d failed (%s); keeping profile without fallback",
-        failedProfileId,
-        reason,
-      )
-      Handler(Looper.getMainLooper()).post {
-        runCatching {
-          val msg =
-            appContext.getString(
-              R.string.audio_path_manual_error_notice,
-              failedDisplay,
-              reason,
-            )
-          Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
-          manualErrorSpeaker?.invoke(msg)
-        }
-      }
-    }
-
-    private fun notifyManualProfileFallback(
-      appContext: Context,
-      failedProfileId: Int,
-      nextProfileId: Int,
-    ) {
-      val options = getAvailableAudioProfiles(appContext)
-      val nextDisplay =
-        options.firstOrNull { it.profileId == nextProfileId }?.displayNumber ?: options.size
-      val failedDisplay =
-        options.firstOrNull { it.profileId == failedProfileId }?.displayNumber ?: failedProfileId
-      LogUtils.w(
-        TAG,
-        "Manual audio profile p%d failed; stepped down to profile %d (display #%d)",
-        failedProfileId,
-        nextProfileId,
-        nextDisplay,
-      )
-      Handler(Looper.getMainLooper()).post {
-        runCatching {
-          val msg =
-            appContext.getString(
-              R.string.audio_path_manual_fallback_notice,
-              failedDisplay,
-              nextDisplay,
-            )
-          Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
-        }
-      }
-    }
     @Volatile private var calibrationNoticeStamp: String? = null
 
     private fun buildCalibrationStamp(): String = "v5"
@@ -2974,8 +2944,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       nowMs: Long,
       consecutiveGiveUps: Int,
       force: Boolean,
+      recording: Boolean = false,
+      afterRecording: Boolean = false,
     ): Boolean {
-      if (force) return true
+      if (recording) return false
+      if (force || afterRecording) return true
       if (consecutiveGiveUps <= 0) return true
       if (consecutiveGiveUps > MAX_CONSECUTIVE_GIVE_UPS) return false
       val shift = (consecutiveGiveUps - 1).coerceIn(0, 4)
@@ -2986,6 +2959,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     @JvmStatic
     fun get(context: Context, attributes: AudioAttributes): LowLatencyAudio? =
       synchronized(instances) {
+        if (microphoneInUse) return@synchronized null
         watchRoutes(context.applicationContext)
         watchPlayback(context.applicationContext)
         val player =
@@ -2998,11 +2972,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
             SystemClock.uptimeMillis(),
             player.consecutiveGiveUps,
             force = false,
+            recording = microphoneInUse,
+            afterRecording = player.recoveryAfterRecording,
           ) &&
           !player.recoveryInFlight.get()) {
           ROUTES.execute { player.tryRecover(force = false) }
         }
-        player.takeIf { it.hasOutput() && !it.broken }
+        player.takeIf { !microphoneInUse && it.hasOutput() && !it.broken }
       }
 
     /** [volume] from 0 to 1, or 0 when it is NaN or infinite. */

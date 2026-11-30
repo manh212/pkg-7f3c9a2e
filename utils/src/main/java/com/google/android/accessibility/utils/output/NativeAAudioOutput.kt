@@ -58,6 +58,9 @@ internal class NativeAAudioOutput private constructor(@Volatile private var hand
     val current = handle
     if (current == 0L) return false
     val written = nativeWrite(current, samples, numFrames, WRITE_TIMEOUT_NANOS)
+    if (written != numFrames) {
+      LogUtils.d(TAG, "AAudio write result=%d frames=%d device=%d", written, numFrames, deviceId)
+    }
     return written == numFrames
   }
 

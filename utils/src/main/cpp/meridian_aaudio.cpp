@@ -963,6 +963,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeStop
   if (h->useCallback) {
     h->stopping.store(true, std::memory_order_release);
     h->writeCv.notify_all();
+    return;
   }
   AAudioStream_requestStop(h->stream);
 }

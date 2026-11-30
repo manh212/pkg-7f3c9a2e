@@ -90,6 +90,4 @@
     <string name="menu_button_description">Trình đơn</string>
     <string name="audio_path_calibrating_notice">Đang kiểm tra và chọn đường âm thanh tối ưu nhất cho thiết bị, phản hồi có thể hơi trễ trong giây lát.</string>
     <string name="audio_path_calibrated_notice">Đã chọn xong đường âm thanh tối ưu nhất cho thiết bị.</string>
-    <string name="audio_path_manual_fallback_notice">Cấu hình âm thanh %1$d không thể hoạt động lúc này. Đã chuyển xuống cấu hình %2$d.</string>
-    <string name="audio_path_manual_error_notice">Cấu hình âm thanh %1$d bị lỗi (%2$s). Chế độ thủ công không tự chuyển sang cấu hình khác.</string>
 </resources>
