@@ -24,26 +24,11 @@ import android.text.style.TtsSpan
 import android.text.style.URLSpan
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 
-/**
- * What an announcement of focusing a node is worked out from: the node and its descendants, their
- * texts, states, actions and places inside the node, and the node's ancestors, which give its
- * list, container and pane. Two fingerprints of the same node are equal only if all of these are,
- * so an announcement worked out when one was taken still holds when the other is.
- *
- * Places on screen are left out, so that a scroll that only moves the node keeps its fingerprint.
- * The places of descendants relative to the node are kept, as they set the order they are read in.
- */
 object NodeFingerprint {
-  /** Most nodes of the node's own tree that are read; a bigger tree has no fingerprint. */
   const val MAX_NODES = 64
 
-  /** Most ancestors that are read; a deeper node has no fingerprint. */
   const val MAX_ANCESTORS = 64
 
-  /**
-   * Returns the fingerprint of [node], read from the nodes Android holds for it, or null if its
-   * tree or its ancestors are too big to read, see [MAX_NODES] and [MAX_ANCESTORS].
-   */
   @JvmStatic
   fun of(node: AccessibilityNodeInfoCompat): List<Any?>? {
     val values = ArrayList<Any?>()
@@ -66,7 +51,6 @@ object NodeFingerprint {
     return values
   }
 
-  /** Marks where the ancestors start, so that a tree can't read as a tree and its ancestors. */
   private const val ANCESTORS = "ancestors"
 
   private fun addTree(
@@ -141,7 +125,6 @@ object NodeFingerprint {
   }
 
   private fun addAncestor(values: MutableList<Any?>, node: AccessibilityNodeInfoCompat) {
-    // The ancestor itself: the same texts in another list are said with that list's details.
     values.add(node)
     values.add(node.className?.toString())
     addText(values, node.text)
@@ -209,10 +192,6 @@ object NodeFingerprint {
     return flags
   }
 
-  /**
-   * Adds [text] with the spans that change how it is spoken: links, languages, styles and spoken
-   * forms, with where they are.
-   */
   private fun addText(values: MutableList<Any?>, text: CharSequence?) {
     if (text == null) {
       values.add(null)
@@ -224,7 +203,6 @@ object NodeFingerprint {
       return
     }
     val spans = text.getSpans(0, text.length, Any::class.java)
-    // The number of spans first, so that a span can't read as the next value.
     values.add(spans.size)
     for (span in spans) {
       values.add(span.javaClass.name)
@@ -236,7 +214,6 @@ object NodeFingerprint {
         is StyleSpan -> values.add(span.style)
         is TtsSpan -> {
           values.add(span.type)
-          // Reading the size first unparcels the arguments, so that they are printed.
           span.args.size()
           values.add(span.args.toString())
         }

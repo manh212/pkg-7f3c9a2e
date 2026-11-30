@@ -54,18 +54,12 @@ import kotlin.math.abs
 class VerticalNavigator(
   private val pipeline: Pipeline.FeedbackReturner,
   private val focusMonitor: AccessibilityFocusMonitor,
-  /** SandFly's package, whose windows are not read ahead; see [WindowNodePrefetcher.prefetch]. */
   private val ownPackage: String,
 ) {
   private val handler = Handler(Looper.getMainLooper())
 
-  /** The move waiting for its list to scroll, or null. */
   private var scrollWait: ScrollWait? = null
 
-  /**
-   * A move waiting for [list] to scroll, which was asked to at [startMs] and answered at
-   * [deadlineMs] less [SCROLL_WAIT_MS].
-   */
   private class ScrollWait(
     val eventId: EventId?,
     val focus: AccessibilityNodeInfoCompat,
@@ -77,9 +71,7 @@ class VerticalNavigator(
     val deadlineMs: Long,
   ) {
     val motion = ListMotion()
-    /** Whether the list has been seen to move, or the focused item to leave or change. */
     var scrolled = false
-    /** The events since [startMs] that cleared nodes of the list's window from the node cache. */
     var clearings = 0
     var clearingsAtLastLook = 0
     var lastListScroll = -1L
@@ -100,8 +92,6 @@ class VerticalNavigator(
         focus(eventId, it)
         return
       }
-      // Read again, as the node can come from the node cache: where it is decides whether the list
-      // has scrolled.
       focus.refresh()
       val content = contentOf(focus)
       val focusBefore = bounds(focus)
@@ -138,7 +128,6 @@ class VerticalNavigator(
     scrollWait = null
   }
 
-  /** Notes events that clear nodes of the window of the list a move waits for from the node cache. */
   fun onAccessibilityEvent(event: AccessibilityEvent) {
     val wait = scrollWait ?: return
     if (
@@ -155,14 +144,6 @@ class VerticalNavigator(
     }
   }
 
-  /**
-   * Looks at the list of [wait] every [LOOK_MS] until it has stopped scrolling, then moves; at the
-   * latest after [SCROLL_WAIT_MS]. Lists that scroll at once, or animate briefly, stop well before.
-   * A list has stopped when the focused item, or the list's middle item once the focused one has
-   * left the screen, is where it was at the last look. The target is found from where the items
-   * are, so only then, after a fresh invalidation or a short quiet period confirmed by the list's
-   * scroll event.
-   */
   private fun lookAtList(wait: ScrollWait) {
     if (scrollWait !== wait) return
     val now = SystemClock.uptimeMillis()
@@ -213,13 +194,11 @@ class VerticalNavigator(
       else -> false
     }
 
-  /** The middle child of [list], read from the app, or null. */
   private fun middleChild(list: AccessibilityNodeInfoCompat): AccessibilityNodeInfoCompat? {
     if (!list.refresh()) return null
     val count = list.childCount
     if (count == 0) return null
     val child = list.getChild(count / 2) ?: return null
-    // The child can come from the node cache, which doesn't have where it is now.
     return if (child.refresh()) child else null
   }
 
@@ -285,10 +264,6 @@ class VerticalNavigator(
     focusNow(eventId, target)
   }
 
-  /**
-   * Focuses [target] once it is wholly on screen, looking every [LOOK_MS]; at [deadlineMs], focuses
-   * it if it is on screen at all, and otherwise plays the end sound.
-   */
   private fun lookAtTarget(eventId: EventId?, target: AccessibilityNodeInfoCompat, deadlineMs: Long) {
     handler.postDelayed(
       {
@@ -332,31 +307,18 @@ class VerticalNavigator(
 
     const val SCROLL_SOURCE = "VERTICAL_NAVIGATION"
 
-    /** The longest wait for a list to scroll a page and lay it out. */
     const val SCROLL_WAIT_MS = 300L
 
-    /** The longest wait for a list to bring an item wholly into view. */
     const val SHOW_ON_SCREEN_WAIT_MS = 150L
 
-    /**
-     * The time between looks at a scrolling list: two frames at 60 Hz. A list that is still
-     * animating has moved by the next look.
-     */
     const val LOOK_MS = 32L
   }
 }
 
-/**
- * Tells when a list has stopped moving: an item in it is where it was at the last look.
- */
 internal class ListMotion {
   private var lastItem: Any? = null
   private val lastBounds = Rect()
 
-  /**
-   * Notes that [item], or no item, is at [bounds] now. Returns whether it is the item of the last
-   * look and still at the same place.
-   */
   fun look(item: Any?, bounds: Rect): Boolean {
     val same = item != null && item == lastItem && bounds == lastBounds
     lastItem = item
@@ -542,11 +504,6 @@ object VerticalNavigation {
 
   private const val MAX_ROW_ITEMS = 50
 
-  /**
-   * The reading order below [root]. Building it asks the app for one node at a time, and a list
-   * that has just scrolled has none of its nodes in Android's node cache, so with [ownPackage] they
-   * are read first on several threads, as for a swipe.
-   */
   private fun strategy(root: AccessibilityNodeInfoCompat, ownPackage: String?): OrderedTraversalStrategy {
     if (ownPackage != null) {
       WindowNodePrefetcher.prefetch(root, ownPackage)
@@ -569,19 +526,10 @@ object VerticalNavigation {
   fun isOnOtherRow(bounds: Rect, from: Rect, forward: Boolean): Boolean =
     if (forward) bounds.centerY() >= from.bottom else bounds.centerY() <= from.top
 
-  /**
-   * Whether a list has scrolled since a move asked it to: the focused item, laid out in [before]
-   * then, is no longer [shown], no longer shows [sameContent], or is laid out [now] somewhere else.
-   */
   @JvmStatic
   fun hasScrolled(shown: Boolean, sameContent: Boolean, before: Rect, now: Rect?): Boolean =
     !shown || !sameContent || before != now
 
-  /**
-   * Whether a move waiting for its list to scroll finds its target now: the list has [scrolled],
-   * has [stopped] since the last look, and an event since the last look has [cleared] its nodes
-   * from the node cache.
-   */
   @JvmStatic
   fun isScrollDone(scrolled: Boolean, stopped: Boolean, cleared: Boolean): Boolean =
     scrolled && stopped && cleared

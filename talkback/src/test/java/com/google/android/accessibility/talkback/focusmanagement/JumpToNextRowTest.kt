@@ -198,16 +198,13 @@ class JumpToNextRowTest {
   fun indexedMoveRequiresExactlyOneFocusableTargetInTheRow() {
     val row = node()
     val label = node(row)
-    label.unwrap().isFocusable = true
-    val focusable = Filter.node { it.isFocusable }
     assertEquals(label, FocusProcessorForLogicalNavigation.singleIndexedRowTarget(
-      row, focusable, intArrayOf(32)
+      row, Filter.node { it == label }, intArrayOf(32)
     ))
 
     val action = node(row)
-    action.unwrap().isFocusable = true
     assertNull(FocusProcessorForLogicalNavigation.singleIndexedRowTarget(
-      row, focusable, intArrayOf(32)
+      row, Filter.node { it == label || it == action }, intArrayOf(32)
     ))
   }
 

@@ -73,10 +73,6 @@ public class FocusActionRecord {
   private final @Nullable NodePathDescription nodePathDescription;
   /** For a node in web content, the node path with positions among siblings. Shared by copies. */
   private final @Nullable PathWithSiblingContext siblingContext;
-  /**
-   * The path read on a worker thread, on Android 13 and later. It is independent of the action
-   * metadata used to speak the focus event. Shared by copies.
-   */
   private final @Nullable DeferredPath deferredPath;
   /** Extra information about source focus action. */
   private final @NonNull FocusActionInfo extraInfo;
@@ -147,13 +143,8 @@ public class FocusActionRecord {
       @Nullable Supplier<NodePathDescription> pathReader,
       @Nullable EventId originEventId) {
     this.focusedNode = focusedNode;
-    // Web content is where the path is deepest, and where swipes are answered by the page itself,
-    // without a reading order that would make the app's nodes ready for the path. Its ancestors'
-    // positions among their siblings are read when the path is needed.
     boolean web = WebInterfaceUtils.supportsWebActions(focusedNode);
     if (executor != null) {
-      // Reading the path asks the app for every ancestor's children, which in a keyboard row or a
-      // long list holds up the main thread on every focus change.
       AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(focusedNode);
       Supplier<NodePathDescription> reader = pathReader;
       if (reader == null) {
@@ -311,12 +302,10 @@ public class FocusActionRecord {
     return uniqueId;
   }
 
-  /** Whether this record and {@code other} share one path capture on a worker thread. */
   boolean sharesPathCapture(@Nullable FocusActionRecord other) {
     return deferredPath != null && other != null && other.deferredPath == deferredPath;
   }
 
-  /** Whether the path of this record is still being read, or waits to be read, on a worker thread. */
   boolean isPathCapturePending() {
     return deferredPath != null && !deferredPath.task.isDone();
   }
@@ -464,7 +453,7 @@ public class FocusActionRecord {
         }
         if (uniqueIdNode != null
             && AccessibilityNodeInfoUtils.shouldFocusNode(uniqueIdNode)
-            && isCachedNodeReusable(focusActionRecord, uniqueIdNode)) {
+            && isCachedNodeReusable(focusActionRecord, uniqueIdNode, deadline)) {
           LogUtils.d(TAG, "getFocusableNodeFromFocusRecord from uniqueId=%s", uniqueId);
           return uniqueIdNode;
         }
@@ -651,10 +640,6 @@ public class FocusActionRecord {
     }
   }
 
-  /**
-   * Whether the path can be read on a worker thread: on Android 13 and later, and not in SandFly's
-   * own windows, whose requests are answered on the main thread.
-   */
   private static boolean canReadPathInBackground(AccessibilityNodeInfoCompat node) {
     return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         && node.getWindowId() >= 0
@@ -673,7 +658,6 @@ public class FocusActionRecord {
 
   private static final class RecordedPath {
     final NodePathDescription base;
-    /** For web content, adds the ancestors' positions among their siblings. Null when read whole. */
     final @Nullable PathWithSiblingContext withSiblings;
     RecordedPath(NodePathDescription base, boolean addSiblingContext) {
       this.base = base;
@@ -681,7 +665,6 @@ public class FocusActionRecord {
     }
   }
 
-  /** Copies share one completed snapshot and, for web content, its deferred sibling context. */
   private static final class DeferredPath {
     final FutureTask<RecordedPath> task;
     final Executor executor;
@@ -784,7 +767,7 @@ public class FocusActionRecord {
     if (!recorded.equals(node)) {
       return false;
     }
-    return isCachedNodeReusable(this, recorded);
+    return isCachedNodeReusable(this, recorded, Deadline.afterSearchTimeLimit());
   }
 
   @Override

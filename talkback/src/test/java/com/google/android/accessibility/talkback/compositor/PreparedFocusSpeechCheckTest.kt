@@ -40,10 +40,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/**
- * Prepared swipe speech is kept through events that leave its node saying the same, and never used
- * once the node says something else.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PreparedFocusSpeechCheckTest {
@@ -83,7 +79,6 @@ class PreparedFocusSpeechCheckTest {
   private fun prepare() {
     val target = compat(row)
     PreparedFocusSpeech.put(target, feedback, "")
-    // Old enough to be used.
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PreparedFocusSpeech.MIN_AGE_MS))
   }
 
@@ -109,7 +104,6 @@ class PreparedFocusSpeechCheckTest {
   fun changeThatLeavesTheNodeAsItWas_preparedIsUsedAfterACheck() {
     prepare()
     contentChange()
-    // Prepared again before a swipe rather than checked during it, when there is time.
     assertFalse(PreparedFocusSpeech.has(compat(row)))
     val found = PreparedFocusSpeech.peek(compat(row))
     assertNotNull(found)
@@ -167,7 +161,6 @@ class PreparedFocusSpeechCheckTest {
   fun changeWithoutAnEvent_isNotLookedFor() {
     prepare()
     summary.text = "Disconnected"
-    // Until an event says so, nothing in the window is taken to have changed, as before.
     assertNotNull(PreparedFocusSpeech.peek(compat(row)))
   }
 

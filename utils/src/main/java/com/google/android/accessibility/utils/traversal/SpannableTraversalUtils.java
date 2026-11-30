@@ -160,8 +160,6 @@ public final class SpannableTraversalUtils {
       return hasSpannableString;
     }
     if (result == null) {
-      // Whether any descendant has a span doesn't depend on the order of the children, so the
-      // children are read in their own order, without the bounds that reordering them reads.
       for (int i = 0; i < root.getChildCount(); i++) {
         AccessibilityNodeInfoCompat child = root.getChild(i);
         if (child != null

@@ -353,8 +353,6 @@ public abstract class GestureMatcher {
     private static final String LOG_TAG = "GestureMatcher.DelayedTransition";
     int targetState;
     MotionEvent event;
-    // Whether this is posted and hasn't run or been canceled: asking the handler searches the main
-    // thread's message queue, which every matcher did at every lift.
     private volatile boolean posted;
 
     public void cancel() {

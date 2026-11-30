@@ -3043,14 +3043,6 @@ public class FocusProcessorForLogicalNavigation {
         eventId);
   }
 
-  /**
-   * Same as {@link #findTargetFromNativeElement(AccessibilityNodeInfoCompat, NavigationAction,
-   * Filter, TraversalStrategy, EventId)}, but takes the node that the edge check found in {@code
-   * edgeSearch} when that search was the same as this one. {@code nodeFilter} must accept only
-   * nodes that {@link AccessibilityNodeInfoUtils#shouldFocusNode} accepts, as those of {@link
-   * NavigationTarget#createNodeFilter} do, and leave out the descendants of {@code nativePivot}
-   * when {@code ignoreDescendantsOfPivot}.
-   */
   private @NonNull NavigationResult findTargetFromNativeElement(
       AccessibilityNodeInfoCompat nativePivot,
       boolean ignoreDescendantsOfPivot,
@@ -3090,14 +3082,6 @@ public class FocusProcessorForLogicalNavigation {
         middlePivot, navigationAction, nodeFilter, traversalStrategy, eventId);
   }
 
-  /**
-   * Searches from {@code nativePivot} for the next node that {@code nodeFilter} accepts, or a
-   * WebView to enter, whichever comes first. Takes the node that the edge check found instead, when
-   * {@code edgeSearch} holds the same search: the edge check accepts every node that can take
-   * focus, which includes all that {@code nodeFilter} accepts, and passed no WebView to enter, so
-   * the first node of this search is the node it found, if {@code nodeFilter} accepts that one too,
-   * or none when it found none.
-   */
   private @Nullable AccessibilityNodeInfoCompat searchNativeTarget(
       AccessibilityNodeInfoCompat nativePivot,
       boolean ignoreDescendantsOfPivot,
@@ -3105,7 +3089,6 @@ public class FocusProcessorForLogicalNavigation {
       Filter<AccessibilityNodeInfoCompat> nodeFilter,
       TraversalStrategy traversalStrategy,
       TraversalStrategyUtils.@Nullable EdgeSearch edgeSearch) {
-    // Filter to find the native node with target type or WebView, returns WebView if find it first.
     Filter<AccessibilityNodeInfoCompat> nodeFilterOrWebView =
         new Filter<AccessibilityNodeInfoCompat>() {
           @Override

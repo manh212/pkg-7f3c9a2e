@@ -34,16 +34,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
-/**
- * The edge check keeps the node its search found in [TraversalStrategyUtils.EdgeSearch], for a
- * search of the same kind from the same pivot to take.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class EdgeSearchTest {
   private var nextId = 1L
 
-  /** A node whose parent and children are set by the test. */
   private inner class Node(className: String, vararg actions: AccessibilityAction) :
     AccessibilityNodeInfoCompat(info(className, actions)) {
     var parentNode: Node? = null
@@ -160,7 +155,6 @@ class EdgeSearchTest {
   @Test
   fun passingANodeTheCallerAlsoAcceptsHoldsNothing() {
     val first = item()
-    // Takes no focus, so the edge check passes it, where the caller's search would stop.
     val stop = Node("android.view.View")
     val root = Node("android.widget.FrameLayout").add(list().add(first, stop, item()))
     val strategy = OrderedTraversalStrategy(root)

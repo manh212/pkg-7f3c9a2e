@@ -44,10 +44,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
-/**
- * Moving to the next item away from a list's edge takes the item that the edge check found,
- * rather than searching the order a second time, when that search was the same as the move's.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class EdgeSearchReuseTest {
@@ -55,7 +51,6 @@ class EdgeSearchReuseTest {
   private val feedback = ArrayList<Feedback>()
   private var nextId = 1L
 
-  /** A node whose parent and children are set by the test. */
   private inner class Node(className: String, vararg actions: AccessibilityAction) :
     AccessibilityNodeInfoCompat(info(className, actions)) {
     var parentNode: Node? = null
@@ -80,7 +75,6 @@ class EdgeSearchReuseTest {
     }
   }
 
-  /** An order that counts the steps searched through it. */
   private class CountingOrder(root: AccessibilityNodeInfoCompat) : OrderedTraversalStrategy(root) {
     var steps = 0
 
@@ -102,7 +96,6 @@ class EdgeSearchReuseTest {
       isScrollable = actions.any { it.id != AccessibilityNodeInfo.ACTION_CLICK }
     }
 
-  /** A row of a list from 0 to 1000, at least a row clear of its edges at [top] 300 to 600. */
   private fun row(top: Int, heading: Boolean = false) =
     Node("android.widget.TextView", AccessibilityAction.ACTION_CLICK).apply {
       setBoundsInScreen(Rect(0, top, 200, top + 100))
@@ -195,7 +188,6 @@ class EdgeSearchReuseTest {
     assertTrue(navigate(first))
 
     assertEquals(listOf<AccessibilityNodeInfoCompat>(second), focusTargets())
-    // The edge check's one step; the move took the row it found.
     assertEquals(1, order.steps)
   }
 

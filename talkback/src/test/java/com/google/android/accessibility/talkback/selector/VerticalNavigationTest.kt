@@ -100,18 +100,14 @@ class VerticalNavigationTest {
       VerticalNavigation.hasScrolled(shown = true, sameContent = true, before, Rect(0, 1000, 800, 1200))
     )
     assertTrue(VerticalNavigation.hasScrolled(shown = false, sameContent = false, before, null))
-    // A list reuses the item's view for another item.
     assertTrue(VerticalNavigation.hasScrolled(shown = true, sameContent = false, before, Rect(before)))
   }
 
   @Test
   fun aMoveFindsItsTargetOnlyOnceTheListScrolledStoppedAndItsNodesWereClearedSinceTheLastLook() {
     assertTrue(VerticalNavigation.isScrollDone(scrolled = true, stopped = true, cleared = true))
-    // The scroll hasn't started yet.
     assertFalse(VerticalNavigation.isScrollDone(scrolled = false, stopped = true, cleared = true))
-    // Still moving.
     assertFalse(VerticalNavigation.isScrollDone(scrolled = true, stopped = false, cleared = true))
-    // No event since the last look: the node cache can still have where the items were.
     assertFalse(VerticalNavigation.isScrollDone(scrolled = true, stopped = true, cleared = false))
   }
 }

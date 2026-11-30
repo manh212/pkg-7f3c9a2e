@@ -20,15 +20,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
-/**
- * The focus path of a native item is read on a worker thread, whole, as it was read on the main
- * thread before: the ancestors' positions are not read again when the path is used.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class DeferredNativeFocusPathTest {
 
-  /** A native node in a tree that counts the children read from it. */
   private class Node(label: String, private val window: Int = 4) :
     AccessibilityNodeInfoCompat(
       AccessibilityNodeInfo.obtain(View(RuntimeEnvironment.getApplication()))
@@ -64,7 +59,6 @@ class DeferredNativeFocusPathTest {
     override fun getWindowId() = window
   }
 
-  /** root > (top, group > (first, leaf, last)). */
   private class Tree(window: Int = 4) {
     val root = Node("root", window)
     val top = Node("top", window)
@@ -125,7 +119,6 @@ class DeferredNativeFocusPathTest {
       { work.add(it) }) { NodePathDescription.obtain(tree.leaf) }
     work.single().run()
 
-    // The tree changes before the path is used, as after a screen change.
     tree.group.children.removeAt(0)
     tree.root.children.removeAt(0)
     val readsBefore = tree.childReads

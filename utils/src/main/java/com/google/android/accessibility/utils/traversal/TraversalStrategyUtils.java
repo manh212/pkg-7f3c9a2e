@@ -336,16 +336,10 @@ public class TraversalStrategyUtils {
     private @Nullable AccessibilityNodeInfoCompat found;
     private boolean passedAlsoAccepted;
 
-    /**
-     * @param alsoAccepted Nodes that the caller's search accepts even when they can't take focus,
-     *     such as a WebView to enter. When the search passed one, {@link #holds} is false, as the
-     *     caller's search would have stopped there.
-     */
     public EdgeSearch(@Nullable Filter<AccessibilityNodeInfoCompat> alsoAccepted) {
       this.alsoAccepted = alsoAccepted;
     }
 
-    /** Forgets the search, such as after a scroll, which can move what it found. */
     public void clear() {
       strategy = null;
       cursor = null;
@@ -353,11 +347,6 @@ public class TraversalStrategyUtils {
       passedAlsoAccepted = false;
     }
 
-    /**
-     * Whether this holds the result of a search from {@code cursor} in {@code direction} through
-     * {@code strategy}, the same object, with descendants of {@code cursor} left out when {@code
-     * ignoreDescendants}, that passed no node of {@code alsoAccepted}.
-     */
     public boolean holds(
         TraversalStrategy strategy,
         AccessibilityNodeInfoCompat cursor,
@@ -371,7 +360,6 @@ public class TraversalStrategyUtils {
           && cursor.equals(this.cursor);
     }
 
-    /** The node the search found, or null when it found none. */
     public @Nullable AccessibilityNodeInfoCompat found() {
       return found;
     }
