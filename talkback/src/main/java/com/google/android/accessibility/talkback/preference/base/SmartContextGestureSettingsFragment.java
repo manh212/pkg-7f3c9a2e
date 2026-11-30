@@ -310,7 +310,7 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
   }
 
   private static Preference actionItem(
-      PreferenceCategory parent, CharSequence title, CharSequence summary, Runnable handler) {
+      androidx.preference.PreferenceGroup parent, CharSequence title, CharSequence summary, Runnable handler) {
     Preference item = new Preference(parent.getContext());
     item.setTitle(title);
     if (summary != null) item.setSummary(summary);
