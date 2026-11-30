@@ -98,6 +98,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
@@ -544,7 +549,9 @@ public class FailoverTextToSpeech {
   private final Runnable checkEngineHang = this::checkEngineHang;
 
   /** What each low-latency utterance said, to say it again the usual way if it gives no audio. */
-  private final Map<String, Pair<CharSequence, Bundle>> lowLatencyRequests =
+  private record LowLatencyRequest(CharSequence text, Bundle bundle, long generation) {}
+  private final AtomicLong speechGeneration = new AtomicLong();
+  private final Map<String, LowLatencyRequest> lowLatencyRequests =
       new ConcurrentHashMap<>();
 
   /**
@@ -1369,6 +1376,7 @@ public class FailoverTextToSpeech {
 
   /** Stops speech from all applications. No utterance callbacks will be sent. */
   public void stopAll() {
+    speechGeneration.incrementAndGet();
     stopBilingualSpeech();
     dropAfterCallSpeech();
     dropHeldSpeech();
@@ -1400,10 +1408,11 @@ public class FailoverTextToSpeech {
     if (hadActiveSpeech) {
       BatteryUsageTracker.onTtsInterrupted();
     }
+    speechGeneration.incrementAndGet();
     stopLowLatencySpeech();
     try {
       allowDeviceSleep();
-      tts.speak("", TextToSpeech.QUEUE_FLUSH, null);
+      if (hadActiveSpeech && tts != null) tts.stop();
       unfinishedUtterances.clear();
     } catch (Exception e) {
       // Don't care, we're not speaking.
@@ -2313,6 +2322,7 @@ public class FailoverTextToSpeech {
   private int ttsSpeak(
       CharSequence text, int queueMode, Bundle bundle, @Nullable String utteranceId,
       int chunkIndex) {
+    long generation = chunkIndex == 0 ? speechGeneration.incrementAndGet() : speechGeneration.get();
     NavigationPcmCache cache = navigationPcmCache;
     if (cache != null) {
       cache.onForegroundSpeech();
@@ -2364,7 +2374,7 @@ public class FailoverTextToSpeech {
             floatParam(bundle, SpeechParam.VOLUME, 1f),
             floatParam(bundle, Engine.KEY_PARAM_PAN, 0f), null, null, lowLatencyListener);
         lowLatencyStreams.put(utteranceId, stream);
-        lowLatencyRequests.put(utteranceId, Pair.create(text, bundle));
+        lowLatencyRequests.put(utteranceId, new LowLatencyRequest(text, bundle, generation));
         Performance.getInstance().onFeedbackAudioAvailable(utteranceId, SystemClock.uptimeMillis());
         Performance.getInstance().onFeedbackOutput(utteranceId, true);
         preparedAudioUtterances.add(utteranceId);
@@ -2397,7 +2407,7 @@ public class FailoverTextToSpeech {
             compressorSettings,
             lowLatencyListener);
     lowLatencyStreams.put(utteranceId, stream);
-    lowLatencyRequests.put(utteranceId, Pair.create(text, bundle));
+    lowLatencyRequests.put(utteranceId, new LowLatencyRequest(text, bundle, generation));
     // A flush makes the engine drop queued pieces without a callback, so their finished streams
     // would stay. They are kept for a while, so that late callbacks are still ignored.
     if (lowLatencyStreams.size() > MAX_LOW_LATENCY_STREAMS) {
@@ -2680,6 +2690,7 @@ public class FailoverTextToSpeech {
    * was waiting on the engine must not block the next.
    */
   private void releaseLowLatencyAudio() {
+    speechGeneration.incrementAndGet();
     mHandler.removeCallbacks(dropHeldSpeech);
     heldUtteranceId = null;
     heldPlayer = null;
@@ -2787,7 +2798,7 @@ public class FailoverTextToSpeech {
           mHandler.post(
               () ->
                   speakAgainWithoutLowLatency(
-                      id, /* stream= */ null, /* engineAtFault= */ !isEngineSpeaking()));
+                      id, /* stream= */ null, /* engineAtFault= */ Boolean.FALSE.equals(engineSpeakingStatus())));
         }
 
         @Override
@@ -2848,12 +2859,40 @@ public class FailoverTextToSpeech {
     }
   }
 
-  /** Whether the engine says it is speaking, for any app. A hung engine says it is not. */
-  private boolean isEngineSpeaking() {
+  private static final int ENGINE_PROBE_RECHECK_MS = 300;
+  private static final ThreadPoolExecutor ENGINE_PROBES =
+      new ThreadPoolExecutor(0, 4, 10, TimeUnit.SECONDS, new SynchronousQueue<>(), runnable -> {
+        Thread thread = new Thread(runnable, "MeridianTtsProbe");
+        thread.setDaemon(true);
+        return thread;
+      });
+  private @Nullable FutureTask<Boolean> engineProbe;
+  private @Nullable TextToSpeech probedEngine;
+
+  private @Nullable Boolean engineSpeakingStatus() {
+    TextToSpeech engine = tts;
+    if (engine == null) return false;
+    if (engine != probedEngine || engineProbe == null) {
+      FutureTask<Boolean> probe = new FutureTask<>(engine::isSpeaking);
+      try {
+        ENGINE_PROBES.execute(probe);
+      } catch (java.util.concurrent.RejectedExecutionException e) {
+        return null;
+      }
+      engineProbe = probe;
+      probedEngine = engine;
+      return null;
+    }
+    if (!engineProbe.isDone()) return null;
     try {
-      return tts.isSpeaking();
-    } catch (RuntimeException e) {
-      return false;
+      return engineProbe.get();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return null;
+    } catch (java.util.concurrent.ExecutionException e) {
+      return null;
+    } finally {
+      engineProbe = null;
     }
   }
 
@@ -2880,10 +2919,12 @@ public class FailoverTextToSpeech {
       mHandler.postDelayed(checkEngineHang, ENGINE_HANG_MS - quiet);
       return;
     }
-    if (quiet < ENGINE_BUSY_HANG_MS && isEngineSpeaking()) {
-      // Another app's speech with the same engine comes first.
-      mHandler.postDelayed(checkEngineHang, ENGINE_HANG_MS);
-      return;
+    if (quiet < ENGINE_BUSY_HANG_MS) {
+      Boolean speaking = engineSpeakingStatus();
+      if (speaking == null || speaking) {
+        mHandler.postDelayed(checkEngineHang, speaking == null ? ENGINE_PROBE_RECHECK_MS : ENGINE_HANG_MS);
+        return;
+      }
     }
     checkAudioMode();
     long modeChangedAt = audioModeChangedAt;
@@ -2948,15 +2989,15 @@ public class FailoverTextToSpeech {
     } else {
       LogUtils.e(TAG, "Low-latency player failed, so %s is said the usual way", utteranceId);
     }
-    @Nullable Pair<CharSequence, Bundle> request = lowLatencyRequests.remove(utteranceId);
-    if (request == null || tts == null) {
+    @Nullable LowLatencyRequest request = lowLatencyRequests.remove(utteranceId);
+    if (request == null || tts == null || request.generation() != speechGeneration.get()) {
       utteranceProgressCallback.onError(utteranceId);
       return;
     }
     respokenUtterances.add(utteranceId);
     mHandler.post(
         () -> {
-          if (tts == null) {
+          if (tts == null || request.generation() != speechGeneration.get()) {
             respokenUtterances.remove(utteranceId);
             utteranceProgressCallback.onError(utteranceId);
             return;
@@ -2973,11 +3014,11 @@ public class FailoverTextToSpeech {
           }
           String retryId = RESPOKEN_ID_PREFIX + utteranceId;
           watchForEngineHang(QUEUE_ADD, retryId);
-          Bundle nativeParams = new Bundle(request.second);
+          Bundle nativeParams = new Bundle(request.bundle());
           nativeParams.putFloat(
               SpeechParam.VOLUME,
-              Math.max(0f, Math.min(1f, floatParam(request.second, SpeechParam.VOLUME, 1f))));
-          if (speakOnRequestedStream(request.first, QUEUE_ADD, nativeParams, retryId)
+              Math.max(0f, Math.min(1f, floatParam(request.bundle(), SpeechParam.VOLUME, 1f))));
+          if (speakOnRequestedStream(request.text(), QUEUE_ADD, nativeParams, retryId)
               != TextToSpeech.SUCCESS) {
             lowLatencyRouter.onError(retryId);
           }

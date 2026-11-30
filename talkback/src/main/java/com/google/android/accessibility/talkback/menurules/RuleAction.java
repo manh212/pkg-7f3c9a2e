@@ -36,20 +36,7 @@ import java.util.List;
  * suggestions.
  */
 public class RuleAction extends NodeMenuRule {
-  private final CustomActionMenu customActionMenu;
-  private final CollapsedItemActions collapsedItemActions;
-  private final SettingsQuickActions settingsQuickActions;
-  private final EditingAndSelectingMenu editingAndSelectingMenu;
-  private final VietnameseTextActionsMenu vietnameseTextActionsMenu;
-  private final TypoSuggestionMenu typoSuggestionMenu;
-  private final LinkMenu linkMenu;
-  private final TextEntityMenu textEntityMenu;
-  private final QuotedMessageMenu quotedMessageMenu;
-  private final ZaloReactionMenu zaloReactionMenu;
-  private final ZaloMessageActionsMenu zaloMessageActionsMenu;
-  private final MessengerMessageActionsMenu messengerMessageActionsMenu;
-  private final FacebookActionsMenu facebookActionsMenu;
-  private final GrabActionsMenu grabActionsMenu;
+  private final NodeMenu[] menusInOrder;
 
   public RuleAction(
       Pipeline.FeedbackReturner pipeline,
@@ -59,113 +46,50 @@ public class RuleAction extends NodeMenuRule {
     super(
         R.string.pref_show_context_menu_custom_action_setting_key,
         R.bool.pref_show_context_menu_custom_action_default);
-    customActionMenu = new CustomActionMenu(pipeline, analytics);
-    collapsedItemActions = new CollapsedItemActions(pipeline, analytics);
-    settingsQuickActions = new SettingsQuickActions(pipeline, analytics);
-    editingAndSelectingMenu =
-        new EditingAndSelectingMenu(pipeline, actorState, accessibilityFocusMonitor, analytics);
-    vietnameseTextActionsMenu =
-        actorState == null || accessibilityFocusMonitor == null
-            ? null
-            : new VietnameseTextActionsMenu(pipeline, actorState, accessibilityFocusMonitor);
-    typoSuggestionMenu = new TypoSuggestionMenu(pipeline, actorState, accessibilityFocusMonitor);
-    linkMenu = new LinkMenu(analytics);
-    textEntityMenu = new TextEntityMenu(pipeline);
-    quotedMessageMenu = new QuotedMessageMenu(pipeline);
-    zaloReactionMenu = new ZaloReactionMenu(pipeline);
-    zaloMessageActionsMenu = new ZaloMessageActionsMenu(pipeline);
-    messengerMessageActionsMenu = new MessengerMessageActionsMenu(pipeline);
-    facebookActionsMenu = new FacebookActionsMenu(pipeline);
-    grabActionsMenu = new GrabActionsMenu(pipeline);
+    menusInOrder = new NodeMenu[] {
+      actorState == null || accessibilityFocusMonitor == null
+          ? null : new VietnameseTextActionsMenu(pipeline, actorState, accessibilityFocusMonitor),
+      new TypoSuggestionMenu(pipeline, actorState, accessibilityFocusMonitor),
+      new CustomActionMenu(pipeline, analytics),
+      new CollapsedItemActions(pipeline, analytics),
+      new SettingsQuickActions(pipeline, analytics),
+      new EditingAndSelectingMenu(pipeline, actorState, accessibilityFocusMonitor, analytics),
+      new LinkMenu(analytics),
+      new TextEntityMenu(pipeline),
+      new QuotedMessageMenu(pipeline),
+      new ZaloReactionMenu(pipeline),
+      new ZaloMessageActionsMenu(pipeline),
+      new MessengerMessageActionsMenu(pipeline),
+      new FacebookActionsMenu(pipeline),
+      new GrabActionsMenu(pipeline),
+    };
   }
 
   @Override
   public boolean accept(Context context, AccessibilityNodeInfoCompat node) {
-    return (vietnameseTextActionsMenu != null && vietnameseTextActionsMenu.accept(context, node))
-        || customActionMenu.accept(context, node)
-        || collapsedItemActions.accept(context, node)
-        || settingsQuickActions.accept(context, node)
-        || editingAndSelectingMenu.accept(context, node)
-        || typoSuggestionMenu.accept(context, node)
-        || linkMenu.accept(context, node)
-        || textEntityMenu.accept(context, node)
-        || quotedMessageMenu.accept(context, node)
-        || zaloReactionMenu.accept(context, node)
-        || zaloMessageActionsMenu.accept(context, node)
-        || messengerMessageActionsMenu.accept(context, node)
-        || facebookActionsMenu.accept(context, node)
-        || grabActionsMenu.accept(context, node);
+    for (NodeMenu menu : menusInOrder) {
+      if (menu != null && menu.accept(context, node)) return true;
+    }
+    return false;
+  }
+
+  boolean hasMenuItem(Context context, AccessibilityNodeInfoCompat node, boolean includeAncestors) {
+    for (NodeMenu menu : menusInOrder) {
+      if (menu != null && menu.accept(context, node)
+          && !menu.getMenuItemsForNode(context, node, includeAncestors).isEmpty()) return true;
+    }
+    return false;
   }
 
   @Override
   public List<ContextMenuItem> getMenuItemsForNode(
       Context context, AccessibilityNodeInfoCompat node, boolean includeAncestors) {
     List<ContextMenuItem> actionItems = new ArrayList<>();
-
-    if (vietnameseTextActionsMenu != null && vietnameseTextActionsMenu.accept(context, node)) {
-      actionItems.addAll(
-          vietnameseTextActionsMenu.getMenuItemsForNode(context, node, includeAncestors));
+    for (NodeMenu menu : menusInOrder) {
+      if (menu != null && menu.accept(context, node)) {
+        actionItems.addAll(menu.getMenuItemsForNode(context, node, includeAncestors));
+      }
     }
-
-    if (typoSuggestionMenu.accept(context, node)) {
-      actionItems.addAll(typoSuggestionMenu.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
-    if (customActionMenu.accept(context, node)) {
-      actionItems.addAll(customActionMenu.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
-    if (collapsedItemActions.accept(context, node)) {
-      actionItems.addAll(
-          collapsedItemActions.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
-    if (settingsQuickActions.accept(context, node)) {
-      actionItems.addAll(
-          settingsQuickActions.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
-    if (editingAndSelectingMenu.accept(context, node)) {
-      actionItems.addAll(
-          editingAndSelectingMenu.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
-    if (linkMenu.accept(context, node)) {
-      actionItems.addAll(linkMenu.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
-    if (textEntityMenu.accept(context, node)) {
-      actionItems.addAll(textEntityMenu.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
-    if (quotedMessageMenu.accept(context, node)) {
-      actionItems.addAll(quotedMessageMenu.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
-    if (zaloReactionMenu.accept(context, node)) {
-      actionItems.addAll(zaloReactionMenu.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
-    if (zaloMessageActionsMenu.accept(context, node)) {
-      actionItems.addAll(
-          zaloMessageActionsMenu.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
-    if (messengerMessageActionsMenu.accept(context, node)) {
-      actionItems.addAll(
-          messengerMessageActionsMenu.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
-    if (facebookActionsMenu.accept(context, node)) {
-      actionItems.addAll(
-          facebookActionsMenu.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
-    if (grabActionsMenu.accept(context, node)) {
-      actionItems.addAll(
-          grabActionsMenu.getMenuItemsForNode(context, node, includeAncestors));
-    }
-
     return actionItems;
   }
 

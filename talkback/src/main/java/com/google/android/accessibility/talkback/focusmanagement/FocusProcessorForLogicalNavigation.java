@@ -314,6 +314,9 @@ public class FocusProcessorForLogicalNavigation {
         && now - scrollWindowSet < OWN_WINDOW_MS;
   }
 
+  private record TerminalScroll(AccessibilityNodeInfo source, long time, boolean forward) {}
+  private static @Nullable TerminalScroll terminalScroll;
+
   /** Records a scroll event, which tells whether a list scrolled by navigation still moves. */
   public static void onScrollEventReceived(AccessibilityEvent event) {
     if (isOtherWindowScroll(
@@ -321,6 +324,16 @@ public class FocusProcessorForLogicalNavigation {
       return;
     }
     lastScrollEventUptime = SystemClock.uptimeMillis();
+    int y = event.getScrollY();
+    int maxY = event.getMaxScrollY();
+    terminalScroll = null;
+    if (maxY > 0 && (y == 0 || y == maxY)
+        && TextUtils.equals(event.getClassName(), "android.widget.ScrollView")) {
+      AccessibilityNodeInfo source = AccessibilityEventUtils.getSource(event);
+      if (source != null) {
+        terminalScroll = new TerminalScroll(source, event.getEventTime(), y == maxY);
+      }
+    }
     scrollEventCount++;
     int deltaX = AccessibilityEventUtils.getScrollDeltaX(event);
     int deltaY = AccessibilityEventUtils.getScrollDeltaY(event);
@@ -766,6 +779,11 @@ public class FocusProcessorForLogicalNavigation {
   }
 
   private boolean runNavigationAction(NavigationAction navigationAction, EventId eventId) {
+    return runNavigationAction(navigationAction, eventId, false);
+  }
+
+  private boolean runNavigationAction(
+      NavigationAction navigationAction, EventId eventId, boolean batchWaiting) {
     Performance.getInstance().onNavigationActionStarted(eventId);
     if (orderPending) {
       if (orderQueue.size() >= 256) {
@@ -793,6 +811,26 @@ public class FocusProcessorForLogicalNavigation {
       Performance.getInstance().onNavigationFailed(eventId, "no_pivot");
       LogUtils.w(TAG, "Cannot find pivot node for %s", navigationAction);
       return false;
+    }
+    if (batchWaiting && isMoveToNextOrPreviousItem(navigationAction)
+        && !deferredNavigations.isEmpty() && !ScreenElements.isShowing()) {
+      AccessibilityNodeInfoCompat root = AccessibilityNodeInfoUtils.getRoot(pivot);
+      OrderedTraversalStrategy order = root == null ? null : TraversalTreeCache.get(root, pivot);
+      if (order != null && !order.missesChildren()) {
+        Pair<NavigationAction, EventId> next;
+        while ((next = deferredNavigations.peek()) != null && navigationAction.equals(next.first)) {
+          AccessibilityNodeInfoCompat intermediate = nextInSwipeBatch(pivot, navigationAction, order);
+          if (intermediate == null || nextInSwipeBatch(intermediate, next.first, order) == null) {
+            break;
+          }
+          deferredNavigations.remove();
+          pivot = intermediate;
+          navigationAction = next.first;
+          eventId = next.second;
+          reachEdge = false;
+          Performance.getInstance().onNavigationActionStarted(eventId);
+        }
+      }
     }
     boolean handled = switch (navigationAction.actionType) {
       case NavigationAction.DIRECTIONAL_NAVIGATION ->
@@ -868,10 +906,50 @@ public class FocusProcessorForLogicalNavigation {
     Pair<NavigationAction, EventId> next = deferredNavigations.poll();
     LogUtils.d(TAG, "Running a swipe that waited for the list.");
     navigationSerial++;
-    runNavigationAction(next.first, next.second);
+    runNavigationAction(next.first, next.second, true);
     if (!deferredNavigations.isEmpty()) {
       earlyScrollCheckHandler.postDelayed(this::runDeferredNavigations, FRAME_MS);
     }
+  }
+
+  private @Nullable AccessibilityNodeInfoCompat nextInSwipeBatch(
+      AccessibilityNodeInfoCompat pivot, NavigationAction action, OrderedTraversalStrategy order) {
+    if (!isBatchableItem(pivot) || !pivot.refresh() || !isBatchableItem(pivot)) return null;
+    int direction = action.searchDirection;
+    Filter<AccessibilityNodeInfoCompat> filter =
+        composeNodeFilter(action.targetType, order.getSpeakingNodesCache());
+    AccessibilityNodeInfoCompat target =
+        searchNativeTarget(pivot, false, action, filter, order, null);
+    if (target == null || target.getWindowId() != pivot.getWindowId()
+        || !target.refresh() || !isBatchableItem(target)
+        || getLinkIndexFromPivot(pivot, action) >= 0) {
+      return null;
+    }
+    boolean rtl = WindowUtils.isScreenLayoutRTL(service);
+    ScrollableNodeInfo scrollable =
+        ScrollableNodeInfo.findScrollableNodeForDirection(direction, pivot, false, rtl);
+    if (scrollable == null) {
+      return AccessibilityNodeInfoUtils.getMatchingAncestor(target,
+          Filter.node(node -> node.isScrollable() || isPager(node))) == null ? target : null;
+    }
+    AccessibilityNodeInfoCompat list = scrollable.getNode();
+    if (!AccessibilityNodeInfoUtils.hasAncestor(target, list)
+        || isPager(list)
+        || (list.getCollectionInfo() != null && list.getCollectionInfo().getColumnCount() > 1)
+        || TraversalStrategyUtils.isAutoScrollEdgeListItem(
+            pivot, scrollable, false, direction, focusFinder, order,
+            base -> CollapseEngine.composeNodeFilter(service, base))) {
+      return null;
+    }
+    Rect viewport = AccessibilityNodeInfoUtils.getNodeBoundsInScreen(list);
+    Rect visible = AccessibilityNodeInfoUtils.getNodeBoundsInScreen(target);
+    return viewport.contains(visible) && !visible.isEmpty() ? target : null;
+  }
+
+  private static boolean isBatchableItem(AccessibilityNodeInfoCompat node) {
+    return node.isVisibleToUser() && !node.isEditable() && !node.isScrollable()
+        && Role.getRole(node) != Role.ROLE_EDIT_TEXT && !isPager(node)
+        && !WebInterfaceUtils.supportsWebActions(node);
   }
 
   @VisibleForTesting
@@ -2129,6 +2207,10 @@ public class FocusProcessorForLogicalNavigation {
    * window), so they are not predicted. A wrong prediction only wastes the prepared speech: the
    * real swipe re-derives its target and never reads this prediction.
    */
+  private record SlowPrediction(
+      AccessibilityNodeInfoCompat pivot, int direction, int targetType, long revision) {}
+  private @Nullable SlowPrediction slowPrediction;
+
   public @Nullable AccessibilityNodeInfoCompat predictTarget(
       @NonNull AccessibilityNodeInfoCompat pivot,
       @SearchDirection int searchDirection,
@@ -2169,8 +2251,25 @@ public class FocusProcessorForLogicalNavigation {
     }
     Filter<AccessibilityNodeInfoCompat> nodeFilter =
         composeNodeFilter(targetType, traversalStrategy.getSpeakingNodesCache());
-    AccessibilityNodeInfoCompat target =
-        TraversalStrategyUtils.searchFocus(traversalStrategy, pivot, searchDirection, nodeFilter);
+    AccessibilityNodeInfoCompat target;
+    if (traversalStrategy instanceof SimpleTraversalStrategy) {
+      TraversalStrategy localOrder = traversalStrategy;
+      long revision = TraversalTreeCache.revision();
+      try {
+        target = TraversalBudget.run(SystemClock.uptimeMillis() + 100, () ->
+            TraversalStrategyUtils.searchFocus(localOrder, pivot, searchDirection,
+                Filter.node(node -> {
+                  TraversalBudget.check();
+                  return nodeFilter.accept(node);
+                })));
+      } catch (CancellationException exhausted) {
+        slowPrediction = new SlowPrediction(pivot, searchDirection, targetType, revision);
+        noteNoTarget(PreparedSpeechWork.NO_TARGET_SEARCH_EMPTY);
+        return null;
+      }
+    } else {
+      target = TraversalStrategyUtils.searchFocus(traversalStrategy, pivot, searchDirection, nodeFilter);
+    }
     if (target == null) {
       noteNoTarget(PreparedSpeechWork.NO_TARGET_SEARCH_EMPTY);
       return null;
@@ -2426,7 +2525,13 @@ public class FocusProcessorForLogicalNavigation {
         navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
             && isMoveToNextOrPreviousItem(navigationAction)
             && !NodeOverrides.hasSource();
-    if (traversalStrategy == null && canUseLiveOrder
+    SlowPrediction prediction = slowPrediction;
+    slowPrediction = null;
+    boolean buildAfterSlowPrediction = prediction != null && !ignoreDescendantsOfPivot
+        && prediction.revision() == TraversalTreeCache.revision()
+        && pivot.equals(prediction.pivot()) && searchDirection == prediction.direction()
+        && navigationAction.targetType == prediction.targetType();
+    if (traversalStrategy == null && canUseLiveOrder && !buildAfterSlowPrediction
         && TraversalTreeCache.shouldUseLiveTraversal(rootNode.getWindowId())) {
       traversalStrategy = new SimpleTraversalStrategy();
       TraversalTreeCache.noteLiveAnswer();
@@ -2466,7 +2571,8 @@ public class FocusProcessorForLogicalNavigation {
       return true;
     }
     if (traversalStrategy == null) {
-      if (TraversalTreeCache.getBurstLiveAnswerEnabled() && TraversalTreeCache.inNavigationBurst()) {
+      if (!buildAfterSlowPrediction && TraversalTreeCache.getBurstLiveAnswerEnabled()
+          && TraversalTreeCache.inNavigationBurst()) {
         traversalStrategy = new SimpleTraversalStrategy();
         TraversalTreeCache.noteLiveAnswer();
       } else {
@@ -2520,6 +2626,11 @@ public class FocusProcessorForLogicalNavigation {
     }
 
     Performance.getInstance().onNavigationStage(eventId, "ORDER_READY");
+    TraversalStrategyUtils.EdgeSearch edgeSearch =
+        isMoveToNextOrPreviousItem(navigationAction)
+            ? new TraversalStrategyUtils.EdgeSearch(
+                Filter.node(node -> isWebViewToEnter(node, navigationAction)))
+            : null;
     if (!revealingOffscreen) {
       @RevealResult
       int scroll = scrollAtEdge(
@@ -2528,6 +2639,7 @@ public class FocusProcessorForLogicalNavigation {
           navigationAction,
           logicalDirection,
           reusableWindowTraversalStrategy(traversalStrategy, rootNode, pivot),
+          edgeSearch,
           eventId);
       if (scroll == REVEAL_SHOWN) {
         revealingOffscreen = true;
@@ -2595,7 +2707,13 @@ public class FocusProcessorForLogicalNavigation {
       } else {
         navigationResult =
             findTargetFromNativeElement(
-                pivot, navigationAction, nodeFilter, traversalStrategy, eventId);
+                pivot,
+                ignoreDescendantsOfPivot,
+                navigationAction,
+                nodeFilter,
+                traversalStrategy,
+                edgeSearch,
+                eventId);
       }
     }
     if (navigationResult.shouldSkipNavigation()) {
@@ -2906,18 +3024,40 @@ public class FocusProcessorForLogicalNavigation {
       Filter<AccessibilityNodeInfoCompat> nodeFilter,
       TraversalStrategy traversalStrategy,
       EventId eventId) {
-    // Filter to find the native node with target type or WebView, returns WebView if find it first.
-    Filter<AccessibilityNodeInfoCompat> nodeFilterOrWebView =
-        new Filter<AccessibilityNodeInfoCompat>() {
-          @Override
-          public boolean accept(AccessibilityNodeInfoCompat node) {
-            return isWebViewToEnter(node, navigationAction);
-          }
-        }.or(nodeFilter);
+    return findTargetFromNativeElement(
+        nativePivot,
+        /* ignoreDescendantsOfPivot= */ false,
+        navigationAction,
+        nodeFilter,
+        traversalStrategy,
+        /* edgeSearch= */ null,
+        eventId);
+  }
 
+  /**
+   * Same as {@link #findTargetFromNativeElement(AccessibilityNodeInfoCompat, NavigationAction,
+   * Filter, TraversalStrategy, EventId)}, but takes the node that the edge check found in {@code
+   * edgeSearch} when that search was the same as this one. {@code nodeFilter} must accept only
+   * nodes that {@link AccessibilityNodeInfoUtils#shouldFocusNode} accepts, as those of {@link
+   * NavigationTarget#createNodeFilter} do, and leave out the descendants of {@code nativePivot}
+   * when {@code ignoreDescendantsOfPivot}.
+   */
+  private @NonNull NavigationResult findTargetFromNativeElement(
+      AccessibilityNodeInfoCompat nativePivot,
+      boolean ignoreDescendantsOfPivot,
+      NavigationAction navigationAction,
+      Filter<AccessibilityNodeInfoCompat> nodeFilter,
+      TraversalStrategy traversalStrategy,
+      TraversalStrategyUtils.@Nullable EdgeSearch edgeSearch,
+      EventId eventId) {
     AccessibilityNodeInfoCompat middlePivot =
-        TraversalStrategyUtils.searchFocus(
-            traversalStrategy, nativePivot, navigationAction.searchDirection, nodeFilterOrWebView);
+        searchNativeTarget(
+            nativePivot,
+            ignoreDescendantsOfPivot,
+            navigationAction,
+            nodeFilter,
+            traversalStrategy,
+            edgeSearch);
     // A view that recognised screen elements cover, such as a game's view or a WebView with only a
     // canvas, is passed over for its elements, before a WebView would take over navigation.
     if (middlePivot != null
@@ -2939,6 +3079,44 @@ public class FocusProcessorForLogicalNavigation {
     }
     return findTargetFromMiddlePivot(
         middlePivot, navigationAction, nodeFilter, traversalStrategy, eventId);
+  }
+
+  /**
+   * Searches from {@code nativePivot} for the next node that {@code nodeFilter} accepts, or a
+   * WebView to enter, whichever comes first. Takes the node that the edge check found instead, when
+   * {@code edgeSearch} holds the same search: the edge check accepts every node that can take
+   * focus, which includes all that {@code nodeFilter} accepts, and passed no WebView to enter, so
+   * the first node of this search is the node it found, if {@code nodeFilter} accepts that one too,
+   * or none when it found none.
+   */
+  private @Nullable AccessibilityNodeInfoCompat searchNativeTarget(
+      AccessibilityNodeInfoCompat nativePivot,
+      boolean ignoreDescendantsOfPivot,
+      NavigationAction navigationAction,
+      Filter<AccessibilityNodeInfoCompat> nodeFilter,
+      TraversalStrategy traversalStrategy,
+      TraversalStrategyUtils.@Nullable EdgeSearch edgeSearch) {
+    // Filter to find the native node with target type or WebView, returns WebView if find it first.
+    Filter<AccessibilityNodeInfoCompat> nodeFilterOrWebView =
+        new Filter<AccessibilityNodeInfoCompat>() {
+          @Override
+          public boolean accept(AccessibilityNodeInfoCompat node) {
+            return isWebViewToEnter(node, navigationAction);
+          }
+        }.or(nodeFilter);
+    if (edgeSearch != null
+        && edgeSearch.holds(
+            traversalStrategy,
+            nativePivot,
+            navigationAction.searchDirection,
+            ignoreDescendantsOfPivot)) {
+      @Nullable AccessibilityNodeInfoCompat found = edgeSearch.found();
+      if (found == null || nodeFilterOrWebView.accept(found)) {
+        return found;
+      }
+    }
+    return TraversalStrategyUtils.searchFocus(
+        traversalStrategy, nativePivot, navigationAction.searchDirection, nodeFilterOrWebView);
   }
 
   /**
@@ -4356,6 +4534,7 @@ public class FocusProcessorForLogicalNavigation {
       NavigationAction navigationAction,
       @SearchDirection int logicalDirection,
       @Nullable TraversalStrategy windowOrderedStrategy,
+      TraversalStrategyUtils.@Nullable EdgeSearch edgeSearch,
       EventId eventId) {
     if (!navigationAction.shouldScroll) {
       LogUtils.v(TAG, "autoScrollAtEdge returns due to shouldScroll is false");
@@ -4408,8 +4587,13 @@ public class FocusProcessorForLogicalNavigation {
         windowOrderedStrategy,
         navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
             ? base -> CollapseEngine.composeNodeFilter(service, base)
-            : null)) {
+            : null,
+        edgeSearch)) {
       return REVEAL_NONE;
+    }
+
+    if (edgeSearch != null) {
+      edgeSearch.clear();
     }
 
     // A scroll view lays out all of its content, so when nothing after the pivot is off screen,
@@ -4441,15 +4625,8 @@ public class FocusProcessorForLogicalNavigation {
         return attachedReveal;
       }
     }
-    // A carousel that only scrolls sideways and shows one page at a time works as a pager: a swipe
-    // to the next or previous item goes past it, as for a ViewPager, rather than turning its page
-    // (report 383, Lost Vault's zones). Carousels showing several items still scroll.
-    // Adapted from SandFly: Meridian's scrollAtEdge has no edgeScrollNote/kind to record.
-    if ((logicalDirection == SEARCH_FOCUS_FORWARD || logicalDirection == SEARCH_FOCUS_BACKWARD)
-        && AccessibilityNodeInfoUtils.scrollsOnlySideways(scrollableNode)
-        && showsOnePage(scrollableNode, pivot)) {
-      LogUtils.d(TAG, "autoScrollAtEdge: a carousel showing one page; not turning it.");
-      return REVEAL_NONE;
+    if (tryIndexedRowMove(scrollableNodeInfo, pivot, navigationAction, logicalDirection, eventId)) {
+      return REVEAL_MOVED;
     }
     boolean scrolled = autoScroll(scrollableNodeInfo, pivot, navigationAction, eventId);
     if (!scrolled) {
@@ -5338,6 +5515,20 @@ public class FocusProcessorForLogicalNavigation {
    * Reads the followed node again, and continues the navigation once the list has slowed down.
    * Reads one node per check and searches nothing meanwhile.
    */
+  private boolean confirmedTerminalScroll(ScrollTrack track) {
+    TerminalScroll event = terminalScroll;
+    if (event == null || event.time() < lastAutoScrollUptime) return false;
+    AccessibilityNodeInfoCompat list = track.scrollable;
+    if (list == null || !list.unwrap().equals(event.source()) || !list.refresh()) return false;
+    int direction = TraversalStrategyUtils.getLogicalDirection(
+        track.callback.sourceAction.searchDirection, WindowUtils.isScreenLayoutRTL(service));
+    if ((event.forward() && direction != SEARCH_FOCUS_FORWARD)
+        || (!event.forward() && direction != SEARCH_FOCUS_BACKWARD)) return false;
+    int page = event.forward() ? AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD
+        : AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD;
+    return !AccessibilityNodeInfoUtils.supportsAction(list, page);
+  }
+
   private void trackScroll(ScrollTrack track) {
     if (scrollCallback != track.callback) {
       return;
@@ -5360,6 +5551,9 @@ public class FocusProcessorForLogicalNavigation {
       if (state == LIST_MOVING
           && track.pivotFillsList
           && ((events > 0 && !listStillMoving()) || elapsed >= MAX_AUTO_SCROLL_SETTLE_MS)) {
+        state = LIST_STOPPED;
+      }
+      if (state == LIST_MOVING && confirmedTerminalScroll(track)) {
         state = LIST_STOPPED;
       }
       if (state == LIST_MOVING) {
@@ -5607,31 +5801,6 @@ public class FocusProcessorForLogicalNavigation {
    * with left or right scroll or page actions, or a collection of one row.
    */
   @VisibleForTesting
-  /**
-   * Whether the item of {@code scrollable} that holds {@code pivot} is at least nine tenths as wide
-   * as {@code scrollable}, as a page of a carousel is.
-   */
-  private static boolean showsOnePage(
-      AccessibilityNodeInfoCompat scrollable, AccessibilityNodeInfoCompat pivot) {
-    AccessibilityNodeInfoCompat item = pivot;
-    AccessibilityNodeInfoCompat parent = pivot.getParent();
-    for (int depth = 0; parent != null && !parent.equals(scrollable); depth++) {
-      if (depth >= MAX_ITEM_DEPTH) {
-        return false;
-      }
-      item = parent;
-      parent = parent.getParent();
-    }
-    if (parent == null) {
-      return false;
-    }
-    Rect list = new Rect();
-    scrollable.getBoundsInScreen(list);
-    Rect itemBounds = new Rect();
-    item.getBoundsInScreen(itemBounds);
-    return !list.isEmpty() && itemBounds.width() * 10 >= list.width() * 9;
-  }
-
   static boolean scrollsSideways(AccessibilityNodeInfoCompat node) {
     int role = Role.getRole(node);
     if (role == Role.ROLE_PAGER || role == Role.ROLE_HORIZONTAL_SCROLL_VIEW) {
@@ -6496,12 +6665,146 @@ public class FocusProcessorForLogicalNavigation {
     scrollWindowId = -1;
   }
 
+  private record IndexedRowMove(
+      ScrollableNodeInfo scrollable, int from, int to, int rowCount, Rect viewport,
+      CharSequence originalLabel, boolean restoring) {}
+
+  private boolean tryIndexedRowMove(
+      ScrollableNodeInfo scrollable,
+      AccessibilityNodeInfoCompat pivot,
+      NavigationAction action,
+      int logicalDirection,
+      EventId eventId) {
+    AccessibilityNodeInfoCompat list = scrollable.getNode();
+    CharSequence role = list.getClassName();
+    if (!isMoveToNextOrPreviousItem(action)
+        || action.autoScrollAttempt != 0
+        || role == null || !role.toString().endsWith("RecyclerView")
+        || !VerticalNavigation.scrollsVertically(list)
+        || !AccessibilityNodeInfoUtils.supportsAction(
+            list, AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.getId())) {
+      return false;
+    }
+    CollectionInfoCompat collection = list.getCollectionInfo();
+    ListRow from = rowOf(pivot);
+    Boolean upward = indexesRunUpward(list);
+    if (collection == null || collection.getRowCount() <= 0
+        || from == null || !from.list().equals(list) || from.span() != 1
+        || upward == null) {
+      return false;
+    }
+    int to = rowAfterMove(from, logicalDirection == SEARCH_FOCUS_FORWARD, upward);
+    AccessibilityNodeInfoCompat row = itemOf(pivot, list);
+    if (row == null || isPastLastRow(to, collection.getRowCount())) return false;
+    Filter<AccessibilityNodeInfoCompat> filter = composeNodeFilter(NavigationTarget.TARGET_DEFAULT, null);
+    if (!pivot.equals(singleIndexedRowTarget(row, filter, new int[] {32}))) return false;
+    IndexedRowMove move = new IndexedRowMove(scrollable, from.row(), to, collection.getRowCount(),
+        AccessibilityNodeInfoUtils.getNodeBoundsInScreen(list), indexedRowLabel(pivot), false);
+    return startIndexedRowMove(move, pivot, action, eventId);
+  }
+
+  private boolean startIndexedRowMove(
+      IndexedRowMove move, AccessibilityNodeInfoCompat pivot, NavigationAction action, EventId eventId) {
+    int row = move.restoring() ? move.from() : move.to();
+    if (!performActionScrollToPosition(move.scrollable().getNode(), pivot,
+        Pair.create(row, 0), action, eventId)) return false;
+    AutoScrollCallback callback = scrollCallback;
+    if (callback == null) return false;
+    callback.indexedRowMove = move;
+    earlyScrollCheckHandler.postDelayed(
+        () -> checkIndexedRowMove(callback, eventId, 7), SETTLE_CHECK_MS);
+    return true;
+  }
+
+  private void checkIndexedRowMove(AutoScrollCallback callback, EventId eventId, int checksLeft) {
+    if (scrollCallback != callback || callback.indexedRowMove == null) return;
+    IndexedRowMove move = callback.indexedRowMove;
+    AccessibilityNodeInfoCompat list = move.scrollable().getNode();
+    AccessibilityNodeInfoCompat focus = accessibilityFocusMonitor.getAccessibilityFocus(false);
+    if (focus != null && !focus.equals(callback.pivot)
+        && !fellToContainer(focus, list, callback.pivot)
+        && (rowOf(focus) == null || !rowOf(focus).list().equals(list))) {
+      scrollCallback = null;
+      return;
+    }
+    int row = move.restoring() ? move.from() : move.to();
+    AccessibilityNodeInfoCompat candidate = null;
+    if (list.refresh() && list.isVisibleToUser() && list.getCollectionInfo() != null
+        && list.getCollectionInfo().getRowCount() == move.rowCount()
+        && move.viewport().equals(AccessibilityNodeInfoUtils.getNodeBoundsInScreen(list))) {
+      AccessibilityNodeInfoCompat item = itemAtRow(list, row);
+      if (item != null && item.refresh() && item.isVisibleToUser()) {
+        candidate = singleIndexedRowTarget(item,
+            composeNodeFilter(NavigationTarget.TARGET_DEFAULT, null), new int[] {32});
+      }
+    }
+    if (candidate != null) {
+      if (move.restoring()) {
+        if (TextUtils.equals(move.originalLabel(), indexedRowLabel(candidate))) {
+          scrollCallback = null;
+          autoScroll(move.scrollable(), candidate, callback.sourceAction, eventId);
+          return;
+        }
+      } else if (setAccessibilityFocusInternal(candidate, callback.sourceAction, eventId)) {
+        scrollCallback = null;
+        return;
+      }
+    }
+    if (checksLeft > 0) {
+      earlyScrollCheckHandler.postDelayed(
+          () -> checkIndexedRowMove(callback, eventId, checksLeft - 1), SETTLE_CHECK_MS);
+      return;
+    }
+    scrollCallback = null;
+    if (!move.restoring() && list.isVisibleToUser()
+        && startIndexedRowMove(new IndexedRowMove(move.scrollable(), move.from(), move.to(),
+            move.rowCount(), move.viewport(), move.originalLabel(), true),
+            callback.pivot, callback.sourceAction, eventId)) return;
+    ListRow current = rowOf(focus);
+    if (current != null && current.list().equals(list) && current.row() == move.from()
+        && TextUtils.equals(move.originalLabel(), indexedRowLabel(focus))) {
+      autoScroll(move.scrollable(), focus, callback.sourceAction, eventId);
+    } else {
+      deferredNavigations.clear();
+    }
+  }
+
+  @VisibleForTesting
+  static @Nullable AccessibilityNodeInfoCompat singleIndexedRowTarget(
+      AccessibilityNodeInfoCompat node, Filter<AccessibilityNodeInfoCompat> filter, int[] remaining) {
+    List<AccessibilityNodeInfoCompat> targets = new ArrayList<>(2);
+    return collectIndexedTargets(node, filter, remaining, targets) && targets.size() == 1
+        ? targets.get(0) : null;
+  }
+
+  private static boolean collectIndexedTargets(
+      AccessibilityNodeInfoCompat node, Filter<AccessibilityNodeInfoCompat> filter, int[] remaining,
+      List<AccessibilityNodeInfoCompat> targets) {
+    if (--remaining[0] < 0 || node.isScrollable() || WebInterfaceUtils.supportsWebActions(node)
+        || node.getTraversalBefore() != null || node.getTraversalAfter() != null) return false;
+    if (filter.accept(node)) targets.add(node);
+    if (targets.size() > 1) return false;
+    for (int i = 0; i < node.getChildCount(); i++) {
+      AccessibilityNodeInfoCompat child = node.getChild(i);
+      if (child == null || !collectIndexedTargets(child, filter, remaining, targets)) return false;
+    }
+    return true;
+  }
+
+  private static CharSequence indexedRowLabel(AccessibilityNodeInfoCompat node) {
+    CharSequence label = AccessibilityNodeInfoUtils.getNodeText(node);
+    return label == null ? "" : label.toString();
+  }
+
   /** Determines feedback for auto-scroll success after directional-navigation action. */
   public void onAutoScrolled(
       @NonNull AccessibilityNodeInfoCompat scrolledNode,
       EventId eventId,
       int scrollDeltaX,
       int scrollDeltaY) {
+    if (scrollCallback != null && scrollCallback.indexedRowMove != null) {
+      return;
+    }
     if (scrollCallback != null) {
       AccessibilityNodeInfoCompat currentFocus =
           accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
@@ -6544,6 +6847,9 @@ public class FocusProcessorForLogicalNavigation {
 
   /** Determines feedback for auto-scroll failure after directional-navigation action. */
   public void onAutoScrollFailed(@NonNull AccessibilityNodeInfoCompat scrolledNode) {
+    if (scrollCallback != null && scrollCallback.indexedRowMove != null) {
+      return;
+    }
     if (scrollCallback != null) {
       scrollCallback.onAutoScrollFailed(scrolledNode);
       scrollCallback = null;
@@ -7373,6 +7679,8 @@ public class FocusProcessorForLogicalNavigation {
     private final AccessibilityNodeInfoCompat pivot;
 
     private boolean assumeScrollSuccess;
+
+    private @Nullable IndexedRowMove indexedRowMove;
 
     AutoScrollCallback(
         FocusProcessorForLogicalNavigation parent,

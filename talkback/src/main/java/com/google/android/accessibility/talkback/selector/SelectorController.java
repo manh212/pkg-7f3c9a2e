@@ -67,6 +67,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.view.Menu;
+import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.annotation.IdRes;
 import androidx.annotation.IntDef;
@@ -495,12 +496,22 @@ public class SelectorController implements UserInputEventListener {
     }
 
     /** Returns a Setting associated with the given preference value. */
+    private record PrefValueMatch(String value, android.os.LocaleList locales, @Nullable Setting setting) {}
+
+    private static volatile @Nullable PrefValueMatch lastPrefValueMatch;
+
     public static @Nullable Setting getSettingFromPrefValue(Context context, String prefValue) {
+      android.os.LocaleList locales = context.getResources().getConfiguration().getLocales();
+      PrefValueMatch cached = lastPrefValueMatch;
+      if (cached != null && TextUtils.equals(cached.value(), prefValue)
+          && cached.locales().equals(locales)) return cached.setting();
       for (Setting setting : values()) {
         if (TextUtils.equals(context.getString(setting.prefValueResId), prefValue)) {
+          lastPrefValueMatch = new PrefValueMatch(prefValue, locales, setting);
           return setting;
         }
       }
+      lastPrefValueMatch = new PrefValueMatch(prefValue, locales, null);
       return null;
     }
 
@@ -866,7 +877,7 @@ public class SelectorController implements UserInputEventListener {
     this.pipeline = pipeline;
     this.actorState = actorState;
     this.accessibilityFocusMonitor = accessibilityFocusMonitor;
-    verticalNavigator = new VerticalNavigator(pipeline, accessibilityFocusMonitor);
+    verticalNavigator = new VerticalNavigator(pipeline, accessibilityFocusMonitor, context.getPackageName());
     pageScroller =
         context instanceof AccessibilityService accessibilityService
             ? new PageScroller(accessibilityService, pipeline, accessibilityFocusMonitor)
@@ -3129,6 +3140,10 @@ public class SelectorController implements UserInputEventListener {
    * Move to item below and Move to item above commands, which leave the selected reading control
    * as it is.
    */
+  public void onAccessibilityEvent(AccessibilityEvent event) {
+    verticalNavigator.onAccessibilityEvent(event);
+  }
+
   public void moveVertically(EventId eventId, boolean isNext) {
     verticalNavigator.move(eventId, isNext);
   }

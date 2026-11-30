@@ -1571,6 +1571,9 @@ public class TalkBackService extends AccessibilityServiceCompat
         && HomeScreenPages.isHomePackage(this, event.getPackageName())) {
       clearCache();
     }
+    if (selectorController != null) {
+      selectorController.onAccessibilityEvent(event);
+    }
     AsyncTraversalOrder.onEvent(event);
     if (TraversalTreeCache.onAccessibilityEvent(event)) {
       prefetchWindowOfClearedOrder(event);

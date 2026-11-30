@@ -68,7 +68,11 @@ object PreparedFocusSpeech {
     val feedback: EventFeedback,
     val containerTitle: CharSequence,
     val targetType: Int,
+    internal val fingerprint: List<Any?>?,
   ) {
+    internal var needsCheck = false
+    var isCheckedAfterChange = false
+      internal set
     internal val time = SystemClock.uptimeMillis()
     internal val version = contentVersion
 
@@ -98,6 +102,14 @@ object PreparedFocusSpeech {
     feedback: EventFeedback,
     containerTitle: CharSequence,
     targetType: Int = NavigationTarget.TARGET_DEFAULT,
+  ) = put(node, feedback, containerTitle, targetType, fingerprintOf(node))
+
+  internal fun put(
+    node: AccessibilityNodeInfoCompat,
+    feedback: EventFeedback,
+    containerTitle: CharSequence,
+    targetType: Int,
+    fingerprint: List<Any?>?,
   ) {
     if (node.windowId != windowId) {
       clear()
@@ -113,7 +125,7 @@ object PreparedFocusSpeech {
       val oldest = prepared.minByOrNull { it.time }
       if (oldest != null) prepared.remove(oldest)
     }
-    prepared += Prepared(node, feedback, containerTitle, targetType)
+    prepared += Prepared(node, feedback, containerTitle, targetType, fingerprint)
     Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREPARED)
   }
 
@@ -121,14 +133,16 @@ object PreparedFocusSpeech {
   @JvmStatic
   @JvmOverloads
   fun has(node: AccessibilityNodeInfoCompat, targetType: Int = NavigationTarget.TARGET_DEFAULT): Boolean =
-    find(node, targetType) != null
+    find(node, targetType)?.needsCheck == false
 
   /**
    * Returns an old-enough announcement of focusing [node]. Other still-valid targets are retained
    * for subsequent swipes; content-changing events and age limits still invalidate the cache.
    */
   @JvmStatic
-  fun peek(node: AccessibilityNodeInfoCompat, targetType: Int): Prepared? = find(node, targetType)
+  @JvmOverloads
+  fun peek(node: AccessibilityNodeInfoCompat, targetType: Int = NavigationTarget.TARGET_DEFAULT): Prepared? =
+    checked(node, targetType)
 
   @JvmStatic
   fun take(node: AccessibilityNodeInfoCompat): Prepared? = takeForType(node, null)
@@ -137,7 +151,7 @@ object PreparedFocusSpeech {
   fun take(node: AccessibilityNodeInfoCompat, targetType: Int): Prepared? = takeForType(node, targetType)
 
   private fun takeForType(node: AccessibilityNodeInfoCompat, targetType: Int?): Prepared? {
-    val found = find(node, targetType)
+    val found = checked(node, targetType)
     if (found == null) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.MISSING_ENTRY)
       return null
@@ -181,11 +195,17 @@ object PreparedFocusSpeech {
       return
     }
     val previousSize = prepared.size
-    if (LatencyExperiments.Feature.SCOPED_CACHE.enabled() &&
+    if (activationChange || event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+      event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+      (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+        event.contentChangeTypes == 0)) {
+      prepared.clear()
+    } else if (LatencyExperiments.Feature.SCOPED_CACHE.enabled() &&
       event.windowId == windowId && WindowCachePolicy.isNonStructuralContent(event)) {
       prepared.removeAll { !TraversalTreeCache.holdsCurrent(it.node) }
     } else {
-      prepared.clear()
+      prepared.removeAll { it.fingerprint == null }
+      prepared.forEach { it.needsCheck = true }
     }
     if (prepared.size != previousSize) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.INVALIDATED)
@@ -254,6 +274,23 @@ object PreparedFocusSpeech {
   fun onNodeAction(actionId: Int) {
     if (TraversalTreeCache.changesNodes(actionId)) clear()
   }
+
+  private fun checked(node: AccessibilityNodeInfoCompat, targetType: Int?): Prepared? {
+    val entry = find(node, targetType) ?: return null
+    if (!entry.needsCheck) return entry
+    if (runCatching { node.refresh() }.getOrDefault(false) &&
+      node.isVisibleToUser && entry.fingerprint != null && entry.fingerprint == fingerprintOf(node)) {
+      entry.needsCheck = false
+      entry.isCheckedAfterChange = true
+      return entry
+    }
+    prepared.remove(entry)
+    Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.INVALIDATED)
+    return null
+  }
+
+  private fun fingerprintOf(node: AccessibilityNodeInfoCompat): List<Any?>? =
+    runCatching { NodeFingerprint.of(node) }.getOrNull()
 
   private fun find(node: AccessibilityNodeInfoCompat, targetType: Int?): Prepared? {
     val now = SystemClock.uptimeMillis()

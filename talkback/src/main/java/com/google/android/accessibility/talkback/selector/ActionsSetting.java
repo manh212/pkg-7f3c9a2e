@@ -23,7 +23,6 @@ import android.content.SharedPreferences;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor;
 import com.google.android.accessibility.talkback.menurules.NodeMenuRuleCreator;
-import com.google.android.accessibility.talkback.menurules.NodeMenuRuleCreator.MenuRules;
 import com.google.android.accessibility.talkback.menurules.TextEntityMenu;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 
@@ -61,9 +60,7 @@ public class ActionsSetting implements SelectorController.ContextualSetting {
 
     return settingEnabled
         && TextEntityMenu.withoutWaiting(
-            () -> !nodeMenuCreator
-                .getNodeMenuByRule(MenuRules.RULE_CUSTOM_ACTION, context, node, true)
-                .isEmpty());
+            () -> nodeMenuCreator.hasActionMenuItem(context, node));
   }
 
   @Override

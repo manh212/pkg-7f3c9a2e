@@ -59,7 +59,7 @@ public class NodeMenuRuleCreator {
   }
 
   private final NodeMenuRule ruleUnlabeledNode;
-  private final NodeMenuRule ruleAction;
+  private final RuleAction ruleAction;
   private final NodeMenuRule ruleViewPager;
   private final NodeMenuRule ruleGranularity;
   private final NodeMenuRule ruleImageCaption;
@@ -89,6 +89,10 @@ public class NodeMenuRuleCreator {
    * @param node the node to process
    * @param includeAncestors sets to {@code true} to find menu items from its ancestors
    */
+  public boolean hasActionMenuItem(Context context, AccessibilityNodeInfoCompat node) {
+    return ruleAction.hasMenuItem(context, node, true);
+  }
+
   public List<ContextMenuItem> getNodeMenuByRule(
       @NonNull MenuRules rule,
       Context context,
