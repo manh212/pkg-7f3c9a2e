@@ -536,6 +536,9 @@ public class FailoverTextToSpeech {
 
   /** When the audio mode was last seen to change, or 0 if it hasn't changed. */
   private volatile long audioModeChangedAt;
+  private @Nullable SpeechOutput lastLoggedSpeechOutput;
+
+  private record SpeechOutput(int stream, float requestedGain, float appliedGain, boolean pcm) {}
 
   /** When speech went to an engine with nothing else to do, or 0 once the engine responded. */
   private volatile long engineQuietSince;
@@ -2328,19 +2331,16 @@ public class FailoverTextToSpeech {
       cache.onForegroundSpeech();
     }
     int requestedStream = bundle.getInt(Engine.KEY_PARAM_STREAM, getSpeechAudioStream(context));
+    float requestedGain = floatParam(bundle, SpeechParam.VOLUME, 1f);
     @Nullable LowLatencyAudio player =
-        lowLatencyPlayer(
-            floatParam(bundle, SpeechParam.VOLUME, 1f) > 1f || !lowLatencyRequests.isEmpty(),
-            requestedStream);
+        lowLatencyPlayer(requestedGain > 1f || !lowLatencyRequests.isEmpty(), requestedStream);
     if (player == null || utteranceId == null || TextUtils.isEmpty(text)) {
       if (queueMode != QUEUE_ADD) {
         stopLowLatencySpeech();
       }
-      Bundle nativeParams = new Bundle(bundle);
-      nativeParams.putFloat(SpeechParam.VOLUME,
-          Math.max(0f, Math.min(1f, floatParam(bundle, SpeechParam.VOLUME, 1f))));
-      return speakOnRequestedStream(text, queueMode, nativeParams, utteranceId);
+      return speakWithDirectOutput(text, queueMode, bundle, utteranceId);
     }
+    logSpeechOutput(requestedStream, requestedGain, requestedGain, true);
     if (requestedStream == getSpeechAudioStream(context)
         && equalizerGains == null
         && compressorSettings == null
@@ -2430,9 +2430,34 @@ public class FailoverTextToSpeech {
       stream.discard();
       lowLatencyStreams.remove(utteranceId);
       lowLatencyRequests.remove(utteranceId);
-      return tts.speak(text, queueMode, bundle, utteranceId);
+      return speakWithDirectOutput(text, queueMode, bundle, utteranceId);
     }
     return result;
+  }
+
+  private int speakWithDirectOutput(
+      CharSequence text, int queueMode, Bundle params, @Nullable String utteranceId) {
+    float requestedGain = floatParam(params, SpeechParam.VOLUME, 1f);
+    float directGain = Math.max(0f, Math.min(1f, requestedGain));
+    int stream = params.getInt(Engine.KEY_PARAM_STREAM, getSpeechAudioStream(context));
+    logSpeechOutput(stream, requestedGain, directGain, false);
+    Bundle direct = new Bundle(params);
+    direct.putFloat(SpeechParam.VOLUME, directGain);
+    return speakOnRequestedStream(text, queueMode, direct, utteranceId);
+  }
+
+  private void logSpeechOutput(int stream, float requested, float applied, boolean pcm) {
+    if (!LogUtils.shouldLog(Log.DEBUG)) return;
+    SpeechOutput output = new SpeechOutput(stream, requested, applied, pcm);
+    if (output.equals(lastLoggedSpeechOutput)) return;
+    lastLoggedSpeechOutput = output;
+    int level = -1;
+    try {
+      level = audioManager.getStreamVolume(stream);
+    } catch (RuntimeException ignored) {
+    }
+    LogUtils.d(TAG, "Speech output=%s stream=%d level=%d gain=%s applied=%s",
+        pcm ? "PCM" : "direct", stream, level, requested, applied);
   }
 
   /** Whether a phone or voice call has the audio mode. */
@@ -2476,7 +2501,7 @@ public class FailoverTextToSpeech {
     if ((!lowLatencyAudio && !(amplify && speechAmplificationAllowed))
         || LowLatencyAudio.isMicrophoneInUse()
         || inCall()
-        || (audioModeSettling() && !LowLatencyAudio.isAvoidingEarpiece())
+        || (audioModeSettling() && !amplify && !LowLatencyAudio.isAvoidingEarpiece())
         || android.os.Build.VERSION.SDK_INT
             < (amplify ? android.os.Build.VERSION_CODES.O : android.os.Build.VERSION_CODES.R)
         || (ttsEngine != null && enginesWithoutFileAudio.contains(ttsEngine))) {
@@ -3014,11 +3039,7 @@ public class FailoverTextToSpeech {
           }
           String retryId = RESPOKEN_ID_PREFIX + utteranceId;
           watchForEngineHang(QUEUE_ADD, retryId);
-          Bundle nativeParams = new Bundle(request.bundle());
-          nativeParams.putFloat(
-              SpeechParam.VOLUME,
-              Math.max(0f, Math.min(1f, floatParam(request.bundle(), SpeechParam.VOLUME, 1f))));
-          if (speakOnRequestedStream(request.text(), QUEUE_ADD, nativeParams, retryId)
+          if (speakWithDirectOutput(request.text(), QUEUE_ADD, request.bundle(), retryId)
               != TextToSpeech.SUCCESS) {
             lowLatencyRouter.onError(retryId);
           }

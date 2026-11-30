@@ -539,6 +539,8 @@ public class FocusActorForScreenStateChange {
       nodeToFocus =
           TraversalStrategyUtils.findFirstFocusInNodeTree(
               traversalStrategy, root, SEARCH_FOCUS_FORWARD, nodeFilter);
+      nodeToFocus = com.google.android.accessibility.talkback.focusmanagement.TikTokFeed
+          .firstContentAfterCover(nodeToFocus, root, traversalStrategy, nodeFilter);
       focusActionInfo =
           FOCUS_ACTION_INFO_FIRST_FOCUSABLE_NODE_BUILDER
               .setForceMuteFeedback(forceMuteFeedback)

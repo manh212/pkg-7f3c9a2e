@@ -198,11 +198,19 @@ public class FocusFeedbackMapper {
     Filter<AccessibilityNodeInfoCompat> nodeFilter =
         Filter.node((node) -> AccessibilityNodeInfoUtils.shouldFocusNode(node, speakingNodesCache));
 
+    boolean silentFeed = TikTokFeed.isVerticalPageTurn(scrolledNode, variables.sourceEvent());
     @Nullable AccessibilityNodeInfoCompat nodeToFocus = null;
+    if (silentFeed) {
+      nodeToFocus = TraversalStrategyUtils.findFirstFocusInNodeTree(
+          traversalStrategy, scrolledNode, TraversalStrategy.SEARCH_FOCUS_FORWARD,
+          nodeFilter.and(Filter.node(node -> !node.equals(scrolledNode)
+              && !android.text.TextUtils.isEmpty(AccessibilityNodeInfoUtils.getNodeText(node)))));
+      if (nodeToFocus == null) return null;
+    }
 
     // If the app developer requests the initial focus position on the ViewPager, use it as the
     // initial focus instead of focusing on the first or last item on the page.
-    if (Role.getRole(scrolledNode) == Role.ROLE_PAGER) {
+    if (nodeToFocus == null && Role.getRole(scrolledNode) == Role.ROLE_PAGER) {
       LogDepth.logFunc(Mappers.LOG_TAG, ++depth, "ViewPager switches pages.");
       nodeToFocus = traversalStrategy.focusInitial(scrolledNode);
       if (!nodeFilter.accept(nodeToFocus)) {
@@ -234,8 +242,14 @@ public class FocusFeedbackMapper {
     }
 
     FocusActionInfo focusActionInfo =
-        new FocusActionInfo.Builder().setSourceAction(FocusActionInfo.MANUAL_SCROLL).build();
+        new FocusActionInfo.Builder()
+            .setSourceAction(FocusActionInfo.MANUAL_SCROLL)
+            .setForceMuteFeedback(silentFeed)
+            .build();
 
+    if (silentFeed) {
+      return Feedback.part().setFocus(Feedback.focus(nodeToFocus, focusActionInfo).build());
+    }
     return Feedback.part()
         .setFocus(Feedback.focus(nodeToFocus, focusActionInfo).build())
         .setNodeAction(

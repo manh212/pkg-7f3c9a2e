@@ -368,10 +368,21 @@ public class AccessibilityFocusInterpreter
   private void moveFocusFromScrolledOutNode(
       ManualScrollInterpretation interpretation,
       @Nullable AccessibilityNodeInfoCompat currentA11yFocusedNode) {
-    if (!shouldMoveFocus(currentA11yFocusedNode, interpretation.direction())) {
+    AccessibilityNodeInfoCompat source = null;
+    boolean feedTurn = false;
+    if (com.google.android.accessibility.utils.TikTokAccessibilityHelper
+        .isTikTokPackage(interpretation.event().getPackageName())) {
+      source = AccessibilityEventUtils.sourceCompat(interpretation.event());
+      feedTurn = source != null
+          && com.google.android.accessibility.talkback.focusmanagement.TikTokFeed
+              .isVerticalPageTurn(source, interpretation.event())
+          && (currentA11yFocusedNode == null || currentA11yFocusedNode.equals(source)
+              || AccessibilityNodeInfoUtils.hasAncestor(currentA11yFocusedNode, source));
+    }
+    if (!feedTurn && !shouldMoveFocus(currentA11yFocusedNode, interpretation.direction())) {
       return;
     }
-    if (!FormFactorUtils.isAndroidWear() && currentA11yFocusedNode != null) {
+    if (!feedTurn && !FormFactorUtils.isAndroidWear() && currentA11yFocusedNode != null) {
       if (actorState == null) {
         return;
       }

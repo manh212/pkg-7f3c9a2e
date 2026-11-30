@@ -84,11 +84,28 @@ final class OverlayTouchTargetResolver {
     }
     List<AccessibilityNodeInfoCompat> matches =
         root.findAccessibilityNodeInfosByViewId(pkg + ":id/long_press_layout");
-    if (matches == null || matches.isEmpty()) {
-      return null;
-    }
     Rect rootBounds = new Rect();
     root.getBoundsInScreen(rootBounds);
+    if (matches == null || matches.isEmpty()) {
+      ArrayDeque<AccessibilityNodeInfoCompat> pending = new ArrayDeque<>();
+      pending.add(root);
+      for (int visited = 0; !pending.isEmpty() && visited < MAX_WINDOW_NODES_SCANNED; visited++) {
+        AccessibilityNodeInfoCompat node = pending.removeFirst();
+        if (!node.equals(root) && !node.isVisibleToUser()) continue;
+        if (node.getChildCount() == 0
+            && com.google.android.accessibility.talkback.focusmanagement.TikTokFeed
+                .isSilentCover(node, rootBounds)
+            && isObscuringOverlay(node)) {
+          return node;
+        }
+        int count = Math.min(node.getChildCount(), MAX_WINDOW_NODES_SCANNED - pending.size());
+        for (int i = 0; i < count; i++) {
+          AccessibilityNodeInfoCompat child = node.getChild(i);
+          if (child != null) pending.addLast(child);
+        }
+      }
+      return null;
+    }
     for (int i = 0; i < matches.size(); i++) {
       AccessibilityNodeInfoCompat candidate = matches.get(i);
       if (candidate == null || !candidate.isVisibleToUser()) {
@@ -304,7 +321,9 @@ final class OverlayTouchTargetResolver {
   }
 
   private static boolean isObscuringOverlay(AccessibilityNodeInfoCompat node) {
-    if (node.getChildCount() != 0 || !node.isVisibleToUser()) {
+    if (node.getChildCount() != 0 || !node.isVisibleToUser()
+        || !android.text.TextUtils.isEmpty(AccessibilityNodeInfoUtils.getNodeText(node))
+        || !android.text.TextUtils.isEmpty(node.getStateDescription())) {
       return false;
     }
     String viewId = node.getViewIdResourceName();

@@ -816,6 +816,20 @@ public class FocusProcessorForLogicalNavigation {
       LogUtils.w(TAG, "Cannot find pivot node for %s", navigationAction);
       return false;
     }
+    if (isMoveToNextOrPreviousItem(navigationAction)
+        && TraversalStrategyUtils.getLogicalDirection(
+            navigationAction.searchDirection, WindowUtils.isScreenLayoutRTL(service))
+            == SEARCH_FOCUS_FORWARD
+        && com.google.android.accessibility.utils.TikTokAccessibilityHelper
+            .isTikTokPackage(pivot.getPackageName())
+        && actorState != null && actorState.getFocusHistory() != null) {
+      FocusActionRecord last = actorState.getFocusHistory().getLastFocusActionRecord();
+      if (last != null && last.getExtraInfo().sourceAction == FocusActionInfo.MANUAL_SCROLL
+          && last.getExtraInfo().forceMuteFeedback && last.focusedNodeEquals(pivot)
+          && setAccessibilityFocusInternal(pivot, navigationAction, eventId)) {
+        return true;
+      }
+    }
     if (batchWaiting && isMoveToNextOrPreviousItem(navigationAction)
         && !deferredNavigations.isEmpty() && !ScreenElements.isShowing()) {
       AccessibilityNodeInfoCompat root = AccessibilityNodeInfoUtils.getRoot(pivot);

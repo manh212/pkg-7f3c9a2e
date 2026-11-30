@@ -2660,6 +2660,10 @@ public class SpeechControllerImpl implements SpeechController {
    */
   @SuppressWarnings("deprecation")
   private boolean shouldSilenceSpeech(FeedbackItem item) {
+    if (mDelegate.isHeldRecordingQuiet()
+        || (isAmbientSpeech(item) && mDelegate.isRecordingQuiet())) {
+      return true;
+    }
     // TODO: remove the legacy flag when all items are updated with the new flags
     if (item.hasFlag(FeedbackItem.FLAG_FORCE_FEEDBACK)) {
       return false;
@@ -2685,6 +2689,23 @@ public class SpeechControllerImpl implements SpeechController {
       return true;
     }
     return false;
+  }
+
+  private static boolean isAmbientSpeech(FeedbackItem item) {
+    if (item.getUtteranceGroup() == SpeechController.UTTERANCE_GROUP_NOTIFICATIONS) {
+      return true;
+    }
+    EventId event = item.getEventId();
+    if (event == null || event.getEventType() != Performance.EVENT_TYPE_ACCESSIBILITY) {
+      return false;
+    }
+    return switch (event.getEventSubtype()) {
+      case android.view.accessibility.AccessibilityEvent.TYPE_ANNOUNCEMENT,
+          android.view.accessibility.AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED,
+          android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+          android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> true;
+      default -> false;
+    };
   }
 
   /** Returns {@code true} if speech should be silenced if audio is playing. */

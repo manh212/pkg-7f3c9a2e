@@ -1054,6 +1054,8 @@ public class FocusManagerInternal {
           nodeToFocus =
               TraversalStrategyUtils.findFirstFocusInNodeTree(
                   strategy, windowRoot, TraversalStrategy.SEARCH_FOCUS_FORWARD, nodeFilter);
+          nodeToFocus = com.google.android.accessibility.talkback.focusmanagement.TikTokFeed
+              .firstContentAfterCover(nodeToFocus, windowRoot, strategy, nodeFilter);
           initialFocusType.set(FocusActionInfo.FIRST_FOCUSABLE_NODE);
         }
       }

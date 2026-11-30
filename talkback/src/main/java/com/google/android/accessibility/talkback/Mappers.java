@@ -653,6 +653,10 @@ public final class Mappers {
       return result;
     }
 
+    public @Nullable AccessibilityEvent sourceEvent() {
+      return event;
+    }
+
     public float scrollPercent(int depth) {
       float percent = AccessibilityEventUtils.getScrollPercent(event, 50.0f);
       LogDepth.logVar(LOG_TAG, ++depth, "scrollPercent", percent);

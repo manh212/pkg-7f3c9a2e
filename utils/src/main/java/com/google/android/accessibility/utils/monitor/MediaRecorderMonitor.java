@@ -62,12 +62,15 @@ public class MediaRecorderMonitor {
             isVoiceRecognitionActive = containsAudioSourceVoiceRecognition(configs);
             final boolean isRecording = containsAudioSources(configs);
             LowLatencyAudio.setMicrophoneInUse(isRecording);
-            if (!MediaRecorderMonitor.this.isRecording && isRecording && (listener != null)) {
-              listener.onMicrophoneActivated();
-            } else if (MediaRecorderMonitor.this.isRecording && !isRecording && listener != null) {
-              listener.onMicrophoneDeactivated();
-            }
+            final boolean wasRecording = MediaRecorderMonitor.this.isRecording;
             MediaRecorderMonitor.this.isRecording = isRecording;
+            if (listener != null && wasRecording != isRecording) {
+              if (isRecording) {
+                listener.onMicrophoneActivated();
+              } else {
+                listener.onMicrophoneDeactivated();
+              }
+            }
           }
         };
   }
@@ -95,6 +98,8 @@ public class MediaRecorderMonitor {
     if (audioManager != null) {
       audioManager.unregisterAudioRecordingCallback(audioRecordingCallback);
     }
+    isRecording = false;
+    isVoiceRecognitionActive = false;
     LowLatencyAudio.setMicrophoneInUse(false);
   }
 

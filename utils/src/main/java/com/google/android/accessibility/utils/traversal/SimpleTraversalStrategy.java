@@ -16,15 +16,21 @@
 
 package com.google.android.accessibility.utils.traversal;
 
+import android.os.Build;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoRef;
+import com.google.android.accessibility.utils.TikTokAccessibilityHelper;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class SimpleTraversalStrategy implements TraversalStrategy {
   private final NodeCachedBoundsCalculator bounds = new NodeCachedBoundsCalculator(true);
   private final Map<AccessibilityNodeInfoCompat, Boolean> speakingNodes = new HashMap<>();
+
+  private final Set<AccessibilityNodeInfoCompat> prefetchedParents = new HashSet<>();
 
   public SimpleTraversalStrategy() {
     bounds.setSpeakingNodesCache(speakingNodes);
@@ -37,6 +43,16 @@ public class SimpleTraversalStrategy implements TraversalStrategy {
       return null;
     }
 
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        && TikTokAccessibilityHelper.isTikTokPackage(startNode.getPackageName())) {
+      AccessibilityNodeInfoCompat parent = startNode.getParent();
+      if (parent != null && parent.getChildCount() > 1 && prefetchedParents.add(parent)) {
+        TraversalBudget.check();
+        parent.getChild(0, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS
+            | AccessibilityNodeInfoCompat.FLAG_PREFETCH_DESCENDANTS_HYBRID
+            | AccessibilityNodeInfoCompat.FLAG_PREFETCH_UNINTERRUPTIBLE);
+      }
+    }
     AccessibilityNodeInfoRef ref = AccessibilityNodeInfoRef.obtain(startNode, bounds);
     boolean focusFound =
         direction == TraversalStrategy.SEARCH_FOCUS_FORWARD

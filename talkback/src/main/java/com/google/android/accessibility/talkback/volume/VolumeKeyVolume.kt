@@ -147,6 +147,9 @@ class VolumeKeyVolume(private val context: Context) {
   }
 
   private fun adjustStream(audio: AudioManager, stream: Int, direction: Int, flags: Int) {
+    com.google.android.libraries.accessibility.utils.log.LogUtils.d(
+      TAG, "Volume key stream=%d direction=%d", stream, direction,
+    )
     if (stream == AudioManager.USE_DEFAULT_STREAM_TYPE) {
       audio.adjustSuggestedStreamVolume(direction, stream, flags)
     } else {
@@ -205,8 +208,8 @@ class VolumeKeyVolume(private val context: Context) {
           nowMs >= recentUptimeMs &&
           (nowMs - recentUptimeMs) <= STICKY_STREAM_WINDOW_MS &&
           !isInterruptingPriorityStream(detected) &&
-          !(detected == AudioManager.STREAM_MUSIC && recentStream == AudioManager.STREAM_ACCESSIBILITY) &&
-          !(recentStream == AudioManager.STREAM_ACCESSIBILITY && detected == null)
+          !(recentStream == AudioManager.STREAM_ACCESSIBILITY &&
+            detected != AudioManager.STREAM_ACCESSIBILITY)
       ) {
         return recentStream
       }
@@ -282,6 +285,7 @@ class VolumeKeyVolume(private val context: Context) {
       var bestStream: Int? = if (musicActive) AudioManager.STREAM_MUSIC else null
       for (spec in playbacks) {
         val (priority, stream) = classifyPlayback(spec, accessibilitySpeaking) ?: continue
+        if (!accessibilitySpeaking && stream == AudioManager.STREAM_ACCESSIBILITY) continue
         if (priority < bestPriority) {
           bestPriority = priority
           bestStream = stream

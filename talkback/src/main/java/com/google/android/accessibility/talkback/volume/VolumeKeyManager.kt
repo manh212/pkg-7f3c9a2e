@@ -112,6 +112,7 @@ object VolumeKeyManager {
     var jumpRunnable: Runnable? = null
     var tapCount = 0
     var downUptimeMs = 0L
+    var keyEventTime = 0L
   }
 
   @JvmStatic
@@ -132,13 +133,13 @@ object VolumeKeyManager {
     }
     return when (event.action) {
       KeyEvent.ACTION_DOWN ->
-        if (event.repeatCount > 0) onRepeat(press) else onDown(service, press)
+        if (event.repeatCount > 0) onRepeat(press) else onDown(service, press, event.eventTime)
       KeyEvent.ACTION_UP -> onUp(press, event.isCanceled)
       else -> press.active
     }
   }
 
-  private fun onDown(service: TalkBackService, press: Press): Boolean {
+  private fun onDown(service: TalkBackService, press: Press, eventTime: Long): Boolean {
     if (press.active) abort(press)
     // While a call rings, a volume key with Answer call assigned still runs its commands;
     // any other key, and any key during a call, goes to Android as before.
@@ -159,6 +160,7 @@ object VolumeKeyManager {
     press.service = service
     press.active = true
     press.downUptimeMs = SystemClock.uptimeMillis()
+    press.keyEventTime = eventTime
     press.aborted = false
     press.holdFired = false
     press.singleFired = false
@@ -168,7 +170,7 @@ object VolumeKeyManager {
     press.longFired = false
     press.locked = isKeyguardLocked(service)
     press.screenOff = isScreenOff(service)
-    press.touching = service.isTouchInteracting()
+    press.touching = service.wasTouchInteracting(eventTime, service.isTouchInteracting())
     press.speechVolume = service.shouldAdjustSpeechVolumeWhileSpeaking()
     press.managed = prefs.getBoolean(KEY_MANAGED, false)
     val state = stateOf(press)
@@ -386,6 +388,9 @@ object VolumeKeyManager {
 
   private fun runPressAction(press: Press, repeating: Boolean = false) {
     val service = press.service ?: return
+    if (!repeating) {
+      press.touching = service.wasTouchInteracting(press.keyEventTime, press.touching)
+    }
     if (press.pressUse != TalkBackService.VOLUME_KEY_CHANGES_VOLUME) {
       service.performVolumeKeyUse(press.pressUse, press.isUp)
     } else if (!press.managed && !press.speechVolume) {

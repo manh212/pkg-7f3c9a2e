@@ -53,8 +53,15 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
   private volatile boolean passingSyntheticTouch;
 
   private final TouchInteractionController controller;
+  private final java.util.function.Consumer<MotionEvent> touchObserver;
 
   public TouchInteractionMonitor(AccessibilityService service) {
+    this(service, event -> {});
+  }
+
+  public TouchInteractionMonitor(
+      AccessibilityService service, java.util.function.Consumer<MotionEvent> touchObserver) {
+    this.touchObserver = touchObserver;
     controller = service.getTouchInteractionController(Display.DEFAULT_DISPLAY);
     if (controller == null) {
       throw new IllegalStateException("No touch controller");
@@ -160,6 +167,7 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
       }
       return;
     }
+    touchObserver.accept(event);
     int action = event.getActionMasked();
     if (event.getPointerCount() == 1
         && (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE)) {

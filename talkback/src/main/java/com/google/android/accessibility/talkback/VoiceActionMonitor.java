@@ -65,6 +65,8 @@ public class VoiceActionMonitor implements VoiceActionDelegate {
   private final CallStateMonitor callStateMonitor;
   private final SpeechStateMonitor speechStateMonitor;
 
+  private final HeldRecording heldRecording = new HeldRecording();
+
   private boolean skipInterruption = true;
 
   /** Defines voice action sources that would interrupt TalkBack audio. */
@@ -82,19 +84,23 @@ public class VoiceActionMonitor implements VoiceActionDelegate {
         @Override
         public void onMicrophoneActivated() {
           service.onRecordingStateChanged(true);
+          boolean holding = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+              && TouchInteractionMonitor.isTouchPassedToApp();
+          heldRecording.start(holding);
           if (isHeadphoneOn()) {
             return;
           }
-          // A recording usually starts because the user pressed record, so what Backtalk says about
-          // that is left to finish.
-          if (isListeningForVoice()) {
+          if (isListeningForVoice() || holding) {
             interruptTalkBackAudio(MEDIA_RECORDER);
+          }
+          if (isListeningForVoice() || holding || quietsSpeechWhileRecording()) {
             NotificationReader.onVoiceInputStarted();
           }
         }
 
         @Override
         public void onMicrophoneDeactivated() {
+          heldRecording.stop();
           service.onRecordingStateChanged(false);
         }
       };
@@ -180,9 +186,22 @@ public class VoiceActionMonitor implements VoiceActionDelegate {
     if (isListeningForVoice()) {
       return true;
     }
+    return isHeldRecordingQuiet()
+        || (isRecordingQuiet() && !RecentUserInput.isRecent());
+  }
+
+  boolean isHeldRecordingQuiet() {
+    return mediaRecorderMonitor.isMicrophoneActive() && heldRecording.isQuiet() && !isHeadphoneOn();
+  }
+
+  boolean isRecordingQuiet() {
     return mediaRecorderMonitor.isMicrophoneActive()
         && quietsSpeechWhileRecording()
-        && !RecentUserInput.isRecent();
+        && !isHeadphoneOn();
+  }
+
+  void onTouchEnded() {
+    heldRecording.onTouchEnded();
   }
 
   private boolean isListeningForVoice() {
@@ -232,6 +251,7 @@ public class VoiceActionMonitor implements VoiceActionDelegate {
 
   public void onSuspendInfrastructure() {
     mediaRecorderMonitor.onSuspendInfrastructure();
+    heldRecording.stop();
     service.onRecordingStateChanged(false);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       audioPlaybackMonitor.onSuspendInfrastructure();

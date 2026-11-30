@@ -177,6 +177,14 @@ public interface SpeechController {
 
     boolean isMicrophoneActiveAndHeadphoneOff();
 
+    default boolean isHeldRecordingQuiet() {
+      return false;
+    }
+
+    default boolean isRecordingQuiet() {
+      return false;
+    }
+
     boolean isSsbActive();
 
     boolean isPhoneCallActive();

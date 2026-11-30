@@ -249,6 +249,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
 
   @Override public void onMotionEvent(MotionEvent event) {
     if (!active) return;
+    service.onVolumeTouchMotion(event);
     int action = event.getActionMasked();
     if (event.getPointerCount() == 1
         && (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE)) {

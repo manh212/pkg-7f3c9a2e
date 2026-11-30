@@ -179,6 +179,15 @@ class VolumeKeyVolumeTest {
   }
 
   @Test
+  fun nonSpeechPlaybackDoesNotSelectAccessibilityThroughAnAlias() {
+    assertNull(VolumeKeyVolume.selectActiveStream(
+      AudioManager.MODE_NORMAL,
+      listOf(VolumeKeyVolume.PlaybackSpec(AudioAttributes.USAGE_UNKNOWN, AudioManager.STREAM_ACCESSIBILITY)),
+      accessibilitySpeaking = false,
+    ))
+  }
+
+  @Test
   fun applyStickyStream_dropsAccessibilityWhenMediaStartsOrSpeechEnds() {
     for (detected in listOf(STREAM_MUSIC, null)) {
       assertEquals(

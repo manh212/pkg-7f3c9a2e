@@ -38,6 +38,7 @@ import com.google.android.accessibility.talkback.imagecaption.Result;
 import com.google.android.accessibility.talkback.screenelements.ScreenElements;
 import com.google.android.accessibility.talkback.scripting.Scripts;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
+import com.google.android.accessibility.utils.LynxCards;
 import com.google.android.accessibility.utils.BuildVersionUtils;
 import com.google.android.accessibility.utils.Filter;
 import com.google.android.accessibility.utils.LocaleUtils;
@@ -148,6 +149,10 @@ public class AccessibilityNodeFeedbackUtils {
       return markCapital(
           node, DialPadLabelFilter.filter(node, contentAndSupplementalDescription), context,
           globalVariables);
+    }
+    CharSequence lynxLabel = LynxCards.label(node);
+    if (lynxLabel != null) {
+      return lynxLabel;
     }
     // Fallbacks to node text.
     CharSequence nodeText = getNodeText(node, context, globalVariables);

@@ -486,6 +486,9 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
         return;
       }
 
+      if (value != prevValue) {
+        LogUtils.d(TAG, "Volume changed stream=%d alias=%d %d->%d", type, typeAlias, prevValue, value);
+      }
       handler.onVolumeChanged(stream, value, prevValue);
     } else if (AudioManagerCompatUtils.STREAM_MUTE_CHANGED_ACTION.equals(action)) {
       final int type = intent.getIntExtra(AudioManagerCompatUtils.EXTRA_VOLUME_STREAM_TYPE, -1);

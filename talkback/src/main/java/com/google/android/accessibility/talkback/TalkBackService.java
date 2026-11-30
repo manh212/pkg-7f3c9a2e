@@ -299,6 +299,7 @@ import com.google.android.accessibility.utils.ConcurrentNodeQueries;
 import com.google.android.accessibility.utils.FeatureSupport;
 import com.google.android.accessibility.utils.FocusFinder;
 import com.google.android.accessibility.utils.FormFactorUtils;
+import com.google.android.accessibility.utils.LynxCards;
 import com.google.android.accessibility.utils.Logger;
 import com.google.android.accessibility.utils.PackageManagerUtils;
 import com.google.android.accessibility.utils.Performance;
@@ -1371,7 +1372,10 @@ public class TalkBackService extends AccessibilityServiceCompat
       return;
     }
     BatteryUsageTracker.onAccessibilityEvent(event.getPackageName(), event.getEventType());
-    touchVolumeState.onEvent(event.getEventType());
+    if ((event.getEventType() & TraversalTreeCache.IGNORED_EVENT_TYPES) == 0) {
+      LynxCards.clear();
+    }
+    touchVolumeState.onEvent(event.getEventType(), event.getEventTime());
     BrailleImeInputPolicy.onKeyboardPickerClick(this, event);
     if (directTouchController != null) {
       directTouchController.onRawAccessibilityEvent(event);
@@ -1604,6 +1608,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START
         || eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END) {
       RecentUserInput.mark();
+      if (eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END && voiceActionMonitor != null) {
+        voiceActionMonitor.onTouchEnded();
+      }
     }
     if (eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START
         && gestureController != null) {
@@ -2261,6 +2268,14 @@ public class TalkBackService extends AccessibilityServiceCompat
     return touchVolumeState.isTouching();
   }
 
+  public boolean wasTouchInteracting(long eventTime, boolean fallback) {
+    return touchVolumeState.wasTouching(eventTime, fallback);
+  }
+
+  public void onVolumeTouchMotion(MotionEvent event) {
+    touchVolumeState.onMotion(event.getActionMasked(), event.getEventTime());
+  }
+
   /**
    * Ends the touch interaction in progress, for when Android ends it without a {@link
    * AccessibilityEvent#TYPE_TOUCH_INTERACTION_END}: when touch exploration is set up again or the
@@ -2498,6 +2513,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   private void changeContextualVolume(AudioManager audioManager, int stream, boolean increase) {
+    LogUtils.d(TAG, "Contextual volume stream=%d increase=%b", stream, increase);
     ignoreSelfVolumeChange(stream);
     AudioManagerCompatUtils.adjustStreamVolume(
         audioManager,
@@ -2784,6 +2800,16 @@ public class TalkBackService extends AccessibilityServiceCompat
   @Override
   public boolean isMicrophoneActiveAndHeadphoneOff() {
     return voiceActionMonitor.isMicrophoneActiveAndHeadphoneOff();
+  }
+
+  @Override
+  public boolean isHeldRecordingQuiet() {
+    return voiceActionMonitor != null && voiceActionMonitor.isHeldRecordingQuiet();
+  }
+
+  @Override
+  public boolean isRecordingQuiet() {
+    return voiceActionMonitor != null && voiceActionMonitor.isRecordingQuiet();
   }
 
   @Override
@@ -5498,7 +5524,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       return;
     }
     try {
-      touchInteractionMonitor = new TouchInteractionMonitor(this);
+      touchInteractionMonitor = new TouchInteractionMonitor(this, this::onVolumeTouchMotion);
       touchInteractionMonitor.start();
     } catch (RuntimeException error) {
       LogUtils.w(TAG, "Could not start touch interaction monitor: %s", error);
@@ -5869,6 +5895,7 @@ public class TalkBackService extends AccessibilityServiceCompat
                 || speechController.getShouldSilentSpeech()
                 || PauseController.isPaused()
                 || (!duringCalls && isPhoneCallActive())
+                || isRecordingQuiet()
                 || isMicrophoneActiveAndHeadphoneOff()
                 || isSsbActive()
                 || (!overMedia && isAudioPlaybackActive()),

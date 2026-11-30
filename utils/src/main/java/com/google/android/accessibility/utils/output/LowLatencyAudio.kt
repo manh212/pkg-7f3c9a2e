@@ -1427,7 +1427,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         )
         LogUtils.d(
           TAG,
-          "Using native AAudio: %d Hz, burst=%d, buffer=%d/%d, mmap=%b",
+          "Using native AAudio: usage=%d, %d Hz, burst=%d, buffer=%d/%d, mmap=%b",
+          attributes.usage,
           opened.sampleRate,
           opened.framesPerBurst,
           opened.bufferSizeInFrames,
@@ -1443,6 +1444,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     nativeOutput = null
     track = fallback
     if (fallback != null) {
+      LogUtils.d(TAG, "Using AudioTrack: usage=%d, reason=%s", attributes.usage, aaudioStatus)
       BatteryUsageTracker.onAudioBackendSelected(
         if (fastPath) "AudioTrack Fast" else "AudioTrack Slow"
       )
@@ -1513,7 +1515,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         calibrationDeferredForExternalPlayback = false
         val initialBursts = if (smallBufferEnabled && !outgrewSmallBuffer) 1 else QUEUED_BURSTS
         val bestProfile =
-          NativeAAudioOutput.probeBestProfile(
+          probeAudioPath(
             sampleRate = sampleRate,
             androidUsage = attributes.usage,
             deviceId = detour?.id ?: 0,
@@ -2441,6 +2443,21 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     private val AAUDIO_RECHECK_TOKEN = Any()
     private val externalPlayback = ExternalPlaybackState()
+    @Volatile private var probingAudioUsage: Int? = null
+
+    private fun probeAudioPath(
+      sampleRate: Int,
+      androidUsage: Int,
+      deviceId: Int,
+      initialBursts: Int,
+    ): Int {
+      probingAudioUsage = androidUsage
+      try {
+        return NativeAAudioOutput.probeBestProfile(sampleRate, androidUsage, deviceId, initialBursts)
+      } finally {
+        probingAudioUsage = null
+      }
+    }
 
     private class PlaybackWatcher(
       val audioManager: AudioManager,
@@ -2496,9 +2513,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
             player.isActivelyPlayingUsage(it)
         }
       }
+      val probe = probingAudioUsage
+      val internalUsages = if (probe == null) ownUsages else ownUsages + probe
       val mode = try { am.mode } catch (_: RuntimeException) { AudioManager.MODE_NORMAL }
-      if (hasExternalPlayback(usages, ownUsages, mode)) return true
-      return ownUsages.none { it == AudioAttributes.USAGE_MEDIA || it == AudioAttributes.USAGE_GAME } &&
+      if (hasExternalPlayback(usages, internalUsages, mode)) return true
+      return internalUsages.none { it == AudioAttributes.USAGE_MEDIA || it == AudioAttributes.USAGE_GAME } &&
         try { am.isMusicActive } catch (_: RuntimeException) { false }
     }
 
@@ -2877,7 +2896,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         ROUTES.execute {
           val usage = activeSpeechUsage(appContext)
           val bestProfile =
-            NativeAAudioOutput.probeBestProfile(
+            probeAudioPath(
               sampleRate = rate,
               androidUsage = usage,
               deviceId = 0,

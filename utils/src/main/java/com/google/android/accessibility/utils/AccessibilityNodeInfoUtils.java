@@ -610,7 +610,7 @@ public class AccessibilityNodeInfoUtils {
       return text;
     }
 
-    return null;
+    return LynxCards.label(node);
   }
 
   /**
@@ -959,6 +959,9 @@ public class AccessibilityNodeInfoUtils {
       LogUtils.v(TAG, "Don't focus, hidden by override/app rule");
       return false;
     }
+    if (LynxCards.cardOf(node) != null) {
+      return false;
+    }
     if (TelegramReplyQuote.isReplyQuote(node)) {
       LogUtils.v(TAG, "Don't focus, a Telegram reply quote is read with its message");
       return false;
@@ -1287,6 +1290,10 @@ public class AccessibilityNodeInfoUtils {
    */
   public static AccessibilityNodeInfoCompat findFocusFromHover(
       @Nullable AccessibilityNodeInfoCompat touched) {
+    AccessibilityNodeInfoCompat card = touched == null ? null : LynxCards.cardOf(touched);
+    if (card != null && shouldFocusNode(card)) {
+      return card;
+    }
     // A single hover can test the same descendants repeatedly while climbing ancestors.
     // Keep speaking decisions only for this hover, not across content-change events. On
     // frequently updating feeds this avoids redundant child lookups without stale focus.
@@ -1329,6 +1336,8 @@ public class AccessibilityNodeInfoUtils {
     boolean result = false;
     if (hasText(node)) {
       LogUtils.v(TAG, "Speaking, has text");
+      result = true;
+    } else if (LynxCards.label(node) != null) {
       result = true;
     } else if (hasStateDescription(node)) {
       LogUtils.v(TAG, "Speaking, has state description");
