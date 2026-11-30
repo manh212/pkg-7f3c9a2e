@@ -932,13 +932,18 @@ public class FocusProcessorForLogicalNavigation {
     boolean rtl = WindowUtils.isScreenLayoutRTL(service);
     ScrollableNodeInfo scrollable =
         ScrollableNodeInfo.findScrollableNodeForDirection(direction, pivot, false, rtl);
+    Filter<AccessibilityNodeInfoCompat> containers =
+        Filter.node(node -> node.isScrollable() || isPager(node));
+    AccessibilityNodeInfoCompat targetContainer =
+        AccessibilityNodeInfoUtils.getMatchingAncestor(target, containers);
+    AccessibilityNodeInfoCompat pivotContainer =
+        AccessibilityNodeInfoUtils.getMatchingAncestor(pivot, containers);
     if (scrollable == null) {
-      return AccessibilityNodeInfoUtils.getMatchingAncestor(target,
-          Filter.node(node -> node.isScrollable() || isPager(node))) == null ? target : null;
+      return targetContainer == null && pivotContainer == null ? target : null;
     }
     AccessibilityNodeInfoCompat list = scrollable.getNode();
-    if (!AccessibilityNodeInfoUtils.hasAncestor(target, list)
-        || isPager(list)
+    if (!list.equals(pivotContainer) || !list.equals(targetContainer)
+        || isPager(list) || scrollsSideways(list)
         || (list.getCollectionInfo() != null && list.getCollectionInfo().getColumnCount() > 1)
         || TraversalStrategyUtils.isAutoScrollEdgeListItem(
             pivot, scrollable, false, direction, focusFinder, order,

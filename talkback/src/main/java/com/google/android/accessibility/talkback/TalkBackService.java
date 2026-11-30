@@ -867,6 +867,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   private ProcessorPhoneticLetters processorPhoneticLetters;
 
   private GestureShortcutMapping gestureShortcutMapping;
+  private @Nullable Boolean systemUiActiveForGestures;
   private NodeMenuRuleProcessor nodeMenuRuleProcessor;
   private PrimesController primesController;
   private SpeechLanguage speechLanguage;
@@ -1501,6 +1502,11 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         || eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       updatePackageSpecificServiceFlags(event.getPackageName());
+    }
+    if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        || eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        || eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
+      systemUiActiveForGestures = null;
     }
     if (eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
       FocusProcessorForLogicalNavigation.onScrollEventReceived(event);
@@ -4257,6 +4263,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
 
     FocusProcessorForLogicalNavigation.clearNativeScrollPosition();
+    systemUiActiveForGestures = null;
     if (accessibilityFocusInterpreter != null) {
       accessibilityFocusInterpreter.onSuspendInfrastructure();
     }
@@ -6364,13 +6371,16 @@ public class TalkBackService extends AccessibilityServiceCompat
    * sends no event for the app under them.
    */
   private boolean isSystemUiActive() {
+    if (systemUiActiveForGestures != null) return systemUiActiveForGestures;
     for (AccessibilityWindowInfo window : AccessibilityServiceCompatUtils.getWindows(this)) {
       if (!window.isActive()) {
         continue;
       }
       @Nullable AccessibilityNodeInfo root = window.getRoot();
-      return root != null
-          && AppGestures.SYSTEM_UI.contentEquals(String.valueOf(root.getPackageName()));
+      if (root == null) return false;
+      systemUiActiveForGestures =
+          AppGestures.SYSTEM_UI.contentEquals(String.valueOf(root.getPackageName()));
+      return systemUiActiveForGestures;
     }
     return false;
   }

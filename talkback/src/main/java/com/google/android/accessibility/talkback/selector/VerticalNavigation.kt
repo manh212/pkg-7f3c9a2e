@@ -31,6 +31,7 @@ import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFo
 import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget
 import com.google.android.accessibility.talkback.focusmanagement.WindowNodePrefetcher
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo
+import com.google.android.accessibility.utils.AccessibilityEventUtils
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils
 import com.google.android.accessibility.utils.Filter
 import com.google.android.accessibility.utils.Performance.EventId
@@ -81,6 +82,7 @@ class VerticalNavigator(
     /** The events since [startMs] that cleared nodes of the list's window from the node cache. */
     var clearings = 0
     var clearingsAtLastLook = 0
+    var lastListScroll = -1L
     var looks = 0
   }
 
@@ -145,6 +147,11 @@ class VerticalNavigator(
         clearsCachedNodes(event)
     ) {
       wait.clearings++
+      if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+        AccessibilityEventUtils.sourceCompat(event) == wait.list
+      ) {
+        wait.lastListScroll = event.eventTime
+      }
     }
   }
 
@@ -153,8 +160,8 @@ class VerticalNavigator(
    * latest after [SCROLL_WAIT_MS]. Lists that scroll at once, or animate briefly, stop well before.
    * A list has stopped when the focused item, or the list's middle item once the focused one has
    * left the screen, is where it was at the last look. The target is found from where the items
-   * are, so only then, and only when an event since the last look has cleared the list's nodes from
-   * Android's node cache: nodes read while it moved would still be there.
+   * are, so only then, after a fresh invalidation or a short quiet period confirmed by the list's
+   * scroll event.
    */
   private fun lookAtList(wait: ScrollWait) {
     if (scrollWait !== wait) return
@@ -162,7 +169,8 @@ class VerticalNavigator(
     var stopped = false
     if (now < wait.deadlineMs) {
       wait.looks++
-      val cleared = wait.clearings > wait.clearingsAtLastLook
+      val cleared = wait.clearings > wait.clearingsAtLastLook ||
+        (wait.lastListScroll >= wait.startMs && now - wait.lastListScroll >= 2 * LOOK_MS)
       wait.clearingsAtLastLook = wait.clearings
       val focus = wait.focus
       val shown = focus.refresh() && focus.isVisibleToUser
@@ -194,7 +202,6 @@ class VerticalNavigator(
     moveAfterScroll(wait.eventId, wait.focus, wait.content, wait.list, wait.forward)
   }
 
-  /** The middle child of [list], read from the app, or null. */
   private fun clearsCachedNodes(event: AccessibilityEvent): Boolean =
     when (event.eventType) {
       AccessibilityEvent.TYPE_VIEW_SCROLLED,
@@ -206,6 +213,7 @@ class VerticalNavigator(
       else -> false
     }
 
+  /** The middle child of [list], read from the app, or null. */
   private fun middleChild(list: AccessibilityNodeInfoCompat): AccessibilityNodeInfoCompat? {
     if (!list.refresh()) return null
     val count = list.childCount

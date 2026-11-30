@@ -154,11 +154,13 @@ class Swipe extends GestureMatcher {
     final float dY = Math.abs(y - previousGestureY);
     final double moveDelta = Math.hypot(Math.abs(x - baseX), Math.abs(y - baseY));
     final long timeDelta = time - baseTime;
-    gestureMotionEventLog(
-        VERBOSE,
-        "moveDelta: %g,  mGestureDetectionThreshold: %g",
-        moveDelta,
-        gestureDetectionThresholdPixels);
+    if (logMotionEvent) {
+      gestureMotionEventLog(
+          VERBOSE,
+          "moveDelta: %g,  mGestureDetectionThreshold: %g",
+          moveDelta,
+          gestureDetectionThresholdPixels);
+    }
     if (getState() == STATE_CLEAR) {
       if (moveDelta < touchSlop) {
 

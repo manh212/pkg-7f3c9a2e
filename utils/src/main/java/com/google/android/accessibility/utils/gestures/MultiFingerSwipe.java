@@ -257,8 +257,9 @@ class MultiFingerSwipe extends GestureMatcher {
 
         continue;
       }
-      gestureMotionEventLog(
-          VERBOSE, getGestureName(), "Processing move on finger %d", pointerIndex);
+      if (logMotionEvent) {
+        gestureMotionEventLog(VERBOSE, "Processing move on finger %d", pointerIndex);
+      }
       int index = event.findPointerIndex(pointerIds[pointerIndex]);
       if (index < 0) {
 

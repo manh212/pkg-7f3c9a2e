@@ -44,7 +44,12 @@ public class ActionsSettingTest {
           }
         };
     NodeMenuRuleCreator nodeMenuRuleCreator =
-        new NodeMenuRuleCreator(feedback -> false, null, focusMonitor, null);
+        new NodeMenuRuleCreator(feedback -> false, null, focusMonitor, null) {
+          @Override
+          public boolean hasActionMenuItem(Context context, AccessibilityNodeInfoCompat node) {
+            return true;
+          }
+        };
     setting = new ActionsSetting(nodeMenuRuleCreator, focusMonitor);
   }
 

@@ -355,7 +355,7 @@ public abstract class GestureMatcher {
     MotionEvent event;
     // Whether this is posted and hasn't run or been canceled: asking the handler searches the main
     // thread's message queue, which every matcher did at every lift.
-    private boolean posted;
+    private volatile boolean posted;
 
     public void cancel() {
 
@@ -381,8 +381,11 @@ public abstract class GestureMatcher {
 
         recycleEvent();
         this.event = MotionEvent.obtain(event);
-        handler.postDelayed(this, delay);
-        posted = true;
+        posted = handler.postDelayed(this, delay);
+        if (!posted) {
+          recycleEvent();
+          return;
+        }
         if (LogUtils.shouldLog(VERBOSE)) {
           LogUtils.v(
               LOG_TAG,
@@ -398,9 +401,11 @@ public abstract class GestureMatcher {
     }
 
     public void forceSendAndRemove() {
-      if (isPending()) {
-        run();
-        cancel();
+      synchronized (GestureMatcher.this) {
+        if (posted) {
+          handler.removeCallbacks(this);
+          run();
+        }
       }
     }
 
