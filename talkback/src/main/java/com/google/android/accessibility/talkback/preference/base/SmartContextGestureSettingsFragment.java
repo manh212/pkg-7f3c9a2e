@@ -215,8 +215,7 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
 
   private static String commonRulesSummary(Context context) {
     return context.getString(R.string.smart_context_up) + ": " + ruleSummary(context, "", false)
-        + "
-" + context.getString(R.string.smart_context_down) + ": " + ruleSummary(context, "", true);
+        + "\n" + context.getString(R.string.smart_context_down) + ": " + ruleSummary(context, "", true);
   }
 
   private static void showCommonRulesDialog(Context context, Runnable refresh) {
@@ -353,8 +352,7 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
     if (entries.isEmpty()) return;
     String[] labels = new String[entries.size()];
     for (int i = 0; i < entries.size(); i++) {
-      labels[i] = entries.get(i).getValue() + "
-" + entries.get(i).getKey();
+      labels[i] = entries.get(i).getValue() + "\n" + entries.get(i).getKey();
     }
     display(context, MaterialComponentUtils.alertDialogBuilder(context)
         .setTitle(R.string.smart_context_add_app)
