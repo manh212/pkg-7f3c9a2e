@@ -214,6 +214,39 @@ object WindowNodePrefetcher {
     }
   }
 
+  private val siblingPrefetchRunning = AtomicBoolean()
+
+  @JvmStatic
+  fun prefetchChildren(parents: List<AccessibilityNodeInfoCompat?>) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || running.get() >= THREADS) return
+    val read = parents.asSequence().filterNotNull().filter { it.childCount > 1 }.take(32)
+      .map { it.unwrap() }.toList()
+    if (read.isEmpty() || !siblingPrefetchRunning.compareAndSet(false, true)) return
+    val done = CountDownLatch(read.size)
+    val expires = SystemClock.uptimeMillis() + MAX_WAIT_MS
+    val flags = AccessibilityNodeInfo.FLAG_PREFETCH_SIBLINGS or
+      AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE
+    for (parent in read) {
+      executor.execute {
+        running.incrementAndGet()
+        try {
+          if (SystemClock.uptimeMillis() < expires) parent.getChild(0, flags)
+        } catch (e: RuntimeException) {
+          Log.w(TAG, "Could not read children", e)
+        } finally {
+          running.decrementAndGet()
+          done.countDown()
+          if (done.count == 0L) siblingPrefetchRunning.set(false)
+        }
+      }
+    }
+    try {
+      done.await(MAX_WAIT_MS, TimeUnit.MILLISECONDS)
+    } catch (e: InterruptedException) {
+      Thread.currentThread().interrupt()
+    }
+  }
+
   @RequiresApi(Build.VERSION_CODES.TIRAMISU)
   private class Walk(private val deadline: Long) {
     private val lock = ReentrantLock()

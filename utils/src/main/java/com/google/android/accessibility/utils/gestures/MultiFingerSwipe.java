@@ -361,7 +361,7 @@ class MultiFingerSwipe extends GestureMatcher {
       }
       List<PointF> path = strokeBuffers.get(i);
 
-      gestureMotionEventLog(VERBOSE, "path= %s", path.toString());
+      gestureMotionEventLog(VERBOSE, "path= %s", path);
 
       if (!recognizeGesturePath(path)) {
         cancelGesture(event);

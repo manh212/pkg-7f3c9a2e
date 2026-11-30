@@ -49,6 +49,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.graphics.Point;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -314,8 +315,12 @@ public class FocusProcessorForLogicalNavigation {
         && now - scrollWindowSet < OWN_WINDOW_MS;
   }
 
-  private record TerminalScroll(AccessibilityNodeInfo source, long time, boolean forward) {}
-  private static @Nullable TerminalScroll terminalScroll;
+  private record NativeScrollPosition(AccessibilityNodeInfo source, long time, int y, int maxY) {}
+  private static @Nullable NativeScrollPosition nativeScrollPosition;
+
+  public static void clearNativeScrollPosition() {
+    nativeScrollPosition = null;
+  }
 
   /** Records a scroll event, which tells whether a list scrolled by navigation still moves. */
   public static void onScrollEventReceived(AccessibilityEvent event) {
@@ -326,12 +331,11 @@ public class FocusProcessorForLogicalNavigation {
     lastScrollEventUptime = SystemClock.uptimeMillis();
     int y = event.getScrollY();
     int maxY = event.getMaxScrollY();
-    terminalScroll = null;
-    if (maxY > 0 && (y == 0 || y == maxY)
+    if (maxY > 0 && y >= 0 && y <= maxY && event.getScrollX() == 0
         && TextUtils.equals(event.getClassName(), "android.widget.ScrollView")) {
       AccessibilityNodeInfo source = AccessibilityEventUtils.getSource(event);
       if (source != null) {
-        terminalScroll = new TerminalScroll(source, event.getEventTime(), y == maxY);
+        nativeScrollPosition = new NativeScrollPosition(source, event.getEventTime(), y, maxY);
       }
     }
     scrollEventCount++;
@@ -4704,8 +4708,16 @@ public class FocusProcessorForLogicalNavigation {
     AutoScrollSuccessChecker autoScrollChecker =
         createAutoScrollCheckerIfNeeded(
             scrollableNodeInfo.getNode(), navigationAction, scrollAction);
-    Rect pivotBefore = new Rect();
-    pivot.getBoundsInScreen(pivotBefore);
+    AccessibilityNodeInfoCompat scrollable = scrollableNodeInfo.getNode();
+    boolean contentUp = scrollAction == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD
+        || scrollAction == AccessibilityActionCompat.ACTION_SCROLL_DOWN.getId();
+    boolean contentDown = scrollAction == AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD
+        || scrollAction == AccessibilityActionCompat.ACTION_SCROLL_UP.getId();
+    NativeScrollFinish finish = speakWhileScrolling && navigationAction.shouldScroll
+            && navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
+            && navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
+            && (contentUp || contentDown)
+        ? nativeScrollFinish(scrollable, pivot, contentUp) : null;
     // Use SCROLL_TIMEOUT_LONG_MS since auto scroll may find some scrollable containers that request
     // a longer time to finish the scrolling action(like home screen), a short timeout will make
     // TalkBack detects the scroll action always fail, even through it's actually success.
@@ -4724,10 +4736,9 @@ public class FocusProcessorForLogicalNavigation {
         && scrollCallback != null
         && navigationAction.targetType == NavigationTarget.TARGET_DEFAULT) {
       AutoScrollCallback callback = scrollCallback;
-      AccessibilityNodeInfoCompat scrollable = scrollableNodeInfo.getNode();
-      boolean contentUp =
-          scrollAction == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD
-              || scrollAction == AccessibilityActionCompat.ACTION_SCROLL_DOWN.getId();
+      if (finish != null) {
+        finishShortNativeScroll(scrollable, pivot, finish, scrollAction, eventId);
+      }
       @Nullable AccessibilityNodeInfoCompat tracker = trackerFor(pivot, scrollable, contentUp);
       // Items of a sideways list come beside the pivot's, which the watch doesn't look for.
       boolean watchItems =
@@ -5516,17 +5527,85 @@ public class FocusProcessorForLogicalNavigation {
    * Reads one node per check and searches nothing meanwhile.
    */
   private boolean confirmedTerminalScroll(ScrollTrack track) {
-    TerminalScroll event = terminalScroll;
-    if (event == null || event.time() < lastAutoScrollUptime) return false;
+    NativeScrollPosition position = nativeScrollPosition;
+    if (position == null || position.time() < lastAutoScrollUptime
+        || position.y() != (track.itemsComeBelow ? position.maxY() : 0)) {
+      return false;
+    }
     AccessibilityNodeInfoCompat list = track.scrollable;
-    if (list == null || !list.unwrap().equals(event.source()) || !list.refresh()) return false;
-    int direction = TraversalStrategyUtils.getLogicalDirection(
-        track.callback.sourceAction.searchDirection, WindowUtils.isScreenLayoutRTL(service));
-    if ((event.forward() && direction != SEARCH_FOCUS_FORWARD)
-        || (!event.forward() && direction != SEARCH_FOCUS_BACKWARD)) return false;
-    int page = event.forward() ? AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD
-        : AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD;
-    return !AccessibilityNodeInfoUtils.supportsAction(list, page);
+    if (!list.unwrap().equals(position.source()) || !list.refresh()) return false;
+    AccessibilityActionCompat forward = AccessibilityActionCompat.ACTION_SCROLL_FORWARD;
+    AccessibilityActionCompat backward = AccessibilityActionCompat.ACTION_SCROLL_BACKWARD;
+    AccessibilityActionCompat up = AccessibilityActionCompat.ACTION_SCROLL_UP;
+    AccessibilityActionCompat down = AccessibilityActionCompat.ACTION_SCROLL_DOWN;
+    return track.itemsComeBelow
+        ? !AccessibilityNodeInfoUtils.supportsAnyAction(list, forward, down)
+            && AccessibilityNodeInfoUtils.supportsAnyAction(list, backward, up)
+        : !AccessibilityNodeInfoUtils.supportsAnyAction(list, backward, up)
+            && AccessibilityNodeInfoUtils.supportsAnyAction(list, forward, down);
+  }
+
+  private record NativeScrollFinish(int startY, Rect viewport, Rect pivotBounds, int childCount) {}
+
+  @SuppressWarnings("deprecation")
+  private static @Nullable NativeScrollFinish nativeScrollFinish(
+      AccessibilityNodeInfoCompat list, AccessibilityNodeInfoCompat pivot, boolean towardBottom) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        || !TextUtils.equals(list.getClassName(), "android.widget.ScrollView")
+        || TextUtils.equals(list.getPackageName(), "com.android.systemui")
+        || !OffscreenContent.keepsAllContent(list)
+        || !TextUtils.equals(pivot.getClassName(), "android.widget.TextView")
+        || pivot.isClickable() || !list.equals(pivot.getParent())) {
+      return null;
+    }
+    Rect drawing = new Rect();
+    list.getBoundsInParent(drawing);
+    NativeScrollPosition position = nativeScrollPosition;
+    if (position == null || !list.unwrap().equals(position.source())
+        || drawing.left != 0 || drawing.top != position.y()) {
+      return null;
+    }
+    int delta = (towardBottom ? position.maxY() : 0) - position.y();
+    if (delta == 0 || Math.abs(delta) > drawing.height() / 4) return null;
+    Rect viewport = new Rect();
+    Rect shown = new Rect();
+    Rect size = new Rect();
+    list.getBoundsInWindow(viewport);
+    pivot.getBoundsInWindow(shown);
+    pivot.getBoundsInParent(size);
+    Rect after = new Rect(shown);
+    after.offset(0, -delta);
+    if (viewport.height() != drawing.height()
+        || shown.width() != size.width() || shown.height() != size.height()
+        || (towardBottom ? shown.bottom != viewport.bottom : shown.top != viewport.top)
+        || !viewport.contains(shown) || !viewport.contains(after)) {
+      return null;
+    }
+    return new NativeScrollFinish(position.y(), viewport, shown, list.getChildCount());
+  }
+
+  @SuppressWarnings("deprecation")
+  private void finishShortNativeScroll(
+      AccessibilityNodeInfoCompat list, AccessibilityNodeInfoCompat pivot,
+      NativeScrollFinish finish, int action, EventId eventId) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        || SystemClock.uptimeMillis() - lastAutoScrollUptime >= 50
+        || !pivot.refresh() || !pivot.isVisibleToUser()) {
+      return;
+    }
+    Rect bounds = new Rect();
+    pivot.getBoundsInWindow(bounds);
+    if (!bounds.equals(finish.pivotBounds()) || !list.refresh()
+        || list.getChildCount() != finish.childCount()) {
+      return;
+    }
+    list.getBoundsInWindow(bounds);
+    if (!bounds.equals(finish.viewport())) return;
+    list.getBoundsInParent(bounds);
+    if (bounds.top == finish.startY() && bounds.left == 0
+        && SystemClock.uptimeMillis() - lastAutoScrollUptime < 50) {
+      pipeline.returnFeedback(eventId, Feedback.nodeAction(list, action));
+    }
   }
 
   private void trackScroll(ScrollTrack track) {
@@ -6721,24 +6800,40 @@ public class FocusProcessorForLogicalNavigation {
     IndexedRowMove move = callback.indexedRowMove;
     AccessibilityNodeInfoCompat list = move.scrollable().getNode();
     AccessibilityNodeInfoCompat focus = accessibilityFocusMonitor.getAccessibilityFocus(false);
-    if (focus != null && !focus.equals(callback.pivot)
+    int row = move.restoring() ? move.from() : move.to();
+    ListRow currentRow = rowOf(focus);
+    if (focus != null
+        && !focus.equals(callback.pivot)
         && !fellToContainer(focus, list, callback.pivot)
-        && (rowOf(focus) == null || !rowOf(focus).list().equals(list))) {
+        && (currentRow == null || !currentRow.list().equals(list) || currentRow.row() != row)) {
       scrollCallback = null;
+      resetScrollRecord(eventId);
       return;
     }
-    int row = move.restoring() ? move.from() : move.to();
     AccessibilityNodeInfoCompat candidate = null;
     if (list.refresh() && list.isVisibleToUser() && list.getCollectionInfo() != null
         && list.getCollectionInfo().getRowCount() == move.rowCount()
         && move.viewport().equals(AccessibilityNodeInfoUtils.getNodeBoundsInScreen(list))) {
       AccessibilityNodeInfoCompat item = itemAtRow(list, row);
       if (item != null && item.refresh() && item.isVisibleToUser()) {
-        candidate = singleIndexedRowTarget(item,
-            composeNodeFilter(NavigationTarget.TARGET_DEFAULT, null), new int[] {32});
+        Rect size = new Rect();
+        item.getBoundsInParent(size);
+        Rect shown = AccessibilityNodeInfoUtils.getNodeBoundsInScreen(item);
+        if (size.height() > move.viewport().height()
+            || isShownWhole(size, shown, move.viewport())) {
+          candidate = singleIndexedRowTarget(item,
+              composeNodeFilter(NavigationTarget.TARGET_DEFAULT, null), new int[] {32});
+        } else if (!callback.indexedRevealRequested && checksLeft > 0) {
+          callback.indexedRevealRequested = true;
+          showOnScreen(item, eventId);
+        }
       }
     }
-    if (candidate != null) {
+    ListRow candidateRow = rowOf(candidate);
+    if (candidateRow != null
+        && candidateRow.list().equals(list)
+        && candidateRow.row() == row
+        && candidateRow.span() == 1) {
       if (move.restoring()) {
         if (TextUtils.equals(move.originalLabel(), indexedRowLabel(candidate))) {
           scrollCallback = null;
@@ -6760,8 +6855,7 @@ public class FocusProcessorForLogicalNavigation {
         && startIndexedRowMove(new IndexedRowMove(move.scrollable(), move.from(), move.to(),
             move.rowCount(), move.viewport(), move.originalLabel(), true),
             callback.pivot, callback.sourceAction, eventId)) return;
-    ListRow current = rowOf(focus);
-    if (current != null && current.list().equals(list) && current.row() == move.from()
+    if (currentRow != null && currentRow.list().equals(list) && currentRow.row() == move.from()
         && TextUtils.equals(move.originalLabel(), indexedRowLabel(focus))) {
       autoScroll(move.scrollable(), focus, callback.sourceAction, eventId);
     } else {
@@ -7681,6 +7775,7 @@ public class FocusProcessorForLogicalNavigation {
     private boolean assumeScrollSuccess;
 
     private @Nullable IndexedRowMove indexedRowMove;
+    private boolean indexedRevealRequested;
 
     AutoScrollCallback(
         FocusProcessorForLogicalNavigation parent,

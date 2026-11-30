@@ -27,6 +27,7 @@ import android.text.TextUtils;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.CollectionItemInfoCompat;
+import com.google.android.accessibility.talkback.focusmanagement.WindowNodePrefetcher;
 import com.google.android.accessibility.utils.AccessibilityNode;
 import com.google.android.accessibility.utils.ConcurrentNodeQueries;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
@@ -228,6 +229,29 @@ public final class NodePathDescription {
       current = parent;
     }
     return nodePath;
+  }
+
+  static @NonNull NodePathDescription obtainPrefetchingSiblings(AccessibilityNodeInfoCompat node) {
+    ArrayList<AccessibilityNodeInfoCompat> nodes = new ArrayList<>();
+    ArrayList<AccessibilityNodeInfoCompat> parents = new ArrayList<>();
+    HashSet<AccessibilityNodeInfoCompat> visited = new HashSet<>();
+    AccessibilityNodeInfoCompat current = node;
+    while (current != null && visited.add(current)) {
+      AccessibilityNodeInfoCompat parent = nodes.isEmpty()
+          ? current.getParent(AccessibilityNodeInfoCompat.FLAG_PREFETCH_ANCESTORS
+              | AccessibilityNodeInfoCompat.FLAG_PREFETCH_UNINTERRUPTIBLE)
+          : current.getParent();
+      nodes.add(current);
+      parents.add(parent);
+      current = parent;
+    }
+    WindowNodePrefetcher.prefetchChildren(parents);
+    NodePathDescription path = new NodePathDescription();
+    for (int i = 0; i < nodes.size(); i++) {
+      path.nodeDescriptions.add(new NodeDescription(
+          nodes.get(i), i == 0, AccessibilityNode.takeOwnership(parents.get(i))));
+    }
+    return path;
   }
 
   /**

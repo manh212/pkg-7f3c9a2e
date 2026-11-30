@@ -353,6 +353,15 @@ public class AccessibilityFocusInterpreter
         && startWebFocusRecovery(interpretation, currentA11yFocusedNode, stripScrolled)) {
       return;
     }
+    if (!FormFactorUtils.isAndroidWear() && actorState != null) {
+      FocusActionRecord lastFocus = actorState.getFocusHistory().getLastFocusActionRecord();
+      if (lastFocus != null
+          && lastFocus.getActionTime() > interpretation.event().getEventTime()
+          && lastFocus.getExtraInfo().sourceAction != FocusActionInfo.MANUAL_SCROLL
+          && lastFocus.getFocusedNode().getWindowId() == interpretation.event().getWindowId()) {
+        return;
+      }
+    }
     moveFocusFromScrolledOutNode(interpretation, currentA11yFocusedNode);
   }
 

@@ -20,8 +20,10 @@ import android.graphics.Rect
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import com.google.android.accessibility.utils.Filter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -190,6 +192,23 @@ class JumpToNextRowTest {
     node(clickable)
     node(clickable)
     assertEquals(other, FocusProcessorForLogicalNavigation.itemParentOf(other, node()))
+  }
+
+  @Test
+  fun indexedMoveRequiresExactlyOneFocusableTargetInTheRow() {
+    val row = node()
+    val label = node(row)
+    label.unwrap().isFocusable = true
+    val focusable = Filter.node { it.isFocusable }
+    assertEquals(label, FocusProcessorForLogicalNavigation.singleIndexedRowTarget(
+      row, focusable, intArrayOf(32)
+    ))
+
+    val action = node(row)
+    action.unwrap().isFocusable = true
+    assertNull(FocusProcessorForLogicalNavigation.singleIndexedRowTarget(
+      row, focusable, intArrayOf(32)
+    ))
   }
 
   private fun node(parent: AccessibilityNodeInfoCompat? = null): AccessibilityNodeInfoCompat {

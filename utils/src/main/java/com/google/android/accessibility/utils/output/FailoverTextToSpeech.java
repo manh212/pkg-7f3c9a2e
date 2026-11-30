@@ -2984,15 +2984,15 @@ public class FailoverTextToSpeech {
     startedLowLatencyUtterances.remove(utteranceId);
     lowLatencyStreams.remove(utteranceId);
     preparedAudioUtterances.remove(utteranceId);
-    if (engineAtFault) {
-      stopUsingLowLatencyAudio(stream == null ? "no audio in time" : "engine error");
-    } else {
-      LogUtils.e(TAG, "Low-latency player failed, so %s is said the usual way", utteranceId);
-    }
     @Nullable LowLatencyRequest request = lowLatencyRequests.remove(utteranceId);
     if (request == null || tts == null || request.generation() != speechGeneration.get()) {
       utteranceProgressCallback.onError(utteranceId);
       return;
+    }
+    if (engineAtFault) {
+      stopUsingLowLatencyAudio(stream == null ? "no audio in time" : "engine error");
+    } else {
+      LogUtils.e(TAG, "Low-latency player failed, so %s is said the usual way", utteranceId);
     }
     respokenUtterances.add(utteranceId);
     mHandler.post(

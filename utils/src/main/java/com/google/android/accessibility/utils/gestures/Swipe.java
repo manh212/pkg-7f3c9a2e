@@ -289,7 +289,7 @@ class Swipe extends GestureMatcher {
     }
 
     path.add(next);
-    gestureMotionEventLog(VERBOSE, "path = %s", path.toString());
+    gestureMotionEventLog(VERBOSE, "path = %s", path);
 
     recognizeGesturePath(eventId, event, path);
   }

@@ -159,7 +159,7 @@ public class FocusActionRecord {
       if (reader == null) {
         reader = web
             ? () -> NodePathDescription.obtainWithoutSiblingContext(copy)
-            : () -> NodePathDescription.obtain(copy);
+            : () -> NodePathDescription.obtainPrefetchingSiblings(copy);
       }
       deferredPath = new DeferredPath(executor, reader, /* addSiblingContext= */ web);
       nodePathDescription = null;
@@ -173,8 +173,6 @@ public class FocusActionRecord {
       siblingContext = null;
       deferredPath = null;
     }
-    // A deferred web path has no synchronously captured path to inspect; a web record is
-    // never a collection item, so the check stays equivalent to the pre-port computation.
     collectionItem =
         nodePathDescription != null
             && !WebInterfaceUtils.supportsWebActions(focusedNode)
@@ -371,19 +369,32 @@ public class FocusActionRecord {
 
   public @Nullable AccessibilityNodeInfoCompat findMatchingCollectionItem(
       AccessibilityNodeInfoCompat root) {
-    return collectionItem && nodePathDescription != null
-        ? nodePathDescription.findUniqueCollectionItem(
-            root, focusedNode.getPackageName(), Deadline.afterSearchTimeLimit())
+    if (!collectionItem && (deferredPath == null || deferredPath.addSiblingContext)) {
+      return null;
+    }
+    Deadline deadline = Deadline.afterSearchTimeLimit();
+    NodePathDescription path = getNodePathDescription(deadline);
+    return isCollectionPath(path)
+        ? path.findUniqueCollectionItem(root, focusedNode.getPackageName(), deadline)
         : null;
   }
 
+  private boolean isCollectionPath(NodePathDescription path) {
+    return collectionItem || (deferredPath != null && !deferredPath.addSiblingContext
+        && path.hasCollectionItemAncestor());
+  }
+
   private static boolean isCachedNodeReusable(
-      FocusActionRecord focusActionRecord, AccessibilityNodeInfoCompat node) {
-    if (!focusActionRecord.collectionItem
-        && !AccessibilityNodeInfoUtils.isInCollection(node)) {
+      FocusActionRecord record, AccessibilityNodeInfoCompat node, Deadline deadline) {
+    boolean currentlyInCollection = AccessibilityNodeInfoUtils.isInCollection(node);
+    if (!currentlyInCollection && !record.collectionItem
+        && (record.deferredPath == null || record.deferredPath.addSiblingContext)) {
       return true;
     }
-    return focusActionRecord.getNodePathDescription().matchesLeafText(node);
+    NodePathDescription path = record.getNodePathDescription(deadline);
+    return !deadline.shouldStop()
+        && ((!currentlyInCollection && !record.isCollectionPath(path))
+            || path.matchesLeafText(node));
   }
 
   /**
@@ -468,7 +479,7 @@ public class FocusActionRecord {
       }
       if (refreshed
           && AccessibilityNodeInfoUtils.shouldFocusNode(lastFocusedNode)
-          && isCachedNodeReusable(focusActionRecord, lastFocusedNode)) {
+          && isCachedNodeReusable(focusActionRecord, lastFocusedNode, deadline)) {
         LogUtils.d(
             TAG,
             "getFocusableNodeFromFocusRecord from focused node in focusActionRecord=%s",
@@ -490,15 +501,15 @@ public class FocusActionRecord {
       @Nullable AccessibilityNodeInfoCompat nodeAtSamePosition =
           nodePath.findNodeToRefocus(root, focusFinder, searchDeadline, recovery);
       stopped.set(siblingDeadline.stopped() || searchDeadline.stopped());
-      if (focusActionRecord.collectionItem
-          && (nodeAtSamePosition == null || !nodePath.matchesLeafText(nodeAtSamePosition))) {
+      boolean collection = focusActionRecord.isCollectionPath(nodePath);
+      if (collection && (nodeAtSamePosition == null || !nodePath.matchesLeafText(nodeAtSamePosition))) {
         AccessibilityNodeInfoCompat matchingItem =
             nodePath.findUniqueCollectionItem(
                 root, lastFocusedNode.getPackageName(), searchDeadline);
         if (matchingItem != null) return matchingItem;
       }
       if (nodeAtSamePosition != null
-          && ((focusActionRecord.collectionItem && !nodePath.matchesLeafText(nodeAtSamePosition))
+          && ((collection && !nodePath.matchesLeafText(nodeAtSamePosition))
               || nodePath.hasDifferentNonEmptyLeafText(nodeAtSamePosition))) {
         // The node at the recorded position shows different content — the list re-sorted
         // while the user was away, or the recorded row scrolled off-screen and is unbound

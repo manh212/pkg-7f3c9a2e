@@ -26,6 +26,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import java.time.Duration
 import org.junit.After
+import com.google.android.accessibility.utils.LatencyExperiments
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -222,10 +223,17 @@ class PreparedFocusSpeechCheckTest {
   }
 
   @Test
-  fun preparedJustBefore_isNotUsed() {
-    val target = compat(row)
-    PreparedFocusSpeech.put(target, feedback, "")
-    assertNull(PreparedFocusSpeech.peek(target))
+  fun preparedJustBefore_isNotUsedWhenFreshFeedbackIsDisabled() {
+    val feature = LatencyExperiments.Feature.FRESH_PREPARED
+    val previouslyEnabled = feature.enabled()
+    LatencyExperiments.setEnabled(feature, false)
+    try {
+      val target = compat(row)
+      PreparedFocusSpeech.put(target, feedback, "")
+      assertNull(PreparedFocusSpeech.take(target))
+    } finally {
+      LatencyExperiments.setEnabled(feature, previouslyEnabled)
+    }
   }
 
   @Test

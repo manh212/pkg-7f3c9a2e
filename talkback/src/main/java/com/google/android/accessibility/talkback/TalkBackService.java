@@ -1504,6 +1504,8 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
     if (eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
       FocusProcessorForLogicalNavigation.onScrollEventReceived(event);
+    } else if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+      FocusProcessorForLogicalNavigation.clearNativeScrollPosition();
     }
     if (scriptHost != null) {
       scriptHost.onAccessibilityEvent(event);
@@ -4254,6 +4256,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       subtreeChangeEventInterpreter.onSuspendInfrastructure();
     }
 
+    FocusProcessorForLogicalNavigation.clearNativeScrollPosition();
     if (accessibilityFocusInterpreter != null) {
       accessibilityFocusInterpreter.onSuspendInfrastructure();
     }

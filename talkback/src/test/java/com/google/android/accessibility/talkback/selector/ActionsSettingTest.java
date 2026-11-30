@@ -8,15 +8,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
-import com.google.android.accessibility.talkback.contextmenu.ContextMenuItem;
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor;
 import com.google.android.accessibility.talkback.menurules.NodeMenuRuleCreator;
-import com.google.android.accessibility.talkback.menurules.NodeMenuRuleCreator.MenuRules;
 import com.google.android.accessibility.utils.FormFactorUtils;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
-import java.util.Collections;
-import java.util.List;
-import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.junit.Before;
 import org.junit.Test;
@@ -40,17 +35,6 @@ public class ActionsSettingTest {
     FormFactorUtils.initialize(context);
     prefs = SharedPreferencesUtils.getSharedPreferences(context);
     prefs.edit().clear().commit();
-    NodeMenuRuleCreator nodeMenuRuleCreator =
-        new NodeMenuRuleCreator(feedback -> false, null, null, null) {
-          @Override
-          public List<ContextMenuItem> getNodeMenuByRule(
-              @NonNull MenuRules rule,
-              Context context,
-              AccessibilityNodeInfoCompat node,
-              boolean includeAncestors) {
-            return Collections.singletonList(new ContextMenuItem(context, 0, 0, 0, ""));
-          }
-        };
     AccessibilityFocusMonitor focusMonitor =
         new AccessibilityFocusMonitor(null, null, null) {
           @Override
@@ -59,6 +43,8 @@ public class ActionsSettingTest {
             return keyboardEditingNode;
           }
         };
+    NodeMenuRuleCreator nodeMenuRuleCreator =
+        new NodeMenuRuleCreator(feedback -> false, null, focusMonitor, null);
     setting = new ActionsSetting(nodeMenuRuleCreator, focusMonitor);
   }
 

@@ -80,6 +80,10 @@ public class NodeMenuRuleCreator {
     ruleScreenOverview = new RuleScreenOverview(pipeline, analytics);
   }
 
+  public boolean hasActionMenuItem(Context context, AccessibilityNodeInfoCompat node) {
+    return ruleAction.hasMenuItem(context, node, true);
+  }
+
   /**
    * Provides a {@link List} of relevant {@link ContextMenuItem} on target node with given {@link
    * MenuRules}.
@@ -89,10 +93,6 @@ public class NodeMenuRuleCreator {
    * @param node the node to process
    * @param includeAncestors sets to {@code true} to find menu items from its ancestors
    */
-  public boolean hasActionMenuItem(Context context, AccessibilityNodeInfoCompat node) {
-    return ruleAction.hasMenuItem(context, node, true);
-  }
-
   public List<ContextMenuItem> getNodeMenuByRule(
       @NonNull MenuRules rule,
       Context context,

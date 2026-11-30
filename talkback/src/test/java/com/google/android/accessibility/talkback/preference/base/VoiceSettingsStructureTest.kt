@@ -4,15 +4,22 @@ import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import com.google.android.accessibility.utils.FormFactorUtils
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "vi")
 class VoiceSettingsStructureTest {
+  @Before
+  fun setUp() {
+    FormFactorUtils.initialize(RuntimeEnvironment.getApplication())
+  }
 
   @Test
   fun voiceSettingsScreenHasNoDuplicateSubScreensAndIncludesGeneralOptions() {
