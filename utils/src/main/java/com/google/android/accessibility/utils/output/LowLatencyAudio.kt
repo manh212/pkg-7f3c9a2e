@@ -1889,14 +1889,16 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         !headphones &&
           nativeOutput == null &&
           track != null &&
-          !externalPlayback.active &&
           !aaudioPermanentlyUnavailable &&
           preferredAAudioProfile != NativeAAudioOutput.PROFILE_USE_AUDIOTRACK
+      if (shouldRestoreAAudio && externalPlayback.active) {
+        yieldedForExternalPlayback = true
+      }
     }
     if (shouldSwitchToTrack) {
       LogUtils.d(TAG, "Headphones active; switching AAudio to AudioTrack")
       remake()
-    } else if (shouldRestoreAAudio) {
+    } else if (shouldRestoreAAudio && !externalPlayback.active) {
       LogUtils.d(TAG, "Headphones disconnected; restoring AAudio")
       restoreAAudioAfterExternalAudio()
     }
