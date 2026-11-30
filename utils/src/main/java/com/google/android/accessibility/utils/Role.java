@@ -797,6 +797,10 @@ public class Role {
     if (grabRole != null) {
       return grabRole;
     }
+    @Nullable Integer beRole = BeAccessibilityHelper.getRoleOverride(node);
+    if (beRole != null) {
+      return beRole;
+    }
     return getAppRole(node);
   }
 

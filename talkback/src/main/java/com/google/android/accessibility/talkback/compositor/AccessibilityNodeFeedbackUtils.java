@@ -233,22 +233,25 @@ public class AccessibilityNodeFeedbackUtils {
                 com.google.android.accessibility.utils.FacebookAccessibilityHelper
                     .filterContentDescription(
                         node,
-                        com.google.android.accessibility.utils.GrabAccessibilityHelper
+                        com.google.android.accessibility.utils.BeAccessibilityHelper
                             .filterContentDescription(
                                 node,
-                                com.google.android.accessibility.utils.MessengerAccessibilityHelper
+                                com.google.android.accessibility.utils.GrabAccessibilityHelper
                                     .filterContentDescription(
                                         node,
-                                        com.google.android.accessibility.utils.TikTokAccessibilityHelper
+                                        com.google.android.accessibility.utils.MessengerAccessibilityHelper
                                             .filterContentDescription(
                                                 node,
-                                                com.google.android.accessibility.utils.ZaloAccessibilityHelper
+                                                com.google.android.accessibility.utils.TikTokAccessibilityHelper
                                                     .filterContentDescription(
                                                         node,
-                                                        com.google.android.accessibility.utils.ShopeeAccessibilityHelper
+                                                        com.google.android.accessibility.utils.ZaloAccessibilityHelper
                                                             .filterContentDescription(
                                                                 node,
-                                                                node.getContentDescription())))))));
+                                                                com.google.android.accessibility.utils.ShopeeAccessibilityHelper
+                                                                    .filterContentDescription(
+                                                                        node,
+                                                                        node.getContentDescription()))))))));
     return prepareSpans(
         LauncherPositionDescriptionFilter.filter(
             filteredDescription, node.getPackageName(), context),
@@ -286,22 +289,25 @@ public class AccessibilityNodeFeedbackUtils {
                 com.google.android.accessibility.utils.FacebookAccessibilityHelper
                     .filterContentDescription(
                         node,
-                        com.google.android.accessibility.utils.GrabAccessibilityHelper
+                        com.google.android.accessibility.utils.BeAccessibilityHelper
                             .filterContentDescription(
                                 node,
-                                com.google.android.accessibility.utils.MessengerAccessibilityHelper
+                                com.google.android.accessibility.utils.GrabAccessibilityHelper
                                     .filterContentDescription(
                                         node,
-                                        com.google.android.accessibility.utils.TikTokAccessibilityHelper
+                                        com.google.android.accessibility.utils.MessengerAccessibilityHelper
                                             .filterContentDescription(
                                                 node,
-                                                com.google.android.accessibility.utils.ZaloAccessibilityHelper
+                                                com.google.android.accessibility.utils.TikTokAccessibilityHelper
                                                     .filterContentDescription(
                                                         node,
-                                                        com.google.android.accessibility.utils.ShopeeAccessibilityHelper
+                                                        com.google.android.accessibility.utils.ZaloAccessibilityHelper
                                                             .filterContentDescription(
                                                                 node,
-                                                                node.getContentDescription())))))));
+                                                                com.google.android.accessibility.utils.ShopeeAccessibilityHelper
+                                                                    .filterContentDescription(
+                                                                        node,
+                                                                        node.getContentDescription()))))))));
     CharSequence contentDescription =
         LauncherPositionDescriptionFilter.filter(
             rawContentDescription, node.getPackageName(), context);
@@ -518,9 +524,12 @@ public class AccessibilityNodeFeedbackUtils {
           com.google.android.accessibility.utils.FacebookAccessibilityHelper
               .filterContentDescription(
                   child,
-                  com.google.android.accessibility.utils.GrabAccessibilityHelper
+                  com.google.android.accessibility.utils.BeAccessibilityHelper
                       .filterContentDescription(
                           child,
+                          com.google.android.accessibility.utils.GrabAccessibilityHelper
+                              .filterContentDescription(
+                                  child,
                           com.google.android.accessibility.utils.MessengerAccessibilityHelper
                               .filterContentDescription(
                                   child,
@@ -533,7 +542,7 @@ public class AccessibilityNodeFeedbackUtils {
                                                   com.google.android.accessibility.utils.ShopeeAccessibilityHelper
                                                       .filterContentDescription(
                                                           child,
-                                                          child.getContentDescription()))))));
+                                                          child.getContentDescription())))))));
       if (!TextUtils.isEmpty(desc) && TextUtils.getTrimmedLength(desc) > 0) {
         return true;
       }

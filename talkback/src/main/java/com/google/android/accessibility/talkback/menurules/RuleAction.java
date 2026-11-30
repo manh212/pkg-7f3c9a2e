@@ -62,6 +62,7 @@ public class RuleAction extends NodeMenuRule {
       new MessengerMessageActionsMenu(pipeline),
       new FacebookActionsMenu(pipeline),
       new GrabActionsMenu(pipeline),
+      new BeActionsMenu(pipeline),
     };
   }
 
