@@ -23,9 +23,11 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
 /** Unit tests for {@link BeAccessibilityHelper}. */
 @RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
 public final class BeAccessibilityHelperTest {
 
   @Test
