@@ -280,7 +280,7 @@ public final class UniversalAccessibilityHelper {
           && isEmptyTrimmed(node.getStateDescription())) {
         return true;
       }
-      if (isEmptyLeafNode(node, text, desc)) {
+      if (isEmptyLeafNode(node, text, desc) && LynxCards.label(node) == null) {
         return true;
       }
       if (isDuplicateFlatSibling(node, /* includeAllPrefixes= */ true)) {
