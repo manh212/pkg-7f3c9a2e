@@ -49,6 +49,7 @@ public class RuleAction extends NodeMenuRule {
   private final ZaloMessageActionsMenu zaloMessageActionsMenu;
   private final MessengerMessageActionsMenu messengerMessageActionsMenu;
   private final FacebookActionsMenu facebookActionsMenu;
+  private final GrabActionsMenu grabActionsMenu;
 
   public RuleAction(
       Pipeline.FeedbackReturner pipeline,
@@ -75,6 +76,7 @@ public class RuleAction extends NodeMenuRule {
     zaloMessageActionsMenu = new ZaloMessageActionsMenu(pipeline);
     messengerMessageActionsMenu = new MessengerMessageActionsMenu(pipeline);
     facebookActionsMenu = new FacebookActionsMenu(pipeline);
+    grabActionsMenu = new GrabActionsMenu(pipeline);
   }
 
   @Override
@@ -91,7 +93,8 @@ public class RuleAction extends NodeMenuRule {
         || zaloReactionMenu.accept(context, node)
         || zaloMessageActionsMenu.accept(context, node)
         || messengerMessageActionsMenu.accept(context, node)
-        || facebookActionsMenu.accept(context, node);
+        || facebookActionsMenu.accept(context, node)
+        || grabActionsMenu.accept(context, node);
   }
 
   @Override
@@ -156,6 +159,11 @@ public class RuleAction extends NodeMenuRule {
     if (facebookActionsMenu.accept(context, node)) {
       actionItems.addAll(
           facebookActionsMenu.getMenuItemsForNode(context, node, includeAncestors));
+    }
+
+    if (grabActionsMenu.accept(context, node)) {
+      actionItems.addAll(
+          grabActionsMenu.getMenuItemsForNode(context, node, includeAncestors));
     }
 
     return actionItems;

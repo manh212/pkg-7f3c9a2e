@@ -229,7 +229,8 @@ public class ImageCaptionUtils {
     // instead of a11y class name.
     if (isImageOrImageButton(role)
         || WebInterfaceUtils.containsImage(node)
-        || com.google.android.accessibility.utils.ZaloAccessibilityHelper.shouldAllowAutoOcr(node)) {
+        || com.google.android.accessibility.utils.ZaloAccessibilityHelper.shouldAllowAutoOcr(node)
+        || com.google.android.accessibility.utils.GrabAccessibilityHelper.shouldAllowAutoOcr(node)) {
       return true;
     } else if (ENABLE_CAPTION_FOR_LEAF_VIEW
         && (node.getChildCount() == 0

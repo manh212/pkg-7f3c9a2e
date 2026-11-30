@@ -793,6 +793,10 @@ public class Role {
     if (messengerRole != null) {
       return messengerRole;
     }
+    @Nullable Integer grabRole = GrabAccessibilityHelper.getRoleOverride(node);
+    if (grabRole != null) {
+      return grabRole;
+    }
     return getAppRole(node);
   }
 

@@ -111,10 +111,12 @@ public class AccessibilityNodeInfoUtils {
             node,
             FacebookAccessibilityHelper.filterText(
                 node,
-                MessengerAccessibilityHelper.filterText(
+                GrabAccessibilityHelper.filterText(
                     node,
-                    ZaloAccessibilityHelper.filterText(
-                        node, ShopeeAccessibilityHelper.filterText(node, node.getText())))));
+                    MessengerAccessibilityHelper.filterText(
+                        node,
+                        ZaloAccessibilityHelper.filterText(
+                            node, ShopeeAccessibilityHelper.filterText(node, node.getText()))))));
   }
 
   @FormatMethod
@@ -588,14 +590,16 @@ public class AccessibilityNodeInfoUtils {
             node,
             FacebookAccessibilityHelper.filterContentDescription(
                 node,
-                MessengerAccessibilityHelper.filterContentDescription(
+                GrabAccessibilityHelper.filterContentDescription(
                     node,
-                    TikTokAccessibilityHelper.filterContentDescription(
+                    MessengerAccessibilityHelper.filterContentDescription(
                         node,
-                        ZaloAccessibilityHelper.filterContentDescription(
+                        TikTokAccessibilityHelper.filterContentDescription(
                             node,
-                            ShopeeAccessibilityHelper.filterContentDescription(
-                                node, node.getContentDescription()))))));
+                            ZaloAccessibilityHelper.filterContentDescription(
+                                node,
+                                ShopeeAccessibilityHelper.filterContentDescription(
+                                    node, node.getContentDescription())))))));
     if (!TextUtils.isEmpty(contentDescription)
         && (TextUtils.getTrimmedLength(contentDescription) > 0)) {
       return contentDescription;
@@ -950,7 +954,8 @@ public class AccessibilityNodeInfoUtils {
                 || ZaloAccessibilityHelper.shouldHideNode(node)
                 || TikTokAccessibilityHelper.shouldHideNode(node)
                 || MessengerAccessibilityHelper.shouldHideNode(node)
-                || FacebookAccessibilityHelper.shouldHideNode(node)))) {
+                || FacebookAccessibilityHelper.shouldHideNode(node)
+                || GrabAccessibilityHelper.shouldHideNode(node)))) {
       LogUtils.v(TAG, "Don't focus, hidden by override/app rule");
       return false;
     }
@@ -964,7 +969,8 @@ public class AccessibilityNodeInfoUtils {
                 || ZaloAccessibilityHelper.isGroupedCard(node)
                 || TikTokAccessibilityHelper.isGroupedCard(node)
                 || MessengerAccessibilityHelper.isGroupedCard(node)
-                || FacebookAccessibilityHelper.isGroupedCard(node)))) {
+                || FacebookAccessibilityHelper.isGroupedCard(node)
+                || GrabAccessibilityHelper.isGroupedCard(node)))) {
       return isVisible(node);
     }
     // Inside views that support web navigation, we delegate focus to the view itself and
@@ -1232,7 +1238,8 @@ public class AccessibilityNodeInfoUtils {
                   || ZaloAccessibilityHelper.shouldHideNode(child)
                   || TikTokAccessibilityHelper.shouldHideNode(child)
                   || MessengerAccessibilityHelper.shouldHideNode(child)
-                  || FacebookAccessibilityHelper.shouldHideNode(child)))
+                  || FacebookAccessibilityHelper.shouldHideNode(child)
+                  || GrabAccessibilityHelper.shouldHideNode(child)))
           || WebInterfaceUtils.supportsWebActions(child)) {
         continue;
       }
@@ -1259,7 +1266,8 @@ public class AccessibilityNodeInfoUtils {
                         || ZaloAccessibilityHelper.isGroupedCard(ancestor)
                         || TikTokAccessibilityHelper.isGroupedCard(ancestor)
                         || MessengerAccessibilityHelper.isGroupedCard(ancestor)
-                        || FacebookAccessibilityHelper.isGroupedCard(ancestor)));
+                        || FacebookAccessibilityHelper.isGroupedCard(ancestor)
+                        || GrabAccessibilityHelper.isGroupedCard(ancestor)));
           }
         });
   }
@@ -2226,14 +2234,16 @@ public class AccessibilityNodeInfoUtils {
                     node,
                     FacebookAccessibilityHelper.filterContentDescription(
                         node,
-                        MessengerAccessibilityHelper.filterContentDescription(
+                        GrabAccessibilityHelper.filterContentDescription(
                             node,
-                            TikTokAccessibilityHelper.filterContentDescription(
+                            MessengerAccessibilityHelper.filterContentDescription(
                                 node,
-                                ZaloAccessibilityHelper.filterContentDescription(
+                                TikTokAccessibilityHelper.filterContentDescription(
                                     node,
-                                    ShopeeAccessibilityHelper.filterContentDescription(
-                                        node, node.getContentDescription())))))))
+                                    ZaloAccessibilityHelper.filterContentDescription(
+                                        node,
+                                        ShopeeAccessibilityHelper.filterContentDescription(
+                                            node, node.getContentDescription()))))))))
             || !TextUtils.isEmpty(node.getHintText()));
   }
 
@@ -2262,7 +2272,8 @@ public class AccessibilityNodeInfoUtils {
                 || ZaloAccessibilityHelper.isGroupedCard(node)
                 || TikTokAccessibilityHelper.isGroupedCard(node)
                 || MessengerAccessibilityHelper.isGroupedCard(node)
-                || FacebookAccessibilityHelper.isGroupedCard(node)))
+                || FacebookAccessibilityHelper.isGroupedCard(node)
+                || GrabAccessibilityHelper.isGroupedCard(node)))
         || isActionableForAccessibility(node)
         || isAdjustableSlider(node);
   }
@@ -2285,7 +2296,8 @@ public class AccessibilityNodeInfoUtils {
                     || ZaloAccessibilityHelper.isGroupedCard(node)
                     || TikTokAccessibilityHelper.isGroupedCard(node)
                     || MessengerAccessibilityHelper.isGroupedCard(node)
-                    || FacebookAccessibilityHelper.isGroupedCard(node)))
+                    || FacebookAccessibilityHelper.isGroupedCard(node)
+                    || GrabAccessibilityHelper.isGroupedCard(node)))
             || isActionableForAccessibility(node)
             || isAdjustableSlider(node));
   }
