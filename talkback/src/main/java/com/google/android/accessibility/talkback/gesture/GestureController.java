@@ -133,6 +133,7 @@ import com.google.android.accessibility.talkback.menurules.RuleTextFormatting;
 import com.google.android.accessibility.talkback.monitor.BatteryMonitor;
 import com.google.android.accessibility.talkback.monitor.VolumeMonitor;
 import com.google.android.accessibility.talkback.monitor.VolumeMonitor.VolumeChangedListener;
+import com.google.android.accessibility.talkback.volume.VolumeFeedback;
 import com.google.android.accessibility.talkback.notifications.NotificationReader;
 import com.google.android.accessibility.talkback.recognition.LiveRecognition;
 import com.google.android.accessibility.talkback.scripting.ItemInspector;
@@ -1761,6 +1762,7 @@ public class GestureController {
   }
 
   private EventId lastChangeAccessibilityEventId;
+  private boolean announceAccessibilityChange;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final VolumeChangedListener a11yVolumeChangedListener =
       new VolumeChangedListener() {
@@ -1781,20 +1783,22 @@ public class GestureController {
               value < prevValue
                   ? Item.ITEM_ACCESSIBILITY_VOLUME_DECREASE
                   : Item.ITEM_ACCESSIBILITY_VOLUME_INCREASE;
-          announceChangedAccessibilityVolume(lastChangeAccessibilityEventId, volumeText, item);
+          announceChangedVolume(
+              lastChangeAccessibilityEventId, volumeText, item, announceAccessibilityChange);
 
           handler.post(() -> volumeMonitor.removeVolumeChangedListener(a11yVolumeChangedListener));
         }
       };
 
   private void changeAccessibilityVolume(EventId eventId, boolean decrease) {
+    boolean announce = volumeMonitor.canAnnounceVolumeChange();
     boolean result =
         pipeline.returnFeedback(
             eventId,
             Feedback.adjustVolume(
                 decrease ? DECREASE_VOLUME : INCREASE_VOLUME, STREAM_TYPE_ACCESSIBILITY));
     if (result) {
-      refreshVolumeChangedListener(eventId);
+      refreshVolumeChangedListener(eventId, announce);
     } else {
       String volumeText =
           service.getString(
@@ -1805,12 +1809,13 @@ public class GestureController {
           decrease
               ? Item.ITEM_ACCESSIBILITY_VOLUME_MINIMUM
               : Item.ITEM_ACCESSIBILITY_VOLUME_MAXIMUM;
-      announceChangedAccessibilityVolume(eventId, volumeText, item);
+      announceChangedVolume(eventId, volumeText, item, announce);
     }
   }
 
   /** Changes the media volume a step and says the new volume. */
   private void changeMediaVolume(EventId eventId, boolean decrease) {
+    boolean announce = volumeMonitor.canAnnounceVolumeChange();
     AudioManager audioManager = (AudioManager) service.getSystemService(Context.AUDIO_SERVICE);
     if (audioManager == null) {
       return;
@@ -1838,32 +1843,27 @@ public class GestureController {
               service.getString(R.string.value_stream_music),
               Math.round(100f * (volume - min) / (max - min)));
     }
-    announceChangedAccessibilityVolume(
+    announceChangedVolume(
         eventId,
         volumeText,
-        decrease ? Item.ITEM_ACCESSIBILITY_VOLUME_DECREASE : Item.ITEM_ACCESSIBILITY_VOLUME_INCREASE);
+        decrease ? Item.ITEM_ACCESSIBILITY_VOLUME_DECREASE : Item.ITEM_ACCESSIBILITY_VOLUME_INCREASE,
+        announce);
   }
 
-  private void refreshVolumeChangedListener(EventId eventId) {
+  private void refreshVolumeChangedListener(EventId eventId, boolean announce) {
     lastChangeAccessibilityEventId = eventId;
+    announceAccessibilityChange = announce;
     // Just in case that we get interrupted in VolumeChangedListener#onVolumeChanged so we failed to
     // remove this listener when the callback is finished.
     volumeMonitor.removeVolumeChangedListener(a11yVolumeChangedListener);
     volumeMonitor.addVolumeChangedListener(a11yVolumeChangedListener);
   }
 
-  private void announceChangedAccessibilityVolume(
-      EventId eventId, String volumeText, TalkBackUI.Item item) {
-    pipeline.returnFeedback(
-        eventId,
-        Feedback.speech(
-            volumeText,
-            SpeakOptions.create()
-                .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
-                .setFlags(
-                    FeedbackItem.FLAG_NO_HISTORY
-                        | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL
-                        | FeedbackItem.FLAG_SKIP_DUPLICATE)));
+  private void announceChangedVolume(
+      EventId eventId, String volumeText, TalkBackUI.Item item, boolean announce) {
+    if (announce && volumeMonitor.canAnnounceVolumeChange()) {
+      pipeline.returnFeedback(eventId, Feedback.speech(volumeText, VolumeFeedback.speakOptions()));
+    }
 
     pipeline.returnFeedback(
         eventId,

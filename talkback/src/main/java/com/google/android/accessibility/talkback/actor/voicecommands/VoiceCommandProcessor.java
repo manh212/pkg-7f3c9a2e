@@ -97,6 +97,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -126,6 +127,7 @@ import com.google.android.accessibility.talkback.permission.PermissionUtils;
 import com.google.android.accessibility.talkback.selector.SelectorController;
 import com.google.android.accessibility.talkback.selector.SelectorController.Setting;
 import com.google.android.accessibility.talkback.selector.SpeechVolumeControl;
+import com.google.android.accessibility.talkback.volume.VolumeFeedback;
 import com.google.android.accessibility.talkback.timer.Stopwatch;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
@@ -1385,15 +1387,24 @@ public class VoiceCommandProcessor {
   private void applyPercent(VoiceCommandParameters.Percent percent) {
     switch (percent.getKind()) {
       case SPEECH_VOLUME -> {
+        boolean announce = service.canAnnounceVolumeChange();
         int applied =
             SpeechVolumeControl.set(
                 service, SharedPreferencesUtils.getSharedPreferences(service), percent.getValue());
-        speakDelayed(service.getString(R.string.selector_speech_volume_value, applied));
+        if (announce) {
+          speakVolumeDelayed(service.getString(R.string.selector_speech_volume_value, applied));
+        }
       }
       case MEDIA_VOLUME -> {
+        boolean announce = service.canAnnounceVolumeChange();
+        service.ignoreSelfVolumeChange(AudioManager.STREAM_MUSIC);
         VoiceCommandActions.setMediaVolumePercent(service, percent.getValue());
-        speakDelayed(
-            service.getString(R.string.voice_param_media_volume_value, percent.getValue()));
+        if (announce) {
+          speakVolumeDelayed(
+              service.getString(
+                  R.string.voice_param_media_volume_value,
+                  VoiceCommandActions.getMediaVolumePercent(service)));
+        }
       }
       case SPEECH_RATE -> {
         int applied = speechRateAndPitchActor.setSpeechRatePercent(percent.getValue());
@@ -2437,6 +2448,12 @@ public class VoiceCommandProcessor {
     pipeline.returnFeedback(
         EVENT_ID_UNTRACKED,
         Feedback.speech(text, speakOptions).setDelayMs(RECOGNITION_SPEECH_DELAY_MS));
+  }
+
+  private void speakVolumeDelayed(String text) {
+    pipeline.returnFeedback(
+        EVENT_ID_UNTRACKED,
+        Feedback.speech(text, VolumeFeedback.speakOptions()).setDelayMs(RECOGNITION_SPEECH_DELAY_MS));
   }
 
   private boolean sendInterpretation(Interpretation.VoiceCommand.Action action, EventId eventId) {

@@ -37,6 +37,7 @@ import com.google.android.accessibility.talkback.Feedback.Speech;
 import com.google.android.accessibility.talkback.Feedback.Speech.Action;
 import com.google.android.accessibility.talkback.Pipeline.FeedbackReturner;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.volume.VolumeFeedback;
 import com.google.android.accessibility.utils.FeatureSupport;
 import com.google.android.accessibility.utils.FormFactorUtils;
 import com.google.android.accessibility.utils.Performance.EventId;
@@ -51,6 +52,7 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /** Listens for and responds to volume changes. */
 public class VolumeMonitor extends SameThreadBroadcastReceiver {
@@ -98,6 +100,7 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
   private final FeedbackReturner pipeline;
   private final AudioManager audioManager;
   private final CallStateMonitor callStateMonitor;
+  private final BooleanSupplier isReadingContent;
   private long callMediaQuietUntil;
   private long explicitVolumeKeyUntil;
 
@@ -117,7 +120,10 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
 
   /** Creates and initializes a new volume monitor. */
   public VolumeMonitor(
-      FeedbackReturner pipeline, Context context, CallStateMonitor callStateMonitor) {
+      FeedbackReturner pipeline,
+      Context context,
+      CallStateMonitor callStateMonitor,
+      BooleanSupplier isReadingContent) {
     if (pipeline == null) {
       throw new IllegalStateException();
     }
@@ -127,6 +133,7 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
     // TODO: See if many objects use the same system services and get them once
     audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
     this.callStateMonitor = callStateMonitor;
+    this.isReadingContent = isReadingContent;
     if (callStateMonitor != null) {
       callStateMonitor.addCallStateChangedListener(
           (oldState, newState) -> {
@@ -189,8 +196,7 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
   }
 
   /**
-   * Called after volume changes. Handles acquiring control of the current stream and providing
-   * feedback.
+   * Called after volume changes to update the volume state and provide feedback.
    *
    * @param streamType The stream type constant.
    * @param volume The current volume.
@@ -203,38 +209,24 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
       return;
     }
 
-    if (FeatureSupport.hasAccessibilityAudioStream(context)
-        && streamType == AudioManager.STREAM_ACCESSIBILITY) {
-      if (getCachedAccessibilityStreamVolume() != volume) {
-        cacheAccessibilityStreamVolume();
-        SharedPreferencesUtils.putIntPref(
-            SharedPreferencesUtils.getSharedPreferences(context),
-            context.getResources(),
-            R.string.pref_a11y_volume_key,
-            volume);
-      }
+    if (streamType == AudioManager.STREAM_ACCESSIBILITY) {
+      storeAccessibilityStreamVolume();
     }
 
+    boolean hasExplicitFeedback =
+        streamType == AudioManager.STREAM_ACCESSIBILITY && !listeners.isEmpty();
     notifyVolumeChangedListener(streamType, volume, prevVolume, getStreamVolume(streamType));
 
-    if (suppressCallMediaAnnouncement(streamType)) {
-      if (currentStream == streamType) releaseControl();
+    if (hasExplicitFeedback
+        || !canAnnounceVolumeChange()
+        || suppressCallMediaAnnouncement(streamType)) {
+      releaseControl();
       return;
     }
-
-    if (currentStream < 0) {
-      // If the current stream hasn't been set, acquire control.
-      currentStream = streamType;
-      AudioManagerCompatUtils.forceVolumeControlStream(audioManager, currentStream);
-      handler.onControlAcquired(streamType);
-      return;
-    }
-
     if (volume == prevVolume) {
-      // Ignore ADJUST_SAME if we've already acquired control.
       return;
     }
-
+    currentStream = streamType;
     handler.releaseControlDelayed();
   }
 
@@ -257,15 +249,15 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
       text = getAnnouncementForStreamType(R.string.template_stream_volume_set, streamType);
     }
 
-    if (!shouldAnnounceStream(streamType)) {
-      handler.post(this::releaseControl);
+    if (!shouldAnnounceStream(streamType) || !canAnnounceVolumeChange()) {
+      releaseControl();
       return;
     }
-    speakWithCompletion(text, streamType, utteranceCompleteRunnable, EVENT_ID_UNTRACKED);
+    speakVolumeChange(text, streamType, EVENT_ID_UNTRACKED);
   }
 
   private void internalSpeakA11yVolumeControlHint() {
-    if (!hintA11yVolumeControl) {
+    if (!hintA11yVolumeControl || !canAnnounceVolumeChange()) {
       return;
     }
 
@@ -293,6 +285,7 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
                 SpeakOptions.create()
                     .setFlags(
                         FeedbackItem.FLAG_NO_HISTORY
+                            | FLAG_SOURCE_IS_VOLUME_CONTROL
                             | FLAG_FORCE_FEEDBACK_EVEN_IF_AUDIO_PLAYBACK_ACTIVE))
             .setHint(context.getString(R.string.hint_a11y_volume_control));
     Part.Builder part = Feedback.Part.builder().setSpeech(speechBuilder.build());
@@ -329,23 +322,27 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
         audioManager.getStreamMaxVolume(AudioManager.STREAM_ACCESSIBILITY);
   }
 
+  public void storeAccessibilityStreamVolume() {
+    if (!FeatureSupport.hasAccessibilityAudioStream(context)) {
+      return;
+    }
+    int previousVolume = cachedAccessibilityStreamVolume;
+    cacheAccessibilityStreamVolume();
+    if (previousVolume != cachedAccessibilityStreamVolume) {
+      SharedPreferencesUtils.putIntPref(
+          SharedPreferencesUtils.getSharedPreferences(context),
+          context.getResources(),
+          R.string.pref_a11y_volume_key,
+          cachedAccessibilityStreamVolume);
+    }
+  }
+
   public int getCachedAccessibilityStreamVolume() {
     return cachedAccessibilityStreamVolume;
   }
 
   public int getCachedAccessibilityMaxVolume() {
     return cachedAccessibilityStreamMaxVolume;
-  }
-
-  /**
-   * Called after control of a particular volume stream has been acquired and the audio stream has
-   * had a chance to quiet down.
-   *
-   * @param streamType The stream type over which control has been acquired.
-   */
-  private void internalOnControlAcquired(int streamType) {
-    LogUtils.v(TAG, "Acquired control of stream %d", streamType);
-    handler.releaseControlDelayed();
   }
 
   /**
@@ -379,47 +376,22 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
    * duration. Announces the current volume and releases control of the stream.
    */
   private void internalOnReleaseControl() {
-    handler.clearReleaseControl();
-
-    final int streamType = currentStream;
-    if (streamType < 0) {
-      // Already released!
+    int streamType = currentStream;
+    releaseControl();
+    if (streamType < 0 || !shouldAnnounceStream(streamType) || !canAnnounceVolumeChange()) {
       return;
     }
-
-    LogUtils.v(TAG, "Released control of stream %d", currentStream);
-
-    if (!shouldAnnounceStream(streamType) || !speakVolumeChanges()) {
-      handler.post(this::releaseControl);
-      return;
-    }
-
-    final String text =
-        getAnnouncementForStreamType(R.string.template_stream_volume_set, streamType);
-
-    EventId eventId = EVENT_ID_UNTRACKED; // Delayed feedback occurs after normal feedback.
-    speakWithCompletion(text, streamType, utteranceCompleteRunnable, eventId);
+    String text = getAnnouncementForStreamType(R.string.template_stream_volume_set, streamType);
+    speakVolumeChange(text, streamType, EVENT_ID_UNTRACKED);
   }
 
-  /** Releases control of the stream. */
   public void releaseControl() {
     currentStream = -1;
-    AudioManagerCompatUtils.forceVolumeControlStream(audioManager, -1);
+    handler.clearReleaseControl();
   }
 
-  /**
-   * Returns whether a stream type should be announced.
-   *
-   * @param streamType The stream type.
-   * @return True if the stream should be announced.
-   */
-  /** Whether the user wants the new volume said after they change it. */
-  private boolean speakVolumeChanges() {
-    return SharedPreferencesUtils.getBooleanPref(
-        SharedPreferencesUtils.getSharedPreferences(context),
-        context.getResources(),
-        R.string.pref_speak_volume_changes_key,
-        R.bool.pref_speak_volume_changes_default);
+  public boolean canAnnounceVolumeChange() {
+    return VolumeFeedback.shouldAnnounce(context, isReadingContent.getAsBoolean());
   }
 
   private boolean shouldAnnounceStream(int streamType) {
@@ -427,30 +399,14 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
       case AudioManager.STREAM_MUSIC ->
           !audioManager.isMusicActive() && !suppressCallMediaAnnouncement(streamType);
       case AudioManager.STREAM_RING -> !suppressCallMediaAnnouncement(streamType);
-      default ->
-          // Announce all other streams by default. The VOICE_CALL stream is
-          // handled by checking the telephony state in speakWithCompletion().
-          true;
+      default -> true;
     };
   }
 
-  /**
-   * Speaks text with a completion action, or just runs the completion action if the volume monitor
-   * should be quiet.
-   *
-   * @param text The text to speak.
-   * @param streamType The type of stream.
-   * @param completedAction The action to run after speaking.
-   */
-  private void speakWithCompletion(
-      String text,
-      int streamType,
-      SpeechController.UtteranceCompleteRunnable completedAction,
-      EventId eventId) {
-    if ((callStateMonitor != null)
-        && (callStateMonitor.getCurrentCallState() != TelephonyManager.CALL_STATE_IDLE)) {
-      // If the phone is busy, don't speak anything.
-      handler.post(this::releaseControl);
+  private void speakVolumeChange(String text, int streamType, EventId eventId) {
+    if (!canAnnounceVolumeChange()
+        || (callStateMonitor != null
+            && callStateMonitor.getCurrentCallState() != TelephonyManager.CALL_STATE_IDLE)) {
       return;
     }
 
@@ -459,8 +415,7 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
             .setQueueMode(SpeechController.QUEUE_MODE_QUEUE)
             .setFlags(
                 FLAG_SOURCE_IS_VOLUME_CONTROL | FLAG_FORCE_FEEDBACK_EVEN_IF_AUDIO_PLAYBACK_ACTIVE)
-            .setUtteranceGroup(SpeechController.UTTERANCE_GROUP_DEFAULT)
-            .setCompletedAction(completedAction);
+            .setUtteranceGroup(SpeechController.UTTERANCE_GROUP_DEFAULT);
     Speech.Builder speechBuilder =
         Speech.builder().setAction(Action.SPEAK).setText(text).setOptions(speakOptions);
 
@@ -476,6 +431,7 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
                 SpeakOptions.create()
                     .setFlags(
                         FeedbackItem.FLAG_NO_HISTORY
+                            | FLAG_SOURCE_IS_VOLUME_CONTROL
                             | FLAG_FORCE_FEEDBACK_EVEN_IF_AUDIO_PLAYBACK_ACTIVE))
             .setHint(context.getString(R.string.hint_a11y_volume_control));
       }
@@ -520,11 +476,17 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
       final int prevValue =
           intent.getIntExtra(AudioManagerCompatUtils.EXTRA_PREV_VOLUME_STREAM_VALUE, -1);
 
-      if (typeAlias < 0 || value < 0 || prevValue < 0) {
+      int stream =
+          type >= 0
+                  && (type == AudioManager.STREAM_ACCESSIBILITY
+                      || typeAlias == AudioManager.STREAM_ACCESSIBILITY)
+              ? type
+              : typeAlias;
+      if (stream < 0 || value < 0 || prevValue < 0) {
         return;
       }
 
-      handler.onVolumeChanged(typeAlias, value, prevValue);
+      handler.onVolumeChanged(stream, value, prevValue);
     } else if (AudioManagerCompatUtils.STREAM_MUTE_CHANGED_ACTION.equals(action)) {
       final int type = intent.getIntExtra(AudioManagerCompatUtils.EXTRA_VOLUME_STREAM_TYPE, -1);
       final boolean state =
@@ -570,24 +532,6 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
 
   private final VolumeHandler handler = new VolumeHandler(this);
 
-  /**
-   * Runnable that hides the volume overlay. Used as a completion action for the "volume set"
-   * utterance.
-   */
-  private final SpeechController.UtteranceCompleteRunnable utteranceCompleteRunnable =
-      new SpeechController.UtteranceCompleteRunnable() {
-        @Override
-        public void run(int status) {
-          releaseControl();
-        }
-      };
-
-  /** This is to check data of Feedback of Pipeline for test purpose. */
-  @VisibleForTesting
-  SpeechController.UtteranceCompleteRunnable getUtteranceCompleteRunnable() {
-    return utteranceCompleteRunnable;
-  }
-
   public void noteUserVolumeKeyPress() {
     explicitVolumeKeyUntil = SystemClock.uptimeMillis() + USER_VOLUME_KEY_GRACE_MS;
   }
@@ -611,17 +555,13 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
 
   /**
    * Handler class for the volume monitor. Transfers volume broadcasts to the service thread.
-   * Maintains timeout actions, including volume control acquisition and release.
+   * Maintains timeouts for the volume announcement and hint.
    */
   private static class VolumeHandler extends WeakReferenceHandler<VolumeMonitor> {
     /** Timeout in milliseconds before the volume control disappears. */
     private final Duration releaseControlTimeoutMs;
 
-    /** Timeout in milliseconds before the audio channel is available. */
-    private static final Duration ACQUIRED_CONTROL_TIMEOUT_MS = Duration.ofMillis(200);
-
     private static final int MSG_VOLUME_CHANGED = 1;
-    private static final int MSG_CONTROL = 2;
     private static final int MSG_RELEASE_CONTROL = 3;
     private static final int MSG_STREAM_MUTED = 4;
     private static final int MSG_VOLUME_BUTTON_HINT = 5;
@@ -643,11 +583,6 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
           final int prevValue = msg.arg2;
 
           parent.internalOnVolumeChanged(type, value, prevValue);
-        }
-        case MSG_CONTROL -> {
-          final int streamType = msg.arg1;
-
-          parent.internalOnControlAcquired(streamType);
         }
         case MSG_RELEASE_CONTROL -> parent.internalOnReleaseControl();
         case MSG_STREAM_MUTED -> {
@@ -683,26 +618,10 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
 
     /** Clears the volume control release timeout. */
     public void clearReleaseControl() {
-      removeMessages(MSG_CONTROL);
       removeMessages(MSG_RELEASE_CONTROL);
       // When we announce the volume change, the a11y volume control hint will be in the volume
       // value announcement.
       removeMessages(MSG_VOLUME_BUTTON_HINT);
-    }
-
-    /**
-     * Starts the volume control acquisition timeout.
-     *
-     * @param type The stream type.
-     * @see #internalOnControlAcquired
-     */
-    public void onControlAcquired(int type) {
-      removeMessages(MSG_CONTROL);
-      removeMessages(MSG_RELEASE_CONTROL);
-
-      // There is a small delay before we can speak.
-      final Message msg = obtainMessage(MSG_CONTROL, type, 0);
-      sendMessageDelayed(msg, ACQUIRED_CONTROL_TIMEOUT_MS.toMillis());
     }
 
     /**

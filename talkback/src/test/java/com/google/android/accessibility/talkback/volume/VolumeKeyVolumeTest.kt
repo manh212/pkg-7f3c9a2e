@@ -103,11 +103,10 @@ class VolumeKeyVolumeTest {
   }
 
   @Test
-  fun selectActiveStream_keepsAccessibilityWhenReadingAndFollowsAssistant() {
+  fun selectActiveStream_keepsMediaWhileReadingAndFollowsAssistant() {
     val assistantStream = 11 // OEM/AOSP STREAM_ASSISTANT
-    // When Meridian is reading alongside background media, adjust accessibility volume.
     assertEquals(
-      STREAM_ACCESSIBILITY,
+      STREAM_MUSIC,
       selectActiveStream(
         MODE_NORMAL,
         listOf(PlaybackSpec(USAGE_MEDIA, STREAM_MUSIC)),
@@ -161,6 +160,38 @@ class VolumeKeyVolumeTest {
         listOf(PlaybackSpec(USAGE_ASSISTANT, USE_DEFAULT_STREAM_TYPE)),
       ),
     )
+  }
+
+  @Test
+  fun selectActiveStream_keepsMediaWhenPlaybackConfigIsMissingOrSuggestsAccessibility() {
+    assertEquals(
+      STREAM_MUSIC,
+      selectActiveStream(MODE_NORMAL, emptyList(), accessibilitySpeaking = true, musicActive = true),
+    )
+    assertEquals(
+      STREAM_MUSIC,
+      selectActiveStream(
+        MODE_NORMAL,
+        listOf(PlaybackSpec(USAGE_MEDIA, STREAM_ACCESSIBILITY)),
+        accessibilitySpeaking = true,
+      ),
+    )
+  }
+
+  @Test
+  fun applyStickyStream_dropsAccessibilityWhenMediaStartsOrSpeechEnds() {
+    for (detected in listOf(STREAM_MUSIC, null)) {
+      assertEquals(
+        STREAM_MUSIC,
+        VolumeKeyVolume.applyStickyStream(
+          detected = detected,
+          fallbackStream = STREAM_MUSIC,
+          recentStream = STREAM_ACCESSIBILITY,
+          recentUptimeMs = 1_000L,
+          nowMs = 1_300L,
+        ),
+      )
+    }
   }
 
   @Test

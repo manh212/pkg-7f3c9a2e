@@ -40,6 +40,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.compositor.Compositor;
 import com.google.android.accessibility.talkback.eventprocessor.EventState;
 import com.google.android.accessibility.talkback.eventprocessor.ProcessorAccessibilityHints;
@@ -293,6 +294,10 @@ public class ScreenFeedbackManager
       boolean forceFeedbackEvenIfAudioPlaybackActive,
       boolean forceFeedbackEvenIfMicrophoneActive, boolean forceFeedbackEvenIfSsbActive,
       boolean sourceIsVolumeControl, int queueMode, boolean windowName) {
+    if (sourceIsVolumeControl && service instanceof TalkBackService talkBack
+        && !talkBack.canAnnounceVolumeChange()) {
+      return;
+    }
     if ((hint != null)) {
       pipeline.returnFeedback(
           eventId, ProcessorAccessibilityHints.screenEventToHint(hint, service, compositor));

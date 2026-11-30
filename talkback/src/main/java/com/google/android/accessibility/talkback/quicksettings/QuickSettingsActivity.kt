@@ -57,6 +57,7 @@ import com.google.android.accessibility.talkback.preference.base.announce
 import com.google.android.accessibility.talkback.shizuku.ShizukuCommand
 import com.google.android.accessibility.talkback.shizuku.ShizukuGrants
 import com.google.android.accessibility.talkback.shizuku.ShizukuShell
+import com.google.android.accessibility.talkback.volume.VolumeFeedback
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.preference.PreferencesActivity
 import com.google.android.libraries.accessibility.utils.log.LogUtils
@@ -702,6 +703,11 @@ class QuickSettingsActivity : AppCompatActivity() {
   private inner class SliderDelegate : View.AccessibilityDelegate() {
     override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
       super.onInitializeAccessibilityNodeInfo(host, info)
+      val binding = host.getTag(R.id.quick_settings_slider) as? SliderBinding
+      if (binding?.control == QuickControl.ACCESSIBILITY_VOLUME ||
+        binding?.control == QuickControl.MEDIA_VOLUME) {
+        info.extras.putBoolean(VolumeFeedback.SLIDER_EXTRA, true)
+      }
       setCell(host, info)
     }
 

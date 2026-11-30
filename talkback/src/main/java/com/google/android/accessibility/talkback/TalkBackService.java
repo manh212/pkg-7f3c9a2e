@@ -237,6 +237,7 @@ import com.google.android.accessibility.talkback.notifications.NotificationReade
 import com.google.android.accessibility.talkback.calls.CallAnnouncements;
 import com.google.android.accessibility.talkback.calls.CallLimitController;
 import com.google.android.accessibility.talkback.volume.TouchExplorationResumePolicy;
+import com.google.android.accessibility.talkback.volume.VolumeFeedback;
 import com.google.android.accessibility.talkback.volume.VolumeKeyManager;
 import com.google.android.accessibility.talkback.volume.VolumeKeyVolume;
 import com.google.android.accessibility.talkback.notifications.NotificationSettings;
@@ -256,6 +257,7 @@ import com.google.android.accessibility.talkback.scripting.ScriptServices;
 import com.google.android.accessibility.talkback.scripting.Scripts;
 import com.google.android.accessibility.talkback.selector.SelectorController;
 import com.google.android.accessibility.talkback.selector.SelectorController.SelectorEventNotifier;
+import com.google.android.accessibility.talkback.selector.StreamVolumeControl;
 import com.google.android.accessibility.talkback.screenelements.ScreenElements;
 import com.google.android.accessibility.talkback.shizuku.ShizukuClipboard;
 import com.google.android.accessibility.talkback.shizuku.ShizukuGrants;
@@ -1492,6 +1494,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (ShizukuClipboard.isReadToast(event)) {
       return;
     }
+    if (VolumeFeedback.isVolumeValueEvent(this, event) && !canAnnounceVolumeChange()) {
+      return;
+    }
     int eventType = event.getEventType();
     if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         || eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
@@ -2323,25 +2328,34 @@ public class TalkBackService extends AccessibilityServiceCompat
     adjustContextualVolume(increase, isTouchInteracting());
   }
 
-  public boolean shouldAdjustSpeechVolumeWhileSpeaking() {
-    if (isEditingText() || isSliderFocused()) {
-      return false;
-    }
-    if (pipeline == null) {
-      return false;
-    }
-    // "While reading" means continuous reading is active, or speech is speaking or queued.
-    // Do NOT require audio to be playing at this instant: during reading the TTS audio has
-    // gaps (utterance boundaries, punctuation pauses), and a press in a gap must still adjust
-    // the speech volume, not the media volume.
-    boolean reading =
-        pipeline.getActorState().getContinuousRead().isActive()
+  public boolean isReadingContent() {
+    return pipeline != null
+        && (pipeline.getActorState().getContinuousRead().isActive()
             || pipeline.getActorState().getSpeechState()
-                .isSpeakingOrQueuedAndNotSourceIsVolumeAnnouncement();
-    return reading
-        && getBooleanPref(
+                .isSpeakingOrQueuedAndNotSourceIsVolumeAnnouncement());
+  }
+
+  public boolean canAnnounceVolumeChange() {
+    return VolumeFeedback.shouldAnnounce(this, isReadingContent());
+  }
+
+  public boolean shouldAdjustSpeechVolumeWhileSpeaking() {
+    if (!isReadingContent()
+        || !getBooleanPref(
             R.string.pref_volume_keys_adjust_speech_while_speaking_key,
-            R.bool.pref_volume_keys_adjust_speech_while_speaking_default);
+            R.bool.pref_volume_keys_adjust_speech_while_speaking_default)
+        || isEditingText()
+        || isSliderFocused()) {
+      return false;
+    }
+    return volumeKeyVolume().wouldAdjustSpeechVolume();
+  }
+
+  private VolumeKeyVolume volumeKeyVolume() {
+    if (volumeKeyVolume == null) {
+      volumeKeyVolume = new VolumeKeyVolume(this);
+    }
+    return volumeKeyVolume;
   }
 
   private boolean isEditingText() {
@@ -2386,17 +2400,19 @@ public class TalkBackService extends AccessibilityServiceCompat
     float target = range.getMin() + (range.getMax() - range.getMin()) * clamped / 100f;
     Bundle args = new Bundle();
     args.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, target);
+    boolean volumeSlider = VolumeFeedback.isVolumeSlider(node);
+    boolean announce = !volumeSlider || canAnnounceVolumeChange();
     boolean set =
         node.performAction(
             AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(), args);
-    if (set) {
+    if (set && announce && (!volumeSlider || canAnnounceVolumeChange())) {
       pipeline
           .getFeedbackReturner()
           .returnFeedback(
               EVENT_ID_UNTRACKED,
               Feedback.speech(
                   getString(R.string.template_seekbar_range, clamped),
-                  SpeakOptions.create()));
+                  volumeSlider ? VolumeFeedback.speakOptions() : SpeakOptions.create()));
     }
   }
 
@@ -2411,157 +2427,63 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   public void adjustSpeechVolumeWhileSpeaking(boolean increase) {
     AudioManager audioManager = getSystemService(AudioManager.class);
-    if (audioManager == null) return;
+    if (audioManager == null) {
+      return;
+    }
     changeContextualVolume(audioManager, AudioManager.STREAM_ACCESSIBILITY, increase);
-    announceSpeechVolumePercent(audioManager);
   }
 
-  /**
-   * Speaks the accessibility-stream volume as a percentage after a speech-volume adjustment,
-   * like {@link #adjustContextualVolume(boolean, boolean)} does — except while text is being
-   * read: then the volume is adjusted silently, so the percentage (QUEUE_MODE_INTERRUPT) does
-   * not cut the sentence being spoken. The percentage is still spoken when the volume is
-   * adjusted while nothing is being read, and when a slider is adjusted on screen. The
-   * announcement deliberately omits {@link FeedbackItem#FLAG_SOURCE_IS_VOLUME_CONTROL}: that
-   * flag would make the speech state report "not speaking" while the percentage is playing, so
-   * a second press during the announcement would adjust the media volume instead of the speech
-   * volume.
-   */
-  private void announceSpeechVolumePercent(AudioManager audioManager) {
-    if (pipeline == null
-        || !getBooleanPref(
-            R.string.pref_speak_volume_changes_key, R.bool.pref_speak_volume_changes_default)) {
-      return;
-    }
-    // Don't interrupt the sentence being read: when continuous reading is active, or speech is
-    // speaking or queued, adjust silently. Checked at execution time, not at the key-down
-    // sample, so the percentage is still spoken if the reading has stopped by the time the
-    // adjustment runs.
-    boolean reading =
-        pipeline.getActorState().getContinuousRead().isActive()
-            || pipeline.getActorState().getSpeechState()
-                .isSpeakingOrQueuedAndNotSourceIsVolumeAnnouncement();
-    if (reading) {
-      return;
-    }
-    int min =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-            ? audioManager.getStreamMinVolume(AudioManager.STREAM_ACCESSIBILITY)
-            : 0;
-    int max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ACCESSIBILITY);
-    if (max <= min) {
-      return;
-    }
-    int percent =
-        Math.round(
-            100f * (audioManager.getStreamVolume(AudioManager.STREAM_ACCESSIBILITY) - min)
-                / (max - min));
-    pipeline
-        .getFeedbackReturner()
-        .returnFeedback(
-            EVENT_ID_UNTRACKED,
-            Feedback.speech(
-                getString(R.string.template_volume_percent, percent),
-                SpeakOptions.create()
-                    .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
-                    .setFlags(
-                        FeedbackItem.FLAG_NO_HISTORY
-                            | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL
-                            | FeedbackItem.FLAG_SKIP_DUPLICATE)));
-  }
-
-  /**
-   * Changes the volume for a volume-key press when the keys are unmanaged: the accessibility
-   * volume while a finger is on the screen, otherwise the volume Android chooses for the key —
-   * that of the media session playing, including the volume of a cast session, when Meridian has
-   * notification access, or else the music stream. No system volume panel is shown while a finger
-   * is on the screen; otherwise it is. [repeating] while the key is held, so the same session is
-   * used for the whole hold.
-   */
   public void adjustUnmanagedVolumeKey(boolean increase, boolean touching, boolean repeating) {
     if (touching) {
       adjustContextualVolume(increase, true);
       return;
     }
-    if (volumeKeyVolume == null) {
-      volumeKeyVolume = new VolumeKeyVolume(this);
-    }
-    boolean speaking =
-        speechController != null && speechController.state.isSpeakingNonVolumeControl();
-    volumeKeyVolume.adjust(
+    volumeKeyVolume().adjust(
         increase ? KeyEvent.KEYCODE_VOLUME_UP : KeyEvent.KEYCODE_VOLUME_DOWN,
         repeating,
         AudioManager.STREAM_MUSIC,
-        /* showUi= */ true,
-        speaking);
+        /* showUi= */ true);
   }
 
   /** As {@link #adjustContextualVolume(boolean)}, with the touch state given by the caller. */
   public void adjustContextualVolume(boolean increase, boolean touching) {
-    AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+    AudioManager audioManager = getSystemService(AudioManager.class);
     if (audioManager == null || pipeline == null) {
       return;
     }
-    if (volumeKeyVolume == null) {
-      volumeKeyVolume = new VolumeKeyVolume(this);
-    }
-    boolean speaking =
-        speechController != null && speechController.state.isSpeakingNonVolumeControl();
+    VolumeKeyVolume keyVolume = volumeKeyVolume();
     int stream;
     if (touching) {
-      volumeKeyVolume.clearStickyStream();
+      keyVolume.clearStickyStream();
       stream = AudioManager.STREAM_ACCESSIBILITY;
     } else {
       stream =
-          volumeKeyVolume.resolveContextualStreamSticky(
-              AudioManager.STREAM_MUSIC, speaking, SystemClock.uptimeMillis());
+          keyVolume.resolveContextualStreamSticky(
+              AudioManager.STREAM_MUSIC,
+              /* accessibilitySpeaking= */ false,
+              SystemClock.uptimeMillis());
     }
     if (stream == AudioManager.USE_DEFAULT_STREAM_TYPE) {
       audioManager.adjustSuggestedStreamVolume(
-          increase ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER,
-          AudioManager.USE_DEFAULT_STREAM_TYPE,
-          0);
+          increase ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, stream, 0);
       return;
     }
+    boolean announce = canAnnounceVolumeChange();
     changeContextualVolume(audioManager, stream, increase);
-    if (!getBooleanPref(
-        R.string.pref_speak_volume_changes_key, R.bool.pref_speak_volume_changes_default)) {
+    if (!announce || !canAnnounceVolumeChange()) {
       return;
     }
-    int min = 0;
-    int max;
-    int current;
+    int percent;
     try {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        try {
-          min = audioManager.getStreamMinVolume(stream);
-        } catch (IllegalArgumentException e) {
-          min = 0;
-        }
-      }
-      max = audioManager.getStreamMaxVolume(stream);
-      current = audioManager.getStreamVolume(stream);
+      percent = StreamVolumeControl.percent(this, stream);
     } catch (IllegalArgumentException e) {
-      LogUtils.w(TAG, "Cannot read volume for stream %d: %s", stream, e);
       return;
     }
-    if (max <= min) {
-      return;
-    }
-    int percent = Math.round(100f * (current - min) / (max - min));
-    pipeline
-        .getFeedbackReturner()
-        .returnFeedback(
-            EVENT_ID_UNTRACKED,
-            Feedback.speech(
-                getString(R.string.template_volume_percent, percent),
-                SpeakOptions.create()
-                    .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
-                    .setFlags(
-                        FeedbackItem.FLAG_NO_HISTORY
-                            | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL
-                            | FeedbackItem.FLAG_SKIP_DUPLICATE
-                            | FeedbackItem.FLAG_SOURCE_IS_VOLUME_CONTROL)));
+    pipeline.getFeedbackReturner().returnFeedback(
+        EVENT_ID_UNTRACKED,
+        Feedback.speech(
+            getString(R.string.template_volume_percent, percent),
+            VolumeFeedback.speakOptions()));
   }
 
   private void changeContextualVolume(AudioManager audioManager, int stream, boolean increase) {
@@ -2572,6 +2494,9 @@ public class TalkBackService extends AccessibilityServiceCompat
         increase ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER,
         0,
         getClass().getName());
+    if (stream == AudioManager.STREAM_ACCESSIBILITY && volumeMonitor != null) {
+      volumeMonitor.storeAccessibilityStreamVolume();
+    }
   }
 
   @Override
@@ -3522,7 +3447,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     voiceCommandProcessor.setListMenuManager(menuManager);
     focuser.setMenuManager(menuManager);
 
-    volumeMonitor = new VolumeMonitor(pipeline.getFeedbackReturner(), this, callStateMonitor);
+    volumeMonitor =
+        new VolumeMonitor(
+            pipeline.getFeedbackReturner(), this, callStateMonitor, this::isReadingContent);
     selectorController =
         new SelectorController(
             this,

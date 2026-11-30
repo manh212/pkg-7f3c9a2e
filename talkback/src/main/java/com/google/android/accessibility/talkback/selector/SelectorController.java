@@ -111,6 +111,7 @@ import com.google.android.accessibility.talkback.menurules.NodeMenuRuleCreator;
 import com.google.android.accessibility.talkback.menurules.TextEntityMenu;
 import com.google.android.accessibility.talkback.monitor.VolumeMonitor;
 import com.google.android.accessibility.talkback.monitor.VolumeMonitor.VolumeChangedListener;
+import com.google.android.accessibility.talkback.volume.VolumeFeedback;
 import com.google.android.accessibility.talkback.recognition.LiveRecognition;
 import com.google.android.accessibility.talkback.scripting.ScriptReadingControl;
 import com.google.android.accessibility.talkback.scripting.Scripts;
@@ -3133,9 +3134,12 @@ public class SelectorController implements UserInputEventListener {
   }
 
   private void changeSpeechVolume(EventId eventId, boolean increase) {
+    boolean announce = volumeMonitor.canAnnounceVolumeChange();
     int volume = SpeechVolumeControl.change(context, prefs, increase);
     String announcement = context.getString(R.string.selector_speech_volume_value, volume);
-    announceSetting(eventId, announcement, getAdjustSelectedSettingGestures());
+    if (announce) {
+      announceVolumeSetting(eventId, announcement);
+    }
     showQuickMenuActionOverlay(eventId, announcement);
   }
 
@@ -3506,6 +3510,7 @@ public class SelectorController implements UserInputEventListener {
   }
 
   private EventId lastChangeAccessibilityEventId;
+  private boolean announceAccessibilityChange;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final VolumeChangedListener a11yVolumeChangedListener =
       new VolumeChangedListener() {
@@ -3522,7 +3527,9 @@ public class SelectorController implements UserInputEventListener {
                       ? R.string.template_accessibility_volume_change_decrease
                       : R.string.template_accessibility_volume_change_increase,
                   percent);
-          announceSetting(lastChangeAccessibilityEventId, displayText, getAdjustSelectedSettingGestures());
+          if (announceAccessibilityChange) {
+            announceVolumeSetting(lastChangeAccessibilityEventId, displayText);
+          }
           TalkBackUI.Item item =
               value < prevValue
                   ? Item.ITEM_ACCESSIBILITY_VOLUME_DECREASE
@@ -3551,12 +3558,15 @@ public class SelectorController implements UserInputEventListener {
 
   /** Raises or lowers the stream volume of {@code setting} one step and says the new volume. */
   private void changeStreamVolume(EventId eventId, Setting setting, boolean isNext) {
+    boolean announce = volumeMonitor.canAnnounceVolumeChange();
     String displayText =
         StreamVolumeControl.change(
             context,
             STREAM_VOLUMES.get(setting).stream,
             /* lower= */ NavigationMode.isModeTwo(context) ? !isNext : isNext);
-    announceSetting(eventId, displayText, getAdjustSelectedSettingGestures());
+    if (announce) {
+      announceVolumeSetting(eventId, displayText);
+    }
     showQuickMenuActionOverlay(eventId, displayText);
   }
 
@@ -3588,13 +3598,14 @@ public class SelectorController implements UserInputEventListener {
 
   /** Perform Accessibility volume change. */
   public void changeAccessibilityVolume(EventId eventId, boolean decreaseVolume) {
+    boolean announce = volumeMonitor.canAnnounceVolumeChange();
     boolean result =
         pipeline.returnFeedback(
             eventId,
             Feedback.adjustVolume(
                 decreaseVolume ? DECREASE_VOLUME : INCREASE_VOLUME, STREAM_TYPE_ACCESSIBILITY));
     if (result) {
-      refreshVolumeChangedListener(eventId);
+      refreshVolumeChangedListener(eventId, announce);
     } else {
       String displayText =
           atLimit(
@@ -3603,12 +3614,21 @@ public class SelectorController implements UserInputEventListener {
                   : R.string.template_volume_change_maximum,
               context.getString(
                   R.string.tb_template_percent, String.valueOf(accessibilityVolumePercent())));
-      announceSetting(eventId, displayText, getAdjustSelectedSettingGestures());
+      if (announce) {
+        announceVolumeSetting(eventId, displayText);
+      }
       TalkBackUI.Item item =
           decreaseVolume
               ? Item.ITEM_ACCESSIBILITY_VOLUME_MINIMUM
               : Item.ITEM_ACCESSIBILITY_VOLUME_MAXIMUM;
       showQuickMenuActionOverlay(eventId, displayText, item);
+    }
+  }
+
+  private void announceVolumeSetting(EventId eventId, String text) {
+    if (volumeMonitor.canAnnounceVolumeChange() && !TextUtils.isEmpty(text)) {
+      pipeline.returnFeedback(eventId, Feedback.speech(text, VolumeFeedback.speakOptions()));
+      selectorEventNotifier.onSelectorSettingAnnounced(text);
     }
   }
 
@@ -3693,8 +3713,9 @@ public class SelectorController implements UserInputEventListener {
                         | FeedbackItem.FLAG_SKIP_DUPLICATE)));
   }
 
-  private void refreshVolumeChangedListener(EventId eventId) {
+  private void refreshVolumeChangedListener(EventId eventId, boolean announce) {
     lastChangeAccessibilityEventId = eventId;
+    announceAccessibilityChange = announce;
     volumeMonitor.removeVolumeChangedListener(a11yVolumeChangedListener);
     volumeMonitor.addVolumeChangedListener(a11yVolumeChangedListener);
   }

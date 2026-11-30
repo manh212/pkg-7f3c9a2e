@@ -26,6 +26,7 @@ import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 import com.google.android.accessibility.talkback.ActorState;
 import com.google.android.accessibility.talkback.TalkBackService;
+import com.google.android.accessibility.talkback.volume.VolumeKeyVolume;
 import com.google.android.accessibility.utils.AccessibilityEventListener;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.ServiceKeyEventListener;
@@ -187,12 +188,22 @@ public class ProcessorVolumeStream
     final int talkBackStream = FailoverTextToSpeech.getSpeechAudioStream(context);
     boolean shouldRouteToTalkBackStream;
 
-    // While continuous reading is active, we do not want to show the UI and interrupt continuous
-    // reading.
-    if (startedDuringTouch
-        || isTouchInteracting
-        || actorState.getContinuousRead().isActive()
-        || touchInteractingIndicator.isTouchInteracting()) {
+    boolean touching =
+        startedDuringTouch || isTouchInteracting || touchInteractingIndicator.isTouchInteracting();
+    if (!touching
+        && Integer.valueOf(AudioManager.STREAM_MUSIC)
+            .equals(VolumeKeyVolume.detectActiveStream(audioManager, false))) {
+      mostRecentVolumeKeyAdjustment.onKeyPressed();
+      mostRecentVolumeKeyAdjustment.stream = AudioManager.STREAM_MUSIC;
+      AudioManagerCompatUtils.adjustStreamVolume(
+          audioManager,
+          AudioManager.STREAM_MUSIC,
+          direction,
+          DEFAULT_FLAGS_FOR_DEFAULT_STREAM,
+          getClass().getName());
+      return;
+    }
+    if (touching || actorState.getContinuousRead().isActive()) {
       shouldRouteToTalkBackStream = true;
     } else {
       boolean mostRecentAdjustmentJustHappened = mostRecentVolumeKeyAdjustment.onKeyPressed();

@@ -30,6 +30,7 @@ import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.VisibleForTesting
 import com.google.android.accessibility.talkback.notificationlist.NotificationListService
+import com.google.android.accessibility.utils.compat.media.AudioManagerCompatUtils
 
 /**
  * Changes the volume for a volume key press kept from Android, following whichever audio stream is
@@ -83,41 +84,35 @@ class VolumeKeyVolume(private val context: Context) {
     return resolved
   }
 
-  /** Overload preserving 4-arg callers with [accessibilitySpeaking] = false. */
-  fun adjust(keyCode: Int, repeated: Boolean, stream: Int, showUi: Boolean) {
-    adjust(keyCode, repeated, stream, showUi, accessibilitySpeaking = false)
+  fun wouldAdjustSpeechVolume(): Boolean {
+    val audio = audioManager ?: return false
+    val stream = applyStickyStream(
+      detected = detectActiveStream(audio, accessibilitySpeaking = true),
+      fallbackStream = AudioManager.STREAM_MUSIC,
+      recentStream = recentAdjustedStream,
+      recentUptimeMs = recentAdjustUptimeMs,
+      nowMs = SystemClock.uptimeMillis(),
+    )
+    return stream == AudioManager.STREAM_ACCESSIBILITY &&
+      volumeSession()?.playbackInfo?.playbackType != MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
   }
 
-  /**
-   * Changes the volume as a press of [keyCode] does, [repeated] while the key is held, starting
-   * from [stream]: prefers any live playback stream (call, ringtone, alarm, assistant, Meridian
-   * speech when [accessibilitySpeaking], notification, media), then an active media session, and
-   * finally [stream]. Android's volume panel shows only with [showUi].
-   */
-  fun adjust(
-    keyCode: Int,
-    repeated: Boolean,
-    stream: Int,
-    showUi: Boolean,
-    accessibilitySpeaking: Boolean,
-  ) {
+  fun adjust(keyCode: Int, repeated: Boolean, stream: Int, showUi: Boolean) {
     val audio = audioManager ?: return
     val direction = direction(keyCode)
     val flags = volumeFlags(repeated, showUi)
     val nowMs = SystemClock.uptimeMillis()
     if (!repeated) {
-      val detected = detectActiveStream(audio, accessibilitySpeaking)
-      val sticky =
-        if (
-          recentAdjustedStream != null &&
-            nowMs >= recentAdjustUptimeMs &&
-            (nowMs - recentAdjustUptimeMs) <= STICKY_STREAM_WINDOW_MS &&
-            !isInterruptingPriorityStream(detected)
-        ) {
-          recentAdjustedStream
-        } else {
-          detected
-        }
+      val detected = detectActiveStream(audio, accessibilitySpeaking = false)
+      val sticky = applyStickyStream(
+        detected,
+        stream,
+        recentAdjustedStream,
+        recentAdjustUptimeMs,
+        nowMs,
+      ).takeIf {
+        detected != null || it != stream || prefersStream(stream, audio)
+      }
       lockedActiveStream = sticky
       session =
         if (sticky != null || prefersStream(stream, audio)) null else volumeSession()
@@ -126,7 +121,7 @@ class VolumeKeyVolume(private val context: Context) {
     if (activeStream != null) {
       recentAdjustedStream = activeStream
       recentAdjustUptimeMs = nowMs
-      audio.adjustSuggestedStreamVolume(direction, activeStream, flags)
+      adjustStream(audio, activeStream, direction, flags)
       return
     }
     recentAdjustedStream = stream
@@ -134,18 +129,29 @@ class VolumeKeyVolume(private val context: Context) {
     val session = session
     val info = session?.playbackInfo
     if (session == null || info == null) {
-      audio.adjustSuggestedStreamVolume(direction, stream, flags)
+      adjustStream(audio, stream, direction, flags)
       return
     }
     if (info.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE) {
       session.adjustVolume(direction, flags)
       return
     }
-    audio.adjustSuggestedStreamVolume(
-      direction,
-      localSessionStream(info.audioAttributes.volumeControlStream, stream, audio.isMusicActive),
-      flags,
+    val sessionStream = localSessionStream(
+      info.audioAttributes.volumeControlStream, stream, audio.isMusicActive,
     )
+    val resolved = if (stream == AudioManager.STREAM_MUSIC &&
+      (sessionStream == AudioManager.STREAM_ACCESSIBILITY ||
+        sessionStream == AudioManager.USE_DEFAULT_STREAM_TYPE)) stream else sessionStream
+    recentAdjustedStream = resolved
+    adjustStream(audio, resolved, direction, flags)
+  }
+
+  private fun adjustStream(audio: AudioManager, stream: Int, direction: Int, flags: Int) {
+    if (stream == AudioManager.USE_DEFAULT_STREAM_TYPE) {
+      audio.adjustSuggestedStreamVolume(direction, stream, flags)
+    } else {
+      AudioManagerCompatUtils.adjustStreamVolume(audio, stream, direction, flags, TAG)
+    }
   }
 
   /** Whether Android changes [stream] rather than the session's volume: it is playing. */
@@ -198,7 +204,9 @@ class VolumeKeyVolume(private val context: Context) {
         recentStream != null &&
           nowMs >= recentUptimeMs &&
           (nowMs - recentUptimeMs) <= STICKY_STREAM_WINDOW_MS &&
-          !isInterruptingPriorityStream(detected)
+          !isInterruptingPriorityStream(detected) &&
+          !(detected == AudioManager.STREAM_MUSIC && recentStream == AudioManager.STREAM_ACCESSIBILITY) &&
+          !(recentStream == AudioManager.STREAM_ACCESSIBILITY && detected == null)
       ) {
         return recentStream
       }
@@ -213,8 +221,8 @@ class VolumeKeyVolume(private val context: Context) {
 
     /**
      * Resolves the best contextual audio stream to adjust: follows any active call/VoIP, ringtone,
-     * alarm, assistant, Meridian speech (when [accessibilitySpeaking] or accessibility playback is
-     * active), notification, or media playback, falling back to [fallbackStream] when idle.
+     * alarm, assistant, media, Meridian speech when [accessibilitySpeaking], or notification
+     * playback, falling back to [fallbackStream] when idle.
      */
     @JvmStatic
     fun resolveContextualStream(
@@ -249,7 +257,8 @@ class VolumeKeyVolume(private val context: Context) {
         } else {
           emptyList()
         }
-      return selectActiveStream(mode, playbacks, accessibilitySpeaking)
+      val musicActive = try { audio.isMusicActive } catch (_: RuntimeException) { false }
+      return selectActiveStream(mode, playbacks, accessibilitySpeaking, musicActive)
     }
 
     /**
@@ -262,14 +271,15 @@ class VolumeKeyVolume(private val context: Context) {
       audioMode: Int,
       playbacks: List<PlaybackSpec>,
       accessibilitySpeaking: Boolean = false,
+      musicActive: Boolean = false,
     ): Int? {
       when (audioMode) {
         AudioManager.MODE_IN_CALL,
         AudioManager.MODE_IN_COMMUNICATION -> return AudioManager.STREAM_VOICE_CALL
         AudioManager.MODE_RINGTONE -> return AudioManager.STREAM_RING
       }
-      var bestPriority = Int.MAX_VALUE
-      var bestStream: Int? = null
+      var bestPriority = if (musicActive) 5 else Int.MAX_VALUE
+      var bestStream: Int? = if (musicActive) AudioManager.STREAM_MUSIC else null
       for (spec in playbacks) {
         val (priority, stream) = classifyPlayback(spec, accessibilitySpeaking) ?: continue
         if (priority < bestPriority) {
@@ -277,9 +287,7 @@ class VolumeKeyVolume(private val context: Context) {
           bestStream = stream
         }
       }
-      // If Meridian is actively reading and no higher-priority call/ringtone/alarm/assistant is
-      // active, prioritize STREAM_ACCESSIBILITY over background media/notifications.
-      if (accessibilitySpeaking && 5 < bestPriority) {
+      if (accessibilitySpeaking && 6 < bestPriority) {
         return AudioManager.STREAM_ACCESSIBILITY
       }
       return bestStream
@@ -305,18 +313,18 @@ class VolumeKeyVolume(private val context: Context) {
           // Only adjust accessibility volume when Meridian is actively reading real content
           // (not a volume-percentage announcement or lingering audio track).
           if (accessibilitySpeaking) {
-            5 to (directStream ?: AudioManager.STREAM_ACCESSIBILITY)
+            6 to AudioManager.STREAM_ACCESSIBILITY
           } else {
             null
           }
         AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE ->
-          6 to (directStream ?: AudioManager.STREAM_MUSIC)
+          7 to (directStream ?: AudioManager.STREAM_MUSIC)
         AudioAttributes.USAGE_NOTIFICATION,
         AudioAttributes.USAGE_NOTIFICATION_EVENT ->
-          7 to (directStream ?: AudioManager.STREAM_NOTIFICATION)
+          8 to (directStream ?: AudioManager.STREAM_NOTIFICATION)
         AudioAttributes.USAGE_MEDIA,
         AudioAttributes.USAGE_GAME ->
-          8 to (directStream ?: AudioManager.STREAM_MUSIC)
+          5 to AudioManager.STREAM_MUSIC
         else -> directStream?.let { 9 to it }
       }
     }
