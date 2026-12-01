@@ -6,6 +6,7 @@ import android.content.pm.PackageInfo
 import android.widget.Toast
 import androidx.lifecycle.MutableLiveData
 import com.google.android.accessibility.talkback.R
+import java.io.File
 import java.util.concurrent.Executors
 
 internal object KeyboardStore {

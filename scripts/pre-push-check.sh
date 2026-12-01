@@ -115,7 +115,7 @@ python3 - <<'PYEOF'
 import glob, re, sys
 
 settings = open('settings.gradle', encoding='utf-8').read()
-includes = {m.group(1).lstrip(':') for m in
+includes = {''} | {m.group(1).lstrip(':') for m in
             re.finditer(r"include\s+\(?\s*['\"]([^'\"]+)['\"]", settings)}
 problems = 0
 for gradle in sorted(glob.glob('**/*.gradle', recursive=True)):
