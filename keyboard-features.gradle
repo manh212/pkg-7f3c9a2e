@@ -84,6 +84,7 @@ dependencies {
     implementation libs.androidx.core
     implementation libs.androidx.fragment
     implementation libs.androidx.preference
+    implementation libs.checker.qual
     if (keyboardName == "vietnamese") {
         implementation libs.onnxruntime.android
     }
