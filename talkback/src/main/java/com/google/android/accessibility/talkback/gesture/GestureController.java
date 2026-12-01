@@ -1415,7 +1415,7 @@ public class GestureController {
       return;
     }
     String action = gestureShortcutMapping.getActionKeyFromGestureId(gestureId);
-    if (VietnameseKeyboardService.shouldSuppressScrollGesturesOnScreen()
+    if (VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()
         && isKeyboardOpenSuppressedScrollAction(action)) {
       return;
     }

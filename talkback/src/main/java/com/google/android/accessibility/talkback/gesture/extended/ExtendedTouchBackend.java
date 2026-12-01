@@ -22,6 +22,7 @@ import com.google.android.accessibility.talkback.TouchInteractionMonitor;
 import com.google.android.accessibility.talkback.focusmanagement.FocusFeedbackMapper;
 import com.google.android.accessibility.talkback.gesture.GestureController;
 import com.google.android.accessibility.talkback.gesture.GestureShortcutMapping;
+import com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardService;
 import com.google.android.accessibility.talkback.gesture.TwoFingerRotationTracker;
 import com.google.android.accessibility.talkback.tutorial.TutorialHooks;
 import com.google.android.accessibility.utils.LatencyExperiments;
@@ -398,6 +399,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         }
         if (rotationTracker.isScroll()
             && !heldTwoFingerGesture
+            && !VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()
             && state == TouchInteractionController.STATE_TOUCH_INTERACTING
             && event.getPointerCount() == 2) {
           if (action != MotionEvent.ACTION_MOVE || !trackTwoFingerScroll(event)) {
@@ -412,6 +414,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
       if (event.getPointerCount() == 2
           && event.getActionMasked() == MotionEvent.ACTION_MOVE
           && !heldTwoFingerGesture
+          && !VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()
           && !(rotationEnabled && rotationTracker.isPossibleRotation())
           && distorted(event)) {
         delegate();
@@ -620,6 +623,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
 
   private boolean trackTwoFingerScroll(MotionEvent event) {
     if (!twoFingerTracking || heldTwoFingerGesture || event.getPointerCount() != 2
+        || VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()
         || controllerState() != TouchInteractionController.STATE_TOUCH_INTERACTING) return false;
     int first = event.findPointerIndex(dragPointerId);
     int second = event.findPointerIndex(otherPointerId);

@@ -111,7 +111,6 @@ class VietnameseKeyboardService : InputMethodService() {
   private var spaceCursorScrub = false
   private var spaceScrubThresholdDp = 20
   private var twoFingerGestures = false
-  private var gesturesOnScreen = false
   private var gesture2fTap = "read_all"
   private var gesture2fDoubleTap = "toggle_symbols"
   private var gesture2fUp = "prev_char"
@@ -197,7 +196,6 @@ class VietnameseKeyboardService : InputMethodService() {
       key == PREF_SPACE_CURSOR_SCRUB ||
       key == PREF_SPACE_SCRUB_THRESHOLD ||
       key == PREF_TWO_FINGER_GESTURES ||
-      key == PREF_GESTURES_ON_SCREEN ||
       key == KeyboardEchoSettings.key(resources, ON_SCREEN_KEYBOARD)) readPreferences()
   }
 
@@ -564,7 +562,6 @@ class VietnameseKeyboardService : InputMethodService() {
     spaceCursorScrub = prefs.getBoolean(PREF_SPACE_CURSOR_SCRUB, false)
     spaceScrubThresholdDp = prefs.getInt(PREF_SPACE_SCRUB_THRESHOLD, 20).coerceIn(8, 60)
     twoFingerGestures = prefs.getBoolean(PREF_TWO_FINGER_GESTURES, false)
-    gesturesOnScreen = prefs.getBoolean(PREF_GESTURES_ON_SCREEN, false)
     gesture2fTap = prefs.getString(PREF_GESTURE_2F_TAP, "read_all") ?: "read_all"
     gesture2fDoubleTap = prefs.getString(PREF_GESTURE_2F_DOUBLE_TAP, "toggle_symbols") ?: "toggle_symbols"
     gesture2fUp = prefs.getString(PREF_GESTURE_2F_UP, "prev_char") ?: "prev_char"
@@ -645,11 +642,10 @@ class VietnameseKeyboardService : InputMethodService() {
       doubleSpacePeriod = this@VietnameseKeyboardService.doubleSpacePeriod
       enterQuickSend = this@VietnameseKeyboardService.enterQuickSend
       shiftHoldLanguage = this@VietnameseKeyboardService.shiftHoldLanguage
-      val suppressSurfaceGestures =
-        this@VietnameseKeyboardService.gesturesOnScreen && method == DIRECT_SILENT_TYPING
-      spaceCursorScrub = this@VietnameseKeyboardService.spaceCursorScrub && !suppressSurfaceGestures
+      spaceCursorScrub =
+        this@VietnameseKeyboardService.spaceCursorScrub && method != DIRECT_SILENT_TYPING
       spaceScrubThresholdDp = this@VietnameseKeyboardService.spaceScrubThresholdDp
-      twoFingerGestures = this@VietnameseKeyboardService.twoFingerGestures && !suppressSurfaceGestures
+      twoFingerGestures = false
       twoFingerDoubleTapEnabled = this@VietnameseKeyboardService.gesture2fDoubleTap != "none"
       onSpaceScrub = ::handleSpaceScrub
       onTwoFingerGesture = { handleTwoFingerGesture(it) }
@@ -1869,15 +1865,15 @@ class VietnameseKeyboardService : InputMethodService() {
     @Volatile private var activeInstance: VietnameseKeyboardService? = null
 
     @JvmStatic
-    fun shouldSuppressScrollGesturesOnScreen(): Boolean {
+    fun shouldTakeOverTwoFingerGesturesOnScreen(): Boolean {
       val service = activeInstance ?: return false
-      return service.isInputViewShown && service.gesturesOnScreen
+      return service.isInputViewShown && service.twoFingerGestures
     }
 
     @JvmStatic
     fun handleScreenTwoFingerGesture(actionGestureId: Int): Boolean {
       val service = activeInstance ?: return false
-      if (!service.isInputViewShown || !service.twoFingerGestures || !service.gesturesOnScreen) {
+      if (!service.isInputViewShown || !service.twoFingerGestures) {
         return false
       }
       val mapped = when (actionGestureId) {
@@ -1887,13 +1883,16 @@ class VietnameseKeyboardService : InputMethodService() {
         AccessibilityService.GESTURE_2_FINGER_SWIPE_DOWN -> VietnameseKeyboardView.GESTURE_2F_DOWN
         AccessibilityService.GESTURE_2_FINGER_SWIPE_LEFT -> VietnameseKeyboardView.GESTURE_2F_LEFT
         AccessibilityService.GESTURE_2_FINGER_SWIPE_RIGHT -> VietnameseKeyboardView.GESTURE_2F_RIGHT
+        AccessibilityService.GESTURE_2_FINGER_TRIPLE_TAP,
+        AccessibilityService.GESTURE_2_FINGER_DOUBLE_TAP_AND_HOLD,
+        AccessibilityService.GESTURE_2_FINGER_TRIPLE_TAP_AND_HOLD -> return true
         else -> return false
       }
-      return service.handleTwoFingerGesture(mapped)
+      service.handleTwoFingerGesture(mapped)
+      return true
     }
 
     private const val PREF_TWO_FINGER_GESTURES = "pref_vietnamese_keyboard_two_finger_gestures"
-    private const val PREF_GESTURES_ON_SCREEN = "pref_vietnamese_keyboard_gestures_on_screen"
     private const val PREF_GESTURE_2F_TAP = "pref_vietnamese_keyboard_gesture_2f_tap"
     private const val PREF_GESTURE_2F_DOUBLE_TAP = "pref_vietnamese_keyboard_gesture_2f_double_tap"
     private const val PREF_GESTURE_2F_UP = "pref_vietnamese_keyboard_gesture_2f_up"
