@@ -80,6 +80,7 @@ ALLOWLIST_EXACT = {
     "com/google/android/accessibility/utils/output/SpeechControllerImpl",
     "com/google/android/accessibility/utils/output/VoiceProfiles",
     "com/google/android/accessibility/utils/widget/KeyboardSafeEditText",
+    "com/google/android/libraries/accessibility/utils/log/LogUtils",
 }
 
 BLOCKED_PREFIXES = (
@@ -221,6 +222,7 @@ def main():
     args = parser.parse_args()
 
     all_classes: dict[str, bytes] = {}
+    kotlin_modules: dict[str, bytes] = {}
     for root in args.inputs:
         if not root.exists():
             continue
@@ -233,6 +235,9 @@ def main():
         elif root.suffix in (".jar", ".aar"):
             with zipfile.ZipFile(root) as zf:
                 for name in sorted(zf.namelist()):
+                    if name.startswith("META-INF/") and name.endswith(".kotlin_module"):
+                        kotlin_modules.setdefault(name, zf.read(name))
+                        continue
                     if not name.endswith(".class"):
                         continue
                     cls = name[:-6]
@@ -259,6 +264,8 @@ def main():
     with zipfile.ZipFile(args.output, "w", compression=zipfile.ZIP_DEFLATED) as out:
         for cls in sorted(collected):
             out.writestr(cls + ".class", collected[cls])
+        for km_name in sorted(kotlin_modules):
+            out.writestr(km_name, kotlin_modules[km_name])
     print(f"Exported {len(collected)} stripped ABI stub classes (with transitive supertypes) to {args.output}")
 
 

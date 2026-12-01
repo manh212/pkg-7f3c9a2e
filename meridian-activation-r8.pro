@@ -215,3 +215,4 @@
 -keep class com.google.android.accessibility.utils.output.VoiceProfiles { *; }
 -keep class com.google.android.accessibility.utils.output.VoiceProfiles$* { *; }
 -keep class com.google.android.accessibility.utils.widget.KeyboardSafeEditText { *; }
+-keep class com.google.android.libraries.accessibility.utils.log.LogUtils { *; }
