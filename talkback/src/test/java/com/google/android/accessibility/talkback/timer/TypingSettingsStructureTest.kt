@@ -79,6 +79,7 @@ class TypingSettingsStructureTest {
         "pref_vietnamese_keyboard_rows_screen",
         "pref_vietnamese_keyboard_typing_screen",
         "pref_vietnamese_keyboard_shortcuts_screen",
+        "pref_vietnamese_keyboard_gestures_screen",
       ),
       rows.map { it.first },
     )
@@ -94,6 +95,7 @@ class TypingSettingsStructureTest {
         "VietnameseKeyboardRowsFragment",
         "VietnameseKeyboardTypingFragment",
         "VietnameseKeyboardShortcutsFragment",
+        "VietnameseKeyboardGesturesFragment",
       ),
       rows.map { it.second?.substringAfterLast('.') },
     )
@@ -138,6 +140,7 @@ class TypingSettingsStructureTest {
         "pref_vietnamese_keyboard_release_speech",
         "pref_vietnamese_keyboard_double_tap",
         "pref_vietnamese_keyboard_tap_hold",
+        "pref_vietnamese_keyboard_space_scrub_threshold",
       ),
       rowsOf(R.xml.vietnamese_keyboard_timing_preferences).map { it.first },
     )
@@ -172,6 +175,10 @@ class TypingSettingsStructureTest {
         "pref_vietnamese_keyboard_word_suggestions",
         "pref_vietnamese_keyboard_spell_check",
         "pref_vietnamese_keyboard_ai_spell_model",
+        "pref_vietnamese_keyboard_auto_space_punctuation",
+        "pref_vietnamese_keyboard_enter_quick_send",
+        "pref_vietnamese_keyboard_shift_hold_language",
+        "pref_vietnamese_keyboard_space_cursor_scrub",
       ),
       rows.map { it.first },
     )
