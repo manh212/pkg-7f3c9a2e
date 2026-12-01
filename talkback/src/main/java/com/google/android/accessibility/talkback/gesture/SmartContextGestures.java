@@ -54,7 +54,7 @@ public final class SmartContextGestures {
   public static final String ITEM_ELEMENT_CONTROLS = "element_controls";
   public static final String[] ALL_PRIORITY_ITEMS = {
       "call_incoming", "call_speaker", "call_active", "dialog",
-      "popup_dismiss", ITEM_ELEMENT_CONTROLS, "short_video", ITEM_TEXT_RULES,
+      ITEM_ELEMENT_CONTROLS, "popup_dismiss", "short_video", ITEM_TEXT_RULES,
       "media_seek", "media", ITEM_NEAREST_SLIDER
   };
   private static final String RULE_PREFIX = "smart_context_rules_";
@@ -328,8 +328,9 @@ public final class SmartContextGestures {
       case ITEM_NEAREST_SLIDER -> isNearestSliderEnabled(context);
       case ITEM_TEXT_RULES -> prefs(context).getBoolean(PREF_TEXT_RULES_ENABLED, true);
       case ITEM_ELEMENT_CONTROLS -> prefs(context).getBoolean(
-          context.getString(R.string.pref_selector_auto_switch_key),
-          context.getResources().getBoolean(R.bool.pref_selector_auto_switch_default));
+              context.getString(R.string.pref_selector_auto_switch_key),
+              context.getResources().getBoolean(R.bool.pref_selector_auto_switch_default))
+          || prefs(context).getBoolean(PREF_AUTO_SWITCH, false);
       default -> Arrays.asList(BUILTINS).contains(item) && isBuiltinEnabled(context, item);
     };
   }

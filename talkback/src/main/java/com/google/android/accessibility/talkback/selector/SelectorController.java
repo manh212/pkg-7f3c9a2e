@@ -1586,10 +1586,12 @@ public class SelectorController implements UserInputEventListener {
     boolean smartAutoSwitch =
         prefs.getBoolean(com.google.android.accessibility.talkback.gesture.SmartContextGestures.PREF_AUTO_SWITCH, false);
     boolean autoSwitchSuppressed = isAutoSwitchSuppressed(focusedNode);
+    boolean allowElementControls = autoSwitch || smartAutoSwitch;
+    boolean allowSmartContext = smartAutoSwitch && !autoSwitchSuppressed;
     Optional<ContextualSetting> contextualMenu =
-        ((autoSwitch || smartAutoSwitch) && !autoSwitchSuppressed)
+        (allowElementControls || allowSmartContext)
             ? getMatchedContextualSettingForActivation(
-                context, focusedNode, hiddenSettings, autoSwitch)
+                context, focusedNode, hiddenSettings, allowElementControls, allowSmartContext)
             : Optional.empty();
     if (contextualMenu.isPresent()) {
       // If a matched contextual setting is available, switch to that setting automatically.
@@ -3999,13 +4001,13 @@ public class SelectorController implements UserInputEventListener {
 
   private Optional<ContextualSetting> getMatchedContextualSettingForActivation(
       Context context, AccessibilityNodeInfoCompat node, List<Setting> hiddenSettings,
-      boolean generalAutoSwitch) {
+      boolean allowElementControls, boolean allowSmartContext) {
     List<String> priorities = SmartContextGestures.enabledPriorities(context);
     Optional<ContextualSetting> matchedSetting = Optional.empty();
     String matchedItem = null;
     for (String item : priorities) {
       if (SmartContextGestures.ITEM_ELEMENT_CONTROLS.equals(item)) {
-        if (!generalAutoSwitch) continue;
+        if (!allowElementControls) continue;
         Optional<ContextualSetting> element =
             contextualSettings.stream()
                 .filter(
@@ -4022,6 +4024,7 @@ public class SelectorController implements UserInputEventListener {
           break;
         }
       } else {
+        if (!allowSmartContext) continue;
         Optional<ContextualSetting> smartMatch =
             findContextualSetting(Setting.SMART_CONTEXT_GESTURES)
                 .filter(

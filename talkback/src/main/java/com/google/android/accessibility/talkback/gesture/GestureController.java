@@ -147,6 +147,7 @@ import com.google.android.accessibility.talkback.granularediting.GranularEditing
 import com.google.android.accessibility.talkback.texteditor.TextEditor;
 import com.google.android.accessibility.talkback.selector.NavigationMode;
 import com.google.android.accessibility.talkback.selector.SelectorController;
+import com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardService;
 import com.google.android.accessibility.talkback.selector.SoundModeControl;
 import com.google.android.accessibility.talkback.monitor.FullScreenMonitor;
 import com.google.android.accessibility.talkback.selector.SelectorController.AnnounceType;
@@ -1410,7 +1411,14 @@ public class GestureController {
     if (LiveRecognition.onGesture(actionGestureId)) {
       return;
     }
+    if (VietnameseKeyboardService.handleScreenTwoFingerGesture(actionGestureId)) {
+      return;
+    }
     String action = gestureShortcutMapping.getActionKeyFromGestureId(gestureId);
+    if (VietnameseKeyboardService.shouldSuppressScrollGesturesOnScreen()
+        && isKeyboardOpenSuppressedScrollAction(action)) {
+      return;
+    }
     // Override the action if the current granularity is row/column.
     if (!gestureShortcutMapping.hasGestureOverride(gestureId)
         && actorState.getDirectionNavigation().getCurrentGranularity() == CursorGranularity.ROW_COLUMN) {
@@ -1458,6 +1466,19 @@ public class GestureController {
       return;
     }
     performAction(action, eventId, null, false, doubleTap);
+  }
+
+  private boolean isKeyboardOpenSuppressedScrollAction(String action) {
+    if (action == null) return false;
+    return action.equals(service.getString(R.string.shortcut_value_scroll_up))
+        || action.equals(service.getString(R.string.shortcut_value_scroll_down))
+        || action.equals(service.getString(R.string.shortcut_value_scroll_left))
+        || action.equals(service.getString(R.string.shortcut_value_scroll_right))
+        || action.equals(service.getString(R.string.shortcut_value_scroll_back))
+        || action.equals(service.getString(R.string.shortcut_value_scroll_forward))
+        || action.equals(service.getString(R.string.shortcut_value_auto_scroll))
+        || action.equals(service.getString(R.string.shortcut_value_scroll_to_top))
+        || action.equals(service.getString(R.string.shortcut_value_scroll_to_bottom));
   }
 
   public void setCaptureGestureIdToAnnouncements(

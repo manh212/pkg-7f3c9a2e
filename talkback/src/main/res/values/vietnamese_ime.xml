@@ -157,6 +157,8 @@
     <string name="vietnamese_ime_gestures" tools:ignore="MissingTranslation">Cử chỉ trên bàn phím</string>
     <string name="vietnamese_ime_two_finger_gestures" tools:ignore="MissingTranslation">Bật cử chỉ 2 ngón trên bàn phím</string>
     <string name="vietnamese_ime_two_finger_gestures_summary" tools:ignore="MissingTranslation">Dùng các thao tác 2 ngón trực tiếp trên mặt bàn phím (hoạt động khi bật nhập trực tiếp)</string>
+    <string name="vietnamese_ime_gestures_on_screen" tools:ignore="MissingTranslation">Chuyển cử chỉ lên màn hình phía trên bàn phím</string>
+    <string name="vietnamese_ime_gestures_on_screen_summary" tools:ignore="MissingTranslation">Khi bàn phím đang mở, dùng cử chỉ 2 ngón trên màn hình để điều khiển con trỏ, tạm tắt cử chỉ cuộn và tắt cử chỉ trên mặt phím ở chế độ Nhập trực tiếp</string>
     <string name="vietnamese_ime_gesture_2f_tap" tools:ignore="MissingTranslation">Chạm 1 lần bằng 2 ngón</string>
     <string name="vietnamese_ime_gesture_2f_double_tap" tools:ignore="MissingTranslation">Chạm đúp bằng 2 ngón</string>
     <string name="vietnamese_ime_gesture_2f_up" tools:ignore="MissingTranslation">Vuốt 2 ngón lên</string>

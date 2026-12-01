@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.vietnameseime
 
+import android.accessibilityservice.AccessibilityService
 import android.content.ClipboardManager
 import android.content.SharedPreferences
 import android.content.res.Configuration
@@ -110,6 +111,7 @@ class VietnameseKeyboardService : InputMethodService() {
   private var spaceCursorScrub = false
   private var spaceScrubThresholdDp = 20
   private var twoFingerGestures = false
+  private var gesturesOnScreen = false
   private var gesture2fTap = "read_all"
   private var gesture2fDoubleTap = "toggle_symbols"
   private var gesture2fUp = "prev_char"
@@ -195,6 +197,7 @@ class VietnameseKeyboardService : InputMethodService() {
       key == PREF_SPACE_CURSOR_SCRUB ||
       key == PREF_SPACE_SCRUB_THRESHOLD ||
       key == PREF_TWO_FINGER_GESTURES ||
+      key == PREF_GESTURES_ON_SCREEN ||
       key == KeyboardEchoSettings.key(resources, ON_SCREEN_KEYBOARD)) readPreferences()
   }
 
@@ -252,12 +255,14 @@ class VietnameseKeyboardService : InputMethodService() {
   }
 
   private fun hideInputViewImmediately() {
+    if (activeInstance === this) activeInstance = null
     endTouchSession()
     (keyboard?.parent as? FrameLayout)?.visibility = View.GONE
     reportKeyboardBounds()
   }
 
   private fun showInputView() {
+    activeInstance = this
     (keyboard?.parent as? FrameLayout)?.visibility = View.VISIBLE
   }
 
@@ -338,6 +343,7 @@ class VietnameseKeyboardService : InputMethodService() {
     handledHardwareKeys.remove(event.deviceId to keyCode) || super.onKeyUp(keyCode, event)
 
   override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+    activeInstance = this
     super.onStartInputView(info, restarting)
     showInputView()
     configureView()
@@ -558,6 +564,7 @@ class VietnameseKeyboardService : InputMethodService() {
     spaceCursorScrub = prefs.getBoolean(PREF_SPACE_CURSOR_SCRUB, false)
     spaceScrubThresholdDp = prefs.getInt(PREF_SPACE_SCRUB_THRESHOLD, 20).coerceIn(8, 60)
     twoFingerGestures = prefs.getBoolean(PREF_TWO_FINGER_GESTURES, false)
+    gesturesOnScreen = prefs.getBoolean(PREF_GESTURES_ON_SCREEN, false)
     gesture2fTap = prefs.getString(PREF_GESTURE_2F_TAP, "read_all") ?: "read_all"
     gesture2fDoubleTap = prefs.getString(PREF_GESTURE_2F_DOUBLE_TAP, "toggle_symbols") ?: "toggle_symbols"
     gesture2fUp = prefs.getString(PREF_GESTURE_2F_UP, "prev_char") ?: "prev_char"
@@ -638,12 +645,14 @@ class VietnameseKeyboardService : InputMethodService() {
       doubleSpacePeriod = this@VietnameseKeyboardService.doubleSpacePeriod
       enterQuickSend = this@VietnameseKeyboardService.enterQuickSend
       shiftHoldLanguage = this@VietnameseKeyboardService.shiftHoldLanguage
-      spaceCursorScrub = this@VietnameseKeyboardService.spaceCursorScrub
+      val suppressSurfaceGestures =
+        this@VietnameseKeyboardService.gesturesOnScreen && method == DIRECT_SILENT_TYPING
+      spaceCursorScrub = this@VietnameseKeyboardService.spaceCursorScrub && !suppressSurfaceGestures
       spaceScrubThresholdDp = this@VietnameseKeyboardService.spaceScrubThresholdDp
-      twoFingerGestures = this@VietnameseKeyboardService.twoFingerGestures
+      twoFingerGestures = this@VietnameseKeyboardService.twoFingerGestures && !suppressSurfaceGestures
       twoFingerDoubleTapEnabled = this@VietnameseKeyboardService.gesture2fDoubleTap != "none"
       onSpaceScrub = ::handleSpaceScrub
-      onTwoFingerGesture = ::handleTwoFingerGesture
+      onTwoFingerGesture = { handleTwoFingerGesture(it) }
       vibrateOnKey = this@VietnameseKeyboardService.vibrateOnKey
       keySound = this@VietnameseKeyboardService.keySound
       keySounds = this@VietnameseKeyboardService.keySounds
@@ -1526,17 +1535,20 @@ class VietnameseKeyboardService : InputMethodService() {
     moveCursorByChar(connection, forward)
   }
 
-  private fun handleTwoFingerGesture(gestureId: String) {
-    val action = when (gestureId) {
-      VietnameseKeyboardView.GESTURE_2F_TAP -> gesture2fTap
-      VietnameseKeyboardView.GESTURE_2F_DOUBLE_TAP -> gesture2fDoubleTap
-      VietnameseKeyboardView.GESTURE_2F_UP -> gesture2fUp
-      VietnameseKeyboardView.GESTURE_2F_DOWN -> gesture2fDown
-      VietnameseKeyboardView.GESTURE_2F_LEFT -> gesture2fLeft
-      VietnameseKeyboardView.GESTURE_2F_RIGHT -> gesture2fRight
-      else -> "none"
-    }
-    val connection = currentInputConnection ?: return
+  private fun twoFingerActionFor(gestureId: String): String = when (gestureId) {
+    VietnameseKeyboardView.GESTURE_2F_TAP -> gesture2fTap
+    VietnameseKeyboardView.GESTURE_2F_DOUBLE_TAP -> gesture2fDoubleTap
+    VietnameseKeyboardView.GESTURE_2F_UP -> gesture2fUp
+    VietnameseKeyboardView.GESTURE_2F_DOWN -> gesture2fDown
+    VietnameseKeyboardView.GESTURE_2F_LEFT -> gesture2fLeft
+    VietnameseKeyboardView.GESTURE_2F_RIGHT -> gesture2fRight
+    else -> "none"
+  }
+
+  private fun handleTwoFingerGesture(gestureId: String): Boolean {
+    val action = twoFingerActionFor(gestureId)
+    if (action == "none") return false
+    val connection = currentInputConnection ?: return false
     when (action) {
       "prev_char" -> moveCursorByChar(connection, forward = false)
       "next_char" -> moveCursorByChar(connection, forward = true)
@@ -1569,7 +1581,9 @@ class VietnameseKeyboardService : InputMethodService() {
         requestHideSelf(0)
       }
       "toggle_voice" -> startMicDictation()
+      else -> return false
     }
+    return true
   }
 
   private fun moveCursorByChar(connection: InputConnection, forward: Boolean) {
@@ -1852,7 +1866,34 @@ class VietnameseKeyboardService : InputMethodService() {
     private const val PREF_SHIFT_HOLD_LANGUAGE = "pref_vietnamese_keyboard_shift_hold_language"
     private const val PREF_SPACE_CURSOR_SCRUB = "pref_vietnamese_keyboard_space_cursor_scrub"
     private const val PREF_SPACE_SCRUB_THRESHOLD = "pref_vietnamese_keyboard_space_scrub_threshold"
+    @Volatile private var activeInstance: VietnameseKeyboardService? = null
+
+    @JvmStatic
+    fun shouldSuppressScrollGesturesOnScreen(): Boolean {
+      val service = activeInstance ?: return false
+      return service.isInputViewShown && service.gesturesOnScreen
+    }
+
+    @JvmStatic
+    fun handleScreenTwoFingerGesture(actionGestureId: Int): Boolean {
+      val service = activeInstance ?: return false
+      if (!service.isInputViewShown || !service.twoFingerGestures || !service.gesturesOnScreen) {
+        return false
+      }
+      val mapped = when (actionGestureId) {
+        AccessibilityService.GESTURE_2_FINGER_SINGLE_TAP -> VietnameseKeyboardView.GESTURE_2F_TAP
+        AccessibilityService.GESTURE_2_FINGER_DOUBLE_TAP -> VietnameseKeyboardView.GESTURE_2F_DOUBLE_TAP
+        AccessibilityService.GESTURE_2_FINGER_SWIPE_UP -> VietnameseKeyboardView.GESTURE_2F_UP
+        AccessibilityService.GESTURE_2_FINGER_SWIPE_DOWN -> VietnameseKeyboardView.GESTURE_2F_DOWN
+        AccessibilityService.GESTURE_2_FINGER_SWIPE_LEFT -> VietnameseKeyboardView.GESTURE_2F_LEFT
+        AccessibilityService.GESTURE_2_FINGER_SWIPE_RIGHT -> VietnameseKeyboardView.GESTURE_2F_RIGHT
+        else -> return false
+      }
+      return service.handleTwoFingerGesture(mapped)
+    }
+
     private const val PREF_TWO_FINGER_GESTURES = "pref_vietnamese_keyboard_two_finger_gestures"
+    private const val PREF_GESTURES_ON_SCREEN = "pref_vietnamese_keyboard_gestures_on_screen"
     private const val PREF_GESTURE_2F_TAP = "pref_vietnamese_keyboard_gesture_2f_tap"
     private const val PREF_GESTURE_2F_DOUBLE_TAP = "pref_vietnamese_keyboard_gesture_2f_double_tap"
     private const val PREF_GESTURE_2F_UP = "pref_vietnamese_keyboard_gesture_2f_up"
