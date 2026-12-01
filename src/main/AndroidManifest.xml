@@ -26,6 +26,7 @@
       android:name="com.google.android.accessibility.talkback.TalkBackApplication"
       android:appComponentFactory="com.google.android.accessibility.talkback.appstore.PluginAppComponentFactory"
       tools:replace="android:appComponentFactory"
+      tools:targetApi="p"
       android:label="@string/talkback_title"
       android:allowBackup="false"
       android:enableOnBackInvokedCallback="true">
