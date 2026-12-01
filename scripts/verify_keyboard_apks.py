@@ -2,7 +2,7 @@ import argparse
 import hashlib
 import re
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from check_activation_obfuscation import dex_classes
 
@@ -53,6 +53,9 @@ def extract(archive, output, mapping):
         if match and match[1].startswith(KEYBOARD_PREFIXES):
             keyboard_classes.update((match[1], match[2]))
     with ZipFile(output / "meridian-phone-debug.apk") as base:
+        if any(item.compress_type != ZIP_DEFLATED for item in base.infolist()
+               if re.fullmatch(r"classes(\d+)?\.dex", item.filename)):
+            raise ValueError("Base APK DEX files must remain compressed")
         keyboard_assets = [name for name in base.namelist() if name.startswith("assets/meridian_keyboard_revision_")
                            or name == "assets/vi_keyboard_lexicon.txt"]
         if keyboard_assets:

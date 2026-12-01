@@ -14,7 +14,7 @@ curl --fail --silent --show-error --location --retry 3 \
   --output "$bundletool"
 printf '%s  %s\n' 378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584 "$bundletool" | sha256sum --check --status
 
-printf '%s\n' '{"supportedAbis":["arm64-v8a"],"supportedLocales":["en","vi"],"screenDensity":480,"sdkVersion":30}' > "$spec"
+printf '%s\n' '{"supportedAbis":["arm64-v8a"],"supportedLocales":["en","vi"],"screenDensity":480,"sdkVersion":26}' > "$spec"
 signing=()
 if [[ -n "${SANDFLY_KEYSTORE:-}" ]]; then
   printf '%s\n' "$SANDFLY_KEY_PASSWORD" > "${RUNNER_TEMP}/meridian-bundle-key"
