@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 import android.view.MotionEvent;
 import androidx.annotation.RequiresApi;
 import com.google.android.accessibility.talkback.gesture.SyntheticTouches;
+import com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardService;
 
 /**
  * Tracks whether the framework is currently passing a touch to the app, such as the hold of a
@@ -52,7 +53,14 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
   /** Whether the touch in progress is one Meridian sent, which goes to the app as it is. */
   private volatile boolean passingSyntheticTouch;
 
+  private final AccessibilityService service;
   private final TouchInteractionController controller;
+  private boolean kbTwoFingerActive;
+  private boolean kbTwoFingerMoved;
+  private float kbTwoFingerStartX;
+  private float kbTwoFingerStartY;
+  private float kbTwoFingerLastX;
+  private float kbTwoFingerLastY;
   private final java.util.function.Consumer<MotionEvent> touchObserver;
 
   public TouchInteractionMonitor(AccessibilityService service) {
@@ -61,6 +69,7 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
 
   public TouchInteractionMonitor(
       AccessibilityService service, java.util.function.Consumer<MotionEvent> touchObserver) {
+    this.service = service;
     this.touchObserver = touchObserver;
     controller = service.getTouchInteractionController(Display.DEFAULT_DISPLAY);
     if (controller == null) {
@@ -169,6 +178,49 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
     }
     touchObserver.accept(event);
     int action = event.getActionMasked();
+    if (action == MotionEvent.ACTION_DOWN) {
+      kbTwoFingerActive = false;
+      kbTwoFingerMoved = false;
+    } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
+      if (event.getPointerCount() == 2
+          && VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()) {
+        kbTwoFingerActive = true;
+        kbTwoFingerMoved = false;
+        kbTwoFingerStartX = (event.getX(0) + event.getX(1)) / 2f;
+        kbTwoFingerStartY = (event.getY(0) + event.getY(1)) / 2f;
+        kbTwoFingerLastX = kbTwoFingerStartX;
+        kbTwoFingerLastY = kbTwoFingerStartY;
+      } else {
+        kbTwoFingerActive = false;
+        kbTwoFingerMoved = false;
+      }
+    } else if (kbTwoFingerActive && action == MotionEvent.ACTION_MOVE && event.getPointerCount() >= 2) {
+      float avgX = (event.getX(0) + event.getX(1)) / 2f;
+      float avgY = (event.getY(0) + event.getY(1)) / 2f;
+      kbTwoFingerLastX = avgX;
+      kbTwoFingerLastY = avgY;
+      float minSwipePx = 24f * service.getResources().getDisplayMetrics().density;
+      if (Math.hypot(avgX - kbTwoFingerStartX, avgY - kbTwoFingerStartY) >= minSwipePx) {
+        kbTwoFingerMoved = true;
+      }
+    } else if ((action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_UP)
+        && kbTwoFingerActive) {
+      if (kbTwoFingerMoved) {
+        float dx = kbTwoFingerLastX - kbTwoFingerStartX;
+        float dy = kbTwoFingerLastY - kbTwoFingerStartY;
+        int gestureId = Math.abs(dx) > Math.abs(dy)
+            ? (dx >= 0f ? AccessibilityService.GESTURE_2_FINGER_SWIPE_RIGHT
+                        : AccessibilityService.GESTURE_2_FINGER_SWIPE_LEFT)
+            : (dy >= 0f ? AccessibilityService.GESTURE_2_FINGER_SWIPE_DOWN
+                        : AccessibilityService.GESTURE_2_FINGER_SWIPE_UP);
+        VietnameseKeyboardService.handleScreenTwoFingerGesture(gestureId);
+      }
+      kbTwoFingerActive = false;
+      kbTwoFingerMoved = false;
+    } else if (action == MotionEvent.ACTION_CANCEL) {
+      kbTwoFingerActive = false;
+      kbTwoFingerMoved = false;
+    }
     if (event.getPointerCount() == 1
         && (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE)) {
       int x = Math.round(event.getRawX());

@@ -76,6 +76,12 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   private int lastPointerX = Integer.MIN_VALUE;
   private int lastPointerY = Integer.MIN_VALUE;
   private boolean stationaryExplorationPending;
+  private boolean kbTwoFingerActive;
+  private boolean kbTwoFingerMoved;
+  private float kbTwoFingerStartX;
+  private float kbTwoFingerStartY;
+  private float kbTwoFingerLastX;
+  private float kbTwoFingerLastY;
   private long movingTouchExplorationAt;
   private int minimumTouchExplorationMoveTimeMs;
   private int state = TouchInteractionController.STATE_CLEAR;
@@ -342,6 +348,8 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         return;
       }
       if (action == MotionEvent.ACTION_DOWN) {
+        kbTwoFingerActive = false;
+        kbTwoFingerMoved = false;
         firstPointerOnly = true;
         cancelStationaryTouchExploration();
         if (completedInteraction
@@ -374,8 +382,21 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         downY[event.getPointerId(index)] = event.getY(index);
         downX[event.getPointerId(index)] = event.getX(index);
         if (state == TouchInteractionController.STATE_TOUCH_EXPLORING) detector.clear();
-        if (event.getPointerCount() == 2) beginTwoFingerTracking(event);
-        else resetTwoFingerTracking();
+        if (event.getPointerCount() == 2) {
+          beginTwoFingerTracking(event);
+          if (VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()) {
+            kbTwoFingerActive = true;
+            kbTwoFingerMoved = false;
+            kbTwoFingerStartX = (event.getX(0) + event.getX(1)) / 2f;
+            kbTwoFingerStartY = (event.getY(0) + event.getY(1)) / 2f;
+            kbTwoFingerLastX = kbTwoFingerStartX;
+            kbTwoFingerLastY = kbTwoFingerStartY;
+          }
+        } else {
+          resetTwoFingerTracking();
+          kbTwoFingerActive = false;
+          kbTwoFingerMoved = false;
+        }
       }
       if (rotationEnabled
           && state != TouchInteractionController.STATE_DELEGATING
@@ -425,12 +446,41 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         delegate();
         return;
       }
+      if (kbTwoFingerActive && action == MotionEvent.ACTION_MOVE && event.getPointerCount() >= 2) {
+        float avgX = (event.getX(0) + event.getX(1)) / 2f;
+        float avgY = (event.getY(0) + event.getY(1)) / 2f;
+        kbTwoFingerLastX = avgX;
+        kbTwoFingerLastY = avgY;
+        float minSwipePx = 24f * service.getResources().getDisplayMetrics().density;
+        if (Math.hypot(avgX - kbTwoFingerStartX, avgY - kbTwoFingerStartY) >= minSwipePx) {
+          kbTwoFingerMoved = true;
+        }
+      }
       if (event.getActionMasked() == MotionEvent.ACTION_MOVE && trackTwoFingerScroll(event)) return;
       if (canDetectGesture()) {
         if (extendedEnabled && event.getPointerCount() == 1) {
           detector.onSingleFingerMotionEvent(Performance.EVENT_ID_UNTRACKED, event);
         } else {
           detector.onMotionEvent(Performance.EVENT_ID_UNTRACKED, event);
+        }
+      }
+      if (event.getActionMasked() == MotionEvent.ACTION_POINTER_UP
+          || action == MotionEvent.ACTION_UP) {
+        if (kbTwoFingerActive && kbTwoFingerMoved) {
+          float dx = kbTwoFingerLastX - kbTwoFingerStartX;
+          float dy = kbTwoFingerLastY - kbTwoFingerStartY;
+          int gestureId = Math.abs(dx) > Math.abs(dy)
+              ? (dx >= 0f ? AccessibilityService.GESTURE_2_FINGER_SWIPE_RIGHT
+                          : AccessibilityService.GESTURE_2_FINGER_SWIPE_LEFT)
+              : (dy >= 0f ? AccessibilityService.GESTURE_2_FINGER_SWIPE_DOWN
+                          : AccessibilityService.GESTURE_2_FINGER_SWIPE_UP);
+          kbTwoFingerActive = false;
+          kbTwoFingerMoved = false;
+          detector.clear();
+          VietnameseKeyboardService.handleScreenTwoFingerGesture(gestureId);
+        } else if (action == MotionEvent.ACTION_UP) {
+          kbTwoFingerActive = false;
+          kbTwoFingerMoved = false;
         }
       }
       if (event.getActionMasked() == MotionEvent.ACTION_POINTER_UP) {
@@ -592,6 +642,15 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   }
 
   private boolean isGestureAssigned(int gestureId) {
+    if (VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()
+        && (gestureId == AccessibilityService.GESTURE_2_FINGER_SINGLE_TAP
+            || gestureId == AccessibilityService.GESTURE_2_FINGER_DOUBLE_TAP
+            || gestureId == AccessibilityService.GESTURE_2_FINGER_SWIPE_UP
+            || gestureId == AccessibilityService.GESTURE_2_FINGER_SWIPE_DOWN
+            || gestureId == AccessibilityService.GESTURE_2_FINGER_SWIPE_LEFT
+            || gestureId == AccessibilityService.GESTURE_2_FINGER_SWIPE_RIGHT)) {
+      return true;
+    }
     GestureShortcutMapping mapping = service.getGestureShortcutMapping();
     if (mapping == null) {
       return false;

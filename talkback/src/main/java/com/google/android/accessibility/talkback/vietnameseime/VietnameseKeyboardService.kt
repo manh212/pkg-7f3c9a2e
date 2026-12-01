@@ -1870,11 +1870,29 @@ class VietnameseKeyboardService : InputMethodService() {
       return service.isInputViewShown && service.twoFingerGestures
     }
 
+    private var lastScreen2fSwipeId = 0
+    private var lastScreen2fSwipeUptimeMs = 0L
+
     @JvmStatic
     fun handleScreenTwoFingerGesture(actionGestureId: Int): Boolean {
       val service = activeInstance ?: return false
       if (!service.isInputViewShown || !service.twoFingerGestures) {
         return false
+      }
+      val isSwipe = when (actionGestureId) {
+        AccessibilityService.GESTURE_2_FINGER_SWIPE_UP,
+        AccessibilityService.GESTURE_2_FINGER_SWIPE_DOWN,
+        AccessibilityService.GESTURE_2_FINGER_SWIPE_LEFT,
+        AccessibilityService.GESTURE_2_FINGER_SWIPE_RIGHT -> true
+        else -> false
+      }
+      if (isSwipe) {
+        val now = SystemClock.uptimeMillis()
+        if (actionGestureId == lastScreen2fSwipeId && now - lastScreen2fSwipeUptimeMs in 0..180L) {
+          return true
+        }
+        lastScreen2fSwipeId = actionGestureId
+        lastScreen2fSwipeUptimeMs = now
       }
       val mapped = when (actionGestureId) {
         AccessibilityService.GESTURE_2_FINGER_SINGLE_TAP -> VietnameseKeyboardView.GESTURE_2F_TAP
