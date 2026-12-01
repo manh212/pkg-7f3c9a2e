@@ -110,6 +110,7 @@ class DiagnosticsExportTest {
   fun snapshot_reportsBrailleKeyboardState() {
     val snapshot = DiagnosticsExport.buildSnapshotSections(context)
     assertTrue(snapshot.contains("== Braille keyboard visibility ==\n"))
+    assertTrue(snapshot.contains("Keyboard module installed: false"))
     assertTrue(snapshot.contains("Selected as Android keyboard: "))
     assertTrue(snapshot.contains("Keyboard service running: "))
     assertTrue(snapshot.contains("Manually dismissed: "))

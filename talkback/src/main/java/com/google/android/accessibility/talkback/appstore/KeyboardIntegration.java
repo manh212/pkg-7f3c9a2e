@@ -39,7 +39,17 @@ public final class KeyboardIntegration {
 
   public static String brailleDiagnosticStatus(Context context) {
     KeyboardModule.Actions actions = KeyboardModule.BRAILLE.actions(context);
-    return actions == null ? "Braille keyboard module unavailable" : actions.diagnosticStatus(context);
+    if (actions != null) {
+      return actions.diagnosticStatus(context);
+    }
+    return "Keyboard module installed: " + KeyboardModule.BRAILLE.isInstalled(context) + "\n"
+        + "Selected as Android keyboard: " + KeyboardModule.BRAILLE.isSelected(context) + "\n"
+        + "Keyboard service running: false\n"
+        + "Manually dismissed: unavailable\n"
+        + "Keyboard view visible: false\n"
+        + "Input connection available: false\n"
+        + "Manual show pending: false\n"
+        + "Last user show: module unavailable\n";
   }
 
   public static boolean takesVietnameseTwoFingerGestures() {
