@@ -33,7 +33,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          submodules: true
 
       - name: Read published dev baseline
         env:
@@ -95,7 +94,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          submodules: true
 
       - uses: actions/download-artifact@v8
         with:
@@ -129,52 +127,10 @@ jobs:
           restore-keys: |
             robolectric-android-runtime-${{ runner.os }}-
 
-      - name: Select offline spelling model verification
-        id: spell_model
-        run: |
-          python3 - <<'PYEOF'
-          import json
-          import os
-          from pathlib import Path
-          changed = json.loads(Path('ci-selection/test-plan.json').read_text())['changed']
-          names = {'BartphoTokenizer.kt', 'VietnameseSpellModels.kt', 'VietnameseSpellModelManager.kt', 'VietnameseOnnxSpellCorrector.kt', 'BartphoTokenizerReferenceTest.kt', 'validate_vi_spell_model.py', 'build.yml'}
-          required = any(Path(path).name in names or path == 'meridian-data' for path in changed)
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write('required=' + str(required).lower() + '\n')
-          PYEOF
-
-      - uses: actions/setup-python@v6
-        if: steps.spell_model.outputs.required == 'true'
-        with:
-          python-version: '3.12'
-
-      - name: Verify real spelling model downloads and inference
-        if: steps.spell_model.outputs.required == 'true'
-        run: |
-          set -o pipefail
-          python3 -m pip install sentencepiece==0.2.1 onnxruntime==1.25.1 numpy==2.2.6 2>&1 | tee "$RUNNER_TEMP/vi-spell-reference.log"
-          python3 scripts/validate_vi_spell_model.py "$RUNNER_TEMP/vi-spell-reference" 2>&1 | tee -a "$RUNNER_TEMP/vi-spell-reference.log"
-          echo "VI_SPELL_REFERENCE_FILE=$RUNNER_TEMP/vi-spell-reference/fixture.json" >> "$GITHUB_ENV"
-
-      - name: Run keyboard tests when their modules or shared contracts change
-        if: steps.spell_model.outputs.required == 'true' || github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v')
-        run: |
-          set -o pipefail
-          ./gradlew :braille_keyboard_tests:testPhoneDebugUnitTest :vietnamese_keyboard_tests:testPhoneDebugUnitTest --console=plain 2>&1 | tee "$RUNNER_TEMP/keyboard-tests.log"
-
       - name: Run selected unit tests
         run: |
           set -o pipefail
           python3 scripts/run_ci_tests.py ci-selection/test-plan.json 2>&1 | tee "$RUNNER_TEMP/tests.log"
-
-      - uses: actions/upload-artifact@v7
-        if: always() && steps.spell_model.outputs.required == 'true'
-        with:
-          name: vi-spell-model-validation
-          path: |
-            ${{ runner.temp }}/vi-spell-reference/report.json
-            ${{ runner.temp }}/vi-spell-reference/fixture.json
-          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -188,7 +144,7 @@ jobs:
         run: |
           out=gradle-log-tail-tests.txt
           : > "$out"
-          for pair in repository-checks:repository-checks.log settings-key-contract:settings-key-contract.log spelling-model:vi-spell-reference.log keyboard-tests:keyboard-tests.log tests:tests.log; do
+          for pair in repository-checks:repository-checks.log settings-key-contract:settings-key-contract.log tests:tests.log; do
             log="$RUNNER_TEMP/${pair#*:}"
             if [ -f "$log" ]; then
               {
@@ -217,7 +173,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          submodules: true
 
       - uses: actions/setup-java@v6
         with:
@@ -256,14 +211,22 @@ jobs:
           echo "GRADLE_RELEASE_FLAG=-Pmeridian.release=true" >> "$GITHUB_ENV"
 
       # AGP downloads the SDK platform and NDK it needs if the runner lacks them.
-      - name: Build debug APKs
+      - name: Build debug APK
         env:
           SANDFLY_KEY_PASSWORD: ${{ secrets.SANDFLY_KEY_PASSWORD }}
           # Only the public signing key. Set this repository variable before release.
           SANDFLY_ISSUER_PUBLIC_KEY: ${{ vars.SANDFLY_ISSUER_PUBLIC_KEY }}
         run: |
           set -o pipefail
-          bash scripts/build_keyboard_apks.sh $GRADLE_RELEASE_FLAG 2>&1 | tee "$RUNNER_TEMP/assemble.log"
+          ./gradlew assemblePhoneDebug $GRADLE_RELEASE_FLAG --console=plain 2>&1 | tee "$RUNNER_TEMP/assemble.log"
+          mkdir -p build/outputs/meridian-apks
+          cp build/outputs/apk/phone/debug/meridian-phone-debug.apk build/outputs/meridian-apks/meridian-phone-debug.apk
+
+      - name: Export sanitized plugin host ABI stubs
+        run: |
+          set -euo pipefail
+          mapfile -t inputs < <(find talkback/build/intermediates utils/build/intermediates material/preference/build/intermediates build/intermediates -type f \( -name "classes.jar" -o -name "R.jar" \) 2>/dev/null)
+          python3 scripts/export_plugin_host_stubs.py --output build/outputs/meridian-apks/meridian-host-stubs.jar "${inputs[@]}"
 
       - name: Verify activation obfuscation in the APK
         run: |
@@ -352,14 +315,11 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: apks
-          path: build/outputs/meridian-apks/*.apk
+          path: |
+            build/outputs/meridian-apks/*.apk
+            build/outputs/meridian-apks/meridian-host-stubs.jar
           if-no-files-found: error
 
-      # On a failed pull request build, posts one comment on the pull request summarizing
-      # the failure (failed steps, the tail of the APK build's Gradle output, lint errors,
-      # failing unit tests) from the files on the runner, so the cause can be read without
-      # opening the full Actions log. It never prints environment values, drops any line
-      # that mentions a credential, and can never fail the build itself.
       - name: Comment on the pull request with the failure summary
         if: failure() && github.event_name == 'pull_request'
         continue-on-error: true
@@ -445,10 +405,6 @@ jobs:
           } > "$summary"
           gh pr comment "$PR_NUMBER" --body-file "$summary"
 
-      # On every run, saves the tail of the three Gradle logs as one artifact, so a
-      # failed master build can be diagnosed from the run itself, with no pull request
-      # comment and no temporary hook. As in the failure summary above, it never prints
-      # environment values and drops any line that mentions a credential.
       - name: Collect the Gradle log tail
         if: always()
         continue-on-error: true
@@ -474,11 +430,6 @@ jobs:
           path: gradle-log-tail.txt
           if-no-files-found: ignore
 
-  # Publishes the build. A push to master replaces the rolling "dev" pre-release, and a tag
-  # v<version> creates the stable release, which becomes the latest release. The in-app updater
-  # reads both. The first line of the notes is "build: <build number>", and each "- <short hash>
-  # <subject>" line is a change, newest first. A stable release also gets the notes in
-  # release-notes/<version>.md, whose list items must start with "* ", not "- ".
   lint:
     needs: plan
     if: needs.plan.outputs.application == 'true'
@@ -489,7 +440,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          submodules: true
 
       - uses: actions/setup-java@v6
         with:
@@ -538,23 +488,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          submodules: true
 
       - uses: actions/download-artifact@v8
         with:
           name: apks
           path: apks
-
-      - name: Publish compatible keyboard modules
-        env:
-          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
-        run: |
-          set -euo pipefail
-          base=$(sed -n 's/^def buildNumberBase = "\([^"]*\)"/\1/p' version.gradle)
-          version=$((100000200 + $(git rev-list --count "$base..HEAD")))
-          channel=dev
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then channel=stable; fi
-          bash scripts/publish_keyboard_apks.sh apks "$version" 1 "$GITHUB_SHA" "$channel"
 
       - name: Publish
         env:
@@ -565,7 +503,6 @@ jobs:
           count=$(git rev-list --count "$base..HEAD")
           hash=$(git rev-parse HEAD)
           short=${hash:0:7}
-          # The phone build is meridian.apk, which the updater on phones looks for.
           apk=$(find apks -name "meridian-phone-debug.apk" | head -n 1)
           if [ -z "$apk" ]; then
             echo "The phone APK was not found." >&2
@@ -573,16 +510,8 @@ jobs:
           fi
           cp "$apk" meridian.apk
 
-          # %H cut to 7 characters, since %h can be longer when a short hash is ambiguous.
-          changes() {
-            git log --format='%H %s' "$@" | while IFS= read -r line; do
-              echo "- ${line:0:7} ${line:41}"
-            done
-          }
-
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             tag=$GITHUB_REF_NAME
-            previous=$(git describe --tags --abbrev=0 --match 'v*' "HEAD^" 2>/dev/null || true)
             notes="release-notes/${tag#v}.md"
             {
               echo "build: $count"
@@ -591,8 +520,6 @@ jobs:
                 cat "$notes"
                 echo
               fi
-              # Keep user-facing notes concise and curated. The commit history remains
-              # available in the public GitHub repository for technical review.
               if [ ! -f "$notes" ]; then
                 echo "## Cải thiện chất lượng"
                 echo
@@ -613,8 +540,6 @@ jobs:
           title="Development build $count ($short)"
           tag=dev
           if gh release view "$tag" > /dev/null 2>&1; then
-            # Update the release in place. Deleting and creating it again counts as a new release,
-            # which notifies everyone watching the repository.
             git tag -f "$tag" "$GITHUB_SHA"
             git push -f origin "refs/tags/$tag"
             gh release upload "$tag" meridian.apk --clobber
@@ -623,7 +548,7 @@ jobs:
             gh release create "$tag" meridian.apk --prerelease --latest=false --target "$GITHUB_SHA" --title "$title" --notes-file release-notes.md
           fi
 
-      - name: Mirror release to data repo
+      - name: Mirror release and plugin host SDK stubs to data repo
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: |
@@ -635,6 +560,20 @@ jobs:
           apk=$(find apks -name "meridian-phone-debug.apk" | head -n 1)
           cp "$apk" meridian.apk
           repo="manh212/meridian-data"
+
+          # Publish sanitized compile-only host ABI stubs so meridian-data builds plugins independently.
+          stubs=$(find apks -name "meridian-host-stubs.jar" | head -n 1)
+          if [ -n "$stubs" ]; then
+            sdk_tag=host-sdk-v1
+            if gh release view "$sdk_tag" --repo "$repo" > /dev/null 2>&1; then
+              gh release upload "$sdk_tag" "$stubs" --clobber --repo "$repo"
+            else
+              gh release create "$sdk_tag" "$stubs" --repo "$repo" --prerelease --latest=false \
+                --title "Meridian Plugin Host ABI Stubs (v1)" \
+                --notes "Compile-only ABI stubs for independent plugin package builds."
+            fi
+          fi
+
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             tag=$GITHUB_REF_NAME
             title="Meridian ${tag#v}"
