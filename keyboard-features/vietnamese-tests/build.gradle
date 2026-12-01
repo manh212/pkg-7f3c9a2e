@@ -1,0 +1,3 @@
+ext.keyboardName = "vietnamese"
+ext.keyboardTestBuild = true
+apply from: rootProject.file("keyboard-features.gradle")

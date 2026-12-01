@@ -160,7 +160,7 @@ jobs:
         if: steps.spell_model.outputs.required == 'true' || github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v')
         run: |
           set -o pipefail
-          ./gradlew :braille_keyboard:testPhoneDebugUnitTest :vietnamese_keyboard:testPhoneDebugUnitTest --console=plain 2>&1 | tee "$RUNNER_TEMP/keyboard-tests.log"
+          ./gradlew :braille_keyboard_tests:testPhoneDebugUnitTest :vietnamese_keyboard_tests:testPhoneDebugUnitTest --console=plain 2>&1 | tee "$RUNNER_TEMP/keyboard-tests.log"
 
       - name: Run selected unit tests
         run: |

@@ -1,4 +1,5 @@
-apply plugin: 'com.android.dynamic-feature'
+def testBuild = project.findProperty("keyboardTestBuild") == true
+apply(plugin: testBuild ? 'com.android.library' : 'com.android.dynamic-feature')
 
 android {
     namespace = "io.meridian.keyboards.${keyboardName}"
@@ -24,14 +25,26 @@ android {
     sourceSets {
         def source = rootProject.file("meridian-data/keyboard-modules/${keyboardName}/src")
         main {
-            manifest.srcFile new File(source, "main/AndroidManifest.xml")
+            manifest.srcFile(testBuild
+                ? rootProject.file("keyboard-features/test-manifest.xml")
+                : new File(source, "main/AndroidManifest.xml"))
             java.srcDir new File(source, "main/java")
+            if (keyboardName == "vietnamese") {
+                kotlin.directories.add(new File(source, "main/java").path)
+            }
             res.srcDir new File(source, "main/res")
             assets.srcDir new File(source, "main/assets")
         }
-        test.java.srcDir new File(source, "test/java")
+        if (testBuild) {
+            test.java.srcDir new File(source, "test/java")
+            if (keyboardName == "vietnamese") {
+                test.kotlin.directories.add(new File(source, "test/java").path)
+            }
+        }
     }
-    testOptions.unitTests.includeAndroidResources = true
+    if (testBuild) {
+        testOptions.unitTests.includeAndroidResources = true
+    }
 }
 
 abstract class GenerateKeyboardRevision extends DefaultTask {
@@ -47,18 +60,22 @@ abstract class GenerateKeyboardRevision extends DefaultTask {
     }
 }
 
-androidComponents {
-    onVariants(selector().all()) { variant ->
-        def source = tasks.register("generate${variant.name.capitalize()}KeyboardRevision", GenerateKeyboardRevision) {
-            revision.set(providers.gradleProperty("${keyboardName}KeyboardRevision").orElse("1"))
-            fileName.set("meridian_keyboard_revision_${project.name}.txt")
+if (!testBuild) {
+    androidComponents {
+        onVariants(selector().all()) { variant ->
+            def source = tasks.register("generate${variant.name.capitalize()}KeyboardRevision", GenerateKeyboardRevision) {
+                revision.set(providers.gradleProperty("${keyboardName}KeyboardRevision").orElse("1"))
+                fileName.set("meridian_keyboard_revision_${project.name}.txt")
+            }
+            variant.sources.assets.addGeneratedSourceDirectory(source, { it.outputDirectory })
         }
-        variant.sources.assets.addGeneratedSourceDirectory(source, { it.outputDirectory })
     }
 }
 
 dependencies {
-    implementation project(':')
+    if (!testBuild) {
+        implementation project(':')
+    }
     implementation project(':talkback')
     implementation project(':utils')
     implementation project(':materialpreference')
@@ -70,7 +87,9 @@ dependencies {
     if (keyboardName == "vietnamese") {
         implementation libs.onnxruntime.android
     }
-    testImplementation libs.junit
-    testImplementation libs.json
-    testImplementation libs.robolectric
+    if (testBuild) {
+        testImplementation libs.junit
+        testImplementation libs.json
+        testImplementation libs.robolectric
+    }
 }

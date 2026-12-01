@@ -89,7 +89,7 @@ jobs:
           umask 077
           printf '%s' "$SANDFLY_KEYSTORE_BASE64" | base64 --decode > "$key"
           trap 'rm -f "$key"' EXIT
-          ./gradlew ":${KEYBOARD}:testPhoneDebugUnitTest" --console=plain 2>&1 | tee "$RUNNER_TEMP/keyboard-update.log"
+          ./gradlew ":${KEYBOARD}_tests:testPhoneDebugUnitTest" --console=plain 2>&1 | tee "$RUNNER_TEMP/keyboard-update.log"
           flags=("-P${KEYBOARD%_keyboard}KeyboardRevision=$REVISION")
           if [[ "$BASE_CHANNEL" == stable ]]; then flags+=("-Pmeridian.release=true"); fi
           bash scripts/build_keyboard_apks.sh "${flags[@]}" 2>&1 | tee -a "$RUNNER_TEMP/keyboard-update.log"
