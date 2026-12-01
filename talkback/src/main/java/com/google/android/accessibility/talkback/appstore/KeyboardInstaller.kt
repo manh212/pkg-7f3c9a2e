@@ -7,10 +7,12 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import androidx.core.content.IntentCompat
+import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.io.File
 
 internal object KeyboardInstaller {
   private const val ACTION_STATUS = "io.meridian.keyboards.INSTALL_STATUS"
+  private const val TAG = "KeyboardInstaller"
 
   fun install(context: Context, module: KeyboardModule, file: File) =
     commit(context) { write(it, "${module.splitName}.apk", file) }
@@ -40,6 +42,7 @@ internal object KeyboardInstaller {
     var committed = false
     try {
       installer.openSession(sessionId).use { session ->
+        write(session, "base.apk", File(context.applicationInfo.sourceDir))
         stage(session)
         val callback = Intent(context, KeyboardInstallReceiver::class.java).setAction(ACTION_STATUS)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
@@ -54,7 +57,8 @@ internal object KeyboardInstaller {
 
   fun receive(context: Context, intent: Intent) {
     if (intent.action != ACTION_STATUS) return
-    when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+    val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+    when (status) {
       PackageInstaller.STATUS_PENDING_USER_ACTION -> {
         val confirmation = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
         if (confirmation == null) {
@@ -64,7 +68,15 @@ internal object KeyboardInstaller {
         }
       }
       PackageInstaller.STATUS_SUCCESS -> KeyboardStore.complete(context, true)
-      else -> KeyboardStore.complete(context, false)
+      else -> {
+        LogUtils.w(
+          TAG,
+          "Keyboard installation returned %d: %s",
+          status,
+          intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE),
+        )
+        KeyboardStore.complete(context, false)
+      }
     }
   }
 }
