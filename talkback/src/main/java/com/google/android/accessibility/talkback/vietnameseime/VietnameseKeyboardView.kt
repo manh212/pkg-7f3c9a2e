@@ -563,11 +563,12 @@ internal class VietnameseKeyboardView(
           stopDeleteRepeat(state.pointerId)
           if (state.pointerId == enterHoldPointer) disarmEnterHold()
           if (state.pointerId == shiftHoldPointer) disarmShiftHold()
+          val x = event.getX(index)
+          val y = event.getY(index)
+          val cell = cellAt(x, y)
           if (state.consumedByTwoFinger) {
             if (twoFingerActive && pointers.isEmpty()) {
               twoFingerActive = false
-              val x = event.getX(index)
-              val y = event.getY(index)
               val dx = x - twoFingerStartX
               val dy = y - twoFingerStartY
               if (twoFingerMoved) {
@@ -592,15 +593,9 @@ internal class VietnameseKeyboardView(
                 }
               }
             }
-            continue
-          }
-          if (state.enterHoldTriggered || state.shiftHoldTriggered || state.spaceScrubbing) {
+          } else if (state.enterHoldTriggered || state.shiftHoldTriggered || state.spaceScrubbing) {
             finishAnnouncement(state, cell)
-            continue
-          }
-          val x = event.getX(index)
-          val y = event.getY(index)
-          val cell = cellAt(x, y)
+          } else {
           val micKey = state.startingCell?.key?.id == MIC
           val tap = !state.moved && !movedBeyondSlop(state, x, y) &&
             event.eventTime - state.downTime <= timing.tapHoldMs &&
@@ -621,6 +616,7 @@ internal class VietnameseKeyboardView(
             if (key != null && !state.deleteRepeated) {
               submitReleasedKey(key, state.method, event.eventTime, state.pointerId)
             }
+          }
           }
         }
       }
