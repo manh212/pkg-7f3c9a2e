@@ -216,3 +216,21 @@
 -keep class com.google.android.accessibility.utils.output.VoiceProfiles$* { *; }
 -keep class com.google.android.accessibility.utils.widget.KeyboardSafeEditText { *; }
 -keep class com.google.android.libraries.accessibility.utils.log.LogUtils { *; }
+
+# Preserve Kotlin stdlib & AndroidX APIs used by dynamically loaded .mpk plugins.
+-keep class kotlin.** { *; }
+-keep class androidx.preference.** { *; }
+-keep class androidx.fragment.app.Fragment { *; }
+-keep class androidx.appcompat.app.AlertDialog { *; }
+-keep class androidx.appcompat.app.AlertDialog$Builder { *; }
+-keep class androidx.core.os.UserManagerCompat { *; }
+-keep class androidx.core.content.ContextCompat { *; }
+-keep class androidx.core.view.AccessibilityDelegateCompat { *; }
+-keep class androidx.core.view.ViewCompat { *; }
+-keep class androidx.core.view.accessibility.AccessibilityNodeInfoCompat { *; }
+-keep class androidx.core.view.accessibility.AccessibilityNodeProviderCompat { *; }
+-keep class androidx.core.view.accessibility.AccessibilityWindowInfoCompat { *; }
+-keep class androidx.customview.widget.ExploreByTouchHelper { *; }
+-keep class androidx.lifecycle.LifecycleOwner { *; }
+-keep class androidx.lifecycle.MutableLiveData { *; }
+-keep class androidx.lifecycle.Observer { *; }
