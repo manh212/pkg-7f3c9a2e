@@ -2,12 +2,12 @@ package com.google.android.accessibility.talkback.appstore;
 
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.provider.Settings;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.inputmethod.InputMethodManager;
+import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.ActorState;
@@ -15,12 +15,8 @@ import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor;
 import com.google.android.accessibility.talkback.menurules.NodeMenu;
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 
+@Keep
 public enum KeyboardModule {
   BRAILLE("braille_keyboard", "com.Braille.BrailleKeyboardService",
       "com.Braille.BrailleModuleActions", R.string.meridian_braille_keyboard_ime,
@@ -47,16 +43,11 @@ public enum KeyboardModule {
   }
 
   public boolean isSupported() {
-    return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+    return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P;
   }
 
   public boolean isInstalled(Context context) {
-    try {
-      PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-      return info.splitNames != null && Arrays.asList(info.splitNames).contains(splitName);
-    } catch (PackageManager.NameNotFoundException e) {
-      return false;
-    }
+    return PluginManager.isInstalled(context, splitName);
   }
 
   public ComponentName component(Context context) {
@@ -76,16 +67,18 @@ public enum KeyboardModule {
   }
 
   public int revision(Context context) {
-    String name = "meridian_keyboard_revision_" + splitName + ".txt";
-    try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-        context.getAssets().open(name), StandardCharsets.UTF_8))) {
-      return Integer.parseInt(reader.readLine());
-    } catch (IOException | NumberFormatException e) {
-      return 0;
+    return PluginManager.installedVersion(context, splitName);
+  }
+
+  public void invalidateActions() {
+    synchronized (this) {
+      actions = null;
+      actionsResolved = false;
     }
   }
 
   public static void syncComponents(Context context) {
+    PluginManager.init(context);
     for (KeyboardModule module : values()) {
       module.setComponentsAvailable(context, module.isSupported() && module.isInstalled(context));
     }
@@ -94,7 +87,7 @@ public enum KeyboardModule {
   public void setComponentsAvailable(Context context, boolean available) {
     PackageManager manager = context.getPackageManager();
     int state = available ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+        : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
     setComponentState(manager, component(context), state);
     if (settingsClass != null) {
       setComponentState(manager, new ComponentName(context.getPackageName(), settingsClass), state);
@@ -119,8 +112,9 @@ public enum KeyboardModule {
     synchronized (this) {
       if (!actionsResolved && isSupported() && isInstalled(context)) {
         try {
-          actions = Class.forName(actionsClass, true, context.getClassLoader())
-              .asSubclass(Actions.class).getConstructor().newInstance();
+          Class<?> loaded = PluginManager.loadClassOrNull(context, splitName, actionsClass);
+          actions = loaded == null ? null
+              : loaded.asSubclass(Actions.class).getDeclaredConstructor().newInstance();
         } catch (ReflectiveOperationException | LinkageError e) {
           actions = null;
         }
@@ -130,6 +124,7 @@ public enum KeyboardModule {
     }
   }
 
+  @Keep
   public interface Actions {
     default void allowUserReopen(Context context, AccessibilityNodeInfoCompat node) {}
     default void onKeyboardPickerClick(Context context, AccessibilityEvent event) {}

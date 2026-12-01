@@ -17,8 +17,10 @@
 package com.google.android.accessibility.talkback;
 
 import android.app.Application;
+import android.content.Context;
 import android.os.Build;
 import com.google.android.accessibility.talkback.appstore.KeyboardModule;
+import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.talkback.backup.SettingsBackup;
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager;
 import com.google.android.accessibility.talkback.migration.SettingsImporter;
@@ -34,6 +36,12 @@ import com.google.android.accessibility.utils.FormFactorUtils;
 
 /** A top level Application for TalkBack. */
 public class TalkBackApplication extends Application {
+
+  @Override
+  protected void attachBaseContext(Context base) {
+    super.attachBaseContext(base);
+    PluginManager.init(this);
+  }
 
   @Override
   public void onCreate() {

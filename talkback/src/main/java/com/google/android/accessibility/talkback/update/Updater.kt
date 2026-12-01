@@ -33,9 +33,6 @@ import android.os.Looper
 import android.provider.Settings
 import android.widget.FrameLayout
 import android.widget.Toast
-import com.google.android.accessibility.talkback.appstore.KeyboardInstaller
-import com.google.android.accessibility.talkback.appstore.KeyboardModule
-import com.google.android.accessibility.talkback.appstore.KeyboardStore
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.NotificationCompat
@@ -547,8 +544,7 @@ object Updater {
     // An update to this app, with the Play-installer setting on and Shizuku, is installed by the
     // shell so that it keeps recording Google Play as the installer. If that fails, fall back to
     // the normal install.
-    val hasKeyboardModules = KeyboardModule.values().any { it.isInstalled(context) }
-    if (kind == AppIdMove.InstallKind.UPDATE && !hasKeyboardModules &&
+    if (kind == AppIdMove.InstallKind.UPDATE &&
       PlayInstaller.isEnabled(context) &&
       ShizukuShell.isAllowed()) {
       val installed = CountDownLatch(1)
@@ -575,12 +571,6 @@ object Updater {
       PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
         setAppPackageName(apkPackage)
       }
-    val keyboardSplits =
-      if (kind == AppIdMove.InstallKind.UPDATE && hasKeyboardModules && info != null) {
-        KeyboardStore.downloadInstalledModules(context, info)
-      } else {
-        emptyList()
-      }
     var sessionId: Int? = null
     try {
       val createdSession = installer.createSession(params)
@@ -590,7 +580,6 @@ object Updater {
           apk.inputStream().use { it.copyTo(output) }
           session.fsync(output)
         }
-        for (split in keyboardSplits) KeyboardInstaller.write(session, split.name, split)
         val intent =
           Intent(context, UpdateReceiver::class.java)
             .setAction(UpdateReceiver.ACTION_INSTALL_STATUS)
@@ -605,8 +594,6 @@ object Updater {
     } catch (e: Exception) {
       sessionId?.let { runCatching { installer.abandonSession(it) } }
       throw e
-    } finally {
-      keyboardSplits.forEach { it.delete() }
     }
   }
 

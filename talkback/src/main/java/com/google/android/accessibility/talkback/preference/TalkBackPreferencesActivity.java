@@ -33,6 +33,7 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import com.google.android.accessibility.talkback.HatsSurveyRequester;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.appstore.PluginFragmentFactory;
 import com.google.android.accessibility.talkback.migration.MigrationFiles;
 import com.google.android.accessibility.talkback.preference.base.DeveloperPrefFragment;
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment;
@@ -79,6 +80,8 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
     // Must be called before super.onCreate
     assignSearchFragment(getIntent());
     fillDefaultFragmentNameIfNecessary();
+    getSupportFragmentManager().setFragmentFactory(
+        new PluginFragmentFactory(getSupportFragmentManager().getFragmentFactory()));
     getSupportFragmentManager().addFragmentOnAttachListener(this);
     super.onCreate(savedInstanceState);
     getWindow()

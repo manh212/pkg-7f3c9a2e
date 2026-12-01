@@ -1,12 +1,11 @@
 package com.google.android.accessibility.talkback.appstore
 
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageInfo
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.lifecycle.MutableLiveData
 import com.google.android.accessibility.talkback.R
-import java.io.File
 import java.util.concurrent.Executors
 
 internal object KeyboardStore {
@@ -20,8 +19,8 @@ internal object KeyboardStore {
   )
 
   val state = MutableLiveData(State())
-  val confirmation = MutableLiveData<Intent?>()
   private val executor = Executors.newSingleThreadExecutor()
+  private val mainHandler = Handler(Looper.getMainLooper())
 
   fun refresh(context: Context) {
     val current = state.value ?: State()
@@ -29,27 +28,30 @@ internal object KeyboardStore {
     val app = context.applicationContext
     state.value = current.copy(fetching = true, unavailable = false)
     executor.execute {
-      val releases = runCatching { KeyboardCatalog(app, KeyboardCatalog.currentBase(app)).fetch() }
-      state.postValue(current.copy(
-        releases = releases.getOrDefault(emptyMap()),
-        unavailable = releases.isFailure,
-      ))
+      val releases = runCatching { KeyboardCatalog(app).fetch() }
+      state.postValue(
+        current.copy(
+          releases = releases.getOrDefault(emptyMap()),
+          unavailable = releases.isFailure,
+        )
+      )
     }
   }
 
   fun install(context: Context, release: KeyboardCatalog.Release) {
     run(context, release.module) { app, pending ->
-      val catalog = KeyboardCatalog(app, KeyboardCatalog.currentBase(app))
+      val catalog = KeyboardCatalog(app)
       var previous = -1
-      val file = catalog.download(release) { bytes ->
-        val percent = (bytes * 100 / release.bytes).toInt().coerceIn(0, 100)
-        if (percent != previous) {
-          previous = percent
-          state.postValue(pending.copy(progress = percent))
+      val file =
+        catalog.download(release) { bytes ->
+          val percent = (bytes * 100 / release.bytes).toInt().coerceIn(0, 100)
+          if (percent != previous) {
+            previous = percent
+            state.postValue(pending.copy(progress = percent))
+          }
         }
-      }
       try {
-        KeyboardInstaller.install(app, release.module, file)
+        KeyboardInstaller.install(app, release.module, file, release.sha256)
       } finally {
         file.delete()
       }
@@ -66,12 +68,11 @@ internal object KeyboardStore {
     state.value = pending
     val app = context.applicationContext
     executor.execute {
-      try {
-        operation(app, pending)
-      } catch (e: Exception) {
-        KeyboardModule.syncComponents(app)
-        state.postValue(current.copy(failure = true))
-      }
+      val ok =
+        runCatching { operation(app, pending) }
+          .onFailure { KeyboardModule.syncComponents(app) }
+          .isSuccess
+      mainHandler.post { complete(app, ok) }
     }
   }
 
@@ -80,23 +81,5 @@ internal object KeyboardStore {
     val current = state.value ?: State()
     state.value = current.copy(working = null, progress = null, failure = !success)
     if (!success) Toast.makeText(context, R.string.keyboard_store_failed, Toast.LENGTH_LONG).show()
-  }
-
-  fun downloadInstalledModules(context: Context, target: PackageInfo): List<File> {
-    val installed = KeyboardModule.values().filter { it.isInstalled(context) }
-    if (installed.isEmpty()) return emptyList()
-    val catalog = KeyboardCatalog(context, KeyboardCatalog.baseRelease(target))
-    val releases = catalog.fetch()
-    val files = mutableListOf<File>()
-    try {
-      for (module in installed) {
-        val release = releases[module] ?: error("No compatible module for ${module.splitName}")
-        files += catalog.download(release)
-      }
-      return files
-    } catch (e: Exception) {
-      files.forEach { it.delete() }
-      throw e
-    }
   }
 }

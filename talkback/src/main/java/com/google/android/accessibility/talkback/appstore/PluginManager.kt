@@ -1,0 +1,471 @@
+/*
+ * Copyright 2026 SandFly contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License. You may obtain a copy of
+ * the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations under
+ * the License.
+ */
+
+package com.google.android.accessibility.talkback.appstore
+
+import android.content.Context
+import androidx.annotation.Keep
+import com.google.android.libraries.accessibility.utils.log.LogUtils
+import dalvik.system.DexClassLoader
+import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipInputStream
+import org.json.JSONObject
+
+/**
+ * Manages independently downloadable Meridian plugin packages (`.mpk`).
+ *
+ * Each `.mpk` is a ZIP archive containing:
+ * - `manifest.json` (schema 1): `id`, `versionCode`, `versionName`, `minHostApi`, `dex`,
+ *   `dexSha256`, and optional `files` map of relative paths to SHA-256 checksums.
+ * - `classes.dex` (compiled Dalvik bytecode)
+ * - Optional `assets/...` and `lib/<abi>/...` files.
+ *
+ * Packages are installed into versioned directories (`filesDir/meridian-plugins/<id>/v<code/>`)
+ * with A/B slot state (`active` + `previous`), marked read-only before loading (Android 14+
+ * Safer Dynamic Code Loading compliance), and automatically rolled back to `previous` if a newly
+ * installed version fails to load.
+ */
+@Keep
+object PluginManager {
+  const val HOST_API_VERSION = 1
+
+  private const val TAG = "PluginManager"
+  private const val ROOT_DIR = "meridian-plugins"
+  private const val STATE_FILE = "state.json"
+  private const val MANIFEST_FILE = "manifest.json"
+  private const val MAX_MANIFEST_BYTES = 64 * 1024
+  private const val MAX_EXTRACTED_BYTES = 64L * 1024 * 1024
+  private const val MAX_BOOT_FAILURES = 2
+
+  private val sha256Pattern = Regex("[a-f0-9]{64}")
+  private val pluginIdPattern = Regex("[a-z0-9_\\-]{2,64}")
+
+  @Volatile private var appContext: Context? = null
+  private val loaders = ConcurrentHashMap<String, DexClassLoader>()
+  private val lock = Any()
+
+  private val prefixToPluginId =
+    mapOf(
+      "com.Braille." to "braille_keyboard",
+      "com.google.android.accessibility.talkback.vietnameseime." to "vietnamese_keyboard",
+      "com.google.android.accessibility.talkback.menurules.VietnameseTextActionsMenu" to
+        "vietnamese_keyboard",
+    )
+
+  data class Manifest(
+    val id: String,
+    val versionCode: Int,
+    val versionName: String,
+    val minHostApi: Int,
+    val dex: String,
+    val dexSha256: String,
+    val files: Map<String, String>,
+  )
+
+  private data class SlotState(
+    val active: Int,
+    val previous: Int,
+    val bootFailures: Int,
+  )
+
+  @JvmStatic
+  fun init(context: Context) {
+    val app = context.applicationContext ?: context
+    if (appContext == null) {
+      appContext = app
+    }
+  }
+
+  @JvmStatic
+  fun pluginIdForClass(className: String): String? {
+    for ((prefix, id) in prefixToPluginId) {
+      if (className.startsWith(prefix)) return id
+    }
+    return null
+  }
+
+  @JvmStatic
+  fun isInstalled(context: Context, pluginId: String): Boolean {
+    init(context)
+    val state = readState(pluginDir(context, pluginId)) ?: return false
+    if (state.active <= 0) return false
+    val dir = versionDir(context, pluginId, state.active)
+    return File(dir, MANIFEST_FILE).isFile && File(dir, "classes.dex").isFile
+  }
+
+  @JvmStatic
+  fun installedVersion(context: Context, pluginId: String): Int {
+    init(context)
+    val state = readState(pluginDir(context, pluginId)) ?: return 0
+    if (state.active <= 0) return 0
+    val dir = versionDir(context, pluginId, state.active)
+    return if (File(dir, "classes.dex").isFile) state.active else 0
+  }
+
+  /**
+   * Installs or updates a `.mpk` package into a new versioned slot.
+   *
+   * Existing plugins and the host app stay untouched; if an active version already exists, it is
+   * preserved as `previous` for automatic rollback.
+   */
+  @JvmStatic
+  @Throws(IOException::class)
+  fun install(
+    context: Context,
+    expectedPluginId: String,
+    mpkFile: File,
+    expectedSha256: String? = null,
+  ): Manifest {
+    init(context)
+    require(expectedPluginId.matches(pluginIdPattern)) { "Invalid plugin id: $expectedPluginId" }
+    if (expectedSha256 != null) {
+      val actual = sha256(mpkFile)
+      if (!actual.equals(expectedSha256, ignoreCase = true)) {
+        throw IOException("Package checksum mismatch for $expectedPluginId")
+      }
+    }
+
+    val root = pluginDir(context, expectedPluginId)
+    root.mkdirs()
+    val staging = File(root, "staging-${UUID.randomUUID()}")
+    staging.mkdirs()
+    try {
+      extractZipSafely(mpkFile, staging)
+      val manifestFile = File(staging, MANIFEST_FILE)
+      if (!manifestFile.isFile || manifestFile.length() > MAX_MANIFEST_BYTES) {
+        throw IOException("Missing or oversized manifest.json in $expectedPluginId")
+      }
+      val manifest = parseManifest(manifestFile.readText(Charsets.UTF_8))
+      if (manifest.id != expectedPluginId) {
+        throw IOException("Package id mismatch: expected $expectedPluginId, got ${manifest.id}")
+      }
+      if (manifest.minHostApi > HOST_API_VERSION) {
+        throw IOException(
+          "Package ${manifest.id} requires host API ${manifest.minHostApi} (host is $HOST_API_VERSION)"
+        )
+      }
+      val dexFile = File(staging, manifest.dex)
+      if (!dexFile.isFile || !sha256(dexFile).equals(manifest.dexSha256, ignoreCase = true)) {
+        throw IOException("DEX checksum mismatch for ${manifest.id}")
+      }
+      for ((relPath, expectedHash) in manifest.files) {
+        val target = resolveSafe(staging, relPath)
+        if (!target.isFile || !sha256(target).equals(expectedHash, ignoreCase = true)) {
+          throw IOException("Asset checksum mismatch for ${manifest.id}:$relPath")
+        }
+      }
+      // Android 14+ Safer Dynamic Code Loading requires DEX files to be read-only before loading.
+      markReadOnlyRecursive(staging)
+
+      synchronized(lock) {
+        val targetDir = versionDir(context, expectedPluginId, manifest.versionCode)
+        if (targetDir.exists()) {
+          makeWritableRecursive(targetDir)
+          targetDir.deleteRecursively()
+        }
+        if (!staging.renameTo(targetDir)) {
+          throw IOException("Failed to move staged plugin into ${targetDir.name}")
+        }
+        val oldState = readState(root)
+        val previous =
+          if (oldState != null && oldState.active > 0 && oldState.active != manifest.versionCode) {
+            oldState.active
+          } else {
+            oldState?.previous ?: 0
+          }
+        writeState(root, SlotState(active = manifest.versionCode, previous = previous, bootFailures = 0))
+        loaders.remove(expectedPluginId)
+        pruneOldVersions(root, keep = setOf(manifest.versionCode, previous))
+      }
+      return manifest
+    } catch (e: Exception) {
+      makeWritableRecursive(staging)
+      staging.deleteRecursively()
+      throw if (e is IOException) e else IOException(e.message, e)
+    }
+  }
+
+  @JvmStatic
+  fun remove(context: Context, pluginId: String) {
+    init(context)
+    synchronized(lock) {
+      loaders.remove(pluginId)
+      val root = pluginDir(context, pluginId)
+      if (root.exists()) {
+        makeWritableRecursive(root)
+        root.deleteRecursively()
+      }
+    }
+  }
+
+  @JvmStatic
+  fun classLoaderFor(context: Context, pluginId: String): ClassLoader? {
+    init(context)
+    loaders[pluginId]?.let { return it }
+    synchronized(lock) {
+      loaders[pluginId]?.let { return it }
+      val root = pluginDir(context, pluginId)
+      var state = readState(root) ?: return null
+      if (state.active <= 0) return null
+      val loader = createLoaderLocked(context, root, pluginId, state.active)
+      if (loader != null) {
+        loaders[pluginId] = loader
+        return loader
+      }
+      // Automatic A/B rollback if active slot failed to load.
+      if (state.previous > 0 && state.previous != state.active) {
+        LogUtils.w(TAG, "Rolling back plugin %s from v%d to v%d", pluginId, state.active, state.previous)
+        state = SlotState(active = state.previous, previous = 0, bootFailures = 0)
+        writeState(root, state)
+        val fallback = createLoaderLocked(context, root, pluginId, state.active)
+        if (fallback != null) {
+          loaders[pluginId] = fallback
+          return fallback
+        }
+      }
+      return null
+    }
+  }
+
+  @JvmStatic
+  fun loadClassOrNull(className: String): Class<*>? {
+    val context = appContext ?: return null
+    val pluginId = pluginIdForClass(className) ?: return null
+    return loadClassOrNull(context, pluginId, className)
+  }
+
+  @JvmStatic
+  fun loadClassOrNull(context: Context, pluginId: String, className: String): Class<*>? {
+    init(context)
+    val loader = classLoaderFor(context, pluginId) ?: return null
+    return try {
+      Class.forName(className, true, loader)
+    } catch (t: Throwable) {
+      LogUtils.e(TAG, t, "Failed to load class %s from plugin %s", className, pluginId)
+      if (recordFailureAndRollback(context, pluginId)) {
+        val retryLoader = classLoaderFor(context, pluginId) ?: return null
+        return runCatching { Class.forName(className, true, retryLoader) }.getOrNull()
+      }
+      null
+    }
+  }
+
+  /**
+   * Opens a plugin-bundled asset from the active `.mpk` directory, falling back to the host APK's
+   * `AssetManager` (useful in unit tests).
+   */
+  @JvmStatic
+  @Throws(IOException::class)
+  fun openAsset(context: Context, pluginId: String, relativeAssetPath: String): InputStream {
+    init(context)
+    val state = readState(pluginDir(context, pluginId))
+    if (state != null && state.active > 0) {
+      val dir = File(versionDir(context, pluginId, state.active), "assets")
+      val candidate = resolveSafe(dir, relativeAssetPath)
+      if (candidate.isFile) {
+        return FileInputStream(candidate)
+      }
+    }
+    return context.assets.open(relativeAssetPath)
+  }
+
+  private fun recordFailureAndRollback(context: Context, pluginId: String): Boolean {
+    synchronized(lock) {
+      val root = pluginDir(context, pluginId)
+      val state = readState(root) ?: return false
+      val failures = state.bootFailures + 1
+      if (failures >= MAX_BOOT_FAILURES && state.previous > 0 && state.previous != state.active) {
+        LogUtils.w(TAG, "Auto-rolling back plugin %s from v%d to v%d after %d failures",
+          pluginId, state.active, state.previous, failures)
+        loaders.remove(pluginId)
+        writeState(root, SlotState(active = state.previous, previous = 0, bootFailures = 0))
+        return true
+      }
+      writeState(root, state.copy(bootFailures = failures))
+      return false
+    }
+  }
+
+  private fun createLoaderLocked(
+    context: Context,
+    root: File,
+    pluginId: String,
+    versionCode: Int,
+  ): DexClassLoader? {
+    val dir = File(root, "v$versionCode")
+    val dexFile = File(dir, "classes.dex")
+    if (!dexFile.isFile) return null
+    if (dexFile.canWrite()) {
+      dexFile.setReadOnly()
+    }
+    val abiDir = File(dir, "lib/arm64-v8a")
+    val libPath = if (abiDir.isDirectory) abiDir.absolutePath else null
+    return try {
+      DexClassLoader(dexFile.absolutePath, null, libPath, context.classLoader)
+    } catch (t: Throwable) {
+      LogUtils.e(TAG, t, "DexClassLoader creation failed for %s v%d", pluginId, versionCode)
+      null
+    }
+  }
+
+  internal fun parseManifest(json: String): Manifest {
+    val obj = JSONObject(json)
+    require(obj.getInt("schema") == 1) { "Unsupported manifest schema" }
+    val id = obj.getString("id")
+    require(id.matches(pluginIdPattern)) { "Invalid plugin id: $id" }
+    val versionCode = obj.getInt("versionCode")
+    val versionName = obj.optString("versionName", versionCode.toString())
+    val minHostApi = obj.optInt("minHostApi", 1)
+    val dex = obj.optString("dex", "classes.dex")
+    val dexSha256 = obj.getString("dexSha256")
+    require(versionCode > 0 && minHostApi >= 1 && dexSha256.matches(sha256Pattern)) {
+      "Invalid manifest fields for $id"
+    }
+    val files = mutableMapOf<String, String>()
+    val filesObj = obj.optJSONObject("files")
+    if (filesObj != null) {
+      val keys = filesObj.keys()
+      while (keys.hasNext()) {
+        val key = keys.next()
+        val hash = filesObj.getString(key)
+        require(hash.matches(sha256Pattern)) { "Invalid file checksum for $key" }
+        files[key] = hash
+      }
+    }
+    return Manifest(id, versionCode, versionName, minHostApi, dex, dexSha256, files)
+  }
+
+  private fun extractZipSafely(zipFile: File, destDir: File) {
+    var totalBytes = 0L
+    ZipInputStream(FileInputStream(zipFile)).use { zis ->
+      val buffer = ByteArray(8192)
+      while (true) {
+        val entry = zis.nextEntry ?: break
+        if (entry.isDirectory) {
+          resolveSafe(destDir, entry.name).mkdirs()
+          continue
+        }
+        val outFile = resolveSafe(destDir, entry.name)
+        outFile.parentFile?.mkdirs()
+        outFile.outputStream().use { out ->
+          while (true) {
+            val read = zis.read(buffer)
+            if (read < 0) break
+            totalBytes += read
+            if (totalBytes > MAX_EXTRACTED_BYTES) {
+              throw IOException("Plugin archive exceeds maximum extracted size")
+            }
+            out.write(buffer, 0, read)
+          }
+        }
+        zis.closeEntry()
+      }
+    }
+  }
+
+  private fun resolveSafe(baseDir: File, relativePath: String): File {
+    val canonicalBase = baseDir.canonicalFile
+    val target = File(canonicalBase, relativePath).canonicalFile
+    val basePath = canonicalBase.path
+    if (target.path != basePath && !target.path.startsWith(basePath + File.separator)) {
+      throw IOException("Blocked path traversal entry: $relativePath")
+    }
+    return target
+  }
+
+  private fun markReadOnlyRecursive(file: File) {
+    if (file.isDirectory) {
+      file.listFiles()?.forEach { markReadOnlyRecursive(it) }
+    } else {
+      file.setReadOnly()
+    }
+  }
+
+  private fun makeWritableRecursive(file: File) {
+    if (file.isDirectory) {
+      file.setWritable(true)
+      file.listFiles()?.forEach { makeWritableRecursive(it) }
+    } else {
+      file.setWritable(true)
+    }
+  }
+
+  private fun pruneOldVersions(root: File, keep: Set<Int>) {
+    root.listFiles()?.forEach { child ->
+      if (child.isDirectory && child.name.startsWith("v")) {
+        val ver = child.name.removePrefix("v").toIntOrNull()
+        if (ver != null && ver !in keep) {
+          makeWritableRecursive(child)
+          child.deleteRecursively()
+        }
+      }
+    }
+  }
+
+  private fun pluginDir(context: Context, pluginId: String): File =
+    File(File(context.filesDir, ROOT_DIR), pluginId)
+
+  private fun versionDir(context: Context, pluginId: String, versionCode: Int): File =
+    File(pluginDir(context, pluginId), "v$versionCode")
+
+  private fun readState(root: File): SlotState? {
+    val file = File(root, STATE_FILE)
+    if (!file.isFile) return null
+    return runCatching {
+      val obj = JSONObject(file.readText(Charsets.UTF_8))
+      SlotState(
+        active = obj.optInt("active", 0),
+        previous = obj.optInt("previous", 0),
+        bootFailures = obj.optInt("bootFailures", 0),
+      )
+    }.getOrNull()
+  }
+
+  private fun writeState(root: File, state: SlotState) {
+    root.mkdirs()
+    val tmp = File(root, "$STATE_FILE.tmp")
+    val obj =
+      JSONObject()
+        .put("active", state.active)
+        .put("previous", state.previous)
+        .put("bootFailures", state.bootFailures)
+    tmp.writeText(obj.toString(), Charsets.UTF_8)
+    val target = File(root, STATE_FILE)
+    if (!tmp.renameTo(target)) {
+      target.writeText(obj.toString(), Charsets.UTF_8)
+      tmp.delete()
+    }
+  }
+
+  internal fun sha256(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    FileInputStream(file).use { input ->
+      val buf = ByteArray(8192)
+      while (true) {
+        val count = input.read(buf)
+        if (count < 0) break
+        digest.update(buf, 0, count)
+      }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+  }
+}

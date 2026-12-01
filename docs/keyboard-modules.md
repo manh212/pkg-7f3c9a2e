@@ -1,29 +1,22 @@
-# Meridian keyboard modules
+# Meridian keyboard plugins (`.mpk`)
 
-The Braille and Vietnamese keyboard implementations live in the `keyboard-modules/`
-directory in [meridian-data](https://github.com/manh212/meridian-data). The main
-repository pins that source as a Git submodule. Check out with submodules initialized.
+The Braille and Vietnamese keyboard implementations live in `keyboard-modules/`
+in [meridian-data](https://github.com/manh212/meridian-data) and are built
+independently as `.mpk` plugin packages (`classes.dex` + `assets/` +
+`manifest.json`).
 
-The build produces the base APK and two signed feature splits for the same application
-ID. The base APK can be installed by itself. CI checks the base DEX files and the
-Vietnamese lexicon before publishing. It publishes the initial keyboard catalog for
-each base version and channel before the corresponding base release.
+The main Meridian APK declares the IME and settings components disabled by
+default and loads installed `.mpk` plugins via `PluginManager`,
+`PluginAppComponentFactory`, and `PluginFragmentFactory` with:
 
-The store fetches only compatible modules from the data repository. Android validates
-the package ID, version code and signature and handles confirmation. The store shows
-a revision from each installed split. Uninstalling a split keeps keyboard preferences
-and personal dictionaries. Users switch away from an active keyboard before removal.
+- Host-version independence (`minHostApi <= PluginManager.HOST_API_VERSION`).
+- Direct in-app installation and hot updates without Android's APK installer or
+  restarting Meridian.
+- Read-only DEX storage (`setReadOnly()`) for Android 14+ compliance.
+- A/B versioned slots (`active` and `previous`) with automatic rollback if a
+  newly updated plugin fails to load.
 
-For a keyboard-only release, commit the keyboard fix in the data repository. Run
-**Publish a keyboard update** from `master` and select the published base version code
-and channel, the keyboard, its next revision, and the data commit. The workflow
-rebuilds against the original base, runs the selected keyboard tests and verifies the
-rebuilt base APK contents against the published fingerprint before uploading a new
-split. The original source commit and the keyboard revision remain independent.
-A keyboard change that alters the base APK requires adjusting the linkage to that
-base before publishing a compatible keyboard-only update.
-
-The built-in Meridian updater stages installed keyboard splits with the next
-compatible base. Manual installs of a base APK and the first upgrade from a version
-that bundled the two keyboards may require reinstalling the keyboards in the store.
-The first modular release keeps their existing stored settings.
+Both repositories build and release independently: updating Meridian does not
+require rebuilding or reinstalling keyboard plugins, and updating a keyboard
+plugin in `meridian-data` publishes a new `.mpk` to the `plugins-v1` release
+without rebuilding Meridian.

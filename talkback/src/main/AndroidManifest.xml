@@ -736,19 +736,6 @@
                 <action android:name="com.google.android.libraries.appdoctor.ACTION_TELE_DOCTOR_FIX"/>
             </intent-filter>
         </receiver>
-
-        <receiver
-            android:name="com.google.android.accessibility.talkback.appstore.KeyboardInstallReceiver"
-            android:exported="false" />
-
-        <receiver
-            android:name="com.google.android.accessibility.talkback.recognition.LotteryCheckReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.google.android.accessibility.talkback.recognition.ACTION_CHECK_LOTTERY" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
     </application>
 </manifest>
 

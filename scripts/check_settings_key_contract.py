@@ -32,12 +32,10 @@ ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE_DIRS = [
     os.path.join(ROOT, "talkback", "src", "main", "java"),
     os.path.join(ROOT, "utils", "src", "main", "java"),
-    os.path.join(ROOT, "meridian-data", "keyboard-modules", "vietnamese", "src", "main", "java"),
 ]
 RES_DIRS = [
     os.path.join(ROOT, "talkback", "src", "main", "res"),
     os.path.join(ROOT, "utils", "src", "main", "res"),
-    os.path.join(ROOT, "meridian-data", "keyboard-modules", "vietnamese", "src", "main", "res"),
 ]
 
 
@@ -62,7 +60,16 @@ def load_string_values():
 
 def build_fragment_xml_map():
     """Maps fully qualified fragment class names to their preference XML file name."""
-    mapping = {}
+    mapping = {
+        "com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardSettingsFragment": "vietnamese_keyboard_preferences.xml",
+        "com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardGesturesFragment": "vietnamese_keyboard_gestures_preferences.xml",
+        "com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardRowsFragment": "vietnamese_keyboard_rows_preferences.xml",
+        "com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardShortcutsFragment": "vietnamese_keyboard_shortcuts_preferences.xml",
+        "com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardSizeFragment": "vietnamese_keyboard_size_preferences.xml",
+        "com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardSoundFragment": "vietnamese_keyboard_sound_preferences.xml",
+        "com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardTimingFragment": "vietnamese_keyboard_timing_preferences.xml",
+        "com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardTypingFragment": "vietnamese_keyboard_typing_preferences.xml",
+    }
     for source_dir in SOURCE_DIRS:
         for dirpath, _dirnames, filenames in os.walk(source_dir):
             for filename in filenames:

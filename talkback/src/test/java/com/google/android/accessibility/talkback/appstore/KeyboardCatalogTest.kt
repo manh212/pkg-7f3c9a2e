@@ -1,48 +1,68 @@
 package com.google.android.accessibility.talkback.appstore
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class KeyboardCatalogTest {
-  private val base = KeyboardCatalog.BaseRelease(100003000, "dev")
   private val checksum = "a".repeat(64)
 
   @Test
-  fun assignsIndependentRevisionsAndFixedDownloadNames() {
-    val releases = KeyboardCatalog.parse(json(), base)
+  fun parsesUnifiedHostIndependentCatalogEntries() {
+    val releases = KeyboardCatalog.parse(json(), hostApiVersion = 1)
 
-    assertEquals("braille_keyboard-3.apk", releases.getValue(KeyboardModule.BRAILLE).fileName)
-    assertEquals("vietnamese_keyboard-7.apk", releases.getValue(KeyboardModule.VIETNAMESE).fileName)
+    assertEquals("braille_keyboard-3.mpk", releases.getValue(KeyboardModule.BRAILLE).fileName)
+    assertEquals(3, releases.getValue(KeyboardModule.BRAILLE).revision)
+    assertEquals("vietnamese_keyboard-7.mpk", releases.getValue(KeyboardModule.VIETNAMESE).fileName)
+    assertEquals(7, releases.getValue(KeyboardModule.VIETNAMESE).revision)
     assertEquals(checksum, releases.getValue(KeyboardModule.BRAILLE).sha256)
   }
 
   @Test
-  fun rejectsCatalogForAnotherBaseOrReleaseChannel() {
-    assertThrows(IllegalArgumentException::class.java) {
-      KeyboardCatalog.parse(json(), base.copy(version = 100003001))
-    }
-    assertThrows(IllegalArgumentException::class.java) {
-      KeyboardCatalog.parse(json(), base.copy(channel = "stable"))
-    }
+  fun filtersOutPluginsRequiringNewerHostApi() {
+    val releases = KeyboardCatalog.parse(json(vietnameseMinHostApi = 2), hostApiVersion = 1)
+
+    assertEquals(3, releases.getValue(KeyboardModule.BRAILLE).revision)
+    assertFalse(releases.containsKey(KeyboardModule.VIETNAMESE))
   }
 
   @Test
-  fun rejectsInvalidChecksumAndPackageSize() {
+  fun rejectsUnsupportedSchemaOrInvalidMetadata() {
     assertThrows(IllegalArgumentException::class.java) {
-      KeyboardCatalog.parse(json().replace(checksum, "bad"), base)
+      KeyboardCatalog.parse(json().replace("\"schema\": 2", "\"schema\": 1"), hostApiVersion = 1)
     }
     assertThrows(IllegalArgumentException::class.java) {
-      KeyboardCatalog.parse(json().replace("200000", "200000000000"), base)
+      KeyboardCatalog.parse(json().replace(checksum, "bad"), hostApiVersion = 1)
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      KeyboardCatalog.parse(json().replace("200000", "200000000000"), hostApiVersion = 1)
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      KeyboardCatalog.parse(json().replace("braille_keyboard-3.mpk", "../evil.mpk"), hostApiVersion = 1)
     }
   }
 
-  private fun json() = """
+  private fun json(vietnameseMinHostApi: Int = 1) = """
     {
-      "schema": 1, "versionCode": 100003000, "channel": "dev",
-      "modules": {
-        "braille_keyboard": {"revision": 3, "bytes": 200000, "sha256": "$checksum"},
-        "vietnamese_keyboard": {"revision": 7, "bytes": 300000, "sha256": "$checksum"}
+      "schema": 2,
+      "plugins": {
+        "braille_keyboard": {
+          "versionCode": 3,
+          "versionName": "1.0.3",
+          "minHostApi": 1,
+          "fileName": "braille_keyboard-3.mpk",
+          "bytes": 200000,
+          "sha256": "$checksum"
+        },
+        "vietnamese_keyboard": {
+          "versionCode": 7,
+          "versionName": "1.0.7",
+          "minHostApi": $vietnameseMinHostApi,
+          "fileName": "vietnamese_keyboard-7.mpk",
+          "bytes": 300000,
+          "sha256": "$checksum"
+        }
       }
     }
   """.trimIndent()
