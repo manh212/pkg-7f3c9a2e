@@ -18,6 +18,7 @@ internal object KeyboardInstaller {
   fun remove(context: Context, module: KeyboardModule) =
     commit(context) {
       check(module.isInstalled(context) && !module.isSelected(context))
+      module.setComponentsAvailable(context, false)
       it.removeSplit(module.splitName)
     }
 

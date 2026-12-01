@@ -15,29 +15,35 @@ import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor;
 import com.google.android.accessibility.talkback.menurules.NodeMenu;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 public enum KeyboardModule {
   BRAILLE("braille_keyboard", "com.Braille.BrailleKeyboardService",
-      "com.Braille.BrailleModuleActions", R.string.meridian_braille_keyboard_ime),
+      "com.Braille.BrailleModuleActions", R.string.meridian_braille_keyboard_ime,
+      "com.Braille.MainActivity"),
   VIETNAMESE("vietnamese_keyboard",
       "com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardService",
       "com.google.android.accessibility.talkback.vietnameseime.VietnameseModuleActions",
-      R.string.vietnamese_ime_name);
-
-  public static final String REVISION_KEY = "meridian.keyboard.revision";
+      R.string.vietnamese_ime_name, null);
   public final String splitName;
   public final String serviceClass;
   public final int titleRes;
   private final String actionsClass;
+  @Nullable private final String settingsClass;
   private volatile boolean actionsResolved;
   private Actions actions;
 
-  KeyboardModule(String splitName, String serviceClass, String actionsClass, int titleRes) {
+  KeyboardModule(String splitName, String serviceClass, String actionsClass, int titleRes,
+      @Nullable String settingsClass) {
     this.splitName = splitName;
     this.serviceClass = serviceClass;
     this.actionsClass = actionsClass;
     this.titleRes = titleRes;
+    this.settingsClass = settingsClass;
   }
 
   public boolean isSupported() {
@@ -70,12 +76,38 @@ public enum KeyboardModule {
   }
 
   public int revision(Context context) {
-    try {
-      android.content.pm.ServiceInfo info = context.getPackageManager().getServiceInfo(
-          component(context), PackageManager.GET_META_DATA);
-      return info.metaData == null ? 0 : info.metaData.getInt(REVISION_KEY);
-    } catch (PackageManager.NameNotFoundException e) {
+    String name = "meridian_keyboard_revision_" + splitName + ".txt";
+    try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+        context.getAssets().open(name), StandardCharsets.UTF_8))) {
+      return Integer.parseInt(reader.readLine());
+    } catch (IOException | NumberFormatException e) {
       return 0;
+    }
+  }
+
+  public static void syncComponents(Context context) {
+    for (KeyboardModule module : values()) {
+      module.setComponentsAvailable(context, module.isSupported() && module.isInstalled(context));
+    }
+  }
+
+  public void setComponentsAvailable(Context context, boolean available) {
+    PackageManager manager = context.getPackageManager();
+    int state = available ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+    setComponentState(manager, component(context), state);
+    if (settingsClass != null) {
+      setComponentState(manager, new ComponentName(context.getPackageName(), settingsClass), state);
+    }
+  }
+
+  private static void setComponentState(PackageManager manager, ComponentName component, int state) {
+    try {
+      if (manager.getComponentEnabledSetting(component) != state) {
+        manager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP);
+      }
+    } catch (IllegalArgumentException e) {
+      return;
     }
   }
 

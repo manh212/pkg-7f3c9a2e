@@ -53,8 +53,10 @@ def extract(archive, output, mapping):
         if match and match[1].startswith(KEYBOARD_PREFIXES):
             keyboard_classes.update((match[1], match[2]))
     with ZipFile(output / "meridian-phone-debug.apk") as base:
-        if "assets/vi_keyboard_lexicon.txt" in base.namelist():
-            raise ValueError("Vietnamese keyboard lexicon in base APK")
+        keyboard_assets = [name for name in base.namelist() if name.startswith("assets/meridian_keyboard_revision_")
+                           or name == "assets/vi_keyboard_lexicon.txt"]
+        if keyboard_assets:
+            raise ValueError(f"Keyboard-specific assets in base APK: {keyboard_assets}")
         base_classes = classes(base)
         remaining = keyboard_classes & base_classes
         remaining.update(name for name in base_classes if name.startswith(KEYBOARD_PREFIXES))

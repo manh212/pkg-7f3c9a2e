@@ -5,8 +5,6 @@ android {
     compileSdk = 37
     defaultConfig {
         minSdk = 26
-        manifestPlaceholders.keyboardRevision =
-            providers.gradleProperty("${keyboardName}KeyboardRevision").getOrElse("1")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -34,6 +32,29 @@ android {
         test.java.srcDir new File(source, "test/java")
     }
     testOptions.unitTests.includeAndroidResources = true
+}
+
+abstract class GenerateKeyboardRevision extends DefaultTask {
+    @Input abstract Property<String> getRevision()
+    @Input abstract Property<String> getFileName()
+    @OutputDirectory abstract DirectoryProperty getOutputDirectory()
+
+    @TaskAction
+    void generate() {
+        def directory = outputDirectory.get().asFile
+        directory.mkdirs()
+        new File(directory, fileName.get()).setText(revision.get(), "UTF-8")
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def source = tasks.register("generate${variant.name.capitalize()}KeyboardRevision", GenerateKeyboardRevision) {
+            revision.set(providers.gradleProperty("${keyboardName}KeyboardRevision").orElse("1"))
+            fileName.set("meridian_keyboard_revision_${project.name}.txt")
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(source, { it.outputDirectory })
+    }
 }
 
 dependencies {

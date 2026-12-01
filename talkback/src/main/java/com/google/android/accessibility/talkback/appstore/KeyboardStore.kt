@@ -69,12 +69,14 @@ internal object KeyboardStore {
       try {
         operation(app, pending)
       } catch (e: Exception) {
+        KeyboardModule.syncComponents(app)
         state.postValue(current.copy(failure = true))
       }
     }
   }
 
   fun complete(context: Context, success: Boolean) {
+    KeyboardModule.syncComponents(context)
     val current = state.value ?: State()
     state.value = current.copy(working = null, progress = null, failure = !success)
     if (!success) Toast.makeText(context, R.string.keyboard_store_failed, Toast.LENGTH_LONG).show()

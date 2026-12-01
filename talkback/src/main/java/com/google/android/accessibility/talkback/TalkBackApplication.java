@@ -18,6 +18,7 @@ package com.google.android.accessibility.talkback;
 
 import android.app.Application;
 import android.os.Build;
+import com.google.android.accessibility.talkback.appstore.KeyboardModule;
 import com.google.android.accessibility.talkback.backup.SettingsBackup;
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager;
 import com.google.android.accessibility.talkback.migration.SettingsImporter;
@@ -43,6 +44,7 @@ public class TalkBackApplication extends Application {
     // Only Backtalk's main process imports them, not the notification reply's.
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P
         || getPackageName().equals(Application.getProcessName())) {
+      KeyboardModule.syncComponents(this);
       SettingsImporter.importIfNeeded(this);
       SettingsBackup.applyInitialDefaultsIfNeeded(this);
       SettingsBackup.applyEventProcessingLevelResetIfNeeded(this);

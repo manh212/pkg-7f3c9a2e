@@ -29,6 +29,7 @@ import json
 from pathlib import Path
 import shutil
 import sys
+from zipfile import ZipFile
 
 stage, apks = map(Path, sys.argv[1:3])
 version, revision = map(int, sys.argv[3:5])
@@ -41,6 +42,10 @@ assert catalog["schema"] == 1 and catalog["versionCode"] == version and catalog[
 modules = catalog["modules"]
 for name in (("braille_keyboard", "vietnamese_keyboard") if selected == "both" else (selected,)):
     source = apks / (name + ".apk")
+    with ZipFile(source) as apk:
+        packaged_revision = int(apk.read(f"assets/meridian_keyboard_revision_{name}.txt"))
+    if packaged_revision != revision:
+        raise SystemExit(f"Unexpected packaged revision {packaged_revision} of {name}")
     checksum = hashlib.sha256(source.read_bytes()).hexdigest()
     previous = modules.get(name, {})
     if previous.get("revision", 0) > revision:
