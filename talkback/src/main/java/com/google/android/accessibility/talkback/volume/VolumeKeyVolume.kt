@@ -53,10 +53,29 @@ class VolumeKeyVolume(private val context: Context) {
   /** Uptime (ms) of the most recent volume adjustment for sticky rapid-tap locking. */
   private var recentAdjustUptimeMs: Long = Long.MIN_VALUE
 
+  /** Uptime (ms) until which touch-triggered accessibility volume stays sticky across presses. */
+  private var touchAccessibilityUntilMs: Long = Long.MIN_VALUE
+
   /** Clears rapid-tap sticky state (e.g., when switching to touch-held accessibility volume). */
   fun clearStickyStream() {
     recentAdjustedStream = null
     recentAdjustUptimeMs = Long.MIN_VALUE
+  }
+
+  /**
+   * Records that [AudioManager.STREAM_ACCESSIBILITY] was just adjusted while touching the screen
+   * so consecutive presses keep adjusting accessibility volume even if Android/ROM cancels the
+   * touch-interaction state after the first key press.
+   */
+  fun noteTouchAccessibilityAdjusted(nowMs: Long = SystemClock.uptimeMillis()) {
+    touchAccessibilityUntilMs = nowMs + TOUCH_ACCESSIBILITY_STICKY_MS
+  }
+
+  fun isTouchAccessibilitySticky(nowMs: Long = SystemClock.uptimeMillis()): Boolean {
+    if (nowMs > touchAccessibilityUntilMs) return false
+    val audio = audioManager ?: return false
+    val detected = detectActiveStream(audio, accessibilitySpeaking = false)
+    return !isInterruptingPriorityStream(detected) && detected != AudioManager.STREAM_MUSIC
   }
 
   /**
@@ -187,6 +206,9 @@ class VolumeKeyVolume(private val context: Context) {
 
     /** Window (ms) during which rapid consecutive volume presses stay on the same stream. */
     @VisibleForTesting internal const val STICKY_STREAM_WINDOW_MS = 1_500L
+
+    /** Window (ms) during which consecutive presses stay on accessibility volume after a touch press. */
+    @VisibleForTesting internal const val TOUCH_ACCESSIBILITY_STICKY_MS = 4_000L
 
     @JvmStatic
     internal fun isInterruptingPriorityStream(stream: Int?): Boolean =

@@ -135,7 +135,21 @@ internal class VietnameseKeyboardView(
   private var twoFingerMoved = false
   private var twoFingerStartX = 0f
   private var twoFingerStartY = 0f
+  private var twoFingerLastX = 0f
+  private var twoFingerLastY = 0f
   private var twoFingerDownTime = 0L
+  private var spaceScrubEdgeDirection: Boolean? = null
+  private val spaceScrubEdgeRunnable = object : Runnable {
+    override fun run() {
+      val forward = spaceScrubEdgeDirection ?: return
+      if (pointers.values.none { it.spaceScrubbing }) {
+        spaceScrubEdgeDirection = null
+        return
+      }
+      onSpaceScrub(forward)
+      touchHandler.postDelayed(this, SPACE_SCRUB_EDGE_REPEAT_MS)
+    }
+  }
   private var lastTwoFingerTapMs = -1L
   private val twoFingerTapRunnable = Runnable {
     lastTwoFingerTapMs = -1L
@@ -323,6 +337,8 @@ internal class VietnameseKeyboardView(
     disarmShiftHold()
     twoFingerActive = false
     twoFingerMoved = false
+    spaceScrubEdgeDirection = null
+    touchHandler.removeCallbacks(spaceScrubEdgeRunnable)
     lastEnterTapMs = -1L
     lastTwoFingerTapMs = -1L
     touchHandler.removeCallbacks(twoFingerTapRunnable)
@@ -473,12 +489,16 @@ internal class VietnameseKeyboardView(
           disarmMicHold()
           disarmEnterHold()
           disarmShiftHold()
+          spaceScrubEdgeDirection = null
+          touchHandler.removeCallbacks(spaceScrubEdgeRunnable)
           deleteRepeatPointer = null
           touchHandler.removeCallbacks(deleteRepeatRunnable)
           twoFingerActive = true
           twoFingerMoved = false
           twoFingerStartX = (event.getX(0) + event.getX(1)) / 2f
           twoFingerStartY = (event.getY(0) + event.getY(1)) / 2f
+          twoFingerLastX = twoFingerStartX
+          twoFingerLastY = twoFingerStartY
           twoFingerDownTime = event.eventTime
           pointers.values.forEach { it.consumedByTwoFinger = true }
         } else {
@@ -507,9 +527,11 @@ internal class VietnameseKeyboardView(
         if (twoFingerActive && event.pointerCount >= 2) {
           val avgX = (event.getX(0) + event.getX(1)) / 2f
           val avgY = (event.getY(0) + event.getY(1)) / 2f
+          twoFingerLastX = avgX
+          twoFingerLastY = avgY
           val dx = avgX - twoFingerStartX
           val dy = avgY - twoFingerStartY
-          if (kotlin.math.hypot(dx.toDouble(), dy.toDouble()) >= 44f * density) {
+          if (kotlin.math.hypot(dx.toDouble(), dy.toDouble()) >= 24f * density) {
             twoFingerMoved = true
           }
         }
@@ -526,10 +548,12 @@ internal class VietnameseKeyboardView(
           if (spaceCursorScrub && state.startingCell?.key?.id == " " &&
             (!state.symbolPage && !state.symbolSecondPage)) {
             val stepPx = spaceScrubThresholdDp.coerceAtLeast(8) * density
-            if (!state.spaceScrubbing && kotlin.math.abs(x - state.downX) >= stepPx &&
-              kotlin.math.abs(y - state.downY) <= stepPx * 1.6f) {
+            val dx = x - state.downX
+            val dy = y - state.downY
+            if (!state.spaceScrubbing && kotlin.math.abs(dx) >= stepPx &&
+              (kotlin.math.abs(dx) > kotlin.math.abs(dy) || kotlin.math.abs(dy) <= stepPx * 2f)) {
               state.spaceScrubbing = true
-              state.spaceScrubAnchorX = x
+              state.spaceScrubAnchorX = state.downX
               state.moved = true
             }
             if (state.spaceScrubbing) {
@@ -540,6 +564,20 @@ internal class VietnameseKeyboardView(
               while (state.spaceScrubAnchorX - x >= stepPx) {
                 state.spaceScrubAnchorX -= stepPx
                 onSpaceScrub(false)
+              }
+              val spaceBounds = state.startingCell.bounds
+              val edgeMargin = 24f * density
+              val edgeDir = when {
+                x >= width - edgeMargin || x > spaceBounds.right -> true
+                x <= edgeMargin || x < spaceBounds.left -> false
+                else -> null
+              }
+              if (edgeDir != spaceScrubEdgeDirection) {
+                spaceScrubEdgeDirection = edgeDir
+                touchHandler.removeCallbacks(spaceScrubEdgeRunnable)
+                if (edgeDir != null) {
+                  touchHandler.postDelayed(spaceScrubEdgeRunnable, SPACE_SCRUB_EDGE_REPEAT_MS)
+                }
               }
               continue
             }
@@ -569,8 +607,8 @@ internal class VietnameseKeyboardView(
           if (state.consumedByTwoFinger) {
             if (twoFingerActive && pointers.isEmpty()) {
               twoFingerActive = false
-              val dx = x - twoFingerStartX
-              val dy = y - twoFingerStartY
+              val dx = twoFingerLastX - twoFingerStartX
+              val dy = twoFingerLastY - twoFingerStartY
               if (twoFingerMoved) {
                 val gesture = if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
                   if (dx >= 0f) GESTURE_2F_RIGHT else GESTURE_2F_LEFT
@@ -578,7 +616,7 @@ internal class VietnameseKeyboardView(
                   if (dy >= 0f) GESTURE_2F_DOWN else GESTURE_2F_UP
                 }
                 onTwoFingerGesture(gesture)
-              } else if (event.eventTime - twoFingerDownTime <= timing.tapHoldMs) {
+              } else if (event.eventTime - twoFingerDownTime <= maxOf(timing.tapHoldMs, 400L)) {
                 if (twoFingerDoubleTapEnabled &&
                   lastTwoFingerTapMs >= 0 &&
                   event.eventTime - lastTwoFingerTapMs <= timing.doubleTapMs) {
@@ -594,6 +632,10 @@ internal class VietnameseKeyboardView(
               }
             }
           } else if (state.enterHoldTriggered || state.shiftHoldTriggered || state.spaceScrubbing) {
+            if (state.spaceScrubbing) {
+              spaceScrubEdgeDirection = null
+              touchHandler.removeCallbacks(spaceScrubEdgeRunnable)
+            }
             finishAnnouncement(state, cell)
           } else {
           val micKey = state.startingCell?.key?.id == MIC
@@ -1179,6 +1221,7 @@ internal class VietnameseKeyboardView(
 
     private const val DELETE_REPEAT_START_INTERVAL_MS = 120L
     private const val DELETE_REPEAT_MIN_INTERVAL_MS = 40L
+    private const val SPACE_SCRUB_EDGE_REPEAT_MS = 110L
     private const val DELETE_REPEAT_SHRINK_PERCENT = 85L
 
     internal fun nextDeleteRepeatIntervalMs(currentMs: Long): Long =

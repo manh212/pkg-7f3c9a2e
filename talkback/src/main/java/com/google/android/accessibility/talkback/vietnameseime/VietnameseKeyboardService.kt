@@ -1578,7 +1578,21 @@ class VietnameseKeyboardService : InputMethodService() {
     } else {
       connection.getTextBeforeCursor(1, 0)?.toString().orEmpty()
     }
-    sendKey(connection, if (forward) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+    val extracted = connection.getExtractedText(ExtractedTextRequest(), 0)
+    val moved = if (extracted != null && extracted.selectionStart >= 0) {
+      val current = extracted.selectionStart
+      val target = if (forward) {
+        if (ch.isEmpty()) current else current + ch.length
+      } else {
+        (current - ch.length.coerceAtLeast(1)).coerceAtLeast(0)
+      }
+      if (target != current) connection.setSelection(target, target) else false
+    } else {
+      false
+    }
+    if (!moved) {
+      sendKey(connection, if (forward) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+    }
     if (ch.isNotEmpty()) {
       keySpeech.confirm(keyNames.spokenName(ch), 0L)
     }

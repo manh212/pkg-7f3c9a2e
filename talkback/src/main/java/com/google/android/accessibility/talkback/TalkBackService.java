@@ -2460,7 +2460,8 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   public void adjustUnmanagedVolumeKey(boolean increase, boolean touching, boolean repeating) {
-    if (touching) {
+    long nowMs = SystemClock.uptimeMillis();
+    if (touching || volumeKeyVolume().isTouchAccessibilitySticky(nowMs)) {
       adjustContextualVolume(increase, true);
       return;
     }
@@ -2478,16 +2479,18 @@ public class TalkBackService extends AccessibilityServiceCompat
       return;
     }
     VolumeKeyVolume keyVolume = volumeKeyVolume();
+    long nowMs = SystemClock.uptimeMillis();
     int stream;
-    if (touching) {
+    if (touching || keyVolume.isTouchAccessibilitySticky(nowMs)) {
       keyVolume.clearStickyStream();
+      keyVolume.noteTouchAccessibilityAdjusted(nowMs);
       stream = AudioManager.STREAM_ACCESSIBILITY;
     } else {
       stream =
           keyVolume.resolveContextualStreamSticky(
               AudioManager.STREAM_MUSIC,
               /* accessibilitySpeaking= */ false,
-              SystemClock.uptimeMillis());
+              nowMs);
     }
     if (stream == AudioManager.USE_DEFAULT_STREAM_TYPE) {
       audioManager.adjustSuggestedStreamVolume(
