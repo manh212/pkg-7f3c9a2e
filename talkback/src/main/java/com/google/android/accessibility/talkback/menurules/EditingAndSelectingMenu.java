@@ -27,6 +27,7 @@ import static com.google.android.accessibility.talkback.analytics.TalkBackAnalyt
 import static com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED;
 
 import android.content.Context;
+import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
 import android.text.TextUtils;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -229,7 +230,7 @@ public class EditingAndSelectingMenu implements NodeMenu {
               R.id.edittext_breakout_dictate,
               Menu.NONE,
               context.getString(R.string.shortcut_dictate)));
-      if (VietnameseTextActionsMenu.isSpellCheckEnabled(context)) {
+      if (KeyboardIntegration.isSpellCheckEnabled(context)) {
         items.add(
             ContextMenu.createMenuItem(
                 context,
@@ -362,7 +363,7 @@ public class EditingAndSelectingMenu implements NodeMenu {
           TalkBackService service = TalkBackService.getInstance();
           result =
               service != null
-                  && VietnameseTextActionsMenu.navigateToSpellingError(
+                  && KeyboardIntegration.navigateToSpellingError(
                       service,
                       node,
                       pipeline,
@@ -371,7 +372,7 @@ public class EditingAndSelectingMenu implements NodeMenu {
           TalkBackService service = TalkBackService.getInstance();
           result =
               service != null
-                  && VietnameseTextActionsMenu.checkSpellingFullField(
+                  && KeyboardIntegration.checkSpellingFullField(
                       service, node, pipeline);
         } else if (itemId == R.id.edittext_breakout_choose_keyboard) {
           TalkBackService service = TalkBackService.getInstance();

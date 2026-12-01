@@ -67,12 +67,13 @@ public class NodeMenuRuleCreator {
   private final NodeMenuRule ruleScreenOverview;
 
   public NodeMenuRuleCreator(
+      Context context,
       Pipeline.FeedbackReturner pipeline,
       ActorState actorState,
       AccessibilityFocusMonitor accessibilityFocusMonitor,
       TalkBackAnalytics analytics) {
     ruleUnlabeledNode = new RuleUnlabeledNode(pipeline, actorState, analytics);
-    ruleAction = new RuleAction(pipeline, actorState, accessibilityFocusMonitor, analytics);
+    ruleAction = new RuleAction(context, pipeline, actorState, accessibilityFocusMonitor, analytics);
     ruleViewPager = new RuleViewPager(pipeline, analytics);
     ruleGranularity = new RuleGranularity(pipeline, actorState, analytics);
     ruleImageCaption = new RuleImageCaption(pipeline, actorState, analytics);

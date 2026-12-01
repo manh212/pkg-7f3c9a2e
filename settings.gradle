@@ -32,3 +32,8 @@ include ':materialpreference'
 project(':materialpreference').projectDir = new File('material/preference')
 include ':materialpreferencecompose'
 project(':materialpreferencecompose').projectDir = new File('material/preference/compose')
+
+include ':braille_keyboard'
+project(':braille_keyboard').projectDir = new File('keyboard-features/braille')
+include ':vietnamese_keyboard'
+project(':vietnamese_keyboard').projectDir = new File('keyboard-features/vietnamese')

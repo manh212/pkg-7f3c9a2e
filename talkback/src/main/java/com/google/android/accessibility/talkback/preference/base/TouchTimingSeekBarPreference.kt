@@ -2,7 +2,6 @@ package com.google.android.accessibility.talkback.preference.base
 
 import android.content.Context
 import android.util.AttributeSet
-import com.google.android.accessibility.talkback.vietnameseime.MillisecondsSeekBarPreference
 import com.google.android.accessibility.utils.LatencyExperiments
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 

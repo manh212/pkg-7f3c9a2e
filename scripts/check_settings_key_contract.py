@@ -32,10 +32,12 @@ ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE_DIRS = [
     os.path.join(ROOT, "talkback", "src", "main", "java"),
     os.path.join(ROOT, "utils", "src", "main", "java"),
+    os.path.join(ROOT, "meridian-data", "keyboard-modules", "vietnamese", "src", "main", "java"),
 ]
 RES_DIRS = [
     os.path.join(ROOT, "talkback", "src", "main", "res"),
     os.path.join(ROOT, "utils", "src", "main", "res"),
+    os.path.join(ROOT, "meridian-data", "keyboard-modules", "vietnamese", "src", "main", "res"),
 ]
 
 
@@ -81,7 +83,7 @@ def build_fragment_xml_map():
                 for index, declaration in enumerate(declarations):
                     end = declarations[index + 1].start() if index + 1 < len(declarations) else len(text)
                     body = text[declaration.start():end]
-                    xml_ref = re.search(r"R\.xml\.(\w+)", body)
+                    xml_ref = re.search(r"(?:R|KeyboardResources)\.xml\.(\w+)", body)
                     if xml_ref:
                         mapping.setdefault(
                             package.group(1) + "." + declaration.group(1),
@@ -117,6 +119,8 @@ def build_fragment_code_key_map():
 
 def find_xml_file(xml_name):
     for res_dir in RES_DIRS:
+        if not os.path.isdir(res_dir):
+            continue
         for variant in sorted(os.listdir(res_dir)):
             if variant == "xml" or variant.startswith("xml-"):
                 candidate = os.path.join(res_dir, variant, xml_name)

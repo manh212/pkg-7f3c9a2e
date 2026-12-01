@@ -22,7 +22,7 @@ import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Acces
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
-import com.Braille.BrailleImeInputPolicy;
+import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
 import com.google.android.accessibility.talkback.ActorState;
 import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Pipeline;
@@ -116,7 +116,7 @@ public class FocusActorForTapAndTouchExploration {
       return false;
     }
 
-    BrailleImeInputPolicy.allowUserReopenForActivation(TalkBackService.getInstance(), node);
+    KeyboardIntegration.allowBrailleReopen(TalkBackService.getInstance(), node);
 
     // The displayed Grab "Đặt xe" label is a sibling of the clickable button.
     // Single-tap activation must use the same safe target as double-tap.

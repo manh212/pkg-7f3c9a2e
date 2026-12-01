@@ -9,7 +9,7 @@ import androidx.annotation.Nullable;
 import android.view.MotionEvent;
 import androidx.annotation.RequiresApi;
 import com.google.android.accessibility.talkback.gesture.SyntheticTouches;
-import com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardService;
+import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
 
 /**
  * Tracks whether the framework is currently passing a touch to the app, such as the hold of a
@@ -183,7 +183,7 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
       kbTwoFingerMoved = false;
     } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
       if (event.getPointerCount() == 2
-          && VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()) {
+          && KeyboardIntegration.takesVietnameseTwoFingerGestures()) {
         kbTwoFingerActive = true;
         kbTwoFingerMoved = false;
         kbTwoFingerStartX = (event.getX(0) + event.getX(1)) / 2f;
@@ -213,7 +213,7 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
                         : AccessibilityService.GESTURE_2_FINGER_SWIPE_LEFT)
             : (dy >= 0f ? AccessibilityService.GESTURE_2_FINGER_SWIPE_DOWN
                         : AccessibilityService.GESTURE_2_FINGER_SWIPE_UP);
-        VietnameseKeyboardService.handleScreenTwoFingerGesture(gestureId);
+        KeyboardIntegration.handleVietnameseTwoFingerGesture(gestureId);
       }
       kbTwoFingerActive = false;
       kbTwoFingerMoved = false;

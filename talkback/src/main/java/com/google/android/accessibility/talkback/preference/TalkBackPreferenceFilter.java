@@ -22,6 +22,7 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceScreen;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.appstore.KeyboardModule;
 import com.google.android.accessibility.talkback.actor.ImageCaptioner;
 import com.google.android.accessibility.talkback.actor.gemini.GeminiConfiguration;
 import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
@@ -317,6 +318,13 @@ public class TalkBackPreferenceFilter {
   }
 
   private boolean hideKey(String key) {
+    if ("meridian_braille_settings".equals(key)) {
+      return !KeyboardModule.BRAILLE.isSupported() || !KeyboardModule.BRAILLE.isInstalled(context);
+    }
+    if (key != null && key.startsWith("pref_vietnamese_keyboard_")) {
+      return !KeyboardModule.VIETNAMESE.isSupported()
+          || !KeyboardModule.VIETNAMESE.isInstalled(context);
+    }
     if (android.os.Build.VERSION.SDK_INT < 33
         && key != null && key.startsWith("pref_edge_gestures_")) {
       return true;

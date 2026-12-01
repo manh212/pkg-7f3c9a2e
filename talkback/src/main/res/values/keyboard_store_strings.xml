@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keyboard_store_title">Kho ứng dụng</string>
+    <string name="keyboard_store_install">Cài %1$s</string>
+    <string name="keyboard_store_update">Cập nhật %1$s</string>
+    <string name="keyboard_store_remove">Gỡ %1$s</string>
+    <string name="keyboard_store_remove_confirm">Gỡ</string>
+    <string name="keyboard_store_heading">%1$s, %2$s</string>
+    <string name="keyboard_store_enable">Mở cài đặt để bật bàn phím</string>
+    <string name="keyboard_store_choose">Chọn bàn phím</string>
+    <string name="keyboard_store_retry">Tải lại danh mục</string>
+    <string name="keyboard_store_installed">Đã cài</string>
+    <string name="keyboard_store_not_installed">Chưa cài</string>
+    <string name="keyboard_store_fetching">Đang tải danh mục</string>
+    <string name="keyboard_store_unavailable">Chưa lấy được gói cho phiên bản Meridian này</string>
+    <string name="keyboard_store_requires_android_11">Cần Android 11 trở lên</string>
+    <string name="keyboard_store_downloading">Đang tải, %1$d phần trăm</string>
+    <string name="keyboard_store_waiting">Đang chờ Android xử lý</string>
+    <string name="keyboard_store_failed">Thao tác với bàn phím không thành công</string>
+    <string name="keyboard_store_switch_first">Hãy chuyển sang một bàn phím khác trước khi gỡ bàn phím đang dùng.</string>
+    <string name="keyboard_store_remove_prompt">Gỡ %1$s? Cài đặt bàn phím được giữ cho lần cài lại.</string>
+</resources>

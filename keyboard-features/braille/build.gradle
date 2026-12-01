@@ -1,0 +1,2 @@
+ext.keyboardName = "braille"
+apply from: rootProject.file("keyboard-features.gradle")

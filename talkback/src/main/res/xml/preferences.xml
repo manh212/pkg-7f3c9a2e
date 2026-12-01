@@ -5,6 +5,10 @@
       android:key="pref_updates_screen"
       android:title="@string/title_pref_updates" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:fragment="com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment"
+      android:key="pref_keyboard_store"
+      android:title="@string/keyboard_store_title" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.preference.base.TextToSpeechSettingsFragment"
       android:key="@string/pref_tts_settings_key"
       android:title="@string/title_pref_voice_settings" />

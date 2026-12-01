@@ -44,7 +44,7 @@ import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorF
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration.SINGLE_TAP_TO_TYPE
 import com.google.android.accessibility.talkback.focusmanagement.LiftToActivateMode
 import com.google.android.accessibility.talkback.monitor.RingerModeAndScreenMonitor
-import com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardService
+import com.google.android.accessibility.talkback.appstore.KeyboardModule
 import com.google.android.accessibility.utils.AccessibilityWindowInfoUtils.WINDOW_ID_NONE
 import com.google.android.accessibility.utils.FeatureSupport
 import com.google.android.accessibility.utils.Performance
@@ -467,8 +467,7 @@ class DirectTouchController(
   }.getOrNull()
 
   private fun isVietnameseKeyboard(component: ComponentName?): Boolean =
-    component?.packageName == service.packageName &&
-      component.className == VietnameseKeyboardService::class.java.name
+    component == KeyboardModule.VIETNAMESE.component(service)
 
   // Single-tap typing uses TalkBack's own touch exploration, so the keyboard stays out of the
   // passthrough: touches must reach exploration to focus and speak the key, and the lift clicks it.
@@ -481,8 +480,7 @@ class DirectTouchController(
     // The bundled Braille IME needs raw multi-pointer touch on Android 11+.
     // Only its selected Android input method gets this pass-through region.
     if (isVietnameseKeyboard(component)) return emptyList()
-    if (component?.packageName == service.packageName &&
-      component.className == "com.Braille.BrailleKeyboardService") {
+    if (component == KeyboardModule.BRAILLE.component(service)) {
       return imeWindows.filter { rootPackage(it) == service.packageName }
     }
     if (isSilentDirectTyping()) {

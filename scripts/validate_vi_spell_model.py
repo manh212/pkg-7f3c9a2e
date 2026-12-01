@@ -12,7 +12,7 @@ import sentencepiece as spm
 
 directory = Path(sys.argv[1]).resolve()
 directory.mkdir(parents=True, exist_ok=True)
-source = Path("talkback/src/main/java/com/google/android/accessibility/talkback/vietnameseime/VietnameseSpellModels.kt").read_text()
+source = Path("meridian-data/keyboard-modules/vietnamese/src/main/java/com/google/android/accessibility/talkback/vietnameseime/VietnameseSpellModels.kt").read_text()
 revision = re.search(r'const val REVISION = "([0-9a-f]{40})"', source).group(1)
 specs = re.findall(r'Spec\("([^"]+)", ([\d_]+), "([0-9a-f]{64})"\)', source)
 assert len(specs) == 5, "The application model catalog must contain five required files"

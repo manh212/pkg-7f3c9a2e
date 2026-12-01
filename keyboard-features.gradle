@@ -1,0 +1,50 @@
+apply plugin: 'com.android.dynamic-feature'
+
+android {
+    namespace = "io.meridian.keyboards.${keyboardName}"
+    compileSdk = 37
+    defaultConfig {
+        minSdk = 26
+        manifestPlaceholders.keyboardRevision =
+            providers.gradleProperty("${keyboardName}KeyboardRevision").getOrElse("1")
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    flavorDimensions = ["target"]
+    productFlavors {
+        phone {
+            dimension = "target"
+        }
+    }
+    sourceSets {
+        def source = rootProject.file("meridian-data/keyboard-modules/${keyboardName}/src")
+        main {
+            manifest.srcFile new File(source, "main/AndroidManifest.xml")
+            java.srcDir new File(source, "main/java")
+            res.srcDir new File(source, "main/res")
+            assets.srcDir new File(source, "main/assets")
+        }
+        test.java.srcDir new File(source, "test/java")
+    }
+    testOptions.unitTests.includeAndroidResources = true
+}
+
+dependencies {
+    implementation project(':')
+    implementation project(':talkback')
+    implementation project(':utils')
+    implementation project(':materialpreference')
+    implementation libs.androidx.annotation
+    implementation libs.androidx.appcompat
+    implementation libs.androidx.core
+    implementation libs.androidx.fragment
+    implementation libs.androidx.preference
+    if (keyboardName == "vietnamese") {
+        implementation libs.onnxruntime.android
+    }
+    testImplementation libs.junit
+    testImplementation libs.json
+    testImplementation libs.robolectric
+}

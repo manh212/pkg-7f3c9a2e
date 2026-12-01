@@ -42,7 +42,7 @@ import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.accessibility.AccessibilityWindowInfoCompat;
-import com.Braille.BrailleImeInputPolicy;
+import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
 import com.google.android.accessibility.talkback.ActorStateWritable;
 import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Interpretation;
@@ -184,7 +184,7 @@ public class FocusActor implements UserInputEventListener {
   }
 
   private void allowBrailleImeForUserActivatedEditor(AccessibilityNodeInfoCompat node) {
-    BrailleImeInputPolicy.allowUserReopenForActivation(service, node);
+    KeyboardIntegration.allowBrailleReopen(service, node);
   }
 
   public boolean clickNode(AccessibilityNodeInfoCompat node, EventId eventId) {

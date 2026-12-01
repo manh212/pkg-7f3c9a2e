@@ -33,6 +33,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          submodules: true
 
       - name: Read published dev baseline
         env:
@@ -94,6 +95,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          submodules: true
 
       - uses: actions/download-artifact@v8
         with:
@@ -136,7 +138,7 @@ jobs:
           from pathlib import Path
           changed = json.loads(Path('ci-selection/test-plan.json').read_text())['changed']
           names = {'BartphoTokenizer.kt', 'VietnameseSpellModels.kt', 'VietnameseSpellModelManager.kt', 'VietnameseOnnxSpellCorrector.kt', 'BartphoTokenizerReferenceTest.kt', 'validate_vi_spell_model.py', 'build.yml'}
-          required = any(Path(path).name in names for path in changed)
+          required = any(Path(path).name in names or path == 'meridian-data' for path in changed)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('required=' + str(required).lower() + '\n')
           PYEOF
@@ -153,6 +155,12 @@ jobs:
           python3 -m pip install sentencepiece==0.2.1 onnxruntime==1.25.1 numpy==2.2.6 2>&1 | tee "$RUNNER_TEMP/vi-spell-reference.log"
           python3 scripts/validate_vi_spell_model.py "$RUNNER_TEMP/vi-spell-reference" 2>&1 | tee -a "$RUNNER_TEMP/vi-spell-reference.log"
           echo "VI_SPELL_REFERENCE_FILE=$RUNNER_TEMP/vi-spell-reference/fixture.json" >> "$GITHUB_ENV"
+
+      - name: Run keyboard tests when their modules or shared contracts change
+        if: steps.spell_model.outputs.required == 'true' || github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -o pipefail
+          ./gradlew :braille_keyboard:testPhoneDebugUnitTest :vietnamese_keyboard:testPhoneDebugUnitTest --console=plain 2>&1 | tee "$RUNNER_TEMP/keyboard-tests.log"
 
       - name: Run selected unit tests
         run: |
@@ -180,7 +188,7 @@ jobs:
         run: |
           out=gradle-log-tail-tests.txt
           : > "$out"
-          for pair in repository-checks:repository-checks.log settings-key-contract:settings-key-contract.log spelling-model:vi-spell-reference.log tests:tests.log; do
+          for pair in repository-checks:repository-checks.log settings-key-contract:settings-key-contract.log spelling-model:vi-spell-reference.log keyboard-tests:keyboard-tests.log tests:tests.log; do
             log="$RUNNER_TEMP/${pair#*:}"
             if [ -f "$log" ]; then
               {
@@ -209,6 +217,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          submodules: true
 
       - uses: actions/setup-java@v6
         with:
@@ -254,13 +263,13 @@ jobs:
           SANDFLY_ISSUER_PUBLIC_KEY: ${{ vars.SANDFLY_ISSUER_PUBLIC_KEY }}
         run: |
           set -o pipefail
-          ./gradlew assembleDebug $GRADLE_RELEASE_FLAG --console=plain 2>&1 | tee "$RUNNER_TEMP/assemble.log"
+          bash scripts/build_keyboard_apks.sh $GRADLE_RELEASE_FLAG 2>&1 | tee "$RUNNER_TEMP/assemble.log"
 
       - name: Verify activation obfuscation in the APK
         run: |
           set -o pipefail
           {
-          for apk in build/outputs/apk/*/debug/*.apk; do
+          for apk in build/outputs/meridian-apks/meridian-phone-debug.apk; do
             python3 scripts/check_activation_obfuscation.py \
               --apk "$apk" \
               --mapping build/outputs/mapping/phoneDebug/mapping.txt \
@@ -306,7 +315,7 @@ jobs:
                   raise SystemExit(f"Runtime certificate mismatch in {path}")
           PYEOF
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
-          for apk in build/outputs/apk/*/debug/*.apk; do
+          for apk in build/outputs/meridian-apks/*.apk; do
             certs=$("$apksigner" verify --print-certs "$apk" 2>&1) || {
               echo "$certs" >&2
               echo "apksigner could not check $apk." >&2
@@ -327,7 +336,7 @@ jobs:
           master_count=$(git rev-list --count "$base..refs/remotes/origin/master")
           minimum=$((100000200 + master_count + 1))
           aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
-          for apk in build/outputs/apk/*/debug/*.apk; do
+          for apk in build/outputs/meridian-apks/*.apk; do
             code=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
             if [[ ! "$code" =~ ^[0-9]+$ ]]; then
               echo "Could not read versionCode from $apk." >&2
@@ -343,7 +352,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: apks
-          path: build/outputs/apk/**/*.apk
+          path: build/outputs/meridian-apks/*.apk
           if-no-files-found: error
 
       # On a failed pull request build, posts one comment on the pull request summarizing
@@ -480,6 +489,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          submodules: true
 
       - uses: actions/setup-java@v6
         with:
@@ -528,11 +538,23 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          submodules: true
 
       - uses: actions/download-artifact@v8
         with:
           name: apks
           path: apks
+
+      - name: Publish compatible keyboard modules
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          base=$(sed -n 's/^def buildNumberBase = "\([^"]*\)"/\1/p' version.gradle)
+          version=$((100000200 + $(git rev-list --count "$base..HEAD")))
+          channel=dev
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then channel=stable; fi
+          bash scripts/publish_keyboard_apks.sh apks "$version" 1 "$GITHUB_SHA" "$channel"
 
       - name: Publish
         env:

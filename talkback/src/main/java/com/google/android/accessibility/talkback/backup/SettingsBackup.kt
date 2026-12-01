@@ -41,7 +41,7 @@ import com.google.android.accessibility.talkback.timer.CountdownAlarm
 import com.google.android.accessibility.talkback.timer.TimerKeepAliveService
 import com.google.android.accessibility.talkback.timer.TimerSounds
 import com.google.android.accessibility.talkback.utils.VerbosityPreferences
-import com.google.android.accessibility.talkback.vietnameseime.KeyboardKeySounds
+import com.google.android.accessibility.talkback.appstore.KeyboardSoundFiles
 import com.google.android.accessibility.utils.FormFactorUtils
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.labeling.LabelsTable
@@ -434,7 +434,7 @@ object SettingsBackup {
       BackupItem.TIMER_SOUNDS ->
         root.put(TIMER_SOUNDS_KEY, JSONArray(TimerSounds.backupJson(context)))
       BackupItem.KEY_SOUNDS ->
-        root.put(KEY_SOUNDS_KEY, JSONArray(KeyboardKeySounds.backupJson(context)))
+        root.put(KEY_SOUNDS_KEY, JSONArray(KeyboardSoundFiles.backupJson(context)))
       BackupItem.SOUND_THEMES ->
         root.put(SOUND_THEMES_KEY, JSONArray(SoundThemes.backupJson(context)))
       BackupItem.SCRIPTS -> root.put(SCRIPTS_KEY, JSONArray(backupScriptsJson(context)))
@@ -684,7 +684,7 @@ object SettingsBackup {
     if (timerSounds != null && !validateSoundsBackup(timerSounds, TimerSounds.Slot.entries.map { it.fileName }.toSet())) {
       return false
     }
-    if (keySounds != null && !validateSoundsBackup(keySounds, KeyboardKeySounds.Slot.entries.map { it.fileName }.toSet())) {
+    if (keySounds != null && !validateSoundsBackup(keySounds, KeyboardSoundFiles.fileNames)) {
       return false
     }
     if (soundThemes != null && !validateSoundThemesBackup(soundThemes)) {
@@ -711,7 +711,7 @@ object SettingsBackup {
     if (timerSounds != null && !TimerSounds.restoreBackup(context, timerSounds.toString())) {
       return false
     }
-    if (keySounds != null && !KeyboardKeySounds.restoreBackup(context, keySounds.toString())) {
+    if (keySounds != null && !KeyboardSoundFiles.restoreBackup(context, keySounds.toString())) {
       return false
     }
     if (soundThemes != null && !SoundThemes.restoreBackup(context, soundThemes.toString())) {

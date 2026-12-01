@@ -17,6 +17,7 @@
 package com.google.android.accessibility.talkback.menurules;
 
 import android.content.Context;
+import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.ActorState;
 import com.google.android.accessibility.talkback.Pipeline;
@@ -39,6 +40,7 @@ public class RuleAction extends NodeMenuRule {
   private final NodeMenu[] menusInOrder;
 
   public RuleAction(
+      Context context,
       Pipeline.FeedbackReturner pipeline,
       ActorState actorState,
       AccessibilityFocusMonitor accessibilityFocusMonitor,
@@ -48,7 +50,9 @@ public class RuleAction extends NodeMenuRule {
         R.bool.pref_show_context_menu_custom_action_default);
     menusInOrder = new NodeMenu[] {
       actorState == null || accessibilityFocusMonitor == null
-          ? null : new VietnameseTextActionsMenu(pipeline, actorState, accessibilityFocusMonitor),
+          ? null
+          : KeyboardIntegration.vietnameseTextActions(
+              context, pipeline, actorState, accessibilityFocusMonitor),
       new TypoSuggestionMenu(pipeline, actorState, accessibilityFocusMonitor),
       new CustomActionMenu(pipeline, analytics),
       new CollapsedItemActions(pipeline, analytics),

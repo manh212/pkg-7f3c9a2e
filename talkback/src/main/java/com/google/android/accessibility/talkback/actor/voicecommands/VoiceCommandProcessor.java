@@ -650,7 +650,7 @@ public class VoiceCommandProcessor {
     if (actionCommand >= 0) {
       node = accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
       RuleAction ruleAction =
-          new RuleAction(pipeline, actorState, accessibilityFocusMonitor, analytics);
+          new RuleAction(service, pipeline, actorState, accessibilityFocusMonitor, analytics);
       List<ContextMenuItem> menuItems =
           ruleAction.getMenuItemsForNode(service, node, /* includeAncestors= */ true);
       menuItems.removeIf(CollapsedItemActions::isCollapsedActionItem);

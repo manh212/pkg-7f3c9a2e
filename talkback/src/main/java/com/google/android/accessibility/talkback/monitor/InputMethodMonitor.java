@@ -28,7 +28,8 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
-import com.Braille.BrailleKeyboardService;
+import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
+import com.google.android.accessibility.talkback.appstore.KeyboardModule;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.AccessibilityServiceCompatUtils;
 import com.google.android.accessibility.utils.AccessibilityServiceCompatUtils.Constants;
@@ -137,9 +138,9 @@ public class InputMethodMonitor {
           updateActiveInputMethod();
           if (!TextUtils.isEmpty(previousInputMethod)
               && !TextUtils.equals(previousInputMethod, activeInputMethod)
-              && !new ComponentName(service, BrailleKeyboardService.class)
+              && !KeyboardModule.BRAILLE.component(service)
                   .equals(ComponentName.unflattenFromString(previousInputMethod))) {
-            BrailleKeyboardService.showFromUserActivation(service);
+            KeyboardIntegration.showBrailleFromUserActivation(service);
           }
         }
       };

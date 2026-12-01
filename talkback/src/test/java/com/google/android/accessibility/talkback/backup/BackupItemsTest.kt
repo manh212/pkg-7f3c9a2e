@@ -28,7 +28,7 @@ import com.google.android.accessibility.talkback.soundthemes.SoundThemes
 import com.google.android.accessibility.talkback.texteditor.EditorDocuments
 import com.google.android.accessibility.talkback.timer.SoundFileStore
 import com.google.android.accessibility.talkback.timer.TimerSounds
-import com.google.android.accessibility.talkback.vietnameseime.KeyboardKeySounds
+import com.google.android.accessibility.talkback.appstore.KeyboardSoundFiles
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.labeling.LabelsTable
 import java.io.File
@@ -163,7 +163,7 @@ class BackupItemsTest {
     prefs
       .edit()
       .putString(TimerSounds.Slot.CLOCK.key, "My clock")
-      .putString(KeyboardKeySounds.Slot.SPACE.key, "My space")
+      .putString(KeyboardSoundFiles.SPACE_KEY, "My space")
       .commit()
 
     val json = SettingsBackup.exportItem(context, BackupItem.TIMER_SOUNDS)
@@ -174,14 +174,14 @@ class BackupItemsTest {
     File(keyDir, "space.mp3").delete()
     prefs.edit()
       .remove(TimerSounds.Slot.CLOCK.key)
-      .remove(KeyboardKeySounds.Slot.SPACE.key)
+      .remove(KeyboardSoundFiles.SPACE_KEY)
       .commit()
     assertTrue(SettingsBackup.importItem(context, json, BackupItem.TIMER_SOUNDS))
 
     assertArrayEquals(byteArrayOf(1, 2, 3), File(timerDir, "clock.mp3").readBytes())
     assertEquals("My clock", prefs.getString(TimerSounds.Slot.CLOCK.key, null))
     assertFalse(File(keyDir, "space.mp3").exists())
-    assertFalse(prefs.contains(KeyboardKeySounds.Slot.SPACE.key))
+    assertFalse(prefs.contains(KeyboardSoundFiles.SPACE_KEY))
     File(timerDir, "clock.mp3").delete()
     prefs.edit().remove(TimerSounds.Slot.CLOCK.key).commit()
   }
@@ -197,7 +197,7 @@ class BackupItemsTest {
     prefs
       .edit()
       .putString(TimerSounds.Slot.CLOCK.key, "My clock")
-      .putString(KeyboardKeySounds.Slot.SPACE.key, "My space")
+      .putString(KeyboardSoundFiles.SPACE_KEY, "My space")
       .commit()
 
     val json = SettingsBackup.exportItem(context, BackupItem.KEY_SOUNDS)
@@ -208,16 +208,16 @@ class BackupItemsTest {
     File(keyDir, "space.mp3").delete()
     prefs.edit()
       .remove(TimerSounds.Slot.CLOCK.key)
-      .remove(KeyboardKeySounds.Slot.SPACE.key)
+      .remove(KeyboardSoundFiles.SPACE_KEY)
       .commit()
     assertTrue(SettingsBackup.importItem(context, json, BackupItem.KEY_SOUNDS))
 
     assertArrayEquals(byteArrayOf(4, 5), File(keyDir, "space.mp3").readBytes())
-    assertEquals("My space", prefs.getString(KeyboardKeySounds.Slot.SPACE.key, null))
+    assertEquals("My space", prefs.getString(KeyboardSoundFiles.SPACE_KEY, null))
     assertFalse(File(timerDir, "clock.mp3").exists())
     assertFalse(prefs.contains(TimerSounds.Slot.CLOCK.key))
     File(keyDir, "space.mp3").delete()
-    prefs.edit().remove(KeyboardKeySounds.Slot.SPACE.key).commit()
+    prefs.edit().remove(KeyboardSoundFiles.SPACE_KEY).commit()
   }
 
   @Test

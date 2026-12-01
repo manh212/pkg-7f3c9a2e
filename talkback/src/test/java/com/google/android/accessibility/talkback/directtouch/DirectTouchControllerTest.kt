@@ -42,7 +42,7 @@ import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorF
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration.LIFT_TO_TYPE
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration.SINGLE_TAP_TO_TYPE
 import com.google.android.accessibility.talkback.focusmanagement.LiftToActivateMode
-import com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardService
+import com.google.android.accessibility.talkback.appstore.KeyboardModule
 import com.google.android.accessibility.utils.input.WindowEventInterpreter
 import com.google.android.accessibility.utils.monitor.DisplayMonitor
 import java.time.Duration
@@ -324,7 +324,7 @@ class DirectTouchControllerTest {
   @Test
   fun vietnameseKeyboardGetsDirectTouchBeforeItsWindowIsListedAndReleasesItOnHide() {
     Settings.Secure.putString(service.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD,
-      ComponentName(service, VietnameseKeyboardService::class.java).flattenToString())
+      KeyboardModule.VIETNAMESE.component(service).flattenToString())
     val keyboardBounds = Rect(50, 1100, 1030, 2200)
     serviceWindows.onScreen = listOf(game())
     controller.setVietnameseKeyboardBounds(keyboardBounds)
@@ -343,7 +343,7 @@ class DirectTouchControllerTest {
   @Test
   fun vietnameseKeyboardIgnoresWindowsBelowItAndExcludesSystemWindowsAboveIt() {
     Settings.Secure.putString(service.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD,
-      ComponentName(service, VietnameseKeyboardService::class.java).flattenToString())
+      KeyboardModule.VIETNAMESE.component(service).flattenToString())
     val keyboardBounds = Rect(0, 1100, 1080, 2220)
     val keyboard = window(20, AccessibilityWindowInfo.TYPE_INPUT_METHOD,
       "Keyboard", keyboardBounds, service.packageName, layer = 4)
@@ -359,7 +359,7 @@ class DirectTouchControllerTest {
   @Test
   fun vietnameseKeyboardKeepsDirectTouchWhenItsOwnVoiceIsOff() {
     Settings.Secure.putString(service.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD,
-      ComponentName(service, VietnameseKeyboardService::class.java).flattenToString())
+      KeyboardModule.VIETNAMESE.component(service).flattenToString())
     val keyboardBounds = Rect(50, 1100, 1030, 2200)
     serviceWindows.onScreen = listOf(game(), window(20, AccessibilityWindowInfo.TYPE_INPUT_METHOD,
       "Keyboard", keyboardBounds, service.packageName, layer = 4))
@@ -386,7 +386,7 @@ class DirectTouchControllerTest {
       .putBoolean(voiceKey, false)
       .commit()
     Settings.Secure.putString(service.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD,
-      ComponentName(service, VietnameseKeyboardService::class.java).flattenToString())
+      KeyboardModule.VIETNAMESE.component(service).flattenToString())
     val keys = Rect(0, 1400, 1080, 2188)
     val keyboardWindow = window(20, AccessibilityWindowInfo.TYPE_INPUT_METHOD,
       "Keyboard", Rect(0, 1400, 1080, 2220), service.packageName, layer = 4)
@@ -411,7 +411,7 @@ class DirectTouchControllerTest {
     val typingKey = service.getString(R.string.pref_typing_confirmation_key)
     prefs.edit().putString(typingKey, LIFT_TO_TYPE.toString()).commit()
     Settings.Secure.putString(service.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD,
-      ComponentName(service, VietnameseKeyboardService::class.java).flattenToString())
+      KeyboardModule.VIETNAMESE.component(service).flattenToString())
     val keyboardBounds = Rect(50, 1100, 1030, 2200)
     serviceWindows.onScreen = listOf(game(), window(20, AccessibilityWindowInfo.TYPE_INPUT_METHOD,
       "Keyboard", keyboardBounds, service.packageName, layer = 4))
@@ -426,7 +426,7 @@ class DirectTouchControllerTest {
   @Test
   fun vietnameseSilentTypingUsesReportedKeysBeforeArmingTheRegion() {
     val typingKey = service.getString(R.string.pref_typing_confirmation_key)
-    val component = ComponentName(service, VietnameseKeyboardService::class.java)
+    val component = KeyboardModule.VIETNAMESE.component(service)
     Settings.Secure.putString(service.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD,
       component.flattenToString())
     shadowOf(Looper.getMainLooper()).idle()
@@ -446,7 +446,7 @@ class DirectTouchControllerTest {
     val typingKey = service.getString(R.string.pref_typing_confirmation_key)
     prefs.edit().putString(typingKey, LIFT_TO_TYPE.toString()).commit()
     Settings.Secure.putString(service.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD,
-      ComponentName(service, VietnameseKeyboardService::class.java).flattenToString())
+      KeyboardModule.VIETNAMESE.component(service).flattenToString())
     shadowOf(Looper.getMainLooper()).idle()
 
     val lockScreen = window(6, AccessibilityWindowInfo.TYPE_APPLICATION,

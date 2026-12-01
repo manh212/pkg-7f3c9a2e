@@ -1,0 +1,118 @@
+name: Publish a keyboard update
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_version:
+        description: Installed Meridian version code
+        required: true
+        type: string
+      channel:
+        description: Meridian release channel
+        required: true
+        type: choice
+        options: [dev, stable]
+      keyboard:
+        description: Keyboard to update
+        required: true
+        type: choice
+        options: [braille_keyboard, vietnamese_keyboard]
+      revision:
+        description: New keyboard revision
+        required: true
+        type: string
+      sources:
+        description: Commit on meridian-data master
+        required: true
+        type: string
+
+concurrency:
+  group: meridian-keyboard-release-${{ inputs.base_version }}-${{ inputs.channel }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    env:
+      BASE_VERSION: ${{ inputs.base_version }}
+      BASE_CHANNEL: ${{ inputs.channel }}
+      KEYBOARD: ${{ inputs.keyboard }}
+      REVISION: ${{ inputs.revision }}
+      KEYBOARD_SOURCES: ${{ inputs.sources }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: true
+
+      - name: Find the published base and trusted keyboard source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_VERSION" =~ ^[0-9]{9}$ && "$REVISION" =~ ^[1-9][0-9]{0,8}$ ]]
+          [[ "$KEYBOARD_SOURCES" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$KEYBOARD" == braille_keyboard || "$KEYBOARD" == vietnamese_keyboard ]]
+          [[ "$BASE_CHANNEL" == dev || "$BASE_CHANNEL" == stable ]]
+          tag="keyboards-$BASE_VERSION-$BASE_CHANNEL"
+          gh release download "$tag" --repo manh212/meridian-data --pattern catalog.json --dir "$RUNNER_TEMP"
+          gh release download "$tag" --repo manh212/meridian-data --pattern base.apk.sha256 --dir "$RUNNER_TEMP"
+          base=$(jq -er '.baseCommit' "$RUNNER_TEMP/catalog.json")
+          [[ "$base" =~ ^[a-f0-9]{40}$ ]]
+          git merge-base --is-ancestor "$base" origin/master
+          git checkout --detach "$base"
+          git -C meridian-data fetch origin master
+          git -C meridian-data merge-base --is-ancestor "$KEYBOARD_SOURCES" FETCH_HEAD
+          git -C meridian-data checkout --detach "$KEYBOARD_SOURCES"
+          [[ "$(jq -er --arg name "$KEYBOARD" '.modules[$name].revision' "$RUNNER_TEMP/catalog.json")" -lt "$REVISION" ]]
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Run keyboard tests and build the compatible split
+        env:
+          SANDFLY_KEYSTORE_BASE64: ${{ secrets.SANDFLY_KEYSTORE_BASE64 }}
+          SANDFLY_KEY_PASSWORD: ${{ secrets.SANDFLY_KEY_PASSWORD }}
+          SANDFLY_ISSUER_PUBLIC_KEY: ${{ vars.SANDFLY_ISSUER_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/sandfly.jks"
+          export SANDFLY_KEYSTORE="$key"
+          umask 077
+          printf '%s' "$SANDFLY_KEYSTORE_BASE64" | base64 --decode > "$key"
+          trap 'rm -f "$key"' EXIT
+          ./gradlew ":${KEYBOARD}:testPhoneDebugUnitTest" --console=plain 2>&1 | tee "$RUNNER_TEMP/keyboard-update.log"
+          flags=("-P${KEYBOARD%_keyboard}KeyboardRevision=$REVISION")
+          if [[ "$BASE_CHANNEL" == stable ]]; then flags+=("-Pmeridian.release=true"); fi
+          bash scripts/build_keyboard_apks.sh "${flags[@]}" 2>&1 | tee -a "$RUNNER_TEMP/keyboard-update.log"
+          python3 scripts/verify_keyboard_apks.py assert-same-base \
+            "$RUNNER_TEMP/base.apk.sha256" build/outputs/meridian-apks/meridian-phone-debug.apk
+
+      - name: Publish the keyboard update
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          bash scripts/publish_keyboard_apks.sh build/outputs/meridian-apks "$BASE_VERSION" "$REVISION" \
+            "$(git rev-parse HEAD)" "$BASE_CHANNEL" "$KEYBOARD"
+
+      - name: Collect failure log
+        if: failure()
+        run: |
+          if [[ -f "$RUNNER_TEMP/keyboard-update.log" ]]; then
+            tail -n 200 "$RUNNER_TEMP/keyboard-update.log" | grep -Evi 'password|secret|keystore' > gradle-log-tail.txt || true
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: gradle-log-tail
+          path: gradle-log-tail.txt
+          if-no-files-found: ignore

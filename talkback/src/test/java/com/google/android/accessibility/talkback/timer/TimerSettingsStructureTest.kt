@@ -140,6 +140,7 @@ class TimerSettingsStructureTest {
     assertEquals(
       listOf(
         "UpdatesFragment",
+        "KeyboardStoreFragment",
         "TextToSpeechSettingsFragment",
         "SpeechGroupFragment",
         "NavigationGroupFragment",
@@ -159,7 +160,7 @@ class TimerSettingsStructureTest {
       topLevel.map { it.second?.substringAfterLast('.') },
     )
     assertTrue(topLevel.all { !it.second.isNullOrBlank() })
-    assertEquals(16, topLevel.size)
+    assertEquals(17, topLevel.size)
     assertEquals(
       "initial setup is reached through call settings",
       0,

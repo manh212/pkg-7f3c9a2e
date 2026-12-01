@@ -22,7 +22,7 @@ import com.google.android.accessibility.talkback.TouchInteractionMonitor;
 import com.google.android.accessibility.talkback.focusmanagement.FocusFeedbackMapper;
 import com.google.android.accessibility.talkback.gesture.GestureController;
 import com.google.android.accessibility.talkback.gesture.GestureShortcutMapping;
-import com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardService;
+import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
 import com.google.android.accessibility.talkback.gesture.TwoFingerRotationTracker;
 import com.google.android.accessibility.talkback.tutorial.TutorialHooks;
 import com.google.android.accessibility.utils.LatencyExperiments;
@@ -384,7 +384,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         if (state == TouchInteractionController.STATE_TOUCH_EXPLORING) detector.clear();
         if (event.getPointerCount() == 2) {
           beginTwoFingerTracking(event);
-          if (VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()) {
+          if (KeyboardIntegration.takesVietnameseTwoFingerGestures()) {
             kbTwoFingerActive = true;
             kbTwoFingerMoved = false;
             kbTwoFingerStartX = (event.getX(0) + event.getX(1)) / 2f;
@@ -420,7 +420,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         }
         if (rotationTracker.isScroll()
             && !heldTwoFingerGesture
-            && !VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()
+            && !KeyboardIntegration.takesVietnameseTwoFingerGestures()
             && state == TouchInteractionController.STATE_TOUCH_INTERACTING
             && event.getPointerCount() == 2) {
           if (action != MotionEvent.ACTION_MOVE || !trackTwoFingerScroll(event)) {
@@ -435,7 +435,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
       if (event.getPointerCount() == 2
           && event.getActionMasked() == MotionEvent.ACTION_MOVE
           && !heldTwoFingerGesture
-          && !VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()
+          && !KeyboardIntegration.takesVietnameseTwoFingerGestures()
           && !(rotationEnabled && rotationTracker.isPossibleRotation())
           && distorted(event)) {
         delegate();
@@ -477,7 +477,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
           kbTwoFingerActive = false;
           kbTwoFingerMoved = false;
           detector.clear();
-          VietnameseKeyboardService.handleScreenTwoFingerGesture(gestureId);
+          KeyboardIntegration.handleVietnameseTwoFingerGesture(gestureId);
         } else if (action == MotionEvent.ACTION_UP) {
           kbTwoFingerActive = false;
           kbTwoFingerMoved = false;
@@ -642,7 +642,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   }
 
   private boolean isGestureAssigned(int gestureId) {
-    if (VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()
+    if (KeyboardIntegration.takesVietnameseTwoFingerGestures()
         && (gestureId == AccessibilityService.GESTURE_2_FINGER_SINGLE_TAP
             || gestureId == AccessibilityService.GESTURE_2_FINGER_DOUBLE_TAP
             || gestureId == AccessibilityService.GESTURE_2_FINGER_SWIPE_UP
@@ -682,7 +682,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
 
   private boolean trackTwoFingerScroll(MotionEvent event) {
     if (!twoFingerTracking || heldTwoFingerGesture || event.getPointerCount() != 2
-        || VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()
+        || KeyboardIntegration.takesVietnameseTwoFingerGestures()
         || controllerState() != TouchInteractionController.STATE_TOUCH_INTERACTING) return false;
     int first = event.findPointerIndex(dragPointerId);
     int second = event.findPointerIndex(otherPointerId);

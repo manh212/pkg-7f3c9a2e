@@ -147,7 +147,7 @@ import com.google.android.accessibility.talkback.granularediting.GranularEditing
 import com.google.android.accessibility.talkback.texteditor.TextEditor;
 import com.google.android.accessibility.talkback.selector.NavigationMode;
 import com.google.android.accessibility.talkback.selector.SelectorController;
-import com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardService;
+import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
 import com.google.android.accessibility.talkback.selector.SoundModeControl;
 import com.google.android.accessibility.talkback.monitor.FullScreenMonitor;
 import com.google.android.accessibility.talkback.selector.SelectorController.AnnounceType;
@@ -1094,8 +1094,7 @@ public class GestureController {
     } else if (action.equals(service.getString(R.string.shortcut_value_check_spelling_all))) {
       AccessibilityNodeInfoCompat target =
           fromCustomMenu && menuTarget != null ? menuTarget : findEditorTarget();
-      result = com.google.android.accessibility.talkback.menurules.VietnameseTextActionsMenu
-          .checkSpellingFullField(service, target, pipeline);
+      result = KeyboardIntegration.checkSpellingFullField(service, target, pipeline);
     } else if (action.equals(service.getString(R.string.shortcut_value_granular_editing))) {
       AccessibilityNodeInfoCompat focus =
           accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
@@ -1411,11 +1410,11 @@ public class GestureController {
     if (LiveRecognition.onGesture(actionGestureId)) {
       return;
     }
-    if (VietnameseKeyboardService.handleScreenTwoFingerGesture(actionGestureId)) {
+    if (KeyboardIntegration.handleVietnameseTwoFingerGesture(actionGestureId)) {
       return;
     }
     String action = gestureShortcutMapping.getActionKeyFromGestureId(gestureId);
-    if (VietnameseKeyboardService.shouldTakeOverTwoFingerGesturesOnScreen()
+    if (KeyboardIntegration.takesVietnameseTwoFingerGestures()
         && isKeyboardOpenSuppressedScrollAction(action)) {
       return;
     }

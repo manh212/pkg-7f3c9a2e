@@ -156,6 +156,7 @@ pref_interrupt_enter
 pref_interrupt_typing
 pref_intonation
 pref_keep_screen_on_while_speaking
+pref_keyboard_store
 pref_latency_async_order
 pref_latency_audio_keep_warm
 pref_latency_audio_resample
