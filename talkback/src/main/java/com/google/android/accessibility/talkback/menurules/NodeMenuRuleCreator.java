@@ -67,7 +67,15 @@ public class NodeMenuRuleCreator {
   private final NodeMenuRule ruleScreenOverview;
 
   public NodeMenuRuleCreator(
-      Context context,
+      Pipeline.FeedbackReturner pipeline,
+      ActorState actorState,
+      AccessibilityFocusMonitor accessibilityFocusMonitor,
+      TalkBackAnalytics analytics) {
+    this(null, pipeline, actorState, accessibilityFocusMonitor, analytics);
+  }
+
+  public NodeMenuRuleCreator(
+      @Nullable Context context,
       Pipeline.FeedbackReturner pipeline,
       ActorState actorState,
       AccessibilityFocusMonitor accessibilityFocusMonitor,
