@@ -471,7 +471,31 @@ public final class SmartContextGestures {
     return false;
   }
 
+  private static AccessibilityNodeInfo findClickableByIdSuffix(
+      AccessibilityNodeInfo root, String idSuffix) {
+    for (AccessibilityNodeInfo node : visibleNodes(root)) {
+      String viewId = node.getViewIdResourceName();
+      if (viewId != null && viewId.endsWith(idSuffix) && isClickableOrAncestor(node)) {
+        return node;
+      }
+    }
+    return null;
+  }
+
+  private static boolean isClickableOrAncestor(AccessibilityNodeInfo node) {
+    AccessibilityNodeInfo cur = node;
+    for (int depth = 0; cur != null && depth < 4; depth++) {
+      if (cur.isClickable() && cur.isEnabled()) return true;
+      cur = cur.getParent();
+    }
+    return false;
+  }
+
   private static boolean isDialogContext(AccessibilityNodeInfo root) {
+    if (findClickableByIdSuffix(root, ":id/button1") != null
+        && findClickableByIdSuffix(root, ":id/button2") != null) {
+      return true;
+    }
     return findMatch(root, Arrays.asList(
         new Rule("OK", "exact", "", false, true),
         new Rule("Đồng ý", "exact", "", false, true),
@@ -1108,6 +1132,9 @@ public final class SmartContextGestures {
 
     boolean performSingleBuiltin(AccessibilityNodeInfo root, String name) {
       if ("dialog".equals(name) && isDialog(root)) {
+        AccessibilityNodeInfo techButton =
+            findClickableByIdSuffix(root, down ? ":id/button2" : ":id/button1");
+        if (techButton != null && activate(service, techButton)) return true;
         if (activateByNames(root, down
             ? new String[]{"Hủy", "Huỷ", "Cancel", "Không", "No", "Không cho phép", "Từ chối", "Don't allow", "Deny"}
             : new String[]{"Đồng ý", "OK", "Có", "Yes", "Xác nhận", "Cho phép", "Allow", "Trong khi dùng ứng dụng", "Chỉ lần này", "While using the app", "Only this time"})) return true;
@@ -1117,7 +1144,7 @@ public final class SmartContextGestures {
             && (findBuiltinMatch(root, CALL_ANSWER) != null
                 || findBuiltinMatch(root, CALL_DECLINE) != null);
         if ((phoneState() == TelephonyManager.CALL_STATE_RINGING || incomingUi)
-            && activateByNames(root, down ? CALL_ANSWER : CALL_DECLINE)) {
+            && activateByNames(root, down ? CALL_DECLINE : CALL_ANSWER)) {
           return true;
         }
       }
@@ -1137,13 +1164,13 @@ public final class SmartContextGestures {
         }
       }
       if ("short_video".equals(name) && isShortVideo(root)
-          && (swipeOrPageVideo(service, root, down) || scroll(root, down))) return true;
+          && (swipeOrPageVideo(service, root, !down) || scroll(root, !down))) return true;
       if ("popup_dismiss".equals(name)) {
         Candidate popup = findClickableBuiltinMatch(root, POPUP_DISMISS);
         if (popup != null && activate(service, popup.node)) return true;
       }
       if ("media_seek".equals(name) && isMediaSeekContext(service, root)
-          && MediaSeek.seek(service, down)) return true;
+          && MediaSeek.seek(service, !down)) return true;
       if ("media".equals(name) && activateByNames(root, MEDIA_LABELS)) return true;
       return false;
     }
@@ -1155,6 +1182,9 @@ public final class SmartContextGestures {
             || "call_speaker".equals(name) || "call_active".equals(name)
             || "short_video".equals(name))) continue;
         if ("dialog".equals(name) && isDialog(root)) {
+          AccessibilityNodeInfo techButton =
+              findClickableByIdSuffix(root, down ? ":id/button2" : ":id/button1");
+          if (techButton != null && activate(service, techButton)) return true;
           if (activateByNames(root, down
               ? new String[]{"Hủy", "Huỷ", "Cancel", "Không", "No"}
               : new String[]{"Đồng ý", "OK", "Có", "Yes", "Xác nhận"})) return true;
@@ -1164,7 +1194,7 @@ public final class SmartContextGestures {
               && (findBuiltinMatch(root, CALL_ANSWER) != null
                   || findBuiltinMatch(root, CALL_DECLINE) != null);
           if ((phoneState() == TelephonyManager.CALL_STATE_RINGING || incomingUi)
-              && activateByNames(root, down ? CALL_ANSWER : CALL_DECLINE)) {
+              && activateByNames(root, down ? CALL_DECLINE : CALL_ANSWER)) {
             return true;
           }
         }
@@ -1184,7 +1214,7 @@ public final class SmartContextGestures {
           }
         }
         if ("short_video".equals(name) && isShortVideo(root)
-            && (swipeOrPageVideo(service, root, down) || scroll(root, down))) return true;
+            && (swipeOrPageVideo(service, root, !down) || scroll(root, !down))) return true;
         if ("media".equals(name) && activateByNames(root, MEDIA_LABELS)) return true;
       }
       return false;

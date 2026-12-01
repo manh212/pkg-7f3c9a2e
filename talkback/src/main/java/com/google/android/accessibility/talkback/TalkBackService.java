@@ -3923,7 +3923,9 @@ public class TalkBackService extends AccessibilityServiceCompat
                 && getBooleanPref(
                     R.string.pref_explore_by_touch_key, R.bool.pref_explore_by_touch_default),
             yieldingToOtherScreenReader,
-            FeatureFlagReader.enableReadCurrentUrl(this));
+            FeatureFlagReader.enableReadCurrentUrl(this)
+                || com.google.android.accessibility.talkback.gesture.SmartContextGestures.isBuiltinEnabled(
+                    this, "dialog"));
     if ((info.flags & AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE) != 0
         && shouldHandleDoubleTap()) {
       info.flags |= FLAG_SERVICE_HANDLES_DOUBLE_TAP;

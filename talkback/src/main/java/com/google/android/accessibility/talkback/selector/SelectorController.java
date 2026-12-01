@@ -1586,7 +1586,7 @@ public class SelectorController implements UserInputEventListener {
     boolean smartAutoSwitch =
         prefs.getBoolean(com.google.android.accessibility.talkback.gesture.SmartContextGestures.PREF_AUTO_SWITCH, false);
     boolean autoSwitchSuppressed = isAutoSwitchSuppressed(focusedNode);
-    boolean allowElementControls = autoSwitch || smartAutoSwitch;
+    boolean allowElementControls = autoSwitch && !autoSwitchSuppressed;
     boolean allowSmartContext = smartAutoSwitch && !autoSwitchSuppressed;
     Optional<ContextualSetting> contextualMenu =
         (allowElementControls || allowSmartContext)
