@@ -152,6 +152,12 @@
 -keep class com.google.android.accessibility.talkback.R$id { public static int *; }
 -keep class com.google.android.accessibility.talkback.R$xml { public static int *; }
 -keep class com.google.android.accessibility.talkback.R$color { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$bool { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$integer { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$array { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$plurals { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$dimen { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$drawable { public static int *; }
 -keep class com.google.android.accessibility.talkback.soundthemes.LibrarySound { *; }
 -keep class com.google.android.accessibility.talkback.TalkBackService { *; }
 -keep class com.google.android.accessibility.talkback.ActorState { *; }
