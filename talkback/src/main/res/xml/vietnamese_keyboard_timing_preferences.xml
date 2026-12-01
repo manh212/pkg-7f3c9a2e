@@ -37,5 +37,13 @@
         app:min="100"
         app:seekBarIncrement="25"
         app:showSeekBarValue="true" />
+    <androidx.preference.SeekBarPreference
+        android:defaultValue="20"
+        android:key="pref_vietnamese_keyboard_space_scrub_threshold"
+        android:max="60"
+        android:title="@string/vietnamese_ime_space_scrub_threshold"
+        app:min="8"
+        app:seekBarIncrement="2"
+        app:showSeekBarValue="true" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 </PreferenceScreen>

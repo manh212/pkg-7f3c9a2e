@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.vietnameseime
 
+import android.content.ClipboardManager
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Rect
@@ -25,6 +26,7 @@ import android.widget.FrameLayout
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.gesture.SubmitText
 import com.google.android.accessibility.talkback.dictation.SandflyDictation
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration.DIRECT_SILENT_TYPING
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration.SINGLE_TAP_TO_TYPE
@@ -101,6 +103,19 @@ class VietnameseKeyboardService : InputMethodService() {
   private var symbolsRow = VietnameseKeyboardSymbols.DEFAULT_ROW
   private var autoCapitalize = true
   private var doubleSpacePeriod = true
+  private var autoSpacePunctuation = false
+  private var pendingAutoSpace = false
+  private var enterQuickSend = false
+  private var shiftHoldLanguage = false
+  private var spaceCursorScrub = false
+  private var spaceScrubThresholdDp = 20
+  private var twoFingerGestures = false
+  private var gesture2fTap = "read_all"
+  private var gesture2fDoubleTap = "toggle_symbols"
+  private var gesture2fUp = "prev_char"
+  private var gesture2fDown = "next_char"
+  private var gesture2fLeft = "prev_word"
+  private var gesture2fRight = "next_word"
   private var vibrateOnKey = false
   private var keySound = false
   private var keySounds: KeySounds = KeyboardKeySounds.defaultSounds()
@@ -173,6 +188,13 @@ class VietnameseKeyboardService : InputMethodService() {
       key == getString(R.string.pref_vietnamese_keyboard_key_sound_enter_key) ||
       key == getString(R.string.pref_vietnamese_keyboard_vibration_level_key) ||
       VietnameseKeyboardTiming.isTimingKey(key) ||
+      key.startsWith("pref_vietnamese_keyboard_gesture_") ||
+      key == PREF_AUTO_SPACE_PUNCTUATION ||
+      key == PREF_ENTER_QUICK_SEND ||
+      key == PREF_SHIFT_HOLD_LANGUAGE ||
+      key == PREF_SPACE_CURSOR_SCRUB ||
+      key == PREF_SPACE_SCRUB_THRESHOLD ||
+      key == PREF_TWO_FINGER_GESTURES ||
       key == KeyboardEchoSettings.key(resources, ON_SCREEN_KEYBOARD)) readPreferences()
   }
 
@@ -530,6 +552,18 @@ class VietnameseKeyboardService : InputMethodService() {
     symbolsRow = newSymbolsRow
     autoCapitalize = newAutoCapitalize
     doubleSpacePeriod = newDoubleSpacePeriod
+    autoSpacePunctuation = prefs.getBoolean(PREF_AUTO_SPACE_PUNCTUATION, false)
+    enterQuickSend = prefs.getBoolean(PREF_ENTER_QUICK_SEND, false)
+    shiftHoldLanguage = prefs.getBoolean(PREF_SHIFT_HOLD_LANGUAGE, false)
+    spaceCursorScrub = prefs.getBoolean(PREF_SPACE_CURSOR_SCRUB, false)
+    spaceScrubThresholdDp = prefs.getInt(PREF_SPACE_SCRUB_THRESHOLD, 20).coerceIn(8, 60)
+    twoFingerGestures = prefs.getBoolean(PREF_TWO_FINGER_GESTURES, false)
+    gesture2fTap = prefs.getString(PREF_GESTURE_2F_TAP, "read_all") ?: "read_all"
+    gesture2fDoubleTap = prefs.getString(PREF_GESTURE_2F_DOUBLE_TAP, "toggle_symbols") ?: "toggle_symbols"
+    gesture2fUp = prefs.getString(PREF_GESTURE_2F_UP, "prev_char") ?: "prev_char"
+    gesture2fDown = prefs.getString(PREF_GESTURE_2F_DOWN, "next_char") ?: "next_char"
+    gesture2fLeft = prefs.getString(PREF_GESTURE_2F_LEFT, "prev_word") ?: "prev_word"
+    gesture2fRight = prefs.getString(PREF_GESTURE_2F_RIGHT, "next_word") ?: "next_word"
     vibrateOnKey = newVibrateOnKey
     keySound = newKeySound
     keySounds = newKeySounds
@@ -602,6 +636,14 @@ class VietnameseKeyboardService : InputMethodService() {
       symbolsRowString = this@VietnameseKeyboardService.symbolsRow
       autoCapitalize = this@VietnameseKeyboardService.autoCapitalize
       doubleSpacePeriod = this@VietnameseKeyboardService.doubleSpacePeriod
+      enterQuickSend = this@VietnameseKeyboardService.enterQuickSend
+      shiftHoldLanguage = this@VietnameseKeyboardService.shiftHoldLanguage
+      spaceCursorScrub = this@VietnameseKeyboardService.spaceCursorScrub
+      spaceScrubThresholdDp = this@VietnameseKeyboardService.spaceScrubThresholdDp
+      twoFingerGestures = this@VietnameseKeyboardService.twoFingerGestures
+      twoFingerDoubleTapEnabled = this@VietnameseKeyboardService.gesture2fDoubleTap != "none"
+      onSpaceScrub = ::handleSpaceScrub
+      onTwoFingerGesture = ::handleTwoFingerGesture
       vibrateOnKey = this@VietnameseKeyboardService.vibrateOnKey
       keySound = this@VietnameseKeyboardService.keySound
       keySounds = this@VietnameseKeyboardService.keySounds
@@ -682,6 +724,12 @@ class VietnameseKeyboardService : InputMethodService() {
         }
       }
       VietnameseKeyboardView.ENTER -> if (!enter(connection, speakAt)) return false
+      VietnameseKeyboardView.ENTER_QUICK_SEND -> {
+        if (releasedAt > 0 && connection.getTextBeforeCursor(1, 0)?.toString() == "\n") {
+          connection.deleteSurroundingText(1, 0)
+        }
+        return quickSend(connection, speakAt)
+      }
       VietnameseKeyboardView.MIC -> return startMicDictation()
       else -> {
         val letter = id.single()
@@ -787,6 +835,13 @@ class VietnameseKeyboardService : InputMethodService() {
   }
 
   private fun type(connection: InputConnection, letter: Char, speakAt: Long): Boolean {
+    if (pendingAutoSpace) {
+      pendingAutoSpace = false
+      if (letter == ' ') {
+        if (echoesCharacters()) speakEnteredCharacter(' ', speakAt)
+        return true
+      }
+    }
     if (!letter.isLetterOrDigit() && !letter.isISOControl() &&
       expandShortcut(connection, speakAt, letter)) return true
     if (letter == ' ' && !composing && doubleSpacePeriod && telexAllowed &&
@@ -803,7 +858,16 @@ class VietnameseKeyboardService : InputMethodService() {
     val finished = if (wordCharacter) "" else completedWord().ifEmpty {
       adjacentWord(connection, beforeCursor = true)
     }
+    val beforePunctuation = if (autoSpacePunctuation && capitalized in AUTO_SPACE_PUNCTUATION) {
+      connection.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+    } else ""
     if (!commitText(connection, capitalized.toString())) return false
+    if (autoSpacePunctuation && capitalized in AUTO_SPACE_PUNCTUATION &&
+      shouldAutoSpaceAfter(beforePunctuation, capitalized)) {
+      if (commitText(connection, " ")) {
+        pendingAutoSpace = true
+      }
+    }
     if (wordCharacter) {
       rememberShortcutKey(letter, word.isEmpty())
       composingUnavailable = true
@@ -1366,6 +1430,234 @@ class VietnameseKeyboardService : InputMethodService() {
     return true
   }
 
+  private fun shouldAutoSpaceAfter(beforeText: String, punctuation: Char): Boolean {
+    if (beforeText.isEmpty()) return false
+    val prev = beforeText.last()
+    if (prev.isWhitespace() || prev == punctuation) return false
+    if (prev.isDigit() && (punctuation == '.' || punctuation == ',' || punctuation == ':')) return false
+    val tokenStart = beforeText.indexOfLast { it.isWhitespace() } + 1
+    val token = beforeText.substring(tokenStart).lowercase()
+    if (token.contains("@") || token.startsWith("http") || token.startsWith("www.")) return false
+    return true
+  }
+
+  private fun quickSend(connection: InputConnection, speakAt: Long): Boolean {
+    finishWord(connection)
+    val action = editorActionId
+    if (action == EditorInfo.IME_ACTION_SEND ||
+      action == EditorInfo.IME_ACTION_SEARCH ||
+      action == EditorInfo.IME_ACTION_GO) {
+      if (connection.performEditorAction(action)) {
+        keySpeech.confirm(getString(R.string.vietnamese_ime_sent), speakAt)
+        return true
+      }
+    }
+    val service = TalkBackService.getInstance()
+    val targetEditor = findDictationEditor() ?: service?.rootInActiveWindow?.let { root ->
+      val focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        ?: root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+      if (focus != null && focus.isEditable) AccessibilityNodeInfoCompat.wrap(focus) else null
+    }
+    val submitted = (service != null && targetEditor != null && SubmitText.submit(service, targetEditor)) ||
+      clickAdjacentSendButton(targetEditor)
+    if (submitted) {
+      keySpeech.confirm(getString(R.string.vietnamese_ime_sent), speakAt)
+    } else {
+      keySpeech.confirm(getString(R.string.vietnamese_ime_send_not_found), speakAt)
+    }
+    return submitted
+  }
+
+  private fun clickAdjacentSendButton(editorNode: AccessibilityNodeInfoCompat?): Boolean {
+    if (editorNode == null) return false
+    val editorRect = Rect()
+    editorNode.getBoundsInScreen(editorRect)
+    if (editorRect.isEmpty) return false
+    var container: AccessibilityNodeInfoCompat? = editorNode.parent
+    for (level in 0 until 2) {
+      if (container == null) break
+      val candidates = ArrayList<Pair<AccessibilityNodeInfoCompat, Rect>>()
+      collectClickableNodes(container, editorNode, candidates, 0)
+      val best = candidates
+        .filter { (node, rect) ->
+          !isNonSendAccessory(node) &&
+            (rect.centerX() > editorRect.centerX() || rect.top >= editorRect.top)
+        }
+        .maxByOrNull { (_, rect) -> rect.centerX() }
+      if (best != null && best.first.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+        return true
+      }
+      container = container.parent
+    }
+    return false
+  }
+
+  private fun collectClickableNodes(
+    node: AccessibilityNodeInfoCompat,
+    excluded: AccessibilityNodeInfoCompat,
+    out: MutableList<Pair<AccessibilityNodeInfoCompat, Rect>>,
+    depth: Int,
+  ) {
+    if (depth > 4 || out.size >= 40) return
+    if (node != excluded && !node.isEditable && node.isEnabled && node.isVisibleToUser && node.isClickable) {
+      val rect = Rect()
+      node.getBoundsInScreen(rect)
+      if (!rect.isEmpty) out.add(node to rect)
+    }
+    for (i in 0 until node.childCount) {
+      val child = node.getChild(i) ?: continue
+      collectClickableNodes(child, excluded, out, depth + 1)
+    }
+  }
+
+  private fun isNonSendAccessory(node: AccessibilityNodeInfoCompat): Boolean {
+    val label = ((node.contentDescription?.toString() ?: "") + " " + (node.text?.toString() ?: ""))
+      .lowercase()
+    if (label.isBlank()) return false
+    return listOf(
+      "emoji", "sticker", "biểu tượng", "nhãn dán", "ghi âm", "voice", "mic",
+      "ảnh", "image", "photo", "camera", "máy ảnh", "đính kèm", "attach", "thêm", "more"
+    ).any { label.contains(it) }
+  }
+
+  private fun handleSpaceScrub(forward: Boolean) {
+    val connection = currentInputConnection ?: return
+    finishWord(connection)
+    moveCursorByChar(connection, forward)
+  }
+
+  private fun handleTwoFingerGesture(gestureId: String) {
+    val action = when (gestureId) {
+      VietnameseKeyboardView.GESTURE_2F_TAP -> gesture2fTap
+      VietnameseKeyboardView.GESTURE_2F_DOUBLE_TAP -> gesture2fDoubleTap
+      VietnameseKeyboardView.GESTURE_2F_UP -> gesture2fUp
+      VietnameseKeyboardView.GESTURE_2F_DOWN -> gesture2fDown
+      VietnameseKeyboardView.GESTURE_2F_LEFT -> gesture2fLeft
+      VietnameseKeyboardView.GESTURE_2F_RIGHT -> gesture2fRight
+      else -> "none"
+    }
+    val connection = currentInputConnection ?: return
+    when (action) {
+      "prev_char" -> moveCursorByChar(connection, forward = false)
+      "next_char" -> moveCursorByChar(connection, forward = true)
+      "prev_word" -> moveCursorByWord(connection, forward = false)
+      "next_word" -> moveCursorByWord(connection, forward = true)
+      "line_start" -> moveCursorToLineEdge(connection, start = true)
+      "line_end" -> moveCursorToLineEdge(connection, start = false)
+      "read_all" -> readAllText(connection)
+      "toggle_symbols" -> {
+        symbols = !symbols
+        symbolSecondPage = false
+        t9 = false
+        updateLayout()
+      }
+      "toggle_language" -> {
+        finishWord(connection)
+        if (telexAllowed) {
+          vietnamese = !vietnamese
+          val feedback = if (vietnamese) R.string.vietnamese_ime_telex_on else R.string.vietnamese_ime_telex_off
+          keySpeech.confirm(getString(feedback), 0L)
+          updateLayout()
+        }
+      }
+      "send" -> quickSend(connection, 0L)
+      "paste" -> pasteFromClipboard(connection)
+      "clear_all" -> clearAllText(connection)
+      "hide_keyboard" -> {
+        finishWord(connection)
+        hideInputViewImmediately()
+        requestHideSelf(0)
+      }
+      "toggle_voice" -> startMicDictation()
+    }
+  }
+
+  private fun moveCursorByChar(connection: InputConnection, forward: Boolean) {
+    val ch = if (forward) {
+      connection.getTextAfterCursor(1, 0)?.toString().orEmpty()
+    } else {
+      connection.getTextBeforeCursor(1, 0)?.toString().orEmpty()
+    }
+    sendKey(connection, if (forward) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+    if (ch.isNotEmpty()) {
+      keySpeech.confirm(keyNames.spokenName(ch), 0L)
+    }
+  }
+
+  private fun moveCursorByWord(connection: InputConnection, forward: Boolean) {
+    val before = connection.getTextBeforeCursor(200, 0)?.toString().orEmpty()
+    val after = connection.getTextAfterCursor(200, 0)?.toString().orEmpty()
+    val extracted = connection.getExtractedText(ExtractedTextRequest(), 0)
+    val currentPos = extracted?.selectionStart ?: before.length
+    if (forward) {
+      if (after.isEmpty()) return
+      var offset = 0
+      while (offset < after.length && !after[offset].isWhitespace()) offset++
+      while (offset < after.length && after[offset].isWhitespace()) offset++
+      val wordSpoken = after.substring(0, offset).trim()
+      connection.setSelection(currentPos + offset, currentPos + offset)
+      if (wordSpoken.isNotEmpty()) keySpeech.confirm(wordSpoken, 0L)
+    } else {
+      if (before.isEmpty()) return
+      var offset = before.length
+      while (offset > 0 && before[offset - 1].isWhitespace()) offset--
+      while (offset > 0 && !before[offset - 1].isWhitespace()) offset--
+      val delta = before.length - offset
+      val wordSpoken = before.substring(offset).trim()
+      connection.setSelection((currentPos - delta).coerceAtLeast(0), (currentPos - delta).coerceAtLeast(0))
+      if (wordSpoken.isNotEmpty()) keySpeech.confirm(wordSpoken, 0L)
+    }
+  }
+
+  private fun moveCursorToLineEdge(connection: InputConnection, start: Boolean) {
+    val extracted = connection.getExtractedText(ExtractedTextRequest(), 0)
+    val before = connection.getTextBeforeCursor(500, 0)?.toString().orEmpty()
+    val after = connection.getTextAfterCursor(500, 0)?.toString().orEmpty()
+    val pos = extracted?.selectionStart ?: before.length
+    if (start) {
+      val nl = before.lastIndexOf('\n')
+      val delta = if (nl >= 0) before.length - (nl + 1) else before.length
+      connection.setSelection((pos - delta).coerceAtLeast(0), (pos - delta).coerceAtLeast(0))
+      keySpeech.confirm(getString(R.string.vietnamese_ime_line_start), 0L)
+    } else {
+      val nl = after.indexOf('\n')
+      val delta = if (nl >= 0) nl else after.length
+      connection.setSelection(pos + delta, pos + delta)
+      keySpeech.confirm(getString(R.string.vietnamese_ime_line_end), 0L)
+    }
+  }
+
+  private fun readAllText(connection: InputConnection) {
+    val before = connection.getTextBeforeCursor(2000, 0)?.toString().orEmpty()
+    val after = connection.getTextAfterCursor(2000, 0)?.toString().orEmpty()
+    val full = (before + after).trim()
+    keySpeech.confirm(
+      if (full.isEmpty()) getString(R.string.vietnamese_ime_empty_field) else full,
+      0L,
+    )
+  }
+
+  private fun pasteFromClipboard(connection: InputConnection) {
+    val clipboard = getSystemService(ClipboardManager::class.java) ?: return
+    val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+      ?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+    if (text.isEmpty()) return
+    finishWord(connection)
+    if (commitText(connection, text)) {
+      keySpeech.confirm(getString(R.string.vietnamese_ime_pasted), 0L)
+    }
+  }
+
+  private fun clearAllText(connection: InputConnection) {
+    resetWord()
+    val before = connection.getTextBeforeCursor(4000, 0)?.length ?: 0
+    val after = connection.getTextAfterCursor(4000, 0)?.length ?: 0
+    if (before > 0 || after > 0) {
+      connection.deleteSurroundingText(before, after)
+    }
+    keySpeech.confirm(getString(R.string.vietnamese_ime_cleared), 0L)
+  }
+
   private fun actionTitle(action: Int?): Int = when (action) {
     EditorInfo.IME_ACTION_DONE -> R.string.vietnamese_ime_done
     EditorInfo.IME_ACTION_SEND -> R.string.vietnamese_ime_send
@@ -1541,6 +1833,19 @@ class VietnameseKeyboardService : InputMethodService() {
   companion object {
     private val VIETNAMESE = Locale.forLanguageTag("vi-VN")
     private const val MAX_WORD_LENGTH = 48
+    private const val PREF_AUTO_SPACE_PUNCTUATION = "pref_vietnamese_keyboard_auto_space_punctuation"
+    private const val PREF_ENTER_QUICK_SEND = "pref_vietnamese_keyboard_enter_quick_send"
+    private const val PREF_SHIFT_HOLD_LANGUAGE = "pref_vietnamese_keyboard_shift_hold_language"
+    private const val PREF_SPACE_CURSOR_SCRUB = "pref_vietnamese_keyboard_space_cursor_scrub"
+    private const val PREF_SPACE_SCRUB_THRESHOLD = "pref_vietnamese_keyboard_space_scrub_threshold"
+    private const val PREF_TWO_FINGER_GESTURES = "pref_vietnamese_keyboard_two_finger_gestures"
+    private const val PREF_GESTURE_2F_TAP = "pref_vietnamese_keyboard_gesture_2f_tap"
+    private const val PREF_GESTURE_2F_DOUBLE_TAP = "pref_vietnamese_keyboard_gesture_2f_double_tap"
+    private const val PREF_GESTURE_2F_UP = "pref_vietnamese_keyboard_gesture_2f_up"
+    private const val PREF_GESTURE_2F_DOWN = "pref_vietnamese_keyboard_gesture_2f_down"
+    private const val PREF_GESTURE_2F_LEFT = "pref_vietnamese_keyboard_gesture_2f_left"
+    private const val PREF_GESTURE_2F_RIGHT = "pref_vietnamese_keyboard_gesture_2f_right"
+    private val AUTO_SPACE_PUNCTUATION = setOf('.', ',', '?', '!', ':', ';')
     private const val MAX_WORD_DELETE_LOOKBACK = 512
     private const val MAX_UNIT_LOOKAROUND = 16_384
     private const val WORD_CHARACTERS = VietnameseKeyboardShortcuts.WORD_CHARACTERS

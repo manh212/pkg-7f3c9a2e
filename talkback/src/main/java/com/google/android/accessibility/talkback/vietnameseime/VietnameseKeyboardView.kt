@@ -110,6 +110,37 @@ internal class VietnameseKeyboardView(
     if (activate(MIC, 0L)) micListeningPointer = pointer
     micHoldPointer = null
   }
+  private var lastEnterTapMs = -1L
+  private var enterHoldPointer: Int? = null
+  private val enterHoldRunnable = Runnable {
+    val pointer = enterHoldPointer ?: return@Runnable
+    val state = pointers[pointer] ?: return@Runnable
+    if (state.startingCell?.key?.id != ENTER) return@Runnable
+    enterHoldPointer = null
+    state.enterHoldTriggered = true
+    state.startingCell.key.let { playKeyFeedback(it) }
+    activate(ENTER_QUICK_SEND, 0L)
+  }
+  private var shiftHoldPointer: Int? = null
+  private val shiftHoldRunnable = Runnable {
+    val pointer = shiftHoldPointer ?: return@Runnable
+    val state = pointers[pointer] ?: return@Runnable
+    if (state.startingCell?.key?.id != SHIFT) return@Runnable
+    shiftHoldPointer = null
+    state.shiftHoldTriggered = true
+    state.startingCell.key.let { playKeyFeedback(it) }
+    activate(LANGUAGE, 0L)
+  }
+  private var twoFingerActive = false
+  private var twoFingerMoved = false
+  private var twoFingerStartX = 0f
+  private var twoFingerStartY = 0f
+  private var twoFingerDownTime = 0L
+  private var lastTwoFingerTapMs = -1L
+  private val twoFingerTapRunnable = Runnable {
+    lastTwoFingerTapMs = -1L
+    onTwoFingerGesture(GESTURE_2F_TAP)
+  }
 
   private class PointerState(
     val pointerId: Int,
@@ -127,6 +158,11 @@ internal class VietnameseKeyboardView(
     var lastX: Float = downX,
     var lastY: Float = downY,
     var deleteRepeated: Boolean = false,
+    var enterHoldTriggered: Boolean = false,
+    var shiftHoldTriggered: Boolean = false,
+    var spaceScrubbing: Boolean = false,
+    var spaceScrubAnchorX: Float = downX,
+    var consumedByTwoFinger: Boolean = false,
   )
 
   var typingMethod = 0
@@ -221,6 +257,14 @@ internal class VietnameseKeyboardView(
     }
   var autoCapitalize = true
   var doubleSpacePeriod = true
+  var enterQuickSend = false
+  var shiftHoldLanguage = false
+  var spaceCursorScrub = false
+  var spaceScrubThresholdDp = 20
+  var twoFingerGestures = false
+  var twoFingerDoubleTapEnabled = true
+  var onSpaceScrub: (Boolean) -> Unit = {}
+  var onTwoFingerGesture: (String) -> Unit = {}
   var vibrateOnKey = false
   var keySound = false
   internal var keyFeedback: VietnameseKeyFeedback = VietnameseKeyFeedback(context)
@@ -275,6 +319,13 @@ internal class VietnameseKeyboardView(
       pendingKeyDelay = 0
     }
     disarmMicHold()
+    disarmEnterHold()
+    disarmShiftHold()
+    twoFingerActive = false
+    twoFingerMoved = false
+    lastEnterTapMs = -1L
+    lastTwoFingerTapMs = -1L
+    touchHandler.removeCallbacks(twoFingerTapRunnable)
     if (micListeningPointer != null) {
       micListeningPointer = null
       micStop()
@@ -417,29 +468,82 @@ internal class VietnameseKeyboardView(
           event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) && key != null && isKeyEnabled(key)) {
           onDirectKeyTouchDown()
         }
-        if (key != null) playKeyFeedback(key)
-        if (key?.id == DELETE) startDeleteRepeat(state)
-        val confirmingSecondTap = key != null &&
-          VietnameseKeyTouch.confirmsWithDoubleTap(key, state.method) &&
-          state.touch.hasPendingFirstTap(key, x, y, event.eventTime)
-        state.touch.start(key, state.method)
-        if (state.pcShift) {
-          pressShiftPointer(state)
-        }
-        if (!confirmingSecondTap && cell != null) announceSelected(state, cell)
-        if (key?.id == MIC) {
-          armMicHold(state)
+        if (twoFingerGestures && event.actionMasked == MotionEvent.ACTION_POINTER_DOWN &&
+          event.pointerCount == 2) {
+          disarmMicHold()
+          disarmEnterHold()
+          disarmShiftHold()
+          deleteRepeatPointer = null
+          touchHandler.removeCallbacks(deleteRepeatRunnable)
+          twoFingerActive = true
+          twoFingerMoved = false
+          twoFingerStartX = (event.getX(0) + event.getX(1)) / 2f
+          twoFingerStartY = (event.getY(0) + event.getY(1)) / 2f
+          twoFingerDownTime = event.eventTime
+          pointers.values.forEach { it.consumedByTwoFinger = true }
+        } else {
+          if (key != null) playKeyFeedback(key)
+          if (key?.id == DELETE) startDeleteRepeat(state)
+          val confirmingSecondTap = key != null &&
+            VietnameseKeyTouch.confirmsWithDoubleTap(key, state.method) &&
+            state.touch.hasPendingFirstTap(key, x, y, event.eventTime)
+          state.touch.start(key, state.method)
+          if (state.pcShift) {
+            pressShiftPointer(state)
+          }
+          if (!confirmingSecondTap && cell != null) announceSelected(state, cell)
+          if (key?.id == MIC) {
+            armMicHold(state)
+          } else if (key?.id == ENTER && enterQuickSend &&
+            VietnameseKeyTouch.confirmsWithDoubleTap(key, state.method)) {
+            armEnterHold(state)
+          } else if (key?.id == SHIFT && shiftHoldLanguage && !rowsArePc && !symbolPage) {
+            armShiftHold(state)
+          }
         }
       }
       MotionEvent.ACTION_MOVE -> {
         moveChanged = false
+        if (twoFingerActive && event.pointerCount >= 2) {
+          val avgX = (event.getX(0) + event.getX(1)) / 2f
+          val avgY = (event.getY(0) + event.getY(1)) / 2f
+          val dx = avgX - twoFingerStartX
+          val dy = avgY - twoFingerStartY
+          if (kotlin.math.hypot(dx.toDouble(), dy.toDouble()) >= 44f * density) {
+            twoFingerMoved = true
+          }
+        }
         for (index in 0 until event.pointerCount) {
           val state = pointers[event.getPointerId(index)] ?: continue
           val x = event.getX(index)
           val y = event.getY(index)
           state.lastX = x
           state.lastY = y
+          if (state.consumedByTwoFinger) continue
           if (state.pointerId == micHoldPointer && movedBeyondSlop(state, x, y)) disarmMicHold()
+          if (state.pointerId == enterHoldPointer && movedBeyondSlop(state, x, y)) disarmEnterHold()
+          if (state.pointerId == shiftHoldPointer && movedBeyondSlop(state, x, y)) disarmShiftHold()
+          if (spaceCursorScrub && state.startingCell?.key?.id == " " &&
+            (!state.symbolPage && !state.symbolSecondPage)) {
+            val stepPx = spaceScrubThresholdDp.coerceAtLeast(8) * density
+            if (!state.spaceScrubbing && kotlin.math.abs(x - state.downX) >= stepPx &&
+              kotlin.math.abs(y - state.downY) <= stepPx * 1.6f) {
+              state.spaceScrubbing = true
+              state.spaceScrubAnchorX = x
+              state.moved = true
+            }
+            if (state.spaceScrubbing) {
+              while (x - state.spaceScrubAnchorX >= stepPx) {
+                state.spaceScrubAnchorX += stepPx
+                onSpaceScrub(true)
+              }
+              while (state.spaceScrubAnchorX - x >= stepPx) {
+                state.spaceScrubAnchorX -= stepPx
+                onSpaceScrub(false)
+              }
+              continue
+            }
+          }
           if (!state.pcShift && (state.symbolPage != symbolPage || state.symbolSecondPage != symbolSecondPage)) continue
           if (movedBeyondSlop(state, x, y)) state.moved = true
           if (state.pcShift) continue
@@ -457,6 +561,43 @@ internal class VietnameseKeyboardView(
         val state = pointers.remove(event.getPointerId(index))
         if (state != null) {
           stopDeleteRepeat(state.pointerId)
+          if (state.pointerId == enterHoldPointer) disarmEnterHold()
+          if (state.pointerId == shiftHoldPointer) disarmShiftHold()
+          if (state.consumedByTwoFinger) {
+            if (twoFingerActive && pointers.isEmpty()) {
+              twoFingerActive = false
+              val x = event.getX(index)
+              val y = event.getY(index)
+              val dx = x - twoFingerStartX
+              val dy = y - twoFingerStartY
+              if (twoFingerMoved) {
+                val gesture = if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
+                  if (dx >= 0f) GESTURE_2F_RIGHT else GESTURE_2F_LEFT
+                } else {
+                  if (dy >= 0f) GESTURE_2F_DOWN else GESTURE_2F_UP
+                }
+                onTwoFingerGesture(gesture)
+              } else if (event.eventTime - twoFingerDownTime <= timing.tapHoldMs) {
+                if (twoFingerDoubleTapEnabled &&
+                  lastTwoFingerTapMs >= 0 &&
+                  event.eventTime - lastTwoFingerTapMs <= timing.doubleTapMs) {
+                  touchHandler.removeCallbacks(twoFingerTapRunnable)
+                  lastTwoFingerTapMs = -1L
+                  onTwoFingerGesture(GESTURE_2F_DOUBLE_TAP)
+                } else if (twoFingerDoubleTapEnabled) {
+                  lastTwoFingerTapMs = event.eventTime
+                  touchHandler.postDelayed(twoFingerTapRunnable, timing.doubleTapMs)
+                } else {
+                  onTwoFingerGesture(GESTURE_2F_TAP)
+                }
+              }
+            }
+            continue
+          }
+          if (state.enterHoldTriggered || state.shiftHoldTriggered || state.spaceScrubbing) {
+            finishAnnouncement(state, cell)
+            continue
+          }
           val x = event.getX(index)
           val y = event.getY(index)
           val cell = cellAt(x, y)
@@ -526,6 +667,28 @@ internal class VietnameseKeyboardView(
     disarmMicHold()
     micHoldPointer = state.pointerId
     touchHandler.postDelayed(micHoldRunnable, MIC_HOLD_MS)
+  }
+
+  private fun armEnterHold(state: PointerState) {
+    disarmEnterHold()
+    enterHoldPointer = state.pointerId
+    touchHandler.postDelayed(enterHoldRunnable, timing.tapHoldMs)
+  }
+
+  private fun disarmEnterHold() {
+    enterHoldPointer = null
+    touchHandler.removeCallbacks(enterHoldRunnable)
+  }
+
+  private fun armShiftHold(state: PointerState) {
+    disarmShiftHold()
+    shiftHoldPointer = state.pointerId
+    touchHandler.postDelayed(shiftHoldRunnable, timing.tapHoldMs)
+  }
+
+  private fun disarmShiftHold() {
+    shiftHoldPointer = null
+    touchHandler.removeCallbacks(shiftHoldRunnable)
   }
 
   private fun disarmMicHold() {
@@ -607,9 +770,20 @@ internal class VietnameseKeyboardView(
   private fun submitReleasedKey(key: VietnameseKeyTouch.Key, method: Int, releasedAt: Long, pointerId: Int) {
     if (!isKeyEnabled(key) || (rowsArePc && key.id == SHIFT)) return
     val id = resolveKey(key)
-    val targetId = if (id == DELETE) deleteTapId(releasedAt, method, pointerId) else {
-      lastDeleteTapMs = -1
-      id
+    val targetId = when (id) {
+      DELETE -> {
+        lastEnterTapMs = -1L
+        deleteTapId(releasedAt, method, pointerId)
+      }
+      ENTER -> {
+        lastDeleteTapMs = -1L
+        enterTapId(releasedAt, method, pointerId)
+      }
+      else -> {
+        lastDeleteTapMs = -1L
+        lastEnterTapMs = -1L
+        id
+      }
     }
     val delay = when (method) {
       SINGLE_TAP_TO_TYPE -> 100L
@@ -625,6 +799,19 @@ internal class VietnameseKeyboardView(
       pendingKeyDelay--
       activate(targetId, releasedAt)
     }, delay)
+  }
+
+  private fun enterTapId(eventMs: Long, method: Int, pointerId: Int): String {
+    if (!enterQuickSend || VietnameseKeyTouch.confirmsWithDoubleTap(VietnameseKeyTouch.Key(ENTER), method)) {
+      lastEnterTapMs = -1L
+      return ENTER
+    }
+    val doubleTap = lastEnterTapMs >= 0 && eventMs - lastEnterTapMs in 0..timing.doubleTapMs &&
+      pointers.values.none {
+        it.pointerId != pointerId && it.startingCell?.key?.id == ENTER
+      }
+    lastEnterTapMs = if (doubleTap) -1L else eventMs
+    return if (doubleTap) ENTER_QUICK_SEND else ENTER
   }
 
   private fun deleteTapId(eventMs: Long, method: Int, pointerId: Int): String {
@@ -971,6 +1158,13 @@ internal class VietnameseKeyboardView(
     const val DELETE = "delete"
     const val DELETE_WORD = "delete_word"
     const val ENTER = "enter"
+    const val ENTER_QUICK_SEND = "enter_quick_send"
+    const val GESTURE_2F_TAP = "2f_tap"
+    const val GESTURE_2F_DOUBLE_TAP = "2f_double_tap"
+    const val GESTURE_2F_UP = "2f_up"
+    const val GESTURE_2F_DOWN = "2f_down"
+    const val GESTURE_2F_LEFT = "2f_left"
+    const val GESTURE_2F_RIGHT = "2f_right"
     const val SYMBOLS = "symbols"
     const val LETTERS = "letters"
     const val LANGUAGE = "language"

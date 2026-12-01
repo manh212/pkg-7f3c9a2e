@@ -43,4 +43,22 @@
       android:key="@string/pref_vietnamese_keyboard_ai_spell_model_key"
       android:summary="@string/vietnamese_ime_ai_spell_model_summary_not_downloaded"
       android:title="@string/vietnamese_ime_ai_spell_model" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="false"
+      android:key="pref_vietnamese_keyboard_auto_space_punctuation"
+      android:summary="@string/vietnamese_ime_auto_space_punctuation_summary"
+      android:title="@string/vietnamese_ime_auto_space_punctuation" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="false"
+      android:key="pref_vietnamese_keyboard_enter_quick_send"
+      android:summary="@string/vietnamese_ime_enter_quick_send_summary"
+      android:title="@string/vietnamese_ime_enter_quick_send" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="false"
+      android:key="pref_vietnamese_keyboard_shift_hold_language"
+      android:title="@string/vietnamese_ime_shift_hold_language" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="false"
+      android:key="pref_vietnamese_keyboard_space_cursor_scrub"
+      android:title="@string/vietnamese_ime_space_cursor_scrub" />
 </PreferenceScreen>

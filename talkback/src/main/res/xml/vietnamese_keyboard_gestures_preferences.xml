@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android">
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="false"
+      android:key="pref_vietnamese_keyboard_two_finger_gestures"
+      android:summary="@string/vietnamese_ime_two_finger_gestures_summary"
+      android:title="@string/vietnamese_ime_two_finger_gestures" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+      android:defaultValue="read_all"
+      android:dependency="pref_vietnamese_keyboard_two_finger_gestures"
+      android:dialogTitle="@string/vietnamese_ime_gesture_2f_tap"
+      android:entries="@array/pref_vietnamese_keyboard_gesture_action_entries"
+      android:entryValues="@array/pref_vietnamese_keyboard_gesture_action_values"
+      android:key="pref_vietnamese_keyboard_gesture_2f_tap"
+      android:summary="%s"
+      android:title="@string/vietnamese_ime_gesture_2f_tap" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+      android:defaultValue="toggle_symbols"
+      android:dependency="pref_vietnamese_keyboard_two_finger_gestures"
+      android:dialogTitle="@string/vietnamese_ime_gesture_2f_double_tap"
+      android:entries="@array/pref_vietnamese_keyboard_gesture_action_entries"
+      android:entryValues="@array/pref_vietnamese_keyboard_gesture_action_values"
+      android:key="pref_vietnamese_keyboard_gesture_2f_double_tap"
+      android:summary="%s"
+      android:title="@string/vietnamese_ime_gesture_2f_double_tap" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+      android:defaultValue="prev_char"
+      android:dependency="pref_vietnamese_keyboard_two_finger_gestures"
+      android:dialogTitle="@string/vietnamese_ime_gesture_2f_up"
+      android:entries="@array/pref_vietnamese_keyboard_gesture_action_entries"
+      android:entryValues="@array/pref_vietnamese_keyboard_gesture_action_values"
+      android:key="pref_vietnamese_keyboard_gesture_2f_up"
+      android:summary="%s"
+      android:title="@string/vietnamese_ime_gesture_2f_up" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+      android:defaultValue="next_char"
+      android:dependency="pref_vietnamese_keyboard_two_finger_gestures"
+      android:dialogTitle="@string/vietnamese_ime_gesture_2f_down"
+      android:entries="@array/pref_vietnamese_keyboard_gesture_action_entries"
+      android:entryValues="@array/pref_vietnamese_keyboard_gesture_action_values"
+      android:key="pref_vietnamese_keyboard_gesture_2f_down"
+      android:summary="%s"
+      android:title="@string/vietnamese_ime_gesture_2f_down" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+      android:defaultValue="prev_word"
+      android:dependency="pref_vietnamese_keyboard_two_finger_gestures"
+      android:dialogTitle="@string/vietnamese_ime_gesture_2f_left"
+      android:entries="@array/pref_vietnamese_keyboard_gesture_action_entries"
+      android:entryValues="@array/pref_vietnamese_keyboard_gesture_action_values"
+      android:key="pref_vietnamese_keyboard_gesture_2f_left"
+      android:summary="%s"
+      android:title="@string/vietnamese_ime_gesture_2f_left" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+      android:defaultValue="next_word"
+      android:dependency="pref_vietnamese_keyboard_two_finger_gestures"
+      android:dialogTitle="@string/vietnamese_ime_gesture_2f_right"
+      android:entries="@array/pref_vietnamese_keyboard_gesture_action_entries"
+      android:entryValues="@array/pref_vietnamese_keyboard_gesture_action_values"
+      android:key="pref_vietnamese_keyboard_gesture_2f_right"
+      android:summary="%s"
+      android:title="@string/vietnamese_ime_gesture_2f_right" />
+</PreferenceScreen>

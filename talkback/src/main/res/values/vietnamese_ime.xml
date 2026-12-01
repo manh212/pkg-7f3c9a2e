@@ -154,4 +154,61 @@
     <string name="vietnamese_ime_full_check_fixed_ai" tools:ignore="MissingTranslation">Đã sửa %1$d lỗi chính tả: %2$s</string>
     <string name="vietnamese_ime_full_check_fixed_offline" tools:ignore="MissingTranslation">Đã sửa %1$d lỗi chính tả bằng từ điển. Bạn có thể tải mô hình AI trong Cài đặt bàn phím để rà soát sâu theo ngữ cảnh.</string>
     <string name="vietnamese_ime_full_check_clean_offline" tools:ignore="MissingTranslation">Không tìm thấy lỗi bằng từ điển. Bạn có thể tải mô hình AI trong Cài đặt bàn phím để rà soát sâu theo ngữ cảnh.</string>
+    <string name="vietnamese_ime_gestures" tools:ignore="MissingTranslation">Cử chỉ trên bàn phím</string>
+    <string name="vietnamese_ime_two_finger_gestures" tools:ignore="MissingTranslation">Bật cử chỉ 2 ngón trên bàn phím</string>
+    <string name="vietnamese_ime_two_finger_gestures_summary" tools:ignore="MissingTranslation">Dùng các thao tác 2 ngón trực tiếp trên mặt bàn phím (hoạt động khi bật nhập trực tiếp)</string>
+    <string name="vietnamese_ime_gesture_2f_tap" tools:ignore="MissingTranslation">Chạm 1 lần bằng 2 ngón</string>
+    <string name="vietnamese_ime_gesture_2f_double_tap" tools:ignore="MissingTranslation">Chạm đúp bằng 2 ngón</string>
+    <string name="vietnamese_ime_gesture_2f_up" tools:ignore="MissingTranslation">Vuốt 2 ngón lên</string>
+    <string name="vietnamese_ime_gesture_2f_down" tools:ignore="MissingTranslation">Vuốt 2 ngón xuống</string>
+    <string name="vietnamese_ime_gesture_2f_left" tools:ignore="MissingTranslation">Vuốt 2 ngón sang trái</string>
+    <string name="vietnamese_ime_gesture_2f_right" tools:ignore="MissingTranslation">Vuốt 2 ngón sang phải</string>
+    <string name="vietnamese_ime_enter_quick_send" tools:ignore="MissingTranslation">Gửi nhanh tin nhắn từ phím Xuống dòng</string>
+    <string name="vietnamese_ime_enter_quick_send_summary" tools:ignore="MissingTranslation">Nhấn giữ khi gõ 2 chạm, hoặc nhấn nhanh 2 lần khi nhập trực tiếp để bấm nút Gửi</string>
+    <string name="vietnamese_ime_shift_hold_language" tools:ignore="MissingTranslation">Nhấn giữ Shift để chuyển Tiếng Việt ↔ Tiếng Anh</string>
+    <string name="vietnamese_ime_space_cursor_scrub" tools:ignore="MissingTranslation">Trượt phím Dấu cách để di chuyển con trỏ</string>
+    <string name="vietnamese_ime_space_scrub_threshold" tools:ignore="MissingTranslation">Ngưỡng kéo phím Dấu cách (dp)</string>
+    <string name="vietnamese_ime_auto_space_punctuation" tools:ignore="MissingTranslation">Tự động thêm dấu cách sau dấu câu</string>
+    <string name="vietnamese_ime_auto_space_punctuation_summary" tools:ignore="MissingTranslation">Chèn dấu cách sau . , ? ! : ; (bỏ qua số thập phân và liên kết)</string>
+    <string name="vietnamese_ime_sent" tools:ignore="MissingTranslation">Đã gửi</string>
+    <string name="vietnamese_ime_send_not_found" tools:ignore="MissingTranslation">Không tìm thấy nút Gửi</string>
+    <string name="vietnamese_ime_pasted" tools:ignore="MissingTranslation">Đã dán</string>
+    <string name="vietnamese_ime_cleared" tools:ignore="MissingTranslation">Đã xóa toàn bộ</string>
+    <string name="vietnamese_ime_empty_field" tools:ignore="MissingTranslation">Ô nhập liệu trống</string>
+    <string name="vietnamese_ime_line_start" tools:ignore="MissingTranslation">Đầu dòng</string>
+    <string name="vietnamese_ime_line_end" tools:ignore="MissingTranslation">Cuối dòng</string>
+    <string-array name="pref_vietnamese_keyboard_gesture_action_entries" tools:ignore="MissingTranslation">
+        <item>Không làm gì</item>
+        <item>Ký tự trước</item>
+        <item>Ký tự tiếp theo</item>
+        <item>Từ trước</item>
+        <item>Từ tiếp theo</item>
+        <item>Đầu dòng</item>
+        <item>Cuối dòng</item>
+        <item>Đọc lại toàn bộ ô nhập liệu</item>
+        <item>Chuyển bàn phím Chữ ↔ Số và ký hiệu</item>
+        <item>Chuyển Tiếng Việt ↔ Tiếng Anh</item>
+        <item>Gửi tin nhắn</item>
+        <item>Dán từ bộ nhớ tạm</item>
+        <item>Xóa toàn bộ ô nhập liệu</item>
+        <item>Đóng bàn phím</item>
+        <item>Bật hoặc tắt nhập liệu bằng giọng nói</item>
+    </string-array>
+    <string-array name="pref_vietnamese_keyboard_gesture_action_values" translatable="false">
+        <item>none</item>
+        <item>prev_char</item>
+        <item>next_char</item>
+        <item>prev_word</item>
+        <item>next_word</item>
+        <item>line_start</item>
+        <item>line_end</item>
+        <item>read_all</item>
+        <item>toggle_symbols</item>
+        <item>toggle_language</item>
+        <item>send</item>
+        <item>paste</item>
+        <item>clear_all</item>
+        <item>hide_keyboard</item>
+        <item>toggle_voice</item>
+    </string-array>
 </resources>
