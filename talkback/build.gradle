@@ -85,6 +85,7 @@ android {
         // Robolectric state grows until the two 10 MB licensing tests OOM.
         // Restart the test JVM every 100 classes to bound retained heap.
         forkEvery 100
+        maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors().intdiv(2))
         systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2"
     }
     buildFeatures {

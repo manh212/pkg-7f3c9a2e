@@ -1,4 +1,5 @@
 import argparse
+import difflib
 import json
 import os
 from pathlib import Path
@@ -9,27 +10,71 @@ import subprocess
 SOURCE = re.compile(r"^(.*?)/src/([^/]+)/(?:java|kotlin)/(.+)\.(?:java|kt)$")
 PACKAGE = re.compile(r"^\s*package\s+([\w.]+)", re.MULTILINE)
 IDENTIFIER = re.compile(r"\b[A-Za-z_$][\w$]*\b")
+MANIFEST_COMPONENT = re.compile(r'android:name\s*=\s*"([^"]+)"')
 FEATURE_ROOT = "com.google.android.accessibility.talkback."
 FEATURES = {
     "actor.gemini": {"actor.gemini"},
+    "actor.voicecommands": {"actor.voicecommands"},
+    "appstore": {"appstore", "commands"},
+    "audio": {"audio"},
     "backup": {"backup"},
+    "calls": {"calls", "speakerphone"},
+    "clipboard": {"clipboard"},
     "collapse": {"collapse", "scripting"},
+    "commands": {"commands", "appstore"},
+    "compositor": {"compositor"},
+    "controlsounds": {"controlsounds", "soundthemes"},
     "dictation": {"dictation"},
     "directtouch": {"directtouch"},
-    "granularediting": {"granularediting"},
+    "eventprocessor": {"eventprocessor"},
+    "feedbackpolicy": {"feedbackpolicy"},
+    "focusmanagement": {"focusmanagement"},
+    "gesture": {"gesture"},
+    "granularediting": {"granularediting", "texteditor"},
+    "imagecaption": {"imagecaption", "recognition"},
     "individualfeedback": {"individualfeedback", "soundthemes"},
+    "interpreters": {"interpreters"},
+    "keyboard": {"keyboard"},
     "keyboardecho": {"keyboardecho"},
     "labeling": {"labeling"},
     "licensing": {"licensing"},
+    "liveaudio": {"liveaudio"},
+    "menurules": {"menurules"},
     "migration": {"migration"},
+    "monitor": {"monitor"},
+    "notificationlist": {"notificationlist", "notifications"},
     "notifications": {"notifications", "timer"},
+    "pause": {"pause"},
+    "preference": {"preference"},
+    "quickactions": {"quickactions"},
     "quicksettings": {"quicksettings"},
+    "recognition": {"recognition"},
     "report": {"report"},
+    "review": {"review"},
+    "screenelements": {"screenelements"},
+    "screenrecognition": {"screenrecognition"},
     "scripting": {"scripting", "collapse"},
+    "selector": {"selector"},
+    "shizuku": {"shizuku"},
     "soundthemes": {"soundthemes", "individualfeedback"},
+    "speakerphone": {"speakerphone", "calls"},
+    "speech": {"speech"},
+    "speechdictionary": {"speechdictionary"},
+    "status": {"status"},
     "stucktouch": {"stucktouch"},
+    "subtitles": {"subtitles"},
+    "taskassistant": {"taskassistant"},
+    "textcorrection": {"textcorrection"},
+    "texteditor": {"texteditor", "granularediting"},
     "timer": {"timer", "notifications"},
+    "training": {"training", "trainingcommon", "tutorial"},
+    "trainingcommon": {"trainingcommon", "tutorial"},
+    "translation": {"translation"},
+    "tutorial": {"tutorial", "trainingcommon"},
     "update": {"update"},
+    "updatetasks": {"updatetasks"},
+    "volume": {"volume"},
+    "wallpaper": {"wallpaper"},
 }
 PLANNER_FILES = {
     "scripts/select_ci_tests.py",
@@ -61,7 +106,7 @@ def module_directories(files):
     return {
         str(Path(path).parent)
         for path in files
-        if path.endswith("build.gradle") and path != "build.gradle"
+        if Path(path).name == "build.gradle" and "/" in path
     }
 
 
@@ -88,11 +133,10 @@ def source_info(path, text):
     package = PACKAGE.search(text)
     if not match or not package:
         return None
-    source_set = match.group(2)
-    if source_set.startswith("androidTest"):
-        return None
+    module, source_set, _ = match.groups()
     return {
-        "module": match.group(1),
+        "path": path,
+        "module": module,
         "package": package.group(1),
         "class": package.group(1) + "." + Path(path).stem,
         "test_source": source_set.startswith("test"),
@@ -116,6 +160,16 @@ def feature_for(info):
     return None
 
 
+def feature_for_class_name(class_name):
+    if not class_name.startswith(FEATURE_ROOT):
+        return None
+    for feature in sorted(FEATURES, key=len, reverse=True):
+        prefix = FEATURE_ROOT + feature
+        if class_name == prefix or class_name.startswith(prefix + "."):
+            return feature
+    return None
+
+
 def dependent_modules(module, modules, files):
     locations = {name: directory for directory, name in module_names(files).items()}
     affected = {module}
@@ -132,6 +186,66 @@ def dependent_modules(module, modules, files):
         affected |= added
 
 
+def select_for_manifest_change(path, files, previous, sources, tests):
+    current_text = files.get(path)
+    prev_text = previous.get(path)
+    if not current_text or not prev_text:
+        return set(), ""
+    changed_lines = [
+        line[2:]
+        for line in difflib.ndiff(prev_text.splitlines(), current_text.splitlines())
+        if line.startswith(("+ ", "- "))
+    ]
+    if not changed_lines:
+        return set(), ""
+    component_names = set()
+    for line in changed_lines:
+        for raw_name in MANIFEST_COMPONENT.findall(line):
+            component_names.add(raw_name)
+    if not component_names:
+        return set(), ""
+    for line in changed_lines:
+        stripped = line.strip()
+        if stripped.startswith(("<uses-permission", "<permission", "<application", "<queries")):
+            return set(), ""
+    groups = set()
+    symbols = set()
+    for comp in component_names:
+        simple = comp.rsplit(".", 1)[-1]
+        if simple:
+            symbols.add(simple)
+        feat = feature_for_class_name(comp)
+        if feat:
+            groups |= FEATURES[feat]
+    matches = {
+        test_path for test_path, test in tests.items()
+        if feature_for(test) in groups or (test["tokens"] & symbols)
+    }
+    if not matches:
+        return set(), ""
+    detail = ", ".join(sorted(symbols))
+    return matches, f"{path}: manifest components {detail}"
+
+
+def select_for_resource_change(path, module, tests):
+    stem = Path(path).stem.lower()
+    if stem in {"strings", "colors", "dimens", "styles", "bools", "integers", "preferences", "accessibilityservice"}:
+        return set(), ""
+    tokens = {tok for tok in re.split(r"[^a-z0-9]+", stem) if len(tok) >= 4}
+    if not tokens:
+        return set(), ""
+    matches = {
+        test_path for test_path, test in tests.items()
+        if test["module"] == module and any(
+            tok in test["class"].lower() or tok in test["package"].lower()
+            for tok in tokens
+        )
+    }
+    if not matches:
+        return set(), ""
+    return matches, f"{path}: matching resource tests"
+
+
 def plan_tests(changed, files, previous=None, force_all=None):
     previous = previous or {}
     modules = module_directories(files) | module_directories(previous)
@@ -141,6 +255,7 @@ def plan_tests(changed, files, previous=None, force_all=None):
         if (info := source_info(path, text)) is not None
     }
     tests = {path: info for path, info in sources.items() if info["test"]}
+    prod_sources = {path: info for path, info in sources.items() if not info["test_source"]}
     selected = set()
     whole_modules = set()
     reasons = []
@@ -171,13 +286,13 @@ def plan_tests(changed, files, previous=None, force_all=None):
             feature = feature_for(info)
             groups = FEATURES[feature] if feature else set()
             group_sources = [
-                value for value in sources.values()
-                if feature_for(value) in groups and not value["test_source"]
+                value for value in prod_sources.values()
+                if feature_for(value) in groups
             ]
             symbols = info["symbols"] | set().union(*(value["symbols"] for value in group_sources))
             matches = {
                 test_path for test_path, test in tests.items()
-                if feature_for(test) in groups or test["tokens"] & symbols
+                if feature_for(test) in groups or (test["tokens"] & symbols)
             }
             if matches:
                 selected |= matches
@@ -186,8 +301,52 @@ def plan_tests(changed, files, previous=None, force_all=None):
                 else:
                     reasons.append(path + ": referencing tests")
             else:
+                pkg = info["package"]
+                same_pkg_matches = {
+                    test_path for test_path, test in tests.items()
+                    if module == "talkback"
+                    and test["module"] == module
+                    and pkg.startswith(FEATURE_ROOT)
+                    and (test["package"] == pkg or test["package"].startswith(pkg + "."))
+                }
+                consumers = [
+                    value for value in prod_sources.values()
+                    if value["path"] != info["path"] and (value["tokens"] & info["symbols"])
+                ]
+                consumer_groups = set()
+                consumer_symbols = set()
+                for consumer in consumers:
+                    c_feat = feature_for(consumer)
+                    if c_feat:
+                        consumer_groups |= FEATURES[c_feat]
+                    consumer_symbols |= consumer["symbols"]
+                indirect_matches = {
+                    test_path for test_path, test in tests.items()
+                    if feature_for(test) in consumer_groups or (test["tokens"] & consumer_symbols)
+                }
+                fallback_matches = same_pkg_matches | indirect_matches
+                if fallback_matches:
+                    selected |= fallback_matches
+                    reasons.append(path + ": package and referencing consumer tests")
+                else:
+                    whole_modules |= broader_scope(module)
+                    reasons.append(path + ": no referencing tests; module and dependents")
+        elif Path(path).name == "AndroidManifest.xml":
+            matches, reason = select_for_manifest_change(path, files, previous, sources, tests)
+            if matches:
+                selected |= matches
+                reasons.append(reason)
+            else:
                 whole_modules |= broader_scope(module)
-                reasons.append(path + ": no referencing tests; module and dependents")
+                reasons.append(path + ": manifest change; module and dependents")
+        elif "/src/main/res/" in path:
+            matches, reason = select_for_resource_change(path, module, tests)
+            if matches:
+                selected |= matches
+                reasons.append(reason)
+            else:
+                whole_modules |= broader_scope(module)
+                reasons.append(path + ": resource or unclassified change; module and dependents")
         else:
             whole_modules |= broader_scope(module)
             reasons.append(path + ": resource or unclassified change; module and dependents")
@@ -242,7 +401,12 @@ def repository_files(root):
     return {
         path: (root / path).read_text(encoding="utf-8", errors="replace")
         for path in paths if path and (root / path).is_file()
-        and (SOURCE.match(path) or path.endswith("build.gradle") or path == "settings.gradle")
+        and (
+            SOURCE.match(path)
+            or path.endswith("build.gradle")
+            or path == "settings.gradle"
+            or Path(path).name == "AndroidManifest.xml"
+        )
     }
 
 
@@ -252,7 +416,7 @@ def create_plan(root, event, event_name, ref, published_name=None):
     if base:
         changed = [path for path in git(root, "diff", "--name-only", "--no-renames", "-z", base, "HEAD").split("\0") if path]
         for path in changed:
-            if SOURCE.match(path):
+            if SOURCE.match(path) or Path(path).name == "AndroidManifest.xml":
                 try:
                     previous[path] = git(root, "show", base + ":" + path)
                 except subprocess.CalledProcessError:

@@ -217,6 +217,42 @@ class SelectionTests(unittest.TestCase):
         self.assertIn(":materialflags:testPhoneDebugUnitTest", command["argv"])
 
 
+
+    def test_manifest_component_change_selects_only_component_feature_tests(self):
+        manifest = "talkback/src/main/AndroidManifest.xml"
+        self.files[PREFIX + "appstore/PluginAppActivity.kt"] = source("talkback.appstore", "PluginAppActivity")
+        self.files[TEST_PREFIX + "appstore/KeyboardCatalogTest.kt"] = source("talkback.appstore", "KeyboardCatalogTest", True)
+        old_xml = '<manifest>\n<application>\n<activity android:name="com.google.android.accessibility.talkback.appstore.PluginAppActivity" />\n</application>\n</manifest>'
+        new_xml = '<manifest>\n<application>\n<activity android:name="com.google.android.accessibility.talkback.appstore.PluginAppActivity" android:process=":plugin_app" />\n</application>\n</manifest>'
+        self.files[manifest] = new_xml
+        plan = self.plan(manifest, previous={manifest: old_xml})
+        self.assertEqual("classes", plan["commands"][0]["scope"])
+        self.assertEqual({"com.google.android.accessibility.talkback.appstore.KeyboardCatalogTest"}, self.classes(plan))
+
+    def test_ungrouped_source_selects_one_hop_consumer_tests(self):
+        helper = PREFIX + "helperpkg/CustomHelper.kt"
+        consumer = PREFIX + "update/HelperUser.kt"
+        self.files[helper] = source("talkback.helperpkg", "CustomHelper")
+        self.files[consumer] = source("talkback.update", "HelperUser", False, "val h = CustomHelper()")
+        plan = self.plan(helper)
+        self.assertEqual("classes", plan["commands"][0]["scope"])
+        self.assertEqual({"com.google.android.accessibility.talkback.update.UpdaterTest"}, self.classes(plan))
+
+    def test_appstore_and_commands_features_are_targeted(self):
+        self.files[PREFIX + "appstore/PluginManager.kt"] = source("talkback.appstore", "PluginManager")
+        self.files[TEST_PREFIX + "appstore/KeyboardCatalogTest.kt"] = source("talkback.appstore", "KeyboardCatalogTest", True)
+        self.files[TEST_PREFIX + "commands/PluginCommandsTest.kt"] = source("talkback.commands", "PluginCommandsTest", True)
+        plan = self.plan(PREFIX + "appstore/PluginManager.kt")
+        self.assertEqual("classes", plan["commands"][0]["scope"])
+        self.assertEqual(
+            {
+                "com.google.android.accessibility.talkback.appstore.KeyboardCatalogTest",
+                "com.google.android.accessibility.talkback.commands.PluginCommandsTest",
+            },
+            self.classes(plan),
+        )
+
+
 class BaselineTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
