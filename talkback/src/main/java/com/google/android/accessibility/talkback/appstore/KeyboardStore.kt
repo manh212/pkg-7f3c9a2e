@@ -182,6 +182,7 @@ internal object KeyboardStore {
   ) {
     KeyboardModule.syncComponents(context)
     VnspeakIntegration.syncService(context)
+    MeridianLauncherIntegration.syncLauncher(context)
     val current = state.value ?: State()
     state.value =
       current.copy(

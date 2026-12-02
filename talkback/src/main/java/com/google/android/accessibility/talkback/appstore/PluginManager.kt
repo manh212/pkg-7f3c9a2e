@@ -48,7 +48,7 @@ import org.json.JSONObject
  */
 @Keep
 object PluginManager {
-  const val HOST_API_VERSION = FeaturePlugins.STANDALONE_API
+  const val HOST_API_VERSION = MeridianLauncherIntegration.MIN_HOST_API
   const val TYPE_KEYBOARD = "keyboard"
   const val TYPE_APP = "app"
   const val TYPE_FEATURE = "feature"
@@ -220,6 +220,10 @@ object PluginManager {
           manifest.dex != "classes.dex" || !manifest.files.keys.containsAll(VnspeakIntegration.voiceFiles))
       ) {
         throw IOException("Invalid vnSpeak engine package")
+      }
+      if (expectedPluginId == MeridianLauncherIntegration.PLUGIN_ID &&
+        !MeridianLauncherIntegration.isLauncher(manifest)) {
+        throw IOException("Invalid Meridian Launcher package")
       }
       if (manifest.dex.isNotEmpty()) {
         val dexFile = resolveSafe(staging, manifest.dex)

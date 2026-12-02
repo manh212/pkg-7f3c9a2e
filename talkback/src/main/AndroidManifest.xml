@@ -186,6 +186,38 @@
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <activity
+            android:name="com.google.android.accessibility.talkback.appstore.MeridianLauncherActivity"
+            android:clearTaskOnLaunch="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/meridian_launcher_title"
+            android:launchMode="singleTask"
+            android:process=":meridian_launcher"
+            android:stateNotNeeded="true"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="com.google.android.accessibility.talkback.appstore.MeridianLauncherPinShortcutActivity"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/meridian_launcher_title"
+            android:process=":meridian_launcher"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name="com.google.android.accessibility.talkback.appstore.VnspeakSettingsActivity"
             android:exported="true"
             android:label="@string/vnspeak_title"

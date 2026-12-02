@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="meridian_launcher_title" translatable="false">Meridian Launcher</string>
+  <string name="meridian_launcher_pin_title" translatable="false">Thêm lối tắt vào màn hình chính?</string>
+  <string name="meridian_launcher_pin_add" translatable="false">Thêm lối tắt</string>
+</resources>

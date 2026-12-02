@@ -353,6 +353,10 @@ jobs:
           set -euo pipefail
           stubs=build/outputs/meridian-apks/meridian-host-stubs.jar
           repo=manh212/meridian-data
+          entries=$(unzip -Z1 "$stubs")
+          for type in PluginAppHost MeridianLauncherHost; do
+            grep -Fxq "com/google/android/accessibility/talkback/appstore/$type.class" <<< "$entries"
+          done
           if gh release view host-sdk-v1 --repo "$repo" > /dev/null 2>&1; then
             gh release upload host-sdk-v1 "$stubs" --repo "$repo" --clobber
           else

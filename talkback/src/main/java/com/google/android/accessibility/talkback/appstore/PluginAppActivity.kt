@@ -195,8 +195,11 @@ class PluginAppActivity : Activity() {
     fun createIntent(context: Context, pluginId: String): Intent =
       Intent(
         context,
-        if (pluginId == VnspeakIntegration.PLUGIN_ID) VnspeakSettingsActivity::class.java
-        else PluginAppActivity::class.java,
+        when (pluginId) {
+          VnspeakIntegration.PLUGIN_ID -> VnspeakSettingsActivity::class.java
+          MeridianLauncherIntegration.PLUGIN_ID -> MeridianLauncherActivity::class.java
+          else -> PluginAppActivity::class.java
+        },
       ).apply {
         putExtra(EXTRA_PLUGIN_ID, pluginId)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

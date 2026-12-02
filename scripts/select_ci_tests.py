@@ -116,6 +116,7 @@ STANDALONE_PREFIXES = (
 )
 RESOURCE_FEATURE_HINTS = {
     "vnspeak": {"appstore"},
+    "meridian_launcher": {"appstore"},
     "keyboard_store": {"appstore"},
     "plugin": {"appstore", "commands"},
     "on_device_ai": {"actor.gemini"},
