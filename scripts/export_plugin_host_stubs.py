@@ -17,6 +17,11 @@ import struct
 import zipfile
 
 ALLOWLIST_EXACT = {
+    "com/google/android/accessibility/talkback/imagecaption/TesseractOcr",
+    "com/google/android/accessibility/talkback/imagecaption/OcrBreadcrumb",
+    "com/google/android/accessibility/talkback/imagecaption/OcrEngine",
+    "com/google/android/accessibility/talkback/imagecaption/PaddleTextDetector",
+    "com/google/android/accessibility/talkback/imagecaption/OcrRecognizerPlugin",
     "com/google/android/accessibility/talkback/recognition/QrBarcodePlugin",
     "com/google/android/accessibility/talkback/actor/gemini/local/LocalLlmException",
     "com/google/android/accessibility/talkback/actor/gemini/local/LocalLlmMemoryException",

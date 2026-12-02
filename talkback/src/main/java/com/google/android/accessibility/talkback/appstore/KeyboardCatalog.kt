@@ -169,7 +169,13 @@ internal class KeyboardCatalog(private val context: Context) {
         val bytes = item.getLong("bytes")
         val sha256 = item.getString("sha256")
         val defaultType = if (module != null) PluginManager.TYPE_KEYBOARD else PluginManager.TYPE_APP
-        val type = item.optNonBlank("type") ?: defaultType
+        if (minHostApi > hostApiVersion) continue
+        val type =
+          if (item.optBoolean("feature") && minHostApi >= 3 && module == null) {
+            PluginManager.TYPE_FEATURE
+          } else {
+            item.optNonBlank("type") ?: defaultType
+          }
         require(type in setOf(PluginManager.TYPE_KEYBOARD, PluginManager.TYPE_APP, PluginManager.TYPE_WEBAPP, PluginManager.TYPE_SCRIPT, PluginManager.TYPE_FEATURE)) {
           "Unsupported plugin type for $pluginId: $type"
         }
@@ -182,7 +188,6 @@ internal class KeyboardCatalog(private val context: Context) {
         ) {
           "Invalid catalog entry for $pluginId"
         }
-        if (minHostApi > hostApiVersion) continue
         out[pluginId] =
           PluginRelease(
             id = pluginId,

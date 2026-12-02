@@ -508,6 +508,34 @@ jobs:
           name: apks
           path: apks
 
+      - name: Verify optional runtimes are published
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          catalog_pos="$RUNNER_TEMP/feature-catalog"
+          mkdir -p "$catalog_pos"
+          catalog_ready() {
+            gh release download plugins-v1 --repo manh212/meridian-data \
+              --pattern catalog.json --dir "$catalog_pos" --clobber &&
+              python3 - "$catalog_pos/catalog.json" <<'PYTHON'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as catalog:
+              plugins = json.load(catalog)["plugins"]
+          sys.exit(not all(
+              plugins.get(plugin_id, {}).get("feature") and plugins[plugin_id].get("sha256")
+              for plugin_id in ("local_llm", "live_qr_barcode")
+          ))
+          PYTHON
+          }
+          for attempt in {1..20}; do
+            if catalog_ready; then exit 0; fi
+            if [[ "$attempt" != 20 ]]; then sleep 15; fi
+          done
+          echo "::error::On-device AI and QR feature packages must be published before the APK."
+          exit 1
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

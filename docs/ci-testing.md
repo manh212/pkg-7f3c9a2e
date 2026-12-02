@@ -62,6 +62,11 @@ The validation job runs repository checks, the settings key contract and selecte
 unit tests. If only tests change, this validation job runs
 without APK assembly, lint or publication. Application changes start APK assembly
 and lint in separate GitHub Actions jobs in parallel with validation.
+
+Large module-wide TalkBack test selections run in two GitHub Actions shards. Each selected
+TalkBack test class is assigned to one shard. Smaller module tasks run once in the final shard.
+Focused selections keep a single job.
+
 Publication waits for validation, assembly and lint all to pass, and the APK signature is checked before
 publication. The selector's own Python tests run in CI when its scripts or
 workflow change. Gradle caches are restored separately on each runner, so

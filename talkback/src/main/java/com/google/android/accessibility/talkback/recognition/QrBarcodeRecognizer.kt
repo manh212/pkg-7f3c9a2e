@@ -16,7 +16,9 @@
 
 package com.google.android.accessibility.talkback.recognition
 
+import android.content.Context
 import android.graphics.Bitmap
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -37,7 +39,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.ResolverStyle
-import zxingcpp.BarcodeReader
 
 internal data class QrBarcodeResult(
   val rawValue: String,
@@ -49,28 +50,10 @@ interface QrBarcodePlugin {
   fun read(bitmap: Bitmap): Array<Array<String>>
 }
 
-internal class QrBarcodeRecognizer {
+internal class QrBarcodeRecognizer(private val context: Context) {
   private val nativeReader by lazy {
-    try {
-      BarcodeReader(BarcodeReader.Options(
-        formats = setOf(
-          BarcodeReader.Format.QR_CODE, BarcodeReader.Format.EAN_13,
-          BarcodeReader.Format.EAN_8, BarcodeReader.Format.UPC_A,
-          BarcodeReader.Format.UPC_E, BarcodeReader.Format.CODE_128,
-          BarcodeReader.Format.CODE_39, BarcodeReader.Format.DATA_MATRIX,
-          BarcodeReader.Format.PDF_417, BarcodeReader.Format.AZTEC,
-        ),
-        tryHarder = true,
-        tryRotate = true,
-        tryInvert = true,
-        tryDownscale = true,
-        maxNumberOfSymbols = 8,
-        minLineCount = 3,
-        textMode = BarcodeReader.TextMode.PLAIN,
-      ))
-    } catch (_: LinkageError) {
-      null
-    }
+    val engine = FeaturePlugins.load(context, FeaturePlugins.QR_BARCODE, FeaturePlugins.QR_BARCODE_CLASS)
+    runCatching { engine?.getConstructor()?.newInstance() as? QrBarcodePlugin }.getOrNull()
   }
 
   private val reader = MultiFormatReader().apply {
@@ -96,12 +79,13 @@ internal class QrBarcodeRecognizer {
   fun decode(bitmap: Bitmap): QrBarcodeResult? {
     val nativeResults = try {
       nativeReader?.read(bitmap)?.mapNotNull { result ->
-        if (result.error != null) return@mapNotNull null
-        val format = nativeFormat(result.format.name) ?: return@mapNotNull null
-        val raw = QrContentFormatter.normalizePayload(result.text.orEmpty())
+        val format = result.getOrNull(0)?.let(::nativeFormat) ?: return@mapNotNull null
+        val raw = QrContentFormatter.normalizePayload(result.getOrNull(1).orEmpty())
         if (raw.isBlank()) return@mapNotNull null
         QrBarcodeResult(raw, format, QrContentFormatter.format(raw, format))
       }.orEmpty()
+    } catch (_: LinkageError) {
+      emptyList()
     } catch (_: RuntimeException) {
       emptyList()
     }

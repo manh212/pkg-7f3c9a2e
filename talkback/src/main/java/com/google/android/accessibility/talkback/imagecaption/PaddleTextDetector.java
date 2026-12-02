@@ -23,7 +23,7 @@ import org.opencv.core.Scalar;
 import org.opencv.core.Size;
 import org.opencv.imgproc.Imgproc;
 
-final class PaddleTextDetector implements AutoCloseable {
+public final class PaddleTextDetector implements AutoCloseable {
   private static final int MAX_SIDE = 2048;
   private static final int MAX_CANDIDATES = 3000;
   private static final double[] MEAN = {0.485, 0.456, 0.406};
@@ -32,7 +32,7 @@ final class PaddleTextDetector implements AutoCloseable {
   private final OrtSession session;
   private final String inputName;
 
-  PaddleTextDetector(File model) throws OrtException {
+  public PaddleTextDetector(File model) throws OrtException {
     if (!OpenCVLoader.initLocal()) {
       throw new IllegalStateException("OpenCV could not be loaded");
     }
@@ -46,7 +46,7 @@ final class PaddleTextDetector implements AutoCloseable {
     inputName = session.getInputNames().iterator().next();
   }
 
-  List<Point[]> detect(Mat bgr) throws OrtException {
+  public List<Point[]> detect(Mat bgr) throws OrtException {
     double ratio = Math.min(1.0, (double) MAX_SIDE / Math.max(bgr.cols(), bgr.rows()));
     int width = Math.max(32, (int) Math.rint(bgr.cols() * ratio / 32) * 32);
     int height = Math.max(32, (int) Math.rint(bgr.rows() * ratio / 32) * 32);

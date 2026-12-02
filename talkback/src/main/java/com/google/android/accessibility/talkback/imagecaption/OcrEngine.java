@@ -25,6 +25,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
 import androidx.annotation.Nullable;
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins;
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import com.googlecode.tesseract.android.ResultIterator;
@@ -121,6 +122,12 @@ public final class OcrEngine implements AutoCloseable {
       Context context, Bitmap bitmap, boolean includeWords) {
     if (!DeviceLicenseManager.allows(context, "ocr") || !OcrModelDownload.isReady(context)) {
       return null;
+    }
+    OcrRecognizerPlugin plugin = FeaturePlugins.loadOcr(context);
+    if (plugin != null) {
+      return plugin.recognize(
+          context, OcrModelDownload.detectorFile(context), OcrModelDownload.directory(context),
+          bitmap, includeWords);
     }
     synchronized (ENGINE_LOCK) {
       try {
@@ -271,7 +278,7 @@ public final class OcrEngine implements AutoCloseable {
     }
   }
 
-  static Rect projectWord(int[] box, float[] corners, int lineWidth, int width, int height) {
+  public static Rect projectWord(int[] box, float[] corners, int lineWidth, int width, int height) {
     float right = PADDING + lineWidth;
     float bottom = PADDING + LINE_HEIGHT;
     float[] crop = {PADDING, PADDING, right, PADDING, right, bottom, PADDING, bottom};

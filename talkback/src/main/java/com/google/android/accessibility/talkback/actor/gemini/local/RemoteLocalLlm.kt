@@ -254,7 +254,7 @@ class RemoteLocalLlm(
     private const val MSG_STOPPED = -1
 
     /** A little longer than the service keeps an idle model loaded. */
-    private const val IDLE_UNBIND_MS = LiteRtLmLocalLlm.DEFAULT_IDLE_UNLOAD_MS + 10_000L
+    private const val IDLE_UNBIND_MS = 130_000L
 
     private val NEXT_ID = AtomicInteger(0)
   }

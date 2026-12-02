@@ -28,6 +28,7 @@ import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
 import android.util.Log
+import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.appstore.PluginManager
 import java.io.File
@@ -150,22 +151,23 @@ class LocalModelService : Service() {
     }
     val appContext = applicationContext
     val beforeLoad: () -> Unit = { if (checkMemory) checkFreeMemory(appContext, file.length()) }
-    val pluginClass = FeaturePlugins.load(appContext, FeaturePlugins.LOCAL_LLM, FeaturePlugins.LOCAL_LLM_CLASS)
+    val pluginClass =
+      FeaturePlugins.load(appContext, FeaturePlugins.LOCAL_LLM, FeaturePlugins.LOCAL_LLM_CLASS)
+        ?: throw LocalLlmException(
+          appContext.getString(R.string.pref_on_device_ai_install_engine)
+        )
     val created =
-      if (pluginClass == null) {
-        LiteRtLmLocalLlm(appContext, file, config.useGpu, maxTokens, beforeLoad = beforeLoad)
-      } else {
-        try {
-          pluginClass.getConstructor(
-            Context::class.java,
-            File::class.java,
-            Boolean::class.javaPrimitiveType,
-            Int::class.javaObjectType,
-            Function0::class.java,
-          ).newInstance(appContext, file, config.useGpu, maxTokens, beforeLoad) as LocalLlmEngine
-        } catch (e: ReflectiveOperationException) {
-          throw LocalLlmException("Failed to initialize the on-device AI plugin", e)
-        }
+      try {
+        pluginClass.getConstructor(
+          Context::class.java,
+          File::class.java,
+          Boolean::class.javaPrimitiveType,
+          Int::class.javaObjectType,
+          Function0::class.java,
+        ).newInstance(appContext, file, config.useGpu, maxTokens, beforeLoad) as? LocalLlmEngine
+          ?: throw LocalLlmException("Invalid on-device AI plugin engine")
+      } catch (e: ReflectiveOperationException) {
+        throw LocalLlmException("Failed to initialize the on-device AI plugin", e)
       }
     llm = created
     llmConfig = config

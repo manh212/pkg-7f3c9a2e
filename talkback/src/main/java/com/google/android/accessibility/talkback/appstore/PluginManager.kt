@@ -46,7 +46,7 @@ import org.json.JSONObject
  */
 @Keep
 object PluginManager {
-  const val HOST_API_VERSION = 3
+  const val HOST_API_VERSION = 4
   const val TYPE_KEYBOARD = "keyboard"
   const val TYPE_APP = "app"
   const val TYPE_FEATURE = "feature"
@@ -64,7 +64,8 @@ object PluginManager {
   private val pluginIdPattern = Regex("[a-z0-9_\\-]{2,64}")
 
   @Volatile private var appContext: Context? = null
-  private val loaders = ConcurrentHashMap<String, DexClassLoader>()
+  private data class LoadedPlugin(val version: Int, val loader: DexClassLoader)
+  private val loaders = ConcurrentHashMap<String, LoadedPlugin>()
   private val lock = Any()
 
   private val prefixToPluginId =
@@ -153,9 +154,12 @@ object PluginManager {
   @JvmStatic
   fun listInstalledPlugins(context: Context): List<Manifest> {
     init(context)
-    val root = File(context.filesDir, ROOT_DIR)
-    val ids = root.listFiles().orEmpty().filter { it.isDirectory }.map { it.name }
-    return (ids + VnspeakIntegration.PLUGIN_ID).distinct().mapNotNull { readManifest(context, it) }
+    return listOf(context.filesDir, context.noBackupFilesDir)
+      .flatMap { File(it, ROOT_DIR).listFiles().orEmpty().asList() }
+      .filter(File::isDirectory)
+      .map(File::getName)
+      .distinct()
+      .mapNotNull { readManifest(context, it) }
   }
 
   /**
@@ -270,15 +274,14 @@ object PluginManager {
   @JvmStatic
   fun classLoaderFor(context: Context, pluginId: String): ClassLoader? {
     init(context)
-    loaders[pluginId]?.let { return it }
     synchronized(lock) {
-      loaders[pluginId]?.let { return it }
       val root = pluginDir(context, pluginId)
       var state = readState(root) ?: return null
       if (state.active <= 0) return null
+      loaders[pluginId]?.takeIf { it.version == state.active }?.let { return it.loader }
       val loader = createLoaderLocked(context, root, pluginId, state.active)
       if (loader != null) {
-        loaders[pluginId] = loader
+        loaders[pluginId] = LoadedPlugin(state.active, loader)
         return loader
       }
       // Automatic A/B rollback if active slot failed to load.
@@ -288,7 +291,7 @@ object PluginManager {
         writeState(root, state)
         val fallback = createLoaderLocked(context, root, pluginId, state.active)
         if (fallback != null) {
-          loaders[pluginId] = fallback
+          loaders[pluginId] = LoadedPlugin(state.active, fallback)
           return fallback
         }
       }

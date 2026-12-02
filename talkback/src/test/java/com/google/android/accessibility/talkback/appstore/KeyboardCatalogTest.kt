@@ -63,6 +63,30 @@ class KeyboardCatalogTest {
     assertEquals("Sửa lỗi", release.changelog)
   }
 
+  @Test
+  fun recognizesFeaturesOnlyOnCompatibleHosts() {
+    val catalog =
+      """
+        {
+          "schema": 2,
+          "plugins": {
+            "local_llm": {
+              "versionCode": 1,
+              "type": "app",
+              "feature": true,
+              "minHostApi": 3,
+              "bytes": 200000,
+              "sha256": "$checksum"
+            }
+          }
+        }
+      """.trimIndent()
+
+    assertFalse(KeyboardCatalog.parseAll(catalog, hostApiVersion = 2).containsKey("local_llm"))
+    val release = KeyboardCatalog.parseAll(catalog, hostApiVersion = 3).getValue("local_llm")
+    assertEquals(PluginManager.TYPE_FEATURE, release.type)
+  }
+
   private fun json(vietnameseMinHostApi: Int = 1) = """
     {
       "schema": 2,

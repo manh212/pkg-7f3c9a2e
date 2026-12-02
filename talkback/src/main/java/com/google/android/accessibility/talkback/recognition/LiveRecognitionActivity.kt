@@ -99,7 +99,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   private var modelProgressBucket = 0
   private var qrOcrRequested = false
   private var qrOcrFailed = false
-  private val qrRecognizer by lazy { QrBarcodeRecognizer() }
+  private val qrRecognizer by lazy { QrBarcodeRecognizer(applicationContext) }
   private val qrTracker = QrBarcodeTracker()
   private val colorTracker = ColorTracker()
   private val documentTracker = DocumentAlignmentTracker()

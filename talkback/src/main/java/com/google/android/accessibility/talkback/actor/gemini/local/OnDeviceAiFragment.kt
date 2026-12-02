@@ -28,6 +28,9 @@ import androidx.appcompat.app.AlertDialog
 import androidx.preference.CheckBoxPreference
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
+import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment
+import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.talkback.actor.gemini.local.LocalModelManager.State
 import com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceAiSettings.Support
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
@@ -40,6 +43,7 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 class OnDeviceAiFragment : TalkbackBaseFragment() {
   private lateinit var prefs: SharedPreferences
   private lateinit var manager: LocalModelManager
+  private lateinit var installEnginePref: Preference
   private lateinit var enablePref: CheckBoxPreference
   private lateinit var modelPref: Preference
   private lateinit var statusPref: Preference
@@ -73,6 +77,14 @@ class OnDeviceAiFragment : TalkbackBaseFragment() {
     manager = LocalModelManager.get(context)
     val screen = preferenceManager.createPreferenceScreen(context)
 
+    installEnginePref =
+      Preference(context).apply {
+        isPersistent = false
+        layoutResource = R.layout.listitem_2texts
+        setTitle(R.string.pref_on_device_ai_install_engine)
+        fragment = KeyboardStoreFragment::class.java.name
+      }
+    screen.addPreference(installEnginePref)
     enablePref =
       checkBox(context, OnDeviceAiSettings.PREF_PROVIDER, R.string.pref_on_device_ai_enable) {
         enabled ->
@@ -142,13 +154,17 @@ class OnDeviceAiFragment : TalkbackBaseFragment() {
     val busy = state is State.Downloading || state == State.Importing
 
     val support = support(model)
+    val engineInstalled = PluginManager.isInstalled(context, FeaturePlugins.LOCAL_LLM)
+    installEnginePref.isVisible = !engineInstalled && support != Support.UNSUPPORTED_CPU
     enablePref.isChecked = OnDeviceAiSettings.isOnDevice(prefs) && manager.isReady()
     // Without a model there is nothing to turn on, so the summary says to get one first.
-    enablePref.isEnabled = support == Support.OK && !busy && manager.isReady()
+    enablePref.isEnabled = support == Support.OK && !busy && manager.isReady() &&
+      (engineInstalled || enablePref.isChecked)
     enablePref.setSummary(
       when {
         support == Support.UNSUPPORTED_CPU -> R.string.pref_on_device_ai_unsupported_cpu
         support == Support.NOT_ENOUGH_RAM -> R.string.pref_on_device_ai_not_enough_ram
+        !engineInstalled -> R.string.pref_on_device_ai_install_engine
         !manager.isReady() -> R.string.pref_on_device_ai_enable_needs_model
         else -> R.string.pref_on_device_ai_enable_summary
       }
@@ -181,7 +197,7 @@ class OnDeviceAiFragment : TalkbackBaseFragment() {
       }
 
     // Once the model is on the phone there is nothing to download, so the entry goes away.
-    statusPref.isVisible = busy || !manager.store.isInstalled(model)
+    statusPref.isVisible = busy || (engineInstalled && !manager.store.isInstalled(model))
 
     when {
       state is State.Downloading -> {

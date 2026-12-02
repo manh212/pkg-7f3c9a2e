@@ -88,8 +88,6 @@
 -keep class com.k2fsa.sherpa.** { *; }
 -keep class party.iroiro.luajava.** { *; }
 -keep class org.luaj.** { *; }
--keep class zxingcpp.** { *; }
--keep class com.google.ai.edge.** { *; }
 -keep class com.google.mlkit.** { *; }
 -keep class com.google.firebase.components.** { *; }
 -keep class com.google.firebase.encoders.** { *; }
@@ -305,3 +303,9 @@
 -keep class com.google.android.accessibility.talkback.actor.gemini.local.LocalLlmMemoryException { *; }
 -keep class com.google.android.accessibility.talkback.actor.gemini.local.LocalLlmException { *; }
 -keep class com.google.android.accessibility.talkback.recognition.QrBarcodePlugin { *; }
+-keep class com.google.android.accessibility.talkback.imagecaption.OcrRecognizerPlugin { *; }
+-keep class com.google.android.accessibility.talkback.imagecaption.PaddleTextDetector { *; }
+-keep class com.google.android.accessibility.talkback.imagecaption.OcrEngine { *; }
+-keep class com.google.android.accessibility.talkback.imagecaption.OcrBreadcrumb { *; }
+-keep class com.google.android.accessibility.talkback.imagecaption.TesseractOcr { *; }
+-keep class com.google.android.accessibility.talkback.imagecaption.TesseractOcr$TextLine { *; }
