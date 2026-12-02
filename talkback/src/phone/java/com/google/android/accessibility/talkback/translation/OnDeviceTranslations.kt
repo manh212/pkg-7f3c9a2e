@@ -16,17 +16,34 @@
 
 package com.google.android.accessibility.talkback.translation
 
+import android.content.Context
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
+import com.google.android.accessibility.talkback.appstore.PluginManager
+
 object OnDeviceTranslations {
+  private var version = -1
   private var instance: OnDeviceTranslation? = null
 
   @JvmStatic
-  fun get(): OnDeviceTranslation? =
-    instance
-      ?: try {
-        MlKitTranslation().also { instance = it }
-      } catch (e: IllegalStateException) {
-        null
-      }
+  @Synchronized
+  fun get(): OnDeviceTranslation? {
+    val context = PluginManager.applicationContext()
+    val active = context?.let { PluginManager.installedVersion(it, FeaturePlugins.OFFLINE_TRANSLATION) } ?: 0
+    if (active == version && instance != null) return instance
+    instance?.close()
+    val replacement = if (context != null && active > 0) loadFeature(context) else null
+    version = active
+    return (replacement ?: runCatching { MlKitTranslation() }.getOrNull()).also { instance = it }
+  }
+
+  private fun loadFeature(context: Context): OnDeviceTranslation? {
+    val id = FeaturePlugins.OFFLINE_TRANSLATION
+    val entry = FeaturePlugins.load(context, id, FeaturePlugins.OFFLINE_TRANSLATION_CLASS) ?: return null
+    val resources = PluginManager.featureContext(context, id) ?: return null
+    return runCatching {
+      entry.getConstructor(Context::class.java).newInstance(resources) as OnDeviceTranslation
+    }.getOrNull()
+  }
 
   const val isAvailable = true
 }

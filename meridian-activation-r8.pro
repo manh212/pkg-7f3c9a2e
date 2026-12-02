@@ -309,3 +309,10 @@
 -keep class com.google.android.accessibility.talkback.imagecaption.OcrBreadcrumb { *; }
 -keep class com.google.android.accessibility.talkback.imagecaption.TesseractOcr { *; }
 -keep class com.google.android.accessibility.talkback.imagecaption.TesseractOcr$TextLine { *; }
+-keep class com.google.android.accessibility.talkback.recognition.GuidedPhotoPlugin { *; }
+-keep class com.google.android.accessibility.talkback.recognition.PhotoSubject { *; }
+-keep class com.google.android.accessibility.talkback.recognition.PhotoSubjectKind { *; }
+-keep class com.google.android.accessibility.talkback.recognition.PhotoBox { *; }
+-keep class com.google.android.accessibility.talkback.recognition.DocumentAlignmentState { *; }
+-keep class com.google.android.accessibility.talkback.translation.OnDeviceTranslation { *; }
+-keep class com.google.android.accessibility.talkback.translation.TranslationLanguages { *; }

@@ -7,6 +7,10 @@ internal object FeaturePlugins {
   const val LOCAL_LLM = "local_llm"
   const val QR_BARCODE = "live_qr_barcode"
   const val OCR = "offline_ocr"
+  const val GUIDED_PHOTO = "guided_photo"
+  const val OFFLINE_TRANSLATION = "offline_translation"
+  const val GUIDED_PHOTO_CLASS = "com.google.android.accessibility.talkback.plugins.GuidedPhotoPluginEngine"
+  const val OFFLINE_TRANSLATION_CLASS = "com.google.android.accessibility.talkback.plugins.OfflineTranslationPlugin"
   private const val PACKAGE = "com.google.android.accessibility.talkback.plugins"
   const val LOCAL_LLM_CLASS = "$PACKAGE.LocalLlmPluginEngine"
   const val QR_BARCODE_CLASS = "$PACKAGE.QrBarcodePluginEngine"
@@ -15,7 +19,9 @@ internal object FeaturePlugins {
   private var ocr: OcrRecognizerPlugin? = null
 
   fun usesNoBackupStorage(id: String): Boolean =
-    id == VnspeakIntegration.PLUGIN_ID || id == LOCAL_LLM || id == QR_BARCODE || id == OCR
+    id in setOf(VnspeakIntegration.PLUGIN_ID, LOCAL_LLM, QR_BARCODE, OCR, GUIDED_PHOTO, OFFLINE_TRANSLATION)
+
+  fun hasIsolatedSdk(id: String): Boolean = id == GUIDED_PHOTO || id == OFFLINE_TRANSLATION
 
   @JvmStatic
   @Synchronized

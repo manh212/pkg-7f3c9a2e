@@ -4,9 +4,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
+import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.talkback.imagecaption.OfflineModels
 import com.google.android.gms.tasks.Tasks
 import com.google.android.libraries.accessibility.utils.log.LogUtils
+import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.framework.image.MPImage
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
@@ -18,13 +21,27 @@ import java.nio.ByteBuffer
 import kotlin.math.abs
 
 internal class GuidedPhotoDetector(private val context: Context) : AutoCloseable {
-  private var faces = faceDetector(false)
+  private val extension = loadExtension()
+  private val facesReady = lazy { faceDetector(false) }
+  private var faces: FaceDetector? = null
   private var fastFaces = false
   private var slowFrames = 0
   private var objects: ObjectDetector? = null
   private var objectPath: String? = null
   private val failedModels = mutableSetOf<String>()
   private val frames = GuidedPhotoFrameAnalyzer(context.getString(R.string.guided_photo_document))
+
+  private fun loadExtension(): GuidedPhotoPlugin? {
+    val entry = FeaturePlugins.load(context, FeaturePlugins.GUIDED_PHOTO, FeaturePlugins.GUIDED_PHOTO_CLASS)
+      ?: return null
+    return runCatching {
+      val resources = PluginManager.featureContext(context, FeaturePlugins.GUIDED_PHOTO)
+        ?: return null
+      entry.getConstructor(Context::class.java, String::class.java)
+        .newInstance(resources, context.getString(R.string.guided_photo_face)) as GuidedPhotoPlugin
+    }.onFailure { LogUtils.w("GuidedPhoto", "Feature initialization failed: %s", it.javaClass.simpleName) }
+      .getOrNull()
+  }
 
   private fun faceDetector(fast: Boolean): FaceDetector = FaceDetection.getClient(FaceDetectorOptions.Builder()
     .setPerformanceMode(if (fast) FaceDetectorOptions.PERFORMANCE_MODE_FAST else FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
@@ -63,10 +80,20 @@ internal class GuidedPhotoDetector(private val context: Context) : AutoCloseable
   }
 
   fun analyze(bitmap: Bitmap): PhotoObservation {
+    extension?.let { engine ->
+      val foundFaces = engine.detectFaces(bitmap)
+      return frames.analyze(bitmap, foundFaces) {
+        val models = listOf(OfflineModels.guidedObjects, OfflineModels.objects).mapNotNull { asset ->
+          OfflineModels.file(context, asset).takeIf { it.isFile && it.length() == asset.size }
+        }
+        engine.detectObjects(bitmap, models.toTypedArray())
+      }
+    }
+    val faceEngine = faces ?: facesReady.value.also { faces = it }
     val width = bitmap.width.toFloat()
     val height = bitmap.height.toFloat()
     val started = SystemClock.elapsedRealtime()
-    val foundFaces = Tasks.await(faces.process(InputImage.fromBitmap(bitmap, 0)))
+    val foundFaces = Tasks.await(faceEngine.process(InputImage.fromBitmap(bitmap, 0)))
       .map { face ->
         val b = face.boundingBox
         val facingCamera = abs(face.headEulerAngleY) <= 32f && abs(face.headEulerAngleZ) <= 25f
@@ -81,12 +108,14 @@ internal class GuidedPhotoDetector(private val context: Context) : AutoCloseable
       slowFrames = if (SystemClock.elapsedRealtime() - started > 400L) slowFrames + 1 else 0
       if (slowFrames >= 3) {
         val next = faceDetector(true)
-        faces.close()
+        faceEngine.close()
         faces = next
         fastFaces = true
       }
     }
-    return frames.analyze(bitmap, foundFaces) { image -> detectObjects(image, width, height) }
+    return frames.analyze(bitmap, foundFaces) { frame ->
+      BitmapImageBuilder(frame).build().use { image -> detectObjects(image, width, height) }
+    }
   }
 
   private fun detectObjects(image: MPImage, width: Float, height: Float): List<PhotoSubject> {
@@ -121,7 +150,8 @@ internal class GuidedPhotoDetector(private val context: Context) : AutoCloseable
   }
 
   override fun close() {
-    faces.close()
+    extension?.close()
+    faces?.close()
     objects?.close()
   }
 

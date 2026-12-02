@@ -5,7 +5,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-internal data class PhotoBox(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+data class PhotoBox(val left: Float, val top: Float, val right: Float, val bottom: Float) {
   val width get() = right - left
   val height get() = bottom - top
   val area get() = width * height
@@ -23,11 +23,11 @@ internal data class PhotoBox(val left: Float, val top: Float, val right: Float, 
       abs(width - other.width) <= .18f && abs(height - other.height) <= .18f
 }
 
-internal enum class PhotoSubjectKind { FACE, DOCUMENT, OBJECT }
+enum class PhotoSubjectKind { FACE, DOCUMENT, OBJECT }
 
 internal enum class AlignmentZone { NONE, OUTER, NEAR, LOCKED }
 
-internal data class PhotoSubject(
+data class PhotoSubject(
   val key: String,
   val label: String,
   val box: PhotoBox,

@@ -35,7 +35,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
-internal enum class DocumentAlignmentState {
+enum class DocumentAlignmentState {
   LOW_LIGHT,
   NO_PAPER,
   MOVE_CLOSER,

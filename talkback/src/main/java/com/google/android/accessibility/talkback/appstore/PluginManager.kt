@@ -17,6 +17,8 @@
 package com.google.android.accessibility.talkback.appstore
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Resources
 import androidx.annotation.Keep
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import dalvik.system.DexClassLoader
@@ -46,7 +48,7 @@ import org.json.JSONObject
  */
 @Keep
 object PluginManager {
-  const val HOST_API_VERSION = 4
+  const val HOST_API_VERSION = 5
   const val TYPE_KEYBOARD = "keyboard"
   const val TYPE_APP = "app"
   const val TYPE_FEATURE = "feature"
@@ -227,6 +229,14 @@ object PluginManager {
           throw IOException("Asset checksum mismatch for ${manifest.id}:$relPath")
         }
       }
+      if (FeaturePlugins.hasIsolatedSdk(expectedPluginId)) {
+        if (manifest.minHostApi < 5 || !manifest.files.containsKey("feature-resources.apk") ||
+            staging.listFiles().orEmpty().any {
+              it.name.matches(secondaryDexPattern) && !manifest.files.containsKey(it.name)
+            }) {
+          throw IOException("Invalid isolated SDK package for $expectedPluginId")
+        }
+      }
       // Android 14+ Safer Dynamic Code Loading requires DEX files to be read-only before loading.
       markReadOnlyRecursive(staging)
 
@@ -299,6 +309,8 @@ object PluginManager {
     }
   }
 
+  internal fun applicationContext(): Context? = appContext
+
   @JvmStatic
   fun loadClassOrNull(className: String): Class<*>? {
     val context = appContext ?: return null
@@ -369,20 +381,74 @@ object PluginManager {
   }
 
   internal fun createLoader(context: Context, pluginId: String, dir: File): DexClassLoader? {
-    val dexFile = File(dir, "classes.dex")
-    if (!dexFile.isFile) return null
-    if (dexFile.canWrite()) {
-      dexFile.setReadOnly()
-    }
+    val primaryDex = File(dir, "classes.dex")
+    if (!primaryDex.isFile) return null
+    val isolated = FeaturePlugins.hasIsolatedSdk(pluginId)
+    val dexFiles =
+      if (isolated) {
+        listOf(primaryDex) + dir.listFiles().orEmpty().filter {
+          it.isFile && it.name.matches(secondaryDexPattern)
+        }.sortedBy { it.name.removePrefix("classes").removeSuffix(".dex").toInt() }
+      } else {
+        listOf(primaryDex)
+      }
+    if (dexFiles.any { it.canWrite() && !it.setReadOnly() }) return null
     val abis =
       if (android.os.Process.is64Bit()) android.os.Build.SUPPORTED_64_BIT_ABIS
       else android.os.Build.SUPPORTED_32_BIT_ABIS
     val libPath = abis.map { File(dir, "lib/$it") }.firstOrNull { it.isDirectory }?.absolutePath
+    val dexPath = dexFiles.joinToString(File.pathSeparator) { it.absolutePath }
     return try {
-      DexClassLoader(dexFile.absolutePath, null, libPath, context.classLoader)
+      if (isolated) IsolatedSdkLoader(dexPath, libPath, context.classLoader)
+      else DexClassLoader(dexPath, null, libPath, context.classLoader)
     } catch (t: Throwable) {
       LogUtils.e(TAG, t, "DexClassLoader creation failed for %s in %s", pluginId, dir.name)
       null
+    }
+  }
+
+  private val secondaryDexPattern = Regex("classes(?:[2-9]|[1-9][0-9]+)\\.dex")
+
+  internal fun featureContext(context: Context, pluginId: String): Context? {
+    val base = context.applicationContext
+    if (!FeaturePlugins.hasIsolatedSdk(pluginId)) return base
+    val loader = classLoaderFor(base, pluginId) ?: return null
+    val directory = activePluginDir(base, pluginId) ?: return null
+    val archive = File(directory, "feature-resources.apk")
+    val manager = base.packageManager
+    val info = manager.getPackageArchiveInfo(archive.path, 0)?.applicationInfo ?: return null
+    info.sourceDir = archive.path
+    info.publicSourceDir = archive.path
+    val featureResources = try {
+      manager.getResourcesForApplication(info)
+    } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+      LogUtils.w(TAG, "Could not load resources for %s", pluginId)
+      return null
+    }
+    return object : ContextWrapper(base) {
+      override fun getApplicationContext(): Context = this
+      override fun getClassLoader(): ClassLoader = loader
+      override fun getResources(): Resources = featureResources
+      override fun getAssets() = featureResources.assets
+      override fun getPackageResourcePath(): String = archive.path
+    }
+  }
+
+  private class IsolatedSdkLoader(dexPath: String, libPath: String?, parent: ClassLoader) :
+    DexClassLoader(dexPath, null, libPath, parent) {
+    @Synchronized
+    override fun loadClass(name: String, resolve: Boolean): Class<*> {
+      if (name.startsWith("com.google.mlkit.") ||
+          name.startsWith("com.google.android.gms.") ||
+          name.startsWith("com.google.firebase.") ||
+          name.startsWith("com.google.android.datatransport.")) {
+        findLoadedClass(name)?.let { return it }
+        try {
+          return findClass(name).also { if (resolve) resolveClass(it) }
+        } catch (_: ClassNotFoundException) {
+        }
+      }
+      return super.loadClass(name, resolve)
     }
   }
 

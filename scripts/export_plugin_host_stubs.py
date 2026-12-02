@@ -17,6 +17,13 @@ import struct
 import zipfile
 
 ALLOWLIST_EXACT = {
+    "com/google/android/accessibility/talkback/translation/TranslationLanguages",
+    "com/google/android/accessibility/talkback/translation/OnDeviceTranslation",
+    "com/google/android/accessibility/talkback/recognition/DocumentAlignmentState",
+    "com/google/android/accessibility/talkback/recognition/PhotoBox",
+    "com/google/android/accessibility/talkback/recognition/PhotoSubjectKind",
+    "com/google/android/accessibility/talkback/recognition/PhotoSubject",
+    "com/google/android/accessibility/talkback/recognition/GuidedPhotoPlugin",
     "com/google/android/accessibility/talkback/imagecaption/TesseractOcr",
     "com/google/android/accessibility/talkback/imagecaption/OcrBreadcrumb",
     "com/google/android/accessibility/talkback/imagecaption/OcrEngine",

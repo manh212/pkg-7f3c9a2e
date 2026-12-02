@@ -1,8 +1,6 @@
 package com.google.android.accessibility.talkback.recognition
 
 import android.graphics.Bitmap
-import com.google.mediapipe.framework.image.BitmapImageBuilder
-import com.google.mediapipe.framework.image.MPImage
 
 internal class GuidedPhotoFrameAnalyzer(
   private val documentLabel: String,
@@ -13,11 +11,11 @@ internal class GuidedPhotoFrameAnalyzer(
   fun analyze(
     bitmap: Bitmap,
     faces: List<PhotoSubject>,
-    detectObjects: (MPImage) -> List<PhotoSubject>,
-  ): PhotoObservation = BitmapImageBuilder(bitmap).build().use { image ->
+    detectObjects: (Bitmap) -> List<PhotoSubject>,
+  ): PhotoObservation {
     val width = bitmap.width.toFloat()
     val height = bitmap.height.toFloat()
-    val subjects = (if (faces.isNotEmpty()) faces else detectObjects(image)).toMutableList()
+    val subjects = (if (faces.isNotEmpty()) faces else detectObjects(bitmap)).toMutableList()
     if (faces.isEmpty() && (subjects.isEmpty() || subjects.all { it.key == "object:book" })) {
       val document = try { scanDocument(bitmap) }
         catch (_: RuntimeException) { null }
@@ -31,6 +29,6 @@ internal class GuidedPhotoFrameAnalyzer(
           PhotoSubjectKind.DOCUMENT, documentState = document.state))
       }
     }
-    quality.analyze(bitmap, subjects)
+    return quality.analyze(bitmap, subjects)
   }
 }
