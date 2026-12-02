@@ -1356,10 +1356,15 @@ public class TalkBackService extends AccessibilityServiceCompat
   @Override
   public void onAccessibilityEvent(AccessibilityEvent event) {
     if (yieldingToOtherScreenReader) {
+      com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.stop();
       return;
     }
     if (com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this)
-        || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this)) return;
+        || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this)) {
+      com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.stop();
+      return;
+    }
+    com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.onEvent(this, event);
     long receivedAt = SystemClock.uptimeMillis();
     if (pipeline != null) {
       fullScreenMonitor.onEvent(event, pipeline.getFeedbackReturner());
@@ -1754,6 +1759,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       com.google.android.accessibility.talkback.licensing.SupportNotifications.stop();
     }
     if (newState != ServiceStateListener.SERVICE_STATE_ACTIVE) {
+      com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.stop();
       LiveRecognition.stop();
     }
     for (ServiceStateListener listener : serviceStateListeners) {

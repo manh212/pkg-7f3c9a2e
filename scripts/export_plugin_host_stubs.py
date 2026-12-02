@@ -83,6 +83,8 @@ ALLOWLIST_EXACT = {
     "com/google/android/accessibility/talkback/appstore/PluginAppHost",
     "com/google/android/accessibility/talkback/appstore/MeridianLauncherHost",
     "com/google/android/accessibility/talkback/appstore/MeridianLauncherImportHost",
+    "com/google/android/accessibility/talkback/appstore/MeridianLauncherRuntime",
+    "com/google/android/accessibility/talkback/appstore/MeridianLauncherRuntimeHost",
     "com/google/android/accessibility/talkback/appstore/KeyboardModule",
     "com/google/android/accessibility/talkback/appstore/KeyboardSoundFiles",
     "com/google/android/accessibility/talkback/contextmenu/ContextMenu",

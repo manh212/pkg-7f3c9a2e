@@ -32,6 +32,7 @@ import android.os.ResultReceiver;
 import androidx.core.os.BundleCompat;
 import androidx.annotation.MainThread;
 import com.google.android.accessibility.talkback.appstore.LauncherLayoutReader;
+import com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge;
 import com.google.android.accessibility.talkback.imagecaption.ImageCaptionUtils.CaptionType;
 import com.google.android.accessibility.talkback.trainingcommon.PageConfig.PageId;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
@@ -63,6 +64,8 @@ public class IpcService extends Service {
   public static final int MSG_IMPORT_LAUNCHER_LAYOUT = 11;
   public static final String EXTRA_IMPORT_LAUNCHER_PACKAGE = "launcher_package";
   public static final String EXTRA_IMPORT_LAUNCHER_RESULT = "launcher_result";
+  public static final int MSG_LAUNCHER_RUNTIME = 12;
+  public static final String EXTRA_LAUNCHER_RUNTIME_FIELDS = "launcher_runtime_fields";
 
   /**
    * Receives the data from {@link IpcClient} or sends the response to {@link IpcClient}.
@@ -78,6 +81,19 @@ public class IpcService extends Service {
               LogUtils.v(TAG, "handleMessage(): %s", msg.what);
 
               switch (msg.what) {
+                case MSG_LAUNCHER_RUNTIME -> {
+                  if (msg.sendingUid != android.os.Process.myUid()) {
+                    return;
+                  }
+                  Bundle data = msg.getData();
+                  ResultReceiver result =
+                      BundleCompat.getParcelable(
+                          data, EXTRA_IMPORT_LAUNCHER_RESULT, ResultReceiver.class);
+                  Bundle fields = data.getBundle(EXTRA_LAUNCHER_RUNTIME_FIELDS);
+                  if (fields != null) {
+                    LauncherRuntimeBridge.handle(IpcService.this, msg.arg1, fields, result);
+                  }
+                }
                 case MSG_IMPORT_LAUNCHER_LAYOUT -> {
                   if (msg.sendingUid != android.os.Process.myUid()) {
                     return;

@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -27,9 +28,99 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils
  *
  * Runs in an isolated `:meridian_launcher` process so launcher crashes never disrupt TalkBack.
  */
-class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost {
+class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, MeridianLauncherRuntimeHost {
   private var appHost: MeridianLauncherHost? = null
   private var importConnection: ServiceConnection? = null
+  private val runtimeConnections = mutableSetOf<ServiceConnection>()
+  private val launcherPreferences by lazy { getSharedPreferences("meridian_launcher", MODE_PRIVATE) }
+  private val keySettingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    if (key != null && LauncherRuntimeBridge.isSetting(key)) syncLauncherKeys()
+  }
+
+  override fun syncLauncherKeys() {
+    val fields = Bundle()
+    launcherPreferences.all.forEach { (key, value) ->
+      if (LauncherRuntimeBridge.isSetting(key)) {
+        when (value) {
+          is Boolean -> fields.putBoolean(key, value)
+          is Float -> fields.putFloat(key, value)
+          is String -> fields.putString(key, value)
+        }
+      }
+    }
+    requestRuntime(LauncherRuntimeBridge.SYNC, fields)
+  }
+
+  override fun getLauncherRuntimeState(receiver: ResultReceiver) {
+    requestRuntime(LauncherRuntimeBridge.STATE, Bundle(), receiver)
+  }
+
+  override fun recordLauncherAction(packageName: String, name: String, receiver: ResultReceiver) {
+    val fields = Bundle().apply {
+      putString(LauncherRuntimeBridge.KEY_PACKAGE, packageName)
+      putString(LauncherRuntimeBridge.KEY_NAME, name)
+    }
+    requestRuntime(LauncherRuntimeBridge.RECORD, fields, receiver)
+  }
+
+  override fun playLauncherAction(packageName: String, className: String, name: String, steps: String) {
+    val fields = Bundle().apply {
+      putString(LauncherRuntimeBridge.KEY_PACKAGE, packageName)
+      putString(LauncherRuntimeBridge.KEY_CLASS, className)
+      putString(LauncherRuntimeBridge.KEY_NAME, name)
+      putString(LauncherRuntimeBridge.KEY_STEPS, steps)
+    }
+    requestRuntime(LauncherRuntimeBridge.PLAY, fields)
+  }
+
+  override fun dismissLauncherNotification(key: String?) {
+    requestRuntime(LauncherRuntimeBridge.DISMISS, Bundle().apply {
+      putString(LauncherRuntimeBridge.KEY_NAME, key)
+    })
+  }
+
+  override fun openLauncherSystemPanel(quickSettings: Boolean) {
+    requestRuntime(LauncherRuntimeBridge.OPEN_PANEL, Bundle().apply {
+      putBoolean(LauncherRuntimeBridge.KEY_NAME, quickSettings)
+    })
+  }
+
+  private fun requestRuntime(command: Int, fields: Bundle, receiver: ResultReceiver? = null) {
+    val connection = object : ServiceConnection {
+      override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+        if (!runtimeConnections.contains(this)) return
+        try {
+          val message = Message.obtain(null, IpcService.MSG_LAUNCHER_RUNTIME, command, 0)
+          message.data.putBundle(IpcService.EXTRA_LAUNCHER_RUNTIME_FIELDS, fields)
+          message.data.putParcelable(IpcService.EXTRA_IMPORT_LAUNCHER_RESULT, receiver)
+          Messenger(binder).send(message)
+        } catch (e: Exception) {
+          LogUtils.w(TAG, "Cannot send launcher request: %s", e.javaClass.simpleName)
+          receiver?.send(0, null)
+        } finally {
+          finishRuntimeConnection(this)
+        }
+      }
+
+      override fun onServiceDisconnected(name: ComponentName) {
+        finishRuntimeConnection(this)
+        receiver?.send(0, null)
+      }
+
+      override fun onBindingDied(name: ComponentName) = onServiceDisconnected(name)
+
+      override fun onNullBinding(name: ComponentName) = onServiceDisconnected(name)
+    }
+    if (bindService(Intent(this, IpcService::class.java), connection, Context.BIND_AUTO_CREATE)) {
+      runtimeConnections.add(connection)
+    } else {
+      receiver?.send(0, null)
+    }
+  }
+
+  private fun finishRuntimeConnection(connection: ServiceConnection) {
+    if (runtimeConnections.remove(connection)) unbindService(connection)
+  }
 
   override fun openMeridianNotifications(): Boolean {
     if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return false
@@ -115,6 +206,8 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost {
       appHost = instance
       val view = instance.onCreateView(this, savedInstanceState)
       if (view.parent == null) setContentView(view)
+      launcherPreferences.registerOnSharedPreferenceChangeListener(keySettingsListener)
+      syncLauncherKeys()
     } catch (t: Throwable) {
       LogUtils.e(TAG, t, "Failed to start meridian_launcher plugin")
       failAndFinish()
@@ -147,6 +240,8 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost {
 
   override fun onDestroy() {
     closeImportConnection()
+    launcherPreferences.unregisterOnSharedPreferenceChangeListener(keySettingsListener)
+    runtimeConnections.toList().forEach(::finishRuntimeConnection)
     runCatching { appHost?.onDestroy() }
     appHost = null
     super.onDestroy()

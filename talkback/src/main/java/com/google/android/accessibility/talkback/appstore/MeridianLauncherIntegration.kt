@@ -17,6 +17,7 @@ internal object MeridianLauncherIntegration {
   const val ENTRY_CLASS = "com.ngocnhi.meridian.MeridianLauncherPlugin"
   const val MIN_HOST_API = 8
   const val LAYOUT_IMPORT_API = 9
+  const val RUNTIME_API = 10
 
   fun isLauncher(manifest: PluginManager.Manifest): Boolean =
     manifest.id == PLUGIN_ID && manifest.type == PluginManager.TYPE_APP &&
