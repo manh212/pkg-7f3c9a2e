@@ -38,6 +38,7 @@ ALLOWLIST_EXACT = {
     "com/google/android/accessibility/talkback/actor/gemini/local/ModelDownloader",
     "com/google/android/accessibility/talkback/actor/gemini/local/ModelFiles",
     "com/google/android/accessibility/talkback/appstore/PluginManager",
+    "com/google/android/accessibility/talkback/appstore/VnspeakEngine",
     "com/google/android/accessibility/talkback/appstore/KeyboardModule",
     "com/google/android/accessibility/talkback/appstore/KeyboardSoundFiles",
     "com/google/android/accessibility/talkback/contextmenu/ContextMenu",

@@ -157,6 +157,7 @@ internal object KeyboardStore {
     removed: Boolean,
   ) {
     KeyboardModule.syncComponents(context)
+    VnspeakIntegration.syncService(context)
     val current = state.value ?: State()
     state.value =
       current.copy(

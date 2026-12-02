@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vnspeak_title" translatable="false">vnSpeak TTS</string>
+    <string name="vnspeak_preview" translatable="false">Nghe thử giọng đã chọn</string>
+    <string name="vnspeak_sample" translatable="false">Xin chào. Đây là giọng đọc tiếng Việt bạn đã chọn.</string>
+    <string name="vnspeak_not_installed" translatable="false">Hãy cài gói vnSpeak TTS từ Kho Meridian.</string>
+    <string name="vnspeak_preview_failed" translatable="false">Không nghe thử được giọng vnSpeak.</string>
+    <string name="vnspeak_android_settings" translatable="false">Cài đặt giọng đọc của Android</string>
+    <string name="vnspeak_settings_unavailable" translatable="false">Không mở được cài đặt giọng đọc của Android.</string>
+</resources>

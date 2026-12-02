@@ -186,6 +186,26 @@
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <activity
+            android:name="com.google.android.accessibility.talkback.appstore.VnspeakSettingsActivity"
+            android:exported="true"
+            android:label="@string/vnspeak_title"
+            android:process=":vnspeak_tts"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <service
+            android:name="com.google.android.accessibility.talkback.appstore.VnspeakTtsService"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/vnspeak_title"
+            android:process=":vnspeak_tts">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.speech.tts" android:resource="@xml/vnspeak_tts_engine" />
+        </service>
+
+        <activity
             android:name="com.google.android.accessibility.talkback.commands.CommandShortcutActivity"
             android:exported="true"
             android:excludeFromRecents="true"

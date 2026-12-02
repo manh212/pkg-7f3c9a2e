@@ -46,7 +46,7 @@ import org.json.JSONObject
  */
 @Keep
 object PluginManager {
-  const val HOST_API_VERSION = 1
+  const val HOST_API_VERSION = 2
   const val TYPE_KEYBOARD = "keyboard"
   const val TYPE_APP = "app"
   const val TYPE_WEBAPP = "webapp"
@@ -153,14 +153,8 @@ object PluginManager {
   fun listInstalledPlugins(context: Context): List<Manifest> {
     init(context)
     val root = File(context.filesDir, ROOT_DIR)
-    val children = root.listFiles() ?: return emptyList()
-    val result = mutableListOf<Manifest>()
-    for (child in children) {
-      if (!child.isDirectory) continue
-      val manifest = readManifest(context, child.name) ?: continue
-      result.add(manifest)
-    }
-    return result
+    val ids = root.listFiles().orEmpty().filter { it.isDirectory }.map { it.name }
+    return (ids + VnspeakIntegration.PLUGIN_ID).distinct().mapNotNull { readManifest(context, it) }
   }
 
   /**
@@ -191,7 +185,11 @@ object PluginManager {
     val staging = File(root, "staging-${UUID.randomUUID()}")
     staging.mkdirs()
     try {
-      extractZipSafely(mpkFile, staging)
+      extractZipSafely(
+        mpkFile,
+        staging,
+        if (expectedPluginId == VnspeakIntegration.PLUGIN_ID) 320L * 1024 * 1024 else Long.MAX_VALUE,
+      )
       val manifestFile = File(staging, MANIFEST_FILE)
       if (!manifestFile.isFile || manifestFile.length() > MAX_MANIFEST_BYTES) {
         throw IOException("Missing or oversized manifest.json in $expectedPluginId")
@@ -204,6 +202,13 @@ object PluginManager {
         throw IOException(
           "Package ${manifest.id} requires host API ${manifest.minHostApi} (host is $HOST_API_VERSION)"
         )
+      }
+      if (expectedPluginId == VnspeakIntegration.PLUGIN_ID &&
+        (manifest.type != TYPE_APP || manifest.minHostApi < 2 ||
+          manifest.entryClass != VnspeakIntegration.ENTRY_CLASS ||
+          manifest.dex != "classes.dex" || !manifest.files.keys.containsAll(VnspeakIntegration.voiceFiles))
+      ) {
+        throw IOException("Invalid vnSpeak engine package")
       }
       if (manifest.dex.isNotEmpty()) {
         val dexFile = resolveSafe(staging, manifest.dex)
@@ -356,17 +361,23 @@ object PluginManager {
     versionCode: Int,
   ): DexClassLoader? {
     val dir = File(root, "v$versionCode")
+    return createLoader(context, pluginId, dir)
+  }
+
+  internal fun createLoader(context: Context, pluginId: String, dir: File): DexClassLoader? {
     val dexFile = File(dir, "classes.dex")
     if (!dexFile.isFile) return null
     if (dexFile.canWrite()) {
       dexFile.setReadOnly()
     }
-    val abiDir = File(dir, "lib/arm64-v8a")
-    val libPath = if (abiDir.isDirectory) abiDir.absolutePath else null
+    val abis =
+      if (android.os.Process.is64Bit()) android.os.Build.SUPPORTED_64_BIT_ABIS
+      else android.os.Build.SUPPORTED_32_BIT_ABIS
+    val libPath = abis.map { File(dir, "lib/$it") }.firstOrNull { it.isDirectory }?.absolutePath
     return try {
       DexClassLoader(dexFile.absolutePath, null, libPath, context.classLoader)
     } catch (t: Throwable) {
-      LogUtils.e(TAG, t, "DexClassLoader creation failed for %s v%d", pluginId, versionCode)
+      LogUtils.e(TAG, t, "DexClassLoader creation failed for %s in %s", pluginId, dir.name)
       null
     }
   }
@@ -437,7 +448,8 @@ object PluginManager {
     )
   }
 
-  private fun extractZipSafely(zipFile: File, destDir: File) {
+  private fun extractZipSafely(zipFile: File, destDir: File, maxBytes: Long) {
+    var totalBytes = 0L
     ZipInputStream(FileInputStream(zipFile)).use { zis ->
       val buffer = ByteArray(16384)
       while (true) {
@@ -452,6 +464,8 @@ object PluginManager {
           while (true) {
             val read = zis.read(buffer)
             if (read < 0) break
+            totalBytes += read
+            if (totalBytes > maxBytes) throw IOException("Plugin exceeds the extracted size limit")
             out.write(buffer, 0, read)
           }
         }
@@ -500,7 +514,13 @@ object PluginManager {
   }
 
   private fun pluginDir(context: Context, pluginId: String): File =
-    File(File(context.filesDir, ROOT_DIR), pluginId)
+    File(
+      File(
+        if (pluginId == VnspeakIntegration.PLUGIN_ID) context.noBackupFilesDir else context.filesDir,
+        ROOT_DIR,
+      ),
+      pluginId,
+    )
 
   private fun versionDir(context: Context, pluginId: String, versionCode: Int): File =
     File(pluginDir(context, pluginId), "v$versionCode")

@@ -193,7 +193,11 @@ class PluginAppActivity : Activity() {
 
     @JvmStatic
     fun createIntent(context: Context, pluginId: String): Intent =
-      Intent(context, PluginAppActivity::class.java).apply {
+      Intent(
+        context,
+        if (pluginId == VnspeakIntegration.PLUGIN_ID) VnspeakSettingsActivity::class.java
+        else PluginAppActivity::class.java,
+      ).apply {
         putExtra(EXTRA_PLUGIN_ID, pluginId)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       }
