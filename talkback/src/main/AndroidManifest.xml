@@ -180,7 +180,10 @@
 
         <activity
             android:name="com.google.android.accessibility.talkback.appstore.PluginAppActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:process=":plugin_app"
+            android:taskAffinity=":plugin_app"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <activity
             android:name="com.google.android.accessibility.talkback.commands.CommandShortcutActivity"

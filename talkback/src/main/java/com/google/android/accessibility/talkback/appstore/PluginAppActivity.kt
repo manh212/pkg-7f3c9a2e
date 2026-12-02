@@ -1,25 +1,27 @@
 package com.google.android.accessibility.talkback.appstore
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Process
 import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 import com.google.android.accessibility.talkback.R
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.io.File
 
-class PluginAppActivity : AppCompatActivity() {
+class PluginAppActivity : Activity() {
   private var appHost: PluginAppHost? = null
   private var webView: WebView? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    installCrashGuard()
     super.onCreate(savedInstanceState)
     val pluginId = intent.getStringExtra(EXTRA_PLUGIN_ID)?.trim().orEmpty()
     if (pluginId.isEmpty()) {
@@ -37,6 +39,14 @@ class PluginAppActivity : AppCompatActivity() {
       PluginManager.TYPE_APP -> startNativeApp(pluginId, manifest, savedInstanceState)
       PluginManager.TYPE_WEBAPP -> startWebApp(pluginId, manifest)
       else -> failAndFinish()
+    }
+  }
+
+  private fun installCrashGuard() {
+    Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
+      LogUtils.e(TAG, throwable, "Uncaught exception in isolated plugin process")
+      runCatching { finishAndRemoveTask() }
+      Process.killProcess(Process.myPid())
     }
   }
 
@@ -83,18 +93,23 @@ class PluginAppActivity : AppCompatActivity() {
       failAndFinish()
       return
     }
-    val wv =
-      WebView(this).apply {
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        settings.allowFileAccess = true
-        settings.allowFileAccessFromFileURLs = true
-        settings.cacheMode = WebSettings.LOAD_NO_CACHE
-        addJavascriptInterface(WebAppBridge(), "MeridianBridge")
-        loadUrl("file://${entryFile.absolutePath}")
-      }
-    webView = wv
-    setContentView(wv)
+    try {
+      val wv =
+        WebView(this).apply {
+          settings.javaScriptEnabled = true
+          settings.domStorageEnabled = true
+          settings.allowFileAccess = true
+          settings.allowFileAccessFromFileURLs = true
+          settings.cacheMode = WebSettings.LOAD_NO_CACHE
+          addJavascriptInterface(WebAppBridge(), "MeridianBridge")
+          loadUrl("file://${entryFile.absolutePath}")
+        }
+      webView = wv
+      setContentView(wv)
+    } catch (t: Throwable) {
+      LogUtils.e(TAG, t, "Failed to start web plugin app %s", pluginId)
+      failAndFinish()
+    }
   }
 
   private inner class WebAppBridge {
@@ -102,9 +117,7 @@ class PluginAppActivity : AppCompatActivity() {
     fun speak(text: String?) {
       val msg = text?.trim().orEmpty()
       if (msg.isEmpty()) return
-      runOnUiThread {
-        window.decorView.announceForAccessibility(msg)
-      }
+      runOnUiThread { window.decorView.announceForAccessibility(msg) }
     }
 
     @JavascriptInterface
@@ -124,18 +137,21 @@ class PluginAppActivity : AppCompatActivity() {
 
   override fun onResume() {
     super.onResume()
-    appHost?.onResume()
+    runCatching { appHost?.onResume() }
+      .onFailure { LogUtils.e(TAG, it, "Plugin onResume failed") }
     webView?.onResume()
   }
 
   override fun onPause() {
-    appHost?.onPause()
+    runCatching { appHost?.onPause() }
+      .onFailure { LogUtils.e(TAG, it, "Plugin onPause failed") }
     webView?.onPause()
     super.onPause()
   }
 
   override fun onDestroy() {
-    appHost?.onDestroy()
+    runCatching { appHost?.onDestroy() }
+      .onFailure { LogUtils.e(TAG, it, "Plugin onDestroy failed") }
     appHost = null
     webView?.destroy()
     webView = null
@@ -144,7 +160,11 @@ class PluginAppActivity : AppCompatActivity() {
 
   @Suppress("DEPRECATION")
   override fun onBackPressed() {
-    if (appHost?.onBackPressed() == true) {
+    val handled =
+      runCatching { appHost?.onBackPressed() == true }
+        .onFailure { LogUtils.e(TAG, it, "Plugin onBackPressed failed") }
+        .getOrDefault(false)
+    if (handled) {
       return
     }
     val wv = webView
@@ -158,7 +178,8 @@ class PluginAppActivity : AppCompatActivity() {
   @Suppress("DEPRECATION")
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
     super.onActivityResult(requestCode, resultCode, data)
-    appHost?.onActivityResult(requestCode, resultCode, data)
+    runCatching { appHost?.onActivityResult(requestCode, resultCode, data) }
+      .onFailure { LogUtils.e(TAG, it, "Plugin onActivityResult failed") }
   }
 
   private fun failAndFinish() {

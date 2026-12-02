@@ -58,11 +58,8 @@ public class TalkBackApplication extends Application {
       SettingsBackup.applyEventProcessingLevelResetIfNeeded(this);
       SettingsBackup.applyUsageHintsResetIfNeeded(this);
       DeviceLicenseManager.prepareDirectBoot(this);
+      PrefsSelfHeal.healIfVersionChanged(this);
     }
-
-    // Still before anything builds state on the preferences: on the first start after an
-    // update, rewrite the main preferences file the way the manual cure does (PrefsSelfHeal).
-    PrefsSelfHeal.healIfVersionChanged(this);
 
     FormFactorUtils.initialize(this);
     PackageNameProvider.initialize(this);

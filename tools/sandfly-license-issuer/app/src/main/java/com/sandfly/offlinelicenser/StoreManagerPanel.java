@@ -81,13 +81,12 @@ final class StoreManagerPanel {
     addLp.setMarginEnd(8 * dp);
     actionRow.addView(addButton, addLp);
 
-    Button monitorButton = styledButton("Xây dựng", false);
+    Button monitorButton = styledButton("Theo dõi xây dựng", false);
     monitorButton.setOnClickListener(v -> openBuildMonitorDialog());
     LinearLayout.LayoutParams monLp =
         new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-    monLp.setMarginEnd(8 * dp);
-    actionRow.addView(monitorButton, monLp);
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    monLp.bottomMargin = 10 * dp;
 
     Button refreshButton = styledButton("Làm mới", false);
     refreshButton.setOnClickListener(
@@ -101,6 +100,7 @@ final class StoreManagerPanel {
     actionRow.addView(refreshButton, refLp);
 
     parent.addView(actionRow);
+    parent.addView(monitorButton, monLp);
 
     buildBanner = new TextView(activity);
     buildBanner.setTextSize(14);

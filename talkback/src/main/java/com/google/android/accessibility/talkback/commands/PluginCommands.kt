@@ -2,18 +2,30 @@ package com.google.android.accessibility.talkback.commands
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.PluginAppActivity
 import com.google.android.accessibility.talkback.appstore.PluginCommandHost
 import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.libraries.accessibility.utils.log.LogUtils
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.function.Consumer
 
 object PluginCommands {
   private const val TAG = "PluginCommands"
+  private const val COMMAND_TIMEOUT_SECONDS = 5L
   const val PREFIX_OPEN = "PLUGIN_OPEN:"
   const val PREFIX_CMD = "PLUGIN_CMD:"
+
+  private val mainHandler = Handler(Looper.getMainLooper())
+  private val commandExecutor =
+    Executors.newCachedThreadPool { runnable ->
+      Thread(runnable, "meridian-plugin-cmd").apply { isDaemon = true }
+    }
 
   @JvmStatic
   fun isCommand(value: String?): Boolean =
@@ -120,35 +132,45 @@ object PluginCommands {
         speak.accept(context.getString(R.string.plugin_app_load_failed))
         return true
       }
-      context.startActivity(PluginAppActivity.createIntent(context, pluginId))
+      runCatching { context.startActivity(PluginAppActivity.createIntent(context, pluginId)) }
+        .onFailure {
+          LogUtils.e(TAG, it, "Failed to launch plugin activity %s", pluginId)
+          speak.accept(context.getString(R.string.plugin_app_load_failed))
+        }
       return true
     }
     parseCommand(action)?.let { (pluginId, cmdId) ->
-      val manifest = PluginManager.readManifest(context, pluginId)
-      val spec = manifest?.commands?.firstOrNull { it.id == cmdId }
-      if (manifest == null || spec == null) {
-        speak.accept(context.getString(R.string.plugin_app_load_failed))
-        return true
-      }
-      val loaded = PluginManager.loadClassOrNull(context, pluginId, spec.actionClass)
-      if (loaded == null) {
-        speak.accept(context.getString(R.string.plugin_app_load_failed))
-        return true
-      }
-      try {
-        val host = loaded.getDeclaredConstructor().newInstance() as? PluginCommandHost
-        if (host == null) {
-          speak.accept(context.getString(R.string.plugin_app_load_failed))
-          return true
-        }
-        val clipboardText = readClipboardText(context)
-        val output = host.execute(context, focusedText, clipboardText)?.trim()
+      val appContext = context.applicationContext ?: context
+      val clipboardText = runCatching { readClipboardText(appContext) }.getOrNull()
+      val failMsg = appContext.getString(R.string.plugin_app_load_failed)
+      commandExecutor.execute {
+        val innerFuture =
+          commandExecutor.submit<String?> {
+            val manifest = PluginManager.readManifest(appContext, pluginId) ?: return@submit null
+            val spec =
+              manifest.commands.firstOrNull { it.id == cmdId } ?: return@submit null
+            val loaded =
+              PluginManager.loadClassOrNull(appContext, pluginId, spec.actionClass)
+                ?: return@submit null
+            val host =
+              loaded.getDeclaredConstructor().newInstance() as? PluginCommandHost
+                ?: return@submit null
+            host.execute(appContext, focusedText, clipboardText)?.trim()
+          }
+        val output =
+          try {
+            innerFuture.get(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+          } catch (e: TimeoutException) {
+            innerFuture.cancel(true)
+            LogUtils.e(TAG, "Plugin command %s/%s timed out", pluginId, cmdId)
+            failMsg
+          } catch (t: Throwable) {
+            LogUtils.e(TAG, t, "Failed to run plugin command %s/%s", pluginId, cmdId)
+            failMsg
+          }
         if (!output.isNullOrEmpty()) {
-          speak.accept(output)
+          mainHandler.post { speak.accept(output) }
         }
-      } catch (t: Throwable) {
-        LogUtils.e(TAG, t, "Failed to run plugin command %s/%s", pluginId, cmdId)
-        speak.accept(context.getString(R.string.plugin_app_load_failed))
       }
       return true
     }
