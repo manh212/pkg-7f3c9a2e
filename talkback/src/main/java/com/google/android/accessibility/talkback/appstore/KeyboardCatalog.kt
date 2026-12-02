@@ -10,10 +10,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
 
-/**
- * Fetches the unified, host-version-independent plugin catalog from `meridian-data` (`plugins-v1`
- * release tag) and downloads verified `.mpk` plugin packages.
- */
 internal class KeyboardCatalog(private val context: Context) {
   data class Release(
     val module: KeyboardModule,
@@ -23,6 +19,12 @@ internal class KeyboardCatalog(private val context: Context) {
     val fileName: String,
     val bytes: Long,
     val sha256: String,
+    val name: String? = null,
+    val author: String? = null,
+    val summary: String? = null,
+    val description: String? = null,
+    val highlights: String? = null,
+    val changelog: String? = null,
   )
 
   private val root =
@@ -77,10 +79,13 @@ internal class KeyboardCatalog(private val context: Context) {
 
   companion object {
     const val CATALOG_TAG = "plugins-v1"
-    private const val MAX_CATALOG_BYTES = 65_536
+    private const val MAX_CATALOG_BYTES = 131_072
     private const val MAX_PACKAGE_BYTES = 32L * 1024 * 1024
     private val sha256Pattern = Regex("[a-f0-9]{64}")
-    private val fileNamePattern = Regex("[a-zA-Z0-9._\\-]+\\.mpk")
+    private val fileNamePattern = Regex("[a-zA-Z0-9._-]+\\.mpk")
+
+    private fun JSONObject.optNonBlank(key: String): String? =
+      optString(key, "").trim().ifEmpty { null }
 
     internal fun parse(
       json: String,
@@ -108,7 +113,22 @@ internal class KeyboardCatalog(private val context: Context) {
             "Invalid catalog entry for ${module.splitName}"
           }
           if (minHostApi > hostApiVersion) return@mapNotNull null
-          module to Release(module, versionCode, versionName, minHostApi, fileName, bytes, sha256)
+          module to
+            Release(
+              module = module,
+              revision = versionCode,
+              versionName = versionName,
+              minHostApi = minHostApi,
+              fileName = fileName,
+              bytes = bytes,
+              sha256 = sha256,
+              name = item.optNonBlank("name"),
+              author = item.optNonBlank("author"),
+              summary = item.optNonBlank("summary"),
+              description = item.optNonBlank("description"),
+              highlights = item.optNonBlank("highlights"),
+              changelog = item.optNonBlank("changelog"),
+            )
         }
         .toMap()
     }

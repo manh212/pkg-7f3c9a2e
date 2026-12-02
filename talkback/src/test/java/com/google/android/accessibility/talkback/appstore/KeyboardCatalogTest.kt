@@ -43,6 +43,24 @@ class KeyboardCatalogTest {
     }
   }
 
+  @Test
+  fun parsesOptionalStoreMetadataFields() {
+    val enriched =
+      json()
+        .replace(
+          "\"versionName\": \"1.0.7\",",
+          "\"versionName\": \"1.0.7\", \"name\": \"Bàn phím mới\", \"author\": \"Meridian Team\", \"summary\": \"Tóm tắt ngắn\", \"description\": \"Mô tả chi tiết\", \"highlights\": \"• Tính năng 1\", \"changelog\": \"Sửa lỗi\",",
+        )
+    val release = KeyboardCatalog.parse(enriched, hostApiVersion = 1).getValue(KeyboardModule.VIETNAMESE)
+
+    assertEquals("Bàn phím mới", release.name)
+    assertEquals("Meridian Team", release.author)
+    assertEquals("Tóm tắt ngắn", release.summary)
+    assertEquals("Mô tả chi tiết", release.description)
+    assertEquals("• Tính năng 1", release.highlights)
+    assertEquals("Sửa lỗi", release.changelog)
+  }
+
   private fun json(vietnameseMinHostApi: Int = 1) = """
     {
       "schema": 2,

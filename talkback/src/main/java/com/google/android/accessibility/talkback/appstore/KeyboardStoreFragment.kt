@@ -206,7 +206,7 @@ class KeyboardStoreFragment : Fragment() {
         Tab.INSTALLED -> installedModules
         Tab.UPDATES -> updateModules
       }
-    val filtered = filterModules(tabModules)
+    val filtered = filterModules(tabModules, state)
 
     val showUpdatesToolbar = activeTab == Tab.UPDATES && filtered.isNotEmpty()
     updatesToolbar.visibility = if (showUpdatesToolbar) View.VISIBLE else View.GONE
@@ -243,13 +243,20 @@ class KeyboardStoreFragment : Fragment() {
     }
   }
 
-  private fun filterModules(modules: List<KeyboardModule>): List<KeyboardModule> {
+  private fun filterModules(
+    modules: List<KeyboardModule>,
+    state: KeyboardStore.State,
+  ): List<KeyboardModule> {
     if (searchQuery.isEmpty()) return modules
     val needle = searchQuery.lowercase(Locale.getDefault())
     return modules.filter { module ->
-      val title = getString(module.titleRes).lowercase(Locale.getDefault())
-      val tagline = getString(KeyboardStoreMeta.infoFor(module).taglineRes).lowercase(Locale.getDefault())
-      title.contains(needle) || tagline.contains(needle)
+      val release = state.releases[module]
+      val title = (release?.name ?: getString(module.titleRes)).lowercase(Locale.getDefault())
+      val author = release?.author.orEmpty().lowercase(Locale.getDefault())
+      val tagline =
+        (release?.summary ?: getString(KeyboardStoreMeta.infoFor(module).taglineRes))
+          .lowercase(Locale.getDefault())
+      title.contains(needle) || author.contains(needle) || tagline.contains(needle)
     }
   }
 
@@ -264,13 +271,14 @@ class KeyboardStoreFragment : Fragment() {
     val hasUpdate = installed && release != null && release.revision > installedRev
     val isWorking = state.working == module
     val busy = state.working != null || state.fetching
-    val appName = getString(module.titleRes)
-    val tagline = getString(info.taglineRes)
+    val appName = release?.name ?: getString(module.titleRes)
+    val tagline = release?.summary ?: getString(info.taglineRes)
 
     card.findViewById<ImageView>(R.id.app_card_icon).setImageResource(info.iconRes)
     card.findViewById<TextView>(R.id.app_card_title).text = appName
 
     val metaParts = mutableListOf<String>()
+    release?.author?.let { metaParts += it }
     if (hasUpdate && release != null) {
       metaParts += getString(R.string.keyboard_store_meta_version_update, installedRev, release.versionName)
       metaParts += Formatter.formatShortFileSize(context, release.bytes)

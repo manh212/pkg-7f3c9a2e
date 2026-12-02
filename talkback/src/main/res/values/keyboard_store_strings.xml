@@ -56,6 +56,7 @@
     <string name="keyboard_store_done_removed">Đã gỡ %1$s</string>
 
     <string name="keyboard_store_meta_version_update">v%1$d → %2$s</string>
+    <string name="keyboard_store_changelog_heading">Có gì mới</string>
     <string name="keyboard_store_about_heading">Giới thiệu ứng dụng</string>
     <string name="keyboard_store_highlights_heading">Tính năng nổi bật</string>
     <string name="keyboard_store_info_footer">Yêu cầu Android 9 trở lên • Mã gói: %1$s</string>

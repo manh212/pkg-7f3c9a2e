@@ -137,6 +137,27 @@
             android:importantForAccessibility="no" />
 
         <TextView
+            android:id="@+id/detail_changelog_heading"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/keyboard_store_changelog_heading"
+            android:textColor="@color/store_text_primary"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/detail_changelog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="20dp"
+            android:lineSpacingExtra="4dp"
+            android:textColor="@color/store_text_secondary"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/detail_about_heading"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

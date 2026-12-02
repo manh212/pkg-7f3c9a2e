@@ -10,6 +10,8 @@ final class IssuerStore {
   IssuerStore(Context context) { secrets = new IssuerSecrets(context); }
   String legacyToken() throws Exception { return secrets.read("github", ""); }
   void clearLegacyToken() throws Exception { secrets.write("github", ""); }
+  String storeToken() throws Exception { return secrets.read("store_github_token", ""); }
+  void storeToken(String value) throws Exception { secrets.write("store_github_token", value == null ? "" : value.trim()); }
   boolean connected() throws Exception { return connection().length() != 0 || !legacyToken().isEmpty(); }
   JSONObject connection() throws Exception { return new JSONObject(secrets.read("connection", "{}")); }
   void connection(JSONObject value) throws Exception { secrets.write("connection", value.toString()); }

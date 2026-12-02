@@ -4,26 +4,31 @@ import android.app.KeyguardManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.activity.ComponentActivity;
 import androidx.browser.customtabs.CustomTabsClient;
 import androidx.browser.customtabs.CustomTabsIntent;
-import io.meridian.licensing.RecoveryProtocol;
+import androidx.core.view.ViewCompat;
 import io.meridian.licensing.LicensePolicy;
+import io.meridian.licensing.RecoveryProtocol;
 import java.security.Signature;
-import java.util.Iterator;
 import org.json.JSONObject;
 
 public final class MainActivity extends ComponentActivity {
@@ -33,6 +38,7 @@ public final class MainActivity extends ComponentActivity {
   private final java.util.concurrent.atomic.AtomicInteger refreshGeneration = new java.util.concurrent.atomic.AtomicInteger();
   private static final int AUTH_REQUEST = 501;
   private static final int BROWSER_REQUEST = 502;
+
   private TextView state, publicKeyText, licenseText, deviceCount;
   private EditText requestInput, nameInput;
   private Button issueButton, loginButton;
@@ -41,7 +47,13 @@ public final class MainActivity extends ComponentActivity {
   private LicensePolicy pendingPolicy;
   private AdminPanel panel;
   private SupportDesk support;
-  private LinearLayout ownerSection;
+  private StoreManagerPanel storePanel;
+
+  private LinearLayout ownerShell;
+  private LinearLayout[] tabPages;
+  private Button[] tabButtons;
+  private int activeTab = 0;
+
   private volatile boolean ownerAuthorized;
   private boolean authBusy;
   private boolean loginCompleting;
@@ -50,65 +62,169 @@ public final class MainActivity extends ComponentActivity {
   @Override public void onCreate(Bundle bundle) {
     super.onCreate(bundle);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-    ScrollView scroll = new ScrollView(this);
-    LinearLayout column = new LinearLayout(this);
-    column.setOrientation(LinearLayout.VERTICAL);
-    int padding = (int) (20 * getResources().getDisplayMetrics().density);
-    column.setPadding(padding, padding, padding, padding);
-    scroll.addView(column);
-    setContentView(scroll);
-    title(column, "Meridian Quản trị");
-    state = label(column, "");
+    int dp = Math.round(getResources().getDisplayMetrics().density);
+
+    LinearLayout root = new LinearLayout(this);
+    root.setOrientation(LinearLayout.VERTICAL);
+    root.setBackgroundColor(Color.parseColor("#F5F7FA"));
+    setContentView(root);
+
+    LinearLayout header = new LinearLayout(this);
+    header.setOrientation(LinearLayout.VERTICAL);
+    header.setBackgroundColor(Color.WHITE);
+    header.setPadding(20 * dp, 16 * dp, 20 * dp, 12 * dp);
+    header.setElevation(2 * dp);
+    TextView appTitle = new TextView(this);
+    appTitle.setText("Meridian Quản trị");
+    appTitle.setTextSize(20);
+    appTitle.setTypeface(Typeface.DEFAULT_BOLD);
+    appTitle.setTextColor(Color.parseColor("#1F2937"));
+    ViewCompat.setAccessibilityHeading(appTitle, true);
+    header.addView(appTitle);
+
+    state = new TextView(this);
+    state.setTextSize(14);
+    state.setTextColor(Color.parseColor("#5F6368"));
+    state.setPadding(0, 4 * dp, 0, 0);
+    header.addView(state);
+    root.addView(header);
+
     if (!OfficialInstall.verified(this)) {
       state.setText("Công cụ chưa có chữ ký chính thức. Hãy cài APK Meridian Quản trị từ dự án.");
       return;
     }
+
+    LinearLayout preAuthBox = new LinearLayout(this);
+    preAuthBox.setOrientation(LinearLayout.VERTICAL);
+    preAuthBox.setPadding(20 * dp, 12 * dp, 20 * dp, 0);
     support = new SupportDesk(this);
-    support.attach(column);
-    ownerSection = new LinearLayout(this);
-    ownerSection.setOrientation(LinearLayout.VERTICAL);
-    ownerSection.setVisibility(View.GONE);
-    column.addView(ownerSection);
-    column = ownerSection;
-    label(column, "Công cụ này cài song song với bản cũ. Giữ nguyên bản cũ để bảo toàn khóa và giấy phép đã cấp trước đây.");
-    button(column, "Tạo khóa cấp phép", view -> createKey());
-    publicKeyText = label(column, "Chưa tạo khóa cấp phép.");
-    publicKeyText.setTextIsSelectable(true);
-    button(column, "Sao chép khóa công khai", view -> SyncCoordinator.WORKER.execute(() -> {
-      try { String value = IssuerKeys.publicKey(); onUi(() -> copy("Khóa công khai", value)); }
-      catch (Exception e) { error(e); }
-    }));
-    title(column, "Kết nối GitHub");
-    label(column, "Đăng nhập tài khoản manh212 một lần trong trình duyệt. Xác nhận tạo kết nối và chỉ chọn " + io.meridian.licensing.DistributionEndpoints.repositoryName() + " khi GitHub hỏi quyền truy cập. Xong ứng dụng tự trở về và tự đồng bộ giấy phép; không cần tạo hoặc nhập token.");
-    loginButton = button(column, "Đăng nhập GitHub", view -> login());
-    button(column, "Tiếp tục từ liên kết đã sao chép", view -> continueFromClipboard());
-    button(column, "Hủy đăng nhập GitHub", view -> SyncCoordinator.WORKER.execute(() -> {
-      try { BrowserConnection.cancel(getApplicationContext()); onUi(() -> loginButton.setEnabled(true)); refresh(); }
-      catch (Exception e) { error(e); }
-    }));
-    button(column, "Đồng bộ lại GitHub", view -> synchronize());
-    title(column, "Cấp phép thiết bị");
-    requestInput = input(column, "Mã yêu cầu SFREQ2");
+    support.attach(preAuthBox);
+    root.addView(preAuthBox);
+
+    ownerShell = new LinearLayout(this);
+    ownerShell.setOrientation(LinearLayout.VERTICAL);
+    ownerShell.setVisibility(View.GONE);
+    root.addView(ownerShell, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+    FrameLayout contentFrame = new FrameLayout(this);
+    ownerShell.addView(contentFrame, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+    LinearLayout storePage = createScrollPage(contentFrame, dp);
+    LinearLayout licensePage = createScrollPage(contentFrame, dp);
+    LinearLayout communityPage = createScrollPage(contentFrame, dp);
+    LinearLayout systemPage = createScrollPage(contentFrame, dp);
+    tabPages = new LinearLayout[] { storePage, licensePage, communityPage, systemPage };
+
+    storePanel = new StoreManagerPanel(this);
+    storePanel.attach(storePage);
+
+    heading(licensePage, "Cấp phép thiết bị");
+    requestInput = input(licensePage, "Mã yêu cầu SFREQ2");
     requestInput.setMinLines(3);
-    nameInput = input(column, "Tên người nhận");
+    nameInput = input(licensePage, "Tên người nhận");
     panel = new AdminPanel(this);
-    issueButton = button(column, "Chọn gói và cấp phép", view -> panel.issue(
+    issueButton = primaryButton(licensePage, "Chọn gói và cấp phép", view -> panel.issue(
         requestInput.getText().toString().trim(), nameInput.getText().toString().trim(), "", ""));
-    licenseText = label(column, "Chưa cấp giấy phép trong phiên này.");
+    licenseText = label(licensePage, "Chưa cấp giấy phép trong phiên này.");
     licenseText.setTextIsSelectable(true);
-    button(column, "Sao chép giấy phép", view -> {
+    outlineButton(licensePage, "Sao chép giấy phép", view -> {
       if (issued != null) copy("Giấy phép", issued);
       else state.setText("Chưa có giấy phép để sao chép.");
     });
-    button(column, "Quản lý dữ liệu Firebase", view -> new DataCleanup(this).open());
-    button(column, "Nhắn tin riêng", view -> new ForumOwnerChat(this).open());
-    button(column, "Quản lý diễn đàn", view -> new ForumAdministration(this).open());
-    button(column, "Thông báo cho người dùng", view -> new AnnouncementPanel(this).open());
-    title(column, "Thiết bị đã cấp phép");
-    deviceCount = label(column, "Đang đọc danh sách…");
-    panel.attach(column);
-    label(column, "Không gỡ hoặc xóa dữ liệu công cụ này. Khóa riêng trong phần cứng không thể xuất hoặc khôi phục từ GitHub. Tệp công khai chỉ có giấy phép đã ký và định danh đã băm.");
+    heading(licensePage, "Thiết bị đã cấp phép");
+    deviceCount = label(licensePage, "Đang đọc danh sách…");
+    panel.attach(licensePage);
+
+    heading(communityPage, "Cộng đồng và thông báo");
+    outlineButton(communityPage, "Quản lý diễn đàn", view -> new ForumAdministration(this).open());
+    outlineButton(communityPage, "Nhắn tin riêng", view -> new ForumOwnerChat(this).open());
+    outlineButton(communityPage, "Thông báo cho người dùng", view -> new AnnouncementPanel(this).open());
+
+    heading(systemPage, "Kết nối GitHub");
+    loginButton = primaryButton(systemPage, "Đăng nhập GitHub", view -> login());
+    outlineButton(systemPage, "Tiếp tục từ liên kết đã sao chép", view -> continueFromClipboard());
+    outlineButton(systemPage, "Đồng bộ lại GitHub", view -> synchronize());
+    outlineButton(systemPage, "Hủy đăng nhập GitHub", view -> SyncCoordinator.WORKER.execute(() -> {
+      try { BrowserConnection.cancel(getApplicationContext()); onUi(() -> loginButton.setEnabled(true)); refresh(); }
+      catch (Exception e) { error(e); }
+    }));
+    outlineButton(systemPage, "Token kho ứng dụng", view -> storePanel.openTokenDialog());
+
+    heading(systemPage, "Khóa cấp phép và dữ liệu");
+    outlineButton(systemPage, "Tạo khóa cấp phép", view -> createKey());
+    publicKeyText = label(systemPage, "Chưa tạo khóa cấp phép.");
+    publicKeyText.setTextIsSelectable(true);
+    outlineButton(systemPage, "Sao chép khóa công khai", view -> SyncCoordinator.WORKER.execute(() -> {
+      try { String value = IssuerKeys.publicKey(); onUi(() -> copy("Khóa công khai", value)); }
+      catch (Exception e) { error(e); }
+    }));
+    outlineButton(systemPage, "Quản lý dữ liệu Firebase", view -> new DataCleanup(this).open());
+
+    LinearLayout bottomBar = new LinearLayout(this);
+    bottomBar.setOrientation(LinearLayout.HORIZONTAL);
+    bottomBar.setBackgroundColor(Color.WHITE);
+    bottomBar.setElevation(6 * dp);
+    bottomBar.setPadding(6 * dp, 6 * dp, 6 * dp, 8 * dp);
+
+    String[] tabNames = new String[] { "Kho ứng dụng", "Cấp phép", "Cộng đồng", "Hệ thống" };
+    tabButtons = new Button[tabNames.length];
+    for (int i = 0; i < tabNames.length; i++) {
+      int index = i;
+      Button tab = new Button(this);
+      tab.setText(tabNames[i]);
+      tab.setAllCaps(false);
+      tab.setTextSize(12);
+      tab.setGravity(Gravity.CENTER);
+      tab.setPadding(4 * dp, 10 * dp, 4 * dp, 10 * dp);
+      tab.setOnClickListener(v -> selectTab(index));
+      bottomBar.addView(tab, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+      tabButtons[i] = tab;
+    }
+    ownerShell.addView(bottomBar);
+
+    selectTab(0);
     BrowserConnection.observe(this);
+  }
+
+  private LinearLayout createScrollPage(FrameLayout parent, int dp) {
+    ScrollView scroll = new ScrollView(this);
+    scroll.setFillViewport(true);
+    LinearLayout column = new LinearLayout(this);
+    column.setOrientation(LinearLayout.VERTICAL);
+    column.setPadding(16 * dp, 16 * dp, 16 * dp, 24 * dp);
+    scroll.addView(column);
+    parent.addView(scroll, new FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    return column;
+  }
+
+  private void selectTab(int index) {
+    activeTab = index;
+    int dp = Math.round(getResources().getDisplayMetrics().density);
+    for (int i = 0; i < tabPages.length; i++) {
+      View scrollParent = (View) tabPages[i].getParent();
+      boolean selected = i == index;
+      scrollParent.setVisibility(selected ? View.VISIBLE : View.GONE);
+      Button tab = tabButtons[i];
+      tab.setSelected(selected);
+      GradientDrawable bg = new GradientDrawable();
+      bg.setCornerRadius(16 * dp);
+      if (selected) {
+        bg.setColor(Color.parseColor("#E8F0FE"));
+        tab.setTextColor(Color.parseColor("#1A73E8"));
+        tab.setTypeface(Typeface.DEFAULT_BOLD);
+      } else {
+        bg.setColor(Color.TRANSPARENT);
+        tab.setTextColor(Color.parseColor("#5F6368"));
+        tab.setTypeface(Typeface.DEFAULT);
+      }
+      tab.setBackground(bg);
+    }
+    if (index == 0 && ownerAuthorized && storePanel != null) {
+      storePanel.loadCatalog();
+    }
   }
 
   @Override protected void onNewIntent(Intent intent) {
@@ -156,7 +272,7 @@ public final class MainActivity extends ComponentActivity {
     ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
     CharSequence value = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
     if (value == null || value.length() > 4096) {
-      state.setText("Hãy sao chép liên kết this setup page từ GitHub trước.");
+      state.setText("Hãy sao chép liên kết thiết lập từ GitHub trước.");
       return;
     }
     String link = value.toString().trim();
@@ -201,7 +317,11 @@ public final class MainActivity extends ComponentActivity {
     if (OfficialInstall.verified(this)) {
       BrowserConnection.observe(this);
       if (support != null) support.refreshRole();
-      if (ownerAuthorized) { resumeLogin(); synchronize(); }
+      if (ownerAuthorized) {
+        resumeLogin();
+        synchronize();
+        if (activeTab == 0 && storePanel != null) storePanel.loadCatalog();
+      }
     }
   }
 
@@ -215,32 +335,76 @@ public final class MainActivity extends ComponentActivity {
   }
 
   private TextView label(LinearLayout root, String value) {
+    int dp = Math.round(getResources().getDisplayMetrics().density);
     TextView text = new TextView(this);
     text.setText(value);
-    text.setTextSize(16);
-    text.setPadding(0, 12, 0, 12);
+    text.setTextSize(15);
+    text.setTextColor(Color.parseColor("#374151"));
+    text.setPadding(0, 8 * dp, 0, 8 * dp);
     root.addView(text);
     return text;
   }
 
-  private void title(LinearLayout root, String value) {
-    TextView title = label(root, value);
-    title.setTextSize(21);
+  private TextView heading(LinearLayout root, String value) {
+    int dp = Math.round(getResources().getDisplayMetrics().density);
+    TextView title = new TextView(this);
+    title.setText(value);
+    title.setTextSize(17);
+    title.setTypeface(Typeface.DEFAULT_BOLD);
+    title.setTextColor(Color.parseColor("#1F2937"));
+    title.setPadding(0, 14 * dp, 0, 8 * dp);
+    ViewCompat.setAccessibilityHeading(title, true);
+    root.addView(title);
+    return title;
   }
 
   private EditText input(LinearLayout root, String name) {
+    int dp = Math.round(getResources().getDisplayMetrics().density);
     EditText input = new EditText(this);
     input.setHint(name);
-    root.addView(input);
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(Color.WHITE);
+    bg.setCornerRadius(12 * dp);
+    bg.setStroke(dp, Color.parseColor("#CBD5E1"));
+    input.setBackground(bg);
+    input.setPadding(14 * dp, 12 * dp, 14 * dp, 12 * dp);
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    lp.bottomMargin = 10 * dp;
+    root.addView(input, lp);
     return input;
   }
 
-  private Button button(LinearLayout root, String name, View.OnClickListener listener) {
+  private Button primaryButton(LinearLayout root, String name, View.OnClickListener listener) {
+    return actionButton(root, name, true, listener);
+  }
+
+  private Button outlineButton(LinearLayout root, String name, View.OnClickListener listener) {
+    return actionButton(root, name, false, listener);
+  }
+
+  private Button actionButton(LinearLayout root, String name, boolean primary, View.OnClickListener listener) {
+    int dp = Math.round(getResources().getDisplayMetrics().density);
     Button button = new Button(this);
     button.setText(name);
     button.setAllCaps(false);
     button.setOnClickListener(listener);
-    root.addView(button);
+    GradientDrawable bg = new GradientDrawable();
+    bg.setCornerRadius(22 * dp);
+    if (primary) {
+      bg.setColor(Color.parseColor("#1A73E8"));
+      button.setTextColor(Color.WHITE);
+    } else {
+      bg.setColor(Color.WHITE);
+      bg.setStroke(dp, Color.parseColor("#CBD5E1"));
+      button.setTextColor(Color.parseColor("#1F2937"));
+    }
+    button.setBackground(bg);
+    button.setPadding(16 * dp, 12 * dp, 16 * dp, 12 * dp);
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    lp.bottomMargin = 10 * dp;
+    root.addView(button, lp);
     return button;
   }
 
@@ -315,18 +479,18 @@ public final class MainActivity extends ComponentActivity {
         JSONObject incoming = EnrollmentService.create(this).get("devices");
         JSONObject records = store.importRecords(incoming);
         String status = store.status();
-        StringBuilder report = new StringBuilder("Số thiết bị: ").append(records.length());
+        String report = "Số thiết bị: " + records.length();
         onUi(() -> {
           if (!ownerAuthorized || generation != refreshGeneration.get()) return;
           publicKeyText.setText(key);
-          deviceCount.setText(report.toString());
+          deviceCount.setText(report);
           panel.render(records);
           if (!authBusy) state.setText(status);
         });
       } catch (Exception e) {
         onUi(() -> {
           if (generation != refreshGeneration.get()) return;
-          deviceCount.setText("Chưa tải được danh sách mới nhất. Chọn Tải danh sách thiết bị từ Firebase để thử lại.");
+          deviceCount.setText("Chưa tải được danh sách mới nhất.");
           panel.clear();
         });
         error(e);
@@ -407,6 +571,7 @@ public final class MainActivity extends ComponentActivity {
     super.onActivityResult(requestCode, resultCode, data);
     if (support != null && support.result(requestCode, resultCode, data)) return;
     if (!ownerAuthorized) return;
+    if (storePanel != null && storePanel.onActivityResult(requestCode, resultCode, data)) return;
     if (requestCode == BROWSER_REQUEST) {
       loginButton.setEnabled(true);
       resumeLogin();
@@ -473,13 +638,18 @@ public final class MainActivity extends ComponentActivity {
   void supportOwnerMode(boolean allowed) {
     boolean changed = ownerAuthorized != allowed;
     ownerAuthorized = allowed;
-    ownerSection.setVisibility(allowed ? View.VISIBLE : View.GONE);
+    ownerShell.setVisibility(allowed ? View.VISIBLE : View.GONE);
     if (!allowed) {
       state.setText("");
       if (authentication != null) authentication.cancel();
     }
     if (allowed) {
-      if (changed) { refresh(); synchronize(); resumeLogin(); }
+      if (changed) {
+        refresh();
+        synchronize();
+        resumeLogin();
+        if (activeTab == 0 && storePanel != null) storePanel.loadCatalog();
+      }
       if (getIntent().getData() != null) completeLogin(getIntent().getData());
     }
   }

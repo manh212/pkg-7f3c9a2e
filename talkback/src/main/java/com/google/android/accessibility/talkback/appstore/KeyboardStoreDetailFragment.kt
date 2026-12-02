@@ -32,7 +32,10 @@ class KeyboardStoreDetailFragment : Fragment() {
   private lateinit var secondaryButton: MaterialButton
   private lateinit var removeButton: MaterialButton
 
+  private lateinit var changelogHeading: TextView
+  private lateinit var changelogView: TextView
   private lateinit var descriptionView: TextView
+  private lateinit var highlightsHeading: TextView
   private lateinit var highlightsView: TextView
   private lateinit var infoFooterView: TextView
 
@@ -66,13 +69,17 @@ class KeyboardStoreDetailFragment : Fragment() {
     secondaryButton = view.findViewById(R.id.detail_secondary_button)
     removeButton = view.findViewById(R.id.detail_remove_button)
 
+    changelogHeading = view.findViewById(R.id.detail_changelog_heading)
+    changelogView = view.findViewById(R.id.detail_changelog)
     descriptionView = view.findViewById(R.id.detail_description)
+    highlightsHeading = view.findViewById(R.id.detail_highlights_heading)
     highlightsView = view.findViewById(R.id.detail_highlights)
     infoFooterView = view.findViewById(R.id.detail_info_footer)
 
     ViewCompat.setAccessibilityHeading(titleView, true)
+    ViewCompat.setAccessibilityHeading(changelogHeading, true)
     ViewCompat.setAccessibilityHeading(view.findViewById(R.id.detail_about_heading), true)
-    ViewCompat.setAccessibilityHeading(view.findViewById(R.id.detail_highlights_heading), true)
+    ViewCompat.setAccessibilityHeading(highlightsHeading, true)
 
     val info = KeyboardStoreMeta.infoFor(module)
     iconView.setImageResource(info.iconRes)
@@ -99,10 +106,25 @@ class KeyboardStoreDetailFragment : Fragment() {
     val hasUpdate = installed && release != null && release.revision > installedRev
     val isWorking = state.working == module
     val busy = state.working != null || state.fetching
-    val appName = getString(module.titleRes)
+    val info = KeyboardStoreMeta.infoFor(module)
+    val appName = release?.name ?: getString(module.titleRes)
+    titleView.text = appName
+    activity?.title = appName
+    descriptionView.text = release?.description ?: getString(info.descriptionRes)
+    val highlightsText = release?.highlights ?: getString(info.highlightsRes)
+    highlightsView.text = highlightsText
+    val showHighlights = highlightsText.isNotBlank()
+    highlightsHeading.visibility = if (showHighlights) View.VISIBLE else View.GONE
+    highlightsView.visibility = if (showHighlights) View.VISIBLE else View.GONE
+    val changelogText = release?.changelog
+    val showChangelog = !changelogText.isNullOrBlank()
+    changelogHeading.visibility = if (showChangelog) View.VISIBLE else View.GONE
+    changelogView.visibility = if (showChangelog) View.VISIBLE else View.GONE
+    if (showChangelog) changelogView.text = changelogText
 
     val (statusText, _) = KeyboardStoreMeta.statusFor(context, module, state)
     val metaParts = mutableListOf<String>()
+    release?.author?.let { metaParts += it }
     if (hasUpdate && release != null) {
       metaParts += getString(R.string.keyboard_store_meta_version_update, installedRev, release.versionName)
       metaParts += Formatter.formatShortFileSize(context, release.bytes)
