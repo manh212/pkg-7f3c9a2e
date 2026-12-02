@@ -21,7 +21,7 @@ object PluginCommands {
   const val PREFIX_OPEN = "PLUGIN_OPEN:"
   const val PREFIX_CMD = "PLUGIN_CMD:"
 
-  private val mainHandler = Handler(Looper.getMainLooper())
+  private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
   private val commandExecutor =
     Executors.newCachedThreadPool { runnable ->
       Thread(runnable, "meridian-plugin-cmd").apply { isDaemon = true }
