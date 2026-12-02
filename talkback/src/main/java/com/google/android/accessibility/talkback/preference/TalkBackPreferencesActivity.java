@@ -33,6 +33,7 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import com.google.android.accessibility.talkback.HatsSurveyRequester;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment;
 import com.google.android.accessibility.talkback.appstore.PluginFragmentFactory;
 import com.google.android.accessibility.talkback.migration.MigrationFiles;
 import com.google.android.accessibility.talkback.preference.base.DeveloperPrefFragment;
@@ -200,7 +201,10 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
           if (!entry.actionQuery.isEmpty()) {
             arguments.putString(TalkBackGestureShortcutPreferenceFragment.ACTION_SEARCH_QUERY, entry.actionQuery);
           }
-          PreferenceFragmentCompat destination = getFragmentByName(entry.fragment);
+          Fragment destination =
+              KeyboardStoreFragment.class.getName().equals(entry.fragment)
+                  ? new KeyboardStoreFragment()
+                  : getFragmentByName(entry.fragment);
           destination.setArguments(arguments);
           getSupportFragmentManager()
               .beginTransaction()
