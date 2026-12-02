@@ -67,8 +67,10 @@ Large module-wide TalkBack test selections run in two GitHub Actions shards. Eac
 TalkBack test class is assigned to one shard. Smaller module tasks run once in the final shard.
 Focused selections keep a single job.
 
-Publication waits for validation, assembly and lint all to pass, and the APK signature is checked before
-publication. The selector's own Python tests run in CI when its scripts or
+Publication waits for validation, APK assembly and signature verification.
+Lint runs independently and records its outcome in the Actions summary.
+Lint failures include a warning and retain any available reports and logs.
+The selector's own Python tests run in CI when its scripts or
 workflow change. Gradle caches are restored separately on each runner, so
 parallelization can trade more runner usage for a shorter elapsed build time.
 No builds, tests, lint or packaging run on the coding machine.

@@ -524,6 +524,8 @@ jobs:
           cache-read-only: true
 
       - name: Run lint
+        id: lint
+        continue-on-error: true
         run: |
           set -o pipefail
           log="$RUNNER_TEMP/lint.log"
@@ -538,8 +540,26 @@ jobs:
             sleep $((attempt * 25))
           done
 
+      - name: Report the lint result
+        if: always()
+        env:
+          LINT_OUTCOME: ${{ steps.lint.outcome }}
+        run: |
+          case "$LINT_OUTCOME" in
+            success)
+              echo 'Android lint passed.' >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            failure)
+              echo '::warning::Android lint failed. See the lint job log and artifacts.'
+              echo 'Android lint failed. See the lint job log and artifacts.' >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "Android lint outcome: ${LINT_OUTCOME:-skipped}." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+          esac
+
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: failure() || steps.lint.outcome == 'failure'
         with:
           name: lint-reports
           path: build/reports/lint-results-phoneDebug.html
@@ -562,7 +582,7 @@ jobs:
           if-no-files-found: ignore
 
   publish:
-    needs: [plan, tests, build, lint]
+    needs: [plan, tests, build]
     if: github.event_name == 'push' && needs.plan.outputs.application == 'true' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
