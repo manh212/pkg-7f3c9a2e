@@ -115,14 +115,14 @@ class CommandFragment : TalkbackBaseFragment() {
 
     val shortcutCategory =
       AccessibilitySuitePreferenceCategory(context).apply {
-        key = "pref_command_home_shortcut"
+        this.key = "pref_command_home_shortcut"
         title = getString(R.string.commands_action_pin_home)
         isIconSpaceReserved = false
       }
     screen.addPreference(shortcutCategory)
     shortcutCategory.addPreference(
       AccessibilitySuitePreference(context).apply {
-        key = "pref_command_pin_home"
+        this.key = "pref_command_pin_home"
         isPersistent = false
         isIconSpaceReserved = false
         title = getString(R.string.commands_action_pin_home)

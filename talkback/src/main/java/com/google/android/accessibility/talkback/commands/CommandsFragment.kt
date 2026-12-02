@@ -735,6 +735,9 @@ class CommandCategoryFragment : TalkbackBaseFragment() {
               onChanged = { fill() },
             )
           },
+          onPinToHomeAction = {
+            CommandShortcuts.pinCommand(context, command.value, command.label)
+          },
         ).apply {
           key = "pref_command_${command.value}"
           isPersistent = false
