@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class OfflineRecognitionModelsTest {
-  @Test fun downloadedModelWeightsAreAbsentAndOnlyApprovedFaceWeightsAreBundled() {
+  @Test fun recognitionModelWeightsAreNotBundledInTheHost() {
     val context = RuntimeEnvironment.getApplication()
     fun files(path: String): List<String> = context.assets.list(path).orEmpty().flatMap { name ->
       val child = if (path.isEmpty()) name else "$path/$name"
@@ -21,14 +21,8 @@ class OfflineRecognitionModelsTest {
     }
     val weights = files("").filter { path ->
       listOf(".onnx", ".tflite", ".traineddata", ".pth", ".pt", ".task").any(path::endsWith)
-    }.toSet()
-    val faceWeights = setOf(
-      "models_bundled/fssd_25_8bit_gray_v2.tflite",
-      "models_bundled/fssd_25_8bit_v2.tflite",
-      "models_bundled/fssd_medium_8bit_gray_v5.tflite",
-      "models_bundled/fssd_medium_8bit_v5.tflite",
-    )
-    assertEquals(faceWeights, weights)
+    }
+    assertTrue("Unexpected bundled recognition weights: $weights", weights.isEmpty())
   }
 
   @Test fun featureGroupsDownloadOnlyTheirRequiredModels() {
