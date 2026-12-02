@@ -30,6 +30,7 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.utils.monitor.RecentUserInput
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -39,7 +40,9 @@ internal class LiveLightDialog(
   private val speak: (String, Boolean) -> Unit,
   private val onClosed: () -> Unit,
 ) {
-  private val lightTone = LightToneGenerator()
+  private val lightTone = FeaturePlugins.newEngine(
+    activity, FeaturePlugins.LIGHT, FeaturePlugins.LIGHT_CLASS, LiveLightPlugin::class.java
+  ) ?: LightToneGenerator()
   private val announcements = RecognitionAnnouncements()
 
   private var dialog: AlertDialog? = null

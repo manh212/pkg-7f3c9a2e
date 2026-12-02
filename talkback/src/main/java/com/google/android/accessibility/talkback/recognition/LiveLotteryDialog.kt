@@ -200,7 +200,7 @@ internal class LiveLotteryDialog(
               updateResult(activity.getString(R.string.live_recognition_camera_error))
               return@post
             }
-            onlineQuery.ask(LotteryOnlinePrompt.PROMPT, jpeg, wantsJson = true) { response, error ->
+            onlineQuery.ask(lotteryEngine(activity)?.prompt ?: LotteryOnlinePrompt.PROMPT, jpeg, wantsJson = true) { response, error ->
               if (dismissed || sessionToken != token) return@ask
               captureInFlight = false
               if (error != null) {
@@ -212,7 +212,7 @@ internal class LiveLotteryDialog(
                 updateButtons()
                 return@ask
               }
-              when (val outcome = LotteryOnlineResponseParser.parse(response)) {
+              when (val outcome = lotteryEngine(activity)?.parse(response) ?: LotteryOnlineResponseParser.parse(response)) {
                 LotteryRecognitionOutcome.NotLottery -> {
                   lastTicket = null
                   updateButtons()
@@ -261,7 +261,7 @@ internal class LiveLotteryDialog(
     updateButtons()
     updateResult(activity.getString(R.string.live_recognition_lottery_checking))
     lookupFuture = lookupWorker.submit {
-      val checkResult = LotteryResultChecker.checkOnline(ticket)
+      val checkResult = lotteryEngine(activity)?.checkOnline(ticket) ?: LotteryResultChecker.checkOnline(ticket)
       handler.post {
         if (dismissed || sessionToken != token) return@post
         checkInFlight = false
@@ -390,7 +390,7 @@ internal class LiveLotteryDialog(
     updateButtons()
     updateResult(activity.getString(R.string.live_recognition_lottery_checking))
     lookupFuture = lookupWorker.submit {
-      val result = LotteryResultChecker.checkOnline(saved.ticket)
+      val result = lotteryEngine(activity)?.checkOnline(saved.ticket) ?: LotteryResultChecker.checkOnline(saved.ticket)
       val updated = when (result) {
         is LotteryCheckResult.Won -> saved.copy(status = SavedTicketStatus.WON, lastResultMessage = result.message)
         is LotteryCheckResult.NotWon -> saved.copy(status = SavedTicketStatus.NOT_WON, lastResultMessage = result.message)

@@ -16,11 +16,24 @@
 
 package com.google.android.accessibility.talkback.recognition
 
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
+import com.google.android.accessibility.talkback.appstore.PluginManager
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Messages to and from the Gemini Live API. */
 internal object GeminiLiveProtocol {
+  private fun addon(mode: RecognitionMode): LivePromptPlugin? {
+    val context = PluginManager.applicationContext() ?: return null
+    return when (mode) {
+      RecognitionMode.PEOPLE -> FeaturePlugins.newEngine(
+        context, FeaturePlugins.PEOPLE, FeaturePlugins.PEOPLE_CLASS, LivePromptPlugin::class.java)
+      RecognitionMode.DOORS -> FeaturePlugins.newEngine(
+        context, FeaturePlugins.DOORS, FeaturePlugins.DOORS_CLASS, LivePromptPlugin::class.java)
+      else -> null
+    }
+  }
+
   const val MODEL = "gemini-3.8-live"
 
   fun setup(model: String, language: String): String {
@@ -54,8 +67,8 @@ internal object GeminiLiveProtocol {
     return modes.sortedBy { it.ordinal }.mapNotNull {
       when (it) {
         RecognitionMode.SCENES -> "Scenes: describe the main objects and their relative positions."
-        RecognitionMode.PEOPLE -> "People: describe visible people, their count and left/center/right positions."
-        RecognitionMode.DOORS -> "Doors: describe visible doors, left/center/right, open or closed if clear, handles and readable signs. Do not give directions to approach or open them."
+        RecognitionMode.PEOPLE -> addon(it)?.instruction() ?: "People: describe visible people, their count and left/center/right positions."
+        RecognitionMode.DOORS -> addon(it)?.instruction() ?: "Doors: describe visible doors, left/center/right, open or closed if clear, handles and readable signs. Do not give directions to approach or open them."
         RecognitionMode.POINT_AND_SPEAK -> "Point and Speak: only if an actual pointing index finger is visible, read the text immediately ${if (pointAbove) "above" else "below"} its fingertip. If the target is ambiguous or unreadable, say NONE for this mode."
         else -> null
       }
@@ -75,8 +88,8 @@ internal object GeminiLiveProtocol {
     val questions = modes.sortedBy { it.ordinal }.mapNotNull {
       when (it) {
         RecognitionMode.SCENES -> "What is in this image, and where?"
-        RecognitionMode.PEOPLE -> "How many people are in this image, and where are they?"
-        RecognitionMode.DOORS -> "Is there a door in this image? Where is it, and is it open?"
+        RecognitionMode.PEOPLE -> addon(it)?.question() ?: "How many people are in this image, and where are they?"
+        RecognitionMode.DOORS -> addon(it)?.question() ?: "Is there a door in this image? Where is it, and is it open?"
         RecognitionMode.POINT_AND_SPEAK -> "What text is ${if (pointAbove) "above" else "below"} the pointing finger?"
         else -> null
       }

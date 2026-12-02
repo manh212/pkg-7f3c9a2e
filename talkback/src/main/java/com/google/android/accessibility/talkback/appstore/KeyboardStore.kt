@@ -80,6 +80,17 @@ internal object KeyboardStore {
       release.name ?: release.module?.let { context.getString(it.titleRes) } ?: release.id
     runPlugin(context, release.id, release.module, displayName, Stage.DOWNLOADING) { app, pending ->
       val catalog = KeyboardCatalog(app)
+      val dependency = FeaturePlugins.visionDependency(release.id, release.minHostApi)
+      if (dependency != null && !PluginManager.isInstalled(app, dependency)) {
+        val required = pending.pluginReleases[dependency] ?: catalog.fetchAll()[dependency]
+          ?: throw java.io.IOException("Missing shared vision runtime")
+        val requiredFile = catalog.downloadPlugin(required) {}
+        try {
+          PluginManager.install(app, required.id, requiredFile, required.sha256)
+        } finally {
+          requiredFile.delete()
+        }
+      }
       var previous = -1
       val file =
         catalog.downloadPlugin(release) { bytes ->
@@ -116,6 +127,12 @@ internal object KeyboardStore {
       if (module != null) {
         KeyboardInstaller.remove(app, module)
       } else {
+        if (pluginId == FeaturePlugins.VISION &&
+            PluginManager.listInstalledPlugins(app).any {
+              FeaturePlugins.visionDependency(it.id, it.minHostApi) == pluginId
+            }) {
+          throw java.io.IOException("Installed vision features need this runtime")
+        }
         PluginManager.remove(app, pluginId)
       }
     }

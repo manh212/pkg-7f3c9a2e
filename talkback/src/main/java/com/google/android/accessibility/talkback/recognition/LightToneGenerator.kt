@@ -24,11 +24,11 @@ import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.sin
 
-internal class LightToneGenerator {
+internal class LightToneGenerator : LiveLightPlugin {
   private var lastToneAtMs = -MIN_PULSE_INTERVAL_MS
   private var activeTrack: AudioTrack? = null
 
-  fun playForLux(lux: Float, nowMs: Long) {
+  override fun playForLux(lux: Float, nowMs: Long) {
     if (nowMs - lastToneAtMs < MIN_PULSE_INTERVAL_MS) return
     lastToneAtMs = nowMs
     val freqHz = frequencyForLux(lux)
@@ -81,7 +81,7 @@ internal class LightToneGenerator {
     }
   }
 
-  fun reset() {
+  override fun reset() {
     lastToneAtMs = -MIN_PULSE_INTERVAL_MS
     releaseTrack()
   }

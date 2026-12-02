@@ -29,13 +29,13 @@ import java.time.format.ResolverStyle
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-internal enum class LotteryRegion(val digitCount: Int) {
+enum class LotteryRegion(val digitCount: Int) {
   MIEN_NAM(6),
   MIEN_TRUNG(6),
   MIEN_BAC(5),
 }
 
-internal data class LotteryStation(
+data class LotteryStation(
   val displayName: String,
   val region: LotteryRegion,
   val rssSlug: String,
@@ -43,7 +43,7 @@ internal data class LotteryStation(
   val aliases: List<String>,
 )
 
-internal sealed class ParsedLotteryTicket {
+sealed class ParsedLotteryTicket {
   abstract fun speak(): String
 
   data class Traditional(
@@ -84,13 +84,13 @@ internal sealed class ParsedLotteryTicket {
   }
 }
 
-internal sealed class LotteryRecognitionOutcome {
+sealed class LotteryRecognitionOutcome {
   data class Ticket(val ticket: ParsedLotteryTicket) : LotteryRecognitionOutcome()
   data object NotLottery : LotteryRecognitionOutcome()
   data class Error(val message: String) : LotteryRecognitionOutcome()
 }
 
-internal sealed class LotteryCheckResult {
+sealed class LotteryCheckResult {
   abstract val message: String
 
   data class Won(val prizes: List<String>, val specialPrize: String?, override val message: String) :

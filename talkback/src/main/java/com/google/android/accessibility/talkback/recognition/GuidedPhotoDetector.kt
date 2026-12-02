@@ -114,7 +114,8 @@ internal class GuidedPhotoDetector(private val context: Context) : AutoCloseable
       }
     }
     return frames.analyze(bitmap, foundFaces) { frame ->
-      BitmapImageBuilder(frame).build().use { image -> detectObjects(image, width, height) }
+      val input = frame.copy(Bitmap.Config.ARGB_8888, false) ?: return@analyze emptyList()
+      BitmapImageBuilder(input).build().use { image -> detectObjects(image, width, height) }
     }
   }
 

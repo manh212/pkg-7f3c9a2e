@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.dictation
 
+import java.io.File
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Handler
@@ -30,6 +31,7 @@ import com.google.android.accessibility.talkback.Feedback.EditText.Action.INSERT
 import com.google.android.accessibility.talkback.Feedback.Speech.Action.SILENCE
 import com.google.android.accessibility.talkback.Feedback.Speech.Action.UNSILENCE
 import com.google.android.accessibility.talkback.Pipeline
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.actor.gemini.AiProvider
@@ -527,7 +529,11 @@ class AiDictation(
       }
     }
     if (used == Recognition.ZIPFORMER) {
-      val zipformer = ZipformerTranscriber(ZipformerModels.get(service).directory)
+      val directory = ZipformerModels.get(service).directory
+      val zipformer = FeaturePlugins.newEngine(
+        service, FeaturePlugins.DICTATION, FeaturePlugins.ZIPFORMER_CLASS,
+        SpeechTranscriber::class.java, arrayOf(File::class.java), directory,
+      ) ?: ZipformerTranscriber(directory)
       transcriber = zipformer
       try {
         return zipformer.transcribe(AudioCapture.toFloats(pcm), "vi")?.let { it to false }

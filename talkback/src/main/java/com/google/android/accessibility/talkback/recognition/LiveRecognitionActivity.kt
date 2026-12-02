@@ -52,6 +52,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.LiveData
 import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.actor.gemini.AiProvider
 import com.google.android.accessibility.talkback.actor.gemini.AiService
@@ -99,6 +100,15 @@ class LiveRecognitionActivity : ComponentActivity() {
   private var modelProgressBucket = 0
   private var qrOcrRequested = false
   private var qrOcrFailed = false
+  private val colorEngine by lazy {
+    FeaturePlugins.newEngine(
+      this, FeaturePlugins.COLOR, FeaturePlugins.COLOR_CLASS, LiveColorPlugin::class.java
+    ) ?: ColorRecognizer
+  }
+  private val documentLabelEngine by lazy {
+    FeaturePlugins.newEngine(this, FeaturePlugins.DOCUMENT_LABEL,
+      FeaturePlugins.DOCUMENT_LABEL_CLASS, DocumentLabelPlugin::class.java)
+  }
   private val qrRecognizer by lazy { QrBarcodeRecognizer(applicationContext) }
   private val qrTracker = QrBarcodeTracker()
   private val colorTracker = ColorTracker()
@@ -802,7 +812,7 @@ class LiveRecognitionActivity : ComponentActivity() {
           val ocrReady = OfflineModels.isReady(this, OfflineModels.Group.CAMERA_OCR)
           if (runDoc && !ocrReady) handler.post { if (generation == token && resumed) reconcile() }
           if (runColor) {
-            val sample = ColorRecognizer.detect(this, bitmap)
+            val sample = colorEngine.detect(this, bitmap)
             val spoken = colorTracker.observe(sample, nowMs)
             if (spoken != null) {
               handler.post {
@@ -897,7 +907,8 @@ class LiveRecognitionActivity : ComponentActivity() {
                     reconcile()
                     report(R.string.live_recognition_ocr_error)
                   } else if (confirmedDoc != null) {
-                    announceResult(SOURCE_DOCUMENT, ExpiryDateExtractor.formatDocumentSpeech(confirmedDoc, MAX_TEXT_LENGTH))
+                    announceResult(SOURCE_DOCUMENT, documentLabelEngine?.formatDocumentSpeech(confirmedDoc, MAX_TEXT_LENGTH)
+                      ?: ExpiryDateExtractor.formatDocumentSpeech(confirmedDoc, MAX_TEXT_LENGTH))
                   } else {
                     pendingResults.remove(SOURCE_DOCUMENT)
                     status.setText(R.string.live_recognition_text_confirming)

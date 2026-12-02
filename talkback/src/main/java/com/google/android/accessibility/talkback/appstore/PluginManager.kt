@@ -48,7 +48,7 @@ import org.json.JSONObject
  */
 @Keep
 object PluginManager {
-  const val HOST_API_VERSION = 5
+  const val HOST_API_VERSION = 6
   const val TYPE_KEYBOARD = "keyboard"
   const val TYPE_APP = "app"
   const val TYPE_FEATURE = "feature"
@@ -66,7 +66,11 @@ object PluginManager {
   private val pluginIdPattern = Regex("[a-z0-9_\\-]{2,64}")
 
   @Volatile private var appContext: Context? = null
-  private data class LoadedPlugin(val version: Int, val loader: DexClassLoader)
+  private data class LoadedPlugin(
+    val version: Int,
+    val visionVersion: Int,
+    val loader: DexClassLoader,
+  )
   private val loaders = ConcurrentHashMap<String, LoadedPlugin>()
   private val lock = Any()
 
@@ -288,10 +292,13 @@ object PluginManager {
       val root = pluginDir(context, pluginId)
       var state = readState(root) ?: return null
       if (state.active <= 0) return null
-      loaders[pluginId]?.takeIf { it.version == state.active }?.let { return it.loader }
+      val visionVersion =
+        if (pluginId == FeaturePlugins.VISION) 0 else installedVersion(context, FeaturePlugins.VISION)
+      loaders[pluginId]?.takeIf { it.version == state.active && it.visionVersion == visionVersion }
+        ?.let { return it.loader }
       val loader = createLoaderLocked(context, root, pluginId, state.active)
       if (loader != null) {
-        loaders[pluginId] = LoadedPlugin(state.active, loader)
+        loaders[pluginId] = LoadedPlugin(state.active, visionVersion, loader)
         return loader
       }
       // Automatic A/B rollback if active slot failed to load.
@@ -301,7 +308,7 @@ object PluginManager {
         writeState(root, state)
         val fallback = createLoaderLocked(context, root, pluginId, state.active)
         if (fallback != null) {
-          loaders[pluginId] = LoadedPlugin(state.active, fallback)
+          loaders[pluginId] = LoadedPlugin(state.active, visionVersion, fallback)
           return fallback
         }
       }
@@ -398,9 +405,15 @@ object PluginManager {
       else android.os.Build.SUPPORTED_32_BIT_ABIS
     val libPath = abis.map { File(dir, "lib/$it") }.firstOrNull { it.isDirectory }?.absolutePath
     val dexPath = dexFiles.joinToString(File.pathSeparator) { it.absolutePath }
+    val manifest = runCatching { parseManifest(File(dir, MANIFEST_FILE).readText()) }.getOrNull()
+    val dependency = FeaturePlugins.visionDependency(pluginId, manifest?.minHostApi ?: 1)
+    val parent =
+      if (dependency == null) context.classLoader
+      else classLoaderFor(context, dependency) ?: return null
     return try {
-      if (isolated) IsolatedSdkLoader(dexPath, libPath, context.classLoader)
-      else DexClassLoader(dexPath, null, libPath, context.classLoader)
+      if (isolated) IsolatedSdkLoader(dexPath, libPath, parent)
+      else if (pluginId == FeaturePlugins.DICTATION) SpeechSdkLoader(dexPath, libPath, parent)
+      else DexClassLoader(dexPath, null, libPath, parent)
     } catch (t: Throwable) {
       LogUtils.e(TAG, t, "DexClassLoader creation failed for %s in %s", pluginId, dir.name)
       null
@@ -447,6 +460,18 @@ object PluginManager {
           return findClass(name).also { if (resolve) resolveClass(it) }
         } catch (_: ClassNotFoundException) {
         }
+      }
+      return super.loadClass(name, resolve)
+    }
+  }
+
+  private class SpeechSdkLoader(dexPath: String, libPath: String?, parent: ClassLoader) :
+    DexClassLoader(dexPath, null, libPath, parent) {
+    @Synchronized
+    override fun loadClass(name: String, resolve: Boolean): Class<*> {
+      if (name.startsWith("com.google.android.libraries.assistant.soda.")) {
+        findLoadedClass(name)?.let { return it }
+        return findClass(name).also { if (resolve) resolveClass(it) }
       }
       return super.loadClass(name, resolve)
     }

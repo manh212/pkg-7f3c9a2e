@@ -1,19 +1,20 @@
 package com.google.android.accessibility.talkback.recognition
 
 import android.content.Context
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.imagecaption.OfflineModels
 import android.graphics.Bitmap
 import android.graphics.Color
-import java.io.Closeable
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 import kotlin.math.roundToInt
 
-internal data class CurrencyPrediction(val denomination: Int, val confidence: Float)
+data class CurrencyPrediction(val denomination: Int, val confidence: Float)
 
-internal data class CurrencyInputLayout(val width: Int, val height: Int, val channelsFirst: Boolean) {
+data class CurrencyInputLayout(val width: Int, val height: Int, val channelsFirst: Boolean) {
   companion object {
     fun from(shape: IntArray): CurrencyInputLayout {
       require(shape.size == 4 && shape[0] == 1)
@@ -28,7 +29,7 @@ internal data class CurrencyInputLayout(val width: Int, val height: Int, val cha
   }
 }
 
-internal object CurrencyModelOutput {
+object CurrencyModelOutput {
   val denominations = intArrayOf(1000, 10000, 100000, 2000, 20000, 200000, 5000, 50000, 500000)
   private const val FEATURES = 13
   private const val MIN_CONFIDENCE = 0.78f
@@ -135,7 +136,24 @@ internal class CurrencyTracker {
   }
 }
 
-internal class CurrencyRecognizer(private val context: Context) : Closeable {
+internal class CurrencyRecognizer(context: Context) : CurrencyReaderPlugin by engine(context) {
+  companion object {
+    const val MODEL_ASSET = "vn_currency_yolo11n.tflite"
+
+    fun isAvailable(context: Context): Boolean =
+      OfflineModels.isReady(context, OfflineModels.Group.CURRENCY)
+
+    private fun engine(context: Context): CurrencyReaderPlugin {
+      val file = OfflineModels.file(context, OfflineModels.currency)
+      return FeaturePlugins.newEngine(
+        context, FeaturePlugins.CURRENCY, FeaturePlugins.CURRENCY_CLASS, CurrencyReaderPlugin::class.java,
+        arrayOf(File::class.java), file,
+      ) ?: BundledCurrencyRecognizer(file)
+    }
+  }
+}
+
+private class BundledCurrencyRecognizer(modelFile: File) : CurrencyReaderPlugin {
   private val interpreter: Interpreter
   private val width: Int
   private val height: Int
@@ -152,7 +170,7 @@ internal class CurrencyRecognizer(private val context: Context) : Closeable {
   private val outputBuffer: ByteBuffer
 
   init {
-    val bytes = OfflineModels.file(context, OfflineModels.currency).readBytes()
+    val bytes = modelFile.readBytes()
     val model = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
     model.put(bytes).rewind()
     interpreter = Interpreter(model, Interpreter.Options().setNumThreads(2))
@@ -180,7 +198,7 @@ internal class CurrencyRecognizer(private val context: Context) : Closeable {
     outputBuffer = ByteBuffer.allocateDirect(outputShape.reduce(Int::times) * outputType.byteSize()).order(ByteOrder.nativeOrder())
   }
 
-  fun detect(bitmap: Bitmap): CurrencyPrediction? {
+  override fun detect(bitmap: Bitmap): CurrencyPrediction? {
     val scaled = Bitmap.createScaledBitmap(bitmap, width, height, true)
     try {
       val pixels = IntArray(width * height)
@@ -242,9 +260,4 @@ internal class CurrencyRecognizer(private val context: Context) : Closeable {
 
   override fun close() = interpreter.close()
 
-  companion object {
-    const val MODEL_ASSET = "vn_currency_yolo11n.tflite"
-    fun isAvailable(context: Context): Boolean =
-      OfflineModels.isReady(context, OfflineModels.Group.CURRENCY)
-  }
 }

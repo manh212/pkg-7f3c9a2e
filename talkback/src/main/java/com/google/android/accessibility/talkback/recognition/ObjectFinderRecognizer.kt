@@ -17,6 +17,7 @@
 package com.google.android.accessibility.talkback.recognition
 
 import android.content.Context
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.imagecaption.OfflineModels
 import java.io.File
 import android.graphics.Bitmap
@@ -36,7 +37,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-internal data class DetectedObject(
+data class DetectedObject(
   val classId: Int,
   val labelVi: String,
   val confidence: Float,
@@ -55,7 +56,7 @@ internal data class DetectedObject(
   }
 }
 
-internal object CocoObjectCatalog {
+object CocoObjectCatalog {
   const val NUM_CLASSES = 80
   const val FEATURES = NUM_CLASSES + 4
   const val MIN_CONFIDENCE = 0.48f
@@ -184,12 +185,18 @@ internal object CocoObjectCatalog {
   }
 }
 
-internal interface ObjectFinderRecognizer : Closeable {
+interface ObjectFinderRecognizer : Closeable {
   fun detect(bitmap: Bitmap, targetClassId: Int?): DetectedObject?
 
   companion object {
-    fun open(context: Context): ObjectFinderRecognizer =
-      EfficientDetObjectFinder(context, OfflineModels.file(context, OfflineModels.objects))
+    fun open(context: Context): ObjectFinderRecognizer {
+      val model = OfflineModels.file(context, OfflineModels.objects)
+      return FeaturePlugins.newEngine(
+        context, FeaturePlugins.OBJECT_FINDER, FeaturePlugins.OBJECT_FINDER_CLASS,
+        ObjectFinderRecognizer::class.java, arrayOf(Context::class.java, File::class.java),
+        context.applicationContext, model,
+      ) ?: EfficientDetObjectFinder(context, model)
+    }
 
   }
 }

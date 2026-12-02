@@ -71,7 +71,7 @@ class LotteryCheckReceiver : BroadcastReceiver() {
         earliestPending = minOf(earliestPending, saved.nextCheckAtMs)
         continue
       }
-      when (val result = LotteryResultChecker.checkOnline(saved.ticket)) {
+      when (val result = lotteryEngine(context)?.checkOnline(saved.ticket) ?: LotteryResultChecker.checkOnline(saved.ticket)) {
         is LotteryCheckResult.Won -> {
           val updated = saved.copy(
             status = SavedTicketStatus.WON,

@@ -22,18 +22,18 @@ import android.graphics.Color
 import com.google.android.accessibility.utils.output.ColorNameUtils
 import kotlin.math.roundToInt
 
-internal data class ColorSample(
+data class ColorSample(
   val rgb: Int,
   val label: String,
   val lowLight: Boolean,
 )
 
-internal object ColorRecognizer {
+internal object ColorRecognizer : LiveColorPlugin {
   private const val ROI_FRACTION = 0.12f
   private const val MAX_SAMPLE_DIM = 48
   private const val LOW_LIGHT_VALUE_THRESHOLD = 0.16f
 
-  fun detect(context: Context, bitmap: Bitmap): ColorSample? {
+  override fun detect(context: Context, bitmap: Bitmap): ColorSample? {
     val w = bitmap.width
     val h = bitmap.height
     if (w < 8 || h < 8) return null

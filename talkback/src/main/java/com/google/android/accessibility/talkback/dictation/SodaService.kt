@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.dictation
 
 import android.app.Service
 import android.content.Intent
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -26,6 +27,12 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class SodaService : Service() {
   private val worker = Executors.newSingleThreadExecutor { Thread(it, "soda-recognizer") }
+  private val feature = lazy {
+    FeaturePlugins.newEngine(
+      this, FeaturePlugins.DICTATION, FeaturePlugins.SODA_CLASS, OfflineSodaPlugin::class.java,
+      arrayOf(File::class.java), cacheDir,
+    )
+  }
   private var punctuator: VietnamesePunctuator? = null
   private val messenger = Messenger(Handler(Looper.getMainLooper()) { message ->
     if (message.what == RECOGNIZE) {
@@ -42,6 +49,7 @@ class SodaService : Service() {
 
   override fun onDestroy() {
     worker.shutdownNow()
+    if (feature.isInitialized()) runCatching { feature.value?.close() }
     try {
       punctuator?.close()
     } catch (_: Throwable) {
@@ -94,6 +102,19 @@ class SodaService : Service() {
   }
 
   private fun recognize(id: Int, audio: ParcelFileDescriptor, reply: Messenger) {
+    val models = SodaModels.get(this)
+    if (models.isEngineInstalled()) {
+      feature.value?.let { plugin ->
+        val files = SodaEngineFiles(
+          models.library, SodaModels.LIBRARY_HASH, models.languagePack,
+          models.punctuationModel.takeIf { models.isPunctuationInstalled() },
+          models.punctuationVocab.takeIf { models.isPunctuationInstalled() },
+          AudioCapture.MAX_SECONDS,
+        )
+        plugin.recognize(files, id, audio, reply)
+        return
+      }
+    }
     val failure = AtomicBoolean(false)
     val started = CountDownLatch(1)
     val stopped = CountDownLatch(1)
