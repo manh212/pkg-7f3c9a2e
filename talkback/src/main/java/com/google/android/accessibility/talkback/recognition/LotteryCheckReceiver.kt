@@ -61,6 +61,7 @@ class LotteryCheckReceiver : BroadcastReceiver() {
   }
 
   private fun checkDueTickets(context: Context) {
+    val engine = lotteryEngine(context) ?: return
     val now = System.currentTimeMillis()
     val tickets = LotteryTicketStore.list(context)
     var earliestPending = Long.MAX_VALUE
@@ -71,7 +72,7 @@ class LotteryCheckReceiver : BroadcastReceiver() {
         earliestPending = minOf(earliestPending, saved.nextCheckAtMs)
         continue
       }
-      when (val result = lotteryEngine(context)?.checkOnline(saved.ticket) ?: LotteryResultChecker.checkOnline(saved.ticket)) {
+      when (val result = engine.checkOnline(saved.ticket)) {
         is LotteryCheckResult.Won -> {
           val updated = saved.copy(
             status = SavedTicketStatus.WON,

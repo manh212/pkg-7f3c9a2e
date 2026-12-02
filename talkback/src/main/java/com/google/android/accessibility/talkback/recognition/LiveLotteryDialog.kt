@@ -54,6 +54,7 @@ internal class LiveLotteryDialog(
   private val cameraWorker = Executors.newSingleThreadExecutor()
   private val lookupWorker = Executors.newSingleThreadExecutor()
   private val onlineQuery = OnlineImageQuery(activity)
+  private val addon = lotteryEngine(activity)
 
   private var dialog: AlertDialog? = null
   private var cameraProvider: ProcessCameraProvider? = null
@@ -76,7 +77,16 @@ internal class LiveLotteryDialog(
   private var dismissed = false
   @Volatile private var sessionToken = 0
 
+  private fun missingPackMessage(): String =
+    activity.getString(R.string.optional_feature_install_from_store,
+      activity.getString(R.string.live_recognition_lottery))
+
   fun show() {
+    if (addon == null) {
+      speak(missingPackMessage(), true)
+      dismiss()
+      return
+    }
     val density = activity.resources.displayMetrics.density
     val pad = (16 * density).toInt()
     val column = LinearLayout(activity).apply {
@@ -200,7 +210,8 @@ internal class LiveLotteryDialog(
               updateResult(activity.getString(R.string.live_recognition_camera_error))
               return@post
             }
-            onlineQuery.ask(lotteryEngine(activity)?.prompt ?: LotteryOnlinePrompt.PROMPT, jpeg, wantsJson = true) { response, error ->
+            val engine = addon ?: return@post
+            onlineQuery.ask(engine.prompt, jpeg, wantsJson = true) { response, error ->
               if (dismissed || sessionToken != token) return@ask
               captureInFlight = false
               if (error != null) {
@@ -212,7 +223,7 @@ internal class LiveLotteryDialog(
                 updateButtons()
                 return@ask
               }
-              when (val outcome = lotteryEngine(activity)?.parse(response) ?: LotteryOnlineResponseParser.parse(response)) {
+              when (val outcome = engine.parse(response)) {
                 LotteryRecognitionOutcome.NotLottery -> {
                   lastTicket = null
                   updateButtons()
@@ -261,7 +272,7 @@ internal class LiveLotteryDialog(
     updateButtons()
     updateResult(activity.getString(R.string.live_recognition_lottery_checking))
     lookupFuture = lookupWorker.submit {
-      val checkResult = lotteryEngine(activity)?.checkOnline(ticket) ?: LotteryResultChecker.checkOnline(ticket)
+      val checkResult = addon?.checkOnline(ticket) ?: LotteryCheckResult.Unavailable(missingPackMessage())
       handler.post {
         if (dismissed || sessionToken != token) return@post
         checkInFlight = false
@@ -390,7 +401,7 @@ internal class LiveLotteryDialog(
     updateButtons()
     updateResult(activity.getString(R.string.live_recognition_lottery_checking))
     lookupFuture = lookupWorker.submit {
-      val result = lotteryEngine(activity)?.checkOnline(saved.ticket) ?: LotteryResultChecker.checkOnline(saved.ticket)
+      val result = addon?.checkOnline(saved.ticket) ?: LotteryCheckResult.Unavailable(missingPackMessage())
       val updated = when (result) {
         is LotteryCheckResult.Won -> saved.copy(status = SavedTicketStatus.WON, lastResultMessage = result.message)
         is LotteryCheckResult.NotWon -> saved.copy(status = SavedTicketStatus.NOT_WON, lastResultMessage = result.message)

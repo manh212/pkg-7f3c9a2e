@@ -7,6 +7,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.imagecaption.installOfflineOcrTestModels
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import org.junit.After
@@ -55,6 +56,7 @@ class SubtitleControllerTest {
   @Before fun setUp() {
     service = Robolectric.setupService(TestService::class.java)
     installOfflineOcrTestModels(service)
+    FeaturePlugins.setInstalledForTest(FeaturePlugins.OCR, true)
     SharedPreferencesUtils.getSharedPreferences(service).edit().clear()
       .putString(SubtitleSettings.ENGINE, SubtitleSettings.OFFLINE_ENGINE).putString(SubtitleSettings.REGION, "full").commit()
     speaker = Speaker()
@@ -65,7 +67,13 @@ class SubtitleControllerTest {
     handlerRemoveCaptures()
   }
 
-  @After fun tearDown() { controller.shutdown() }
+  @After fun tearDown() {
+    try {
+      controller.shutdown()
+    } finally {
+      FeaturePlugins.clearTestOverrides()
+    }
+  }
 
   @Test fun changingAppsStopsCompletelyAndComingBackDoesNotRestart() {
     service.foregroundPackage = "other.app"
