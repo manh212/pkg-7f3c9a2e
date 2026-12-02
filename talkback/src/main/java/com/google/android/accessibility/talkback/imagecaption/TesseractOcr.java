@@ -87,19 +87,25 @@ public final class TesseractOcr {
 
   @Nullable
   public static String recognizeCameraText(Context context, Bitmap bitmap, boolean useVietOcr) {
-    if (!useVietOcr && !FeaturePlugins.isOfflineOcrInstalled(context)) {
+    return recognizeCameraText(context, bitmap, useVietOcr, FeaturePlugins.OCR);
+  }
+
+  @Nullable
+  public static String recognizeCameraText(
+      Context context, Bitmap bitmap, boolean useVietOcr, String featureId) {
+    if (!useVietOcr && !FeaturePlugins.isOcrAvailable(context, featureId)) {
       return null;
     }
     if (!DeviceLicenseManager.allows(context, "ocr")) {
       return null;
     }
     OfflineModels.Group group =
-        useVietOcr ? OfflineModels.Group.CAMERA_VIETOCR : OfflineModels.Group.CAMERA_OCR;
+        useVietOcr ? OfflineModels.Group.CAMERA_VIETOCR : OfflineModels.ocrGroup(featureId);
     if (!OfflineModels.isReady(context, group)) {
       OfflineModels.request(context, group);
       return null;
     }
-    List<TextLine> lines = RemoteOcr.recognize(context, bitmap, false, useVietOcr);
+    List<TextLine> lines = RemoteOcr.recognize(context, bitmap, false, useVietOcr, featureId);
     if (lines == null) {
       return null;
     }

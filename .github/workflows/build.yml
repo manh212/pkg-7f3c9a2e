@@ -579,10 +579,10 @@ jobs:
           with open(sys.argv[1], encoding="utf-8") as catalog:
               plugins = json.load(catalog)["plugins"]
           required = {
-              "local_llm": 3, "live_qr_barcode": 3, "offline_ocr": 4, "offline_translation": 5,
-              "vision_runtime": 6, "guided_photo": 6, "object_finder": 6, "currency_reader": 6,
-              "offline_dictation": 6, "live_light": 6, "live_color": 6, "live_lottery": 6,
-              "live_document_label": 6, "live_people": 6, "live_doors": 6,
+              "local_llm": 3, "live_qr_barcode": 7, "offline_ocr": 7, "offline_translation": 5,
+              "guided_photo": 7, "object_finder": 7, "currency_reader": 7,
+              "offline_dictation": 7, "live_light": 6, "live_color": 6, "live_lottery": 6,
+              "live_document_label": 7, "live_people": 6, "live_doors": 6,
           }
           missing = [name for name, minimum_api in required.items() if
               not plugins.get(name, {}).get("feature") or not plugins[name].get("sha256")

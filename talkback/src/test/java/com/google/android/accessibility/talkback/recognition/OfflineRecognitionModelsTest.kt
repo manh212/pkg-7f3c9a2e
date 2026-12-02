@@ -29,6 +29,8 @@ class OfflineRecognitionModelsTest {
     val camera = OfflineModels.models(OfflineModels.Group.CAMERA_OCR)
     assertEquals(listOf(OfflineModels.detector, OfflineModels.vietnamese), camera)
     assertEquals(OfflineModels.models(OfflineModels.Group.SCREEN_OCR), camera)
+    assertEquals(camera, OfflineModels.models(OfflineModels.Group.DOCUMENT_LABEL))
+    assertEquals(camera, OfflineModels.models(OfflineModels.Group.QR_IDENTITY))
     assertFalse(camera.any { it in listOf(OfflineModels.encoder, OfflineModels.decoder, OfflineModels.vocabulary) })
     assertEquals(listOf(OfflineModels.currency), OfflineModels.models(OfflineModels.Group.CURRENCY))
     assertEquals(listOf(OfflineModels.objects), OfflineModels.models(OfflineModels.Group.OBJECTS))

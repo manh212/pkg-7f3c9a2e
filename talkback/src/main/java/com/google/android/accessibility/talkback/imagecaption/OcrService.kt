@@ -27,6 +27,7 @@ import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
 import android.util.Log
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import java.io.File
 import java.util.concurrent.Executors
 import org.json.JSONArray
@@ -84,7 +85,10 @@ class OcrService : Service() {
             val lines = if (data.getBoolean(KEY_CAMERA, false)) {
               VietOcrEngine.recognize(applicationContext, bitmap)
             } else {
-              OcrEngine.recognize(applicationContext, bitmap, data.getBoolean(KEY_INCLUDE_WORDS, false))
+              OcrEngine.recognize(
+                applicationContext, bitmap, data.getBoolean(KEY_INCLUDE_WORDS, false),
+                data.getString(KEY_FEATURE) ?: FeaturePlugins.OCR,
+              )
             }
             if (lines == null) {
               Message.obtain(null, MSG_FAILED)
@@ -158,6 +162,7 @@ class OcrService : Service() {
     const val KEY_IMAGE_PATH = "image_path"
     const val KEY_INCLUDE_WORDS = "include_words"
     const val KEY_CAMERA = "camera_vietocr"
+    const val KEY_FEATURE = "ocr_feature"
     const val KEY_RESULT_JSON = "result_json"
     const val KEY_TEXT = "text"
     const val KEY_LEFT = "left"

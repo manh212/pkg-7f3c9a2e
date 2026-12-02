@@ -14,9 +14,11 @@ internal object OcrModelDownload {
     status.postValue(Status(value.progress, value.failed))
   }
 
-  @JvmStatic fun directory(context: Context) = File(context.filesDir, "offline-ocr-v1")
+  @JvmStatic fun directory(context: Context) = detectorFile(context).parentFile ?: File(context.filesDir, "offline-ocr-v1")
 
-  @JvmStatic fun detectorFile(context: Context) = OfflineModels.file(context, OfflineModels.detector)
+  @JvmStatic @JvmOverloads
+  fun detectorFile(context: Context, group: OfflineModels.Group = OfflineModels.Group.SCREEN_OCR) =
+    OfflineModels.file(context, OfflineModels.detector, group)
 
   @JvmStatic fun isReady(context: Context): Boolean =
     OfflineModels.isReady(context, OfflineModels.Group.SCREEN_OCR)

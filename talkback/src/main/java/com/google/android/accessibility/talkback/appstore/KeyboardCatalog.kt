@@ -160,6 +160,7 @@ internal class KeyboardCatalog(private val context: Context) {
       while (keys.hasNext()) {
         val pluginId = keys.next()
         require(pluginId.matches(pluginIdPattern)) { "Invalid plugin id: $pluginId" }
+        if (pluginId == FeaturePlugins.VISION && hostApiVersion >= FeaturePlugins.STANDALONE_API) continue
         val item = plugins.optJSONObject(pluginId) ?: continue
         val module = modulesById[pluginId]
         val versionCode = item.getInt("versionCode")

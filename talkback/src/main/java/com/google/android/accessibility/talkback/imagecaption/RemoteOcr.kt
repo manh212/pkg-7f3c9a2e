@@ -29,6 +29,7 @@ import android.os.IBinder
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.io.File
 import java.io.FileOutputStream
@@ -122,6 +123,7 @@ object RemoteOcr {
     bitmap: Bitmap,
     includeWords: Boolean,
     camera: Boolean = false,
+    featureId: String = FeaturePlugins.OCR,
   ): List<TesseractOcr.TextLine>? {
     val app = context.applicationContext
     synchronized(lock) { appContext = app }
@@ -139,6 +141,7 @@ object RemoteOcr {
       request.data.putString(OcrService.KEY_IMAGE_PATH, imageFile.path)
       request.data.putBoolean(OcrService.KEY_INCLUDE_WORDS, includeWords)
       request.data.putBoolean(OcrService.KEY_CAMERA, camera)
+      request.data.putString(OcrService.KEY_FEATURE, featureId)
       messenger.send(request)
       val reply =
         try {

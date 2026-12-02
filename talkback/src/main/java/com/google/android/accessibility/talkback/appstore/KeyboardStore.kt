@@ -6,6 +6,8 @@ import android.os.Looper
 import android.widget.Toast
 import androidx.lifecycle.MutableLiveData
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.dictation.ZipformerModels
+import java.io.IOException
 import java.util.concurrent.Executors
 
 internal object KeyboardStore {
@@ -101,6 +103,12 @@ internal object KeyboardStore {
           }
         }
       try {
+        if (release.id == FeaturePlugins.DICTATION && release.minHostApi >= FeaturePlugins.STANDALONE_API) {
+          state.postValue(pending.copy(stage = Stage.DOWNLOADING, progress = null))
+          if (!ZipformerModels.get(app).prepareForInstallation()) {
+            throw IOException("Could not prepare the Vietnamese dictation model")
+          }
+        }
         state.postValue(pending.copy(stage = Stage.INSTALLING, progress = null))
         val mod = release.module
         if (mod != null) {

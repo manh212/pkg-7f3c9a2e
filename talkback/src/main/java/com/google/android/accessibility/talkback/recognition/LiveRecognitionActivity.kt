@@ -236,7 +236,7 @@ class LiveRecognitionActivity : ComponentActivity() {
         }
         if (finished.isNotEmpty()) {
           val failed = finished.filter { states[it]?.failed == true }.toSet()
-          if (OfflineModels.Group.CAMERA_OCR in failed && qrOcrRequested) qrOcrFailed = true
+          if (OfflineModels.Group.QR_IDENTITY in failed && qrOcrRequested) qrOcrFailed = true
           enabled.removeAll { modelGroup(it) in failed }
           waitingModels.removeAll(finished.toSet())
           reconcile()
@@ -616,7 +616,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     if (enabled.isNotEmpty()) handler.post(runningCheck)
     val required = enabled.mapNotNull(::modelGroup).toMutableSet()
     if (RecognitionMode.QR_BARCODE in enabled && qrOcrRequested && !qrOcrFailed) {
-      required += OfflineModels.Group.CAMERA_OCR
+      required += OfflineModels.Group.QR_IDENTITY
     }
     val missing = required.filterNot { OfflineModels.isReady(this, it) }.toSet()
     val added = missing - waitingModels
@@ -647,7 +647,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun modelGroup(mode: RecognitionMode): OfflineModels.Group? = when (mode) {
-    RecognitionMode.DOCUMENT_LABEL -> OfflineModels.Group.CAMERA_OCR
+    RecognitionMode.DOCUMENT_LABEL -> OfflineModels.Group.DOCUMENT_LABEL
     else -> null
   }
 
@@ -658,7 +658,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     if (waitingModels.isEmpty()) return
     val groups = enabled.mapNotNull(::modelGroup).toMutableSet()
     if (RecognitionMode.QR_BARCODE in enabled && qrOcrRequested && !qrOcrFailed) {
-      groups += OfflineModels.Group.CAMERA_OCR
+      groups += OfflineModels.Group.QR_IDENTITY
     }
     val total = groups.sumOf { OfflineModels.models(it).sumOf { model -> model.size } }
     val completed = groups.sumOf { group ->
@@ -813,8 +813,8 @@ class LiveRecognitionActivity : ComponentActivity() {
         try {
           if (generation != token) return@execute
           val nowMs = SystemClock.elapsedRealtime()
-          val ocrReady = OfflineModels.isReady(this, OfflineModels.Group.CAMERA_OCR)
-          if (runDoc && !ocrReady) handler.post { if (generation == token && resumed) reconcile() }
+          val documentReady = runDoc && OfflineModels.isReady(this, OfflineModels.Group.DOCUMENT_LABEL)
+          if (runDoc && !documentReady) handler.post { if (generation == token && resumed) reconcile() }
           if (runColor) {
             val sample = colorEngine?.detect(this, bitmap)
             val spoken = colorTracker.observe(sample, nowMs)
@@ -826,7 +826,7 @@ class LiveRecognitionActivity : ComponentActivity() {
               }
             }
           }
-          val alignment = if (ocrReady && runDoc) {
+          val alignment = if (documentReady) {
             try {
               DocumentAlignmentScanner.analyze(bitmap)
             } catch (error: RuntimeException) {
@@ -834,39 +834,24 @@ class LiveRecognitionActivity : ComponentActivity() {
               DocumentAlignmentResult(DocumentAlignmentState.READY, "")
             }
           } else null
-          var originalTextRead = false
-          var originalText: String? = null
-          var framedTextRead = false
-          var framedText: String? = null
-          fun readText(corners: Array<Point>? = null): String? {
-            fun recognize(source: Bitmap): String? {
+          fun readText(featureId: String, corners: Array<Point>? = null): String? {
+            val source = corners?.let { DocumentAlignmentScanner.dewarp(bitmap, it) } ?: bitmap
+            return try {
               val prepared = DocumentAlignmentScanner.prepareForCameraOcr(source, upscaleSmallText = false)
-              return try {
-                TesseractOcr.recognizeCameraText(this, prepared)
+              try {
+                TesseractOcr.recognizeCameraText(this, prepared, false, featureId)
               } finally {
                 if (prepared !== source) prepared.recycle()
               }
+            } finally {
+              if (source !== bitmap) source.recycle()
             }
-            if (corners != null && framedTextRead) return framedText
-            val dewarped = corners?.let { DocumentAlignmentScanner.dewarp(bitmap, it) }
-            if (dewarped != null) {
-              framedTextRead = true
-              framedText = try {
-                recognize(dewarped)
-              } finally {
-                dewarped.recycle()
-              }
-              return framedText
-            }
-            if (!originalTextRead) {
-              originalText = recognize(bitmap)
-              originalTextRead = true
-            }
-            return originalText
           }
           if (runQr) {
             val scanned = qrRecognizer.decode(bitmap)
-            if (scanned != null && QrContentFormatter.needsIdentityText(scanned) && !ocrReady &&
+            val qrOcrAvailable = FeaturePlugins.isOcrAvailable(this, FeaturePlugins.QR_BARCODE)
+            val qrOcrReady = qrOcrAvailable && OfflineModels.isReady(this, OfflineModels.Group.QR_IDENTITY)
+            if (scanned != null && QrContentFormatter.needsIdentityText(scanned) && qrOcrAvailable && !qrOcrReady &&
                 !qrOcrRequested && !qrOcrFailed && scanned.rawValue.length in listOf(9, 12) &&
                 DeviceLicenseManager.allows(this, "ocr")) {
               handler.post {
@@ -876,8 +861,8 @@ class LiveRecognitionActivity : ComponentActivity() {
                 }
               }
             }
-            val decoded = if (scanned != null && QrContentFormatter.needsIdentityText(scanned) && ocrReady) {
-              val cardText = readText()
+            val decoded = if (scanned != null && QrContentFormatter.needsIdentityText(scanned) && qrOcrReady) {
+              val cardText = readText(FeaturePlugins.QR_BARCODE)
               val identity = cardText?.let { QrContentFormatter.formatIdentityText(scanned, it) }
               if (identity != null) scanned.copy(spokenText = identity) else scanned
             } else scanned
@@ -900,7 +885,7 @@ class LiveRecognitionActivity : ComponentActivity() {
                 }
               }
               is DocumentAlignmentTracker.Decision.Capture -> {
-                val rawDocText = readText(decision.corners)
+                val rawDocText = readText(FeaturePlugins.DOCUMENT_LABEL, decision.corners)
                 val confirmedDoc = rawDocText?.let {
                   documentTextTracker.observe(it.take(MAX_TEXT_LENGTH), SystemClock.elapsedRealtime())
                 }

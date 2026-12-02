@@ -48,7 +48,7 @@ import org.json.JSONObject
  */
 @Keep
 object PluginManager {
-  const val HOST_API_VERSION = 6
+  const val HOST_API_VERSION = FeaturePlugins.STANDALONE_API
   const val TYPE_KEYBOARD = "keyboard"
   const val TYPE_APP = "app"
   const val TYPE_FEATURE = "feature"
@@ -292,13 +292,15 @@ object PluginManager {
       val root = pluginDir(context, pluginId)
       var state = readState(root) ?: return null
       if (state.active <= 0) return null
-      val visionVersion =
-        if (pluginId == FeaturePlugins.VISION) 0 else installedVersion(context, FeaturePlugins.VISION)
-      loaders[pluginId]?.takeIf { it.version == state.active && it.visionVersion == visionVersion }
+      fun visionVersion(): Int =
+        FeaturePlugins.visionDependency(pluginId, readManifest(context, pluginId)?.minHostApi ?: 1)
+          ?.let { installedVersion(context, it) } ?: 0
+      val currentVisionVersion = visionVersion()
+      loaders[pluginId]?.takeIf { it.version == state.active && it.visionVersion == currentVisionVersion }
         ?.let { return it.loader }
       val loader = createLoaderLocked(context, root, pluginId, state.active)
       if (loader != null) {
-        loaders[pluginId] = LoadedPlugin(state.active, visionVersion, loader)
+        loaders[pluginId] = LoadedPlugin(state.active, currentVisionVersion, loader)
         return loader
       }
       // Automatic A/B rollback if active slot failed to load.
@@ -308,7 +310,7 @@ object PluginManager {
         writeState(root, state)
         val fallback = createLoaderLocked(context, root, pluginId, state.active)
         if (fallback != null) {
-          loaders[pluginId] = LoadedPlugin(state.active, visionVersion, fallback)
+          loaders[pluginId] = LoadedPlugin(state.active, visionVersion(), fallback)
           return fallback
         }
       }

@@ -2,8 +2,9 @@ package com.google.android.accessibility.talkback.appstore
 
 import android.content.Context
 import androidx.annotation.VisibleForTesting
-import java.util.concurrent.ConcurrentHashMap
 import com.google.android.accessibility.talkback.imagecaption.OcrRecognizerPlugin
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 internal object FeaturePlugins {
   const val LOCAL_LLM = "local_llm"
@@ -23,6 +24,7 @@ internal object FeaturePlugins {
   const val LOTTERY = "live_lottery"
   const val PEOPLE = "live_people"
   const val DOORS = "live_doors"
+  const val STANDALONE_API = 7
   private const val PACKAGE = "com.google.android.accessibility.talkback.plugins"
   const val CURRENCY_CLASS = "$PACKAGE.CurrencyReaderPluginEngine"
   const val OBJECT_FINDER_CLASS = "$PACKAGE.ObjectFinderPluginEngine"
@@ -37,8 +39,7 @@ internal object FeaturePlugins {
   const val LOCAL_LLM_CLASS = "$PACKAGE.LocalLlmPluginEngine"
   const val QR_BARCODE_CLASS = "$PACKAGE.QrBarcodePluginEngine"
   private const val OCR_CLASS = "$PACKAGE.TesseractPluginEngine"
-  private var ocrClass: Class<*>? = null
-  private var ocr: OcrRecognizerPlugin? = null
+  private val ocrEngines = mutableMapOf<String, Pair<Class<*>, OcrRecognizerPlugin>>()
 
   fun usesNoBackupStorage(id: String): Boolean =
     id in packagesInPrivateStorage
@@ -50,10 +51,23 @@ internal object FeaturePlugins {
   )
 
   fun visionDependency(id: String, minimumApi: Int): String? =
-    VISION.takeIf { minimumApi >= 6 && id in setOf(GUIDED_PHOTO, CURRENCY, OBJECT_FINDER) }
+    VISION.takeIf { minimumApi == 6 && id in setOf(GUIDED_PHOTO, CURRENCY, OBJECT_FINDER) }
 
   fun packageDependency(id: String, minimumApi: Int): String? =
-    if (id == DOCUMENT_LABEL && minimumApi >= 6) OCR else visionDependency(id, minimumApi)
+    if (id == DOCUMENT_LABEL && minimumApi == 6) OCR else visionDependency(id, minimumApi)
+
+  fun isStandalone(context: Context, id: String): Boolean =
+    (PluginManager.readManifest(context, id)?.minHostApi ?: 0) >= STANDALONE_API
+
+  fun bundledAsset(context: Context, id: String, relativePath: String): File? =
+    PluginManager.activePluginDir(context, id)?.let { File(it, "assets/$relativePath") }
+
+  @JvmStatic
+  fun ocrSource(context: Context, featureId: String): String =
+    when (featureId) {
+      DOCUMENT_LABEL, QR_BARCODE -> if (isStandalone(context, featureId)) featureId else OCR
+      else -> OCR
+    }
 
   fun <T> newEngine(
     context: Context,
@@ -80,6 +94,10 @@ internal object FeaturePlugins {
   fun isOfflineOcrInstalled(context: Context?): Boolean = isInstalled(context, OCR)
 
   @JvmStatic
+  fun isOcrAvailable(context: Context, featureId: String): Boolean =
+    isInstalled(context, ocrSource(context, featureId))
+
+  @JvmStatic
   @VisibleForTesting
   fun setInstalledForTest(id: String, installed: Boolean?) {
     if (installed == null) testOverrides.remove(id) else testOverrides[id] = installed
@@ -92,15 +110,23 @@ internal object FeaturePlugins {
   fun hasIsolatedSdk(id: String): Boolean = id == GUIDED_PHOTO || id == OFFLINE_TRANSLATION
 
   @JvmStatic
+  @JvmOverloads
   @Synchronized
-  fun loadOcr(context: Context): OcrRecognizerPlugin? {
-    val activeClass = load(context, OCR, OCR_CLASS)
-    if (ocrClass != activeClass) {
-      ocrClass = activeClass
-      ocr = runCatching { activeClass?.getConstructor()?.newInstance() as? OcrRecognizerPlugin }
-        .getOrNull()
+  fun loadOcr(context: Context, featureId: String = OCR): OcrRecognizerPlugin? {
+    val id = ocrSource(context, featureId)
+    val activeClass = if (id == OCR) load(context, id, OCR_CLASS)
+      else PluginManager.loadClassOrNull(context, id, OCR_CLASS)
+    val cached = ocrEngines[id]
+    if (cached != null && cached.first == activeClass) return cached.second
+    ocrEngines.remove(id)
+    if (activeClass == null) return null
+    val engine = runCatching {
+      activeClass.getConstructor().newInstance() as? OcrRecognizerPlugin
+    }.getOrNull()
+    if (engine != null) {
+      ocrEngines[id] = activeClass to engine
     }
-    return ocr
+    return engine
   }
 
   fun load(context: Context, id: String, className: String): Class<*>? {

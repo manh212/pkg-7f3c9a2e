@@ -23,6 +23,7 @@ import android.graphics.Rect;
 import androidx.annotation.Nullable;
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins;
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager;
+import java.io.File;
 import java.util.List;
 
 public final class OcrEngine {
@@ -34,13 +35,20 @@ public final class OcrEngine {
   @Nullable
   public static List<TesseractOcr.TextLine> recognize(
       Context context, Bitmap bitmap, boolean includeWords) {
-    if (!DeviceLicenseManager.allows(context, "ocr") || !OcrModelDownload.isReady(context)) {
+    return recognize(context, bitmap, includeWords, FeaturePlugins.OCR);
+  }
+
+  @Nullable
+  public static List<TesseractOcr.TextLine> recognize(
+      Context context, Bitmap bitmap, boolean includeWords, String featureId) {
+    OfflineModels.Group group = OfflineModels.ocrGroup(featureId);
+    if (!DeviceLicenseManager.allows(context, "ocr") || !OfflineModels.isReady(context, group)) {
       return null;
     }
-    OcrRecognizerPlugin plugin = FeaturePlugins.loadOcr(context);
+    File detector = OcrModelDownload.detectorFile(context, group);
+    OcrRecognizerPlugin plugin = FeaturePlugins.loadOcr(context, featureId);
     return plugin == null ? null : plugin.recognize(
-        context, OcrModelDownload.detectorFile(context), OcrModelDownload.directory(context),
-        bitmap, includeWords);
+        context, detector, detector.getParentFile(), bitmap, includeWords);
   }
 
   public static Rect projectWord(int[] box, float[] corners, int lineWidth, int width, int height) {

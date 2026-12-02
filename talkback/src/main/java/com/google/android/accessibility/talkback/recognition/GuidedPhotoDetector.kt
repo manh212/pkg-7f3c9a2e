@@ -25,7 +25,12 @@ internal class GuidedPhotoDetector(private val context: Context) : AutoCloseable
   fun analyze(bitmap: Bitmap): PhotoObservation {
     val foundFaces = extension.detectFaces(bitmap)
     return frames.analyze(bitmap, foundFaces) {
-      val models = listOf(OfflineModels.guidedObjects, OfflineModels.objects).mapNotNull { asset ->
+      val assets = if (FeaturePlugins.isStandalone(context, FeaturePlugins.GUIDED_PHOTO)) {
+        listOf(OfflineModels.guidedObjects)
+      } else {
+        listOf(OfflineModels.guidedObjects, OfflineModels.objects)
+      }
+      val models = assets.mapNotNull { asset ->
         OfflineModels.file(context, asset).takeIf { it.isFile && it.length() == asset.size }
       }
       extension.detectObjects(bitmap, models.toTypedArray())

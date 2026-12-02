@@ -98,6 +98,13 @@ class ZipformerModels private constructor(context: Context) {
   /** The model is usable only when every file is present at its published size. */
   fun isInstalled(): Boolean = Part.entries.all { file(it).length() == it.sizeBytes }
 
+  fun prepareForInstallation(): Boolean {
+    if (isInstalled()) return true
+    startDownload()
+    return worker.submit<Boolean> { isInstalled() }.get()
+  }
+
+  @Synchronized
   fun startDownload() {
     if (state is State.Downloading) return
     directory.mkdirs()

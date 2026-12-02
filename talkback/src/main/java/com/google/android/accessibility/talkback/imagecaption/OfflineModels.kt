@@ -3,12 +3,15 @@ package com.google.android.accessibility.talkback.imagecaption
 import android.content.Context
 import androidx.lifecycle.MutableLiveData
 import com.google.android.accessibility.talkback.actor.gemini.local.ModelDownloader
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 internal object OfflineModels {
-  enum class Group { SCREEN_OCR, CAMERA_OCR, CAMERA_VIETOCR, CURRENCY, OBJECTS, GUIDED_PHOTO }
+  enum class Group {
+    SCREEN_OCR, CAMERA_OCR, CAMERA_VIETOCR, DOCUMENT_LABEL, QR_IDENTITY, CURRENCY, OBJECTS, GUIDED_PHOTO
+  }
   data class Status(val progress: Int? = null, val failed: Boolean = false)
   data class Model(val path: String, val url: String, val size: Long, val sha256: String)
 
@@ -42,11 +45,31 @@ internal object OfflineModels {
   private val fileLocks = ConcurrentHashMap<String, Any>()
   val status = MutableLiveData<Map<Group, Status>>(emptyMap())
 
-  @JvmStatic fun file(context: Context, model: Model) = File(context.filesDir, model.path)
+  @JvmStatic
+  @JvmOverloads
+  fun file(context: Context, model: Model, group: Group? = null): File {
+    val packageId = when {
+      group == Group.DOCUMENT_LABEL -> FeaturePlugins.ocrSource(context, FeaturePlugins.DOCUMENT_LABEL)
+      group == Group.QR_IDENTITY -> FeaturePlugins.ocrSource(context, FeaturePlugins.QR_BARCODE)
+      model == currency -> FeaturePlugins.CURRENCY
+      model == objects -> FeaturePlugins.OBJECT_FINDER
+      model == guidedObjects -> FeaturePlugins.GUIDED_PHOTO
+      else -> FeaturePlugins.OCR
+    }
+    return FeaturePlugins.bundledAsset(context, packageId, model.path)
+      ?.takeIf { it.isFile && it.length() == model.size }
+      ?: File(context.filesDir, model.path)
+  }
+
+  @JvmStatic fun ocrGroup(featureId: String): Group = when (featureId) {
+    FeaturePlugins.DOCUMENT_LABEL -> Group.DOCUMENT_LABEL
+    FeaturePlugins.QR_BARCODE -> Group.QR_IDENTITY
+    else -> Group.CAMERA_OCR
+  }
 
   fun models(group: Group): List<Model> = when (group) {
     Group.SCREEN_OCR -> listOf(detector, vietnamese)
-    Group.CAMERA_OCR -> listOf(detector, vietnamese)
+    Group.CAMERA_OCR, Group.DOCUMENT_LABEL, Group.QR_IDENTITY -> listOf(detector, vietnamese)
     Group.CAMERA_VIETOCR -> listOf(detector, encoder, decoder, vocabulary)
     Group.CURRENCY -> listOf(currency)
     Group.OBJECTS -> listOf(objects)
@@ -54,7 +77,7 @@ internal object OfflineModels {
   }
 
   @JvmStatic fun isReady(context: Context, group: Group): Boolean =
-    models(group).all { model -> file(context, model).let { it.isFile && it.length() == model.size } }
+    models(group).all { model -> file(context, model, group).let { it.isFile && it.length() == model.size } }
 
   fun state(group: Group): Status = states[group] ?: Status()
 
@@ -75,7 +98,7 @@ internal object OfflineModels {
       var shown = -1
       val success = try {
         required.all { model ->
-          val target = file(app, model)
+          val target = file(app, model, group)
           synchronized(fileLocks.getOrPut(model.path) { Any() }) {
             val ready = target.isFile && target.length() == model.size
             val result = ready || ModelDownloader().download(
