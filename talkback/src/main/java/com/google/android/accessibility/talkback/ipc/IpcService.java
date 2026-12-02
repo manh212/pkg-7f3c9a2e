@@ -85,13 +85,20 @@ public class IpcService extends Service {
                   if (msg.sendingUid != android.os.Process.myUid()) {
                     return;
                   }
-                  Bundle data = msg.getData();
-                  ResultReceiver result =
-                      BundleCompat.getParcelable(
-                          data, EXTRA_IMPORT_LAUNCHER_RESULT, ResultReceiver.class);
-                  Bundle fields = data.getBundle(EXTRA_LAUNCHER_RUNTIME_FIELDS);
-                  if (fields != null) {
-                    LauncherRuntimeBridge.handle(IpcService.this, msg.arg1, fields, result);
+                  ResultReceiver result = null;
+                  try {
+                    Bundle data = msg.getData();
+                    result = BundleCompat.getParcelable(
+                        data, EXTRA_IMPORT_LAUNCHER_RESULT, ResultReceiver.class);
+                    Bundle fields = data.getBundle(EXTRA_LAUNCHER_RUNTIME_FIELDS);
+                    if (fields != null) {
+                      LauncherRuntimeBridge.handle(IpcService.this, msg.arg1, fields, result);
+                    }
+                  } catch (RuntimeException | LinkageError e) {
+                    LogUtils.e(TAG, e, "Launcher runtime request %d failed", msg.arg1);
+                    if (result != null) {
+                      LauncherRuntimeBridge.sendResult(result, 0, null);
+                    }
                   }
                 }
                 case MSG_IMPORT_LAUNCHER_LAYOUT -> {

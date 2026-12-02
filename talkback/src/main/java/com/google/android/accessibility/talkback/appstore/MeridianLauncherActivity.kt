@@ -13,20 +13,20 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
-import android.os.Process
 import android.os.ResultReceiver
 import android.view.KeyEvent
 import android.widget.Toast
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.ipc.IpcService
 import com.google.android.accessibility.talkback.notificationlist.NotificationListActivity
+import com.google.android.accessibility.talkback.report.CrashLog
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 
 /**
  * Static Home launcher shell Activity (`CATEGORY_HOME`, disabled by default in AndroidManifest.xml)
  * enabled only when the `meridian_launcher` `.mpk` plugin is installed from Meridian Store.
  *
- * Runs in an isolated `:meridian_launcher` process so launcher crashes never disrupt TalkBack.
+ * Runs in the `:meridian_launcher` process. Reader features are reached through IPC.
  */
 class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, MeridianLauncherRuntimeHost {
   private var appHost: MeridianLauncherHost? = null
@@ -111,7 +111,10 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
 
       override fun onNullBinding(name: ComponentName) = onServiceDisconnected(name)
     }
-    if (bindService(Intent(this, IpcService::class.java), connection, Context.BIND_AUTO_CREATE)) {
+    val bound = runCatching {
+      bindService(Intent(this, IpcService::class.java), connection, Context.BIND_AUTO_CREATE)
+    }.onFailure { LogUtils.w(TAG, "Cannot bind launcher runtime: %s", it.javaClass.simpleName) }
+    if (bound.getOrDefault(false)) {
       runtimeConnections.add(connection)
     } else {
       receiver?.send(0, null)
@@ -195,7 +198,6 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    installCrashGuard()
     super.onCreate(savedInstanceState)
     try {
       val instance = MeridianLauncherIntegration.createHost(this)
@@ -207,18 +209,14 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
       val view = instance.onCreateView(this, savedInstanceState)
       if (view.parent == null) setContentView(view)
       launcherPreferences.registerOnSharedPreferenceChangeListener(keySettingsListener)
-      syncLauncherKeys()
     } catch (t: Throwable) {
       LogUtils.e(TAG, t, "Failed to start meridian_launcher plugin")
+      CrashLog.recordLauncherFailure(this, t)
       failAndFinish()
+      return
     }
-  }
-
-  private fun installCrashGuard() {
-    Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
-      LogUtils.e(TAG, throwable, "Uncaught exception in :meridian_launcher process")
-      runCatching { finish() }
-      Process.killProcess(Process.myPid())
+    runCatching { syncLauncherKeys() }.onFailure {
+      LogUtils.e(TAG, it, "Failed to sync launcher settings")
     }
   }
 

@@ -47,11 +47,11 @@ object LauncherLayoutReader {
   fun start(context: Context, targetPackage: String, result: ResultReceiver) {
     val service = TalkBackService.getInstance()
     if (service == null || !TalkBackService.isServiceActive() || PauseController.isPaused()) {
-      result.send(MeridianLauncherImportHost.RESULT_SERVICE_OFF, null)
+      LauncherRuntimeBridge.sendResult(result, MeridianLauncherImportHost.RESULT_SERVICE_OFF, null)
       return
     }
     if (targetPackage == context.packageName || !running.compareAndSet(false, true)) {
-      result.send(MeridianLauncherImportHost.RESULT_UNAVAILABLE, null)
+      LauncherRuntimeBridge.sendResult(result, MeridianLauncherImportHost.RESULT_UNAVAILABLE, null)
       return
     }
     LauncherRuntimeBridge.stop()
@@ -95,7 +95,7 @@ object LauncherLayoutReader {
     val watchdog = Runnable {
       if (completed.compareAndSet(false, true)) {
         running.set(false)
-        receiver.send(MeridianLauncherImportHost.RESULT_UNAVAILABLE, null)
+        LauncherRuntimeBridge.sendResult(receiver, MeridianLauncherImportHost.RESULT_UNAVAILABLE, null)
       }
     }
 
@@ -117,8 +117,11 @@ object LauncherLayoutReader {
           }.toMap()
         if (completed.get()) return
         openingStarted = SystemClock.uptimeMillis()
-        receiver.send(MeridianLauncherImportHost.RESULT_READY, null)
-        awaitHome()
+        if (LauncherRuntimeBridge.sendResult(receiver, MeridianLauncherImportHost.RESULT_READY, null)) {
+          awaitHome()
+        } else {
+          finish(MeridianLauncherImportHost.RESULT_UNAVAILABLE)
+        }
       } catch (_: RuntimeException) {
         finish(MeridianLauncherImportHost.RESULT_UNAVAILABLE)
       }
@@ -360,7 +363,9 @@ object LauncherLayoutReader {
         putString(MeridianLauncherImportHost.KEY_SCREEN, pages.joinToString(PAGE_SEPARATOR.toString()))
         putString(MeridianLauncherImportHost.KEY_DOCK, dock.joinToString(CELL_SEPARATOR.toString(), transform = ::clean))
       }
-      receiver.send(code, data)
+      if (!LauncherRuntimeBridge.sendResult(receiver, code, data)) {
+        LauncherRuntimeBridge.sendResult(receiver, MeridianLauncherImportHost.RESULT_UNAVAILABLE, null)
+      }
       if (opened) {
         val root = currentRoot()
         if (root != null) {

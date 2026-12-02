@@ -82,8 +82,12 @@ class NotificationListService : NotificationListenerService() {
     instance = this
     rebindHandler.removeCallbacksAndMessages(null)
     // Notifications already in the shade aren't new.
-    runCatching { activeNotifications }.getOrNull()?.forEach {
-      postedTexts[it.key] = Posted(textOf(it.notification), it.notification.`when`)
+    runCatching { activeNotifications }.getOrNull()?.forEach { item ->
+      try {
+        postedTexts[item.key] = Posted(textOf(item.notification), item.notification.`when`)
+      } catch (e: RuntimeException) {
+        Log.w(TAG, "Cannot read an existing notification", e)
+      }
     }
     SharedPreferencesUtils.getSharedPreferences(this)
       .registerOnSharedPreferenceChangeListener(switchListener)
@@ -305,7 +309,7 @@ class NotificationListService : NotificationListenerService() {
     private const val REBIND_CHECK_MS = 3_000L
 
     /** The connected listener, through which notifications are dismissed. */
-    var instance: NotificationListService? = null
+    @Volatile var instance: NotificationListService? = null
       private set
   }
 }

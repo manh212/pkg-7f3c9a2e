@@ -16,7 +16,9 @@
 
 package com.google.android.accessibility.talkback.report
 
+import android.app.Application
 import android.content.Context
+import android.os.Build
 import android.os.Process
 import java.io.File
 import java.text.SimpleDateFormat
@@ -29,6 +31,7 @@ import java.util.Locale
  */
 object CrashLog {
   private const val FILE_NAME = "last_crash.txt"
+  private const val LAUNCHER_FILE_NAME = "last_launcher_crash.txt"
   private const val MAX_CHARS = 20_000
   /** A crash older than this is left out of reports. */
   private const val MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
@@ -36,25 +39,38 @@ object CrashLog {
   /** Records uncaught exceptions of this process, then lets the earlier handler run. */
   @JvmStatic
   fun install(context: Context) {
-    val storage = context.applicationContext.createDeviceProtectedStorageContext()
+    val process = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Application.getProcessName()
+      else context.packageName
+    val filename = if (process.endsWith(":meridian_launcher")) LAUNCHER_FILE_NAME else FILE_NAME
     val earlier = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-      try {
-        val time = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT).format(Date())
-        val text =
-          "$time pid ${Process.myPid()} thread ${thread.name}\n" + throwable.stackTraceToString()
-        file(storage).writeText(text.take(MAX_CHARS))
-      } catch (t: Throwable) {
-        // Nothing more can be done while the process is crashing.
-      }
+      write(context, filename, process, thread, throwable)
       earlier?.uncaughtException(thread, throwable)
+    }
+  }
+
+  fun recordLauncherFailure(context: Context, throwable: Throwable) {
+    write(context, LAUNCHER_FILE_NAME, "${context.packageName}:meridian_launcher", Thread.currentThread(), throwable)
+  }
+
+  private fun write(context: Context, filename: String, process: String, thread: Thread, throwable: Throwable) {
+    runCatching {
+      val time = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT).format(Date())
+      val text =
+        "$time process $process pid ${Process.myPid()} thread ${thread.name}\n" + throwable.stackTraceToString()
+      file(context, filename).writeText(text.take(MAX_CHARS))
     }
   }
 
   /** The last crash, if it was in the last week, or null. */
   @JvmStatic
   fun read(context: Context): String? {
-    val file = file(context.applicationContext.createDeviceProtectedStorageContext())
+    return listOf(FILE_NAME, LAUNCHER_FILE_NAME).mapNotNull { recent(context, it) }
+      .joinToString("\n\n").takeIf { it.isNotBlank() }
+  }
+
+  private fun recent(context: Context, filename: String): String? {
+    val file = file(context, filename)
     if (!file.isFile || System.currentTimeMillis() - file.lastModified() > MAX_AGE_MS) return null
     return runCatching { file.readText() }.getOrNull()?.takeIf { it.isNotBlank() }
   }
@@ -62,8 +78,10 @@ object CrashLog {
   /** Forgets the last crash, once a report has carried it. */
   @JvmStatic
   fun clear(context: Context) {
-    file(context.applicationContext.createDeviceProtectedStorageContext()).delete()
+    file(context, FILE_NAME).delete()
+    file(context, LAUNCHER_FILE_NAME).delete()
   }
 
-  private fun file(storage: Context) = File(storage.filesDir, FILE_NAME)
+  private fun file(context: Context, filename: String) =
+    File(context.applicationContext.createDeviceProtectedStorageContext().filesDir, filename)
 }
