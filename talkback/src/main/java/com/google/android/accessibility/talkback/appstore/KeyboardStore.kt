@@ -80,10 +80,10 @@ internal object KeyboardStore {
       release.name ?: release.module?.let { context.getString(it.titleRes) } ?: release.id
     runPlugin(context, release.id, release.module, displayName, Stage.DOWNLOADING) { app, pending ->
       val catalog = KeyboardCatalog(app)
-      val dependency = FeaturePlugins.visionDependency(release.id, release.minHostApi)
+      val dependency = FeaturePlugins.packageDependency(release.id, release.minHostApi)
       if (dependency != null && !PluginManager.isInstalled(app, dependency)) {
         val required = pending.pluginReleases[dependency] ?: catalog.fetchAll()[dependency]
-          ?: throw java.io.IOException("Missing shared vision runtime")
+          ?: throw java.io.IOException("Missing required feature package")
         val requiredFile = catalog.downloadPlugin(required) {}
         try {
           PluginManager.install(app, required.id, requiredFile, required.sha256)
@@ -127,11 +127,10 @@ internal object KeyboardStore {
       if (module != null) {
         KeyboardInstaller.remove(app, module)
       } else {
-        if (pluginId == FeaturePlugins.VISION &&
-            PluginManager.listInstalledPlugins(app).any {
-              FeaturePlugins.visionDependency(it.id, it.minHostApi) == pluginId
+        if (PluginManager.listInstalledPlugins(app).any {
+              FeaturePlugins.packageDependency(it.id, it.minHostApi) == pluginId
             }) {
-          throw java.io.IOException("Installed vision features need this runtime")
+          throw java.io.IOException("An installed feature needs this package")
         }
         PluginManager.remove(app, pluginId)
       }

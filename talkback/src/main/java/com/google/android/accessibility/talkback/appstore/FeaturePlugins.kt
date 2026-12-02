@@ -52,6 +52,9 @@ internal object FeaturePlugins {
   fun visionDependency(id: String, minimumApi: Int): String? =
     VISION.takeIf { minimumApi >= 6 && id in setOf(GUIDED_PHOTO, CURRENCY, OBJECT_FINDER) }
 
+  fun packageDependency(id: String, minimumApi: Int): String? =
+    if (id == DOCUMENT_LABEL && minimumApi >= 6) OCR else visionDependency(id, minimumApi)
+
   fun <T> newEngine(
     context: Context,
     id: String,
