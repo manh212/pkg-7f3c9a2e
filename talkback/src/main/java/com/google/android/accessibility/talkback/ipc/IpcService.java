@@ -28,7 +28,10 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
 import android.os.RemoteException;
+import android.os.ResultReceiver;
+import androidx.core.os.BundleCompat;
 import androidx.annotation.MainThread;
+import com.google.android.accessibility.talkback.appstore.LauncherLayoutReader;
 import com.google.android.accessibility.talkback.imagecaption.ImageCaptionUtils.CaptionType;
 import com.google.android.accessibility.talkback.trainingcommon.PageConfig.PageId;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
@@ -57,6 +60,9 @@ public class IpcService extends Service {
   public static final int MSG_DOWNLOAD_IMAGE_DESCRIPTION = 9;
 
   public static final int MSG_NOTIFY_HAS_TRAINING_BANNER = 10;
+  public static final int MSG_IMPORT_LAUNCHER_LAYOUT = 11;
+  public static final String EXTRA_IMPORT_LAUNCHER_PACKAGE = "launcher_package";
+  public static final String EXTRA_IMPORT_LAUNCHER_RESULT = "launcher_result";
 
   /**
    * Receives the data from {@link IpcClient} or sends the response to {@link IpcClient}.
@@ -72,6 +78,19 @@ public class IpcService extends Service {
               LogUtils.v(TAG, "handleMessage(): %s", msg.what);
 
               switch (msg.what) {
+                case MSG_IMPORT_LAUNCHER_LAYOUT -> {
+                  if (msg.sendingUid != android.os.Process.myUid()) {
+                    return;
+                  }
+                  Bundle data = msg.getData();
+                  ResultReceiver result =
+                      BundleCompat.getParcelable(
+                          data, EXTRA_IMPORT_LAUNCHER_RESULT, ResultReceiver.class);
+                  String target = data.getString(EXTRA_IMPORT_LAUNCHER_PACKAGE);
+                  if (target != null && result != null) {
+                    LauncherLayoutReader.start(IpcService.this, target, result);
+                  }
+                }
                 case MSG_REQUEST_GESTURES -> {
                   Messenger clientMessenger = msg.replyTo;
                   if (clientMessenger == null || sClientCallback == null) {

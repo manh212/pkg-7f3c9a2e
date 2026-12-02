@@ -213,6 +213,7 @@
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.selector.SelectorController$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginAppHost { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.MeridianLauncherHost { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.MeridianLauncherImportHost { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginCommandHost { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginManager { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginManager$* { *; }
