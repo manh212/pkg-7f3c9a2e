@@ -858,6 +858,10 @@ public class TalkBackService extends AccessibilityServiceCompat
   private SingleTapTypingController singleTapTypingController;
   /** Version the live re-apply of the typing preferences is still owed for, or 0 when none. */
   private long pendingLiveReapplyVersionCode;
+  private static final long POST_UPDATE_TOUCH_RESET_START_DELAY_MS = 150L;
+  private static final long POST_UPDATE_TOUCH_RESET_RESTORE_DELAY_MS = 250L;
+  private final Handler postUpdateTouchResetHandler = new Handler(Looper.getMainLooper());
+  private @Nullable Runnable postUpdateTouchResetRunnable;
   private StuckTouchController stuckTouchController;
   private PauseController pauseController;
   private AudioDeviceRouter audioDeviceRouter;
@@ -1199,6 +1203,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       singleTapTypingController = null;
     }
 
+    cancelPostUpdateTouchExplorationReset();
     if (stuckTouchController != null) {
       stuckTouchController.shutdown();
       stuckTouchController = null;
@@ -4685,10 +4690,6 @@ public class TalkBackService extends AccessibilityServiceCompat
     applyTouchExplorationPreference();
 
     if (FeatureSupport.isMultiFingerGestureSupported() && !yieldingToOtherScreenReader) {
-      requestServiceFlag(
-          AccessibilityServiceInfo.FLAG_REQUEST_MULTI_FINGER_GESTURES
-              | AccessibilityServiceInfo.FLAG_REQUEST_2_FINGER_PASSTHROUGH,
-          /* newValue= */ true);
       resetTouchExplorePassThrough();
     }
 
@@ -5136,20 +5137,29 @@ public class TalkBackService extends AccessibilityServiceCompat
           AccessibilityServiceInfo.FLAG_REQUEST_MULTI_FINGER_GESTURES
               | AccessibilityServiceInfo.FLAG_REQUEST_2_FINGER_PASSTHROUGH;
     }
-    requestServiceFlag(touchFlags, requestedState);
-    if (!requestedState) {
-      requestServiceFlag(FLAG_SERVICE_HANDLES_DOUBLE_TAP, false);
-    } else if (shouldHandleDoubleTap()) {
-      requestServiceFlag(FLAG_SERVICE_HANDLES_DOUBLE_TAP, true);
-    }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-      AccessibilityServiceInfo info = getServiceInfo();
-      if (info != null) {
+    final AccessibilityServiceInfo info = getServiceInfo();
+    if (info != null) {
+      int updatedFlags = info.flags;
+      if (requestedState) {
+        updatedFlags |= touchFlags;
+        if (shouldHandleDoubleTap()) {
+          updatedFlags |= FLAG_SERVICE_HANDLES_DOUBLE_TAP;
+        }
+      } else {
+        updatedFlags &= ~(touchFlags | FLAG_SERVICE_HANDLES_DOUBLE_TAP);
+      }
+      boolean sourcesChanged = false;
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         int desiredSources = requestedState ? InputDevice.SOURCE_TOUCHSCREEN : 0;
         if (info.getMotionEventSources() != desiredSources) {
           info.setMotionEventSources(desiredSources);
-          setServiceInfo(info);
+          sourcesChanged = true;
         }
+      }
+      if (updatedFlags != info.flags || sourcesChanged) {
+        info.flags = updatedFlags;
+        LogUtils.v(TAG, "Accessibility Service flag changed: 0x%X", info.flags);
+        setServiceInfo(info);
       }
     }
     forgetTouchInteraction("touch exploration toggled");
@@ -5693,8 +5703,54 @@ public class TalkBackService extends AccessibilityServiceCompat
       pendingLiveReapplyVersionCode = pending;
       singleTapTypingController.setKeyboardWindowPresentCallback(
           this::consumePendingLiveReapply);
+      schedulePostUpdateTouchExplorationReset();
     } catch (Throwable t) {
       LogUtils.w(TAG, "Could not arm the live re-apply of the typing preferences: %s", t);
+    }
+  }
+
+  private void schedulePostUpdateTouchExplorationReset() {
+    cancelPostUpdateTouchExplorationReset();
+    if (!supportsTouchScreen
+        || PauseController.isPaused()
+        || yieldingToOtherScreenReader
+        || com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this)
+        || !getBooleanPref(
+            R.string.pref_explore_by_touch_key, R.bool.pref_explore_by_touch_default)) {
+      return;
+    }
+    Runnable restoreStep =
+        () -> {
+          postUpdateTouchResetRunnable = null;
+          if (!isServiceActive()) {
+            return;
+          }
+          applyTouchExplorationPreference();
+          if (FeatureSupport.isMultiFingerGestureSupported() && !yieldingToOtherScreenReader) {
+            resetTouchExplorePassThrough();
+          }
+        };
+    Runnable dropStep =
+        () -> {
+          if (!isServiceActive()) {
+            postUpdateTouchResetRunnable = null;
+            return;
+          }
+          if (FeatureSupport.isMultiFingerGestureSupported() && !yieldingToOtherScreenReader) {
+            resetTouchExplorePassThrough();
+          }
+          requestTouchExploration(false);
+          postUpdateTouchResetRunnable = restoreStep;
+          postUpdateTouchResetHandler.postDelayed(restoreStep, POST_UPDATE_TOUCH_RESET_RESTORE_DELAY_MS);
+        };
+    postUpdateTouchResetRunnable = dropStep;
+    postUpdateTouchResetHandler.postDelayed(dropStep, POST_UPDATE_TOUCH_RESET_START_DELAY_MS);
+  }
+
+  private void cancelPostUpdateTouchExplorationReset() {
+    if (postUpdateTouchResetRunnable != null) {
+      postUpdateTouchResetHandler.removeCallbacks(postUpdateTouchResetRunnable);
+      postUpdateTouchResetRunnable = null;
     }
   }
 

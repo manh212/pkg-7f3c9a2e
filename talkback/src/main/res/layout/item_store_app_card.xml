@@ -8,6 +8,7 @@
     android:layout_marginBottom="12dp"
     android:clickable="true"
     android:focusable="true"
+    android:screenReaderFocusable="true"
     app:cardBackgroundColor="@color/store_card_bg"
     app:cardCornerRadius="16dp"
     app:cardElevation="1dp"
@@ -17,29 +18,27 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:importantForAccessibility="noHideDescendants"
         android:orientation="vertical"
         android:padding="16dp">
 
-        <!-- Top row: Icon + Title/Meta + Status pill -->
         <LinearLayout
-            android:id="@+id/app_card_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <FrameLayout
-                android:layout_width="50dp"
-                android:layout_height="50dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_store_icon_container">
 
                 <ImageView
                     android:id="@+id/app_card_icon"
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:layout_gravity="center"
-                    android:contentDescription="@null"
-                    android:importantForAccessibility="no" />
+                    android:contentDescription="@null" />
             </FrameLayout>
 
             <LinearLayout
@@ -49,13 +48,36 @@
                 android:layout_weight="1"
                 android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/app_card_title"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/store_text_primary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/app_card_title"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/store_text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/app_card_status_pill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_store_status_pill"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:paddingTop="3dp"
+                        android:paddingBottom="3dp"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/app_card_meta"
@@ -64,23 +86,9 @@
                     android:layout_marginTop="2dp"
                     android:textColor="@color/store_text_secondary"
                     android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/app_card_status_pill"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:background="@drawable/bg_store_status_pill"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:paddingTop="3dp"
-                    android:paddingBottom="3dp"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Short Tagline -->
         <TextView
             android:id="@+id/app_card_tagline"
             android:layout_width="match_parent"
@@ -91,12 +99,11 @@
             android:textColor="@color/store_text_secondary"
             android:textSize="14sp" />
 
-        <!-- Live Install/Download Progress (only visible while working on this module) -->
         <LinearLayout
             android:id="@+id/app_card_progress_box"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:orientation="vertical"
             android:visibility="gone">
 
@@ -112,44 +119,9 @@
                 android:id="@+id/app_card_progress_bar"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="6dp"
-                android:layout_marginTop="6dp"
-                android:max="100"
-                android:progressTint="@color/store_icon_tint"
-                android:indeterminateTint="@color/store_icon_tint" />
-        </LinearLayout>
-
-        <!-- Action Row -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/app_card_primary_button"
-                style="@style/Widget.MaterialComponents.Button"
-                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:minHeight="48dp"
-                android:textAllCaps="false"
-                app:backgroundTint="@color/store_icon_tint"
-                app:cornerRadius="12dp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/app_card_details_button"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:minHeight="48dp"
-                android:text="@string/keyboard_store_btn_details"
-                android:textAllCaps="false"
-                android:textColor="@color/store_text_primary"
-                app:cornerRadius="12dp"
-                app:strokeColor="@color/store_card_stroke" />
+                android:layout_marginTop="4dp"
+                android:max="100" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

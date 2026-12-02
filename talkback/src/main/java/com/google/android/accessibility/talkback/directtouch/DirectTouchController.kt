@@ -99,6 +99,7 @@ class DirectTouchController(
   private var singleTapToType = readSingleTapToType()
   private var vietnameseKeyboardBounds: Rect? = null
   private var vietnameseKeyboardClosing = false
+  private var vietnameseImeWindowSeen = false
   private var keyboard = readSelectedKeyboard()
   private val keyboardObserver = object : ContentObserver(handler) {
     override fun onChange(selfChange: Boolean) {
@@ -186,6 +187,7 @@ class DirectTouchController(
     if (bounds == vietnameseKeyboardBounds) return
     vietnameseKeyboardBounds = bounds?.let(::Rect)
     vietnameseKeyboardClosing = bounds == null
+    if (bounds == null) vietnameseImeWindowSeen = false
     refreshVietnameseKeyboardTouch()
   }
 
@@ -502,6 +504,13 @@ class DirectTouchController(
     val region = Region()
     if (vietnameseKeyboardClosing) return region
     val ownImeWindows = imeWindows.filter { rootPackage(it) == service.packageName }
+    if (ownImeWindows.isNotEmpty()) {
+      vietnameseImeWindowSeen = true
+    } else if (vietnameseImeWindowSeen) {
+      vietnameseImeWindowSeen = false
+      vietnameseKeyboardBounds = null
+      return region
+    }
     val foreignImeVisible = imeWindows.any { window ->
       val pkg = rootPackage(window)
       pkg != null && pkg != service.packageName

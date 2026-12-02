@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/store_tab_available"
+        android:icon="@drawable/ic_store_tab_available"
+        android:title="@string/keyboard_store_tab_available" />
+    <item
+        android:id="@+id/store_tab_installed"
+        android:icon="@drawable/ic_store_tab_installed"
+        android:title="@string/keyboard_store_tab_installed" />
+    <item
+        android:id="@+id/store_tab_updates"
+        android:icon="@drawable/ic_store_tab_updates"
+        android:title="@string/keyboard_store_tab_updates" />
+</menu>

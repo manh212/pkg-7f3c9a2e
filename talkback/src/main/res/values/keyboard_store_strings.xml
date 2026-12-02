@@ -6,78 +6,71 @@
     <string name="keyboard_store_remove">Gỡ %1$s</string>
     <string name="keyboard_store_remove_confirm">Gỡ</string>
     <string name="keyboard_store_heading">%1$s, %2$s</string>
-    <string name="keyboard_store_enable">Mở cài đặt để bật bàn phím</string>
+    <string name="keyboard_store_enable">Bật bàn phím</string>
     <string name="keyboard_store_choose">Chọn bàn phím</string>
-    <string name="keyboard_store_retry">Tải lại danh mục</string>
+    <string name="keyboard_store_retry">Thử lại</string>
     <string name="keyboard_store_installed">Đã cài</string>
     <string name="keyboard_store_not_installed">Chưa cài</string>
-    <string name="keyboard_store_fetching">Đang tải danh mục</string>
-    <string name="keyboard_store_unavailable">Chưa tải được danh mục gói</string>
+    <string name="keyboard_store_fetching">Đang kiểm tra</string>
+    <string name="keyboard_store_unavailable">Không tải được danh sách ứng dụng</string>
     <string name="keyboard_store_requires_android_11">Cần Android 9 trở lên</string>
     <string name="keyboard_store_downloading">Đang tải, %1$d phần trăm</string>
-    <string name="keyboard_store_waiting">Đang cài đặt gói</string>
-    <string name="keyboard_store_failed">Thao tác với bàn phím không thành công</string>
+    <string name="keyboard_store_waiting">Đang cài đặt</string>
+    <string name="keyboard_store_failed">Thao tác không thành công</string>
     <string name="keyboard_store_switch_first">Hãy chuyển sang một bàn phím khác trước khi gỡ bàn phím đang dùng.</string>
-    <string name="keyboard_store_remove_prompt">Gỡ %1$s? Cài đặt bàn phím được giữ cho lần cài lại.</string>
+    <string name="keyboard_store_remove_prompt">Gỡ %1$s? Cài đặt bàn phím được giữ lại cho lần cài sau.</string>
 
-    <!-- New Store UI strings -->
-    <string name="keyboard_store_hero_title">Kho tiện ích Meridian</string>
-    <string name="keyboard_store_hero_subtitle">Cài đặt và cập nhật các gói tính năng mở rộng độc lập mà không cần cài lại ứng dụng chính.</string>
-    <string name="keyboard_store_refresh_button">Làm mới</string>
-    <string name="keyboard_store_summary_counts">%1$d tiện ích • %2$d đã cài</string>
-    <string name="keyboard_store_summary_updates">%1$d bản cập nhật mới</string>
-    <string name="keyboard_store_section_updates">Cần cập nhật</string>
-    <string name="keyboard_store_section_installed">Đã cài đặt</string>
-    <string name="keyboard_store_section_explore">Khám phá tiện ích</string>
-    <string name="keyboard_store_category_keyboard">Bàn phím</string>
-    <string name="keyboard_store_publisher">Meridian • Gói mở rộng độc lập</string>
+    <string name="keyboard_store_search">Tìm kiếm</string>
+    <string name="keyboard_store_search_hint">Tìm ứng dụng</string>
+    <string name="keyboard_store_search_close">Đóng tìm kiếm</string>
+    <string name="keyboard_store_search_empty">Không tìm thấy ứng dụng phù hợp</string>
+
+    <string name="keyboard_store_tab_available">Chưa cài</string>
+    <string name="keyboard_store_tab_installed">Đã cài</string>
+    <string name="keyboard_store_tab_updates">Cập nhật</string>
+
+    <string name="keyboard_store_empty_available">Tất cả ứng dụng đã được cài đặt</string>
+    <string name="keyboard_store_empty_installed">Chưa cài ứng dụng nào</string>
+    <string name="keyboard_store_empty_updates">Không có bản cập nhật</string>
+    <string name="keyboard_store_check_updates">Kiểm tra cập nhật</string>
+    <string name="keyboard_store_updates_count">%1$d bản cập nhật</string>
+
     <string name="keyboard_store_status_active">Đang sử dụng</string>
     <string name="keyboard_store_status_enabled">Đã bật</string>
-    <string name="keyboard_store_status_installed_disabled">Đã cài • Chưa bật</string>
+    <string name="keyboard_store_status_installed_disabled">Chưa bật</string>
     <string name="keyboard_store_status_update_available">Có bản cập nhật</string>
+
     <string name="keyboard_store_btn_install_short">Cài đặt</string>
     <string name="keyboard_store_btn_install_with_size">Cài đặt (%1$s)</string>
     <string name="keyboard_store_btn_update_short">Cập nhật</string>
     <string name="keyboard_store_btn_update_to">Cập nhật lên %1$s</string>
     <string name="keyboard_store_btn_enable_short">Bật bàn phím</string>
     <string name="keyboard_store_btn_choose_short">Chọn bàn phím</string>
-    <string name="keyboard_store_btn_details">Chi tiết</string>
     <string name="keyboard_store_btn_remove_short">Gỡ cài đặt</string>
-    <string name="keyboard_store_btn_open_settings">Cài đặt bàn phím</string>
-    <string name="keyboard_store_stage_downloading">Đang tải gói… %1$d%%</string>
-    <string name="keyboard_store_stage_installing">Đang xác minh chữ ký SHA-256 và cài đặt…</string>
-    <string name="keyboard_store_stage_removing">Đang gỡ gói tiện ích…</string>
-    <string name="keyboard_store_done_installed">Đã cài đặt xong %1$s</string>
-    <string name="keyboard_store_done_removed">Đã gỡ %1$s</string>
-    <string name="keyboard_store_meta_version_label">Phiên bản</string>
-    <string name="keyboard_store_meta_size_label">Dung lượng</string>
-    <string name="keyboard_store_meta_status_label">Trạng thái</string>
-    <string name="keyboard_store_meta_unknown">—</string>
-    <string name="keyboard_store_meta_version_update">v%1$d → %2$s</string>
-    <string name="keyboard_store_setup_heading">Thiết lập bàn phím</string>
-    <string name="keyboard_store_step_install">1. Cài đặt gói bàn phím</string>
-    <string name="keyboard_store_step_enable">2. Bật bàn phím trong Cài đặt Android</string>
-    <string name="keyboard_store_step_choose">3. Chọn làm bàn phím hiện tại</string>
-    <string name="keyboard_store_step_done">Đã xong</string>
-    <string name="keyboard_store_step_pending">Chưa thực hiện</string>
-    <string name="keyboard_store_about_heading">Giới thiệu &amp; tính năng nổi bật</string>
-    <string name="keyboard_store_info_heading">Thông tin gói tiện ích</string>
-    <string name="keyboard_store_info_package">Mã gói: %1$s</string>
-    <string name="keyboard_store_info_requirement">Yêu cầu: Android 9 trở lên</string>
-    <string name="keyboard_store_info_mechanism">Cơ chế: Gói .mpk độc lập, xác minh SHA-256, không cần khởi động lại Meridian.</string>
-    <string name="keyboard_store_card_open_details">Mở chi tiết %1$s</string>
+    <string name="keyboard_store_action_open_details">Mở chi tiết</string>
 
-    <!-- Per-plugin store copy -->
-    <string name="keyboard_store_vi_tagline">Bàn phím tiếng Việt tối ưu cho người khiếm thị với Telex/VNI, đọc phím chạm và kiểm tra chính tả ngoại tuyến.</string>
-    <string name="keyboard_store_vi_description">Bàn phím tiếng Việt Meridian được thiết kế riêng cho thao tác chạm khám phá và nhập liệu nhanh bằng trình đọc màn hình, hỗ trợ bỏ dấu tiếng Việt thông minh, phản hồi âm thanh tùy biến và kiểm tra chính tả hoàn toàn ngoại tuyến.</string>
-    <string name="keyboard_store_vi_highlights">• Gõ tiếng Việt Telex/VNI mượt mà, hỗ trợ đọc phím khi chạm và khi nhấc tay.
-• Kiểm tra chính tả ngoại tuyến ngay trên máy với mô hình AI nhẹ.
-• Tích hợp sẵn menu thao tác văn bản và cử chỉ hai ngón tiện lợi.
-• Tùy chỉnh âm thanh phím bấm và tốc độ đọc riêng cho bàn phím.</string>
+    <string name="keyboard_store_stage_downloading">Đang tải %1$d%%</string>
+    <string name="keyboard_store_stage_installing">Đang cài đặt…</string>
+    <string name="keyboard_store_stage_removing">Đang gỡ…</string>
+    <string name="keyboard_store_done_installed">Đã cài đặt %1$s</string>
+    <string name="keyboard_store_done_removed">Đã gỡ %1$s</string>
+
+    <string name="keyboard_store_meta_version_update">v%1$d → %2$s</string>
+    <string name="keyboard_store_about_heading">Giới thiệu ứng dụng</string>
+    <string name="keyboard_store_highlights_heading">Tính năng nổi bật</string>
+    <string name="keyboard_store_info_footer">Yêu cầu Android 9 trở lên • Mã gói: %1$s</string>
+
+    <string name="keyboard_store_vi_tagline">Bàn phím tiếng Việt tối ưu cho người khiếm thị với Telex/VNI, đọc phím nhạy và kiểm tra chính tả ngoại tuyến.</string>
+    <string name="keyboard_store_vi_description">Bàn phím tiếng Việt Meridian được xây dựng riêng cho người dùng trình đọc màn hình, hỗ trợ gõ tiếng Việt theo kiểu Telex, VNI và Telex kiểu máy tính với độ trễ thấp. Ứng dụng tích hợp đầy đủ bố cục chữ cái, hàng số, hơn 110 ký tự đặc biệt, kiểm tra chính tả và gợi ý từ hoàn toàn ngoại tuyến ngay trên máy.</string>
+    <string name="keyboard_store_vi_highlights">• Gõ tiếng Việt Telex, VNI và Telex kiểu máy tính mượt mà, hỗ trợ tự động viết hoa và thêm dấu cách sau dấu câu.
+• Tương thích tốt với chế độ gõ trực tiếp không cần chạm đúp, nhấc tay để nhập và chạm đúp truyền thống.
+• Vuốt trên phím cách để di chuyển con trỏ chính xác, nhấn đúp hoặc giữ phím Enter để gửi nhanh trong Zalo, Messenger, Telegram.
+• Hỗ trợ cử chỉ hai ngón trên bàn phím, kiểm tra chính tả ngoại tuyến và chọn hồ sơ giọng đọc cùng âm thanh phím bấm riêng.</string>
+
     <string name="keyboard_store_braille_tagline">Bàn phím chữ nổi 6 chấm và 8 chấm ngay trên màn hình cảm ứng, hỗ trợ bảng chữ nổi tiếng Việt.</string>
-    <string name="keyboard_store_braille_description">Bàn phím chữ nổi Meridian cho phép nhập văn bản trực tiếp bằng các tổ hợp chấm chữ nổi trên màn hình cảm ứng (đặt trên bàn hoặc xoay màn hình ra ngoài) với độ trễ thấp và cử chỉ chỉnh sửa nhanh.</string>
-    <string name="keyboard_store_braille_highlights">• Hỗ trợ nhập chữ nổi 6 chấm và 8 chấm cùng bảng mã chữ nổi tiếng Việt.
-• Tự động căn chỉnh vị trí các chấm theo kích thước tay của bạn.
-• Cử chỉ vuốt nhanh để xóa ký tự, xóa từ, cách, xuống dòng và gửi văn bản.
-• Hoạt động độc lập và cập nhật nhanh không cần cài lại Meridian.</string>
+    <string name="keyboard_store_braille_description">Bàn phím chữ nổi Meridian cho phép nhập văn bản trực tiếp bằng các tổ hợp chấm chữ nổi ngay trên màn hình cảm ứng mà không cần thiết bị phần cứng ngoài. Ứng dụng hỗ trợ cả hai tư thế đặt máy trên bàn và xoay màn hình ra ngoài, tự động căn chỉnh vị trí các chấm theo bàn tay người dùng với phản hồi tức thì.</string>
+    <string name="keyboard_store_braille_highlights">• Hỗ trợ đầy đủ chữ nổi 6 chấm, 8 chấm và bảng mã chữ nổi tiếng Việt.
+• Tự động hiệu chỉnh vị trí các chấm theo kích thước tay và tư thế cầm máy.
+• Cử chỉ vuốt nhanh để cách, xóa ký tự, xóa từ, xuống dòng, chuyển ngôn ngữ và gửi văn bản.
+• Chỉnh sửa văn bản trực tiếp theo từng ký tự, từ hoặc dòng với độ trễ thấp.</string>
 </resources>

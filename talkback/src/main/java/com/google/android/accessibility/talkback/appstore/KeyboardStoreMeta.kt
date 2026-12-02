@@ -12,11 +12,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import com.google.android.accessibility.talkback.R
 
-/** Store display metadata and shared UI helpers for `.mpk` plugins. */
 internal object KeyboardStoreMeta {
   data class Info(
     @DrawableRes val iconRes: Int,
-    @StringRes val categoryRes: Int,
     @StringRes val taglineRes: Int,
     @StringRes val descriptionRes: Int,
     @StringRes val highlightsRes: Int,
@@ -33,7 +31,6 @@ internal object KeyboardStoreMeta {
       KeyboardModule.VIETNAMESE ->
         Info(
           iconRes = R.drawable.ic_store_vietnamese_keyboard,
-          categoryRes = R.string.keyboard_store_category_keyboard,
           taglineRes = R.string.keyboard_store_vi_tagline,
           descriptionRes = R.string.keyboard_store_vi_description,
           highlightsRes = R.string.keyboard_store_vi_highlights,
@@ -41,7 +38,6 @@ internal object KeyboardStoreMeta {
       KeyboardModule.BRAILLE ->
         Info(
           iconRes = R.drawable.ic_store_braille_keyboard,
-          categoryRes = R.string.keyboard_store_category_keyboard,
           taglineRes = R.string.keyboard_store_braille_tagline,
           descriptionRes = R.string.keyboard_store_braille_description,
           highlightsRes = R.string.keyboard_store_braille_highlights,
@@ -107,7 +103,9 @@ internal object KeyboardStoreMeta {
       return
     }
     AlertDialog.Builder(context)
-      .setMessage(context.getString(R.string.keyboard_store_remove_prompt, context.getString(module.titleRes)))
+      .setMessage(
+        context.getString(R.string.keyboard_store_remove_prompt, context.getString(module.titleRes))
+      )
       .setPositiveButton(R.string.keyboard_store_remove_confirm) { _, _ ->
         KeyboardStore.remove(context, module)
       }
