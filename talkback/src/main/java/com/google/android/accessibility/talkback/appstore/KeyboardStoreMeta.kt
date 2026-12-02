@@ -55,7 +55,7 @@ internal object KeyboardStoreMeta {
     return when {
       !module.isSupported ->
         context.getString(R.string.keyboard_store_requires_android_11) to StatusTone.NEUTRAL
-      state.working == module -> progressLabel(context, state) to StatusTone.UPDATE
+      state.workingPluginId == module.splitName -> progressLabel(context, state) to StatusTone.UPDATE
       hasUpdate ->
         context.getString(R.string.keyboard_store_status_update_available) to StatusTone.UPDATE
       installed && module.isSelected(context) ->
@@ -64,6 +64,30 @@ internal object KeyboardStoreMeta {
         context.getString(R.string.keyboard_store_status_enabled) to StatusTone.INSTALLED
       installed ->
         context.getString(R.string.keyboard_store_status_installed_disabled) to StatusTone.UPDATE
+      state.fetching -> context.getString(R.string.keyboard_store_fetching) to StatusTone.NEUTRAL
+      state.unavailable || release == null ->
+        context.getString(R.string.keyboard_store_unavailable) to StatusTone.NEUTRAL
+      else -> context.getString(R.string.keyboard_store_not_installed) to StatusTone.NEUTRAL
+    }
+  }
+
+  fun statusForPlugin(
+    context: Context,
+    pluginId: String,
+    module: KeyboardModule?,
+    state: KeyboardStore.State,
+  ): Pair<String, StatusTone> {
+    if (module != null) return statusFor(context, module, state)
+    val installed = PluginManager.isInstalled(context, pluginId)
+    val installedVer = PluginManager.installedVersion(context, pluginId)
+    val release = state.pluginReleases[pluginId]
+    val hasUpdate = installed && release != null && release.revision > installedVer
+    return when {
+      state.workingPluginId == pluginId -> progressLabel(context, state) to StatusTone.UPDATE
+      hasUpdate ->
+        context.getString(R.string.keyboard_store_status_update_available) to StatusTone.UPDATE
+      installed ->
+        context.getString(R.string.keyboard_store_status_installed) to StatusTone.INSTALLED
       state.fetching -> context.getString(R.string.keyboard_store_fetching) to StatusTone.NEUTRAL
       state.unavailable || release == null ->
         context.getString(R.string.keyboard_store_unavailable) to StatusTone.NEUTRAL
@@ -108,6 +132,25 @@ internal object KeyboardStoreMeta {
       )
       .setPositiveButton(R.string.keyboard_store_remove_confirm) { _, _ ->
         KeyboardStore.remove(context, module)
+      }
+      .setNegativeButton(android.R.string.cancel, null)
+      .show()
+  }
+
+  fun confirmRemovePlugin(
+    context: Context,
+    pluginId: String,
+    displayName: String,
+    module: KeyboardModule?,
+  ) {
+    if (module != null) {
+      confirmRemove(context, module)
+      return
+    }
+    AlertDialog.Builder(context)
+      .setMessage(context.getString(R.string.keyboard_store_remove_prompt, displayName))
+      .setPositiveButton(R.string.keyboard_store_remove_confirm) { _, _ ->
+        KeyboardStore.removePlugin(context, pluginId, displayName, null)
       }
       .setNegativeButton(android.R.string.cancel, null)
       .show()

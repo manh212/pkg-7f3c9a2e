@@ -27,13 +27,53 @@ internal class KeyboardCatalog(private val context: Context) {
     val changelog: String? = null,
   )
 
+  data class PluginRelease(
+    val id: String,
+    val type: String,
+    val module: KeyboardModule?,
+    val revision: Int,
+    val versionName: String,
+    val minHostApi: Int,
+    val fileName: String,
+    val bytes: Long,
+    val sha256: String,
+    val name: String? = null,
+    val author: String? = null,
+    val summary: String? = null,
+    val description: String? = null,
+    val highlights: String? = null,
+    val changelog: String? = null,
+  ) {
+    fun toKeyboardRelease(): Release? {
+      val mod = module ?: return null
+      return Release(
+        module = mod,
+        revision = revision,
+        versionName = versionName,
+        minHostApi = minHostApi,
+        fileName = fileName,
+        bytes = bytes,
+        sha256 = sha256,
+        name = name,
+        author = author,
+        summary = summary,
+        description = description,
+        highlights = highlights,
+        changelog = changelog,
+      )
+    }
+  }
+
   private val root =
     DistributionEndpoints.webOrigin() +
       "/" +
       DistributionEndpoints.dataRepository() +
       "/releases/download/$CATALOG_TAG"
 
-  fun fetch(): Map<KeyboardModule, Release> {
+  fun fetch(): Map<KeyboardModule, Release> =
+    fetchAll().values.mapNotNull { pr -> pr.toKeyboardRelease()?.let { pr.module!! to it } }.toMap()
+
+  fun fetchAll(): Map<String, PluginRelease> {
     val connection = URL("$root/catalog.json").openConnection() as HttpURLConnection
     try {
       connection.connectTimeout = 15_000
@@ -53,23 +93,34 @@ internal class KeyboardCatalog(private val context: Context) {
           }
           output.toByteArray()
         }
-      return parse(bytes.toString(Charsets.UTF_8), PluginManager.HOST_API_VERSION)
+      return parseAll(bytes.toString(Charsets.UTF_8), PluginManager.HOST_API_VERSION)
     } finally {
       connection.disconnect()
     }
   }
 
-  fun download(release: Release, progress: (Long) -> Unit = {}): File {
+  fun download(release: Release, progress: (Long) -> Unit = {}): File =
+    downloadFile(release.fileName, release.bytes, release.sha256, progress)
+
+  fun downloadPlugin(release: PluginRelease, progress: (Long) -> Unit = {}): File =
+    downloadFile(release.fileName, release.bytes, release.sha256, progress)
+
+  private fun downloadFile(
+    fileName: String,
+    bytes: Long,
+    sha256: String,
+    progress: (Long) -> Unit,
+  ): File {
     val directory = File(context.cacheDir, "plugin-store/$CATALOG_TAG")
     directory.mkdirs()
-    val file = File(directory, release.fileName)
+    val file = File(directory, fileName)
     val result =
       ModelDownloader()
         .download(
-          "$root/${release.fileName}",
+          "$root/$fileName",
           file,
-          release.bytes,
-          release.sha256,
+          bytes,
+          sha256,
           progress,
           { false },
         )
@@ -82,6 +133,7 @@ internal class KeyboardCatalog(private val context: Context) {
     private const val MAX_CATALOG_BYTES = 131_072
     private const val MAX_PACKAGE_BYTES = 32L * 1024 * 1024
     private val sha256Pattern = Regex("[a-f0-9]{64}")
+    private val pluginIdPattern = Regex("[a-z0-9_-]{2,64}")
     private val fileNamePattern = Regex("[a-zA-Z0-9._-]+\\.mpk")
 
     private fun JSONObject.optNonBlank(key: String): String? =
@@ -90,47 +142,68 @@ internal class KeyboardCatalog(private val context: Context) {
     internal fun parse(
       json: String,
       hostApiVersion: Int = PluginManager.HOST_API_VERSION,
-    ): Map<KeyboardModule, Release> {
+    ): Map<KeyboardModule, Release> =
+      parseAll(json, hostApiVersion)
+        .values
+        .mapNotNull { pr -> pr.toKeyboardRelease()?.let { pr.module!! to it } }
+        .toMap()
+
+    internal fun parseAll(
+      json: String,
+      hostApiVersion: Int = PluginManager.HOST_API_VERSION,
+    ): Map<String, PluginRelease> {
       val catalog = JSONObject(json)
       require(catalog.getInt("schema") == 2) { "Unsupported plugin catalog schema" }
       val plugins = catalog.getJSONObject("plugins")
-      return KeyboardModule.values()
-        .mapNotNull { module ->
-          val item = plugins.optJSONObject(module.splitName) ?: return@mapNotNull null
-          val versionCode = item.getInt("versionCode")
-          val versionName = item.optString("versionName", versionCode.toString())
-          val minHostApi = item.optInt("minHostApi", 1)
-          val fileName = item.optString("fileName", "${module.splitName}-$versionCode.mpk")
-          val bytes = item.getLong("bytes")
-          val sha256 = item.getString("sha256")
-          require(
-            versionCode > 0 &&
-              minHostApi >= 1 &&
-              bytes in 1..MAX_PACKAGE_BYTES &&
-              sha256.matches(sha256Pattern) &&
-              fileName.matches(fileNamePattern)
-          ) {
-            "Invalid catalog entry for ${module.splitName}"
-          }
-          if (minHostApi > hostApiVersion) return@mapNotNull null
-          module to
-            Release(
-              module = module,
-              revision = versionCode,
-              versionName = versionName,
-              minHostApi = minHostApi,
-              fileName = fileName,
-              bytes = bytes,
-              sha256 = sha256,
-              name = item.optNonBlank("name"),
-              author = item.optNonBlank("author"),
-              summary = item.optNonBlank("summary"),
-              description = item.optNonBlank("description"),
-              highlights = item.optNonBlank("highlights"),
-              changelog = item.optNonBlank("changelog"),
-            )
+      val modulesById = KeyboardModule.values().associateBy { it.splitName }
+      val out = LinkedHashMap<String, PluginRelease>()
+      val keys = plugins.keys()
+      while (keys.hasNext()) {
+        val pluginId = keys.next()
+        require(pluginId.matches(pluginIdPattern)) { "Invalid plugin id: $pluginId" }
+        val item = plugins.optJSONObject(pluginId) ?: continue
+        val module = modulesById[pluginId]
+        val versionCode = item.getInt("versionCode")
+        val versionName = item.optString("versionName", versionCode.toString())
+        val minHostApi = item.optInt("minHostApi", 1)
+        val fileName = item.optString("fileName", "$pluginId-$versionCode.mpk")
+        val bytes = item.getLong("bytes")
+        val sha256 = item.getString("sha256")
+        val defaultType = if (module != null) PluginManager.TYPE_KEYBOARD else PluginManager.TYPE_APP
+        val type = item.optNonBlank("type") ?: defaultType
+        require(type in setOf(PluginManager.TYPE_KEYBOARD, PluginManager.TYPE_APP, PluginManager.TYPE_WEBAPP, PluginManager.TYPE_SCRIPT)) {
+          "Unsupported plugin type for $pluginId: $type"
         }
-        .toMap()
+        require(
+          versionCode > 0 &&
+            minHostApi >= 1 &&
+            bytes in 1..MAX_PACKAGE_BYTES &&
+            sha256.matches(sha256Pattern) &&
+            fileName.matches(fileNamePattern)
+        ) {
+          "Invalid catalog entry for $pluginId"
+        }
+        if (minHostApi > hostApiVersion) continue
+        out[pluginId] =
+          PluginRelease(
+            id = pluginId,
+            type = type,
+            module = module,
+            revision = versionCode,
+            versionName = versionName,
+            minHostApi = minHostApi,
+            fileName = fileName,
+            bytes = bytes,
+            sha256 = sha256,
+            name = item.optNonBlank("name"),
+            author = item.optNonBlank("author"),
+            summary = item.optNonBlank("summary"),
+            description = item.optNonBlank("description"),
+            highlights = item.optNonBlank("highlights"),
+            changelog = item.optNonBlank("changelog"),
+          )
+      }
+      return out
     }
   }
 }

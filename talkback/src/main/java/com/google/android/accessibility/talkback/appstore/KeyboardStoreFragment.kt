@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.appstore
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -36,6 +37,13 @@ class KeyboardStoreFragment : Fragment() {
     INSTALLED,
     UPDATES,
   }
+
+  private data class StoreEntry(
+    val id: String,
+    val module: KeyboardModule?,
+    val release: KeyboardCatalog.PluginRelease?,
+    val installedManifest: PluginManager.Manifest?,
+  )
 
   private lateinit var searchBar: LinearLayout
   private lateinit var searchInput: EditText
@@ -138,9 +146,7 @@ class KeyboardStoreFragment : Fragment() {
     super.onResume()
     activity?.setTitle(R.string.keyboard_store_title)
     render(KeyboardStore.state.value ?: KeyboardStore.State())
-    if (KeyboardModule.values().any { it.isSupported }) {
-      KeyboardStore.refresh(requireContext())
-    }
+    KeyboardStore.refresh(requireContext())
   }
 
   private fun showSearch() {
@@ -163,35 +169,55 @@ class KeyboardStoreFragment : Fragment() {
     render(KeyboardStore.state.value ?: KeyboardStore.State())
   }
 
+  private fun collectEntries(context: Context, state: KeyboardStore.State): List<StoreEntry> {
+    val map = LinkedHashMap<String, StoreEntry>()
+    val installedById = PluginManager.listInstalledPlugins(context).associateBy { it.id }
+    for (module in KeyboardModule.values()) {
+      val id = module.splitName
+      map[id] = StoreEntry(id, module, state.pluginReleases[id], installedById[id])
+    }
+    for ((id, release) in state.pluginReleases) {
+      if (!map.containsKey(id)) {
+        map[id] = StoreEntry(id, null, release, installedById[id])
+      }
+    }
+    for ((id, manifest) in installedById) {
+      if (!map.containsKey(id)) {
+        map[id] = StoreEntry(id, null, null, manifest)
+      }
+    }
+    return map.values.toList()
+  }
+
   private fun render(state: KeyboardStore.State) {
     val context = context ?: return
-    val allModules = KeyboardModule.values().toList()
+    val allEntries = collectEntries(context, state)
 
-    val availableModules = mutableListOf<KeyboardModule>()
-    val installedModules = mutableListOf<KeyboardModule>()
-    val updateModules = mutableListOf<KeyboardModule>()
+    val availableEntries = mutableListOf<StoreEntry>()
+    val installedEntries = mutableListOf<StoreEntry>()
+    val updateEntries = mutableListOf<StoreEntry>()
 
-    for (module in allModules) {
-      val installed = module.isInstalled(context)
-      val release = state.releases[module]
-      val hasUpdate = installed && release != null && release.revision > module.revision(context)
+    for (entry in allEntries) {
+      val installed = isInstalled(context, entry)
+      val installedRev = installedRevision(context, entry)
+      val hasUpdate = installed && entry.release != null && entry.release.revision > installedRev
       if (installed) {
-        installedModules += module
-        if (hasUpdate) updateModules += module
+        installedEntries += entry
+        if (hasUpdate) updateEntries += entry
       } else {
-        availableModules += module
+        availableEntries += entry
       }
     }
 
-    if (updateModules.isNotEmpty()) {
+    if (updateEntries.isNotEmpty()) {
       val badge = bottomNav.getOrCreateBadge(R.id.store_tab_updates)
       badge.isVisible = true
-      badge.number = updateModules.size
+      badge.number = updateEntries.size
     } else {
       bottomNav.removeBadge(R.id.store_tab_updates)
     }
 
-    val busy = state.fetching || state.working != null
+    val busy = state.fetching || state.workingPluginId != null
     fetchingProgress.visibility = if (state.fetching) View.VISIBLE else View.GONE
     val showError = state.unavailable || state.failure
     errorCard.visibility = if (showError) View.VISIBLE else View.GONE
@@ -200,18 +226,18 @@ class KeyboardStoreFragment : Fragment() {
     )
     retryButton.isEnabled = !busy
 
-    val tabModules =
+    val tabEntries =
       when (activeTab) {
-        Tab.AVAILABLE -> availableModules
-        Tab.INSTALLED -> installedModules
-        Tab.UPDATES -> updateModules
+        Tab.AVAILABLE -> availableEntries
+        Tab.INSTALLED -> installedEntries
+        Tab.UPDATES -> updateEntries
       }
-    val filtered = filterModules(tabModules, state)
+    val filtered = filterEntries(context, tabEntries)
 
     val showUpdatesToolbar = activeTab == Tab.UPDATES && filtered.isNotEmpty()
     updatesToolbar.visibility = if (showUpdatesToolbar) View.VISIBLE else View.GONE
     if (showUpdatesToolbar) {
-      updatesCountText.text = getString(R.string.keyboard_store_updates_count, updateModules.size)
+      updatesCountText.text = getString(R.string.keyboard_store_updates_count, updateEntries.size)
       updatesCheckButton.isEnabled = !busy
     }
 
@@ -236,45 +262,59 @@ class KeyboardStoreFragment : Fragment() {
     emptyBox.visibility = View.GONE
     listContainer.visibility = View.VISIBLE
     val inflater = LayoutInflater.from(context)
-    for (module in filtered) {
+    for (entry in filtered) {
       val card = inflater.inflate(R.layout.item_store_app_card, listContainer, false)
-      bindAppCard(card, module, state)
+      bindAppCard(card, entry, state)
       listContainer.addView(card)
     }
   }
 
-  private fun filterModules(
-    modules: List<KeyboardModule>,
-    state: KeyboardStore.State,
-  ): List<KeyboardModule> {
-    if (searchQuery.isEmpty()) return modules
+  private fun isInstalled(context: Context, entry: StoreEntry): Boolean =
+    entry.module?.isInstalled(context) ?: PluginManager.isInstalled(context, entry.id)
+
+  private fun installedRevision(context: Context, entry: StoreEntry): Int =
+    entry.module?.revision(context) ?: PluginManager.installedVersion(context, entry.id)
+
+  private fun displayName(context: Context, entry: StoreEntry): String =
+    entry.release?.name
+      ?: entry.installedManifest?.name
+      ?: entry.module?.let { context.getString(it.titleRes) }
+      ?: entry.id
+
+  private fun displayTagline(context: Context, entry: StoreEntry): String =
+    entry.release?.summary
+      ?: entry.module?.let { context.getString(KeyboardStoreMeta.infoFor(it).taglineRes) }
+      ?: context.getString(R.string.keyboard_store_plugin_default_tagline)
+
+  private fun filterEntries(context: Context, entries: List<StoreEntry>): List<StoreEntry> {
+    if (searchQuery.isEmpty()) return entries
     val needle = searchQuery.lowercase(Locale.getDefault())
-    return modules.filter { module ->
-      val release = state.releases[module]
-      val title = (release?.name ?: getString(module.titleRes)).lowercase(Locale.getDefault())
-      val author = release?.author.orEmpty().lowercase(Locale.getDefault())
-      val tagline =
-        (release?.summary ?: getString(KeyboardStoreMeta.infoFor(module).taglineRes))
-          .lowercase(Locale.getDefault())
+    return entries.filter { entry ->
+      val title = displayName(context, entry).lowercase(Locale.getDefault())
+      val author = entry.release?.author.orEmpty().lowercase(Locale.getDefault())
+      val tagline = displayTagline(context, entry).lowercase(Locale.getDefault())
       title.contains(needle) || author.contains(needle) || tagline.contains(needle)
     }
   }
 
-  private fun bindAppCard(card: View, module: KeyboardModule, state: KeyboardStore.State) {
+  private fun bindAppCard(card: View, entry: StoreEntry, state: KeyboardStore.State) {
     val context = requireContext()
-    val info = KeyboardStoreMeta.infoFor(module)
-    val installed = module.isInstalled(context)
-    val enabled = installed && module.isEnabled(context)
-    val selected = installed && module.isSelected(context)
-    val release = state.releases[module]
-    val installedRev = module.revision(context)
+    val module = entry.module
+    val installed = isInstalled(context, entry)
+    val enabled = module != null && installed && module.isEnabled(context)
+    val selected = module != null && installed && module.isSelected(context)
+    val release = entry.release
+    val installedRev = installedRevision(context, entry)
     val hasUpdate = installed && release != null && release.revision > installedRev
-    val isWorking = state.working == module
-    val busy = state.working != null || state.fetching
-    val appName = release?.name ?: getString(module.titleRes)
-    val tagline = release?.summary ?: getString(info.taglineRes)
+    val isWorking = state.workingPluginId == entry.id
+    val busy = state.workingPluginId != null || state.fetching
+    val supported = module?.isSupported ?: true
+    val appName = displayName(context, entry)
+    val tagline = displayTagline(context, entry)
 
-    card.findViewById<ImageView>(R.id.app_card_icon).setImageResource(info.iconRes)
+    val iconRes =
+      module?.let { KeyboardStoreMeta.infoFor(it).iconRes } ?: R.drawable.ic_store_tab_available
+    card.findViewById<ImageView>(R.id.app_card_icon).setImageResource(iconRes)
     card.findViewById<TextView>(R.id.app_card_title).text = appName
 
     val metaParts = mutableListOf<String>()
@@ -291,7 +331,7 @@ class KeyboardStoreFragment : Fragment() {
     val metaLine = metaParts.joinToString(" • ")
     card.findViewById<TextView>(R.id.app_card_meta).text = metaLine
 
-    val (statusText, statusTone) = KeyboardStoreMeta.statusFor(context, module, state)
+    val (statusText, statusTone) = KeyboardStoreMeta.statusForPlugin(context, entry.id, module, state)
     KeyboardStoreMeta.applyStatusPill(
       card.findViewById(R.id.app_card_status_pill),
       statusText,
@@ -322,7 +362,7 @@ class KeyboardStoreFragment : Fragment() {
     card.contentDescription = "${summaryParts.joinToString(", ")}. $tagline"
     ViewCompat.setStateDescription(card, if (isWorking) statusText else null)
 
-    card.setOnClickListener { openDetail(module) }
+    card.setOnClickListener { openDetail(entry.id) }
     ViewCompat.replaceAccessibilityAction(
       card,
       AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
@@ -330,43 +370,55 @@ class KeyboardStoreFragment : Fragment() {
       null,
     )
 
-    if (!isWorking && module.isSupported && !busy) {
+    if (!isWorking && supported && !busy) {
       if (hasUpdate && release != null) {
         ViewCompat.addAccessibilityAction(card, getString(R.string.keyboard_store_btn_update_short)) { _, _ ->
-          KeyboardStore.install(requireContext(), release)
+          KeyboardStore.installPlugin(requireContext(), release)
           true
         }
       } else if (!installed && release != null) {
         ViewCompat.addAccessibilityAction(card, getString(R.string.keyboard_store_btn_install_short)) { _, _ ->
-          KeyboardStore.install(requireContext(), release)
+          KeyboardStore.installPlugin(requireContext(), release)
           true
         }
       }
-      if (installed && !enabled) {
-        ViewCompat.addAccessibilityAction(card, getString(R.string.keyboard_store_btn_enable_short)) { _, _ ->
-          startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-          true
+      if (module != null) {
+        if (installed && !enabled) {
+          ViewCompat.addAccessibilityAction(card, getString(R.string.keyboard_store_btn_enable_short)) { _, _ ->
+            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            true
+          }
+        } else if (installed && !selected) {
+          ViewCompat.addAccessibilityAction(card, getString(R.string.keyboard_store_btn_choose_short)) { _, _ ->
+            context.getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+            true
+          }
         }
-      } else if (installed && !selected) {
-        ViewCompat.addAccessibilityAction(card, getString(R.string.keyboard_store_btn_choose_short)) { _, _ ->
-          context.getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+      } else if (installed && isOpenableApp(entry)) {
+        ViewCompat.addAccessibilityAction(card, getString(R.string.keyboard_store_btn_open_short)) { _, _ ->
+          startActivity(PluginAppActivity.createIntent(requireContext(), entry.id))
           true
         }
       }
       if (installed) {
         ViewCompat.addAccessibilityAction(card, getString(R.string.keyboard_store_btn_remove_short)) { _, _ ->
-          KeyboardStoreMeta.confirmRemove(requireContext(), module)
+          KeyboardStoreMeta.confirmRemovePlugin(requireContext(), entry.id, appName, module)
           true
         }
       }
     }
   }
 
-  private fun openDetail(module: KeyboardModule) {
+  private fun isOpenableApp(entry: StoreEntry): Boolean {
+    val type = entry.installedManifest?.type ?: entry.release?.type
+    return type == PluginManager.TYPE_APP || type == PluginManager.TYPE_WEBAPP
+  }
+
+  private fun openDetail(pluginId: String) {
     val containerId = (view?.parent as? ViewGroup)?.id ?: return
     parentFragmentManager
       .beginTransaction()
-      .replace(containerId, KeyboardStoreDetailFragment.newInstance(module))
+      .replace(containerId, KeyboardStoreDetailFragment.newInstance(pluginId))
       .addToBackStack(null)
       .commit()
   }

@@ -64,7 +64,7 @@ import java.util.Locale
 class CommandsFragment : TalkbackBaseFragment() {
 
   private data class GroupFilterOption(
-    val id: Int,
+    val id: String,
     val title: String,
     val totalCount: Int,
     val displayLabel: String,
@@ -75,7 +75,7 @@ class CommandsFragment : TalkbackBaseFragment() {
     private set
   private var searchQuery: String = ""
   private var selectedCommandValue: String? = null
-  private var selectedFilterId: Int = FILTER_ALL
+  private var selectedFilterId: String = FILTER_ALL_KEY
   private var search: SearchView? = null
   private var moreOptionsButton: Button? = null
   private var groupFilterSpinner: Spinner? = null
@@ -101,7 +101,7 @@ class CommandsFragment : TalkbackBaseFragment() {
         ?: arguments?.getString(TalkBackGestureShortcutPreferenceFragment.ACTION_SEARCH_QUERY)
         ?: ""
     showAssignedOnly = savedInstanceState?.getBoolean(STATE_ASSIGNED_ONLY) ?: false
-    selectedFilterId = savedInstanceState?.getInt(STATE_SELECTED_FILTER, FILTER_ALL) ?: FILTER_ALL
+    selectedFilterId = savedInstanceState?.getString(STATE_SELECTED_FILTER) ?: FILTER_ALL_KEY
     selectedCommandValue =
       if (savedInstanceState != null) savedInstanceState.getString(ARG_COMMAND_VALUE)
       else arguments?.getString(ARG_COMMAND_VALUE)
@@ -221,7 +221,7 @@ class CommandsFragment : TalkbackBaseFragment() {
     super.onSaveInstanceState(outState)
     outState.putString(ARG_SEARCH_QUERY, searchQuery)
     outState.putBoolean(STATE_ASSIGNED_ONLY, showAssignedOnly)
-    outState.putInt(STATE_SELECTED_FILTER, selectedFilterId)
+    outState.putString(STATE_SELECTED_FILTER, selectedFilterId)
     outState.putString(ARG_COMMAND_VALUE, selectedCommandValue)
   }
 
@@ -246,7 +246,12 @@ class CommandsFragment : TalkbackBaseFragment() {
   }
 
   internal fun selectGroupFilterForTest(filterId: Int) {
-    selectedFilterId = filterId
+    selectedFilterId =
+      when (filterId) {
+        FILTER_ALL -> FILTER_ALL_KEY
+        FILTER_TAP_TEXT -> FILTER_TAP_TEXT_KEY
+        else -> "res:$filterId"
+      }
     selectedCommandValue = null
     updateFilterSpinner()
     renderCommands()
@@ -325,7 +330,7 @@ class CommandsFragment : TalkbackBaseFragment() {
       for (category in categories) {
         for (command in category.commands) {
           put(command.value, SearchMatcher.normalize(
-            command.label + " " + getString(category.titleRes) + " " +
+            command.label + " " + category.resolveTitle(context) + " " +
               bindingIndex[command.value].orEmpty().joinToString(" ") { it.displayLabel }
           ))
         }
@@ -377,10 +382,10 @@ class CommandsFragment : TalkbackBaseFragment() {
 
     val groupEntries = mutableListOf<GroupFilterOption>()
     for (category in categories) {
-      val title = getString(category.titleRes)
+      val title = category.resolveTitle(context)
       val count = category.commands.size
       groupEntries += GroupFilterOption(
-        id = category.titleRes,
+        id = category.id,
         title = title,
         totalCount = count,
         displayLabel = getString(R.string.commands_filter_group_count, title, count),
@@ -390,7 +395,7 @@ class CommandsFragment : TalkbackBaseFragment() {
       val title = getString(R.string.tap_text_title)
       val count = tapTextCommands.size
       groupEntries += GroupFilterOption(
-        id = FILTER_TAP_TEXT,
+        id = FILTER_TAP_TEXT_KEY,
         title = title,
         totalCount = count,
         displayLabel = getString(R.string.commands_filter_group_count, title, count),
@@ -401,7 +406,7 @@ class CommandsFragment : TalkbackBaseFragment() {
     val options = buildList {
       add(
         GroupFilterOption(
-          id = FILTER_ALL,
+          id = FILTER_ALL_KEY,
           title = getString(R.string.commands_filter_all, totalCount),
           totalCount = totalCount,
           displayLabel = getString(R.string.commands_filter_all, totalCount),
@@ -413,7 +418,7 @@ class CommandsFragment : TalkbackBaseFragment() {
 
     val selectedIndex = options.indexOfFirst { it.id == selectedFilterId }.let {
       if (it >= 0) it else {
-        selectedFilterId = FILTER_ALL
+        selectedFilterId = FILTER_ALL_KEY
         0
       }
     }
@@ -442,9 +447,9 @@ class CommandsFragment : TalkbackBaseFragment() {
     val scopedCommands: List<Commands.Command> =
       when {
         selectedCommandValue != null -> categories.flatMap { it.commands } + tapTextCommands
-        selectedFilterId == FILTER_ALL -> categories.flatMap { it.commands } + tapTextCommands
-        selectedFilterId == FILTER_TAP_TEXT -> tapTextCommands
-        else -> categories.firstOrNull { it.titleRes == selectedFilterId }?.commands.orEmpty()
+        selectedFilterId == FILTER_ALL_KEY -> categories.flatMap { it.commands } + tapTextCommands
+        selectedFilterId == FILTER_TAP_TEXT_KEY -> tapTextCommands
+        else -> categories.firstOrNull { it.id == selectedFilterId }?.commands.orEmpty()
       }
 
     val q = SearchMatcher.normalize(searchQuery)
@@ -517,6 +522,9 @@ class CommandsFragment : TalkbackBaseFragment() {
             onChanged = { rebuild() },
           )
         },
+        onPinToHomeAction = {
+          CommandShortcuts.pinCommand(context, command.value, command.label)
+        },
       ).apply {
         key = "pref_cmd_row_${command.value}"
         isPersistent = false
@@ -556,6 +564,8 @@ class CommandsFragment : TalkbackBaseFragment() {
     private const val STATE_SELECTED_FILTER = "commands_selected_filter"
     internal const val FILTER_ALL = 0
     internal const val FILTER_TAP_TEXT = -101
+    private const val FILTER_ALL_KEY = "all"
+    private const val FILTER_TAP_TEXT_KEY = "tap_text"
     private const val MENU_FILTER_ASSIGNED = 1
     private const val MENU_ADD_TAP_TEXT = 2
     private const val MENU_RESET_DEFAULTS = 3
@@ -572,6 +582,7 @@ private class CommandRowPreference(
   private val canEdit: Boolean,
   private val onEditAction: () -> Unit,
   private val onRemoveAction: () -> Unit,
+  private val onPinToHomeAction: () -> Unit,
 ) : AccessibilitySuitePreference(context) {
 
   override fun onBindViewHolder(holder: PreferenceViewHolder) {
@@ -587,14 +598,8 @@ private class CommandRowPreference(
       itemView.setTag(TAG_CUSTOM_ACTION_IDS, null)
     }
 
-    if (!hasBindings) {
-      itemView.setOnLongClickListener(null)
-      itemView.isLongClickable = false
-      return
-    }
-
     val registeredIds = mutableListOf<Int>()
-    if (canEdit) {
+    if (hasBindings && canEdit) {
       registeredIds +=
         ViewCompat.addAccessibilityAction(
           itemView,
@@ -604,12 +609,22 @@ private class CommandRowPreference(
           true
         }
     }
+    if (hasBindings) {
+      registeredIds +=
+        ViewCompat.addAccessibilityAction(
+          itemView,
+          context.getString(R.string.commands_action_remove_binding),
+        ) { _, _ ->
+          onRemoveAction()
+          true
+        }
+    }
     registeredIds +=
       ViewCompat.addAccessibilityAction(
         itemView,
-        context.getString(R.string.commands_action_remove_binding),
+        context.getString(R.string.commands_action_pin_home),
       ) { _, _ ->
-        onRemoveAction()
+        onPinToHomeAction()
         true
       }
     itemView.setTag(TAG_CUSTOM_ACTION_IDS, registeredIds)
@@ -617,10 +632,13 @@ private class CommandRowPreference(
     itemView.isLongClickable = true
     itemView.setOnLongClickListener {
       val options = mutableListOf<Pair<String, () -> Unit>>()
-      if (canEdit) {
+      if (hasBindings && canEdit) {
         options += context.getString(R.string.commands_action_edit_binding) to onEditAction
       }
-      options += context.getString(R.string.commands_action_remove_binding) to onRemoveAction
+      if (hasBindings) {
+        options += context.getString(R.string.commands_action_remove_binding) to onRemoveAction
+      }
+      options += context.getString(R.string.commands_action_pin_home) to onPinToHomeAction
       AlertDialog.Builder(context)
         .setTitle(title)
         .setItems(options.map { it.first }.toTypedArray()) { _, which ->

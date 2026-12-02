@@ -179,6 +179,17 @@
             android:theme="@style/BlankActivityTheme" />
 
         <activity
+            android:name="com.google.android.accessibility.talkback.appstore.PluginAppActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="com.google.android.accessibility.talkback.commands.CommandShortcutActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/BlankActivityTheme"
+            tools:ignore="ExportedActivity" />
+
+        <activity
             android:name="com.google.android.accessibility.talkback.recognition.LiveRecognitionActivity"
             android:exported="false"
             android:label="@string/live_recognition_title"

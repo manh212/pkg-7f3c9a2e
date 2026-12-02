@@ -47,6 +47,9 @@
     <string name="keyboard_store_btn_enable_short">Bật bàn phím</string>
     <string name="keyboard_store_btn_choose_short">Chọn bàn phím</string>
     <string name="keyboard_store_btn_remove_short">Gỡ cài đặt</string>
+    <string name="keyboard_store_btn_open_short">Mở</string>
+    <string name="keyboard_store_status_installed">Đã cài đặt</string>
+    <string name="keyboard_store_plugin_default_tagline">Ứng dụng mở rộng cho Meridian.</string>
     <string name="keyboard_store_action_open_details">Mở chi tiết</string>
 
     <string name="keyboard_store_stage_downloading">Đang tải %1$d%%</string>

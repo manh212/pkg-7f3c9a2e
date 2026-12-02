@@ -474,7 +474,7 @@ class ScriptRuntime(
     commandListCache
       ?: JSONArray(
           Commands.categories(manager.service).flatMap { category ->
-            val title = manager.service.getString(category.titleRes)
+            val title = category.resolveTitle(manager.service)
             category.commands
               .filter { !OpenAppActions.isAction(it.value) && it.value !in REFUSED_COMMANDS }
               .map { jsonObject("id" to it.value, "title" to it.label, "category" to title) }

@@ -291,7 +291,7 @@ class CustomReadingControlsFragment : TalkbackBaseFragment() {
       labels.add(
         context.getString(
           R.string.custom_reading_control_pick_category_fmt,
-          context.getString(cat.titleRes),
+          cat.resolveTitle(context),
           cat.commands.size,
         )
       )
@@ -306,7 +306,7 @@ class CustomReadingControlsFragment : TalkbackBaseFragment() {
           val category = categories[which - 1]
           val cmdLabels = category.commands.map { it.label }.toTypedArray()
           AlertDialog.Builder(context)
-            .setTitle(context.getString(category.titleRes))
+            .setTitle(category.resolveTitle(context))
             .setItems(cmdLabels) { _, cmdIndex -> onPicked(category.commands[cmdIndex]) }
             .setNeutralButton(R.string.custom_reading_control_back_to_categories) { _, _ ->
               pickCommandFromCatalog(context, title, onPicked)
@@ -333,7 +333,7 @@ class CustomReadingControlsFragment : TalkbackBaseFragment() {
     val padding = (16 * resources.displayMetrics.density).toInt()
     val allCommands =
       categories.flatMap { category ->
-        val categoryTitle = context.getString(category.titleRes)
+        val categoryTitle = category.resolveTitle(context)
         category.commands.map { command -> command to "$categoryTitle — ${command.label}" }
       }
     var visibleCommands = emptyList<Commands.Command>()

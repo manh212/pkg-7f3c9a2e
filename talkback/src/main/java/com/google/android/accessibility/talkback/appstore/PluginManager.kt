@@ -47,6 +47,10 @@ import org.json.JSONObject
 @Keep
 object PluginManager {
   const val HOST_API_VERSION = 1
+  const val TYPE_KEYBOARD = "keyboard"
+  const val TYPE_APP = "app"
+  const val TYPE_WEBAPP = "webapp"
+  const val TYPE_SCRIPT = "script"
 
   private const val TAG = "PluginManager"
   private const val ROOT_DIR = "meridian-plugins"
@@ -71,6 +75,12 @@ object PluginManager {
         "vietnamese_keyboard",
     )
 
+  data class CommandSpec(
+    val id: String,
+    val title: String,
+    val actionClass: String,
+  )
+
   data class Manifest(
     val id: String,
     val versionCode: Int,
@@ -79,6 +89,11 @@ object PluginManager {
     val dex: String,
     val dexSha256: String,
     val files: Map<String, String>,
+    val type: String = TYPE_KEYBOARD,
+    val name: String? = null,
+    val entryClass: String? = null,
+    val entryAsset: String? = null,
+    val commands: List<CommandSpec> = emptyList(),
   )
 
   private data class SlotState(
@@ -106,19 +121,47 @@ object PluginManager {
   @JvmStatic
   fun isInstalled(context: Context, pluginId: String): Boolean {
     init(context)
-    val state = readState(pluginDir(context, pluginId)) ?: return false
-    if (state.active <= 0) return false
-    val dir = versionDir(context, pluginId, state.active)
-    return File(dir, MANIFEST_FILE).isFile && File(dir, "classes.dex").isFile
+    val manifest = readManifest(context, pluginId) ?: return false
+    val dir = activePluginDir(context, pluginId) ?: return false
+    return if (manifest.dex.isNotEmpty()) File(dir, manifest.dex).isFile else true
   }
 
   @JvmStatic
   fun installedVersion(context: Context, pluginId: String): Int {
     init(context)
-    val state = readState(pluginDir(context, pluginId)) ?: return 0
-    if (state.active <= 0) return 0
+    return readManifest(context, pluginId)?.versionCode ?: 0
+  }
+
+  @JvmStatic
+  fun activePluginDir(context: Context, pluginId: String): File? {
+    init(context)
+    val state = readState(pluginDir(context, pluginId)) ?: return null
+    if (state.active <= 0) return null
     val dir = versionDir(context, pluginId, state.active)
-    return if (File(dir, "classes.dex").isFile) state.active else 0
+    return if (File(dir, MANIFEST_FILE).isFile) dir else null
+  }
+
+  @JvmStatic
+  fun readManifest(context: Context, pluginId: String): Manifest? {
+    init(context)
+    val dir = activePluginDir(context, pluginId) ?: return null
+    val file = File(dir, MANIFEST_FILE)
+    if (!file.isFile || file.length() > MAX_MANIFEST_BYTES) return null
+    return runCatching { parseManifest(file.readText(Charsets.UTF_8)) }.getOrNull()
+  }
+
+  @JvmStatic
+  fun listInstalledPlugins(context: Context): List<Manifest> {
+    init(context)
+    val root = File(context.filesDir, ROOT_DIR)
+    val children = root.listFiles() ?: return emptyList()
+    val result = mutableListOf<Manifest>()
+    for (child in children) {
+      if (!child.isDirectory) continue
+      val manifest = readManifest(context, child.name) ?: continue
+      result.add(manifest)
+    }
+    return result
   }
 
   /**
@@ -163,9 +206,11 @@ object PluginManager {
           "Package ${manifest.id} requires host API ${manifest.minHostApi} (host is $HOST_API_VERSION)"
         )
       }
-      val dexFile = File(staging, manifest.dex)
-      if (!dexFile.isFile || !sha256(dexFile).equals(manifest.dexSha256, ignoreCase = true)) {
-        throw IOException("DEX checksum mismatch for ${manifest.id}")
+      if (manifest.dex.isNotEmpty()) {
+        val dexFile = resolveSafe(staging, manifest.dex)
+        if (!dexFile.isFile || !sha256(dexFile).equals(manifest.dexSha256, ignoreCase = true)) {
+          throw IOException("DEX checksum mismatch for ${manifest.id}")
+        }
       }
       for ((relPath, expectedHash) in manifest.files) {
         val target = resolveSafe(staging, relPath)
@@ -335,10 +380,23 @@ object PluginManager {
     val versionCode = obj.getInt("versionCode")
     val versionName = obj.optString("versionName", versionCode.toString())
     val minHostApi = obj.optInt("minHostApi", 1)
-    val dex = obj.optString("dex", "classes.dex")
-    val dexSha256 = obj.getString("dexSha256")
-    require(versionCode > 0 && minHostApi >= 1 && dexSha256.matches(sha256Pattern)) {
+    val type = obj.optString("type", TYPE_KEYBOARD).trim().ifEmpty { TYPE_KEYBOARD }
+    require(type in setOf(TYPE_KEYBOARD, TYPE_APP, TYPE_WEBAPP, TYPE_SCRIPT)) {
+      "Unsupported plugin type for $id: $type"
+    }
+    val name = obj.optString("name", "").trim().ifEmpty { null }
+    val entryClass = obj.optString("entryClass", "").trim().ifEmpty { null }
+    val entryAsset = obj.optString("entryAsset", "").trim().ifEmpty { null }
+    val requiresDex = type == TYPE_KEYBOARD || type == TYPE_APP
+    val dex = obj.optString("dex", if (requiresDex) "classes.dex" else "").trim()
+    val dexSha256 = obj.optString("dexSha256", "").trim()
+    require(versionCode > 0 && minHostApi >= 1) {
       "Invalid manifest fields for $id"
+    }
+    if (requiresDex || dex.isNotEmpty()) {
+      require(dex.isNotEmpty() && dexSha256.matches(sha256Pattern)) {
+        "Invalid dex manifest fields for $id"
+      }
     }
     val files = mutableMapOf<String, String>()
     val filesObj = obj.optJSONObject("files")
@@ -351,7 +409,33 @@ object PluginManager {
         files[key] = hash
       }
     }
-    return Manifest(id, versionCode, versionName, minHostApi, dex, dexSha256, files)
+    val commands = mutableListOf<CommandSpec>()
+    val cmdsArr = obj.optJSONArray("commands")
+    if (cmdsArr != null) {
+      for (i in 0 until cmdsArr.length()) {
+        val item = cmdsArr.optJSONObject(i) ?: continue
+        val cmdId = item.optString("id", "").trim()
+        val cmdTitle = item.optString("title", "").trim()
+        val actionClass = item.optString("actionClass", "").trim()
+        if (cmdId.isNotEmpty() && cmdTitle.isNotEmpty() && actionClass.isNotEmpty()) {
+          commands.add(CommandSpec(cmdId, cmdTitle, actionClass))
+        }
+      }
+    }
+    return Manifest(
+      id = id,
+      versionCode = versionCode,
+      versionName = versionName,
+      minHostApi = minHostApi,
+      dex = dex,
+      dexSha256 = dexSha256,
+      files = files,
+      type = type,
+      name = name,
+      entryClass = entryClass,
+      entryAsset = entryAsset,
+      commands = commands,
+    )
   }
 
   private fun extractZipSafely(zipFile: File, destDir: File) {

@@ -62,8 +62,14 @@ object Commands {
   /** Prefix of the key combo model key that holds the keyboard shortcut of a command. */
   const val SHORTCUT_KEY_PREFIX = "command_shortcut_"
 
-  /** A titled group of commands. */
-  class Category(@StringRes val titleRes: Int, val commands: List<Command>)
+  class Category(
+    @StringRes val titleRes: Int,
+    val commands: List<Command>,
+    val titleText: String? = null,
+    val id: String = "res:$titleRes",
+  ) {
+    fun resolveTitle(context: Context): String = titleText ?: context.getString(titleRes)
+  }
 
   /**
    * One command. [keyboardAction] is the keyboard action that performs the same thing, if there is
@@ -225,6 +231,9 @@ object Commands {
     scriptCommandLabel(context, value)?.let {
       return Command(value, it, keyboardAction = null)
     }
+    PluginCommands.label(context, value)?.let {
+      return Command(value, it, keyboardAction = null)
+    }
     categoriesWithoutApps(context).forEach { category ->
       category.commands.firstOrNull { it.value == value }?.let {
         return it
@@ -258,6 +267,9 @@ object Commands {
       return it.getDescription(context.resources)
     }
     scriptCommandLabel(context, value)?.let {
+      return it
+    }
+    PluginCommands.label(context, value)?.let {
       return it
     }
     return find(context, value)?.label
@@ -334,6 +346,7 @@ object Commands {
       if (withApps) {
         customMenus()
         scripts()
+        categories.addAll(PluginCommands.categories(context))
         gestureProfiles()
         voiceProfiles()
         openApp()

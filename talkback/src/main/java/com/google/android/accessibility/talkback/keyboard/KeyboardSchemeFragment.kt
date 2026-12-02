@@ -139,11 +139,11 @@ class KeyboardSchemeFragment : TalkbackBaseFragment() {
     val categories = Commands.categories(context)
     val dialog = AlertDialog.Builder(context)
       .setTitle(R.string.scheme_choose_action)
-      .setItems(categories.map { getString(it.titleRes) }.toTypedArray()) { _, group ->
+      .setItems(categories.map { it.resolveTitle(context) }.toTypedArray()) { _, group ->
         val category = categories[group]
         val back = { if (isAdded && isResumed) chooseAction(group, then) }
         AlertDialog.Builder(context)
-          .setTitle(category.titleRes)
+          .setTitle(category.resolveTitle(context))
           .setItems(category.commands.map { it.label }.toTypedArray()) { _, action -> then(category.commands[action].value) }
           .setNeutralButton(R.string.command_go_back) { _, _ -> back() }
           .setNegativeButton(android.R.string.cancel, null)

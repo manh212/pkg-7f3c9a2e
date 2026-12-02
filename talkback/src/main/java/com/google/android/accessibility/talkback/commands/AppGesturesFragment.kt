@@ -241,7 +241,7 @@ class AppGestureFragment : NotificationCodeFragment(R.string.title_pref_app_gest
   private fun chooseCommand(currentValue: String? = null, then: (String) -> Unit) {
     val context = requireContext()
     val categories = Commands.categories(context)
-    val groups = listOf(getString(R.string.keycombo_unassigned)) + categories.map { getString(it.titleRes) }
+    val groups = listOf(getString(R.string.keycombo_unassigned)) + categories.map { it.resolveTitle(context) }
     choose(getString(R.string.app_gestures_choose_command), groups) { group ->
       if (group == 0) {
         then(getString(R.string.shortcut_value_unassigned))
