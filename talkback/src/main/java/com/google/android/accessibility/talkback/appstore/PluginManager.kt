@@ -57,7 +57,6 @@ object PluginManager {
   private const val STATE_FILE = "state.json"
   private const val MANIFEST_FILE = "manifest.json"
   private const val MAX_MANIFEST_BYTES = 64 * 1024
-  private const val MAX_EXTRACTED_BYTES = 64L * 1024 * 1024
   private const val MAX_BOOT_FAILURES = 2
 
   private val sha256Pattern = Regex("[a-f0-9]{64}")
@@ -439,9 +438,8 @@ object PluginManager {
   }
 
   private fun extractZipSafely(zipFile: File, destDir: File) {
-    var totalBytes = 0L
     ZipInputStream(FileInputStream(zipFile)).use { zis ->
-      val buffer = ByteArray(8192)
+      val buffer = ByteArray(16384)
       while (true) {
         val entry = zis.nextEntry ?: break
         if (entry.isDirectory) {
@@ -454,10 +452,6 @@ object PluginManager {
           while (true) {
             val read = zis.read(buffer)
             if (read < 0) break
-            totalBytes += read
-            if (totalBytes > MAX_EXTRACTED_BYTES) {
-              throw IOException("Plugin archive exceeds maximum extracted size")
-            }
             out.write(buffer, 0, read)
           }
         }

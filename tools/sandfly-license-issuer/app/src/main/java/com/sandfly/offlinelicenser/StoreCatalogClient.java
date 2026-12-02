@@ -1,6 +1,5 @@
 package com.sandfly.offlinelicenser;
 
-import android.util.Base64;
 import io.meridian.licensing.DistributionEndpoints;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -21,11 +20,14 @@ import org.json.JSONObject;
 
 final class StoreCatalogClient {
   static final String RELEASE_TAG = "plugins-v1";
+  static final String SOURCE_RELEASE_TAG = "plugin-sources-v1";
   static final String CATALOG_ASSET = "catalog.json";
   static final String BUILD_WORKFLOW = "build-plugins.yml";
+  private static final int MAX_LOG_BYTES = 160 * 1024;
 
   static final class AppEntry {
     final String id;
+    String type;
     int versionCode;
     String versionName;
     int minHostApi;
@@ -41,8 +43,9 @@ final class StoreCatalogClient {
 
     AppEntry(String id) {
       this.id = id;
+      this.type = "app";
       this.versionCode = 1;
-      this.versionName = "1.0.0";
+      this.versionName = "1.0.1";
       this.minHostApi = 1;
       this.fileName = "";
       this.sha256 = "";
@@ -56,6 +59,7 @@ final class StoreCatalogClient {
 
     JSONObject toJson() throws Exception {
       JSONObject obj = new JSONObject();
+      if (type != null && !type.isEmpty()) obj.put("type", type);
       obj.put("versionCode", versionCode);
       obj.put("versionName", versionName);
       obj.put("minHostApi", minHostApi);
@@ -73,6 +77,7 @@ final class StoreCatalogClient {
 
     static AppEntry fromJson(String id, JSONObject obj) {
       AppEntry e = new AppEntry(id);
+      e.type = obj.optString("type", "app");
       e.versionCode = obj.optInt("versionCode", 1);
       e.versionName = obj.optString("versionName", String.valueOf(e.versionCode));
       e.minHostApi = obj.optInt("minHostApi", 1);
@@ -86,6 +91,83 @@ final class StoreCatalogClient {
       e.highlights = obj.optString("highlights", "");
       e.changelog = obj.optString("changelog", "");
       return e;
+    }
+  }
+
+  static final class BuildRun {
+    final long id;
+    final String repoApiRoot;
+    final String repoLabel;
+    final String workflowName;
+    final String displayTitle;
+    final String status;
+    final String conclusion;
+    final String updatedAt;
+    final String htmlUrl;
+
+    BuildRun(
+        long id,
+        String repoApiRoot,
+        String repoLabel,
+        String workflowName,
+        String displayTitle,
+        String status,
+        String conclusion,
+        String updatedAt,
+        String htmlUrl) {
+      this.id = id;
+      this.repoApiRoot = repoApiRoot;
+      this.repoLabel = repoLabel;
+      this.workflowName = workflowName;
+      this.displayTitle = displayTitle;
+      this.status = status;
+      this.conclusion = conclusion;
+      this.updatedAt = updatedAt;
+      this.htmlUrl = htmlUrl;
+    }
+
+    boolean isRunning() {
+      return "queued".equals(status) || "in_progress".equals(status) || "waiting".equals(status);
+    }
+
+    boolean isFailure() {
+      return "completed".equals(status)
+          && ("failure".equals(conclusion)
+              || "timed_out".equals(conclusion)
+              || "startup_failure".equals(conclusion));
+    }
+
+    boolean isSuccess() {
+      return "completed".equals(status) && "success".equals(conclusion);
+    }
+
+    String statusLabel() {
+      if (isRunning()) return "Đang xây dựng";
+      if (isSuccess()) return "Thành công";
+      if (isFailure()) return "Thất bại";
+      if ("cancelled".equals(conclusion)) return "Đã hủy";
+      if ("skipped".equals(conclusion)) return "Bỏ qua";
+      return status.isEmpty() ? "Không rõ" : status;
+    }
+  }
+
+  static final class BuildJob {
+    final long id;
+    final String name;
+    final String status;
+    final String conclusion;
+    final List<String> failedSteps;
+
+    BuildJob(long id, String name, String status, String conclusion, List<String> failedSteps) {
+      this.id = id;
+      this.name = name;
+      this.status = status;
+      this.conclusion = conclusion;
+      this.failedSteps = failedSteps;
+    }
+
+    boolean isFailure() {
+      return "failure".equals(conclusion) || "timed_out".equals(conclusion);
     }
   }
 
@@ -108,7 +190,7 @@ final class StoreCatalogClient {
 
   static void saveMetadata(String token, AppEntry entry) throws Exception {
     requirePluginId(entry.id);
-    JSONObject release = getOrCreateRelease(token);
+    JSONObject release = getOrCreateRelease(token, RELEASE_TAG, "Meridian Plugins v1", false);
     JSONObject catalog = fetchRawCatalog(token);
     JSONObject plugins = catalog.optJSONObject("plugins");
     if (plugins == null) {
@@ -116,7 +198,7 @@ final class StoreCatalogClient {
       catalog.put("plugins", plugins);
     }
     plugins.put(entry.id, entry.toJson());
-    replaceReleaseAsset(
+    replaceReleaseAssetBytes(
         token,
         release,
         CATALOG_ASSET,
@@ -127,10 +209,10 @@ final class StoreCatalogClient {
   static void publishPackage(String token, PluginPackager.PackagedPlugin pkg, AppEntry entry)
       throws Exception {
     requirePluginId(entry.id);
-    JSONObject release = getOrCreateRelease(token);
-    byte[] pkgBytes = readFileBytes(pkg.file);
-    replaceReleaseAsset(token, release, pkg.fileName, "application/octet-stream", pkgBytes);
+    JSONObject release = getOrCreateRelease(token, RELEASE_TAG, "Meridian Plugins v1", false);
+    replaceReleaseAssetFile(token, release, pkg.fileName, "application/octet-stream", pkg.file);
 
+    entry.type = pkg.type;
     entry.versionCode = pkg.versionCode;
     entry.versionName = pkg.versionName;
     entry.minHostApi = pkg.minHostApi;
@@ -138,7 +220,7 @@ final class StoreCatalogClient {
     entry.bytes = pkg.bytes;
     entry.sha256 = pkg.sha256;
 
-    JSONObject refreshed = getOrCreateRelease(token);
+    JSONObject refreshed = getOrCreateRelease(token, RELEASE_TAG, "Meridian Plugins v1", false);
     JSONObject catalog = fetchRawCatalog(token);
     JSONObject plugins = catalog.optJSONObject("plugins");
     if (plugins == null) {
@@ -146,7 +228,7 @@ final class StoreCatalogClient {
       catalog.put("plugins", plugins);
     }
     plugins.put(entry.id, entry.toJson());
-    replaceReleaseAsset(
+    replaceReleaseAssetBytes(
         token,
         refreshed,
         CATALOG_ASSET,
@@ -156,7 +238,7 @@ final class StoreCatalogClient {
 
   static void deleteApp(String token, String pluginId, String fileName) throws Exception {
     requirePluginId(pluginId);
-    JSONObject release = getOrCreateRelease(token);
+    JSONObject release = getOrCreateRelease(token, RELEASE_TAG, "Meridian Plugins v1", false);
     if (fileName != null && !fileName.isEmpty()) {
       deleteAssetIfExists(token, release, fileName);
     }
@@ -165,7 +247,7 @@ final class StoreCatalogClient {
     if (plugins != null) {
       plugins.remove(pluginId);
     }
-    replaceReleaseAsset(
+    replaceReleaseAssetBytes(
         token,
         release,
         CATALOG_ASSET,
@@ -175,28 +257,40 @@ final class StoreCatalogClient {
 
   static void uploadSourceAndBuild(String token, File zipFile, AppEntry entry) throws Exception {
     requirePluginId(entry.id);
-    byte[] zipBytes = readFileBytes(zipFile);
-    String repoPath = "keyboard-modules/" + entry.id + "/source.zip";
-    putRepoFile(token, repoPath, zipBytes, "Upload source package for " + entry.id);
+    JSONObject sourceRelease =
+        getOrCreateRelease(token, SOURCE_RELEASE_TAG, "Meridian Plugin Sources (v1)", true);
+    replaceReleaseAssetFile(
+        token, sourceRelease, entry.id + "-source.zip", "application/zip", zipFile);
 
     JSONObject metaJson = new JSONObject();
     metaJson.put("id", entry.id);
+    metaJson.put("type", entry.type == null || entry.type.isEmpty() ? "app" : entry.type);
+    metaJson.put("versionCode", entry.versionCode);
+    metaJson.put("versionName", entry.versionName);
+    metaJson.put("minHostApi", entry.minHostApi);
     metaJson.put("name", entry.name);
     metaJson.put("author", entry.author);
     metaJson.put("summary", entry.summary);
     metaJson.put("description", entry.description);
     metaJson.put("highlights", entry.highlights);
     metaJson.put("changelog", entry.changelog);
-    putRepoFile(
+    JSONObject refreshedSource =
+        getOrCreateRelease(token, SOURCE_RELEASE_TAG, "Meridian Plugin Sources (v1)", true);
+    replaceReleaseAssetBytes(
         token,
-        "keyboard-modules/" + entry.id + "/store-meta.json",
-        metaJson.toString(2).getBytes(StandardCharsets.UTF_8),
-        "Update store metadata for " + entry.id);
+        refreshedSource,
+        entry.id + "-meta.json",
+        "application/json",
+        metaJson.toString(2).getBytes(StandardCharsets.UTF_8));
 
     JSONObject dispatch = new JSONObject();
-    dispatch.put("ref", "main");
+    dispatch.put("ref", "master");
     JSONObject inputs = new JSONObject();
     inputs.put("plugin_id", entry.id);
+    if (entry.versionCode > 0) {
+      inputs.put("version_code", String.valueOf(entry.versionCode));
+    }
+    inputs.put("source_release", SOURCE_RELEASE_TAG);
     dispatch.put("inputs", inputs);
     String url =
         DistributionEndpoints.apiDataRepository()
@@ -206,9 +300,154 @@ final class StoreCatalogClient {
     apiJson("POST", url, token, dispatch);
   }
 
+  static List<BuildRun> fetchRecentBuilds(String mainToken, String dataToken) throws Exception {
+    List<BuildRun> combined = new ArrayList<>();
+    Exception lastError = null;
+    try {
+      combined.addAll(
+          fetchRepoBuilds(
+              DistributionEndpoints.apiDataRepository(),
+              "Kho dữ liệu (" + DistributionEndpoints.dataRepositoryName() + ")",
+              dataToken));
+    } catch (Exception e) {
+      lastError = e;
+    }
+    try {
+      combined.addAll(
+          fetchRepoBuilds(
+              DistributionEndpoints.apiRepository(),
+              "Kho chính (" + DistributionEndpoints.repositoryName() + ")",
+              mainToken));
+    } catch (Exception e) {
+      lastError = e;
+    }
+    if (combined.isEmpty() && lastError != null) {
+      throw lastError;
+    }
+    combined.sort((a, b) -> b.updatedAt.compareTo(a.updatedAt));
+    return combined;
+  }
+
+  private static List<BuildRun> fetchRepoBuilds(String repoApiRoot, String repoLabel, String token)
+      throws Exception {
+    JSONObject resp = apiJson("GET", repoApiRoot + "/actions/runs?per_page=10", token, null);
+    JSONArray arr = resp.optJSONArray("workflow_runs");
+    List<BuildRun> out = new ArrayList<>();
+    if (arr == null) return out;
+    for (int i = 0; i < arr.length(); i++) {
+      JSONObject item = arr.optJSONObject(i);
+      if (item == null) continue;
+      out.add(
+          new BuildRun(
+              item.getLong("id"),
+              repoApiRoot,
+              repoLabel,
+              item.optString("name", "Workflow"),
+              item.optString("display_title", ""),
+              item.optString("status", ""),
+              item.optString("conclusion", ""),
+              item.optString("updated_at", ""),
+              item.optString("html_url", "")));
+    }
+    return out;
+  }
+
+  static List<BuildJob> fetchRunJobs(String token, BuildRun run) throws Exception {
+    JSONObject resp = apiJson("GET", run.repoApiRoot + "/actions/runs/" + run.id + "/jobs", token, null);
+    JSONArray arr = resp.optJSONArray("jobs");
+    List<BuildJob> out = new ArrayList<>();
+    if (arr == null) return out;
+    for (int i = 0; i < arr.length(); i++) {
+      JSONObject item = arr.optJSONObject(i);
+      if (item == null) continue;
+      List<String> failedSteps = new ArrayList<>();
+      JSONArray steps = item.optJSONArray("steps");
+      if (steps != null) {
+        for (int j = 0; j < steps.length(); j++) {
+          JSONObject step = steps.optJSONObject(j);
+          if (step != null && "failure".equals(step.optString("conclusion"))) {
+            failedSteps.add(step.optString("name", "Bước không rõ"));
+          }
+        }
+      }
+      out.add(
+          new BuildJob(
+              item.getLong("id"),
+              item.optString("name", "Job"),
+              item.optString("status", ""),
+              item.optString("conclusion", ""),
+              failedSteps));
+    }
+    return out;
+  }
+
+  static String fetchJobLog(String token, BuildRun run, long jobId) throws Exception {
+    String url = run.repoApiRoot + "/actions/jobs/" + jobId + "/logs";
+    HttpsURLConnection conn = (HttpsURLConnection) new URL(url).openConnection();
+    String redirectUrl = null;
+    try {
+      conn.setInstanceFollowRedirects(false);
+      conn.setConnectTimeout(15_000);
+      conn.setReadTimeout(30_000);
+      conn.setRequestMethod("GET");
+      conn.setRequestProperty("Accept", "application/vnd.github+json");
+      conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+      conn.setRequestProperty("User-Agent", "Meridian-Admin");
+      if (token != null && !token.isEmpty()) {
+        conn.setRequestProperty("Authorization", "Bearer " + token);
+      }
+      int status = conn.getResponseCode();
+      if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+        redirectUrl = conn.getHeaderField("Location");
+      } else if (status >= 200 && status < 300) {
+        return readTailText(conn.getInputStream(), MAX_LOG_BYTES);
+      } else {
+        throw new IOException("Không tải được nhật ký xây dựng (" + status + ").");
+      }
+    } finally {
+      conn.disconnect();
+    }
+    if (redirectUrl == null || redirectUrl.isEmpty()) {
+      throw new IOException("Không nhận được đường dẫn nhật ký.");
+    }
+    HttpURLConnection logConn = (HttpURLConnection) new URL(redirectUrl).openConnection();
+    try {
+      logConn.setConnectTimeout(15_000);
+      logConn.setReadTimeout(45_000);
+      logConn.setRequestProperty("User-Agent", "Meridian-Admin");
+      int status = logConn.getResponseCode();
+      if (status < 200 || status >= 300) {
+        throw new IOException("Không đọc được nội dung nhật ký (" + status + ").");
+      }
+      return readTailText(logConn.getInputStream(), MAX_LOG_BYTES);
+    } finally {
+      logConn.disconnect();
+    }
+  }
+
+  private static String readTailText(InputStream in, int maxBytes) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] buf = new byte[8192];
+    int read;
+    while ((read = in.read(buf)) != -1) {
+      out.write(buf, 0, read);
+      if (out.size() > maxBytes * 2) {
+        byte[] current = out.toByteArray();
+        out.reset();
+        out.write(current, current.length - maxBytes, maxBytes);
+      }
+    }
+    byte[] all = out.toByteArray();
+    if (all.length > maxBytes) {
+      return new String(all, all.length - maxBytes, maxBytes, StandardCharsets.UTF_8);
+    }
+    return new String(all, StandardCharsets.UTF_8);
+  }
+
   private static void requirePluginId(String id) {
     if (!PluginPackager.isValidPluginId(id)) {
-      throw new IllegalArgumentException("Mã gói chỉ gồm chữ thường, số, gạch dưới hoặc gạch ngang.");
+      throw new IllegalArgumentException(
+          "Mã gói chỉ gồm chữ thường, số, gạch dưới hoặc gạch ngang.");
     }
   }
 
@@ -240,7 +479,7 @@ final class StoreCatalogClient {
       if (status < 200 || status >= 300) {
         throw new IOException("Không tải được danh mục (" + status + ").");
       }
-      byte[] bytes = readStream(conn.getInputStream(), 262_144);
+      byte[] bytes = readStream(conn.getInputStream(), 2 * 1024 * 1024);
       JSONObject obj = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
       if (!obj.has("schema")) obj.put("schema", 2);
       if (!obj.has("plugins")) obj.put("plugins", new JSONObject());
@@ -250,17 +489,19 @@ final class StoreCatalogClient {
     }
   }
 
-  private static JSONObject getOrCreateRelease(String token) throws Exception {
-    String tagUrl = DistributionEndpoints.apiDataRepository() + "/releases/tags/" + RELEASE_TAG;
+  private static JSONObject getOrCreateRelease(
+      String token, String tag, String title, boolean prerelease) throws Exception {
+    String tagUrl = DistributionEndpoints.apiDataRepository() + "/releases/tags/" + tag;
     try {
       return apiJson("GET", tagUrl, token, null);
     } catch (IOException notFound) {
       JSONObject create = new JSONObject();
-      create.put("tag_name", RELEASE_TAG);
-      create.put("name", "Meridian Plugins v1");
+      create.put("tag_name", tag);
+      create.put("name", title);
       create.put("draft", false);
-      create.put("prerelease", false);
-      return apiJson("POST", DistributionEndpoints.apiDataRepository() + "/releases", token, create);
+      create.put("prerelease", prerelease);
+      return apiJson(
+          "POST", DistributionEndpoints.apiDataRepository() + "/releases", token, create);
     }
   }
 
@@ -278,18 +519,15 @@ final class StoreCatalogClient {
     }
   }
 
-  private static void replaceReleaseAsset(
+  private static void replaceReleaseAssetBytes(
       String token, JSONObject release, String assetName, String contentType, byte[] data)
       throws Exception {
     deleteAssetIfExists(token, release, assetName);
-    String uploadTemplate = release.getString("upload_url");
-    int brace = uploadTemplate.indexOf('{');
-    String baseUpload = brace >= 0 ? uploadTemplate.substring(0, brace) : uploadTemplate;
-    String uploadUrl = baseUpload + "?name=" + URLEncoder.encode(assetName, "UTF-8");
+    String uploadUrl = buildUploadUrl(release, assetName);
     HttpsURLConnection conn = (HttpsURLConnection) new URL(uploadUrl).openConnection();
     try {
       conn.setConnectTimeout(20_000);
-      conn.setReadTimeout(60_000);
+      conn.setReadTimeout(120_000);
       conn.setRequestMethod("POST");
       conn.setDoOutput(true);
       conn.setRequestProperty("Accept", "application/vnd.github+json");
@@ -309,22 +547,44 @@ final class StoreCatalogClient {
     }
   }
 
-  private static void putRepoFile(String token, String path, byte[] data, String message)
+  private static void replaceReleaseAssetFile(
+      String token, JSONObject release, String assetName, String contentType, File file)
       throws Exception {
-    String url = DistributionEndpoints.apiDataRepository() + "/contents/" + path;
-    String existingSha = null;
+    deleteAssetIfExists(token, release, assetName);
+    String uploadUrl = buildUploadUrl(release, assetName);
+    HttpsURLConnection conn = (HttpsURLConnection) new URL(uploadUrl).openConnection();
     try {
-      JSONObject current = apiJson("GET", url, token, null);
-      existingSha = current.optString("sha", null);
-    } catch (IOException ignored) {
+      conn.setConnectTimeout(30_000);
+      conn.setReadTimeout(300_000);
+      conn.setRequestMethod("POST");
+      conn.setDoOutput(true);
+      conn.setRequestProperty("Accept", "application/vnd.github+json");
+      conn.setRequestProperty("Authorization", "Bearer " + token);
+      conn.setRequestProperty("Content-Type", contentType);
+      conn.setRequestProperty("User-Agent", "Meridian-Admin");
+      conn.setFixedLengthStreamingMode(file.length());
+      try (InputStream in = new FileInputStream(file);
+          OutputStream out = conn.getOutputStream()) {
+        byte[] buf = new byte[32768];
+        int read;
+        while ((read = in.read(buf)) != -1) {
+          out.write(buf, 0, read);
+        }
+      }
+      int status = conn.getResponseCode();
+      if (status < 200 || status >= 300) {
+        throw new IOException("Không tải được tệp lên kho (" + status + ").");
+      }
+    } finally {
+      conn.disconnect();
     }
-    JSONObject body = new JSONObject();
-    body.put("message", message);
-    body.put("content", Base64.encodeToString(data, Base64.NO_WRAP));
-    if (existingSha != null && !existingSha.isEmpty()) {
-      body.put("sha", existingSha);
-    }
-    apiJson("PUT", url, token, body);
+  }
+
+  private static String buildUploadUrl(JSONObject release, String assetName) throws Exception {
+    String uploadTemplate = release.getString("upload_url");
+    int brace = uploadTemplate.indexOf('{');
+    String baseUpload = brace >= 0 ? uploadTemplate.substring(0, brace) : uploadTemplate;
+    return baseUpload + "?name=" + URLEncoder.encode(assetName, "UTF-8");
   }
 
   private static JSONObject apiJson(String method, String url, String token, JSONObject body)
@@ -352,13 +612,14 @@ final class StoreCatalogClient {
       }
       int status = conn.getResponseCode();
       if (status == 401 || status == 403) {
-        throw new IllegalStateException("Token không có quyền ghi vào kho " + DistributionEndpoints.dataRepositoryName() + ".");
+        throw new IllegalStateException(
+            "Token không có quyền truy cập kho " + DistributionEndpoints.dataRepositoryName() + ".");
       }
       if (status < 200 || status >= 300) {
         throw new IOException("Lỗi GitHub (" + status + ").");
       }
       if (status == 204) return new JSONObject();
-      byte[] response = readStream(conn.getInputStream(), 524_288);
+      byte[] response = readStream(conn.getInputStream(), 2 * 1024 * 1024);
       if (response.length == 0) return new JSONObject();
       return new JSONObject(new String(response, StandardCharsets.UTF_8));
     } finally {
@@ -370,12 +631,6 @@ final class StoreCatalogClient {
     apiJson(method, url, token, null);
   }
 
-  private static byte[] readFileBytes(File file) throws IOException {
-    try (InputStream in = new FileInputStream(file)) {
-      return readStream(in, 34L * 1024L * 1024L);
-    }
-  }
-
   private static byte[] readStream(InputStream in, long maxBytes) throws IOException {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     byte[] buf = new byte[8192];
@@ -383,7 +638,7 @@ final class StoreCatalogClient {
     int read;
     while ((read = in.read(buf)) != -1) {
       total += read;
-      if (total > maxBytes) throw new IOException("Dữ liệu vượt giới hạn.");
+      if (total > maxBytes) throw new IOException("Dữ liệu phản hồi vượt giới hạn.");
       out.write(buf, 0, read);
     }
     return out.toByteArray();

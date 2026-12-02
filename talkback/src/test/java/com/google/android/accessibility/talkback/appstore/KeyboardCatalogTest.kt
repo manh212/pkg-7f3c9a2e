@@ -36,8 +36,10 @@ class KeyboardCatalogTest {
       KeyboardCatalog.parse(json().replace(checksum, "bad"), hostApiVersion = 1)
     }
     assertThrows(IllegalArgumentException::class.java) {
-      KeyboardCatalog.parse(json().replace("200000", "200000000000"), hostApiVersion = 1)
+      KeyboardCatalog.parse(json().replace("200000", "0"), hostApiVersion = 1)
     }
+    val large = KeyboardCatalog.parse(json().replace("200000", "2000000000"), hostApiVersion = 1)
+    assertEquals(2000000000L, large.getValue(KeyboardModule.BRAILLE).bytes)
     assertThrows(IllegalArgumentException::class.java) {
       KeyboardCatalog.parse(json().replace("braille_keyboard-3.mpk", "../evil.mpk"), hostApiVersion = 1)
     }

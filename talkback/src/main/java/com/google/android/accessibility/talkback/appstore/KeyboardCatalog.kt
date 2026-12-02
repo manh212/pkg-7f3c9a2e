@@ -130,8 +130,7 @@ internal class KeyboardCatalog(private val context: Context) {
 
   companion object {
     const val CATALOG_TAG = "plugins-v1"
-    private const val MAX_CATALOG_BYTES = 131_072
-    private const val MAX_PACKAGE_BYTES = 32L * 1024 * 1024
+    private const val MAX_CATALOG_BYTES = 2 * 1024 * 1024
     private val sha256Pattern = Regex("[a-f0-9]{64}")
     private val pluginIdPattern = Regex("[a-z0-9_-]{2,64}")
     private val fileNamePattern = Regex("[a-zA-Z0-9._-]+\\.mpk")
@@ -177,7 +176,7 @@ internal class KeyboardCatalog(private val context: Context) {
         require(
           versionCode > 0 &&
             minHostApi >= 1 &&
-            bytes in 1..MAX_PACKAGE_BYTES &&
+            bytes > 0L &&
             sha256.matches(sha256Pattern) &&
             fileName.matches(fileNamePattern)
         ) {
