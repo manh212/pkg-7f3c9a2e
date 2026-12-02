@@ -24,10 +24,12 @@ import static android.view.textservice.SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TY
 
 import android.content.Context;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.text.SpannedString;
 import android.text.TextUtils;
 import android.text.style.SuggestionSpan;
 import android.util.Log;
@@ -50,6 +52,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
 /**
@@ -82,16 +85,18 @@ public class SpellChecker {
       FeatureSupport.supportGrammarError() ? SuggestionSpan.FLAG_GRAMMAR_ERROR : 0x0008;
 
   @SuppressWarnings("NonFinalStaticField")
-  private static boolean enabled = true;
+  private static volatile boolean enabled = true;
 
   private final CharSequence text;
   private final TextServicesManager textServicesManager;
   private final SpellCheckingListener listener;
   private @Nullable SpellCheckerSession session;
 
-  private static final Cache resultCache = new Cache();
+  private static volatile @Nullable CharSequence cachedResult;
+  private static final ThreadLocal<Boolean> skipWait = new ThreadLocal<>();
   private static final Handler mainHandler = new Handler(Looper.getMainLooper());
   private static @Nullable SpellChecker backgroundCheck;
+  private static @Nullable Runnable backgroundCheckCallback;
   private static final Runnable backgroundCheckTimeout =
       () -> {
         LogUtils.e(TAG, "Spell checking timeout.");
@@ -152,7 +157,37 @@ public class SpellChecker {
    * SuggestionSpan}s. Misspelled words and suggestions found out by the spell checker.
    */
   public static CharSequence getTextWithSuggestionSpans(Context context, CharSequence text) {
+    if (Boolean.TRUE.equals(skipWait.get())) {
+      return getTextWithSuggestionSpansWithoutWaiting(context, text);
+    }
     return getTextWithSuggestionSpans(context, text, new SpellCheckingListener());
+  }
+
+  public static <T> T withoutWaiting(Supplier<T> operation) {
+    Boolean previous = skipWait.get();
+    skipWait.set(true);
+    try {
+      return operation.get();
+    } finally {
+      if (previous == null) {
+        skipWait.remove();
+      } else {
+        skipWait.set(previous);
+      }
+    }
+  }
+
+  public static CharSequence getTextWithSuggestionSpansWithoutWaiting(
+      Context context, CharSequence text) {
+    if (!enabled || TextUtils.isEmpty(text)) {
+      return text;
+    }
+    CharSequence cached = getCachedResult(text);
+    if (cached != null) {
+      return cached;
+    }
+    scheduleBackgroundCheck(context, text, null);
+    return text;
   }
 
   private static CharSequence getTextWithSuggestionSpans(
@@ -167,9 +202,10 @@ public class SpellChecker {
       return new SpannableString("");
     }
 
-    if (hasCachedResult(text)) {
+    CharSequence cached = getCachedResult(text);
+    if (cached != null) {
       LogUtils.v(TAG, "Get result from the cache.");
-      return getResultFromCache();
+      return cached;
     }
 
     final SpellChecker spellChecker = new SpellChecker(context, text, listener);
@@ -221,8 +257,34 @@ public class SpellChecker {
    * Call on the main thread.
    */
   public static void checkInBackground(Context context, CharSequence text, Runnable onChecked) {
-    if (!enabled || TextUtils.isEmpty(text) || hasCachedResult(text)) {
+    if (!enabled || TextUtils.isEmpty(text) || getCachedResult(text) != null) {
       onChecked.run();
+      return;
+    }
+
+    scheduleBackgroundCheck(context, text, onChecked);
+  }
+
+  private static void scheduleBackgroundCheck(
+      Context context, CharSequence text, @Nullable Runnable onChecked) {
+    Context appContext = context.getApplicationContext();
+    CharSequence snapshot = text instanceof Spanned ? SpannedString.valueOf(text) : text.toString();
+    BackgroundWorker.handler.post(
+        () -> startBackgroundCheck(appContext == null ? context : appContext, snapshot, onChecked));
+  }
+
+  private static void startBackgroundCheck(
+      Context context, CharSequence text, @Nullable Runnable onChecked) {
+    if (!enabled || getCachedResult(text) != null) {
+      if (onChecked != null) {
+        mainHandler.post(onChecked);
+      }
+      return;
+    }
+    if (backgroundCheck != null && TextUtils.equals(backgroundCheck.text, text)) {
+      if (onChecked != null) {
+        backgroundCheckCallback = onChecked;
+      }
       return;
     }
     cancelBackgroundCheck();
@@ -233,22 +295,29 @@ public class SpellChecker {
           if (backgroundCheck != check) {
             return;
           }
+          Runnable callback = backgroundCheckCallback;
           cancelBackgroundCheck();
-          updateCachedResult(
-              wrapSuggestionSpansForAllMisspelledWords(context, text, listener.getResult()));
-          onChecked.run();
+          if (enabled) {
+            updateCachedResult(
+                wrapSuggestionSpansForAllMisspelledWords(context, check.text, listener.getResult()));
+          }
+          if (callback != null) {
+            mainHandler.post(callback);
+          }
         };
-    // The session answers on the looper of the thread that creates it, here the main thread.
     if (!check.perform()) {
       check.close();
       return;
     }
     backgroundCheck = check;
-    mainHandler.postDelayed(backgroundCheckTimeout, BACKGROUND_CHECK_MAX_WAITING_TIME_MS);
+    backgroundCheckCallback = onChecked;
+    BackgroundWorker.handler.postDelayed(
+        backgroundCheckTimeout, BACKGROUND_CHECK_MAX_WAITING_TIME_MS);
   }
 
   private static void cancelBackgroundCheck() {
-    mainHandler.removeCallbacks(backgroundCheckTimeout);
+    BackgroundWorker.handler.removeCallbacks(backgroundCheckTimeout);
+    backgroundCheckCallback = null;
     if (backgroundCheck != null) {
       backgroundCheck.close();
       backgroundCheck = null;
@@ -470,16 +539,13 @@ public class SpellChecker {
   }
 
   @VisibleForTesting
-  static void updateCachedResult(CharSequence textWithSuggestionSpans) {
-    resultCache.textWithSuggestionSpans = textWithSuggestionSpans;
+  static void updateCachedResult(@Nullable CharSequence textWithSuggestionSpans) {
+    cachedResult = textWithSuggestionSpans;
   }
 
-  private static boolean hasCachedResult(CharSequence text) {
-    return resultCache.isSameText(text);
-  }
-
-  private static CharSequence getResultFromCache() {
-    return resultCache.textWithSuggestionSpans;
+  private static @Nullable CharSequence getCachedResult(CharSequence text) {
+    CharSequence result = cachedResult;
+    return TextUtils.equals(result, text) ? result : null;
   }
 
   /**
@@ -505,13 +571,13 @@ public class SpellChecker {
       setResult(results);
       isFinished = true;
 
-      Looper looper = Looper.myLooper();
-      // Quits the looper to finish waiting for the result.
-      if (looper != null && looper != Looper.getMainLooper()) {
-        looper.quitSafely();
-      }
       if (onFinishedCallback != null) {
         onFinishedCallback.run();
+      } else {
+        Looper looper = Looper.myLooper();
+        if (looper != null && looper != Looper.getMainLooper()) {
+          looper.quitSafely();
+        }
       }
     }
 
@@ -658,21 +724,13 @@ public class SpellChecker {
     }
   }
 
-  /** A class to store the result of the spell checker. */
-  private static class Cache {
+  private static final class BackgroundWorker {
+    private static final Handler handler = createHandler();
 
-    /**
-     * Typo or grammar errors in {@code text} found by the spell checker are wrapped around {@link
-     * SuggestionSpan}s.
-     */
-    @Nullable private CharSequence textWithSuggestionSpans;
-
-    private Cache() {}
-
-    /** Returns {@code true}, if the result in the cache is for the given text. */
-    private boolean isSameText(CharSequence newText) {
-      return !TextUtils.isEmpty(textWithSuggestionSpans)
-          && TextUtils.equals(textWithSuggestionSpans, newText);
+    private static Handler createHandler() {
+      HandlerThread thread = new HandlerThread("MeridianSpellChecker");
+      thread.start();
+      return new Handler(thread.getLooper());
     }
   }
 }

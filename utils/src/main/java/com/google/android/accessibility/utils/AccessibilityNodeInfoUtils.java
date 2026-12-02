@@ -3844,7 +3844,7 @@ public class AccessibilityNodeInfoUtils {
     }
 
     @Nullable CharSequence textWithSuggestionSpans =
-        SpellChecker.getTextWithSuggestionSpans(context, text);
+        SpellChecker.getTextWithSuggestionSpansWithoutWaiting(context, text);
     if (TextUtils.isEmpty(textWithSuggestionSpans)
         || !(textWithSuggestionSpans instanceof Spannable spannedText)) {
       return ImmutableList.of();

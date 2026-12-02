@@ -32,6 +32,7 @@ import com.google.android.accessibility.talkback.compositor.roledescription.Edit
 import com.google.android.accessibility.talkback.imagecaption.ImageContents;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.Role;
+import com.google.android.accessibility.utils.SpellChecker;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.traversal.ReorderedChildrenIterator;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
@@ -239,7 +240,8 @@ class NodeVariables implements ParseTree.VariableDelegate {
       case NODE_WINDOW_IS_IME -> AccessibilityNodeInfoUtils.isKeyboard(mNode);
       case NODE_LIFTS_TO_TYPE -> globalVariables != null && globalVariables.liftsToType(mNode);
       case NODE_HAS_SPELLING_SUGGESTIONS ->
-          !AccessibilityNodeInfoUtils.getSpellingSuggestions(mContext, mNode).isEmpty();
+          SpellChecker.withoutWaiting(
+              () -> !AccessibilityNodeInfoUtils.getSpellingSuggestions(mContext, mNode).isEmpty());
       default -> mParentVariables.getBoolean(variableId);
     };
   }

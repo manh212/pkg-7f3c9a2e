@@ -25,6 +25,7 @@ import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.analytics.TalkBackAnalytics;
 import com.google.android.accessibility.talkback.contextmenu.ContextMenuItem;
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor;
+import com.google.android.accessibility.utils.SpellChecker;
 import java.util.Arrays;
 import java.util.List;
 import org.checkerframework.checker.nullness.qual.NonNull;
@@ -90,7 +91,7 @@ public class NodeMenuRuleCreator {
   }
 
   public boolean hasActionMenuItem(Context context, AccessibilityNodeInfoCompat node) {
-    return ruleAction.hasMenuItem(context, node, true);
+    return SpellChecker.withoutWaiting(() -> ruleAction.hasMenuItem(context, node, true));
   }
 
   /**
@@ -107,6 +108,10 @@ public class NodeMenuRuleCreator {
       Context context,
       AccessibilityNodeInfoCompat node,
       boolean includeAncestors) {
+    if (rule == MenuRules.RULE_CUSTOM_ACTION) {
+      return SpellChecker.withoutWaiting(
+          () -> ruleAction.getMenuItemsForNode(context, node, includeAncestors));
+    }
     return getMenuRule(rule).getMenuItemsForNode(context, node, includeAncestors);
   }
 

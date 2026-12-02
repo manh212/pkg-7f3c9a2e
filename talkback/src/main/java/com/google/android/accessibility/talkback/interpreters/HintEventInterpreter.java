@@ -182,12 +182,15 @@ public class HintEventInterpreter implements AccessibilityEventListener, Interpr
       int cursorPosition,
       boolean activeSpellCheck) {
     boolean noSpellingSuggestion =
-        cursorPosition == NO_POSITION
-            ? AccessibilityNodeInfoUtils.getSpellingSuggestions(context, node, activeSpellCheck)
-                .isEmpty()
-            : AccessibilityNodeInfoUtils.getSpellingSuggestions(
-                    context, node, cursorPosition, activeSpellCheck)
-                .isEmpty();
+        SpellChecker.withoutWaiting(
+            () ->
+                cursorPosition == NO_POSITION
+                    ? AccessibilityNodeInfoUtils.getSpellingSuggestions(
+                            context, node, activeSpellCheck)
+                        .isEmpty()
+                    : AccessibilityNodeInfoUtils.getSpellingSuggestions(
+                            context, node, cursorPosition, activeSpellCheck)
+                        .isEmpty());
     if (noSpellingSuggestion) {
       return;
     }
