@@ -54,6 +54,7 @@ class SpokenSchedules(
   private val context: Context,
   private val clockSound: () -> Unit = {},
   private val isUserUnlocked: () -> Boolean = { UserManagerCompat.isUserUnlocked(context) },
+  private val clockNow: () -> Long = System::currentTimeMillis,
   /** Says a text, interrupting what notifications are saying when the second value is true. */
   private val say: (CharSequence, Boolean) -> Unit,
 ) {
@@ -172,12 +173,13 @@ class SpokenSchedules(
   }
 
   private fun onClock() {
-    val now = System.currentTimeMillis()
+    val now = clockNow()
     schedule()
     if (MINUTE_MS - Math.floorMod(now, MINUTE_MS) < EARLY_CLOCK_MS) return
     catchUpSummary()
     if (!clockEnabled(prefs)) return
-    if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) !in selectedHours(prefs)) return
+    val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
+    if (hour !in selectedHours(prefs)) return
     val elapsed = SystemClock.elapsedRealtime()
     if (lastClockAt != 0L && elapsed - lastClockAt < MIN_CLOCK_GAP_MS) return
     lastClockAt = elapsed

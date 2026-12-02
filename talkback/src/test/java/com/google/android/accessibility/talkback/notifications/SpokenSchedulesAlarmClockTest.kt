@@ -20,7 +20,6 @@ import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
-import android.os.SystemClock
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.timer.Stopwatch
 import com.google.android.accessibility.talkback.timer.StopwatchEngine
@@ -126,9 +125,8 @@ class SpokenSchedulesAlarmClockTest {
 
   @Test
   fun clockSoundOff_broadcastStillSpeaksWithoutTheSound() {
-    SystemClock.setCurrentTimeMillis(1_800_000_000_000L)
     ShadowAlarmManager.setCanScheduleExactAlarms(true)
-    startSchedules {
+    startSchedules(clockNow = { 1_800_000_000_000L }) {
       putStringSet(SpokenSchedules.KEY_CLOCK_HOURS, SpokenSchedules.ALL_CLOCK_HOURS.map { it.toString() }.toSet())
       putBoolean(SpokenSchedules.KEY_CLOCK_SOUND, false)
     }
@@ -183,9 +181,10 @@ class SpokenSchedulesAlarmClockTest {
 
   @Test
   fun clockBroadcast_speaksTheTimeAndReschedules() {
-    SystemClock.setCurrentTimeMillis(1_800_000_000_000L)
     ShadowAlarmManager.setCanScheduleExactAlarms(true)
-    startSchedules { putStringSet(SpokenSchedules.KEY_CLOCK_HOURS, SpokenSchedules.ALL_CLOCK_HOURS.map { it.toString() }.toSet()) }
+    startSchedules(clockNow = { 1_800_000_000_000L }) {
+      putStringSet(SpokenSchedules.KEY_CLOCK_HOURS, SpokenSchedules.ALL_CLOCK_HOURS.map { it.toString() }.toSet())
+    }
     val operation = shadowAlarms.scheduledAlarms.single().operation
     assertNotNull(operation)
     assertEquals(
@@ -301,10 +300,11 @@ class SpokenSchedulesAlarmClockTest {
 
   private fun startSchedules(
     unlocked: Boolean = true,
+    clockNow: () -> Long = System::currentTimeMillis,
     seed: android.content.SharedPreferences.Editor.() -> Unit,
   ): SpokenSchedules {
     prefs.edit().apply { seed() }.commit()
-    return SpokenSchedules(context, { playedClockSounds++ }, { unlocked }) { text, _ -> said += text }
+    return SpokenSchedules(context, { playedClockSounds++ }, { unlocked }, clockNow) { text, _ -> said += text }
       .also {
         it.start()
         stoppers += { it.stop() }
