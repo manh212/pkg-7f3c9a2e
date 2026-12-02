@@ -55,9 +55,6 @@ enum class RecognitionMode(
   fun step(forward: Boolean): RecognitionMode =
     entries[Math.floorMod(ordinal + if (forward) 1 else -1, entries.size)]
 
-  fun step(forward: Boolean): RecognitionMode =
-    entries[Math.floorMod(ordinal + if (forward) 1 else -1, entries.size)]
-
   fun step(context: Context, forward: Boolean): RecognitionMode {
     val available = availableEntries(context)
     if (available.isEmpty()) return this
