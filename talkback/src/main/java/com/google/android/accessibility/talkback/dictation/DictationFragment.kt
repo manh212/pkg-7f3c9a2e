@@ -25,6 +25,7 @@ import android.text.format.Formatter
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.actor.gemini.AiProvider
 import com.google.android.accessibility.talkback.actor.gemini.local.LocalModelManager
 import com.google.android.accessibility.talkback.actor.gemini.local.ModelFiles
@@ -100,7 +101,7 @@ class DictationFragment : TalkbackBaseFragment(R.xml.dictation_preferences) {
 
   private fun refresh() {
     val context = requireContext()
-    val chosen = DictationSettings.recognition(prefs)
+    val chosen = DictationSettings.effectiveRecognition(context, prefs)
     recognitionPref.title =
       getString(R.string.dictation_compact_service_selected, recognitionLabel(chosen))
     recognitionPref.summary = null
@@ -178,7 +179,12 @@ class DictationFragment : TalkbackBaseFragment(R.xml.dictation_preferences) {
     )
 
   private fun chooseRecognition() {
-    val choices = listOf(Recognition.ZIPFORMER, Recognition.SODA, Recognition.RAMBLER, Recognition.ANDROID)
+    val choices =
+      if (FeaturePlugins.isOfflineDictationInstalled(requireContext())) {
+        listOf(Recognition.ZIPFORMER, Recognition.SODA, Recognition.RAMBLER, Recognition.ANDROID)
+      } else {
+        listOf(Recognition.RAMBLER, Recognition.ANDROID)
+      }
     AlertDialog.Builder(requireContext())
       .setTitle(R.string.dictation_compact_service)
       .setSingleChoiceItems(

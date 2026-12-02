@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.commands
 
 import android.app.Application
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.gesture.EdgeGestureActions
 import com.google.android.accessibility.talkback.gesture.MenuGestureActions
 import com.google.android.accessibility.talkback.gesture.NavigationGestureActions
@@ -36,7 +37,7 @@ class CommandCatalogCoverageTest {
       addAll(EdgeGestureActions.Action.entries.map { context.getString(it.value) })
       addAll(NavigationGestureActions.CATEGORIES.flatMap { it.actions }.map { it.value })
       addAll(MenuGestureActions.ENTRIES.map { it.value(context) })
-      addAll(RecognitionMode.entries.map(ExtendedCommandActions::liveRecognitionModeAction))
+      addAll(RecognitionMode.availableEntries(context).map(ExtendedCommandActions::liveRecognitionModeAction))
       addAll(ExtendedCommandActions.QUICK_DEVICE_CONTROLS.map(ExtendedCommandActions::quickControlAction))
       add(ExtendedCommandActions.ACTION_LIVE_RECOGNITION_OPEN)
       add(ExtendedCommandActions.ACTION_TOGGLE_DIRECT_TOUCH)
@@ -51,10 +52,17 @@ class CommandCatalogCoverageTest {
   @Test
   fun guidedPhotoHasOneSearchableCommandWithItsOwnName() {
     val action = ExtendedCommandActions.liveRecognitionModeAction(RecognitionMode.GUIDED_PHOTO)
-    val matches = Commands.categoriesWithoutApps(context).flatMap { it.commands }.filter { it.value == action }
-    assertEquals(1, matches.size)
-    assertEquals(context.getString(R.string.guided_photo_title), ExtendedCommandActions.labelFor(context, action))
-    assertNotNull(Commands.find(context, action))
+    assertTrue(Commands.categoriesWithoutApps(context).flatMap { it.commands }.none { it.value == action })
+    assertNull(ExtendedCommandActions.labelFor(context, action))
+    FeaturePlugins.setInstalledForTest(FeaturePlugins.GUIDED_PHOTO, true)
+    try {
+      val matches = Commands.categoriesWithoutApps(context).flatMap { it.commands }.filter { it.value == action }
+      assertEquals(1, matches.size)
+      assertEquals(context.getString(R.string.guided_photo_title), ExtendedCommandActions.labelFor(context, action))
+      assertNotNull(Commands.find(context, action))
+    } finally {
+      FeaturePlugins.clearTestOverrides()
+    }
   }
 
   @Test

@@ -27,6 +27,7 @@ import android.os.Bundle;
 import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins;
 import com.google.android.accessibility.talkback.analytics.TalkBackAnalytics;
 import com.google.android.accessibility.talkback.calls.CallSettings;
 import com.google.android.accessibility.talkback.clipboard.ClipboardHistoryFragment;
@@ -397,12 +398,18 @@ public final class QuickActionPerformer {
       SharedPreferences prefs,
       Pipeline.FeedbackReturner returner,
       @Nullable TalkBackAnalytics analytics) {
-    DictationSettings.Recognition[] order = {
-      DictationSettings.Recognition.ZIPFORMER,
-      DictationSettings.Recognition.SODA,
-      DictationSettings.Recognition.RAMBLER,
-      DictationSettings.Recognition.ANDROID,
-    };
+    DictationSettings.Recognition[] order =
+        FeaturePlugins.isOfflineDictationInstalled(context)
+            ? new DictationSettings.Recognition[] {
+              DictationSettings.Recognition.ZIPFORMER,
+              DictationSettings.Recognition.SODA,
+              DictationSettings.Recognition.RAMBLER,
+              DictationSettings.Recognition.ANDROID,
+            }
+            : new DictationSettings.Recognition[] {
+              DictationSettings.Recognition.RAMBLER,
+              DictationSettings.Recognition.ANDROID,
+            };
     DictationSettings.Recognition current = DictationSettings.INSTANCE.recognition(prefs);
     int currentIndex = order.length - 1;
     for (int i = 0; i < order.length; i++) {

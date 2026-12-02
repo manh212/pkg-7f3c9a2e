@@ -1,6 +1,8 @@
 package com.google.android.accessibility.talkback.appstore
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
+import java.util.concurrent.ConcurrentHashMap
 import com.google.android.accessibility.talkback.imagecaption.OcrRecognizerPlugin
 
 internal object FeaturePlugins {
@@ -62,6 +64,27 @@ internal object FeaturePlugins {
     return runCatching { contract.cast(entry.getConstructor(*constructorTypes).newInstance(*arguments)) }
       .getOrNull()
   }
+
+  private val testOverrides = ConcurrentHashMap<String, Boolean>()
+
+  fun isInstalled(context: Context?, id: String): Boolean =
+    testOverrides[id] ?: (context != null && PluginManager.isInstalled(context, id))
+
+  @JvmStatic
+  fun isOfflineDictationInstalled(context: Context?): Boolean = isInstalled(context, DICTATION)
+
+  @JvmStatic
+  fun isOfflineOcrInstalled(context: Context?): Boolean = isInstalled(context, OCR)
+
+  @JvmStatic
+  @VisibleForTesting
+  fun setInstalledForTest(id: String, installed: Boolean?) {
+    if (installed == null) testOverrides.remove(id) else testOverrides[id] = installed
+  }
+
+  @JvmStatic
+  @VisibleForTesting
+  fun clearTestOverrides() = testOverrides.clear()
 
   fun hasIsolatedSdk(id: String): Boolean = id == GUIDED_PHOTO || id == OFFLINE_TRANSLATION
 

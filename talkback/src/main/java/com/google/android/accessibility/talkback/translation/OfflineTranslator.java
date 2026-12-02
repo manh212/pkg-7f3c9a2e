@@ -17,20 +17,14 @@
 package com.google.android.accessibility.talkback.translation;
 
 import android.content.Context;
-import android.os.Handler;
-import android.os.Looper;
-import com.google.android.gms.tasks.Tasks;
-import com.google.mlkit.common.model.DownloadConditions;
-import com.google.mlkit.common.model.RemoteModelManager;
-import com.google.mlkit.nl.translate.TranslateRemoteModel;
-import com.google.mlkit.nl.translate.Translation;
-import com.google.mlkit.nl.translate.Translator;
-import com.google.mlkit.nl.translate.TranslatorOptions;
-import java.util.List;
 import java.util.function.Consumer;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
-/** On-device translation backed by ML Kit, for the language pair stored in preferences. */
+/**
+ * On-device translation facade backed by the optional {@code offline_translation} plugin.
+ *
+ * <p>When the plugin is not installed, model download and offline translation report unavailable
+ * cleanly without requiring ML Kit Translate in the core APK.
+ */
 public class OfflineTranslator {
 
   public interface DownloadCallback {
@@ -45,17 +39,8 @@ public class OfflineTranslator {
     void onFailure();
   }
 
-  /** How long the client stays open after the last translation before it is closed. */
-  private static final long IDLE_CLOSE_MS = 10 * 60 * 1000L;
-
   private final Context context;
-  private final Handler idleHandler = new Handler(Looper.getMainLooper());
-  private final Runnable idleClose = this::closeClientIfIdle;
-  private @Nullable Translator translator;
-  private @Nullable String translatorSourceLanguage;
-  private @Nullable String translatorTargetLanguage;
   private volatile boolean downloadInProgress;
-  private int translationsInFlight;
 
   public OfflineTranslator(Context context) {
     this.context = context.getApplicationContext();
@@ -73,114 +58,94 @@ public class OfflineTranslator {
     return downloadInProgress;
   }
 
-  private synchronized Translator getOrCreateTranslator() {
-    String sourceLanguage = getSourceLanguage();
-    String targetLanguage = getTargetLanguage();
-    if (translator == null
-        || !sourceLanguage.equals(translatorSourceLanguage)
-        || !targetLanguage.equals(translatorTargetLanguage)) {
-      closeClient();
-      translator =
-          Translation.getClient(
-              new TranslatorOptions.Builder()
-                  .setSourceLanguage(sourceLanguage)
-                  .setTargetLanguage(targetLanguage)
-                  .build());
-      translatorSourceLanguage = sourceLanguage;
-      translatorTargetLanguage = targetLanguage;
-    }
-    noteActivity();
-    return translator;
-  }
-
-  /** Restarts the idle countdown; the client is closed once it runs out with nothing in flight. */
-  private void noteActivity() {
-    idleHandler.removeCallbacks(idleClose);
-    idleHandler.postDelayed(idleClose, IDLE_CLOSE_MS);
-  }
-
-  private void closeClientIfIdle() {
-    synchronized (this) {
-      if (translationsInFlight > 0 || downloadInProgress) {
-        noteActivity();
-        return;
-      }
-      closeClient();
-    }
-  }
-
-  private synchronized void closeClient() {
-    if (translator != null) {
-      translator.close();
-      translator = null;
-      translatorSourceLanguage = null;
-      translatorTargetLanguage = null;
-    }
-  }
-
   public void downloadModelIfNeeded(DownloadCallback callback) {
+    OnDeviceTranslation engine = OnDeviceTranslations.get();
+    if (engine == null) {
+      callback.onFailure();
+      return;
+    }
     downloadInProgress = true;
-    getOrCreateTranslator()
-        .downloadModelIfNeeded(new DownloadConditions.Builder().build())
-        .addOnSuccessListener(
-            unused -> {
-              downloadInProgress = false;
-              callback.onSuccess();
-            })
-        .addOnFailureListener(
-            e -> {
-              downloadInProgress = false;
-              callback.onFailure();
-            });
+    String from = getSourceLanguage();
+    String to = getTargetLanguage();
+    engine.downloaded(
+        languages -> {
+          if (languages.contains(from)) {
+            finishPairDownload(engine, to, languages.contains(to), callback);
+          } else {
+            engine.download(
+                from, false,
+                success -> {
+                  if (success) {
+                    finishPairDownload(engine, to, languages.contains(to), callback);
+                  } else {
+                    downloadInProgress = false;
+                    callback.onFailure();
+                  }
+                  return kotlin.Unit.INSTANCE;
+                });
+          }
+          return kotlin.Unit.INSTANCE;
+        });
+  }
+
+  private void finishPairDownload(
+      OnDeviceTranslation engine, String to, boolean downloaded, DownloadCallback callback) {
+    if (downloaded) {
+      downloadInProgress = false;
+      callback.onSuccess();
+      return;
+    }
+    engine.download(
+        to, false,
+        success -> {
+          downloadInProgress = false;
+          if (success) {
+            callback.onSuccess();
+          } else {
+            callback.onFailure();
+          }
+          return kotlin.Unit.INSTANCE;
+        });
   }
 
   /** Reports whether the models for both languages of the current pair are on the device. */
   public void isModelDownloaded(Consumer<Boolean> callback) {
-    RemoteModelManager modelManager = RemoteModelManager.getInstance();
-    Tasks.whenAllSuccess(
-            modelManager.isModelDownloaded(
-                new TranslateRemoteModel.Builder(getSourceLanguage()).build()),
-            modelManager.isModelDownloaded(
-                new TranslateRemoteModel.Builder(getTargetLanguage()).build()))
-        .addOnSuccessListener(
-            results -> {
-              boolean downloaded = true;
-              for (Object result : (List<?>) results) {
-                downloaded &= Boolean.TRUE.equals(result);
-              }
-              callback.accept(downloaded);
-            })
-        .addOnFailureListener(e -> callback.accept(false));
+    OnDeviceTranslation engine = OnDeviceTranslations.get();
+    if (engine == null) {
+      callback.accept(false);
+      return;
+    }
+    engine.downloaded(
+        languages -> {
+          boolean downloaded =
+              languages.contains(getSourceLanguage()) && languages.contains(getTargetLanguage());
+          callback.accept(downloaded);
+          return kotlin.Unit.INSTANCE;
+        });
   }
 
   public void translate(String text, TranslateCallback callback) {
-    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(context, "translation")) {
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(
+        context, "translation")) {
       callback.onFailure();
       return;
     }
-    Translator client;
-    synchronized (this) {
-      translationsInFlight++;
-      client = getOrCreateTranslator();
+    OnDeviceTranslation engine = OnDeviceTranslations.get();
+    if (engine == null) {
+      callback.onFailure();
+      return;
     }
-    client
-        .translate(text)
-        .addOnSuccessListener(
-            result -> {
-              translationFinished();
-              callback.onSuccess(result);
-            })
-        .addOnFailureListener(
-            e -> {
-              translationFinished();
-              callback.onFailure();
-            });
-  }
-
-  private void translationFinished() {
-    synchronized (this) {
-      translationsInFlight--;
-    }
-    noteActivity();
+    engine.translate(
+        text,
+        getSourceLanguage(),
+        getTargetLanguage(),
+        result -> {
+          if (result != null) {
+            callback.onSuccess(result);
+          } else {
+            callback.onFailure();
+          }
+          return kotlin.Unit.INSTANCE;
+        });
   }
 }

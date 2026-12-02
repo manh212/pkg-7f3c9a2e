@@ -367,7 +367,7 @@ internal constructor(
   private class PhoneEngine(context: Context) : Engine {
     private val translator = Translator(context)
     private var identifier: LanguageIdentifier? = null
-    override val onDeviceAvailable = OnDeviceTranslations.isAvailable
+    override val onDeviceAvailable: Boolean get() = OnDeviceTranslations.isAvailable
 
     override fun detect(text: String, done: (Detection?) -> Unit) {
       val client =

@@ -100,7 +100,6 @@ object TranslationSettings {
   fun service(prefs: SharedPreferences, onDeviceAvailable: Boolean): TranslationService {
     val chosen = TranslationService.of(prefs.getString(PREF_SERVICE, null))
     return when {
-      chosen == TranslationService.ON_DEVICE && !onDeviceAvailable -> TranslationService.AI
       chosen != null -> chosen
       onDeviceAvailable -> TranslationService.ON_DEVICE
       else -> TranslationService.AI

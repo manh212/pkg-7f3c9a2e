@@ -201,6 +201,7 @@ class AiDictation(
       return false
     }
     val engine = DictationSettings.effectiveRecognition(service, prefs, skip(target))
+    if (!ensureOfflineFeature(engine)) return false
     if (engine == Recognition.ZIPFORMER && !zipformerAutoDownloader.ensureInstalledOrDownload()) {
       return false
     }
@@ -262,6 +263,13 @@ class AiDictation(
     offlineTask = task
     keyboardDictation = keyboard
     val engine = if (task) Recognition.ZIPFORMER else DictationSettings.effectiveRecognition(service, prefs)
+    if (!ensureOfflineFeature(engine)) {
+      onText = null
+      offlineTask = false
+      keyboardDictation = false
+      callback(null)
+      return false
+    }
     if (engine == Recognition.ZIPFORMER && !zipformerAutoDownloader.ensureInstalledOrDownload()) {
       onText = null
       offlineTask = false
@@ -311,6 +319,14 @@ class AiDictation(
    */
   private fun skip(node: AccessibilityNodeInfoCompat?): Set<Recognition> =
     if (node?.isPassword == true) setOf(Recognition.RAMBLER) else emptySet()
+
+  private fun ensureOfflineFeature(engine: Recognition): Boolean {
+    if (engine != Recognition.ZIPFORMER && engine != Recognition.SODA) return true
+    if (FeaturePlugins.isInstalled(service, FeaturePlugins.DICTATION)) return true
+    speak(service.getString(R.string.optional_feature_install_from_store,
+      service.getString(R.string.optional_offline_dictation)))
+    return false
+  }
 
   /** Starts recording for [used]. Returns false when it can't. */
   private fun startRecording(used: Recognition): Boolean {
@@ -533,7 +549,7 @@ class AiDictation(
       val zipformer = FeaturePlugins.newEngine(
         service, FeaturePlugins.DICTATION, FeaturePlugins.ZIPFORMER_CLASS,
         SpeechTranscriber::class.java, arrayOf(File::class.java), directory,
-      ) ?: ZipformerTranscriber(directory)
+      ) ?: return null
       transcriber = zipformer
       try {
         return zipformer.transcribe(AudioCapture.toFloats(pcm), "vi")?.let { it to false }

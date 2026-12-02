@@ -1205,7 +1205,7 @@ object Commands {
             keyboardAction = null,
           )
         )
-        for (mode in RecognitionMode.entries) {
+        for (mode in RecognitionMode.availableEntries(context)) {
           val value = ExtendedCommandActions.liveRecognitionModeAction(mode)
           val label = ExtendedCommandActions.labelFor(context, value) ?: continue
           commands.add(Command(value, label, keyboardAction = null))

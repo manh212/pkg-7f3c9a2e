@@ -42,7 +42,7 @@ import java.util.Locale
 
 class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) {
   private lateinit var prefs: SharedPreferences
-  private val onDevice: OnDeviceTranslation? by lazy { OnDeviceTranslations.get() }
+  private val onDevice: OnDeviceTranslation? get() = OnDeviceTranslations.get()
   private var downloaded: Set<String> = emptySet()
   private var downloadedLoaded = false
   private val serviceCategories = mutableListOf<String>()

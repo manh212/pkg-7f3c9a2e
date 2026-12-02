@@ -42,7 +42,7 @@ internal class LiveLightDialog(
 ) {
   private val lightTone = FeaturePlugins.newEngine(
     activity, FeaturePlugins.LIGHT, FeaturePlugins.LIGHT_CLASS, LiveLightPlugin::class.java
-  ) ?: LightToneGenerator()
+  )
   private val announcements = RecognitionAnnouncements()
 
   private var dialog: AlertDialog? = null
@@ -60,7 +60,7 @@ internal class LiveLightDialog(
       val now = SystemClock.elapsedRealtime()
       if (toneEnabled && TalkBackService.getInstance()?.speechController?.isSpeaking == false &&
           !RecentUserInput.isRecent()) {
-        lightTone.playForLux(lux, now)
+        lightTone?.playForLux(lux, now)
       }
       val percent = lightPercentForLux(lux)
       val text = activity.getString(R.string.live_recognition_light_percent, percent)
@@ -86,7 +86,7 @@ internal class LiveLightDialog(
       minHeight = (48 * density).toInt()
       setOnCheckedChangeListener { _, checked ->
         toneEnabled = checked
-        if (!checked) lightTone.reset()
+        if (!checked) lightTone?.reset()
       }
     })
 
@@ -151,7 +151,7 @@ internal class LiveLightDialog(
   private fun stopSensor() {
     running = false
     activity.getSystemService(SensorManager::class.java)?.unregisterListener(sensorListener)
-    lightTone.reset()
+    lightTone?.reset()
   }
 
   private fun updateButtons() {

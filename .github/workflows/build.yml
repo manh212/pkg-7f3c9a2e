@@ -252,6 +252,13 @@ jobs:
               ]
               if not native:
                   raise SystemExit("No native libraries found")
+              downloadable = {
+                  "libface_detector_v2_jni.so", "libmediapipe_tasks_jni.so", "libtensorflowlite_jni.so",
+                  "libtranslate_jni.so", "libtesseract.so", "liblitertlm_jni.so", "libzxingcpp_android.so",
+              }
+              embedded = [entry.filename for entry in native if Path(entry.filename).name in downloadable]
+              if embedded:
+                  raise SystemExit("Downloadable engines are still embedded: " + ", ".join(embedded))
               uncompressed = [entry.filename for entry in native if entry.compress_type != ZIP_DEFLATED]
               if uncompressed:
                   raise SystemExit("Native libraries without DEFLATE: " + ", ".join(uncompressed))
@@ -337,6 +344,21 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Publish the verified feature host SDK
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          stubs=build/outputs/meridian-apks/meridian-host-stubs.jar
+          repo=manh212/meridian-data
+          if gh release view host-sdk-v1 --repo "$repo" > /dev/null 2>&1; then
+            gh release upload host-sdk-v1 "$stubs" --repo "$repo" --clobber
+          else
+            gh release create host-sdk-v1 "$stubs" --repo "$repo" --prerelease --latest=false \
+              --title "Meridian Plugin Host ABI Stubs (v1)" --notes "Compile-only ABI stubs for independent plugin builds."
+          fi
 
       - name: Check task branch APK version
         if: github.ref == 'refs/heads/feat/vietnamese-task-assistant'
@@ -541,7 +563,7 @@ jobs:
           name: apks
           path: apks
 
-      - name: Verify optional runtimes are published
+      - name: Verify all feature packages are published
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: |
@@ -556,17 +578,25 @@ jobs:
           import sys
           with open(sys.argv[1], encoding="utf-8") as catalog:
               plugins = json.load(catalog)["plugins"]
-          sys.exit(not all(
-              plugins.get(plugin_id, {}).get("feature") and plugins[plugin_id].get("sha256")
-              for plugin_id in ("local_llm", "live_qr_barcode")
-          ))
+          required = {
+              "local_llm": 3, "live_qr_barcode": 3, "offline_ocr": 4, "offline_translation": 5,
+              "vision_runtime": 6, "guided_photo": 6, "object_finder": 6, "currency_reader": 6,
+              "offline_dictation": 6, "live_light": 6, "live_color": 6, "live_lottery": 6,
+              "live_document_label": 6, "live_people": 6, "live_doors": 6,
+          }
+          missing = [name for name, minimum_api in required.items() if
+              not plugins.get(name, {}).get("feature") or not plugins[name].get("sha256")
+              or int(plugins[name].get("minHostApi", 0)) < minimum_api]
+          if missing:
+              print("Packages not ready: " + ", ".join(missing))
+              sys.exit(1)
           PYTHON
           }
-          for attempt in {1..20}; do
+          for attempt in {1..32}; do
             if catalog_ready; then exit 0; fi
-            if [[ "$attempt" != 20 ]]; then sleep 15; fi
+            if [[ "$attempt" != 32 ]]; then sleep 15; fi
           done
-          echo "::error::On-device AI and QR feature packages must be published before the APK."
+          echo "::error::The Store feature packages must be published before the APK."
           exit 1
 
       - name: Publish
@@ -623,7 +653,7 @@ jobs:
             gh release create "$tag" meridian.apk --prerelease --latest=false --target "$GITHUB_SHA" --title "$title" --notes-file release-notes.md
           fi
 
-      - name: Mirror release and plugin host SDK stubs to data repo
+      - name: Mirror release to data repo
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: |
@@ -635,19 +665,6 @@ jobs:
           apk=$(find apks -name "meridian-phone-debug.apk" | head -n 1)
           cp "$apk" meridian.apk
           repo="manh212/meridian-data"
-
-          # Publish sanitized compile-only host ABI stubs so meridian-data builds plugins independently.
-          stubs=$(find apks -name "meridian-host-stubs.jar" | head -n 1)
-          if [ -n "$stubs" ]; then
-            sdk_tag=host-sdk-v1
-            if gh release view "$sdk_tag" --repo "$repo" > /dev/null 2>&1; then
-              gh release upload "$sdk_tag" "$stubs" --clobber --repo "$repo"
-            else
-              gh release create "$sdk_tag" "$stubs" --repo "$repo" --prerelease --latest=false \
-                --title "Meridian Plugin Host ABI Stubs (v1)" \
-                --notes "Compile-only ABI stubs for independent plugin package builds."
-            fi
-          fi
 
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             tag=$GITHUB_REF_NAME

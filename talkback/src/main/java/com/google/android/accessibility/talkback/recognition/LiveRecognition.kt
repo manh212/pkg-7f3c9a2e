@@ -65,14 +65,19 @@ object LiveRecognition {
   internal fun lightSensor(context: Context): Sensor? =
     context.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_LIGHT)
 
-  @JvmStatic fun selection(context: Context): String = context.getString(
-    R.string.live_recognition_mode_state,
-    context.getString(selected.label),
-    context.getString(if (activity.get()?.isEnabled(selected) == true) R.string.value_on else R.string.value_off)
-  )
+  @JvmStatic fun selection(context: Context): String {
+    if (!selected.isAvailable(context)) {
+      selected = RecognitionMode.availableEntries(context).firstOrNull() ?: RecognitionMode.SCENES
+    }
+    return context.getString(
+      R.string.live_recognition_mode_state,
+      context.getString(selected.label),
+      context.getString(if (activity.get()?.isEnabled(selected) == true) R.string.value_on else R.string.value_off)
+    )
+  }
 
   @JvmStatic fun step(context: Context, forward: Boolean): String {
-    selected = selected.step(forward)
+    selected = selected.step(context, forward)
     return selection(context)
   }
 

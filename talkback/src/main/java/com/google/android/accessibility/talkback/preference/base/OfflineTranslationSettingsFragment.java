@@ -21,9 +21,11 @@ import android.os.Bundle;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment;
 import com.google.android.accessibility.talkback.translation.OfflineTranslator;
 import com.google.android.accessibility.talkback.translation.TranslationPreferences;
-import com.google.mlkit.nl.translate.TranslateLanguage;
+import com.google.android.accessibility.talkback.translation.OnDeviceTranslation;
+import com.google.android.accessibility.talkback.translation.OnDeviceTranslations;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -66,6 +68,21 @@ public class OfflineTranslationSettingsFragment extends TalkbackBaseFragment {
   @Override
   public void onResume() {
     super.onResume();
+    Preference download = findPreferenceByResId(R.string.pref_offline_translation_download_pack_key);
+    if (download != null && OnDeviceTranslations.get() == null) {
+      download.setFragment(KeyboardStoreFragment.class.getName());
+      download.setEnabled(true);
+      download.setSummary(getString(R.string.optional_feature_install_from_store,
+          getString(R.string.title_pref_offline_translation_settings)));
+      return;
+    }
+    if (download != null) {
+      download.setFragment(null);
+    }
+    setupLanguagePreference(R.string.pref_offline_translation_source_language_key,
+        TranslationPreferences.getSourceLanguage(requireContext()), true);
+    setupLanguagePreference(R.string.pref_offline_translation_target_language_key,
+        TranslationPreferences.getTargetLanguage(requireContext()), false);
     refreshPackStatus();
   }
 
@@ -73,7 +90,8 @@ public class OfflineTranslationSettingsFragment extends TalkbackBaseFragment {
     if (!(findPreferenceByResId(keyResId) instanceof ListPreference languagePreference)) {
       return;
     }
-    List<String> languageCodes = new ArrayList<>(TranslateLanguage.getAllLanguages());
+    OnDeviceTranslation engine = OnDeviceTranslations.get();
+    List<String> languageCodes = new ArrayList<>(engine != null ? engine.getLanguages() : java.util.Collections.emptySet());
     Locale displayLocale = Locale.getDefault();
     languageCodes.sort(
         Comparator.comparing(
@@ -84,6 +102,7 @@ public class OfflineTranslationSettingsFragment extends TalkbackBaseFragment {
       entries[i] = languageDisplayName(languageCodes.get(i), displayLocale);
       values[i] = languageCodes.get(i);
     }
+    languagePreference.setEnabled(engine != null);
     languagePreference.setEntries(entries);
     languagePreference.setEntryValues(values);
     languagePreference.setValue(currentValue);
@@ -114,6 +133,9 @@ public class OfflineTranslationSettingsFragment extends TalkbackBaseFragment {
     }
     downloadPreference.setOnPreferenceClickListener(
         preference -> {
+          if (OnDeviceTranslations.get() == null) {
+            return false;
+          }
           lastDownloadFailed = false;
           startDownload();
           return true;

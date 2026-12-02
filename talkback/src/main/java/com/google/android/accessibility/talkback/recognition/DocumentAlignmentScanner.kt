@@ -442,24 +442,3 @@ internal class DocumentAlignmentTracker {
     const val READ_COOLDOWN_MS = 5_000L
   }
 }
-
-internal object ExpiryDateExtractor {
-  private val EXPIRY_REGEX = Regex(
-    "(?i)(?:HSD|Hạn\\s*sử\\s*dụng|Hạn\\s*dùng|EXP(?:IRY)?|BEST\\s*BEFORE|BB|USE\\s*BY)\\s*[:.\\-]?\\s*(\\d{1,2}[/.\\-]\\d{1,2}[/.\\-]\\d{2,4}|\\d{1,2}[/.\\-]\\d{2,4})"
-  )
-  private val MFG_REGEX = Regex(
-    "(?i)(?:NSX|Ngày\\s*sản\\s*xuất|MFG|PRD)\\s*[:.\\-]?\\s*(\\d{1,2}[/.\\-]\\d{1,2}[/.\\-]\\d{2,4}|\\d{1,2}[/.\\-]\\d{2,4})"
-  )
-
-  fun formatDocumentSpeech(rawText: String, maxLength: Int = 1_200): String {
-    val clean = rawText.trim().replace(Regex("\\s+"), " ")
-    if (clean.isEmpty()) return ""
-    val expiry = EXPIRY_REGEX.find(clean)?.groupValues?.getOrNull(1)
-    val mfg = MFG_REGEX.find(clean)?.groupValues?.getOrNull(1)
-    val prefix = buildString {
-      if (!expiry.isNullOrBlank()) append("Hạn sử dụng: $expiry. ")
-      if (!mfg.isNullOrBlank()) append("Ngày sản xuất: $mfg. ")
-    }
-    return (prefix + clean).take(maxLength)
-  }
-}

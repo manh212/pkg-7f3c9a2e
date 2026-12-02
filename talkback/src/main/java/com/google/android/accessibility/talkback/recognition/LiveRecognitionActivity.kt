@@ -103,7 +103,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   private val colorEngine by lazy {
     FeaturePlugins.newEngine(
       this, FeaturePlugins.COLOR, FeaturePlugins.COLOR_CLASS, LiveColorPlugin::class.java
-    ) ?: ColorRecognizer
+    )
   }
   private val documentLabelEngine by lazy {
     FeaturePlugins.newEngine(this, FeaturePlugins.DOCUMENT_LABEL,
@@ -208,7 +208,7 @@ class LiveRecognitionActivity : ComponentActivity() {
       setOnClickListener { toggleFlash() }
     }
     column.addView(flashSwitch)
-    RecognitionMode.entries.forEach { mode ->
+    RecognitionMode.availableEntries(this).forEach { mode ->
       if (mode in DIALOG_MODES) {
         val actionButton = Button(this).apply {
           text = getString(mode.label)
@@ -380,6 +380,10 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   internal fun toggle(mode: RecognitionMode) {
+    if (!mode.isAvailable(this) && !isEnabled(mode)) {
+      report(getString(R.string.optional_feature_install_from_store, getString(mode.label)))
+      return
+    }
     if (!canUseRotor()) { updateSwitches(); return }
     when (mode) {
       RecognitionMode.TEXT -> { openTextDialog(); return }
@@ -812,7 +816,7 @@ class LiveRecognitionActivity : ComponentActivity() {
           val ocrReady = OfflineModels.isReady(this, OfflineModels.Group.CAMERA_OCR)
           if (runDoc && !ocrReady) handler.post { if (generation == token && resumed) reconcile() }
           if (runColor) {
-            val sample = colorEngine.detect(this, bitmap)
+            val sample = colorEngine?.detect(this, bitmap)
             val spoken = colorTracker.observe(sample, nowMs)
             if (spoken != null) {
               handler.post {
@@ -908,7 +912,7 @@ class LiveRecognitionActivity : ComponentActivity() {
                     report(R.string.live_recognition_ocr_error)
                   } else if (confirmedDoc != null) {
                     announceResult(SOURCE_DOCUMENT, documentLabelEngine?.formatDocumentSpeech(confirmedDoc, MAX_TEXT_LENGTH)
-                      ?: ExpiryDateExtractor.formatDocumentSpeech(confirmedDoc, MAX_TEXT_LENGTH))
+                      ?: confirmedDoc.take(MAX_TEXT_LENGTH))
                   } else {
                     pendingResults.remove(SOURCE_DOCUMENT)
                     status.setText(R.string.live_recognition_text_confirming)

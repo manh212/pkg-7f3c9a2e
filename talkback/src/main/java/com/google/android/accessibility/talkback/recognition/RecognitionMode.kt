@@ -16,29 +16,61 @@
 
 package com.google.android.accessibility.talkback.recognition
 
+import android.content.Context
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 
-/** Live recognition modes, in reading control order. Each turns on and off by itself. */
-enum class RecognitionMode(val label: Int, val usesAi: Boolean) {
+/**
+ * Live recognition modes, in reading control order. Each turns on and off by itself.
+ *
+ * Basic modes stay built into the core APK, while advanced on-device vision modes (`CURRENCY`,
+ * `FIND_OBJECT`, `GUIDED_PHOTO`) are each gated by their own independent Meridian Store plugin ID
+ * so users only install what they need and uninstalled modes stay hidden from the UI.
+ */
+enum class RecognitionMode(
+  val label: Int,
+  val usesAi: Boolean,
+  val pluginId: String? = null,
+) {
   SCENES(R.string.live_recognition_scenes, true),
   TEXT(R.string.live_recognition_text, false),
   POINT_AND_SPEAK(R.string.live_recognition_point, true),
-  PEOPLE(R.string.live_recognition_people, true),
-  DOORS(R.string.live_recognition_doors, true),
-  CURRENCY(R.string.live_recognition_currency, false),
-  QR_BARCODE(R.string.live_recognition_qr_barcode, false),
-  COLOR(R.string.live_recognition_color, false),
-  LOTTERY_TICKET(R.string.live_recognition_lottery, false),
-  FIND_OBJECT(R.string.live_recognition_find_object, false),
-  DOCUMENT_LABEL(R.string.live_recognition_document_label, false),
-  GUIDED_PHOTO(R.string.guided_photo_title, false),
-  LIGHT(R.string.live_recognition_light, false);
+  PEOPLE(R.string.live_recognition_people, true, FeaturePlugins.PEOPLE),
+  DOORS(R.string.live_recognition_doors, true, FeaturePlugins.DOORS),
+  CURRENCY(R.string.live_recognition_currency, false, FeaturePlugins.CURRENCY),
+  QR_BARCODE(R.string.live_recognition_qr_barcode, false, FeaturePlugins.QR_BARCODE),
+  COLOR(R.string.live_recognition_color, false, FeaturePlugins.COLOR),
+  LOTTERY_TICKET(R.string.live_recognition_lottery, false, FeaturePlugins.LOTTERY),
+  FIND_OBJECT(R.string.live_recognition_find_object, false, FeaturePlugins.OBJECT_FINDER),
+  DOCUMENT_LABEL(R.string.live_recognition_document_label, false, FeaturePlugins.DOCUMENT_LABEL),
+  GUIDED_PHOTO(R.string.guided_photo_title, false, FeaturePlugins.GUIDED_PHOTO),
+  LIGHT(R.string.live_recognition_light, false, FeaturePlugins.LIGHT);
 
   val usesCamera: Boolean
     get() = this != LIGHT
 
+  fun isAvailable(context: Context): Boolean =
+    pluginId == null || FeaturePlugins.isInstalled(context, pluginId)
+
   fun step(forward: Boolean): RecognitionMode =
     entries[Math.floorMod(ordinal + if (forward) 1 else -1, entries.size)]
+
+  fun step(forward: Boolean): RecognitionMode =
+    entries[Math.floorMod(ordinal + if (forward) 1 else -1, entries.size)]
+
+  fun step(context: Context, forward: Boolean): RecognitionMode {
+    val available = availableEntries(context)
+    if (available.isEmpty()) return this
+    val index = available.indexOf(this)
+    if (index < 0) return available.first()
+    return available[Math.floorMod(index + if (forward) 1 else -1, available.size)]
+  }
+
+  companion object {
+    @JvmStatic
+    fun availableEntries(context: Context): List<RecognitionMode> =
+      entries.filter { it.isAvailable(context) }
+  }
 }
 
 /** Suppresses repeated results without preventing a changed scene from being announced. */

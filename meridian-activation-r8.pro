@@ -327,6 +327,7 @@
 -keep class com.google.android.accessibility.talkback.recognition.ColorSample { *; }
 -keep class com.google.android.accessibility.talkback.recognition.LiveLightPlugin { *; }
 -keep class com.google.android.accessibility.utils.output.ColorNameUtils { *; }
+-keep class com.google.android.accessibility.utils.output.ColorNameUtils$LabColor { *; }
 -keep class com.google.android.accessibility.talkback.recognition.CurrencyInputLayout$Companion { *; }
 -keep class com.google.android.accessibility.talkback.recognition.ObjectFinderRecognizer$Companion { *; }
 -keep class com.google.android.accessibility.talkback.recognition.DocumentLabelPlugin { *; }

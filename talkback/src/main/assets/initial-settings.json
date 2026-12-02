@@ -646,7 +646,7 @@
         },
         "pref_dictation_recognition": {
           "type": "string",
-          "value": "zipformer"
+          "value": "android"
         },
         "new_key_combo_model|keycombo_shortcut_global_adjust_reading_setting_next|key_combo_code": {
           "type": "long",

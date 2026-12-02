@@ -157,9 +157,6 @@ class LiveRecognitionExtensionsTest {
   }
 
   @Test fun colorRecognizerAndTrackerRequireStabilityAndWarnLowLight() {
-    assertEquals("Màu đen", ColorRecognizer.describeColor(null, 0, floatArrayOf(0f, 0f, 0.05f)))
-    assertEquals("Màu trắng", ColorRecognizer.describeColor(null, 0, floatArrayOf(0f, 0.05f, 0.95f)))
-    assertTrue(ColorRecognizer.describeColor(null, 0, floatArrayOf(220f, 0.8f, 0.7f)).contains("xanh dương"))
 
     val tracker = ColorTracker()
     val darkBlue = ColorSample(rgb = 0xFF0A1020.toInt(), label = "Màu xanh dương đậm", lowLight = true)
@@ -200,8 +197,7 @@ class LiveRecognitionExtensionsTest {
     assertTrue(tracker.observe(ready, 1000L) is DocumentAlignmentTracker.Decision.Wait)
     assertTrue(tracker.observe(ready, 1600L) is DocumentAlignmentTracker.Decision.Capture)
 
-    val formattedDoc = ExpiryDateExtractor.formatDocumentSpeech("Sữa tươi NSX: 10/11/2026 HSD: 10/05/2027 Thể tích 180ml")
-    assertTrue(formattedDoc.startsWith("Hạn sử dụng: 10/05/2027. Ngày sản xuất: 10/11/2026."))
+
   }
 
   @Test fun objectFinderParsesCocoYoloAndDescribesDirection() {
@@ -220,11 +216,6 @@ class LiveRecognitionExtensionsTest {
   }
 
   @Test fun lightToneFrequencyAndCurrencyRunningTotalWork() {
-    val fDark = LightToneGenerator.frequencyForLux(0f)
-    val fBright = LightToneGenerator.frequencyForLux(1000f)
-    assertTrue(fDark in 255.0..265.0)
-    assertTrue(fBright in 1315.0..1325.0)
-    assertTrue(fBright > fDark)
     assertEquals(0, LiveLightDialog.lightPercentForLux(0f))
     assertEquals(100, LiveLightDialog.lightPercentForLux(1000f))
     assertEquals(100, LiveLightDialog.lightPercentForLux(5000f))

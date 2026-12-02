@@ -27,6 +27,7 @@ import android.content.SharedPreferences;
 import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins;
 import com.google.android.accessibility.talkback.dictation.DictationSettings;
 import com.google.android.accessibility.talkback.keyboardecho.KeyboardEchoSettings;
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity;
@@ -269,37 +270,48 @@ public class QuickActionPerformerTest {
             DictationSettings.PREF_RECOGNITION,
             QuickActionPerformer.PERFORMER_DICTATION_RECOGNITION);
 
-    assertTrue(QuickActionPerformer.perform(context, action, prefs, returner, null));
-    assertEquals("soda", prefs.getString(DictationSettings.PREF_RECOGNITION, null));
-    assertEquals(
-        context.getString(R.string.title_pref_dictation)
-            + ", "
-            + context.getString(R.string.dictation_soda_name),
-        spokenText());
-
+    // Without the optional offline_dictation plugin, default is android and cycles only online/Android.
     assertTrue(QuickActionPerformer.perform(context, action, prefs, returner, null));
     assertEquals("rambler", prefs.getString(DictationSettings.PREF_RECOGNITION, null));
-    assertEquals(
-        context.getString(R.string.title_pref_dictation)
-            + ", "
-            + context.getString(R.string.dictation_compact_gemini),
-        spokenText());
-
     assertTrue(QuickActionPerformer.perform(context, action, prefs, returner, null));
     assertEquals("android", prefs.getString(DictationSettings.PREF_RECOGNITION, null));
-    assertEquals(
-        context.getString(R.string.title_pref_dictation)
-            + ", "
-            + context.getString(R.string.dictation_compact_android),
-        spokenText());
 
-    assertTrue(QuickActionPerformer.perform(context, action, prefs, returner, null));
-    assertEquals("zipformer", prefs.getString(DictationSettings.PREF_RECOGNITION, null));
-    assertEquals(
-        context.getString(R.string.title_pref_dictation)
-            + ", "
-            + context.getString(R.string.dictation_recognition_zipformer),
-        spokenText());
+    FeaturePlugins.setInstalledForTest(FeaturePlugins.DICTATION, true);
+    try {
+      assertTrue(QuickActionPerformer.perform(context, action, prefs, returner, null));
+      assertEquals("zipformer", prefs.getString(DictationSettings.PREF_RECOGNITION, null));
+      assertEquals(
+          context.getString(R.string.title_pref_dictation)
+              + ", "
+              + context.getString(R.string.dictation_recognition_zipformer),
+          spokenText());
+
+      assertTrue(QuickActionPerformer.perform(context, action, prefs, returner, null));
+      assertEquals("soda", prefs.getString(DictationSettings.PREF_RECOGNITION, null));
+      assertEquals(
+          context.getString(R.string.title_pref_dictation)
+              + ", "
+              + context.getString(R.string.dictation_soda_name),
+          spokenText());
+
+      assertTrue(QuickActionPerformer.perform(context, action, prefs, returner, null));
+      assertEquals("rambler", prefs.getString(DictationSettings.PREF_RECOGNITION, null));
+      assertEquals(
+          context.getString(R.string.title_pref_dictation)
+              + ", "
+              + context.getString(R.string.dictation_compact_gemini),
+          spokenText());
+
+      assertTrue(QuickActionPerformer.perform(context, action, prefs, returner, null));
+      assertEquals("android", prefs.getString(DictationSettings.PREF_RECOGNITION, null));
+      assertEquals(
+          context.getString(R.string.title_pref_dictation)
+              + ", "
+              + context.getString(R.string.dictation_compact_android),
+          spokenText());
+    } finally {
+      FeaturePlugins.clearTestOverrides();
+    }
   }
 
   @Test

@@ -21,6 +21,8 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins;
+import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment;
 import com.google.android.accessibility.talkback.imagecaption.OcrModelDownload;
 import com.google.android.accessibility.talkback.imagecaption.TesseractOcr;
 
@@ -43,6 +45,9 @@ public class OcrSettingsFragment extends TalkbackBaseFragment {
     }
     download.setOnPreferenceClickListener(
         preference -> {
+          if (!FeaturePlugins.isOfflineOcrInstalled(requireContext())) {
+            return false;
+          }
           OcrModelDownload.INSTANCE.start(requireContext());
           return true;
         });
@@ -50,7 +55,25 @@ public class OcrSettingsFragment extends TalkbackBaseFragment {
         getViewLifecycleOwner(), status -> refreshDownload(download, status));
   }
 
+  @Override
+  public void onResume() {
+    super.onResume();
+    Preference download = findPreference(getString(R.string.pref_ocr_data_download_key));
+    OcrModelDownload.Status status = OcrModelDownload.INSTANCE.getStatus().getValue();
+    if (download != null && status != null) {
+      refreshDownload(download, status);
+    }
+  }
+
   private void refreshDownload(Preference download, OcrModelDownload.Status status) {
+    if (!FeaturePlugins.isOfflineOcrInstalled(requireContext())) {
+      download.setEnabled(true);
+      download.setFragment(KeyboardStoreFragment.class.getName());
+      download.setSummary(getString(R.string.optional_feature_install_from_store,
+          getString(R.string.optional_offline_ocr)));
+      return;
+    }
+    download.setFragment(null);
     boolean ready = TesseractOcr.isDataDownloaded(requireContext());
     Integer progress = status.getProgress();
     download.setEnabled(progress == null && !ready);

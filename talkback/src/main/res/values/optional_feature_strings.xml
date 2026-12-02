@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pref_on_device_ai_install_engine">Cài bộ chạy AI ngoại tuyến từ kho ứng dụng</string>
+    <string name="optional_feature_install_from_store" translatable="false">Cài gói %1$s từ Kho ứng dụng.</string>
+    <string name="optional_offline_dictation" translatable="false">Nhập liệu giọng nói ngoại tuyến</string>
+    <string name="optional_offline_ocr" translatable="false">Đọc chữ ngoại tuyến</string>
 </resources>

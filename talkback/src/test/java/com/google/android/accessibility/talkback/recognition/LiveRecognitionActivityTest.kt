@@ -25,8 +25,10 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.imagecaption.installOfflineOcrTestModels
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -38,6 +40,10 @@ import org.robolectric.shadows.ShadowSensor
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LiveRecognitionActivityTest {
+  @After fun tearDown() {
+    FeaturePlugins.clearTestOverrides()
+  }
+
   @Test fun openingTheScreenDoesNotEnableAnyDetectorOrRequestPermission() {
     val controller = Robolectric.buildActivity(LiveRecognitionActivity::class.java).setup()
     val activity = controller.get()
@@ -54,12 +60,16 @@ class LiveRecognitionActivityTest {
       RecognitionMode.LIGHT,
       RecognitionMode.GUIDED_PHOTO,
     )
-    RecognitionMode.entries.forEach { mode ->
+    RecognitionMode.availableEntries(activity).forEach { mode ->
       if (mode in dialogModes) {
         assertTrue(buttons.any { it.text == activity.getString(mode.label) })
       } else {
         assertTrue(checkboxes.any { it.text == activity.getString(mode.label) && !it.isChecked })
       }
+    }
+    RecognitionMode.entries.filter { it.pluginId != null }.forEach { mode ->
+      assertFalse(buttons.any { it.text == activity.getString(mode.label) })
+      assertFalse(checkboxes.any { it.text == activity.getString(mode.label) })
     }
     assertTrue(checkboxes.any {
       it.text == activity.getString(R.string.live_recognition_flash) && !it.isChecked
@@ -69,6 +79,7 @@ class LiveRecognitionActivityTest {
   }
 
   @Test fun lightRecognitionDoesNotRequestCameraPermission() {
+    FeaturePlugins.setInstalledForTest(FeaturePlugins.LIGHT, true)
     val controller = Robolectric.buildActivity(LiveRecognitionActivity::class.java).setup()
     val activity = controller.get()
     val sensors = activity.getSystemService(SensorManager::class.java)!!
@@ -94,6 +105,7 @@ class LiveRecognitionActivityTest {
   }
 
   @Test fun currencyWithoutDownloadedModelRequestsCameraPermissionBeforeDownloading() {
+    FeaturePlugins.setInstalledForTest(FeaturePlugins.CURRENCY, true)
     val controller = Robolectric.buildActivity(LiveRecognitionActivity::class.java).setup()
     val activity = controller.get()
     assertFalse(CurrencyRecognizer.isAvailable(activity))
@@ -114,6 +126,7 @@ class LiveRecognitionActivityTest {
   }
 
   @Test fun guidedPhotoRequestsCameraBeforeStartingDetection() {
+    FeaturePlugins.setInstalledForTest(FeaturePlugins.GUIDED_PHOTO, true)
     val controller = Robolectric.buildActivity(LiveRecognitionActivity::class.java).setup()
     val activity = controller.get()
     activity.toggle(RecognitionMode.GUIDED_PHOTO)
@@ -125,6 +138,7 @@ class LiveRecognitionActivityTest {
 
   @Test @Config(sdk = [28])
   fun guidedPhotoRequestsLegacyStorageOnlyAfterCameraIsGranted() {
+    FeaturePlugins.setInstalledForTest(FeaturePlugins.GUIDED_PHOTO, true)
     val controller = Robolectric.buildActivity(LiveRecognitionActivity::class.java).setup()
     val activity = controller.get()
     shadowOf(activity.application).grantPermissions(Manifest.permission.CAMERA)

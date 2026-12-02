@@ -21,6 +21,7 @@ import android.graphics.Bitmap;
 import android.graphics.Rect;
 import androidx.annotation.Nullable;
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager;
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -63,7 +64,7 @@ public final class TesseractOcr {
   }
 
   public static boolean isDataDownloaded(Context context) {
-    return OcrModelDownload.isReady(context);
+    return FeaturePlugins.isOfflineOcrInstalled(context) && OcrModelDownload.isReady(context);
   }
 
   @Nullable
@@ -86,6 +87,9 @@ public final class TesseractOcr {
 
   @Nullable
   public static String recognizeCameraText(Context context, Bitmap bitmap, boolean useVietOcr) {
+    if (!useVietOcr && !FeaturePlugins.isOfflineOcrInstalled(context)) {
+      return null;
+    }
     if (!DeviceLicenseManager.allows(context, "ocr")) {
       return null;
     }

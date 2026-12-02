@@ -33,7 +33,7 @@ object OnDeviceTranslations {
     instance?.close()
     val replacement = if (context != null && active > 0) loadFeature(context) else null
     version = active
-    return (replacement ?: runCatching { MlKitTranslation() }.getOrNull()).also { instance = it }
+    return replacement.also { instance = it }
   }
 
   private fun loadFeature(context: Context): OnDeviceTranslation? {
@@ -45,5 +45,5 @@ object OnDeviceTranslations {
     }.getOrNull()
   }
 
-  const val isAvailable = true
+  val isAvailable: Boolean get() = get() != null
 }

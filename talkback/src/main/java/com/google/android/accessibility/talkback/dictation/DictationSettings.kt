@@ -83,7 +83,7 @@ object DictationSettings {
   }
 
   fun recognition(prefs: SharedPreferences): Recognition =
-    Recognition.of(prefs.getString(PREF_RECOGNITION, null)) ?: Recognition.ZIPFORMER
+    Recognition.of(prefs.getString(PREF_RECOGNITION, null)) ?: Recognition.ANDROID
 
   fun setRecognition(prefs: SharedPreferences, recognition: Recognition) =
     prefs.edit { putString(PREF_RECOGNITION, recognition.id) }
