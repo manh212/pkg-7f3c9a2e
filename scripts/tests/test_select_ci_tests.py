@@ -381,5 +381,87 @@ class RepositorySelectionTests(unittest.TestCase):
         print(f"Direct touch example: {plan['test_classes']} / {plan['available_test_classes']} test classes", flush=True)
 
 
+
+class OptimizationAndShardingTests(unittest.TestCase):
+    def setUp(self):
+        self.files = fixture()
+        self.files[TEST_PREFIX + "appstore/KeyboardCatalogTest.kt"] = source("talkback.appstore", "KeyboardCatalogTest", True)
+        self.files[TEST_PREFIX + "licensing/LicensePolicyTest.kt"] = source("talkback.licensing", "LicensePolicyTest", True)
+
+    def test_targeted_packaging_scripts_do_not_trigger_all_modules(self):
+        plan = selector.plan_tests(["scripts/export_plugin_host_stubs.py"], self.files)
+        self.assertTrue(plan["application"])
+        self.assertEqual(["talkback"], [c["module"] for c in plan["commands"]])
+        self.assertEqual("classes", plan["commands"][0]["scope"])
+        self.assertEqual(
+            {"com.google.android.accessibility.talkback.appstore.KeyboardCatalogTest"},
+            set(plan["commands"][0]["classes"]),
+        )
+        self.assertEqual([1], plan["shards"])
+
+    def test_standalone_license_issuer_tool_skips_meridian_tests_and_apk(self):
+        plan = selector.plan_tests(
+            ["tools/sandfly-license-issuer/app/src/main/java/com/sandfly/offlinelicenser/StoreManagerPanel.java"],
+            self.files,
+        )
+        self.assertFalse(plan["application"])
+        self.assertFalse(plan["validation"])
+        self.assertEqual([], plan["commands"])
+
+    def test_feature_resource_hint_matches_appstore_without_whole_module(self):
+        plan = selector.plan_tests(["talkback/src/main/res/values/vnspeak_strings.xml"], self.files)
+        self.assertEqual(["talkback"], [c["module"] for c in plan["commands"]])
+        self.assertEqual("classes", plan["commands"][0]["scope"])
+        self.assertEqual(
+            {"com.google.android.accessibility.talkback.appstore.KeyboardCatalogTest"},
+            set(plan["commands"][0]["classes"]),
+        )
+
+    def test_runner_combines_multiple_modules_into_single_gradle_invocation(self):
+        commands = [
+            {
+                "module": "talkback",
+                "scope": "module",
+                "classes": ["a.T1", "a.T2"],
+                "argv": ["./gradlew", ":talkback:testPhoneDebugUnitTest", "--console=plain"],
+            },
+            {
+                "module": "utils",
+                "scope": "module",
+                "classes": ["u.U1"],
+                "argv": ["./gradlew", ":utils:testPhoneDebugUnitTest", "--console=plain"],
+            },
+        ]
+        invocations = runner.build_gradle_invocations(commands, shard_index=1, shard_total=1)
+        self.assertEqual(
+            [["./gradlew", ":talkback:testPhoneDebugUnitTest", ":utils:testPhoneDebugUnitTest", "--console=plain"]],
+            invocations,
+        )
+
+    def test_runner_shards_full_talkback_module_evenly_and_runs_utils_once(self):
+        classes = [f"com.example.Test{i}" for i in range(10)]
+        commands = [
+            {
+                "module": "talkback",
+                "scope": "module",
+                "classes": classes,
+                "argv": ["./gradlew", ":talkback:testPhoneDebugUnitTest", "--console=plain"],
+            },
+            {
+                "module": "utils",
+                "scope": "module",
+                "classes": ["u.U1"],
+                "argv": ["./gradlew", ":utils:testPhoneDebugUnitTest", "--console=plain"],
+            },
+        ]
+        s1 = runner.build_gradle_invocations(commands, shard_index=1, shard_total=2)[0]
+        s2 = runner.build_gradle_invocations(commands, shard_index=2, shard_total=2)[0]
+        self.assertNotIn(":utils:testPhoneDebugUnitTest", s1)
+        self.assertIn(":utils:testPhoneDebugUnitTest", s2)
+        s1_tests = {s1[i + 1] for i in range(len(s1)) if s1[i] == "--tests"}
+        s2_tests = {s2[i + 1] for i in range(len(s2)) if s2[i] == "--tests"}
+        self.assertEqual(set(), s1_tests & s2_tests)
+        self.assertEqual(set(classes), s1_tests | s2_tests)
+
 if __name__ == "__main__":
     unittest.main()

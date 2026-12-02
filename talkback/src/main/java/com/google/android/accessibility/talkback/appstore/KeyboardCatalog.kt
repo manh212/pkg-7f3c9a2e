@@ -170,7 +170,7 @@ internal class KeyboardCatalog(private val context: Context) {
         val sha256 = item.getString("sha256")
         val defaultType = if (module != null) PluginManager.TYPE_KEYBOARD else PluginManager.TYPE_APP
         val type = item.optNonBlank("type") ?: defaultType
-        require(type in setOf(PluginManager.TYPE_KEYBOARD, PluginManager.TYPE_APP, PluginManager.TYPE_WEBAPP, PluginManager.TYPE_SCRIPT)) {
+        require(type in setOf(PluginManager.TYPE_KEYBOARD, PluginManager.TYPE_APP, PluginManager.TYPE_WEBAPP, PluginManager.TYPE_SCRIPT, PluginManager.TYPE_FEATURE)) {
           "Unsupported plugin type for $pluginId: $type"
         }
         require(

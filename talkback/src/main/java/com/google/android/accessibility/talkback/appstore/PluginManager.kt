@@ -46,9 +46,10 @@ import org.json.JSONObject
  */
 @Keep
 object PluginManager {
-  const val HOST_API_VERSION = 2
+  const val HOST_API_VERSION = 3
   const val TYPE_KEYBOARD = "keyboard"
   const val TYPE_APP = "app"
+  const val TYPE_FEATURE = "feature"
   const val TYPE_WEBAPP = "webapp"
   const val TYPE_SCRIPT = "script"
 
@@ -391,13 +392,16 @@ object PluginManager {
     val versionName = obj.optString("versionName", versionCode.toString())
     val minHostApi = obj.optInt("minHostApi", 1)
     val type = obj.optString("type", TYPE_KEYBOARD).trim().ifEmpty { TYPE_KEYBOARD }
-    require(type in setOf(TYPE_KEYBOARD, TYPE_APP, TYPE_WEBAPP, TYPE_SCRIPT)) {
+    require(type in setOf(TYPE_KEYBOARD, TYPE_APP, TYPE_WEBAPP, TYPE_SCRIPT, TYPE_FEATURE)) {
       "Unsupported plugin type for $id: $type"
     }
     val name = obj.optString("name", "").trim().ifEmpty { null }
     val entryClass = obj.optString("entryClass", "").trim().ifEmpty { null }
     val entryAsset = obj.optString("entryAsset", "").trim().ifEmpty { null }
-    val requiresDex = type == TYPE_KEYBOARD || type == TYPE_APP
+    if (type == TYPE_FEATURE) {
+      require(minHostApi >= 3 && entryClass != null) { "Invalid feature metadata for $id" }
+    }
+    val requiresDex = type in setOf(TYPE_KEYBOARD, TYPE_APP, TYPE_FEATURE)
     val dex = obj.optString("dex", if (requiresDex) "classes.dex" else "").trim()
     val dexSha256 = obj.optString("dexSha256", "").trim()
     require(versionCode > 0 && minHostApi >= 1) {
@@ -516,7 +520,7 @@ object PluginManager {
   private fun pluginDir(context: Context, pluginId: String): File =
     File(
       File(
-        if (pluginId == VnspeakIntegration.PLUGIN_ID) context.noBackupFilesDir else context.filesDir,
+        if (FeaturePlugins.usesNoBackupStorage(pluginId)) context.noBackupFilesDir else context.filesDir,
         ROOT_DIR,
       ),
       pluginId,

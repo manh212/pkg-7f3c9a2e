@@ -28,6 +28,10 @@ interface LocalLlm {
   fun cancel()
 }
 
+interface LocalLlmEngine : LocalLlm, AutoCloseable {
+  fun generate(prompt: String, jpeg: ByteArray?, isCancelled: () -> Boolean): String
+}
+
 open class LocalLlmException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**

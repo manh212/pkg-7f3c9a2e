@@ -28,6 +28,8 @@ import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
 import android.util.Log
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
+import com.google.android.accessibility.talkback.appstore.PluginManager
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -46,6 +48,7 @@ class LocalModelService : Service() {
     val lastModified: Long,
     val useGpu: Boolean,
     val maxTokens: Int?,
+    val pluginVersion: Int,
   )
 
   private lateinit var ipcThread: HandlerThread
@@ -132,10 +135,12 @@ class LocalModelService : Service() {
   }
 
   /** The model for [data]'s settings, replacing the loaded one when they changed. */
-  private fun llmFor(data: Bundle): LiteRtLmLocalLlm {
+  private fun llmFor(data: Bundle): LocalLlmEngine {
     val file = File(data.getString(KEY_MODEL_PATH).orEmpty())
     val maxTokens = data.getInt(KEY_MAX_TOKENS, NO_MAX_TOKENS).takeIf { it != NO_MAX_TOKENS }
-    val config = Config(file.path, file.lastModified(), data.getBoolean(KEY_USE_GPU), maxTokens)
+    val pluginVersion = PluginManager.installedVersion(applicationContext, FeaturePlugins.LOCAL_LLM)
+    val config =
+      Config(file.path, file.lastModified(), data.getBoolean(KEY_USE_GPU), maxTokens, pluginVersion)
     llm?.let {
       if (config == llmConfig) return it
       // Forget it before closing it, so that a cancel meanwhile does not go to it.
@@ -144,17 +149,27 @@ class LocalModelService : Service() {
       it.close()
     }
     val appContext = applicationContext
-    return LiteRtLmLocalLlm(
-        appContext,
-        file,
-        config.useGpu,
-        maxTokens,
-        beforeLoad = { if (checkMemory) checkFreeMemory(appContext, file.length()) },
-      )
-      .also {
-        llm = it
-        llmConfig = config
+    val beforeLoad: () -> Unit = { if (checkMemory) checkFreeMemory(appContext, file.length()) }
+    val pluginClass = FeaturePlugins.load(appContext, FeaturePlugins.LOCAL_LLM, FeaturePlugins.LOCAL_LLM_CLASS)
+    val created =
+      if (pluginClass == null) {
+        LiteRtLmLocalLlm(appContext, file, config.useGpu, maxTokens, beforeLoad = beforeLoad)
+      } else {
+        try {
+          pluginClass.getConstructor(
+            Context::class.java,
+            File::class.java,
+            Boolean::class.javaPrimitiveType,
+            Int::class.javaObjectType,
+            Function0::class.java,
+          ).newInstance(appContext, file, config.useGpu, maxTokens, beforeLoad) as LocalLlmEngine
+        } catch (e: ReflectiveOperationException) {
+          throw LocalLlmException("Failed to initialize the on-device AI plugin", e)
+        }
       }
+    llm = created
+    llmConfig = config
+    return created
   }
 
   companion object {
@@ -167,7 +182,7 @@ class LocalModelService : Service() {
     private val worker =
       Executors.newSingleThreadExecutor { Thread(it, "on-device-ai").apply { isDaemon = true } }
     // Only the worker thread changes these.
-    @Volatile private var llm: LiteRtLmLocalLlm? = null
+    @Volatile private var llm: LocalLlmEngine? = null
     private var llmConfig: Config? = null
     @Volatile private var checkMemory = true
     // How many instances of the service exist, so that the model closes only when none is left.

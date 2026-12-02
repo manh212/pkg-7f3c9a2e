@@ -17,6 +17,11 @@ import struct
 import zipfile
 
 ALLOWLIST_EXACT = {
+    "com/google/android/accessibility/talkback/recognition/QrBarcodePlugin",
+    "com/google/android/accessibility/talkback/actor/gemini/local/LocalLlmException",
+    "com/google/android/accessibility/talkback/actor/gemini/local/LocalLlmMemoryException",
+    "com/google/android/accessibility/talkback/actor/gemini/local/LocalLlmCancelledException",
+    "com/google/android/accessibility/talkback/actor/gemini/local/LocalLlmEngine",
     "com/google/android/accessibility/talkback/R",
     "com/google/android/accessibility/talkback/R$string",
     "com/google/android/accessibility/talkback/R$raw",

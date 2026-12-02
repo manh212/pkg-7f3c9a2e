@@ -1,15 +1,24 @@
 plugins {
     id 'com.android.library'
+    alias(libs.plugins.kotlin.compose)
 }
 
 apply from: "../../../shared.gradle"
 
 android {
     namespace = "com.google.android.accessibility.material.preference.compose"
+    buildFeatures {
+        compose = true
+    }
 }
 
 dependencies {
     implementation project(':proguard')
     implementation project(':materialflags')
     implementation project(':materialtheme')
+    implementation libs.androidx.activity.compose
+    implementation libs.compose.runtime
+    implementation libs.compose.runtime.livedata
+    implementation libs.compose.ui
+    implementation libs.compose.material.icons.core
 }

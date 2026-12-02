@@ -1,8 +1,5 @@
 // For building the open-source release of TalkBack.
 
-// Kotlin 2 compiles Compose through this compiler plugin instead of composeOptions.
-apply plugin: 'org.jetbrains.kotlin.plugin.compose'
-
 ext {
     talkbackApplicationId = "io.github.aaron_gh.meridian"
 }
@@ -37,7 +34,6 @@ android {
     }
     buildFeatures {
         buildConfig = true
-        compose = true
         resValues = true
     }
 }
@@ -78,13 +74,8 @@ dependencies {
     // Cloud services
     implementation libs.volley
 
-    // Compose libraries for all form factors
+    // Activity support (Compose stays scoped to :materialpreferencecompose).
     implementation libs.androidx.activity
-    implementation libs.androidx.activity.compose
-    implementation libs.compose.runtime
-    implementation libs.compose.runtime.livedata
-    implementation libs.compose.ui
-    implementation libs.compose.material.icons.core
 
     // Gemineye
     implementation libs.gson

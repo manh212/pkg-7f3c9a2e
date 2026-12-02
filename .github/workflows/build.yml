@@ -29,6 +29,7 @@ jobs:
     outputs:
       application: ${{ steps.selection.outputs.application }}
       validation: ${{ steps.selection.outputs.validation }}
+      shards: ${{ steps.selection.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -88,6 +89,10 @@ jobs:
     needs: plan
     if: needs.plan.outputs.validation == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.shards) }}
     permissions:
       contents: read
     steps:
@@ -116,6 +121,8 @@ jobs:
           java-version: 25
 
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/master' }}
 
       # Robolectric downloads 100+ MB Android runtime jars outside Gradle's own cache.
       # Preserve them between CI runs to avoid Maven Central HTTP 429 rate limits.
@@ -127,15 +134,15 @@ jobs:
           restore-keys: |
             robolectric-android-runtime-${{ runner.os }}-
 
-      - name: Run selected unit tests
+      - name: Run selected unit tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
         run: |
           set -o pipefail
-          python3 scripts/run_ci_tests.py ci-selection/test-plan.json 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          python3 scripts/run_ci_tests.py ci-selection/test-plan.json --shard "${{ matrix.shard }}/${{ strategy.job-total }}" 2>&1 | tee "$RUNNER_TEMP/tests.log"
 
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: test-reports
+          name: test-reports-shard-${{ matrix.shard }}
           path: '**/build/reports/tests/'
           if-no-files-found: ignore
 
@@ -158,7 +165,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: gradle-log-tail-tests
+          name: gradle-log-tail-tests-shard-${{ matrix.shard }}
           path: gradle-log-tail-tests.txt
           if-no-files-found: ignore
 

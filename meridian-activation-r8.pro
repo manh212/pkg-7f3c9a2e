@@ -298,3 +298,10 @@
 -keep class com.google.android.material.card.MaterialCardView { *; }
 -keep class com.google.android.material.dialog.MaterialAlertDialogBuilder { *; }
 -keep class com.google.android.material.progressindicator.LinearProgressIndicator { *; }
+
+-keep class com.google.android.accessibility.talkback.actor.gemini.local.LocalLlm { *; }
+-keep class com.google.android.accessibility.talkback.actor.gemini.local.LocalLlmEngine { *; }
+-keep class com.google.android.accessibility.talkback.actor.gemini.local.LocalLlmCancelledException { *; }
+-keep class com.google.android.accessibility.talkback.actor.gemini.local.LocalLlmMemoryException { *; }
+-keep class com.google.android.accessibility.talkback.actor.gemini.local.LocalLlmException { *; }
+-keep class com.google.android.accessibility.talkback.recognition.QrBarcodePlugin { *; }

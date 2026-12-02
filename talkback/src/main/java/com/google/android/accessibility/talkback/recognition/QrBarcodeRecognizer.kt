@@ -45,6 +45,10 @@ internal data class QrBarcodeResult(
   val spokenText: String,
 )
 
+interface QrBarcodePlugin {
+  fun read(bitmap: Bitmap): Array<Array<String>>
+}
+
 internal class QrBarcodeRecognizer {
   private val nativeReader by lazy {
     try {

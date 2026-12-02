@@ -12,9 +12,15 @@ PACKAGE = re.compile(r"^\s*package\s+([\w.]+)", re.MULTILINE)
 IDENTIFIER = re.compile(r"\b[A-Za-z_$][\w$]*\b")
 MANIFEST_COMPONENT = re.compile(r'android:name\s*=\s*"([^"]+)"')
 FEATURE_ROOT = "com.google.android.accessibility.talkback."
+SHARD_THRESHOLD = 200
+SHARD_COUNT = 2
 FEATURES = {
+    "actor": {"actor"},
     "actor.gemini": {"actor.gemini"},
+    "actor.helper": {"actor.helper", "actor"},
+    "actor.search": {"actor.search", "actor"},
     "actor.voicecommands": {"actor.voicecommands"},
+    "analytics": {"analytics"},
     "appstore": {"appstore", "commands"},
     "audio": {"audio"},
     "backup": {"backup"},
@@ -23,34 +29,45 @@ FEATURES = {
     "collapse": {"collapse", "scripting"},
     "commands": {"commands", "appstore"},
     "compositor": {"compositor"},
+    "contextmenu": {"contextmenu"},
+    "controller": {"controller"},
     "controlsounds": {"controlsounds", "soundthemes"},
+    "dialog": {"dialog"},
     "dictation": {"dictation"},
     "directtouch": {"directtouch"},
+    "dynamicfeature": {"dynamicfeature"},
     "eventprocessor": {"eventprocessor"},
     "feedbackpolicy": {"feedbackpolicy"},
+    "flags": {"flags"},
     "focusmanagement": {"focusmanagement"},
     "gesture": {"gesture"},
     "granularediting": {"granularediting", "texteditor"},
+    "icondetection": {"icondetection", "imagecaption"},
     "imagecaption": {"imagecaption", "recognition"},
+    "imagedescription": {"imagedescription", "imagecaption"},
     "individualfeedback": {"individualfeedback", "soundthemes"},
     "interpreters": {"interpreters"},
+    "ipc": {"ipc"},
     "keyboard": {"keyboard"},
     "keyboardecho": {"keyboardecho"},
     "labeling": {"labeling"},
     "licensing": {"licensing"},
     "liveaudio": {"liveaudio"},
+    "logging": {"logging"},
     "menurules": {"menurules"},
     "migration": {"migration"},
     "monitor": {"monitor"},
     "notificationlist": {"notificationlist", "notifications"},
     "notifications": {"notifications", "timer"},
     "pause": {"pause"},
+    "permission": {"permission"},
     "preference": {"preference"},
     "quickactions": {"quickactions"},
     "quicksettings": {"quicksettings"},
     "recognition": {"recognition"},
     "report": {"report"},
     "review": {"review"},
+    "sandflyai": {"sandflyai", "actor.gemini"},
     "screenelements": {"screenelements"},
     "screenrecognition": {"screenrecognition"},
     "scripting": {"scripting", "collapse"},
@@ -59,6 +76,7 @@ FEATURES = {
     "soundthemes": {"soundthemes", "individualfeedback"},
     "speakerphone": {"speakerphone", "calls"},
     "speech": {"speech"},
+    "speechbubble": {"speechbubble"},
     "speechdictionary": {"speechdictionary"},
     "status": {"status"},
     "stucktouch": {"stucktouch"},
@@ -73,6 +91,7 @@ FEATURES = {
     "tutorial": {"tutorial", "trainingcommon"},
     "update": {"update"},
     "updatetasks": {"updatetasks"},
+    "utils": {"utils"},
     "volume": {"volume"},
     "wallpaper": {"wallpaper"},
 }
@@ -81,6 +100,32 @@ PLANNER_FILES = {
     "scripts/run_ci_tests.py",
     "scripts/tests/test_select_ci_tests.py",
     ".github/workflows/build.yml",
+}
+# Scripts outside Gradle modules that only touch a specific subsystem (or APK packaging checks)
+# rather than global build/test infrastructure.
+TARGETED_SCRIPTS = {
+    "scripts/export_plugin_host_stubs.py": {"appstore"},
+    "scripts/check_plugin_host_abi.py": {"appstore"},
+    "scripts/check_activation_obfuscation.py": {"licensing", "update"},
+    "scripts/check_settings_key_contract.py": {"preference"},
+    "scripts/pre-push-check.sh": {"licensing"},
+}
+# Independent subprojects with their own Gradle build and dedicated CI workflows.
+STANDALONE_PREFIXES = (
+    "tools/sandfly-license-issuer/",
+)
+RESOURCE_FEATURE_HINTS = {
+    "vnspeak": {"appstore"},
+    "keyboard_store": {"appstore"},
+    "plugin": {"appstore", "commands"},
+    "on_device_ai": {"actor.gemini"},
+    "offline_translation": {"translation"},
+    "translation": {"translation"},
+    "dictation": {"dictation"},
+    "backup": {"backup"},
+    "unified_commands": {"commands"},
+    "quick_actions": {"quickactions"},
+    "sound_themes": {"soundthemes"},
 }
 
 
@@ -91,6 +136,7 @@ def git(root, *args):
 def documentation(path):
     return (
         path.startswith(("docs/", "release-notes/", ".github/ISSUE_TEMPLATE/"))
+        or path.startswith(STANDALONE_PREFIXES)
         or ("/" not in path and Path(path).suffix.lower() == ".md")
         or path in {"LICENSE", "NOTICE", ".github/PULL_REQUEST_TEMPLATE.md"}
     )
@@ -106,7 +152,9 @@ def module_directories(files):
     return {
         str(Path(path).parent)
         for path in files
-        if Path(path).name == "build.gradle" and "/" in path
+        if Path(path).name == "build.gradle"
+        and "/" in path
+        and not path.startswith(STANDALONE_PREFIXES)
     }
 
 
@@ -231,6 +279,17 @@ def select_for_resource_change(path, module, tests):
     stem = Path(path).stem.lower()
     if stem in {"strings", "colors", "dimens", "styles", "bools", "integers", "preferences", "accessibilityservice"}:
         return set(), ""
+    hint_groups = set()
+    for hint, groups in RESOURCE_FEATURE_HINTS.items():
+        if hint in stem:
+            hint_groups |= groups
+    if hint_groups:
+        hint_matches = {
+            test_path for test_path, test in tests.items()
+            if test["module"] == module and feature_for(test) in hint_groups
+        }
+        if hint_matches:
+            return hint_matches, f"{path}: feature resource tests ({', '.join(sorted(hint_groups))})"
     tokens = {tok for tok in re.split(r"[^a-z0-9]+", stem) if len(tok) >= 4}
     if not tokens:
         return set(), ""
@@ -272,7 +331,19 @@ def plan_tests(changed, files, previous=None, force_all=None):
     for path in relevant:
         module = module_for(path, modules)
         info = sources.get(path) or source_info(path, previous.get(path, ""))
-        if path in PLANNER_FILES or module is None:
+        if path in TARGETED_SCRIPTS:
+            groups = TARGETED_SCRIPTS[path]
+            matches = {
+                test_path for test_path, test in tests.items()
+                if feature_for(test) in groups
+            }
+            if matches:
+                selected |= matches
+                reasons.append(path + ": targeted script groups " + ", ".join(sorted(groups)))
+            else:
+                whole_modules |= all_modules
+                reasons.append(path + ": targeted script without matching tests; all test modules")
+        elif path in PLANNER_FILES or module is None:
             whole_modules |= all_modules
             reasons.append(path + ": shared build or CI configuration; all test modules")
         elif info and info["test_source"]:
@@ -362,13 +433,19 @@ def plan_tests(changed, files, previous=None, force_all=None):
         commands.append({"module": module, "scope": "module" if module in whole_modules else "classes", "classes": classes, "argv": command})
     if (relevant or force_all) and not commands:
         raise ValueError("Application changes have no runnable test coverage; test discovery must be updated")
+    should_shard = any(
+        command["module"] == "talkback" and command["scope"] == "module" and len(command["classes"]) >= SHARD_THRESHOLD
+        for command in commands
+    )
+    shards = list(range(1, SHARD_COUNT + 1)) if should_shard else [1]
     return {
         "application": bool(force_all or any(not test_only_change(path) for path in relevant)),
         "validation": bool(relevant or force_all),
         "planner_tests": bool(set(changed) & PLANNER_FILES) or any(path.startswith("scripts/tests/") for path in changed),
         "changed": sorted(changed),
-        "reasons": reasons or ["Documentation only; no application tests, build or release"],
+        "reasons": reasons or ["Documentation or standalone tool only; no application tests, build or release"],
         "commands": commands,
+        "shards": shards,
         "test_classes": sum(len(command["classes"]) for command in commands),
         "available_test_classes": len(tests),
     }
@@ -448,10 +525,11 @@ def main():
             handle.write("application=" + str(plan["application"]).lower() + "\n")
             handle.write("validation=" + str(plan["validation"]).lower() + "\n")
             handle.write("planner_tests=" + str(plan["planner_tests"]).lower() + "\n")
+            handle.write("shards=" + json.dumps(plan["shards"]) + "\n")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a") as handle:
             handle.write("## Test selection\n\n")
-            handle.write(f"Selected {plan['test_classes']} of {plan['available_test_classes']} discovered test classes.\n\n")
+            handle.write(f"Selected {plan['test_classes']} of {plan['available_test_classes']} discovered test classes (shards: {len(plan['shards'])}).\n\n")
             for reason in plan["reasons"]:
                 handle.write("- " + reason + "\n")
             for command in plan["commands"]:

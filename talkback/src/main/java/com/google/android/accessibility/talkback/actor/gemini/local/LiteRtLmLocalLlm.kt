@@ -44,7 +44,7 @@ class LiteRtLmLocalLlm(
   private val idleUnloadMs: Long = DEFAULT_IDLE_UNLOAD_MS,
   /** Runs before each load, and throws [LocalLlmMemoryException] to stop it. */
   private val beforeLoad: () -> Unit = {},
-) : LocalLlm {
+) : LocalLlmEngine {
   private val cacheDir = context.cacheDir.path
   private val generateLock = Any()
   private val unloader =
@@ -68,7 +68,7 @@ class LiteRtLmLocalLlm(
    * waits for an earlier answer or loads, is then not lost. [cancel] still stops an answer that has
    * started.
    */
-  fun generate(prompt: String, jpeg: ByteArray?, isCancelled: () -> Boolean): String =
+  override fun generate(prompt: String, jpeg: ByteArray?, isCancelled: () -> Boolean): String =
     synchronized(generateLock) {
       unloadTask?.cancel(false)
       try {
@@ -112,7 +112,7 @@ class LiteRtLmLocalLlm(
   }
 
   /** Frees the model's memory now. */
-  fun close() {
+  override fun close() {
     synchronized(generateLock) {
       unloadTask?.cancel(false)
       unload()
