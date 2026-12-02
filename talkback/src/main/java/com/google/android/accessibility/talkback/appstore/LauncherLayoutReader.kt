@@ -6,7 +6,9 @@ import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
+import android.os.Process
 import android.os.ResultReceiver
 import android.os.SystemClock
 import android.view.View
@@ -15,13 +17,15 @@ import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.pause.PauseController
 import java.text.Normalizer
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 object LauncherLayoutReader {
   private const val SETTLE_MS = 550L
   private const val OPEN_TIMEOUT_MS = 5_000L
   private const val SESSION_TIMEOUT_MS = 55_000L
   private const val MAX_PAGES = 20
-  private const val MAX_NODES = 350
+  private const val MAX_NODES = 260
+  private const val SNAPSHOT_BUDGET_MS = 500L
   private const val MAX_DEPTH = 24
   private const val MAX_FOLDERS = 12
   private const val CELL_SEPARATOR = '\u001f'
@@ -29,8 +33,15 @@ object LauncherLayoutReader {
   private const val FOLDER_PREFIX = '\u0001'
   private const val FOLDER_NAME_SEPARATOR = '\u0002'
   private const val FOLDER_ITEM_SEPARATOR = '\u0003'
-  private val handler = Handler(Looper.getMainLooper())
-  private var running = false
+  private val main = Handler(Looper.getMainLooper())
+  private val worker by lazy {
+    val thread = HandlerThread("meridian-launcher-import", Process.THREAD_PRIORITY_BACKGROUND)
+    thread.start()
+    Handler(thread.looper)
+  }
+  private val running = AtomicBoolean()
+
+  fun isImporting(): Boolean = running.get()
 
   @JvmStatic
   fun start(context: Context, targetPackage: String, result: ResultReceiver) {
@@ -39,26 +50,15 @@ object LauncherLayoutReader {
       result.send(MeridianLauncherImportHost.RESULT_SERVICE_OFF, null)
       return
     }
-    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(targetPackage)
-    if (running || targetPackage == context.packageName ||
-      context.packageManager.queryIntentActivities(home, 0).isEmpty()
-    ) {
+    if (targetPackage == context.packageName || !running.compareAndSet(false, true)) {
       result.send(MeridianLauncherImportHost.RESULT_UNAVAILABLE, null)
       return
     }
-    val launchable = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    val labels = context.packageManager.queryIntentActivities(launchable, 0)
-      .groupBy { normalize(it.loadLabel(context.packageManager).toString()) }
-      .mapNotNull { (key, activities) ->
-        if (key.isBlank() || activities.map { it.activityInfo.packageName }.distinct().size != 1) {
-          null
-        } else {
-          key to activities.first().loadLabel(context.packageManager).toString()
-        }
-      }.toMap()
-    running = true
-    result.send(MeridianLauncherImportHost.RESULT_READY, null)
-    Session(service, targetPackage, labels, result).awaitHome()
+    LauncherRuntimeBridge.stop()
+    val session = Session(service, targetPackage, result)
+    main.postDelayed(session.watchdog, SESSION_TIMEOUT_MS)
+    val app = context.applicationContext
+    worker.post { session.prepare(app) }
   }
 
   private data class Cell(
@@ -81,16 +81,48 @@ object LauncherLayoutReader {
   private class Session(
     private val service: TalkBackService,
     private val targetPackage: String,
-    private val labels: Map<String, String>,
     private val receiver: ResultReceiver,
   ) {
     private val started = SystemClock.uptimeMillis()
+    private var openingStarted = started
+    private var labels = emptyMap<String, String>()
     private val pages = mutableListOf<String>()
     private val dock = linkedSetOf<String>()
     private val seenPages = mutableSetOf<List<String>>()
     private val rewoundPages = mutableSetOf<List<String>>()
     private var opened = false
-    private var completed = false
+    private val completed = AtomicBoolean()
+    val watchdog = Runnable {
+      if (completed.compareAndSet(false, true)) {
+        running.set(false)
+        receiver.send(MeridianLauncherImportHost.RESULT_UNAVAILABLE, null)
+      }
+    }
+
+    fun prepare(context: Context) {
+      try {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(targetPackage)
+        val packageManager = context.packageManager
+        if (packageManager.queryIntentActivities(home, 0).isEmpty()) {
+          finish(MeridianLauncherImportHost.RESULT_UNAVAILABLE)
+          return
+        }
+        val apps = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        labels = packageManager.queryIntentActivities(apps, 0).map {
+          it.activityInfo.packageName to it.loadLabel(packageManager).toString()
+        }.groupBy { (_, label) -> normalize(label) }
+          .mapNotNull { (key, activities) ->
+            if (key.isBlank() || activities.map { it.first }.distinct().size != 1) null
+            else key to activities.first().second
+          }.toMap()
+        if (completed.get()) return
+        openingStarted = SystemClock.uptimeMillis()
+        receiver.send(MeridianLauncherImportHost.RESULT_READY, null)
+        awaitHome()
+      } catch (_: RuntimeException) {
+        finish(MeridianLauncherImportHost.RESULT_UNAVAILABLE)
+      }
+    }
 
     fun awaitHome(): Unit = later {
       val root = currentRoot()
@@ -98,7 +130,7 @@ object LauncherLayoutReader {
         root.recycle()
         opened = true
         rewind()
-      } else if (SystemClock.uptimeMillis() - started < OPEN_TIMEOUT_MS) {
+      } else if (SystemClock.uptimeMillis() - openingStarted < OPEN_TIMEOUT_MS) {
         awaitHome()
       } else {
         finish(MeridianLauncherImportHost.RESULT_NO_APPS)
@@ -199,7 +231,7 @@ object LauncherLayoutReader {
     }
 
     private fun perform(root: AccessibilityNodeInfo, path: List<Int>?, action: Int): Boolean {
-      if (path == null) return false
+      if (path == null || completed.get()) return false
       var node = root
       try {
         for (index in path) {
@@ -207,7 +239,7 @@ object LauncherLayoutReader {
           if (node !== root) node.recycle()
           node = child
         }
-        return node.packageName?.toString() == targetPackage && node.isVisibleToUser &&
+        return !completed.get() && node.packageName?.toString() == targetPackage && node.isVisibleToUser &&
           node.actionList.any { it.id == action } && node.performAction(action)
       } finally {
         if (node !== root) node.recycle()
@@ -229,8 +261,7 @@ object LauncherLayoutReader {
 
     private fun currentRoot(): AccessibilityNodeInfo? {
       if (!TalkBackService.isServiceActive() || PauseController.isPaused()) return null
-      service.setRootDirty(true)
-      val root = service.rootInActiveWindow ?: return null
+      val root = service.launcherImportRoot ?: return null
       if (root.packageName?.toString() == targetPackage) return root
       root.recycle()
       return null
@@ -241,10 +272,11 @@ object LauncherLayoutReader {
       var workspace: List<Int>? = null
       var inFolder = false
       var nodes = 0
+      val deadline = SystemClock.uptimeMillis() + SNAPSHOT_BUDGET_MS
       val rowHeight = (20 * service.resources.displayMetrics.density).toInt().coerceAtLeast(1)
 
       fun visit(node: AccessibilityNodeInfo, path: List<Int>, dock: Boolean, folderContent: Boolean) {
-        if (++nodes > MAX_NODES || path.size > MAX_DEPTH ||
+        if (++nodes > MAX_NODES || path.size > MAX_DEPTH || SystemClock.uptimeMillis() >= deadline ||
           node.packageName?.toString() != targetPackage || node.isPassword || node.isEditable
         ) return
         val id = node.viewIdResourceName.orEmpty().substringAfterLast('/').lowercase(Locale.ROOT)
@@ -278,6 +310,7 @@ object LauncherLayoutReader {
           }
         }
         for (i in 0 until node.childCount.coerceAtMost(MAX_NODES - nodes)) {
+          if (SystemClock.uptimeMillis() >= deadline) break
           val child = node.getChild(i) ?: continue
           try {
             visit(child, path + i, isDock, insideFolder)
@@ -300,15 +333,15 @@ object LauncherLayoutReader {
       labels[normalize(raw)] ?: labels[normalize(raw.substringBefore(','))]
 
     private fun later(step: () -> Unit) {
-      handler.postDelayed({
-        if (completed) return@postDelayed
+      worker.postDelayed({
+        if (completed.get()) return@postDelayed
         if (SystemClock.uptimeMillis() - started >= SESSION_TIMEOUT_MS) {
           finishWithPages()
         } else {
           try {
             step()
           } catch (_: RuntimeException) {
-            finishWithPages()
+            finish(MeridianLauncherImportHost.RESULT_UNAVAILABLE)
           }
         }
       }, SETTLE_MS)
@@ -320,9 +353,9 @@ object LauncherLayoutReader {
     )
 
     private fun finish(code: Int) {
-      if (completed) return
-      completed = true
-      running = false
+      if (!completed.compareAndSet(false, true)) return
+      main.removeCallbacks(watchdog)
+      running.set(false)
       val data = Bundle().apply {
         putString(MeridianLauncherImportHost.KEY_SCREEN, pages.joinToString(PAGE_SEPARATOR.toString()))
         putString(MeridianLauncherImportHost.KEY_DOCK, dock.joinToString(CELL_SEPARATOR.toString(), transform = ::clean))
@@ -332,11 +365,13 @@ object LauncherLayoutReader {
         val root = currentRoot()
         if (root != null) {
           root.recycle()
-          runCatching {
-            service.startActivity(
-              Intent(service, MeridianLauncherActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            )
+          main.post {
+            runCatching {
+              service.startActivity(
+                Intent(service, MeridianLauncherActivity::class.java)
+                  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+              )
+            }
           }
         }
       }

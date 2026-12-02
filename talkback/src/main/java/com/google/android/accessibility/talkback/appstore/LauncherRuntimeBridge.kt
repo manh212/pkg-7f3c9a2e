@@ -49,6 +49,7 @@ object LauncherRuntimeBridge {
 
   @JvmStatic
   fun onEvent(context: Context, event: AccessibilityEvent) {
+    if (LauncherLayoutReader.isImporting()) return
     if (event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
       event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
       event.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED
@@ -151,7 +152,7 @@ object LauncherRuntimeBridge {
     val prefs = preferences(context)
     val keyguard = context.getSystemService(KeyguardManager::class.java)
     if (service == null || !TalkBackService.isServiceActive() || PauseController.isPaused() ||
-      DeviceLicenseManager.restricted(service) || keyguard?.isKeyguardLocked == true
+      LauncherLayoutReader.isImporting() || DeviceLicenseManager.restricted(service) || keyguard?.isKeyguardLocked == true
     ) {
       stop()
       return null

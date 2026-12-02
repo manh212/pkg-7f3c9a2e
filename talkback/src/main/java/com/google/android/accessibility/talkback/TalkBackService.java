@@ -1670,6 +1670,13 @@ public class TalkBackService extends AccessibilityServiceCompat
     return rootNode == null ? null : AccessibilityNodeInfo.obtain(rootNode);
   }
 
+  public @Nullable AccessibilityNodeInfo getLauncherImportRoot() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      return super.getRootInActiveWindow(0);
+    }
+    return super.getRootInActiveWindow();
+  }
+
   /**
    * Dropped events never reach {@code AccessibilityEventProcessor}, which is what normally marks
    * the cached root dirty for window changes, so a dropped window event must do it here.
