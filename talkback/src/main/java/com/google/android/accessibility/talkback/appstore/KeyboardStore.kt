@@ -9,11 +9,19 @@ import com.google.android.accessibility.talkback.R
 import java.util.concurrent.Executors
 
 internal object KeyboardStore {
+  enum class Stage {
+    IDLE,
+    DOWNLOADING,
+    INSTALLING,
+    REMOVING,
+  }
+
   data class State(
     val releases: Map<KeyboardModule, KeyboardCatalog.Release> = emptyMap(),
     val fetching: Boolean = false,
     val unavailable: Boolean = false,
     val working: KeyboardModule? = null,
+    val stage: Stage = Stage.IDLE,
     val progress: Int? = null,
     val failure: Boolean = false,
   )
@@ -26,12 +34,13 @@ internal object KeyboardStore {
     val current = state.value ?: State()
     if (current.fetching || current.working != null) return
     val app = context.applicationContext
-    state.value = current.copy(fetching = true, unavailable = false)
+    state.value = current.copy(fetching = true, unavailable = false, failure = false)
     executor.execute {
       val releases = runCatching { KeyboardCatalog(app).fetch() }
       state.postValue(
         current.copy(
-          releases = releases.getOrDefault(emptyMap()),
+          releases = releases.getOrDefault(current.releases),
+          fetching = false,
           unavailable = releases.isFailure,
         )
       )
@@ -39,7 +48,7 @@ internal object KeyboardStore {
   }
 
   fun install(context: Context, release: KeyboardCatalog.Release) {
-    run(context, release.module) { app, pending ->
+    run(context, release.module, Stage.DOWNLOADING) { app, pending ->
       val catalog = KeyboardCatalog(app)
       var previous = -1
       val file =
@@ -47,10 +56,11 @@ internal object KeyboardStore {
           val percent = (bytes * 100 / release.bytes).toInt().coerceIn(0, 100)
           if (percent != previous) {
             previous = percent
-            state.postValue(pending.copy(progress = percent))
+            state.postValue(pending.copy(stage = Stage.DOWNLOADING, progress = percent))
           }
         }
       try {
+        state.postValue(pending.copy(stage = Stage.INSTALLING, progress = null))
         KeyboardInstaller.install(app, release.module, file, release.sha256)
       } finally {
         file.delete()
@@ -59,12 +69,18 @@ internal object KeyboardStore {
   }
 
   fun remove(context: Context, module: KeyboardModule) =
-    run(context, module) { app, _ -> KeyboardInstaller.remove(app, module) }
+    run(context, module, Stage.REMOVING) { app, _ -> KeyboardInstaller.remove(app, module) }
 
-  private fun run(context: Context, module: KeyboardModule, operation: (Context, State) -> Unit) {
+  private fun run(
+    context: Context,
+    module: KeyboardModule,
+    initialStage: Stage,
+    operation: (Context, State) -> Unit,
+  ) {
     val current = state.value ?: State()
     if (current.working != null || current.fetching) return
-    val pending = current.copy(working = module, progress = null, failure = false)
+    val pending =
+      current.copy(working = module, stage = initialStage, progress = null, failure = false)
     state.value = pending
     val app = context.applicationContext
     executor.execute {
@@ -72,14 +88,31 @@ internal object KeyboardStore {
         runCatching { operation(app, pending) }
           .onFailure { KeyboardModule.syncComponents(app) }
           .isSuccess
-      mainHandler.post { complete(app, ok) }
+      mainHandler.post { complete(app, ok, module, initialStage == Stage.REMOVING) }
     }
   }
 
-  fun complete(context: Context, success: Boolean) {
+  fun complete(
+    context: Context,
+    success: Boolean,
+    module: KeyboardModule? = null,
+    removed: Boolean = false,
+  ) {
     KeyboardModule.syncComponents(context)
     val current = state.value ?: State()
-    state.value = current.copy(working = null, progress = null, failure = !success)
-    if (!success) Toast.makeText(context, R.string.keyboard_store_failed, Toast.LENGTH_LONG).show()
+    state.value =
+      current.copy(working = null, stage = Stage.IDLE, progress = null, failure = !success)
+    if (!success) {
+      Toast.makeText(context, R.string.keyboard_store_failed, Toast.LENGTH_LONG).show()
+    } else if (module != null) {
+      val msgRes =
+        if (removed) R.string.keyboard_store_done_removed else R.string.keyboard_store_done_installed
+      Toast.makeText(
+          context,
+          context.getString(msgRes, context.getString(module.titleRes)),
+          Toast.LENGTH_SHORT,
+        )
+        .show()
+    }
   }
 }

@@ -140,97 +140,157 @@
 
 # Preserve Meridian plugin host ABI so independently built .mpk plugins stay compatible across
 # host app version updates without rebuilding plugins.
--keep class com.google.android.accessibility.talkback.appstore.PluginManager { *; }
--keep class com.google.android.accessibility.talkback.appstore.PluginAppComponentFactory { *; }
--keep class com.google.android.accessibility.talkback.appstore.PluginFragmentFactory { *; }
--keep class com.google.android.accessibility.talkback.appstore.KeyboardModule { *; }
--keep class com.google.android.accessibility.talkback.appstore.KeyboardModule$Actions { *; }
--keep class com.google.android.accessibility.talkback.appstore.KeyboardSoundFiles { *; }
--keep class com.google.android.accessibility.talkback.appstore.KeyboardSoundFiles$* { *; }
--keep class com.google.android.accessibility.talkback.R$string { public static int *; }
--keep class com.google.android.accessibility.talkback.R$raw { public static int *; }
--keep class com.google.android.accessibility.talkback.R$id { public static int *; }
--keep class com.google.android.accessibility.talkback.R$xml { public static int *; }
--keep class com.google.android.accessibility.talkback.R$color { public static int *; }
--keep class com.google.android.accessibility.talkback.R$bool { public static int *; }
--keep class com.google.android.accessibility.talkback.R$integer { public static int *; }
+# Every non-R class keeps its nested/companion classes ($*) and descriptor class names so R8
+# never strips Companion objects or renames return/parameter types in plugin-facing signatures.
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginAppComponentFactory { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginFragmentFactory { *; }
 -keep class com.google.android.accessibility.talkback.R$array { public static int *; }
--keep class com.google.android.accessibility.talkback.R$plurals { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$bool { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$color { public static int *; }
 -keep class com.google.android.accessibility.talkback.R$dimen { public static int *; }
 -keep class com.google.android.accessibility.talkback.R$drawable { public static int *; }
--keep class com.google.android.accessibility.talkback.soundthemes.LibrarySound { *; }
--keep class com.google.android.accessibility.talkback.TalkBackService { *; }
--keep class com.google.android.accessibility.talkback.ActorState { *; }
--keep class com.google.android.accessibility.talkback.Feedback { *; }
--keep class com.google.android.accessibility.talkback.Feedback$* { *; }
--keep class com.google.android.accessibility.talkback.Pipeline { *; }
--keep class com.google.android.accessibility.talkback.Pipeline$* { *; }
--keep class com.google.android.accessibility.talkback.actor.gemini.local.ModelDownloader { *; }
--keep class com.google.android.accessibility.talkback.actor.gemini.local.ModelDownloader$* { *; }
--keep class com.google.android.accessibility.talkback.actor.gemini.local.ModelFiles { *; }
--keep class com.google.android.accessibility.talkback.contextmenu.ContextMenu { *; }
--keep class com.google.android.accessibility.talkback.contextmenu.ContextMenuItem { *; }
--keep class com.google.android.accessibility.talkback.contextmenu.ContextMenuItem$* { *; }
--keep class com.google.android.accessibility.talkback.dictation.SandflyDictation { *; }
--keep class com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor { *; }
--keep class com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration { *; }
--keep class com.google.android.accessibility.talkback.gesture.SubmitText { *; }
--keep class com.google.android.accessibility.talkback.keyboardecho.BrailleKeyboardEchoSettings { *; }
--keep class com.google.android.accessibility.talkback.keyboardecho.KeyboardEchoSettings { *; }
--keep class com.google.android.accessibility.talkback.menurules.NodeMenu { *; }
--keep class com.google.android.accessibility.talkback.pause.PauseController { *; }
--keep class com.google.android.accessibility.talkback.preference.base.ActionablePreference { *; }
--keep class com.google.android.accessibility.talkback.preference.base.PreferenceCustomActions { *; }
--keep class com.google.android.accessibility.talkback.preference.base.SearchMatcher { *; }
--keep class com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment { *; }
--keep class com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment { *; }
--keep class com.google.android.accessibility.talkback.selector.SelectorController { *; }
--keep class com.google.android.accessibility.talkback.soundthemes.SoundLibraryKt { *; }
--keep class com.google.android.accessibility.talkback.timer.SoundChoiceStore { *; }
--keep class com.google.android.accessibility.talkback.timer.SoundChooser { *; }
--keep class com.google.android.accessibility.talkback.timer.SoundFileStore { *; }
--keep class com.google.android.accessibility.talkback.timer.SoundSlot { *; }
--keep class com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference { *; }
--keep class com.google.android.accessibility.material.preference.AccessibilitySuitePreference { *; }
--keep class com.google.android.accessibility.utils.AccessibilityEventUtils { *; }
--keep class com.google.android.accessibility.utils.AccessibilityNodeInfoUtils { *; }
--keep class com.google.android.accessibility.utils.Performance { *; }
--keep class com.google.android.accessibility.utils.Performance$* { *; }
--keep class com.google.android.accessibility.utils.Role { *; }
--keep class com.google.android.accessibility.utils.SharedPreferencesUtils { *; }
--keep class com.google.android.accessibility.utils.input.CursorGranularity { *; }
--keep class com.google.android.accessibility.utils.input.ImeEditFeedback { *; }
--keep class com.google.android.accessibility.utils.input.TextCursorTracker { *; }
--keep class com.google.android.accessibility.utils.input.TextEventFilter { *; }
--keep class com.google.android.accessibility.utils.input.TextEventFilter$* { *; }
--keep class com.google.android.accessibility.utils.output.AudioTrackSpeechCachePlayer { *; }
--keep class com.google.android.accessibility.utils.output.FeedbackController { *; }
--keep class com.google.android.accessibility.utils.output.FeedbackItem { *; }
--keep class com.google.android.accessibility.utils.output.SpeechCachePlayer { *; }
--keep class com.google.android.accessibility.utils.output.SpeechCachePlayer$* { *; }
--keep class com.google.android.accessibility.utils.output.SpeechCleanupUtils { *; }
--keep class com.google.android.accessibility.utils.output.SpeechController { *; }
--keep class com.google.android.accessibility.utils.output.SpeechController$* { *; }
--keep class com.google.android.accessibility.utils.output.SpeechControllerImpl { *; }
--keep class com.google.android.accessibility.utils.output.VoiceProfiles { *; }
--keep class com.google.android.accessibility.utils.output.VoiceProfiles$* { *; }
--keep class com.google.android.accessibility.utils.widget.KeyboardSafeEditText { *; }
--keep class com.google.android.libraries.accessibility.utils.log.LogUtils { *; }
+-keep class com.google.android.accessibility.talkback.R$id { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$integer { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$plurals { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$raw { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$string { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$xml { public static int *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.material.preference.AccessibilitySuitePreference { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.material.preference.AccessibilitySuitePreference$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.ActorState { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.ActorState$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.Feedback { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.Feedback$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.Pipeline { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.Pipeline$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.TalkBackService { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.TalkBackService$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.actor.DirectionNavigationActor$StateReader { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.actor.DirectionNavigationActor$StateReader$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.actor.TextEditActor$State { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.actor.TextEditActor$State$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.actor.gemini.local.ModelDownloader { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.actor.gemini.local.ModelDownloader$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.actor.gemini.local.ModelFiles { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.actor.gemini.local.ModelFiles$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.KeyboardModule { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.KeyboardModule$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.KeyboardSoundFiles { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.KeyboardSoundFiles$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginManager { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginManager$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.contextmenu.ContextMenu { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.contextmenu.ContextMenu$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.contextmenu.ContextMenuItem { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.contextmenu.ContextMenuItem$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.dictation.SandflyDictation { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.dictation.SandflyDictation$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.gesture.SubmitText { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.gesture.SubmitText$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.keyboardecho.BrailleKeyboardEchoSettings { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.keyboardecho.BrailleKeyboardEchoSettings$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.keyboardecho.KeyboardEchoSettings { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.keyboardecho.KeyboardEchoSettings$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.menurules.NodeMenu { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.menurules.NodeMenu$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.pause.PauseController { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.pause.PauseController$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.ActionablePreference { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.ActionablePreference$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.PreferenceCustomActions { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.PreferenceCustomActions$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.SearchMatcher { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.SearchMatcher$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.selector.SelectorController { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.selector.SelectorController$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.soundthemes.LibrarySound { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.soundthemes.LibrarySound$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.soundthemes.SoundLibraryKt { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.soundthemes.SoundLibraryKt$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.timer.SoundChoiceStore { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.timer.SoundChoiceStore$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.timer.SoundChooser { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.timer.SoundChooser$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.timer.SoundFileStore { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.timer.SoundFileStore$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.timer.SoundSlot { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.timer.SoundSlot$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.AccessibilityEventUtils { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.AccessibilityEventUtils$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.AccessibilityNodeInfoUtils { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.AccessibilityNodeInfoUtils$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.Performance { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.Performance$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.Role { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.Role$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.SharedPreferencesUtils { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.SharedPreferencesUtils$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.input.CursorGranularity { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.input.CursorGranularity$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.input.ImeEditFeedback { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.input.ImeEditFeedback$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.input.TextCursorTracker { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.input.TextCursorTracker$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.input.TextEventFilter { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.input.TextEventFilter$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.AudioTrackSpeechCachePlayer { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.AudioTrackSpeechCachePlayer$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.FeedbackController { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.FeedbackController$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.FeedbackItem { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.FeedbackItem$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.SpeechCachePlayer { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.SpeechCachePlayer$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.SpeechCleanupUtils { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.SpeechCleanupUtils$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.SpeechController { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.SpeechController$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.SpeechControllerImpl { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.SpeechControllerImpl$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.VoiceProfiles { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.VoiceProfiles$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.widget.KeyboardSafeEditText { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.widget.KeyboardSafeEditText$* { *; }
+-keep,includedescriptorclasses class com.google.android.libraries.accessibility.utils.log.LogUtils { *; }
+-keep,includedescriptorclasses class com.google.android.libraries.accessibility.utils.log.LogUtils$* { *; }
 
-# Preserve Kotlin stdlib & AndroidX APIs used by dynamically loaded .mpk plugins.
+# Preserve Kotlin stdlib, AndroidX, and Material APIs used by current and future .mpk plugins.
 -keep class kotlin.** { *; }
 -keep class androidx.preference.** { *; }
 -keep class androidx.fragment.app.Fragment { *; }
+-keep class androidx.fragment.app.FragmentActivity { *; }
+-keep class androidx.fragment.app.FragmentManager { *; }
+-keep class androidx.fragment.app.FragmentTransaction { *; }
 -keep class androidx.appcompat.app.AlertDialog { *; }
--keep class androidx.appcompat.app.AlertDialog$Builder { *; }
+-keep class androidx.appcompat.app.AlertDialog$* { *; }
+-keep class androidx.appcompat.app.AppCompatActivity { *; }
 -keep class androidx.core.os.UserManagerCompat { *; }
 -keep class androidx.core.content.ContextCompat { *; }
 -keep class androidx.core.view.AccessibilityDelegateCompat { *; }
 -keep class androidx.core.view.ViewCompat { *; }
 -keep class androidx.core.view.accessibility.AccessibilityNodeInfoCompat { *; }
+-keep class androidx.core.view.accessibility.AccessibilityNodeInfoCompat$* { *; }
 -keep class androidx.core.view.accessibility.AccessibilityNodeProviderCompat { *; }
 -keep class androidx.core.view.accessibility.AccessibilityWindowInfoCompat { *; }
 -keep class androidx.customview.widget.ExploreByTouchHelper { *; }
 -keep class androidx.lifecycle.LifecycleOwner { *; }
+-keep class androidx.lifecycle.LiveData { *; }
 -keep class androidx.lifecycle.MutableLiveData { *; }
 -keep class androidx.lifecycle.Observer { *; }
+-keep class androidx.recyclerview.widget.RecyclerView { *; }
+-keep class androidx.recyclerview.widget.RecyclerView$* { *; }
+-keep class androidx.recyclerview.widget.LinearLayoutManager { *; }
+-keep class com.google.android.material.button.MaterialButton { *; }
+-keep class com.google.android.material.card.MaterialCardView { *; }
+-keep class com.google.android.material.dialog.MaterialAlertDialogBuilder { *; }
+-keep class com.google.android.material.progressindicator.LinearProgressIndicator { *; }

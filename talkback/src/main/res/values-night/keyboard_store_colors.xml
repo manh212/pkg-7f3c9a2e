@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="store_screen_bg">#121417</color>
+    <color name="store_card_bg">#1E2228</color>
+    <color name="store_card_stroke">#303640</color>
+    <color name="store_hero_bg">#1A283D</color>
+    <color name="store_hero_stroke">#2C4468</color>
+    <color name="store_icon_bg">#223552</color>
+    <color name="store_icon_tint">#8AB4F8</color>
+    <color name="store_text_primary">#F1F3F4</color>
+    <color name="store_text_secondary">#B0B8C4</color>
+    <color name="store_status_installed_bg">#163624</color>
+    <color name="store_status_installed_fg">#81C995</color>
+    <color name="store_status_update_bg">#3D2E10</color>
+    <color name="store_status_update_fg">#FDD663</color>
+    <color name="store_status_neutral_bg">#2A2F38</color>
+    <color name="store_status_neutral_fg">#BDC1C6</color>
+    <color name="store_error_bg">#3C1B1A</color>
+    <color name="store_error_fg">#F28B82</color>
+    <color name="store_danger_fg">#F28B82</color>
+</resources>

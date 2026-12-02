@@ -228,6 +228,13 @@ jobs:
           mapfile -t inputs < <(find talkback/build/intermediates utils/build/intermediates material/preference/build/intermediates build/intermediates -type f \( -name "classes.jar" -o -name "R.jar" \) 2>/dev/null)
           python3 scripts/export_plugin_host_stubs.py --output build/outputs/meridian-apks/meridian-host-stubs.jar "${inputs[@]}"
 
+      - name: Verify plugin host ABI in the APK
+        run: |
+          set -euo pipefail
+          python3 scripts/check_plugin_host_abi.py \
+            --apk build/outputs/meridian-apks/meridian-phone-debug.apk \
+            --stubs build/outputs/meridian-apks/meridian-host-stubs.jar
+
       - name: Verify activation obfuscation in the APK
         run: |
           set -o pipefail

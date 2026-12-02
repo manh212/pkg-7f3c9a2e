@@ -33,6 +33,8 @@ ALLOWLIST_EXACT = {
     "com/google/android/accessibility/talkback/ActorState",
     "com/google/android/accessibility/talkback/Feedback",
     "com/google/android/accessibility/talkback/Pipeline",
+    "com/google/android/accessibility/talkback/actor/DirectionNavigationActor$StateReader",
+    "com/google/android/accessibility/talkback/actor/TextEditActor$State",
     "com/google/android/accessibility/talkback/actor/gemini/local/ModelDownloader",
     "com/google/android/accessibility/talkback/actor/gemini/local/ModelFiles",
     "com/google/android/accessibility/talkback/appstore/PluginManager",
