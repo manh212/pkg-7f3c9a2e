@@ -226,7 +226,7 @@ public final class SettingsSearchIndex {
       String path = context.getString(R.string.title_pref_commands);
       String fragment = "com.google.android.accessibility.talkback.commands.CommandsFragment";
       for (Commands.Category category : Commands.categories(context)) {
-        String categoryPath = join(path, context.getString(category.getTitleRes()));
+        String categoryPath = join(path, category.resolveTitle(context));
         for (Commands.Command command : category.getCommands()) {
           String label = command.getLabel();
           if (TextUtils.isEmpty(label)) {
