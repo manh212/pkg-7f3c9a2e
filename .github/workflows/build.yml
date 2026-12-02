@@ -235,6 +235,39 @@ jobs:
           mapfile -t inputs < <(find talkback/build/intermediates utils/build/intermediates material/preference/build/intermediates build/intermediates -type f \( -name "classes.jar" -o -name "R.jar" \) 2>/dev/null)
           python3 scripts/export_plugin_host_stubs.py --output build/outputs/meridian-apks/meridian-host-stubs.jar "${inputs[@]}"
 
+      - name: Verify native library compression in the APK
+        run: |
+          set -euo pipefail
+          apk=build/outputs/meridian-apks/meridian-phone-debug.apk
+          python3 - "$apk" <<'PYEOF'
+          from pathlib import Path
+          import sys
+          from zipfile import ZIP_DEFLATED, ZipFile
+
+          apk = Path(sys.argv[1])
+          with ZipFile(apk) as archive:
+              native = [
+                  entry for entry in archive.infolist()
+                  if entry.filename.startswith("lib/") and entry.filename.endswith(".so")
+              ]
+              if not native:
+                  raise SystemExit("No native libraries found")
+              uncompressed = [entry.filename for entry in native if entry.compress_type != ZIP_DEFLATED]
+              if uncompressed:
+                  raise SystemExit("Native libraries without DEFLATE: " + ", ".join(uncompressed))
+              print(
+                  f"{len(native)} native libraries use DEFLATE: "
+                  f"{sum(entry.file_size for entry in native):,} -> "
+                  f"{sum(entry.compress_size for entry in native):,} bytes; APK {apk.stat().st_size:,} bytes"
+              )
+          PYEOF
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
+          manifest=$("$aapt" dump xmltree "$apk" AndroidManifest.xml)
+          if grep -Eq 'android:extractNativeLibs.*=(false|[(]type 0x12[)]0x0)([[:space:]]|$)' <<< "$manifest"; then
+            echo "The APK disables extraction of compressed native libraries." >&2
+            exit 1
+          fi
+
       - name: Verify plugin host ABI in the APK
         run: |
           set -euo pipefail
