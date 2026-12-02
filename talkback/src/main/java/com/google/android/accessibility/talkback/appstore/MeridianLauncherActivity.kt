@@ -28,7 +28,8 @@ class MeridianLauncherActivity : Activity() {
         return
       }
       appHost = instance
-      setContentView(instance.onCreateView(this, savedInstanceState))
+      val view = instance.onCreateView(this, savedInstanceState)
+      if (view.parent == null) setContentView(view)
     } catch (t: Throwable) {
       LogUtils.e(TAG, t, "Failed to start meridian_launcher plugin")
       failAndFinish()

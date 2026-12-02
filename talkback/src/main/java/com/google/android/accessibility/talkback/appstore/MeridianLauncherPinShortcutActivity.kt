@@ -14,12 +14,12 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils
 class MeridianLauncherPinShortcutActivity : Activity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    val request = if (intent.action == LauncherApps.ACTION_CONFIRM_PIN_SHORTCUT) {
-      getSystemService(LauncherApps::class.java)?.getPinItemRequest(intent)
-    } else null
-    val shortcut = request?.takeIf {
-      it.isValid && it.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT
-    }?.shortcutInfo
+    val shortcut = runCatching {
+      if (intent.action != LauncherApps.ACTION_CONFIRM_PIN_SHORTCUT) return@runCatching null
+      getSystemService(LauncherApps::class.java)?.getPinItemRequest(intent)?.takeIf {
+        it.isValid && it.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT
+      }?.shortcutInfo
+    }.getOrNull()
     if (shortcut == null) {
       finish()
       return
