@@ -1,0 +1,14 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="2dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="60dp" android:orientation="horizontal">
+<Button android:id="@+id/notify_audio" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:text="Ghi âm" android:contentDescription="Ghi âm" android:textSize="14sp" android:maxLines="3" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/notification_button"/>
+<Button android:id="@+id/notify_screen" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:text="Quay màn hình" android:contentDescription="Quay màn hình" android:textSize="14sp" android:maxLines="3" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/notification_button"/>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="60dp" android:orientation="horizontal">
+<Button android:id="@+id/notify_camera" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:text="Quay video" android:contentDescription="Quay video" android:textSize="14sp" android:maxLines="3" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/notification_button"/>
+<Button android:id="@+id/notify_combined" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:text="Video và màn hình" android:contentDescription="Video và màn hình" android:textSize="14sp" android:maxLines="3" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/notification_button"/>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="60dp" android:orientation="horizontal">
+<Button android:id="@+id/notify_call" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:text="Ghi âm cuộc gọi" android:contentDescription="Ghi âm cuộc gọi" android:textSize="14sp" android:maxLines="3" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/notification_button"/>
+<Button android:id="@+id/notify_exit" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:text="Thoát" android:contentDescription="Thoát" android:textSize="14sp" android:maxLines="3" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/notification_button"/>
+</LinearLayout>
+</LinearLayout>
