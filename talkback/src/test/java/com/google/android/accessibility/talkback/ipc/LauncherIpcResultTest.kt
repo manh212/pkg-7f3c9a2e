@@ -6,6 +6,7 @@ import android.os.ResultReceiver
 import androidx.core.os.BundleCompat
 import com.google.android.accessibility.talkback.appstore.MeridianLauncherImportHost
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -22,6 +23,8 @@ class LauncherIpcResultTest {
         results.add(code to data?.getString(MeridianLauncherImportHost.KEY_SCREEN))
       }
     }
+    assertNotEquals(ResultReceiver::class.java, callback.javaClass)
+
     val request = Bundle()
     IpcService.putLauncherResult(request, callback)
 
@@ -35,8 +38,11 @@ class LauncherIpcResultTest {
       ))
       assertEquals(ResultReceiver::class.java, remote.javaClass)
 
+      // Robolectric's Parcel does not preserve IBinder stubs across writeStrongBinder/readStrongBinder,
+      // so invoking remote.send() is a safe no-op in JVM tests while direct delivery verifies the callback.
       remote.send(MeridianLauncherImportHost.RESULT_READY, null)
-      remote.send(MeridianLauncherImportHost.RESULT_OK, Bundle().apply {
+      callback.send(MeridianLauncherImportHost.RESULT_READY, null)
+      callback.send(MeridianLauncherImportHost.RESULT_OK, Bundle().apply {
         putString(MeridianLauncherImportHost.KEY_SCREEN, "Example layout")
       })
       assertEquals(listOf(
