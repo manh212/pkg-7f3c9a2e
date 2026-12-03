@@ -31,6 +31,8 @@ import android.provider.MediaStore
 import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.appstore.KeyboardIntegration
+import com.google.android.accessibility.talkback.appstore.PluginManager
+import com.google.android.accessibility.talkback.appstore.RecorderHostBridge
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.utils.BatteryUsageTracker
@@ -128,6 +130,14 @@ object DiagnosticsExport {
     sandFlyState(appContext, out)
     out.append("== Braille keyboard visibility ==\n")
     out.append(KeyboardIntegration.brailleDiagnosticStatus(appContext)).append("\n")
+    val recLogs = RecorderHostBridge.diagnosticLogs(appContext)
+    if (recLogs.isNotEmpty()) {
+      out.append("== Meridian Recorder ==\n").append(recLogs).append("\n")
+    }
+    val pluginDiag = PluginManager.collectDiagnostics(appContext)
+    if (pluginDiag.isNotEmpty()) {
+      out.append(pluginDiag)
+    }
     audioSnapshot(appContext, out)
     out.append("== Last crash ==\n")
     out.append(CrashLog.read(appContext) ?: "None recorded in the last 7 days.")
