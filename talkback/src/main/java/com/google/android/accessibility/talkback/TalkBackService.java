@@ -101,6 +101,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.os.UserManagerCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
+import com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge;
 import com.google.android.accessibility.material.flags.MaterialFlags;
 import com.google.android.accessibility.talkback.sandflyai.SandflyAi;
 import com.google.android.accessibility.talkback.Feedback.DeviceInfo.Action;
@@ -2962,6 +2963,24 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
+  public void setLauncherMacroFeedbackSuppressed(boolean suppressed) {
+    if (!suppressed && pipeline != null) {
+      pipeline.cancelAllDelays();
+    }
+    if (speechController != null) {
+      speechController.setFeedbackSuppressed(suppressed);
+    }
+    if (feedbackController != null) {
+      feedbackController.setFeedbackSuppressed(suppressed);
+    }
+    if (suppressed) {
+      interruptAllFeedback(false);
+      if (feedbackController != null) {
+        feedbackController.vibrateMacroStart();
+      }
+    }
+  }
+
   /**
    * Resets transient and gesture-toggled modes to their safe defaults whenever Meridian starts or
    * restarts: Explore by Touch is always re-enabled, Auto-Translation is always turned off, and
@@ -5493,14 +5512,15 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (editBoxHandlesDoubleTap == enabled) return;
     editBoxHandlesDoubleTap = enabled;
     editBoxKeyboardVisible = enabled && AccessibilityServiceCompatUtils.isInputWindowOnScreen(this);
-    updateDictationDoubleTapFlag();
+    updateDoubleTapFlag();
   }
 
   private boolean shouldHandleDoubleTap() {
-    return editBoxHandlesDoubleTap || selectorHandlesDoubleTap || SandflyDictation.isTextRecording();
+    return editBoxHandlesDoubleTap || selectorHandlesDoubleTap
+        || SandflyDictation.isTextRecording() || LauncherRuntimeBridge.isRecording();
   }
 
-  public void updateDictationDoubleTapFlag() {
+  public void updateDoubleTapFlag() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && isServiceActive()
         && !PauseController.isPaused()) {
       applyRequestedServiceFlag(FLAG_SERVICE_HANDLES_DOUBLE_TAP, shouldHandleDoubleTap());
