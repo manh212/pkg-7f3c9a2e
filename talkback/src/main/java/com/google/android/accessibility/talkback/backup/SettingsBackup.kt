@@ -130,7 +130,7 @@ object SettingsBackup {
   @VisibleForTesting
   val SECRET_KEYS = setOf("pref_gemini_api_key", "pref_ai_service_api_key")
 
-  private val SKIPPED_FILES = setOf(MigrationFiles.STATE_PREFS, "meridian_enrollment", "meridian_support_private")
+  private val SKIPPED_FILES = setOf(MigrationFiles.STATE_PREFS, "meridian_enrollment", "meridian_support_private", "mode_rollback", "screen_light")
 
   private const val BRAILLE_PREFS = "BraillePhoneBreakthroughV2Prefs"
 
