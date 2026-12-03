@@ -149,9 +149,11 @@
 -keep class com.google.android.accessibility.talkback.R$drawable { public static int *; }
 -keep class com.google.android.accessibility.talkback.R$id { public static int *; }
 -keep class com.google.android.accessibility.talkback.R$integer { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$layout { public static int *; }
 -keep class com.google.android.accessibility.talkback.R$plurals { public static int *; }
 -keep class com.google.android.accessibility.talkback.R$raw { public static int *; }
 -keep class com.google.android.accessibility.talkback.R$string { public static int *; }
+-keep class com.google.android.accessibility.talkback.R$style { public static int *; }
 -keep class com.google.android.accessibility.talkback.R$xml { public static int *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference$* { *; }
@@ -209,8 +211,34 @@
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.recognition.LiveRecognitionActivity { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.recognition.LiveRecognitionActivity$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.selector.SelectorController { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.selector.SelectorController$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginActivityDelegate { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginActivityDelegate$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginDiagnosticsHost { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginDiagnosticsHost$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginHostBridge { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginHostBridge$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginMenuHost { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginMenuHost$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginProxyActivity { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginProxyActivity$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginProxyReceiver { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginProxyReceiver$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginProxyService { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginProxyService$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginProxyTranslucentActivity { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginProxyTranslucentActivity$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginReceiverHost { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginReceiverHost$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginServiceHost { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginServiceHost$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.RecorderHostBridge { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.RecorderHostBridge$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.VnspeakEngine { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.VnspeakEngine$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginAppHost { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.MeridianLauncherHost { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.MeridianLauncherImportHost { *; }
