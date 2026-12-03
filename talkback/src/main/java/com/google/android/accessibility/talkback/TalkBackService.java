@@ -6312,7 +6312,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (pipeline == null) {
       return false;
     }
-    return pipeline.returnFeedback(
+    return pipeline.getFeedbackReturner().returnFeedback(
         com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED,
         Feedback.sound(soundResId));
   }
@@ -6322,9 +6322,22 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (pipeline == null) {
       return false;
     }
-    return pipeline.returnFeedback(
+    return pipeline.getFeedbackReturner().returnFeedback(
         com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED,
         Feedback.vibration(vibrationResId));
+  }
+
+  @androidx.annotation.Keep
+  public boolean setScreenCurtain(boolean enabled) {
+    if (pipeline == null) {
+      return false;
+    }
+    return pipeline.getFeedbackReturner().returnFeedback(
+        com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED,
+        Feedback.dimScreen(
+            enabled
+                ? Feedback.DimScreen.Action.DIM
+                : Feedback.DimScreen.Action.BRIGHTEN));
   }
 
   public void onShutDown() {
