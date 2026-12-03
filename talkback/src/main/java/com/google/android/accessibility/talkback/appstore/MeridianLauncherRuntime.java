@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.annotation.Keep;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 @Keep
