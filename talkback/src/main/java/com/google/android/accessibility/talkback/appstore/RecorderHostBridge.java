@@ -217,6 +217,21 @@ public final class RecorderHostBridge {
         .apply();
   }
 
+  /** Screen curtain state, backed by Meridian's dim-screen setting. */
+  public static boolean isScreenCurtainOn() {
+    TalkBackService service = TalkBackService.getInstance();
+    return service != null && isDimScreenEnabled(service);
+  }
+
+  public static boolean setScreenCurtain(boolean enabled) {
+    TalkBackService service = TalkBackService.getInstance();
+    if (service == null) {
+      return false;
+    }
+    setDimScreenEnabled(service, enabled);
+    return service.setScreenCurtain(enabled);
+  }
+
   /** Cycles audio output routing synchronized with Meridian's AudioDeviceRouter. */
   public static String cycleAudioOutput(Context context) {
     if (context == null) {

@@ -247,7 +247,7 @@ public final class PluginHostBridge {
   // --- Built-in Vision / AI / Recognition Features ---
 
   public static boolean isFeatureInstalled(@NonNull Context context, @NonNull String featureId) {
-    return FeaturePlugins.isInstalled(context, featureId);
+    return FeaturePlugins.INSTANCE.isInstalled(context, featureId);
   }
 
   @Nullable
@@ -256,7 +256,8 @@ public final class PluginHostBridge {
       @NonNull String featureId,
       @NonNull String className,
       @NonNull Class<T> contract) {
-    return FeaturePlugins.newEngine(context, featureId, className, contract);
+    return FeaturePlugins.INSTANCE.newEngine(
+        context, featureId, className, contract, new Class<?>[0]);
   }
 
   /**
@@ -269,7 +270,8 @@ public final class PluginHostBridge {
     if (modeName != null && !modeName.isEmpty()) {
       intent.putExtra(LiveRecognitionActivity.EXTRA_MODE, modeName);
     }
-    return RecorderHostBridge.launchPluginActivity(context, intent);
+    RecorderHostBridge.launchPluginActivity(context, intent);
+    return true;
   }
 
   // --- FileProvider & Runtime Permission Helpers ---
@@ -360,7 +362,8 @@ public final class PluginHostBridge {
     if (extras != null) {
       intent.putExtras(extras);
     }
-    return RecorderHostBridge.launchPluginActivity(context, intent);
+    RecorderHostBridge.launchPluginActivity(context, intent);
+    return true;
   }
 
   public static boolean startProxyService(
