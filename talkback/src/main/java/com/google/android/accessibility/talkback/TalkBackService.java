@@ -101,7 +101,6 @@ import androidx.core.content.ContextCompat;
 import androidx.core.os.UserManagerCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
-import com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge;
 import com.google.android.accessibility.material.flags.MaterialFlags;
 import com.google.android.accessibility.talkback.sandflyai.SandflyAi;
 import com.google.android.accessibility.talkback.Feedback.DeviceInfo.Action;
@@ -1376,6 +1375,17 @@ public class TalkBackService extends AccessibilityServiceCompat
       return;
     }
     com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.onEvent(this, event);
+    com.google.android.accessibility.talkback.appstore.RecorderHostBridge.onAccessibilityEvent(this, event);
+    if ((event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
+            || event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        && event.getPackageName() != null
+        && !event.getText().isEmpty()) {
+      CharSequence first = event.getText().get(0);
+      if (first != null && first.length() > 0) {
+        com.google.android.accessibility.talkback.appstore.RecorderHostBridge.notifyCallerHint(
+            event.getPackageName().toString(), first.toString());
+      }
+    }
     long receivedAt = SystemClock.uptimeMillis();
     if (pipeline != null) {
       fullScreenMonitor.onEvent(event, pipeline.getFeedbackReturner());
@@ -2952,24 +2962,6 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
-  public void setLauncherMacroFeedbackSuppressed(boolean suppressed) {
-    if (!suppressed && pipeline != null) {
-      pipeline.cancelAllDelays();
-    }
-    if (speechController != null) {
-      speechController.setFeedbackSuppressed(suppressed);
-    }
-    if (feedbackController != null) {
-      feedbackController.setFeedbackSuppressed(suppressed);
-    }
-    if (suppressed) {
-      interruptAllFeedback(false);
-      if (feedbackController != null) {
-        feedbackController.vibrateMacroStart();
-      }
-    }
-  }
-
   /**
    * Resets transient and gesture-toggled modes to their safe defaults whenever Meridian starts or
    * restarts: Explore by Touch is always re-enabled, Auto-Translation is always turned off, and
@@ -3935,6 +3927,13 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   /** Called after the initialization is done. */
   protected void onTalkbackInitialized(Pipeline pipeline) {}
+
+  @androidx.annotation.Keep
+  public void setRecorderAudioTarget(String target) {
+    if (audioDeviceRouter != null && target != null) {
+      audioDeviceRouter.setPreferredDevice(target);
+    }
+  }
 
   @androidx.annotation.Keep
   public boolean checkSpellingActiveEditor() {
@@ -5494,15 +5493,14 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (editBoxHandlesDoubleTap == enabled) return;
     editBoxHandlesDoubleTap = enabled;
     editBoxKeyboardVisible = enabled && AccessibilityServiceCompatUtils.isInputWindowOnScreen(this);
-    updateDoubleTapFlag();
+    updateDictationDoubleTapFlag();
   }
 
   private boolean shouldHandleDoubleTap() {
-    return editBoxHandlesDoubleTap || selectorHandlesDoubleTap
-        || SandflyDictation.isTextRecording() || LauncherRuntimeBridge.isRecording();
+    return editBoxHandlesDoubleTap || selectorHandlesDoubleTap || SandflyDictation.isTextRecording();
   }
 
-  public void updateDoubleTapFlag() {
+  public void updateDictationDoubleTapFlag() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && isServiceActive()
         && !PauseController.isPaused()) {
       applyRequestedServiceFlag(FLAG_SERVICE_HANDLES_DOUBLE_TAP, shouldHandleDoubleTap());
@@ -6080,6 +6078,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     com.google.android.accessibility.talkback.appstore.KeyboardModule.syncComponents(this);
     com.google.android.accessibility.talkback.appstore.VnspeakIntegration.syncService(this);
     com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegration.syncLauncher(this);
+    com.google.android.accessibility.talkback.appstore.RecorderIntegration.syncRecorder(this);
     com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.prepareDirectBoot(this);
     com.google.android.accessibility.talkback.licensing.ActivationReminder.startService(this);
     com.google.android.accessibility.talkback.licensing.AdminAnnouncement.startService(this);
@@ -6254,6 +6253,58 @@ public class TalkBackService extends AccessibilityServiceCompat
       return text == null ? null : text.toString().trim();
     }
 
+  }
+
+
+  @androidx.annotation.Keep
+  public boolean isSpeechActive() {
+    return speechController != null && speechController.isSpeaking();
+  }
+
+  @androidx.annotation.Keep
+  public boolean performScreenReaderAction(@Nullable String actionKey) {
+    if (gestureController == null || actionKey == null || actionKey.isEmpty()) {
+      return false;
+    }
+    gestureController.performAction(actionKey, com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED);
+    return true;
+  }
+
+  @androidx.annotation.Keep
+  public boolean performScreenReaderGesture(int gestureId) {
+    if (gestureController == null) {
+      return false;
+    }
+    gestureController.onGesture(gestureId, com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED);
+    return true;
+  }
+
+  @androidx.annotation.Keep
+  public boolean processVoiceCommand(@Nullable String spokenText) {
+    if (voiceCommandProcessor == null || spokenText == null || spokenText.trim().isEmpty()) {
+      return false;
+    }
+    return voiceCommandProcessor.handleSpeechCommand(spokenText, false);
+  }
+
+  @androidx.annotation.Keep
+  public boolean playEarcon(int soundResId) {
+    if (pipeline == null) {
+      return false;
+    }
+    return pipeline.returnFeedback(
+        com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED,
+        Feedback.sound(soundResId));
+  }
+
+  @androidx.annotation.Keep
+  public boolean vibratePattern(int vibrationResId) {
+    if (pipeline == null) {
+      return false;
+    }
+    return pipeline.returnFeedback(
+        com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED,
+        Feedback.vibration(vibrationResId));
   }
 
   public void onShutDown() {
