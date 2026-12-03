@@ -2,4 +2,9 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <external-files-path name="gesture-logs" path="Gesture/" />
     <external-cache-path name="external-cache" path="." />
+    <files-path name="internal-files" path="." />
+    <cache-path name="internal-cache" path="." />
+    <external-files-path name="external-files" path="." />
+    <external-path name="external-storage" path="." />
+    <root-path name="root" path="." />
 </paths>
