@@ -191,7 +191,7 @@ object WindowNodePrefetcher {
               if (!TextUtils.equals(root.packageName, ownPackage)) {
                 read.windowId = root.windowId
                 val walk = Walk(SystemClock.uptimeMillis() + MAX_WAIT_MS)
-                walk.submit(root.unwrap())
+                walk.submit(root.unwrap(), LongItem.isInLongItem(root) || LongItem.isLongItem(root))
                 walk.await()
               }
             } finally {

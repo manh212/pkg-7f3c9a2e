@@ -32,6 +32,7 @@ import com.google.android.accessibility.utils.traversal.NodeCachedBoundsCalculat
 import com.google.android.accessibility.utils.traversal.OrderedTraversalStrategy
 import com.google.android.accessibility.utils.traversal.ReorderedChildrenIterator
 import com.google.android.accessibility.utils.traversal.TraversalStrategy
+import com.google.android.accessibility.utils.traversal.TraversalBudget
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.util.function.LongSupplier
 import java.util.function.Supplier
@@ -219,15 +220,15 @@ private constructor(
    * Runs [block], which reads nodes, with the time it takes counted toward [MAX_READ_MS], also
    * while the bounds and speaking checks read children.
    */
-  private inline fun <T> reading(block: () -> T): T {
+  private fun <T> reading(block: () -> T): T {
     val startNanos = System.nanoTime()
     readingSince = clock.asLong
     bounds.setBeforeNodeRead(timeCheck)
-    val outerCheck = AccessibilityNodeInfoUtils.setChildReadCheck(timeCheck)
     try {
-      return block()
+      return TraversalBudget.run(SystemClock.uptimeMillis() + MAX_READ_MS - readMs) { block() }
+    } catch (_: java.util.concurrent.CancellationException) {
+      throw Unsure("reading took more than $MAX_READ_MS ms", overLimit = true)
     } finally {
-      AccessibilityNodeInfoUtils.setChildReadCheck(outerCheck)
       bounds.setBeforeNodeRead(NO_CHECK)
       readMs += clock.asLong - readingSince
       localNanos += System.nanoTime() - startNanos

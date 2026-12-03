@@ -1122,13 +1122,17 @@ public class EventFilter {
       return false;
     }
     if (BuildVersionUtils.isAtLeastT()) {
-      AccessibilityNodeInfo info = node.unwrap();
-      info.getParent(AccessibilityNodeInfo.FLAG_PREFETCH_ANCESTORS
-          | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE);
-      if (info.getChildCount() > 0) {
-        info.getChild(0, AccessibilityNodeInfo.FLAG_PREFETCH_SIBLINGS
-            | AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID
+      try {
+        AccessibilityNodeInfo info = node.unwrap();
+        info.getParent(AccessibilityNodeInfo.FLAG_PREFETCH_ANCESTORS
             | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE);
+        if (info.getChildCount() > 0) {
+          info.getChild(0, AccessibilityNodeInfo.FLAG_PREFETCH_SIBLINGS
+              | AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID
+              | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE);
+        }
+      } catch (RuntimeException failure) {
+        LogUtils.d(TAG, "Could not prefetch swipe target relatives: %s", failure);
       }
     }
     return true;

@@ -203,7 +203,7 @@ class EventFilterPrepareTest {
     moveFocusTo(focused)
     runMainQueueFor(100)
     assertNotNull(PreparedFocusSpeech.peek(focused, NavigationTarget.TARGET_DEFAULT))
-    assertNotNull(PreparedFocusSpeech.peek(next, NavigationTarget.TARGET_DEFAULT))
+    assertTrue(awaitPrepared(next))
   }
 
   /**
@@ -232,7 +232,7 @@ class EventFilterPrepareTest {
     eventFilter.setTargetPredictor(Predictor(local = true))
     moveFocusTo(focused)
     runMainQueueFor(100)
-    assertNotNull(PreparedFocusSpeech.peek(next, NavigationTarget.TARGET_DEFAULT))
+    assertTrue(awaitPrepared(next))
   }
 
   /**
@@ -249,7 +249,7 @@ class EventFilterPrepareTest {
     moveFocusTo(focused)
     runMainQueueFor(100)
     assertNotNull(PreparedFocusSpeech.peek(focused, NavigationTarget.TARGET_DEFAULT))
-    assertNotNull(PreparedFocusSpeech.peek(next, NavigationTarget.TARGET_DEFAULT))
+    assertTrue(awaitPrepared(next))
   }
 
   /**
@@ -270,7 +270,7 @@ class EventFilterPrepareTest {
     eventFilter.setTargetPredictor(Predictor(local = false))
     moveFocusTo(focused)
     runMainQueueFor(100)
-    assertNotNull(PreparedFocusSpeech.peek(next, NavigationTarget.TARGET_DEFAULT))
+    assertTrue(awaitPrepared(next))
   }
 
   /**
@@ -314,7 +314,7 @@ class EventFilterPrepareTest {
     eventFilter.setTargetPredictor(predictor)
     moveFocusTo(focused)
     runMainQueueFor(100)
-    assertNotNull(PreparedFocusSpeech.peek(next, NavigationTarget.TARGET_DEFAULT))
+    assertTrue(awaitPrepared(next))
     assertNull(PreparedFocusSpeech.peek(next, NavigationTarget.TARGET_HEADING))
   }
 
