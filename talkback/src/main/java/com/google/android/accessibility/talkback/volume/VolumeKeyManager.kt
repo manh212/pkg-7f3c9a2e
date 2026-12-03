@@ -486,6 +486,24 @@ object VolumeKeyManager {
   internal fun readShortHoldMs(prefs: SharedPreferences): Long =
     readHoldMsCompat(prefs, KEY_SHORT_HOLD_MS, DEFAULT_SHORT_HOLD_MS).coerceIn(500L, 2000L)
 
+  internal fun migrateHoldDurationPreferences(prefs: SharedPreferences) {
+    val values = prefs.all
+    val shortHold = values[KEY_SHORT_HOLD_MS]
+    val longHold = values[KEY_LONG_HOLD_MS]
+    if ((shortHold == null || shortHold is Int) && (longHold == null || longHold is Int)) {
+      return
+    }
+    val editor = prefs.edit()
+    if (shortHold != null && shortHold !is Int) {
+      editor.putInt(KEY_SHORT_HOLD_MS, readShortHoldMs(prefs).toInt())
+    }
+    if (longHold != null && longHold !is Int) {
+      val configured = readHoldMsCompat(prefs, KEY_LONG_HOLD_MS, DEFAULT_LONG_HOLD_MS)
+      editor.putInt(KEY_LONG_HOLD_MS, configured.coerceIn(2000L, 4000L).toInt())
+    }
+    editor.apply()
+  }
+
   internal fun readLongHoldMs(prefs: SharedPreferences, shortHoldMs: Long = readShortHoldMs(prefs)): Long {
     val configured = readHoldMsCompat(prefs, KEY_LONG_HOLD_MS, DEFAULT_LONG_HOLD_MS).coerceIn(2000L, 4000L)
     return maxOf(configured, shortHoldMs + MIN_HOLD_GAP_MS)

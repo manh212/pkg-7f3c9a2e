@@ -307,6 +307,20 @@ class VolumeKeyManagerTest {
     assertEquals(2500L, VolumeKeyManager.readLongHoldMs(prefs))
   }
 
+  @Test fun migratesStoredListValuesBeforeTheInputSlidersReadThem() {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(service)
+    prefs.edit()
+      .putString(VolumeKeyManager.KEY_SHORT_HOLD_MS, "1300")
+      .putString(VolumeKeyManager.KEY_LONG_HOLD_MS, "3500")
+      .commit()
+
+    VolumeKeyManager.migrateHoldDurationPreferences(prefs)
+    VolumeKeyManager.migrateHoldDurationPreferences(prefs)
+
+    assertEquals(1300, prefs.getInt(VolumeKeyManager.KEY_SHORT_HOLD_MS, 0))
+    assertEquals(3500, prefs.getInt(VolumeKeyManager.KEY_LONG_HOLD_MS, 0))
+  }
+
   @Test fun screenWakingUpMidHoldDoesNotAbortScreenOffHold() {
     setLocked(true)
     setScreenOff(true)

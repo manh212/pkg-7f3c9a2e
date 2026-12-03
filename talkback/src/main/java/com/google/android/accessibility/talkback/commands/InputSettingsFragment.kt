@@ -22,6 +22,8 @@ import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment
 import com.google.android.accessibility.talkback.training.TutorialInitiator
+import com.google.android.accessibility.talkback.volume.VolumeKeyManager
+import com.google.android.accessibility.utils.SharedPreferencesUtils
 
 /**
  * Input Settings: houses all non-binding behavior controls (gesture options, edge gesture geometry,
@@ -33,8 +35,11 @@ class InputSettingsFragment : TalkBackPreferenceFragment(R.xml.input_settings_pr
   override fun getTitle(): CharSequence = getString(R.string.title_pref_input_settings)
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-    super.onCreatePreferences(savedInstanceState, rootKey)
     val context = requireContext()
+    VolumeKeyManager.migrateHoldDurationPreferences(
+      SharedPreferencesUtils.getSharedPreferences(context),
+    )
+    super.onCreatePreferences(savedInstanceState, rootKey)
     findPreference<Preference>(getString(R.string.pref_practice_gestures_entry_point_key))
       ?.setOnPreferenceClickListener {
         startActivity(TutorialInitiator.createPracticeGesturesIntent(context))
