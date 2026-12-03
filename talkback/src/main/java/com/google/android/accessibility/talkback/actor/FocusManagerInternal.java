@@ -155,6 +155,13 @@ public class FocusManagerInternal {
 
   /** Told when accessibility focus has been set, before the app's focus event for it arrives. */
   public interface FocusSetListener {
+    default boolean beforeAccessibilityFocusSet(
+        AccessibilityNodeInfoCompat node, FocusActionInfo info, @Nullable EventId eventId) {
+      return false;
+    }
+
+    default void onAccessibilityFocusNotSet(AccessibilityNodeInfoCompat node) {}
+
     /**
      * @param actionTime when the focus action started, in {@link SystemClock#uptimeMillis()} time,
      *     before the app could send its focus event for it
@@ -666,6 +673,11 @@ public class FocusManagerInternal {
       return false;
     }
 
+    if (type.get() == FocusActionInfo.FIRST_FOCUSABLE_NODE
+        && com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForLogicalNavigation
+            .lostInSwipeScroll(record, root.getWindowId())) {
+      return true;
+    }
     return focusNodeFoundFromRecord(nodeToFocus, type.get(), stableScreenState, eventId);
   }
 
@@ -1102,10 +1114,25 @@ public class FocusManagerInternal {
       return false;
     }
     long currentTime = SystemClock.uptimeMillis();
+    boolean spokenFirst =
+        focusSetListener != null
+            && !muteNextFocus
+            && !shouldMuteFeedbackForMicroGranularityNavigation(focusActionInfo, node)
+            && (history == null || !history.lastAccessibilityFocusedNodeEquals(node))
+            && focusSetListener.beforeAccessibilityFocusSet(node, focusActionInfo, eventId);
     boolean result =
         pipeline.returnFeedback(
             eventId,
             Feedback.nodeAction(node, AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS));
+    if (!result && spokenFirst && focusSetListener != null) {
+      AccessibilityNodeInfoCompat current = AccessibilityNodeInfoCompat.obtain(node);
+      if (current.refresh() && current.isAccessibilityFocused()) {
+        focusSetListener.onAccessibilityFocusSet(node, focusActionInfo, eventId, currentTime);
+      } else {
+        pipeline.returnFeedback(eventId, Feedback.part().setInterruptAllFeedback(true));
+        focusSetListener.onAccessibilityFocusNotSet(node);
+      }
+    }
     if (result) {
       focusActionInfo = updateFocusActionInfoIfNecessary(focusActionInfo, node);
       // Told first, so that speech can start before the history walks the node's ancestors. The

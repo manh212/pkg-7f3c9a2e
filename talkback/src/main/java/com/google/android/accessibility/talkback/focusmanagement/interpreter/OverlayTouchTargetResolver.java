@@ -3,6 +3,7 @@ package com.google.android.accessibility.talkback.focusmanagement.interpreter;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.SystemClock;
+import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.annotation.Nullable;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.TouchInteractionMonitor;
@@ -207,6 +208,63 @@ final class OverlayTouchTargetResolver {
     AccessibilityNodeInfoCompat resolved = (hit != null) ? hit : touchedFocusableNode;
     lastResolvedTarget = resolved;
     return resolved;
+  }
+
+  static @Nullable AccessibilityNodeInfoCompat resolveEmptyContainer(
+      AccessibilityNodeInfoCompat touched) {
+    int x = TouchInteractionMonitor.getLastTouchX();
+    int y = TouchInteractionMonitor.getLastTouchY();
+    long ageMs = SystemClock.uptimeMillis() - TouchInteractionMonitor.getLastTouchUptimeMs();
+    if (x == Integer.MIN_VALUE || y == Integer.MIN_VALUE || ageMs < 0
+        || ageMs > MAX_TOUCH_COORD_AGE_MS
+        || !android.text.TextUtils.isEmpty(AccessibilityNodeInfoUtils.getNodeText(touched))
+        || touched.isClickable() || touched.isLongClickable() || touched.isScreenReaderFocusable()) {
+      return null;
+    }
+    androidx.core.view.accessibility.AccessibilityWindowInfoCompat window = touched.getWindow();
+    if (window == null || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) {
+      return null;
+    }
+    Rect windowBounds = new Rect();
+    window.getBoundsInScreen(windowBounds);
+    Rect bounds = new Rect();
+    touched.getBoundsInScreen(bounds);
+    if (!windowBounds.contains(x, y) || !bounds.contains(x, y)
+        || (long) bounds.width() * bounds.height() * 4
+            < (long) windowBounds.width() * windowBounds.height() * 3) {
+      return null;
+    }
+    AccessibilityNodeInfoCompat found = smallestDescendantAt(window.getRoot(), touched, x, y);
+    return found != null ? found : smallestDescendantAt(touched, touched, x, y);
+  }
+
+  private static @Nullable AccessibilityNodeInfoCompat smallestDescendantAt(
+      @Nullable AccessibilityNodeInfoCompat root, AccessibilityNodeInfoCompat touched,
+      int x, int y) {
+    if (root == null) return null;
+    ArrayDeque<AccessibilityNodeInfoCompat> pending = new ArrayDeque<>();
+    pending.add(root);
+    int reads = MAX_SIBLING_NODES_SCANNED;
+    long deadline = SystemClock.uptimeMillis() + 20;
+    CachedTarget best = null;
+    Rect bounds = new Rect();
+    while (!pending.isEmpty() && SystemClock.uptimeMillis() < deadline) {
+      AccessibilityNodeInfoCompat node = pending.removeFirst();
+      if (!node.isVisibleToUser() && !node.equals(root)) continue;
+      node.getBoundsInScreen(bounds);
+      if (!bounds.isEmpty() && !bounds.contains(x, y)) continue;
+      if (!node.equals(touched) && !bounds.isEmpty()
+          && AccessibilityNodeInfoUtils.shouldFocusNode(node)) {
+        CachedTarget hit = new CachedTarget(node, bounds);
+        if (best == null || hit.area < best.area) best = hit;
+      }
+      for (int index = 0; index < node.getChildCount() && reads > 0
+          && SystemClock.uptimeMillis() < deadline; index++, reads--) {
+        AccessibilityNodeInfoCompat child = node.getChild(index);
+        if (child != null) pending.addLast(child);
+      }
+    }
+    return best == null ? null : best.node;
   }
 
   /**

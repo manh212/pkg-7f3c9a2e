@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.focusmanagement
 
+import android.os.Build
 import android.graphics.Rect
 import android.os.SystemClock
 import android.util.Log
@@ -29,6 +30,7 @@ import java.util.function.IntConsumer
 import java.util.concurrent.atomic.AtomicLong
 import com.google.android.accessibility.utils.Statistics
 import com.google.android.accessibility.utils.LatencyExperiments
+import com.google.android.accessibility.utils.NodeFocusCache
 import com.google.android.accessibility.utils.BatteryUsageTracker
 import com.google.android.accessibility.utils.PerformanceHintHelper
 import com.google.android.accessibility.utils.WindowCachePolicy
@@ -73,6 +75,15 @@ object TraversalTreeCache {
   private const val NON_STRUCTURAL_CHANGES_WITH_DESCRIPTION =
     NON_STRUCTURAL_CHANGES or AccessibilityEvent.CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION
 
+  private const val STATE_EVENT_TYPES =
+    AccessibilityEvent.TYPE_VIEW_CLICKED or AccessibilityEvent.TYPE_VIEW_LONG_CLICKED or
+      AccessibilityEvent.TYPE_VIEW_FOCUSED or AccessibilityEvent.TYPE_VIEW_SELECTED
+
+  private const val NODE_PRESERVING_WINDOW_CHANGES =
+    AccessibilityEvent.WINDOWS_CHANGE_ACTIVE or AccessibilityEvent.WINDOWS_CHANGE_FOCUSED or
+      AccessibilityEvent.WINDOWS_CHANGE_ACCESSIBILITY_FOCUSED or
+      AccessibilityEvent.WINDOWS_CHANGE_TITLE or AccessibilityEvent.WINDOWS_CHANGE_LAYER
+
   private const val MAX_GRACED_CHANGE_REGIONS = 8
 
   /**
@@ -97,9 +108,35 @@ object TraversalTreeCache {
    */
   private val SHOW_ON_SCREEN = AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN.id
 
+  /**
+   * Node actions that move a text cursor or selection, not nodes. A change they make to the text
+   * or the nodes arrives as its own event. Throwing the order away for them rebuilt it on the first
+   * swipe after every move by character, word or paragraph.
+   */
+  private val CURSOR_ACTIONS =
+    setOf(
+      AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY,
+      AccessibilityNodeInfoCompat.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY,
+      AccessibilityNodeInfoCompat.ACTION_SET_SELECTION,
+    )
+
   private const val NO_WINDOW_ID = -1
 
   private val revisionCounter = AtomicLong()
+  private var ownInputFocusWindowId = NO_WINDOW_ID
+  private var ownInputFocusUntil = 0L
+
+  @JvmStatic
+  fun onOwnInputFocus(windowId: Int) {
+    ownInputFocusWindowId = windowId
+    ownInputFocusUntil = SystemClock.uptimeMillis() + 300L
+  }
+
+  private fun isOwnInputFocusChange(event: AccessibilityEvent): Boolean =
+    event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+      event.contentChangeTypes == 0 &&
+      event.windowId == ownInputFocusWindowId &&
+      SystemClock.uptimeMillis() <= ownInputFocusUntil
   @Volatile private var buildingWindowId = NO_WINDOW_ID
 
   @JvmStatic fun revision(): Long = revisionCounter.get()
@@ -107,6 +144,26 @@ object TraversalTreeCache {
 
   private var root: AccessibilityNodeInfoCompat? = null
   private var strategy: OrderedTraversalStrategy? = null
+  private var localTree: LocalTraversalOrder.Tree? = null
+  private var wholeOrderWindowId = NO_WINDOW_ID
+
+  @JvmStatic fun canUseLocalOrder(windowId: Int): Boolean =
+    enabled && wholeOrderWindowId != windowId
+
+  internal fun localTreeFor(root: AccessibilityNodeInfoCompat): LocalTraversalOrder.Tree? =
+    localTree?.takeIf { it.root == root && !it.broken }
+
+  internal fun putLocal(tree: LocalTraversalOrder.Tree) {
+    localTree = tree
+  }
+
+  internal fun useWholeOrderForCompose(root: AccessibilityNodeInfoCompat) {
+    wholeOrderWindowId = root.windowId
+    localTree = null
+  }
+
+  @JvmStatic fun hasChangedSinceBuild(windowId: Int): Boolean =
+    root?.windowId == windowId && firstIgnoredChangeTime != 0L
 
   /**
    * Q4 (c2): the order most recently thrown away by [clear], kept for prediction only. The
@@ -710,6 +767,7 @@ object TraversalTreeCache {
   @JvmStatic
   fun put(root: AccessibilityNodeInfoCompat, strategy: OrderedTraversalStrategy) {
     if (!enabled) return
+    if (!strategy.movesOnlyAmongSiblings()) wholeOrderWindowId = root.windowId
     this.root = root
     this.strategy = strategy
     // Q4 (c2): the order just saved is the newest good one; keep the last-good slot on it.
@@ -746,6 +804,7 @@ object TraversalTreeCache {
 
   private fun clear(reason: String, notifyListener: Boolean) {
     revisionCounter.incrementAndGet()
+    localTree = null
     rereadWindowId = NO_WINDOW_ID
     if (strategy == null) {
       return
@@ -779,12 +838,16 @@ object TraversalTreeCache {
 
   /** Whether [actionId] can change the nodes before the app's event about it arrives. */
   @JvmStatic
-  fun changesNodes(actionId: Int): Boolean = actionId !in FOCUS_ACTIONS && actionId != SHOW_ON_SCREEN
+  fun changesNodes(actionId: Int): Boolean =
+    actionId !in FOCUS_ACTIONS && actionId != SHOW_ON_SCREEN && actionId !in CURSOR_ACTIONS
 
   private fun advanceRevision(event: AccessibilityEvent, cacheOnly: Boolean = false) {
     if (event.eventType and IGNORED_EVENT_TYPES != 0) return
     val trackedWindow = if (buildingWindowId != NO_WINDOW_ID) buildingWindowId
       else root?.windowId ?: NO_WINDOW_ID
+    if (isNonStructural(event) ||
+      (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
+        !affectsWindow(event, trackedWindow))) return
     if (WindowCachePolicy.isForeignContentChange(event, trackedWindow)) return
     // Q4 (c1): a change that leaves the nodes and their order as they are — text, state
     // description or content description only — does not throw the saved order away (the
@@ -843,6 +906,12 @@ object TraversalTreeCache {
   private fun applyEvent(event: AccessibilityEvent, cacheOnly: Boolean): Boolean {
     val type = event.eventType
     if (type and IGNORED_EVENT_TYPES != 0) return false
+    localTree?.let { if (affectsWindow(event, it.root.windowId)) localTree = null }
+    if ((type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+        type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) &&
+      wholeOrderWindowId != NO_WINDOW_ID && affectsWindow(event, wholeOrderWindowId)) {
+      wholeOrderWindowId = NO_WINDOW_ID
+    }
     advanceRevision(event, cacheOnly)
     if (rereadWindowId != NO_WINDOW_ID &&
       affectsWindow(event, rereadWindowId) && !isNonStructural(event)) {
@@ -859,9 +928,9 @@ object TraversalTreeCache {
         if (regionGraceEnabled) NON_STRUCTURAL_CHANGES_WITH_DESCRIPTION
         else NON_STRUCTURAL_CHANGES
       if (
-        type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
-          changes != 0 &&
-          changes and nonStructuralChanges.inv() == 0
+        isOwnInputFocusChange(event) || type and STATE_EVENT_TYPES != 0 ||
+          (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            changes != 0 && changes and nonStructuralChanges.inv() == 0)
       ) {
         if (regionGraceEnabled) {
           if (windowId !in gracedChangeUnknownWindows) {
@@ -875,6 +944,7 @@ object TraversalTreeCache {
         } else if (firstIgnoredChangeTime == 0L) {
           firstIgnoredChangeTime = SystemClock.uptimeMillis()
         }
+        (strategy?.speakingNodesCache as? NodeFocusCache)?.clearFocusResults()
         return false
       }
       clear(
@@ -894,13 +964,20 @@ object TraversalTreeCache {
 
   private fun affectsWindow(event: AccessibilityEvent, windowId: Int): Boolean {
     val type = event.eventType
-    return type == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
-      type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+    if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+      if (event.windowId != NO_WINDOW_ID && windowId != NO_WINDOW_ID && event.windowId != windowId) {
+        return false
+      }
+      return Build.VERSION.SDK_INT < Build.VERSION_CODES.P || event.windowChanges == 0 ||
+        event.windowChanges and NODE_PRESERVING_WINDOW_CHANGES.inv() != 0
+    }
+    return type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
       event.windowId == NO_WINDOW_ID ||
       event.windowId == windowId
   }
 
   private fun isNonStructural(event: AccessibilityEvent): Boolean {
+    if (isOwnInputFocusChange(event) || event.eventType and STATE_EVENT_TYPES != 0) return true
     val changes = event.contentChangeTypes
     return event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
       changes != 0 &&

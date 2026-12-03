@@ -54,6 +54,7 @@ public final class NodeOverrides {
 
   public static void set(@Nullable Source newSource) {
     source = newSource;
+    NodeFocusCache.invalidateAll();
   }
 
   static @Nullable Integer role(AccessibilityNodeInfoCompat node) {

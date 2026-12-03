@@ -67,6 +67,7 @@ import com.google.android.accessibility.talkback.utils.LinkUtils;
 import com.google.android.accessibility.talkback.utils.LinkUtils.LinkSpan;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.FeatureSupport;
+import com.google.android.accessibility.utils.LongItem;
 import com.google.android.accessibility.utils.Filter;
 import com.google.android.accessibility.utils.FocusFinder;
 import com.google.android.accessibility.utils.LatencyExperiments;
@@ -604,9 +605,10 @@ public class FocusActor implements UserInputEventListener {
    */
   private static @Nullable AccessibilityNodeInfoCompat itemOfTextInside(
       AccessibilityNodeInfoCompat node, int action) {
-    if (!AccessibilityNodeInfoUtils.focusesTextInsideItems()
-        || AccessibilityNodeInfoUtils.isActionableForAccessibility(node)
-        || PerformActionUtils.isNodeSupportAction(node, action)) {
+    if (AccessibilityNodeInfoUtils.isActionableForAccessibility(node)
+        || PerformActionUtils.isNodeSupportAction(node, action)
+        || !(AccessibilityNodeInfoUtils.focusesTextInsideItems()
+            || LongItem.isInLongItem(node))) {
       return null;
     }
     return AccessibilityNodeInfoUtils.getMatchingAncestor(

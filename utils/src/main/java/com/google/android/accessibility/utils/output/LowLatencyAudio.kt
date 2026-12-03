@@ -1333,6 +1333,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     if (output.playState != AudioTrack.PLAYSTATE_PLAYING) {
       if (!output.start()) return false
       starting = true
+      settleWrites = 2 * output.bufferSizeInFrames / burstFrames
       // Prime the DAC/mixer with one silent burst so the hardware unmutes on silence.
       output.write(silentBurst, burstFrames)
     }
@@ -1364,10 +1365,10 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       outgrewSmallBuffer = true
     }
     val size = output.bufferSizeInFrames
-    val capacity = output.bufferCapacityInFrames
-    if (size <= 0 || size >= capacity) return
     val step = maxOf(output.framesPerBurst, burstFrames)
-    val grown = minOf(size + step, capacity)
+    val limit = minOf(output.bufferCapacityInFrames, maxFastFrames(step))
+    if (size <= 0 || size >= limit) return
+    val grown = minOf(size + step, limit)
     val actual = output.setBufferSizeInFrames(grown)
     if (actual > 0) {
       settleWrites = 2 * actual / maxOf(1, burstFrames)
@@ -1641,6 +1642,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       if (output.playState != AudioTrack.PLAYSTATE_PLAYING) {
         output.play()
         starting = true
+        settleWrites = 2 * output.bufferSizeInFrames / burstFrames
         if (fastPath) {
           // Prime the fast mixer with one silent burst (~5.3 ms at 48 kHz) so the DAC/amp
           // unmutes cleanly on silence rather than popping on the first speech sample.
@@ -1834,7 +1836,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     val nativeOut = nativeOutput
     if (nativeOut != null) {
       val burst = maxOf(nativeOut.framesPerBurst, burstFrames)
-      val target = fastBufferFrames(burst, smallBufferEnabled && !outgrewSmallBuffer, fastFrames)
+      val target = fastBufferFrames(
+        burst, smallBufferEnabled && !outgrewSmallBuffer, minOf(fastFrames, maxFastFrames(burst)),
+      )
       nativeOut.setBufferSizeInFrames(target)
       return
     }
@@ -1846,7 +1850,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     try {
       val fast = output.performanceMode == AudioTrack.PERFORMANCE_MODE_LOW_LATENCY
       output.setBufferSizeInFrames(
-        if (fast) fastBufferFrames(burstFrames, smallBufferEnabled && !outgrewSmallBuffer, fastFrames)
+        if (fast) fastBufferFrames(
+          burstFrames,
+          smallBufferEnabled && !outgrewSmallBuffer,
+          minOf(fastFrames, maxFastFrames(burstFrames)),
+        )
         else sampleRate * SLOW_BUFFER_MS / 1000
       )
       underruns = output.underrunCount
@@ -1996,6 +2004,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     routeHandler.postAtTime({ ROUTES.execute { followMedia() } }, recheckToken, uptime)
   }
 
+  private fun maxFastFrames(burst: Int): Int =
+    maxOf(burst * QUEUED_BURSTS, sampleRate * MAX_FAST_BUFFER_MS / 1000)
+
   private val recheckToken = Any()
 
   /**
@@ -2020,9 +2031,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       outgrewSmallBuffer = true
     }
     val size = output.bufferSizeInFrames
-    if (size >= output.bufferCapacityInFrames) return
+    val limit = if (fastPath) minOf(maxFastFrames(burstFrames), output.bufferCapacityInFrames)
+      else output.bufferCapacityInFrames
+    if (size >= limit) return
     val grown = if (fastPath) size + burstFrames else size * 2
-    output.setBufferSizeInFrames(minOf(grown, output.bufferCapacityInFrames))
+    output.setBufferSizeInFrames(minOf(grown, limit))
     settleWrites = 2 * output.bufferSizeInFrames / burstFrames
     if (fastPath) fastFrames = output.bufferSizeInFrames
     LogUtils.d(TAG, "Track ran short, now %d frames", output.bufferSizeInFrames)
@@ -2210,6 +2223,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     // Two periods of a typical mixer without the fast path.
     private const val SLOW_BUFFER_MS = 40
+    private const val MAX_FAST_BUFFER_MS = 20
     // How long the audio thread waits for the engine's speech at a time, well within WRITE_STUCK_MS.
     private const val REST_MS = 100L
     private const val IDLE_MS = 180

@@ -19,6 +19,7 @@ package com.google.android.accessibility.utils.traversal;
 import android.graphics.Rect;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
+import com.google.android.accessibility.utils.LongItem;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -63,9 +64,24 @@ public class NodeCachedBoundsCalculator {
   }
 
   private Map<AccessibilityNodeInfoCompat, Boolean> speakingNodesCache;
+  private int maxNodes = Integer.MAX_VALUE;
   private Runnable beforeNodeRead = () -> {};
 
-  void setBeforeNodeRead(Runnable check) { beforeNodeRead = check; }
+  public void setBeforeNodeRead(Runnable check) { beforeNodeRead = check; }
+
+  public void setMaxNodes(int maxNodes) {
+    this.maxNodes = maxNodes;
+  }
+
+  public int nodeCount() {
+    return boundsMap.size();
+  }
+
+  public static final class TooManyNodesException extends RuntimeException {
+    public TooManyNodesException() {
+      super("too many nodes", null, false, false);
+    }
+  }
 
   public void setSpeakingNodesCache(Map<AccessibilityNodeInfoCompat, Boolean> speakingNodesCache) {
     this.speakingNodesCache = speakingNodesCache;
@@ -95,6 +111,7 @@ public class NodeCachedBoundsCalculator {
 
     Rect bounds = boundsMap.get(node);
     if (bounds == null) {
+      if (boundsMap.size() >= maxNodes) throw new TooManyNodesException();
       calculatingNodes.add(node);
       try {
         bounds = fetchBound(node);
@@ -113,6 +130,13 @@ public class NodeCachedBoundsCalculator {
     }
 
     if (AccessibilityNodeInfoUtils.shouldFocusNode(node, speakingNodesCache)) {
+      Rect bounds = new Rect();
+      node.getBoundsInScreen(bounds);
+      return bounds;
+    }
+
+    if (LongItem.isLongItem(node)) {
+      // Its paragraphs fill it, and reading all of them takes a request to the app for most.
       Rect bounds = new Rect();
       node.getBoundsInScreen(bounds);
       return bounds;

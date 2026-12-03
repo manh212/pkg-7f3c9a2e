@@ -1,5 +1,7 @@
 package com.google.android.accessibility.talkback.focusmanagement
 
+import android.accessibilityservice.AccessibilityService
+
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -58,15 +60,46 @@ object AsyncTraversalOrder {
     eventId: Performance.EventId?,
     callback: Consumer<Result>,
   ) {
+    val copy = AccessibilityNodeInfoCompat.obtain(root)
+    request(root.windowId, Supplier { copy }, eventId, Runnable { copy.recycle() }, callback)
+  }
+
+  @JvmStatic
+  fun requestFresh(
+    service: AccessibilityService, windowId: Int, eventId: Performance.EventId?,
+    callback: Consumer<Result>,
+  ) = request(windowId, Supplier { readWindowRoot(service, windowId) }, eventId, null, callback)
+
+  @JvmStatic
+  fun readWindowRoot(service: AccessibilityService, windowId: Int): AccessibilityNodeInfoCompat? {
+    val windows = service.windows
+    try {
+      val root = windows.firstOrNull { it.id == windowId }?.root
+      if (root != null) return AccessibilityNodeInfoCompat.wrap(root)
+    } finally {
+      windows.forEach { it.recycle() }
+    }
+    val active = if (service is com.google.android.accessibility.talkback.TalkBackService) {
+      service.readActiveRoot()
+    } else {
+      service.rootInActiveWindow
+    }
+    return active?.let { AccessibilityNodeInfoCompat.wrap(it) }?.takeIf { it.windowId == windowId }
+  }
+
+  private fun request(
+    windowId: Int, root: Supplier<AccessibilityNodeInfoCompat?>,
+    eventId: Performance.EventId?, discard: Runnable?, callback: Consumer<Result>,
+  ) {
     val revision = TraversalTreeCache.revision()
     val running = active
-    if (running != null && !running.cancelled && running.windowId == root.windowId &&
+    if (running != null && !running.cancelled && running.windowId == windowId &&
       running.revision == revision) {
+      discard?.run()
       running.callbacks += callback
       return
     }
-    val copy = AccessibilityNodeInfoCompat.obtain(root)
-    val job = Job(root.windowId, revision, Supplier { copy }, eventId, discard = Runnable { copy.recycle() })
+    val job = Job(windowId, revision, root, eventId, discard = discard)
     job.callbacks += callback
     if (active == null) start(job) else {
       pending?.let { old ->
@@ -205,7 +238,7 @@ object AsyncTraversalOrder {
         } else {
           root = job.root.get()
         }
-        root?.let { value ->
+        root?.takeIf { it.windowId == job.windowId }?.let { value ->
           TraversalBudget.run(started + 200, Supplier { OrderedTraversalStrategy(value) })
         }
       } catch (exhausted: java.util.concurrent.CancellationException) {

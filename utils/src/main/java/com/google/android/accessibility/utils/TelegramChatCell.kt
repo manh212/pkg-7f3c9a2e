@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.utils
 
+import android.view.accessibility.AccessibilityEvent
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 
 /**
@@ -45,4 +46,14 @@ object TelegramChatCell {
 
   /** A row is a view group, or a check box while chats are being selected. */
   private val CLASS_NAMES = setOf("android.view.ViewGroup", "android.widget.CheckBox")
+
+  @JvmStatic
+  fun isDescriptionForFocusEvent(
+    contentChangeTypes: Int,
+    describedOnFocus: Boolean,
+    accessibilityFocused: Boolean,
+    focusEventHandled: Boolean,
+  ): Boolean =
+    contentChangeTypes == AccessibilityEvent.CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION &&
+      describedOnFocus && accessibilityFocused && !focusEventHandled
 }

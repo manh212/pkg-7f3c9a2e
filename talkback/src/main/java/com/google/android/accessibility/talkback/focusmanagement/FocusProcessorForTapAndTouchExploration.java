@@ -346,6 +346,9 @@ public class FocusProcessorForTapAndTouchExploration {
    */
   private boolean handleHoverEnterNode(
       @Nullable AccessibilityNodeInfoCompat touchedFocusableNode, EventId eventId) {
+    if (isRepeatedHover(touchedFocusableNode)) {
+      return true;
+    }
     finishPendingKeyboardSpeechInterrupt();
     postDelayHandler.cancelLongPress();
     postDelayHandler.cancelRefocusTimeout();
@@ -376,6 +379,15 @@ public class FocusProcessorForTapAndTouchExploration {
       postDelayHandler.longPressAfterTimeout(scriptLongPressMs);
     }
     return result;
+  }
+
+  private boolean isRepeatedHover(@Nullable AccessibilityNodeInfoCompat node) {
+    return node != null
+        && hasHoveredEnterNode
+        && !node.isAccessibilityFocused()
+        && node.equals(lastFocusableNodeBeingTouched)
+        && node.refresh()
+        && node.isAccessibilityFocused();
   }
 
   /**

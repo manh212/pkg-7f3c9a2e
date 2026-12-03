@@ -356,10 +356,6 @@ class DirectTouchController(
     if (!isNavBarDirect() || !DirectTouchSettings.isNavBarSpeechEnabled(prefs)) {
       return
     }
-    val label =
-      event.contentDescription?.takeIf { it.isNotEmpty() }
-        ?: event.text.joinToString(" ").takeIf { it.isNotEmpty() }
-        ?: return
     val window = service.windows.orEmpty().firstOrNull { it.id == event.windowId } ?: return
     if (window.type != AccessibilityWindowInfo.TYPE_SYSTEM) {
       return
@@ -379,6 +375,11 @@ class DirectTouchController(
     ) {
       return
     }
+    val label =
+      event.contentDescription?.takeIf { it.isNotEmpty() }
+        ?: event.text.joinToString(" ").takeIf { it.isNotEmpty() }
+        ?: navigationBarSourceLabel(event)
+        ?: return
     val now = SystemClock.uptimeMillis()
     if (label.toString() == lastNavBarButton?.toString() && now - lastNavBarButtonTime < REPEAT_MS) {
       return
@@ -396,6 +397,12 @@ class DirectTouchController(
         )
         .setFlags(FLAG_FORCE_FEEDBACK_ALL)
     feedback.returnFeedback(Performance.EVENT_ID_UNTRACKED, Feedback.speech(label, options))
+  }
+
+  private fun navigationBarSourceLabel(event: AccessibilityEvent): CharSequence? {
+    val source = event.source ?: return null
+    return source.contentDescription?.takeIf { it.isNotEmpty() }
+      ?: source.text?.takeIf { it.isNotEmpty() }
   }
 
   /**

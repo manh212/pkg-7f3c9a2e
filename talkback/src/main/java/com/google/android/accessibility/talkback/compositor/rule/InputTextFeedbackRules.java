@@ -224,6 +224,15 @@ public final class InputTextFeedbackRules {
         .build();
   }
 
+  public static CharSequence typedTextSpeech(
+      Context context, GlobalVariables globals, ProcessorPhoneticLetters phonetics,
+      CharSequence addedText, boolean inTalkBack) {
+    return phonetics.getPhoneticInPlaceOfLetter(inTalkBack, addedText).orElseGet(() -> {
+      CharSequence refined = refineInputText(context, addedText);
+      return globals.getGlobalSayCapital() ? CompositorUtils.prependCapital(refined, context) : refined;
+    });
+  }
+
   private static EventFeedback inputTextAdd(
       HandleEventOptions eventOptions,
       Context context,
@@ -278,18 +287,9 @@ public final class InputTextFeedbackRules {
     } else {
       // The user can choose to hear the phonetic word with or in place of a letter they type.
       AccessibilityEvent event = eventOptions.eventObject;
-      Optional<CharSequence> phoneticInPlaceOfLetter =
-          processorPhoneticLetters.getPhoneticInPlaceOfLetter(
-              event != null && PackageManagerUtils.isTalkBackPackage(event.getPackageName()),
-              textEventInterpretation.getAddedText());
-      if (phoneticInPlaceOfLetter.isPresent()) {
-        changedText = phoneticInPlaceOfLetter.get();
-      } else {
-        changedText =
-            globalVariables.getGlobalSayCapital()
-                ? CompositorUtils.prependCapital(interpretationAddedText, context)
-                : interpretationAddedText;
-      }
+      changedText = typedTextSpeech(context, globalVariables, processorPhoneticLetters,
+          textEventInterpretation.getAddedText(),
+          event != null && PackageManagerUtils.isTalkBackPackage(event.getPackageName()));
     }
     CharSequence notifyMaxLengthReachedState =
         AccessibilityNodeFeedbackUtils.notifyMaxLengthReachedStateText(

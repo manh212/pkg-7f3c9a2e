@@ -24,6 +24,8 @@ import static com.google.android.accessibility.utils.traversal.TraversalStrategy
 import android.content.Context;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.accessibility.AccessibilityEvent;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.compositor.GlobalVariables;
 import com.google.android.accessibility.talkback.eventprocessor.ProcessorPhoneticLetters;
@@ -118,6 +120,9 @@ public class CursorGranularityManager {
   // GranularityTraversal#clearAllCursors().
   private final GranularityTraversal granularityTraversal;
 
+  /** Speaks moves through text that the app moves through before the app makes them. */
+  private final FrameworkTextMoves frameworkTextMoves;
+
   private Pipeline.FeedbackReturner pipeline;
   private UserInterface userInterface;
 
@@ -130,6 +135,17 @@ public class CursorGranularityManager {
     this.accessibilityFocusMonitor = accessibilityFocusMonitor;
     granularityTraversal =
         new GranularityTraversal(processorPhoneticLetters, copySelection, context);
+    frameworkTextMoves = new FrameworkTextMoves(context);
+  }
+
+  /** Sets what speaks moves through text that the app moves through, before the app makes them. */
+  public void setTextMoveSpeaker(FrameworkTextMoves.@Nullable Speaker speaker) {
+    frameworkTextMoves.setSpeaker(speaker);
+  }
+
+  /** Tells whether an app's text selection or traversal event reports a move already spoken. */
+  public boolean isSpokenFirst(AccessibilityEvent event) {
+    return frameworkTextMoves.isSpokenFirst(event);
   }
 
   public void setPipelineFeedbackReturner(Pipeline.FeedbackReturner pipeline) {
@@ -385,6 +401,7 @@ public class CursorGranularityManager {
     supportedGranularities.clear();
     navigableNodes.clear();
     granularityTraversal.clearAllCursors();
+    frameworkTextMoves.clear();
     lockedNode = null;
 
     // Copying mode goes on from item to item.
@@ -444,11 +461,19 @@ public class CursorGranularityManager {
    *     node or if the requested granularity is {@link CursorGranularity#DEFAULT}.
    */
   public int navigate(int action, EventId eventId) {
+    return navigate(action, eventId, /* focus= */ null);
+  }
+
+  /**
+   * Same as {@link #navigate(int, EventId)}, with {@code focus}, the accessibility focus read from
+   * the app for this move, whose text and cursor are current.
+   */
+  public int navigate(int action, EventId eventId, @Nullable AccessibilityNodeInfoCompat focus) {
     boolean isEditing =
         (lockedNode != null)
             && (lockedNode.isEditable() || (Role.getRole(lockedNode) == Role.ROLE_EDIT_TEXT))
             && lockedNode.isFocused();
-    int result = navigateInternal(action, eventId, isEditing);
+    int result = navigateInternal(action, eventId, isEditing, focus);
     if (result == SUCCESS
         && isEditing
         && currentGranularity != null
@@ -459,6 +484,14 @@ public class CursorGranularityManager {
   }
 
   private int navigateInternal(int action, EventId eventId, boolean isEditing) {
+    return navigateInternal(action, eventId, isEditing, /* focus= */ null);
+  }
+
+  private int navigateInternal(
+      int action,
+      EventId eventId,
+      boolean isEditing,
+      @Nullable AccessibilityNodeInfoCompat focus) {
     LogUtils.d(TAG, "Navigate with action: " + AccessibilityNodeInfoUtils.actionToString(action));
     if (lockedNode == null) {
       return NOT_SUPPORTED;
@@ -539,11 +572,24 @@ public class CursorGranularityManager {
       } else if (requestedGranularity == CursorGranularity.WORD
           && !isSelectionModeActive()
           && granularityTraversal.traverseEmojiWordInFrameworkText(currentNode, forward, eventId)) {
+        frameworkTextMoves.onCursorSet(currentNode);
         return SUCCESS;
-      } else if (pipeline.returnFeedback(
-          eventId, Feedback.nodeAction(currentNode, action, arguments))) {
-        LogUtils.d(TAG, "Granularity traversal handled by framework");
-        return SUCCESS;
+      } else {
+        FrameworkTextMoves.@Nullable Move spoken =
+            frameworkTextMoves.speakFirst(
+                currentNode,
+                focus,
+                requestedGranularity.value,
+                forward,
+                isSelectionModeActive(),
+                eventId);
+        boolean moved =
+            pipeline.returnFeedback(eventId, Feedback.nodeAction(currentNode, action, arguments));
+        frameworkTextMoves.onMoveDone(currentNode, spoken, moved);
+        if (moved) {
+          LogUtils.d(TAG, "Granularity traversal handled by framework");
+          return SUCCESS;
+        }
       }
 
       LogUtils.v(
@@ -656,7 +702,8 @@ public class CursorGranularityManager {
         setSelectionModeActive(false);
       }
 
-      if (shouldClearSelection(lockedNode, isMicroGranularity)) {
+      boolean selectionCleared = shouldClearSelection(lockedNode, isMicroGranularity);
+      if (selectionCleared) {
         // Always reset selection for the locked node, and reset selection for its non-focusable
         // child nodes before locking navigation to the locked node.
         resetNavigableNodesSelection(lockedNode, eventId, pipeline);
@@ -664,6 +711,9 @@ public class CursorGranularityManager {
 
       // Extract the navigable nodes and supported granularities.
       final int supportedMask = extractNavigableNodes(lockedNode, navigableNodes, new HashSet<>());
+      if (selectionCleared) {
+        frameworkTextMoves.onSelectionCleared(navigableNodes);
+      }
       final boolean hasWebContent = WebInterfaceUtils.hasNavigableWebContent(lockedNode);
 
       String[] supportedHtmlElements = WebInterfaceUtils.getSupportedHtmlElements(lockedNode);

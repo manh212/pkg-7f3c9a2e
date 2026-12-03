@@ -365,11 +365,16 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
       return false;
     }
 
+    boolean firstHover = lastTouchedNode == null;
     setLastTouchedNode(touchedNode);
+
+    AccessibilityNodeInfoCompat itemUnderFinger =
+        firstHover ? OverlayTouchTargetResolver.resolveEmptyContainer(touchedNode) : null;
 
     final AccessibilityNodeInfoCompat touchedFocusableNode =
         CollapseEngine.touchTarget(
-            context, AccessibilityNodeInfoUtils.findFocusFromHover(touchedNode));
+            context, itemUnderFinger != null
+                ? itemUnderFinger : AccessibilityNodeInfoUtils.findFocusFromHover(touchedNode));
     lastTouchedFocusableNode = touchedFocusableNode;
     LogUtils.v(
         TAG,

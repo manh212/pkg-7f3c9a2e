@@ -247,6 +247,8 @@ import com.google.android.accessibility.talkback.gesture.RecentAppSwitcher;
 import com.google.android.accessibility.talkback.gesture.GestureProfiles;
 import com.google.android.accessibility.talkback.dictation.SandflyDictation;
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo;
+import com.google.android.accessibility.talkback.actor.FocusManagerInternal.FocusSetListener;
+import com.google.android.accessibility.talkback.compositor.rule.InputTextFeedbackRules;
 import com.google.android.accessibility.talkback.pause.PauseController;
 import com.google.android.accessibility.talkback.report.VerboseDiagnosticsLogger;
 import com.google.android.accessibility.talkback.quicksettings.SystemPanelClicker;
@@ -326,6 +328,7 @@ import com.google.android.accessibility.utils.input.ScrollEventInterpreter;
 import com.google.android.accessibility.utils.input.SelectionEventInterpreter;
 import com.google.android.accessibility.utils.input.TextCursorTracker;
 import com.google.android.accessibility.utils.input.TextEventFilter;
+import com.google.android.accessibility.utils.input.TextEventInterpretation;
 import com.google.android.accessibility.utils.input.TextEventFilter.TypingInput;
 import com.google.android.accessibility.utils.input.TextEventHistory;
 import com.google.android.accessibility.utils.input.TextEventInterpreter;
@@ -871,6 +874,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   private DisplayMonitor displayMonitor;
   private ProcessorEventQueue processorEventQueue;
   private ProcessorPhoneticLetters processorPhoneticLetters;
+  private @Nullable TextEventFilter textEventFilterForBraille;
 
   private GestureShortcutMapping gestureShortcutMapping;
   private @Nullable Boolean systemUiActiveForGestures;
@@ -1683,6 +1687,10 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       return super.getRootInActiveWindow(0);
     }
+    return super.getRootInActiveWindow();
+  }
+
+  public @Nullable AccessibilityNodeInfo readActiveRoot() {
     return super.getRootInActiveWindow();
   }
 
@@ -2647,6 +2655,25 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
 
     return speechController;
+  }
+
+  public boolean speakBrailleCell(String targetPackage, String cell) {
+    TextEventFilter filter = textEventFilterForBraille;
+    if (filter == null || speechController == null || TextUtils.isEmpty(targetPackage)
+        || TextUtils.isEmpty(cell) || !isServiceActive()) {
+      return false;
+    }
+    CharSequence spoken = InputTextFeedbackRules.typedTextSpeech(
+        this, globalVariables, processorPhoneticLetters, cell,
+        PackageManagerUtils.isTalkBackPackage(targetPackage));
+    if (TextUtils.isEmpty(spoken)) {
+      return false;
+    }
+    filter.recordSpokenBrailleCell(targetPackage, cell, SystemClock.uptimeMillis());
+    speechController.speak(spoken, null, SpeakOptions.create()
+        .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
+        .setUtteranceGroup(SpeechController.UTTERANCE_GROUP_TEXT_SELECTION));
+    return true;
   }
 
           public boolean isSpeaking() {
@@ -3688,14 +3715,28 @@ public class TalkBackService extends AccessibilityServiceCompat
     eventFilter =
         new EventFilter(this, compositor, touchMonitor, globalVariables, earlyFocusSpeech);
     focuser.setFocusSetListener(
-        (node, info, eventId, actionTime) ->
+        new FocusSetListener() {
+          @Override
+          public boolean beforeAccessibilityFocusSet(
+              AccessibilityNodeInfoCompat node, FocusActionInfo info, @Nullable EventId eventId) {
+            return eventFilter.speakBeforeFocusSet(
+                node, info, eventId, fullScreenReadActor != null && fullScreenReadActor.isActive());
+          }
+
+          @Override
+          public void onAccessibilityFocusSet(
+              AccessibilityNodeInfoCompat node, FocusActionInfo info, @Nullable EventId eventId,
+              long actionTime) {
             eventFilter.onAccessibilityFocusSet(
-                node,
-                info,
-                eventId,
-                actionTime,
-                /* continuousReading= */ fullScreenReadActor != null
-                    && fullScreenReadActor.isActive()));
+                node, info, eventId, actionTime,
+                fullScreenReadActor != null && fullScreenReadActor.isActive());
+          }
+
+          @Override
+          public void onAccessibilityFocusNotSet(AccessibilityNodeInfoCompat node) {
+            eventFilter.onAccessibilityFocusNotSet(node);
+          }
+        });
     eventFilter.setTargetPredictor(directionNavigationActor);
     directionNavigationActor.setGranularityChangeListener(eventFilter::onGranularityChanged);
     eventFilter.setFingerDownSupplier(() -> touchMonitor.isUserTouchingScreen());
@@ -3726,6 +3767,27 @@ public class TalkBackService extends AccessibilityServiceCompat
     final TextEventHistory textEventHistory = new TextEventHistory();
     final TextEventFilter textEventFilter =
         new TextEventFilter(this, textCursorTracker, textEventHistory);
+    textEventFilterForBraille = textEventFilter;
+    textEventFilter.setSpokenMoveFilter(directionNavigationActor::isTextMoveSpokenFirst);
+    directionNavigationActor.setTextMoveSpeaker(new FrameworkTextMoves.Speaker() {
+      @Override
+      public boolean canSpeak() {
+        return !textEventFilter.isVoiceRecognitionActive();
+      }
+
+      @Override
+      public void speak(AccessibilityEvent event, AccessibilityNodeInfoCompat node,
+          TextEventInterpretation interpretation, @Nullable EventId eventId) {
+        eventFilter.speakTextEvent(event, node, interpretation, eventId);
+      }
+
+      @Override
+      public void stop() {
+        if (speechController != null) {
+          speechController.stopUtteranceGroup(SpeechController.UTTERANCE_GROUP_TEXT_SELECTION);
+        }
+      }
+    });
     textEventInterpreter =
         new TextEventInterpreter(
             this,

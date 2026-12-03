@@ -296,6 +296,7 @@ public class GestureController {
 
   /** Stops what gestures started that is still going on. */
   public void shutdown() {
+    PdfViewSwipe.cancel();
     listEdgeScroller.closeDirectionDialog();
     listEdgeScroller.cancel();
     pullToRefresh.cancel();
@@ -1407,6 +1408,7 @@ public class GestureController {
 
   @SuppressWarnings("NewApi")
   public void onGesture(int gestureId, EventId eventId) {
+    PdfViewSwipe.cancel();
     PowerManager powerManager = service.getSystemService(PowerManager.class);
     if (powerManager != null && !powerManager.isInteractive()) {
       LogUtils.v(LOG_TAG, "Ignoring touch gesture %d while screen is non-interactive", gestureId);

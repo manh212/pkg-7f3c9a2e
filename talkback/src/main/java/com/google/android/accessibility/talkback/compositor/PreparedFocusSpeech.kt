@@ -21,6 +21,7 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget
+import com.google.android.accessibility.talkback.focusmanagement.ColumnWrap
 import com.google.android.accessibility.talkback.focusmanagement.TraversalTreeCache
 import com.google.android.accessibility.utils.LatencyExperiments
 import com.google.android.accessibility.utils.Performance
@@ -69,6 +70,7 @@ object PreparedFocusSpeech {
     val containerTitle: CharSequence,
     val targetType: Int,
     internal val fingerprint: List<Any?>?,
+    val columnWrap: Int = ColumnWrap.NONE,
   ) {
     internal var needsCheck = false
     var isCheckedAfterChange = false
@@ -83,6 +85,9 @@ object PreparedFocusSpeech {
   }
 
   private var contentVersion = 0L
+  private var changes = 0L
+
+  @JvmStatic fun changeCount(): Long = changes
   private val prepared = ArrayList<Prepared>(MAX_PREPARED_ANNOUNCEMENTS)
   private var windowId = NO_WINDOW_ID
 
@@ -104,12 +109,27 @@ object PreparedFocusSpeech {
     targetType: Int = NavigationTarget.TARGET_DEFAULT,
   ) = put(node, feedback, containerTitle, targetType, fingerprintOf(node))
 
+  @JvmStatic
+  fun putFromPrediction(
+    node: AccessibilityNodeInfoCompat,
+    feedback: EventFeedback,
+    containerTitle: CharSequence,
+    targetType: Int,
+    columnWrap: Int,
+    changesAtRead: Long,
+  ) = put(
+    node, feedback, containerTitle, targetType, fingerprintOf(node),
+    columnWrap, checkBeforeUse = changesAtRead != changes,
+  )
+
   internal fun put(
     node: AccessibilityNodeInfoCompat,
     feedback: EventFeedback,
     containerTitle: CharSequence,
     targetType: Int,
     fingerprint: List<Any?>?,
+    columnWrap: Int = ColumnWrap.NONE,
+    checkBeforeUse: Boolean = false,
   ) {
     if (node.windowId != windowId) {
       clear()
@@ -125,7 +145,8 @@ object PreparedFocusSpeech {
       val oldest = prepared.minByOrNull { it.time }
       if (oldest != null) prepared.remove(oldest)
     }
-    prepared += Prepared(node, feedback, containerTitle, targetType, fingerprint)
+    prepared += Prepared(node, feedback, containerTitle, targetType, fingerprint, columnWrap)
+      .also { it.needsCheck = checkBeforeUse }
     Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREPARED)
   }
 
@@ -150,9 +171,15 @@ object PreparedFocusSpeech {
   @JvmStatic
   fun take(node: AccessibilityNodeInfoCompat, targetType: Int): Prepared? = takeForType(node, targetType)
 
-  private fun takeForType(node: AccessibilityNodeInfoCompat, targetType: Int?): Prepared? {
+  @JvmStatic
+  fun take(node: AccessibilityNodeInfoCompat, targetType: Int, columnWrap: Int): Prepared? =
+    takeForType(node, targetType, columnWrap)
+
+  private fun takeForType(
+    node: AccessibilityNodeInfoCompat, targetType: Int?, columnWrap: Int? = null,
+  ): Prepared? {
     val found = checked(node, targetType)
-    if (found == null) {
+    if (found == null || (columnWrap != null && columnWrap != found.columnWrap)) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.MISSING_ENTRY)
       return null
     }
@@ -185,6 +212,7 @@ object PreparedFocusSpeech {
   /** Forgets all announcements if [event] can change what a node in their window says. */
   @JvmStatic
   fun onAccessibilityEvent(event: AccessibilityEvent) {
+    if (event.eventType and TraversalTreeCache.IGNORED_EVENT_TYPES == 0) changes++
     if (prepared.isEmpty()) {
       return
     }
@@ -272,7 +300,10 @@ object PreparedFocusSpeech {
   /** Forgets all announcements before Backtalk performs [actionId], if it can change the nodes. */
   @JvmStatic
   fun onNodeAction(actionId: Int) {
-    if (TraversalTreeCache.changesNodes(actionId)) clear()
+    if (TraversalTreeCache.changesNodes(actionId)) {
+      changes++
+      clear()
+    }
   }
 
   private fun checked(node: AccessibilityNodeInfoCompat, targetType: Int?): Prepared? {
