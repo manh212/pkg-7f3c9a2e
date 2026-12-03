@@ -18,7 +18,6 @@ package com.google.android.accessibility.talkback.commands
 
 import com.google.android.accessibility.talkback.quicksettings.QuickControl
 import com.google.android.accessibility.talkback.recognition.RecognitionMode
-import com.google.android.accessibility.talkback.quicksettings.QuickControl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
