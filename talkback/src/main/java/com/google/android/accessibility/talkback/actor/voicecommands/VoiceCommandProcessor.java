@@ -109,6 +109,8 @@ import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Interpretation;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.appstore.PluginManager;
+import com.google.android.accessibility.talkback.appstore.RecorderHostBridge;
 import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.actor.DimScreenActor;
 import com.google.android.accessibility.talkback.actor.SpeechRateAndPitchActor;
@@ -551,7 +553,10 @@ public class VoiceCommandProcessor {
       return true;
     }
 
-    if (!isPartialResult && !chainedPart) {
+    if (!isPartialResult && (handleRecorderVoiceCommand(command) || PluginManager.findAndExecuteVoiceCommand(service, command))) {
+      return true;
+    }
+        if (!isPartialResult && !chainedPart) {
       // A sentence that matched nothing may still be a chain of commands joined by a
       // connector: each part runs in order, and a part nothing recognizes is skipped.
       if (tryChainedCommands(command, eventId)) {
@@ -587,6 +592,64 @@ public class VoiceCommandProcessor {
    * helpers, so a second pass with fuzzyLegacyPass set runs the very same commands
    * with scored, diacritic-tolerant matching.
    */
+
+  private boolean handleRecorderVoiceCommand(String command) {
+    if (command == null || command.trim().isEmpty()) {
+      return false;
+    }
+    String q = command.trim().toLowerCase(java.util.Locale.ROOT);
+    String cmdId = null;
+    if (q.equals("bắt đầu ghi âm") || q.equals("ghi âm") || q.equals("mở ghi âm") || q.equals("start recording")) {
+      cmdId = "toggle_audio";
+    } else if (q.equals("bắt đầu ghi nhanh") || q.equals("ghi nhanh")) {
+      cmdId = "quick_start";
+    } else if (q.equals("dừng ghi âm") || q.equals("dừng ghi") || q.equals("ngưng ghi") || q.equals("ngưng ghi âm") || q.equals("lưu ghi âm") || q.equals("stop recording")) {
+      cmdId = "stop_recording";
+    } else if (q.equals("tạm dừng ghi âm") || q.equals("tạm dừng ghi") || q.equals("tiếp tục ghi âm") || q.equals("tiếp tục ghi") || q.equals("pause recording")) {
+      cmdId = "pause_resume";
+    } else if (q.equals("ghi âm nhanh") || q.equals("chọn loại ghi") || q.equals("chọn chế độ ghi")) {
+      cmdId = "quick_record";
+    } else if (q.equals("quay màn hình") || q.equals("ghi màn hình") || q.equals("record screen")) {
+      cmdId = "record_screen";
+    } else if (q.equals("quay camera") || q.equals("quay video") || q.equals("record video")) {
+      cmdId = "record_camera";
+    } else if (q.equals("quay kết hợp") || q.equals("quay màn hình và camera")) {
+      cmdId = "record_combined";
+    } else if (q.equals("đổi trình ghi") || q.equals("đổi chế độ ghi")) {
+      cmdId = "cycle_recorder";
+    } else if (q.equals("ghi âm cuộc gọi") || q.equals("tự động ghi âm cuộc gọi")) {
+      cmdId = "toggle_auto_call";
+    } else if (q.equals("trạng thái ghi âm") || q.equals("đang ghi gì") || q.equals("đọc thời lượng ghi")) {
+      cmdId = "read_status";
+    } else if (q.equals("phát bản ghi gần nhất") || q.equals("nghe lại bản ghi") || q.equals("nghe bản ghi mới nhất")) {
+      cmdId = "play_latest";
+    } else if (q.equals("tạm dừng phát bản ghi") || q.equals("phát tiếp bản ghi")) {
+      cmdId = "playback_toggle";
+    } else if (q.equals("lùi 10 giây") || q.equals("tua lùi bản ghi")) {
+      cmdId = "playback_rewind";
+    } else if (q.equals("tới 10 giây") || q.equals("tua tới bản ghi")) {
+      cmdId = "playback_forward";
+    } else if (q.equals("bản ghi tiếp theo")) {
+      cmdId = "playback_next";
+    } else if (q.equals("bản ghi trước")) {
+      cmdId = "playback_previous";
+    } else if (q.equals("đổi loa phát bản ghi") || q.equals("chuyển đầu ra âm thanh")) {
+      cmdId = "switch_audio_output";
+    } else if (q.equals("lưu bản ghi sang trình soạn thảo")) {
+      cmdId = "save_latest_to_editor";
+    } else if (q.equals("bỏ qua khoảng lặng") || q.equals("nhảy tới đoạn có tiếng")) {
+      cmdId = "playback_skip_silence";
+    } else if (q.equals("đặt điểm đầu") || q.equals("đánh dấu điểm đầu")) {
+      cmdId = "mark_start_a";
+    } else if (q.equals("đặt điểm cuối") || q.equals("đánh dấu điểm cuối")) {
+      cmdId = "mark_end_b";
+    } else if (q.equals("cắt giữ đoạn đã chọn") || q.equals("cắt giữ đoạn")) {
+      cmdId = "trim_keep_ab";
+    } else if (q.equals("xóa đoạn đã chọn") || q.equals("xóa đoạn")) {
+      cmdId = "trim_remove_ab";
+    }
+    return cmdId != null && RecorderHostBridge.dispatchCommand(service, cmdId);
+  }
   private boolean handleLegacyCommands(String command, EventId eventId) {
     @Nullable AccessibilityNodeInfoCompat node = null;
     // select all voice command
