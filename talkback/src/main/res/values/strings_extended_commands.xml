@@ -9,6 +9,7 @@
     <string translatable="false" name="commands_category_translation">Dịch thuật</string>
     <string translatable="false" name="commands_category_smart_context_monitor">Cử chỉ ngữ cảnh và theo dõi màn hình</string>
     <string translatable="false" name="commands_category_custom_menus">Menu tùy chỉnh</string>
+    <string translatable="false" name="commands_category_braille_keyboard">Bàn phím chữ nổi</string>
     <string translatable="false" name="commands_category_setting_values_vi">Giá trị điều khiển đọc</string>
     <string translatable="false" name="commands_category_descriptions_extended">Mô tả hình ảnh, màn hình và phụ đề</string>
 
@@ -53,6 +54,12 @@
     <!-- Group 4: Quick device control commands -->
     <string translatable="false" name="command_quick_toggle_fmt">Bật/tắt %1$s</string>
     <string translatable="false" name="command_quick_sound_mode">Chuyển chế độ âm thanh</string>
+
+    <!-- Group 5: Braille keyboard commands -->
+    <string translatable="false" name="command_braille_cycle_table">Đổi bảng chữ nổi</string>
+    <string translatable="false" name="command_braille_toggle_eight_dot">Bật/tắt bố cục 8 chấm</string>
+    <string translatable="false" name="command_braille_toggle_contractions">Bật/tắt gõ tắt tiếng Việt</string>
+    <string translatable="false" name="command_braille_ordered_calibration">Hiệu chuẩn từng chấm</string>
 
     <!-- Spoken feedback -->
     <string translatable="false" name="command_feedback_enabled_fmt">Đã bật %1$s</string>
