@@ -141,7 +141,8 @@ object SettingsBackup {
       "custom_sound_capital_uri",
       "custom_sound_space_uri",
       "use_calibrated_points",
-    ) + (1..6).flatMap { listOf("cal_x_$it", "cal_y_$it") }
+      "eight_cal_valid",
+    ) + (1..8).flatMap { listOf("cal_x_$it", "cal_y_$it", "eight_cal_x_$it", "eight_cal_y_$it") }
 
   /**
    * The preference files, besides the default one, that a settings profile holds. Other files keep
