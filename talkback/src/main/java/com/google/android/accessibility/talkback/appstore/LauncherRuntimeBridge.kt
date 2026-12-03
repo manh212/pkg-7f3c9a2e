@@ -16,6 +16,7 @@ import android.os.ResultReceiver
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import android.view.accessibility.AccessibilityEvent
+import androidx.core.os.UserManagerCompat
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager
 import com.google.android.accessibility.talkback.notificationlist.NotificationListService
@@ -85,14 +86,17 @@ object LauncherRuntimeBridge {
       key == "side_mode" || key == "phone_brand"
 
   @JvmStatic
-  fun hasLegacyFloatingKeys(context: Context): Boolean =
-    preferences(context).getBoolean(ENABLED, false) &&
+  fun hasLegacyFloatingKeys(context: Context): Boolean {
+    if (!UserManagerCompat.isUserUnlocked(context)) return false
+    return preferences(context).getBoolean(ENABLED, false) &&
       PluginManager.readManifest(context, MeridianLauncherIntegration.PLUGIN_ID)?.minHostApi ==
         MeridianLauncherIntegration.RUNTIME_API
+  }
 
   @JvmStatic
   fun onEvent(context: Context, event: AccessibilityEvent) {
     if (LauncherLayoutReader.isImporting()) return
+    if (!UserManagerCompat.isUserUnlocked(context)) return
     if (event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
       event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
       event.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED

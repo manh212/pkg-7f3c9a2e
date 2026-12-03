@@ -5983,6 +5983,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       imageCaptioner.onUnlockedBoot();
     }
 
+    updateFloatingKeys();
     startScripts();
     if (startupUiGate.onUserUnlocked()) {
       startStartupUi();
