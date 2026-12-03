@@ -3917,6 +3917,40 @@ public class TalkBackService extends AccessibilityServiceCompat
   /** Called after the initialization is done. */
   protected void onTalkbackInitialized(Pipeline pipeline) {}
 
+  @androidx.annotation.Keep
+  public boolean checkSpellingActiveEditor() {
+    if (pipeline == null || accessibilityFocusMonitor == null) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat focus =
+        accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+    AccessibilityNodeInfoCompat editing =
+        accessibilityFocusMonitor.getEditingNodeFromFocusedKeyboard(focus);
+    AccessibilityNodeInfoCompat target = editing != null ? editing : focus;
+    if (target == null && getRootInActiveWindow() != null) {
+      target = AccessibilityNodeInfoCompat.wrap(getRootInActiveWindow());
+    }
+    return KeyboardIntegration.checkSpellingFullField(this, target, pipeline.getFeedbackReturner());
+  }
+
+  @androidx.annotation.Keep
+  public boolean navigateSpellingErrorActiveEditor(boolean next) {
+    if (pipeline == null || accessibilityFocusMonitor == null) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat focus =
+        accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+    AccessibilityNodeInfoCompat editing =
+        accessibilityFocusMonitor.getEditingNodeFromFocusedKeyboard(focus);
+    AccessibilityNodeInfoCompat target = editing != null ? editing : focus;
+    if (target == null && getRootInActiveWindow() != null) {
+      target = AccessibilityNodeInfoCompat.wrap(getRootInActiveWindow());
+    }
+    return target != null
+        && KeyboardIntegration.navigateToSpellingError(
+            this, target, pipeline.getFeedbackReturner(), next);
+  }
+
   /** Callback that is invoked after a {@link TelevisionNavigationController} has been set up. */
   protected void onTelevisionNavigationControllerInitialized(
       TelevisionNavigationController televisionNavigationController) {}
