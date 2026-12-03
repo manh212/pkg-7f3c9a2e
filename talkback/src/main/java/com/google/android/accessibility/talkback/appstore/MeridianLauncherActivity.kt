@@ -92,7 +92,7 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
         try {
           val message = Message.obtain(null, IpcService.MSG_LAUNCHER_RUNTIME, command, 0)
           message.data.putBundle(IpcService.EXTRA_LAUNCHER_RUNTIME_FIELDS, fields)
-          message.data.putParcelable(IpcService.EXTRA_IMPORT_LAUNCHER_RESULT, receiver)
+          if (receiver != null) IpcService.putLauncherResult(message.data, receiver)
           Messenger(binder).send(message)
         } catch (e: Exception) {
           LogUtils.w(TAG, "Cannot send launcher request: %s", e.javaClass.simpleName)
@@ -166,7 +166,7 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
         try {
           val message = Message.obtain(null, IpcService.MSG_IMPORT_LAUNCHER_LAYOUT)
           message.data.putString(IpcService.EXTRA_IMPORT_LAUNCHER_PACKAGE, previousLauncher.packageName)
-          message.data.putParcelable(IpcService.EXTRA_IMPORT_LAUNCHER_RESULT, result)
+          IpcService.putLauncherResult(message.data, result)
           Messenger(binder).send(message)
         } catch (e: Exception) {
           LogUtils.w(TAG, "Cannot start launcher layout import: %s", e.javaClass.simpleName)

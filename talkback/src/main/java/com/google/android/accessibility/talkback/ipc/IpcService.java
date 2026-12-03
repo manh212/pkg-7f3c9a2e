@@ -27,10 +27,12 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
+import android.os.Parcel;
 import android.os.RemoteException;
 import android.os.ResultReceiver;
-import androidx.core.os.BundleCompat;
 import androidx.annotation.MainThread;
+import androidx.core.os.BundleCompat;
+import com.google.android.accessibility.talkback.appstore.MeridianLauncherImportHost;
 import com.google.android.accessibility.talkback.appstore.LauncherLayoutReader;
 import com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge;
 import com.google.android.accessibility.talkback.imagecaption.ImageCaptionUtils.CaptionType;
@@ -66,6 +68,17 @@ public class IpcService extends Service {
   public static final String EXTRA_IMPORT_LAUNCHER_RESULT = "launcher_result";
   public static final int MSG_LAUNCHER_RUNTIME = 12;
   public static final String EXTRA_LAUNCHER_RUNTIME_FIELDS = "launcher_runtime_fields";
+
+  public static void putLauncherResult(Bundle data, ResultReceiver receiver) {
+    Parcel parcel = Parcel.obtain();
+    try {
+      receiver.writeToParcel(parcel, 0);
+      parcel.setDataPosition(0);
+      data.putParcelable(EXTRA_IMPORT_LAUNCHER_RESULT, ResultReceiver.CREATOR.createFromParcel(parcel));
+    } finally {
+      parcel.recycle();
+    }
+  }
 
   /**
    * Receives the data from {@link IpcClient} or sends the response to {@link IpcClient}.
@@ -105,13 +118,24 @@ public class IpcService extends Service {
                   if (msg.sendingUid != android.os.Process.myUid()) {
                     return;
                   }
-                  Bundle data = msg.getData();
-                  ResultReceiver result =
-                      BundleCompat.getParcelable(
-                          data, EXTRA_IMPORT_LAUNCHER_RESULT, ResultReceiver.class);
-                  String target = data.getString(EXTRA_IMPORT_LAUNCHER_PACKAGE);
-                  if (target != null && result != null) {
-                    LauncherLayoutReader.start(IpcService.this, target, result);
+                  ResultReceiver result = null;
+                  try {
+                    Bundle data = msg.getData();
+                    result = BundleCompat.getParcelable(
+                        data, EXTRA_IMPORT_LAUNCHER_RESULT, ResultReceiver.class);
+                    String target = data.getString(EXTRA_IMPORT_LAUNCHER_PACKAGE);
+                    if (target != null && result != null) {
+                      LauncherLayoutReader.start(IpcService.this, target, result);
+                    } else if (result != null) {
+                      LauncherRuntimeBridge.sendResult(
+                          result, MeridianLauncherImportHost.RESULT_UNAVAILABLE, null);
+                    }
+                  } catch (RuntimeException | LinkageError e) {
+                    LogUtils.e(TAG, e, "Launcher layout import request failed");
+                    if (result != null) {
+                      LauncherRuntimeBridge.sendResult(
+                          result, MeridianLauncherImportHost.RESULT_UNAVAILABLE, null);
+                    }
                   }
                 }
                 case MSG_REQUEST_GESTURES -> {
