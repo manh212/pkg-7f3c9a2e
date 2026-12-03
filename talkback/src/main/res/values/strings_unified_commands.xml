@@ -65,6 +65,7 @@
     <string translatable="false" name="commands_remove_choose_title">Chọn thao tác cần xóa</string>
     <string translatable="false" name="commands_remove_all_bindings">Xóa tất cả gán của lệnh này</string>
     <string translatable="false" name="commands_all_bindings_removed">Đã xóa tất cả gán của %1$s.</string>
+    <string translatable="false" name="commands_action_run_now">Chạy lệnh</string>
     <string translatable="false" name="commands_action_pin_home">Thêm ra màn hình chính</string>
     <string translatable="false" name="commands_pin_shortcut_requested">Đã yêu cầu thêm lối tắt %1$s ra màn hình chính.</string>
     <string translatable="false" name="commands_pin_shortcut_unsupported">Trình khởi chạy hiện tại không hỗ trợ ghim lối tắt.</string>

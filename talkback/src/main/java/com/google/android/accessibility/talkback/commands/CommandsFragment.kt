@@ -30,6 +30,7 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.SearchView
 import android.widget.Spinner
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.preference.PreferenceCategory
@@ -37,6 +38,9 @@ import androidx.preference.PreferenceViewHolder
 import com.google.android.accessibility.material.preference.AccessibilitySuitePreference
 import com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.appstore.PluginAppActivity
+import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.talkback.commands.UnifiedCommandBindings.BindingEntry
 import com.google.android.accessibility.talkback.commands.UnifiedCommandBindings.ResetScope
 import com.google.android.accessibility.talkback.commands.UnifiedCommandBindings.TargetKind
@@ -949,8 +953,31 @@ internal object UnifiedCommandDialogs {
           onChanged,
         )
       }
+      .setPositiveButton(R.string.commands_action_run_now) { _, _ ->
+        runCommandNow(context, command)
+      }
+      .setNeutralButton(R.string.commands_action_pin_home) { _, _ ->
+        CommandShortcuts.pinCommand(context, command.value, command.label)
+      }
       .setNegativeButton(android.R.string.cancel, null)
       .show()
+  }
+
+  private fun runCommandNow(context: Context, command: Commands.Command) {
+    PluginCommands.parseOpen(command.value)?.let { pluginId ->
+      if (PluginManager.isInstalled(context, pluginId)) {
+        context.startActivity(PluginAppActivity.createIntent(context, pluginId))
+      } else {
+        Toast.makeText(context, R.string.plugin_app_load_failed, Toast.LENGTH_SHORT).show()
+      }
+      return
+    }
+    val service = TalkBackService.getInstance()
+    if (service == null) {
+      Toast.makeText(context, R.string.commands_pin_shortcut_service_inactive, Toast.LENGTH_SHORT).show()
+      return
+    }
+    service.performUnifiedCommand(command.value)
   }
 
   private fun dispatchTargetAssignment(
