@@ -1,9 +1,12 @@
 package com.google.android.accessibility.talkback.appstore
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.content.Context
 import android.content.Intent
+import android.graphics.Path
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -21,6 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 object LauncherLayoutReader {
   private const val SETTLE_MS = 550L
+  private const val PAGE_SETTLE_MS = 1_000L
   private const val OPEN_TIMEOUT_MS = 5_000L
   private const val SESSION_TIMEOUT_MS = 55_000L
   private const val MAX_PAGES = 20
@@ -142,16 +146,13 @@ object LauncherLayoutReader {
 
     private fun rewind(): Unit = withPage { root, page ->
       if (rewoundPages.size < MAX_PAGES && page.signature.isNotEmpty() &&
-        rewoundPages.add(page.signature) &&
-        scroll(root, page, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+        rewoundPages.add(page.signature)
       ) {
-        later(::rewind)
+        turnPage(root, page, forward = false)
       } else {
         readPage(root, page)
       }
     }
-
-    private fun nextPage() = withPage { root, page -> readPage(root, page) }
 
     private fun readPage(root: AccessibilityNodeInfo, page: Page) {
       val cells = page.cells.filterNot(Cell::dock)
@@ -217,20 +218,82 @@ object LauncherLayoutReader {
         }
       }
       if (entries.isNotEmpty()) pages.add(entries.joinToString(CELL_SEPARATOR.toString()))
-      if (pages.size >= MAX_PAGES || !scroll(root, page, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+      if (pages.size >= MAX_PAGES) {
         finishWithPages()
       } else {
-        later(::nextPage)
+        turnPage(root, page, forward = true)
       }
     }
 
-    private fun scroll(root: AccessibilityNodeInfo, page: Page, action: Int): Boolean {
-      if (perform(root, page.workspacePath, action)) return true
+    private fun turnPage(root: AccessibilityNodeInfo, page: Page, forward: Boolean) {
       val rtl = service.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-      val towardRight = (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) != rtl
+      val towardRight = forward != rtl
+      val signature = page.signature
+      fun onEnd(currentRoot: AccessibilityNodeInfo, currentPage: Page) {
+        if (forward) finishWithPages() else readPage(currentRoot, currentPage)
+      }
+      fun checkPage(canSwipe: Boolean) {
+        later(PAGE_SETTLE_MS) {
+          withPage { currentRoot, currentPage ->
+            if (!currentPage.inFolder && currentPage.signature.isNotEmpty() &&
+              currentPage.signature != signature
+            ) {
+              if (forward) readPage(currentRoot, currentPage) else rewind()
+            } else if (canSwipe && !currentPage.inFolder && currentPage.signature == signature &&
+              swipe(currentRoot, towardRight)
+            ) {
+              checkPage(false)
+            } else if (!forward && !currentPage.inFolder && currentPage.signature.isEmpty() &&
+              swipe(currentRoot, !towardRight)
+            ) {
+              later(PAGE_SETTLE_MS) { withPage(::readPage) }
+            } else {
+              onEnd(currentRoot, currentPage)
+            }
+          }
+        }
+      }
+
+      if (scroll(root, page, forward, towardRight)) {
+        checkPage(true)
+      } else if (!page.inFolder && signature.isNotEmpty() && swipe(root, towardRight)) {
+        checkPage(false)
+      } else {
+        onEnd(root, page)
+      }
+    }
+
+    private fun scroll(root: AccessibilityNodeInfo, page: Page, forward: Boolean, towardRight: Boolean): Boolean {
+      val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+        else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+      if (perform(root, page.workspacePath, action)) return true
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val pageAction = if (towardRight) AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT
+          else AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_LEFT
+        if (perform(root, page.workspacePath, pageAction.id)) return true
+      }
       val horizontalAction = if (towardRight) AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT
         else AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT
       return perform(root, page.workspacePath, horizontalAction.id)
+    }
+
+    private fun swipe(root: AccessibilityNodeInfo, towardRight: Boolean): Boolean {
+      if (completed.get() || !TalkBackService.isServiceActive() || PauseController.isPaused() ||
+        root.packageName?.toString() != targetPackage
+      ) return false
+      val bounds = Rect().also(root::getBoundsInScreen)
+      if (bounds.isEmpty) return false
+      val left = bounds.left + bounds.width() * 0.15f
+      val right = bounds.right - bounds.width() * 0.15f
+      val y = bounds.top + bounds.height() * 0.45f
+      val path = Path().apply {
+        moveTo(if (towardRight) right else left, y)
+        lineTo(if (towardRight) left else right, y)
+      }
+      val gesture = GestureDescription.Builder()
+        .addStroke(GestureDescription.StrokeDescription(path, 0, 300))
+        .build()
+      return service.dispatchGesture(gesture, null, null)
     }
 
     private fun perform(root: AccessibilityNodeInfo, path: List<Int>?, action: Int): Boolean {
@@ -283,23 +346,19 @@ object LauncherLayoutReader {
           node.packageName?.toString() != targetPackage || node.isPassword || node.isEditable
         ) return
         val id = node.viewIdResourceName.orEmpty().substringAfterLast('/').lowercase(Locale.ROOT)
+        if (id in APP_DRAWER_IDS) return
         val isDock = dock || id.contains("hotseat") || id == "dock"
         val insideFolder = folderContent ||
           id in setOf("folder_content", "folder_grid", "folder_paged_view", "folder_workspace")
         if (node.isVisibleToUser && insideFolder) inFolder = true
         val isWorkspace = id.contains("workspace") ||
           node.className?.toString()?.substringAfterLast('.') == "Workspace"
-        if (node.isVisibleToUser && isWorkspace && !insideFolder && node.actionList.any {
-            it.id in setOf(
-              AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD,
-              AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.id,
-              AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.id,
-            )
-          }) workspace = path
+        if (node.isVisibleToUser && isWorkspace && !insideFolder) workspace = path
         val description = node.contentDescription?.toString()?.trim().orEmpty()
         val visibleText = node.text?.toString()?.trim().orEmpty()
         val folderLabel = sequenceOf(visibleText, description).firstOrNull { it.isNotBlank() }
-        val isFolder = id.contains("folder_icon") || id == "folder" ||
+        val isFolder = id.contains("folder") ||
+          node.className?.toString()?.contains("FolderIcon", ignoreCase = true) == true ||
           FOLDER_LABEL.containsMatchIn(description)
         if (node.isVisibleToUser) {
           val label = sequenceOf(visibleText, description).mapNotNull(::appLabel).firstOrNull()
@@ -324,8 +383,17 @@ object LauncherLayoutReader {
       }
 
       visit(root, emptyList(), false, false)
+      val rootBounds = Rect().also(root::getBoundsInScreen)
+      val resolvedCells = if (!inFolder && workspace == null && !rootBounds.isEmpty && cells.none(Cell::dock)) {
+        val dockTop = rootBounds.top + rootBounds.height() * 0.8f
+        cells.map { cell ->
+          if (cell.folderPath == null && cell.bounds.centerY() > dockTop) cell.copy(dock = true) else cell
+        }
+      } else {
+        cells
+      }
       return Page(
-        cells.sortedWith(compareBy({ it.bounds.centerY() / rowHeight }, { it.bounds.centerX() }))
+        resolvedCells.sortedWith(compareBy({ it.bounds.centerY() / rowHeight }, { it.bounds.centerX() }))
           .distinctBy { Triple(it.label, it.dock, it.inFolder) },
         workspace,
         inFolder,
@@ -335,7 +403,7 @@ object LauncherLayoutReader {
     private fun appLabel(raw: String): String? =
       labels[normalize(raw)] ?: labels[normalize(raw.substringBefore(','))]
 
-    private fun later(step: () -> Unit) {
+    private fun later(delay: Long = SETTLE_MS, step: () -> Unit) {
       worker.postDelayed({
         if (completed.get()) return@postDelayed
         if (SystemClock.uptimeMillis() - started >= SESSION_TIMEOUT_MS) {
@@ -347,7 +415,7 @@ object LauncherLayoutReader {
             finish(MeridianLauncherImportHost.RESULT_UNAVAILABLE)
           }
         }
-      }, SETTLE_MS)
+      }, delay)
     }
 
     private fun finishWithPages() = finish(
@@ -383,7 +451,8 @@ object LauncherLayoutReader {
     }
   }
 
-  private val FOLDER_LABEL = Regex("^(?:folder|thư mục)(?:[: ,]|$)", RegexOption.IGNORE_CASE)
+  private val APP_DRAWER_IDS = setOf("apps_view", "all_apps", "apps_list")
+  private val FOLDER_LABEL = Regex("(?:^|[:, ]+)(?:folder|thư mục)(?:[: ,]|$)", RegexOption.IGNORE_CASE)
 
   private fun normalize(text: String): String =
     Normalizer.normalize(text.trim().lowercase(Locale.ROOT), Normalizer.Form.NFKC)
