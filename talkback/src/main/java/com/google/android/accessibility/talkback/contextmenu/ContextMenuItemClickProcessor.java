@@ -44,6 +44,8 @@ import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Feedback.TriggerIntent.Action;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.appstore.PluginManager;
+import com.google.android.accessibility.talkback.appstore.RecorderHostBridge;
 import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.analytics.TalkBackAnalytics;
 import com.google.android.accessibility.talkback.menurules.CustomActionMenu;
@@ -180,7 +182,12 @@ public class ContextMenuItemClickProcessor {
       pipeline.returnFeedback(eventId, Feedback.dimScreen(DIM));
     } else if (itemId == R.id.disable_dimming) {
       pipeline.returnFeedback(eventId, Feedback.dimScreen(BRIGHTEN));
-    } else if (itemId == R.id.pause_backtalk) {
+    } else if (itemId == R.id.recorder_pause_resume) {
+      RecorderHostBridge.dispatchCommand(service, "pause_resume");
+    } else if (itemId == R.id.recorder_stop) {
+      RecorderHostBridge.dispatchCommand(service, "stop_recording");
+    } else if (PluginManager.handleDynamicMenuClick(service, itemId)) {
+        } else if (itemId == R.id.pause_backtalk) {
       if (service.getPauseController() != null) {
         service.getPauseController().requestPause();
       }

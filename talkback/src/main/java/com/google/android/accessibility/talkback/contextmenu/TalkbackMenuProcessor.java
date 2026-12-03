@@ -31,6 +31,9 @@ import com.google.android.accessibility.talkback.ActorState;
 import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.appstore.PluginManager;
+import com.google.android.accessibility.talkback.appstore.PluginMenuHost;
+import com.google.android.accessibility.talkback.appstore.RecorderHostBridge;
 import com.google.android.accessibility.talkback.preference.ItemOrder;
 import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.actor.DimScreenActor;
@@ -301,7 +304,40 @@ public class TalkbackMenuProcessor {
     setSkipRefocusAndWindowAnnounce(menu, R.id.sound_feedback, true);
     setSkipRefocusAndWindowAnnounce(menu, R.id.vibration_feedback, true);
 
-    if (!showMenuItem(R.string.pref_show_context_menu_speech_history_key, R.bool.pref_show_context_menu_extra_default)) {
+    if (RecorderHostBridge.isRecordingOrStarting()) {
+      String recStatus = RecorderHostBridge.statusSummary(service);
+      boolean isCountdown = recStatus.contains("chuẩn bị");
+      if (!isCountdown) {
+        String pauseTitle = recStatus.contains("tạm dừng")
+            ? "Tiếp tục ghi (" + recStatus + ")"
+            : "Tạm dừng ghi" + (recStatus.isEmpty() ? "" : " (" + recStatus + ")");
+        menu.add(Menu.NONE, R.id.recorder_pause_resume, 1, pauseTitle);
+        setSkipRefocusAndWindowAnnounce(menu, R.id.recorder_pause_resume, true);
+      }
+      String stopTitle = isCountdown ? "Hủy đếm ngược ghi âm" : "Dừng ghi âm và lưu";
+      menu.add(Menu.NONE, R.id.recorder_stop, 2, stopTitle);
+      setSkipRefocusAndWindowAnnounce(menu, R.id.recorder_stop, true);
+    }
+
+    PluginManager.clearDynamicMenuBindings();
+    int[] pluginMenuIds = new int[] {
+      R.id.plugin_menu_0, R.id.plugin_menu_1, R.id.plugin_menu_2, R.id.plugin_menu_3,
+      R.id.plugin_menu_4, R.id.plugin_menu_5, R.id.plugin_menu_6, R.id.plugin_menu_7,
+      R.id.plugin_menu_8, R.id.plugin_menu_9, R.id.plugin_menu_10, R.id.plugin_menu_11,
+      R.id.plugin_menu_12, R.id.plugin_menu_13, R.id.plugin_menu_14, R.id.plugin_menu_15
+    };
+    java.util.List<kotlin.Pair<String, PluginMenuHost.MenuItemSpec>> dynamicItems =
+        PluginManager.collectContextMenuItems(service);
+    for (int i = 0; i < dynamicItems.size() && i < pluginMenuIds.length; i++) {
+      String pId = dynamicItems.get(i).getFirst();
+      PluginMenuHost.MenuItemSpec spec = dynamicItems.get(i).getSecond();
+      int mId = pluginMenuIds[i];
+      PluginManager.registerDynamicMenuBinding(mId, pId, spec.commandId);
+      menu.add(Menu.NONE, mId, spec.order, spec.title);
+      setSkipRefocusAndWindowAnnounce(menu, mId, true);
+    }
+
+        if (!showMenuItem(R.string.pref_show_context_menu_speech_history_key, R.bool.pref_show_context_menu_extra_default)) {
       menu.removeItem(R.id.speech_history);
     }
     if (!showMenuItem(R.string.pref_show_context_menu_favorites_key, R.bool.pref_show_context_menu_extra_default)) {
