@@ -549,7 +549,7 @@ public class Pipeline implements AccessibilityEventListener, AccessibilityEventI
   }
 
   /** Cancels all delayed feedback, all groups, all levels. */
-  private void cancelAllDelays() {
+  void cancelAllDelays() {
     feedbackDelayer.removeCallbacksAndMessages(/* token= */ null);
     messageIdToDelayedFeedback.clear();
   }

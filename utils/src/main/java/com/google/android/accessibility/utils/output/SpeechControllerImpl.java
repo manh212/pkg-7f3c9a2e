@@ -440,6 +440,7 @@ public class SpeechControllerImpl implements SpeechController {
 
   /** Records whether should silence speech */
   private boolean shouldSilentSpeech = false;
+  private volatile boolean feedbackSuppressed;
 
   /** The cached inline formatting history for the last speech. */
   @VisibleForTesting @Nullable InlineFormattingHistory cachedInlineFormattingHistory = null;
@@ -1143,6 +1144,10 @@ public class SpeechControllerImpl implements SpeechController {
     this.shouldSilentSpeech = shouldSlientSpeech;
   }
 
+  public void setFeedbackSuppressed(boolean suppressed) {
+    feedbackSuppressed = suppressed;
+  }
+
   /** Returns the last spoken utterance. */
   public @Nullable FeedbackItem getLastUtterance() {
     if (mFeedbackHistory.isEmpty()) {
@@ -1546,6 +1551,12 @@ public class SpeechControllerImpl implements SpeechController {
       @Nullable UtteranceCompleteRunnable completedAction,
       @Nullable EventId eventId) {
 
+    if (feedbackSuppressed) {
+      if (completedAction != null) {
+        runUtteranceCompleteRunnable(completedAction, STATUS_NOT_SPOKEN);
+      }
+      return;
+    }
     if (isMuteSpeech) {
       LogUtils.v(TAG, "Voice feedback is off.");
       // The sounds and vibrations of the utterance still play, like those that come without
@@ -1918,6 +1929,12 @@ public class SpeechControllerImpl implements SpeechController {
       @Nullable UtteranceRangeStartCallback rangeStartCallback,
       @Nullable UtteranceCompleteRunnable completedAction) {
 
+    if (feedbackSuppressed) {
+      if (completedAction != null) {
+        runUtteranceCompleteRunnable(completedAction, STATUS_NOT_SPOKEN);
+      }
+      return;
+    }
     if (item.getUtteranceGroup() != UTTERANCE_GROUP_KEYBOARD
         && failoverTts.isAlwaysInterruptSpeechOn()) {
       queueMode |= QUEUE_MODE_BIT_INTERRUPT;

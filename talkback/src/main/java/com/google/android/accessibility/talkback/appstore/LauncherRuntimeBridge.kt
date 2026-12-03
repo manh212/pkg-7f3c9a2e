@@ -78,6 +78,7 @@ object LauncherRuntimeBridge {
   private var runtime: MeridianLauncherRuntime? = null
   private var version = 0
   private var checkedAt = -PLUGIN_CHECK_INTERVAL_MS
+  private var macroFeedbackSuppressed = false
 
   fun preferences(context: Context): SharedPreferences =
     context.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE)
@@ -100,7 +101,9 @@ object LauncherRuntimeBridge {
     if (!UserManagerCompat.isUserUnlocked(context)) return
     if (event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
       event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-      event.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED
+      event.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED &&
+      !(macroFeedbackSuppressed &&
+        event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     ) return
     try {
       if (runtime == null && !preferences(context).getBoolean(ENABLED, false)) return
@@ -151,7 +154,14 @@ object LauncherRuntimeBridge {
     runtime = null
     version = 0
     runCatching { old?.disconnect() }.onFailure { reportError(it) }
+    setMacroFeedbackSuppressed(false)
     if (wasRecording) TalkBackService.getInstance()?.updateDoubleTapFlag()
+  }
+
+  private fun setMacroFeedbackSuppressed(suppressed: Boolean) {
+    if (macroFeedbackSuppressed == suppressed) return
+    macroFeedbackSuppressed = suppressed
+    TalkBackService.getInstance()?.setLauncherMacroFeedbackSuppressed(suppressed)
   }
 
   @JvmStatic
@@ -381,6 +391,7 @@ object LauncherRuntimeBridge {
             } else emptyList()
           }.onFailure(::reportError).getOrDefault(emptyList())
         }
+        next.setMacroFeedbackListener(::setMacroFeedbackSuppressed)
       } catch (error: Throwable) {
         runCatching { next.disconnect() }.onFailure(::reportError)
         throw error

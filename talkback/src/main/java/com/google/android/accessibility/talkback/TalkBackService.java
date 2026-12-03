@@ -2952,6 +2952,24 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
+  public void setLauncherMacroFeedbackSuppressed(boolean suppressed) {
+    if (!suppressed && pipeline != null) {
+      pipeline.cancelAllDelays();
+    }
+    if (speechController != null) {
+      speechController.setFeedbackSuppressed(suppressed);
+    }
+    if (feedbackController != null) {
+      feedbackController.setFeedbackSuppressed(suppressed);
+    }
+    if (suppressed) {
+      interruptAllFeedback(false);
+      if (feedbackController != null) {
+        feedbackController.vibrateMacroStart();
+      }
+    }
+  }
+
   /**
    * Resets transient and gesture-toggled modes to their safe defaults whenever Meridian starts or
    * restarts: Explore by Touch is always re-enabled, Auto-Translation is always turned off, and

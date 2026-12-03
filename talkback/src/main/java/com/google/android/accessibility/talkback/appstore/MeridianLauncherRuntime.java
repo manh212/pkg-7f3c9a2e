@@ -30,5 +30,7 @@ public interface MeridianLauncherRuntime {
 
   default void onUserClick(AccessibilityNodeInfo node) {}
 
+  default void setMacroFeedbackListener(Consumer<Boolean> listener) {}
+
   void playMacro(String packageName, String className, String name, String steps);
 }

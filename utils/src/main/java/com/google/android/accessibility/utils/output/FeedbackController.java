@@ -156,6 +156,7 @@ public class FeedbackController {
 
   private boolean mAuditoryEnabled;
   private boolean mHapticEnabled;
+  private volatile boolean feedbackSuppressed;
 
   /** Resource names of the sounds the user turned off one by one. */
   private Set<String> mMutedAuditoryNames = Collections.emptySet();
@@ -244,7 +245,9 @@ public class FeedbackController {
    * sound can be felt as well as heard.
    */
   private void playSoundHaptic(int soundResId, @Nullable EventId eventId) {
-    if (!mHapticEnabled || (mSoundHaptics.isEmpty() && mThemeVibrations.isEmpty())) {
+    if (feedbackSuppressed
+        || !mHapticEnabled
+        || (mSoundHaptics.isEmpty() && mThemeVibrations.isEmpty())) {
       return;
     }
     @Nullable String name = resourceName(soundResId);
@@ -287,7 +290,7 @@ public class FeedbackController {
 
   /** Plays a vibration pattern in the format {@link HapticPatternParser} reads. */
   private boolean vibratePattern(int[] patternArray, @Nullable EventId eventId) {
-    if (!mHapticEnabled || patternArray.length == 0) {
+    if (feedbackSuppressed || !mHapticEnabled || patternArray.length == 0) {
       return false;
     }
     final VibrationEffect effect;
@@ -355,6 +358,7 @@ public class FeedbackController {
       boolean ignoreVolumeAdjustment,
       @Nullable EventId eventId,
       long separationMillisec) {
+    if (feedbackSuppressed) return;
     if (separationMillisec != NO_SEPARATION) {
       @Nullable Long lastPlayUptimeMillisec = resIdToLastPlayUptimeMillisec.get(resId);
       long nowUptimeMillisec = SystemClock.uptimeMillis();
@@ -453,6 +457,7 @@ public class FeedbackController {
       float volume,
       boolean ignoreVolumeAdjustment,
       @Nullable EventId eventId) {
+    if (feedbackSuppressed) return;
     resId = ownSoundResId(resId);
     if (!mAuditoryEnabled
         || muteSoundsWhileRingerSilent(mContext)
@@ -499,6 +504,7 @@ public class FeedbackController {
 
   private void playPlacedSound(
       int resId, float rate, float volume, float x, float y, @Nullable EventId eventId) {
+    if (feedbackSuppressed) return;
     resId = ownSoundResId(resId);
     if (!mAuditoryEnabled
         || muteSoundsWhileRingerSilent(mContext)
@@ -720,6 +726,15 @@ public class FeedbackController {
   public void interrupt() {
     // TODO: Stop all sounds.
     VIBRATION_EXECUTOR.execute(mVibrator::cancel);
+  }
+
+  public void setFeedbackSuppressed(boolean suppressed) {
+    feedbackSuppressed = suppressed;
+  }
+
+  public void vibrateMacroStart() {
+    VIBRATION_EXECUTOR.execute(
+        () -> mVibrator.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE)));
   }
 
   /**
