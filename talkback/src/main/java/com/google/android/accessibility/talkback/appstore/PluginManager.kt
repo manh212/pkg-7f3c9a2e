@@ -669,9 +669,7 @@ object PluginManager {
         val provider = cls.getDeclaredConstructor().newInstance() as? PluginDiagnosticsHost ?: return@runCatching
         val text = provider.exportDiagnostics(context)
         if (!text.isNullOrBlank()) {
-          sb.append("== Plugin: ").append(pluginId).append(" ==
-").append(text).append("
-")
+          sb.append("== Plugin: ").append(pluginId).append(" ==\n").append(text).append("\n")
         }
       }
     }
