@@ -43,6 +43,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.accessibility.AccessibilityWindowInfoCompat;
 import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
+import com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge;
 import com.google.android.accessibility.talkback.ActorStateWritable;
 import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Interpretation;
@@ -181,7 +182,8 @@ public class FocusActor implements UserInputEventListener {
     if (focus == null || pipeline == null || !(service instanceof TalkBackService meridian)) return false;
     allowBrailleImeForUserActivatedEditor(focus);
     pipeline.returnFeedback(eventId, Feedback.interrupt(Feedback.HINT, 2));
-    return meridian.performTouchClick(AccessibilityWindowInfoUtils.getDisplayId(focus.getWindow()));
+    return recordClick(
+        focus, meridian.performTouchClick(AccessibilityWindowInfoUtils.getDisplayId(focus.getWindow())));
   }
 
   private void allowBrailleImeForUserActivatedEditor(AccessibilityNodeInfoCompat node) {
@@ -199,8 +201,8 @@ public class FocusActor implements UserInputEventListener {
     AccessibilityNodeInfoCompat grabBookingButton = GrabBookingClickTarget.resolve(node);
     if (grabBookingButton != null) {
       pipeline.returnFeedback(eventId, Feedback.interrupt(Feedback.HINT, /* level= */ 2));
-      return pipeline.returnFeedback(
-          eventId, Feedback.nodeAction(grabBookingButton, ACTION_CLICK.getId()));
+      return recordClick(grabBookingButton, pipeline.returnFeedback(
+          eventId, Feedback.nodeAction(grabBookingButton, ACTION_CLICK.getId())));
     }
 
     node = Scripts.actionTarget(node, false);
@@ -214,7 +216,7 @@ public class FocusActor implements UserInputEventListener {
     pipeline.returnFeedback(eventId, Feedback.interrupt(Feedback.HINT, /* level= */ 2));
 
     if (globalVariables.supportClickableLinks() && tryClickLinks(node, eventId)) {
-      return true;
+      return recordClick(node, true);
     }
 
     boolean fastDoubleTap = LatencyExperiments.Feature.FAST_DOUBLE_TAP.enabled()
@@ -222,23 +224,27 @@ public class FocusActor implements UserInputEventListener {
     if (PerformActionUtils.isNodeSupportAction(node, AccessibilityNodeInfoCompat.ACTION_CLICK)
         && pipeline.returnFeedback(eventId, Feedback.nodeAction(node, ACTION_CLICK.getId()))) {
       if (fastDoubleTap) logDoubleTapRoute(eventId, "accessibility click");
-      return true;
+      return recordClick(node, true);
     }
     AccessibilityNodeInfoCompat item = itemOfTextInside(node, ACTION_CLICK.getId());
     if (item != null
         && pipeline.returnFeedback(eventId, Feedback.nodeAction(item, ACTION_CLICK.getId()))) {
-      return true;
+      return recordClick(item, true);
     }
     if (fastDoubleTap && node.isAccessibilityFocused() && service instanceof TalkBackService meridian
         && meridian.performTouchClick(AccessibilityWindowInfoUtils.getDisplayId(node.getWindow()))) {
       logDoubleTapRoute(eventId, "Android touch controller");
-      return true;
+      return recordClick(node, true);
     }
     if (fastDoubleTap) logDoubleTapRoute(eventId, "simulated fallback");
     // When none of the preceding conditions are met, the last resort is simulating click event.
-    return simulateClickOnNode(service, node, eventId);
+    return recordClick(node, simulateClickOnNode(service, node, eventId));
   }
 
+  private static boolean recordClick(@Nullable AccessibilityNodeInfoCompat target, boolean activated) {
+    if (activated && target != null) LauncherRuntimeBridge.onUserClick(target.unwrap());
+    return activated;
+  }
   private static void logDoubleTapRoute(EventId eventId, String route) {
     if (LatencyExperiments.Feature.TRACE.enabled()) {
       LogUtils.i(TAG, "Double tap: %s at %dms after recognition",
@@ -630,13 +636,14 @@ public class FocusActor implements UserInputEventListener {
     }
     AccessibilityNodeInfoCompat grabBookingButton = GrabBookingClickTarget.resolve(currentFocus);
     if (grabBookingButton != null) {
-      return pipeline.returnFeedback(
-          eventId, Feedback.nodeAction(grabBookingButton, ACTION_CLICK.getId()));
+      return recordClick(grabBookingButton, pipeline.returnFeedback(
+          eventId, Feedback.nodeAction(grabBookingButton, ACTION_CLICK.getId())));
     }
     AccessibilityNodeInfoCompat nodeToClick =
         AccessibilityNodeInfoUtils.getSelfOrMatchingAncestor(
             currentFocus, AccessibilityNodeInfoUtils.FILTER_CLICKABLE);
-    return pipeline.returnFeedback(eventId, Feedback.nodeAction(nodeToClick, ACTION_CLICK.getId()));
+    return recordClick(nodeToClick, pipeline.returnFeedback(
+        eventId, Feedback.nodeAction(nodeToClick, ACTION_CLICK.getId())));
   }
 
   public void clearAccessibilityFocus(EventId eventId) {

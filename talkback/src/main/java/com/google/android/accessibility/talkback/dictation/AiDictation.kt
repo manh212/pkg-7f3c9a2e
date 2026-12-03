@@ -216,7 +216,7 @@ class AiDictation(
     editorTarget = AccessibilityNodeInfoCompat.obtain(target)
     phase = Phase.RECORDING
     setDictationScreenLock(true)
-    service.updateDictationDoubleTapFlag()
+    service.updateDoubleTapFlag()
     pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.chime_up))
     // Speech would be recorded with the user's.
     speechSilenced = pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(SILENCE))
@@ -295,7 +295,7 @@ class AiDictation(
     }
     phase = Phase.RECORDING
     setDictationScreenLock(true)
-    if (keyboardDictation) service.updateDictationDoubleTapFlag()
+    if (keyboardDictation) service.updateDoubleTapFlag()
     pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.chime_up))
     speechSilenced = pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(SILENCE))
     return true
@@ -356,7 +356,7 @@ class AiDictation(
               continuous = null
               LogUtils.d(TAG, "Recording stopped: reason=recognizer_completed, elapsedMs=%d, lastSpeechAt=%d", SystemClock.elapsedRealtime() - recordingStartedAt, lastSpeechAt)
               phase = Phase.WORKING
-              service.updateDictationDoubleTapFlag()
+              service.updateDoubleTapFlag()
               handler.removeCallbacks(autoStop)
               restoreSpeech()
               recognized(text, cleaned = false)
@@ -451,7 +451,7 @@ class AiDictation(
     LogUtils.d(TAG, "Recording stopped: reason=%s, elapsedMs=%d, silentMs=%d, lastSpeechAt=%d, engine=%s", reason, now - recordingStartedAt, now - lastSpeechAt, lastSpeechAt, recognition)
     handler.removeCallbacks(autoStop)
     phase = Phase.WORKING
-    service.updateDictationDoubleTapFlag()
+    service.updateDoubleTapFlag()
     restoreSpeech()
     pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.chime_down))
     continuous?.let {
@@ -736,7 +736,7 @@ class AiDictation(
     // For the next dictation: a language pack downloaded since the last one is used from then on.
     if (phase != Phase.IDLE && !offlineTask) GoogleSpeechLanguages.refresh(service)
     phase = Phase.IDLE
-    service.updateDictationDoubleTapFlag()
+    service.updateDoubleTapFlag()
     translateMode = false
     giveUp = null
     tones.stop()

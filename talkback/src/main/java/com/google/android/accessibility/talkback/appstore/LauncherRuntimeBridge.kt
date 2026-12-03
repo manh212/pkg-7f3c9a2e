@@ -16,6 +16,7 @@ import android.os.ResultReceiver
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.os.UserManagerCompat
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager
@@ -112,7 +113,12 @@ object LauncherRuntimeBridge {
         checkedAt = now
         ensureRuntime(context, false)
       }
-      runtime?.onAccessibilityEvent(event)
+      val active = runtime
+      val wasRecording = active?.isRecording() == true
+      active?.onAccessibilityEvent(event)
+      if (wasRecording && active?.isRecording() != true) {
+        TalkBackService.getInstance()?.updateDoubleTapFlag()
+      }
     } catch (e: RuntimeException) {
       reportError(e)
       stop()
@@ -123,11 +129,29 @@ object LauncherRuntimeBridge {
   }
 
   @JvmStatic
+  fun isRecording(): Boolean = runtime?.isRecording() == true
+
+  @JvmStatic
+  fun onUserClick(node: AccessibilityNodeInfo) {
+    val active = runtime ?: return
+    if (!active.isRecording()) return
+    try {
+      active.onUserClick(node)
+    } catch (e: RuntimeException) {
+      reportError(e)
+    } catch (e: LinkageError) {
+      reportError(e)
+    }
+  }
+
+  @JvmStatic
   fun stop() {
     val old = runtime
+    val wasRecording = old?.isRecording() == true
     runtime = null
     version = 0
     runCatching { old?.disconnect() }.onFailure { reportError(it) }
+    if (wasRecording) TalkBackService.getInstance()?.updateDoubleTapFlag()
   }
 
   @JvmStatic
@@ -314,6 +338,7 @@ object LauncherRuntimeBridge {
         val ok = runCatching {
           if (command == RECORD) {
             active.startRecording(packageName, name)
+            TalkBackService.getInstance()?.updateDoubleTapFlag()
           } else {
             val className = fields.getString(KEY_CLASS).orEmpty()
             active.playMacro(packageName, className, name, fields.getString(KEY_STEPS).orEmpty().take(24_000))

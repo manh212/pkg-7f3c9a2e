@@ -101,6 +101,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.os.UserManagerCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
+import com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge;
 import com.google.android.accessibility.material.flags.MaterialFlags;
 import com.google.android.accessibility.talkback.sandflyai.SandflyAi;
 import com.google.android.accessibility.talkback.Feedback.DeviceInfo.Action;
@@ -5475,14 +5476,15 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (editBoxHandlesDoubleTap == enabled) return;
     editBoxHandlesDoubleTap = enabled;
     editBoxKeyboardVisible = enabled && AccessibilityServiceCompatUtils.isInputWindowOnScreen(this);
-    updateDictationDoubleTapFlag();
+    updateDoubleTapFlag();
   }
 
   private boolean shouldHandleDoubleTap() {
-    return editBoxHandlesDoubleTap || selectorHandlesDoubleTap || SandflyDictation.isTextRecording();
+    return editBoxHandlesDoubleTap || selectorHandlesDoubleTap
+        || SandflyDictation.isTextRecording() || LauncherRuntimeBridge.isRecording();
   }
 
-  public void updateDictationDoubleTapFlag() {
+  public void updateDoubleTapFlag() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && isServiceActive()
         && !PauseController.isPaused()) {
       applyRequestedServiceFlag(FLAG_SERVICE_HANDLES_DOUBLE_TAP, shouldHandleDoubleTap());

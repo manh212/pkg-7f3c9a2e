@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.SharedPreferences;
 import android.service.notification.StatusBarNotification;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.annotation.Keep;
 import java.util.List;
 import java.util.function.Supplier;
@@ -22,6 +23,12 @@ public interface MeridianLauncherRuntime {
   void onAccessibilityEvent(AccessibilityEvent event);
 
   void startRecording(String packageName, String name);
+
+  default boolean isRecording() {
+    return false;
+  }
+
+  default void onUserClick(AccessibilityNodeInfo node) {}
 
   void playMacro(String packageName, String className, String name, String steps);
 }
