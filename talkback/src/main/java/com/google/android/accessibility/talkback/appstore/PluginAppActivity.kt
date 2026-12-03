@@ -192,8 +192,11 @@ class PluginAppActivity : Activity() {
     private const val TAG = "PluginAppActivity"
 
     @JvmStatic
-    fun createIntent(context: Context, pluginId: String): Intent =
-      Intent(
+    fun createIntent(context: Context, pluginId: String): Intent {
+      if (pluginId == RecorderIntegration.PLUGIN_ID && RecorderIntegration.isAvailable(context)) {
+        return RecorderIntegration.createLaunchIntent(context)
+      }
+      return Intent(
         context,
         when (pluginId) {
           VnspeakIntegration.PLUGIN_ID -> VnspeakSettingsActivity::class.java
@@ -204,5 +207,6 @@ class PluginAppActivity : Activity() {
         putExtra(EXTRA_PLUGIN_ID, pluginId)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       }
+    }
   }
 }

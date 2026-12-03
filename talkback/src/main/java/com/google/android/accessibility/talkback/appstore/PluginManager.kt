@@ -77,6 +77,7 @@ object PluginManager {
   private val prefixToPluginId =
     mapOf(
       "com.Braille." to "braille_keyboard",
+      "vn.ghiam.cuocgoi." to "meridian_recorder",
       "com.google.android.accessibility.talkback.vietnameseime." to "vietnamese_keyboard",
       "com.google.android.accessibility.talkback.menurules.VietnameseTextActionsMenu" to
         "vietnamese_keyboard",
@@ -86,6 +87,7 @@ object PluginManager {
     val id: String,
     val title: String,
     val actionClass: String,
+    val voicePhrases: List<String> = emptyList(),
   )
 
   data class Manifest(
@@ -101,6 +103,9 @@ object PluginManager {
     val entryClass: String? = null,
     val entryAsset: String? = null,
     val commands: List<CommandSpec> = emptyList(),
+    val packagePrefixes: List<String> = emptyList(),
+    val menuProviderClass: String? = null,
+    val diagnosticsClass: String? = null,
   )
 
   private data class SlotState(
@@ -118,9 +123,36 @@ object PluginManager {
   }
 
   @JvmStatic
+  fun installedPluginIds(context: Context): List<String> {
+    init(context)
+    val result = mutableListOf<String>()
+    val dirs = listOf(File(context.filesDir, ROOT_DIR), File(context.noBackupFilesDir, ROOT_DIR))
+    for (root in dirs) {
+      root.listFiles()?.forEach { child ->
+        if (child.isDirectory && isInstalled(context, child.name) && child.name !in result) {
+          result.add(child.name)
+        }
+      }
+    }
+    return result
+  }
+
+  @JvmStatic
   fun pluginIdForClass(className: String): String? {
     for ((prefix, id) in prefixToPluginId) {
       if (className.startsWith(prefix)) return id
+    }
+    val ctx = appContext ?: return null
+    for (id in installedPluginIds(ctx)) {
+      val manifest = readManifest(ctx, id) ?: continue
+      if (manifest.packagePrefixes.any { it.isNotEmpty() && className.startsWith(it) }) {
+        return id
+      }
+      val entry = manifest.entryClass
+      if (entry != null && entry.contains('.')) {
+        val pkgPrefix = entry.substringBeforeLast('.') + "."
+        if (className.startsWith(pkgPrefix)) return id
+      }
     }
     return null
   }
@@ -398,13 +430,9 @@ object PluginManager {
     if (!primaryDex.isFile) return null
     val isolated = FeaturePlugins.hasIsolatedSdk(pluginId)
     val dexFiles =
-      if (isolated) {
-        listOf(primaryDex) + dir.listFiles().orEmpty().filter {
-          it.isFile && it.name.matches(secondaryDexPattern)
-        }.sortedBy { it.name.removePrefix("classes").removeSuffix(".dex").toInt() }
-      } else {
-        listOf(primaryDex)
-      }
+      listOf(primaryDex) + dir.listFiles().orEmpty().filter {
+        it.isFile && it.name.matches(secondaryDexPattern)
+      }.sortedBy { it.name.removePrefix("classes").removeSuffix(".dex").toInt() }
     if (dexFiles.any { it.canWrite() && !it.setReadOnly() }) return null
     val abis =
       if (android.os.Process.is64Bit()) android.os.Build.SUPPORTED_64_BIT_ABIS
@@ -531,8 +559,16 @@ object PluginManager {
         val cmdId = item.optString("id", "").trim()
         val cmdTitle = item.optString("title", "").trim()
         val actionClass = item.optString("actionClass", "").trim()
+        val phrases = mutableListOf<String>()
+        val pArr = item.optJSONArray("voicePhrases")
+        if (pArr != null) {
+          for (j in 0 until pArr.length()) {
+            val ph = pArr.optString(j, "").trim()
+            if (ph.isNotEmpty()) phrases.add(ph)
+          }
+        }
         if (cmdId.isNotEmpty() && cmdTitle.isNotEmpty() && actionClass.isNotEmpty()) {
-          commands.add(CommandSpec(cmdId, cmdTitle, actionClass))
+          commands.add(CommandSpec(cmdId, cmdTitle, actionClass, phrases))
         }
       }
     }
@@ -549,7 +585,97 @@ object PluginManager {
       entryClass = entryClass,
       entryAsset = entryAsset,
       commands = commands,
+      packagePrefixes =
+        obj.optJSONArray("packagePrefixes")?.let { arr ->
+          (0 until arr.length()).mapNotNull { idx -> arr.optString(idx, "").trim().ifEmpty { null } }
+        } ?: emptyList(),
+      menuProviderClass = obj.optString("menuProviderClass", "").trim().ifEmpty { null },
+      diagnosticsClass = obj.optString("diagnosticsClass", "").trim().ifEmpty { null },
     )
+  }
+
+
+  private val dynamicMenuBindings = ConcurrentHashMap<Int, Pair<String, String>>()
+
+  @JvmStatic
+  fun executePluginCommand(context: Context, pluginId: String, commandId: String): Boolean {
+    val manifest = readManifest(context, pluginId) ?: return false
+    val spec = manifest.commands.firstOrNull { it.id == commandId } ?: return false
+    val cls = loadClassOrNull(context, pluginId, spec.actionClass) ?: return false
+    return runCatching {
+      val host = cls.getDeclaredConstructor().newInstance() as? PluginCommandHost ?: return false
+      val msg = host.execute(context, null, null)
+      if (!msg.isNullOrBlank()) {
+        RecorderHostBridge.speak(msg, true)
+      }
+      true
+    }.getOrDefault(false)
+  }
+
+  @JvmStatic
+  fun findAndExecuteVoiceCommand(context: Context, spokenText: String?): Boolean {
+    val q = spokenText?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()
+    if (q.isEmpty()) return false
+    for (pluginId in installedPluginIds(context)) {
+      val manifest = readManifest(context, pluginId) ?: continue
+      for (cmd in manifest.commands) {
+        if (cmd.voicePhrases.any { it.trim().lowercase(java.util.Locale.ROOT) == q }) {
+          if (executePluginCommand(context, pluginId, cmd.id)) return true
+        }
+      }
+    }
+    return false
+  }
+
+  @JvmStatic
+  fun clearDynamicMenuBindings() {
+    dynamicMenuBindings.clear()
+  }
+
+  @JvmStatic
+  fun registerDynamicMenuBinding(menuItemId: Int, pluginId: String, commandId: String) {
+    dynamicMenuBindings[menuItemId] = pluginId to commandId
+  }
+
+  @JvmStatic
+  fun handleDynamicMenuClick(context: Context, menuItemId: Int): Boolean {
+    val binding = dynamicMenuBindings[menuItemId] ?: return false
+    return executePluginCommand(context, binding.first, binding.second)
+  }
+
+  @JvmStatic
+  fun collectContextMenuItems(context: Context): List<Pair<String, PluginMenuHost.MenuItemSpec>> {
+    val items = mutableListOf<Pair<String, PluginMenuHost.MenuItemSpec>>()
+    for (pluginId in installedPluginIds(context)) {
+      val providerClass = readManifest(context, pluginId)?.menuProviderClass ?: continue
+      val cls = loadClassOrNull(context, pluginId, providerClass) ?: continue
+      runCatching {
+        val provider = cls.getDeclaredConstructor().newInstance() as? PluginMenuHost ?: return@runCatching
+        for (spec in provider.getContextMenuItems(context)) {
+          items.add(pluginId to spec)
+        }
+      }
+    }
+    return items
+  }
+
+  @JvmStatic
+  fun collectDiagnostics(context: Context): String {
+    val sb = StringBuilder()
+    for (pluginId in installedPluginIds(context)) {
+      val diagClass = readManifest(context, pluginId)?.diagnosticsClass ?: continue
+      val cls = loadClassOrNull(context, pluginId, diagClass) ?: continue
+      runCatching {
+        val provider = cls.getDeclaredConstructor().newInstance() as? PluginDiagnosticsHost ?: return@runCatching
+        val text = provider.exportDiagnostics(context)
+        if (!text.isNullOrBlank()) {
+          sb.append("== Plugin: ").append(pluginId).append(" ==
+").append(text).append("
+")
+        }
+      }
+    }
+    return sb.toString()
   }
 
   private fun extractZipSafely(zipFile: File, destDir: File, maxBytes: Long) {

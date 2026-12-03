@@ -17,6 +17,8 @@
 package com.google.android.accessibility.talkback.appstore;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.ContentProvider;
 import android.app.Service;
 import android.content.Intent;
 import android.inputmethodservice.InputMethodService;
@@ -78,7 +80,59 @@ public class PluginAppComponentFactory extends CoreComponentFactory {
     return super.instantiateActivity(cl, className, intent);
   }
 
-  /** Safe no-op IME returned if Android binds a plugin keyboard after it was removed. */
+  @NonNull
+  @Override
+  public BroadcastReceiver instantiateReceiver(
+      @NonNull ClassLoader cl, @NonNull String className, @Nullable Intent intent)
+      throws InstantiationException, IllegalAccessException, ClassNotFoundException {
+    if (PluginManager.pluginIdForClass(className) != null) {
+      Class<?> loaded = PluginManager.loadClassOrNull(className);
+      if (loaded != null && BroadcastReceiver.class.isAssignableFrom(loaded)) {
+        try {
+          return (BroadcastReceiver) loaded.getDeclaredConstructor().newInstance();
+        } catch (Throwable t) {
+          LogUtils.e(TAG, t, "Failed to instantiate plugin receiver %s", className);
+        }
+      }
+      LogUtils.w(TAG, "Plugin receiver %s unavailable; using no-op", className);
+      return new BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context context, Intent i) {}
+      };
+    }
+    return super.instantiateReceiver(cl, className, intent);
+  }
+
+  @NonNull
+  @Override
+  public ContentProvider instantiateProvider(
+      @NonNull ClassLoader cl, @NonNull String className)
+      throws InstantiationException, IllegalAccessException, ClassNotFoundException {
+    if (PluginManager.pluginIdForClass(className) != null) {
+      Class<?> loaded = PluginManager.loadClassOrNull(className);
+      if (loaded != null && ContentProvider.class.isAssignableFrom(loaded)) {
+        try {
+          return (ContentProvider) loaded.getDeclaredConstructor().newInstance();
+        } catch (Throwable t) {
+          LogUtils.e(TAG, t, "Failed to instantiate plugin provider %s", className);
+        }
+      }
+      LogUtils.w(TAG, "Plugin provider %s unavailable; using no-op", className);
+      return new UnavailablePluginProvider();
+    }
+    return super.instantiateProvider(cl, className);
+  }
+
+  public static final class UnavailablePluginProvider extends ContentProvider {
+    @Override public boolean onCreate() { return false; }
+    @Override public android.database.Cursor query(@NonNull android.net.Uri u, String[] p, String s, String[] a, String o) { return null; }
+    @Override public String getType(@NonNull android.net.Uri u) { return null; }
+    @Override public android.net.Uri insert(@NonNull android.net.Uri u, android.content.ContentValues v) { return null; }
+    @Override public int delete(@NonNull android.net.Uri u, String s, String[] a) { return 0; }
+    @Override public int update(@NonNull android.net.Uri u, android.content.ContentValues v, String s, String[] a) { return 0; }
+  }
+
+    /** Safe no-op IME returned if Android binds a plugin keyboard after it was removed. */
   public static final class UnavailableInputMethodService extends InputMethodService {
     @Override
     public void onCreate() {
