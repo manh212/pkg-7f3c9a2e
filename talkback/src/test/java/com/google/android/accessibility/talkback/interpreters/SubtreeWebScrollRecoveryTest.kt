@@ -5,11 +5,14 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import com.google.android.accessibility.talkback.Pipeline
+import com.google.android.accessibility.utils.FormFactorUtils
 import java.time.Duration
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
@@ -18,6 +21,11 @@ import org.robolectric.util.ReflectionHelpers
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SubtreeWebScrollRecoveryTest {
+  @Before
+  fun setUp() {
+    FormFactorUtils.initialize(RuntimeEnvironment.getApplication())
+  }
+
   @Test fun theGeneralFallbackWaitsForWebScrollRecoveryAndStillRunsAfterIt() {
     val interpreter = SubtreeChangeEventInterpreter(null, null)
     interpreter.setActorState { null }
