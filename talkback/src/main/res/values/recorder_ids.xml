@@ -1,0 +1,55 @@
+<resources>
+    <item name="action_rename" type="id"/><item name="action_delete" type="id"/><item name="action_share" type="id"/>
+    <item name="action_options" type="id"/><item name="action_play" type="id"/><item name="action_previous" type="id"/>
+    <item name="action_next" type="id"/><item name="action_rewind" type="id"/><item name="action_forward" type="id"/>
+    <item name="action_speed" type="id"/><item name="action_close" type="id"/><item name="bottom_tabs" type="id"/>
+    <item name="playback_dock" type="id"/><item name="file_item" type="id"/>
+    <item name="action_next_tab" type="id"/><item name="action_previous_tab" type="id"/>
+<item name="toolbar" type="id"/><item name="toolbar_search" type="id"/><item name="toolbar_search_input" type="id"/>
+    <item name="action_start_recording" type="id"/>
+    <item name="action_pause_recording" type="id"/>
+    <item name="action_stop_recording" type="id"/>
+<item name="action_edit_file" type="id"/><item name="action_pin_file" type="id"/><item name="action_cloud_backup" type="id"/>
+<item name="action_favorite" type="id"/>
+<item name="action_setting_0" type="id"/>
+<item name="action_setting_1" type="id"/>
+<item name="action_setting_2" type="id"/>
+<item name="action_setting_3" type="id"/>
+<item name="action_setting_4" type="id"/>
+<item name="action_setting_5" type="id"/>
+<item name="action_setting_6" type="id"/>
+<item name="action_setting_7" type="id"/>
+<item name="action_setting_8" type="id"/>
+<item name="action_setting_9" type="id"/>
+<item name="action_setting_10" type="id"/>
+<item name="action_setting_11" type="id"/>
+<item name="action_setting_12" type="id"/>
+<item name="action_setting_13" type="id"/>
+<item name="action_setting_14" type="id"/>
+<item name="action_setting_15" type="id"/>
+<item name="action_setting_16" type="id"/>
+<item name="action_setting_17" type="id"/>
+<item name="action_setting_18" type="id"/>
+<item name="action_setting_19" type="id"/>
+<item name="action_setting_20" type="id"/>
+<item name="action_setting_21" type="id"/>
+<item name="action_setting_22" type="id"/>
+<item name="action_setting_23" type="id"/>
+<item name="action_setting_24" type="id"/>
+<item name="action_setting_25" type="id"/>
+<item name="action_setting_26" type="id"/>
+<item name="action_setting_27" type="id"/>
+<item name="action_setting_28" type="id"/>
+<item name="action_setting_29" type="id"/>
+<item name="action_setting_30" type="id"/>
+<item name="action_setting_31" type="id"/>
+<item name="action_setting_32" type="id"/>
+<item name="action_setting_33" type="id"/>
+<item name="action_setting_34" type="id"/>
+<item name="action_setting_35" type="id"/>
+<item name="action_setting_36" type="id"/>
+<item name="action_setting_37" type="id"/>
+<item name="action_setting_38" type="id"/>
+<item name="action_setting_39" type="id"/>
+    <item name="recorder_pause_resume" type="id"/><item name="recorder_stop" type="id"/>
+</resources>

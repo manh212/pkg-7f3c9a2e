@@ -1,0 +1,16 @@
+<resources>
+    <style name="RecorderAppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#174B72</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#123957</item>
+        <item name="android:navigationBarColor">#123957</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <style name="QuickRecordTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>
