@@ -73,6 +73,86 @@
           android:name="android.view.im"
           android:resource="@xml/meridian_vietnamese_method" />
     </service>
+    <!-- Optional Meridian Recorder plugin components loaded from meridian_recorder.mpk -->
+    <activity
+        android:name="vn.ghiam.cuocgoi.MainActivity"
+        android:enabled="false"
+        android:exported="true"
+        android:label="Meridian Recorder"
+        android:theme="@style/RecorderAppTheme"
+        android:configChanges="orientation|screenSize|keyboardHidden"
+        tools:ignore="MissingClass" />
+    <activity
+        android:name="vn.ghiam.cuocgoi.PermissionSetupActivity"
+        android:enabled="false"
+        android:exported="false"
+        android:theme="@style/RecorderAppTheme"
+        tools:ignore="MissingClass" />
+    <activity
+        android:name="vn.ghiam.cuocgoi.QuickRecordActivity"
+        android:enabled="false"
+        android:exported="true"
+        android:theme="@style/QuickRecordTheme"
+        android:taskAffinity=""
+        android:launchMode="singleInstance"
+        android:excludeFromRecents="true"
+        tools:ignore="MissingClass" />
+    <activity
+        android:name="vn.ghiam.cuocgoi.PostRecordActivity"
+        android:enabled="false"
+        android:exported="false"
+        android:theme="@style/QuickRecordTheme"
+        android:taskAffinity=""
+        android:launchMode="singleInstance"
+        android:excludeFromRecents="true"
+        tools:ignore="MissingClass" />
+    <service
+        android:name="vn.ghiam.cuocgoi.RecordService"
+        android:enabled="false"
+        android:exported="false"
+        android:stopWithTask="false"
+        android:foregroundServiceType="microphone|camera|mediaProjection|specialUse"
+        tools:ignore="MissingClass">
+      <property
+          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+          android:value="User enabled persistent recorder controls and automatic call recording readiness with visible notification" />
+    </service>
+    <service
+        android:name="vn.ghiam.cuocgoi.CallerNotices"
+        android:enabled="false"
+        android:exported="true"
+        android:label="Meridian Recorder — lọc người gọi"
+        android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+        tools:ignore="MissingClass">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+    <receiver
+        android:name="vn.ghiam.cuocgoi.ScheduleReceiver"
+        android:enabled="false"
+        android:exported="false"
+        tools:ignore="MissingClass">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+      </intent-filter>
+    </receiver>
+    <provider
+        android:name="vn.ghiam.cuocgoi.ShareProvider"
+        android:authorities="${applicationId}.recorder.files"
+        android:enabled="false"
+        android:exported="false"
+        android:grantUriPermissions="true"
+        tools:ignore="MissingClass" />
+    <provider
+        android:name="vn.ghiam.cuocgoi.BridgeProvider"
+        android:authorities="${applicationId}.recorder.bridge"
+        android:enabled="false"
+        android:exported="true"
+        tools:ignore="MissingClass" />
   </application>
 
 </manifest>
