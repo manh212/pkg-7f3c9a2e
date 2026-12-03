@@ -157,7 +157,7 @@ object TraversalTreeCache {
     localTree = tree
   }
 
-  internal fun useWholeOrderForCompose(root: AccessibilityNodeInfoCompat) {
+  @JvmStatic fun useWholeOrderForCompose(root: AccessibilityNodeInfoCompat) {
     wholeOrderWindowId = root.windowId
     localTree = null
   }
