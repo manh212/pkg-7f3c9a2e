@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.appstore
 
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
+import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
@@ -18,8 +19,24 @@ import android.view.accessibility.AccessibilityEvent
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager
 import com.google.android.accessibility.talkback.notificationlist.NotificationListService
+import com.google.android.accessibility.talkback.notifications.NotificationReader
+import android.content.Intent
+import android.graphics.BitmapFactory
+import com.google.android.accessibility.talkback.commands.AppGestureFragment
+import com.google.android.accessibility.talkback.commands.Commands
+import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.directtouch.DirectTouchSettings
+import com.google.android.accessibility.talkback.floatingkeys.LegacyFloatingKeyMigration
+import com.google.android.accessibility.talkback.labeling.LabelManagerPackageActivity
 import com.google.android.accessibility.talkback.pause.PauseController
+import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
+import com.google.android.accessibility.talkback.recognition.QrBarcodeRecognizer
+import com.google.android.accessibility.talkback.timer.CountdownAlarm
+import com.google.android.accessibility.talkback.timer.Stopwatch
+import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.libraries.accessibility.utils.log.LogUtils
+import java.io.File
+import java.util.function.Consumer
 
 object LauncherRuntimeBridge {
   const val SETTINGS = "meridian_launcher_runtime"
@@ -30,10 +47,17 @@ object LauncherRuntimeBridge {
   const val PLAY = 3
   const val DISMISS = 4
   const val OPEN_PANEL = 5
+  const val RUN_COMMAND = 6
+  const val SEARCH_COMMANDS = 7
+  const val SYNC_MACROS = 8
+  const val TOGGLE_DIRECT_TOUCH = 9
+  const val OPEN_A11Y_SETTINGS = 10
+  const val RECOGNIZE_QR = 11
   const val KEY_NAME = "name"
   const val KEY_PACKAGE = "package"
   const val KEY_CLASS = "class"
   const val KEY_STEPS = "steps"
+  const val KEY_COUNTS_ONLY = "counts_only"
   private const val RUNTIME_ENTRY = "com.ngocnhi.meridian.MeridianKeysService"
   private const val REC_PENDING = "rec_pending"
   private const val NOTIFICATION_LIMIT = 200_000
@@ -59,6 +83,12 @@ object LauncherRuntimeBridge {
   fun isSetting(key: String): Boolean =
     key.startsWith("keys_") || key.startsWith("nav_") || key.startsWith("fn_") ||
       key == "side_mode" || key == "phone_brand"
+
+  @JvmStatic
+  fun hasLegacyFloatingKeys(context: Context): Boolean =
+    preferences(context).getBoolean(ENABLED, false) &&
+      PluginManager.readManifest(context, MeridianLauncherIntegration.PLUGIN_ID)?.minHostApi ==
+        MeridianLauncherIntegration.RUNTIME_API
 
   @JvmStatic
   fun onEvent(context: Context, event: AccessibilityEvent) {
@@ -101,6 +131,12 @@ object LauncherRuntimeBridge {
     val prefs = preferences(context)
     when (command) {
       SYNC -> {
+        val installed = PluginManager.readManifest(context, MeridianLauncherIntegration.PLUGIN_ID)
+        if ((installed?.minHostApi ?: 0) >= MeridianLauncherIntegration.EXTENDED_RUNTIME_API) {
+          LegacyFloatingKeyMigration.migrate(context, fields)
+          TalkBackService.getInstance()?.updateFloatingKeys()
+          return
+        }
         val previous = prefs.all.filterKeys(::isSetting)
         val settings = fields.keySet().filter(::isSetting).mapNotNull { key ->
           when (val value = fields.get(key)) {
@@ -124,8 +160,11 @@ object LauncherRuntimeBridge {
           if (previous[ENABLED] == true && settings[ENABLED] != true) stop()
         }
         if (settings[ENABLED] == true) ensureRuntime(context, false)
+        TalkBackService.getInstance()?.updateFloatingKeys()
       }
-      STATE -> if (receiver != null) requestState(context.applicationContext, receiver)
+      STATE -> if (receiver != null) requestState(
+        context.applicationContext, receiver, fields.getBoolean(KEY_COUNTS_ONLY),
+      )
       DISMISS -> {
         if (!canReadNotifications(context)) return
         val listener = NotificationListService.instance ?: return
@@ -147,6 +186,112 @@ object LauncherRuntimeBridge {
           if (fields.getBoolean(KEY_NAME)) AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
           else AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS,
         )
+      }
+      RUN_COMMAND -> {
+        val value = fields.getString(KEY_NAME).orEmpty()
+        val canResume = value == context.getString(R.string.shortcut_value_pause_or_resume_feedback)
+        if (value.isNotEmpty() && TalkBackService.isServiceActive() && (!PauseController.isPaused() || canResume) &&
+          context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
+        ) {
+          TalkBackService.getInstance()?.let { service ->
+            if (Commands.label(service, value) != null) {
+              service.performUnifiedCommand(value)
+            } else {
+              service.speakFloatingKeyFeedback(service.getString(R.string.command_launcher_unavailable))
+            }
+          }
+        }
+      }
+      SEARCH_COMMANDS -> {
+        if (receiver == null) return
+        val query = fields.getString(KEY_NAME).orEmpty().take(120)
+        val app = context.applicationContext
+        notificationWorker.post {
+          runCatching {
+            val matches = Commands.searchForLauncher(app, query)
+            val data = Bundle().apply {
+              putStringArrayList(MeridianLauncherRuntimeHost.COMMAND_VALUES, ArrayList(matches.map { it.value }))
+              putStringArrayList(MeridianLauncherRuntimeHost.COMMAND_LABELS, ArrayList(matches.map { it.label }))
+            }
+            sendResult(receiver, 1, data)
+          }.onFailure {
+            reportError(it)
+            sendResult(receiver, 0, null)
+          }
+        }
+      }
+      SYNC_MACROS -> {
+        LauncherMacroCommands.saveSyncedJson(context.applicationContext, fields.getString(KEY_STEPS).orEmpty())
+      }
+      TOGGLE_DIRECT_TOUCH -> {
+        val pkg = fields.getString(KEY_PACKAGE).orEmpty()
+        if (pkg.isEmpty() || pkg == context.packageName ||
+          context.packageManager.getLaunchIntentForPackage(pkg) == null
+        ) {
+          if (receiver != null) sendResult(receiver, 0, null)
+          return
+        }
+        val mainPrefs = SharedPreferencesUtils.getSharedPreferences(context.applicationContext)
+        val next = !DirectTouchSettings.isAppEnabled(mainPrefs, pkg)
+        DirectTouchSettings.setAppEnabled(mainPrefs, pkg, next)
+        if (receiver != null) {
+          sendResult(receiver, 1, Bundle().apply {
+            putBoolean(MeridianLauncherRuntimeHost.DIRECT_TOUCH_ENABLED, next)
+            putBoolean(MeridianLauncherRuntimeHost.DIRECT_TOUCH_MASTER_ENABLED,
+              DirectTouchSettings.isMasterEnabled(mainPrefs))
+          })
+        }
+      }
+      OPEN_A11Y_SETTINGS -> {
+        val pkg = fields.getString(KEY_PACKAGE).orEmpty()
+        val target = fields.getString(KEY_NAME).orEmpty()
+        if (pkg.isEmpty() || context.packageManager.getLaunchIntentForPackage(pkg) == null) return
+        val intent =
+          if (target == "custom_labels") {
+            Intent(context, LabelManagerPackageActivity::class.java).apply {
+              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              putExtra(LabelManagerPackageActivity.EXTRA_PACKAGE_NAME, pkg)
+            }
+          } else {
+            if (target != "app_gestures") return
+            Intent(context, TalkBackPreferencesActivity.TalkBackSubSettings::class.java).apply {
+              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              putExtra(TalkBackPreferencesActivity.FRAGMENT_NAME, AppGestureFragment::class.java.name)
+              putExtra(TalkBackPreferencesActivity.FRAGMENT_ARGS, Bundle().apply {
+                putString(AppGestureFragment.ARG_PACKAGE, pkg)
+              })
+            }
+          }
+        runCatching { context.startActivity(intent) }.onFailure(::reportError)
+      }
+      RECOGNIZE_QR -> {
+        if (receiver == null) return
+        val path = fields.getString(KEY_NAME).orEmpty()
+        val app = context.applicationContext
+        notificationWorker.post {
+          val suggestion = runCatching {
+            val directory = app.filesDir.canonicalFile
+            val image = File(path).canonicalFile
+            if (image.parentFile != directory || !QR_FILE_NAME.matches(image.name) ||
+              image.length() !in 1L..8_000_000L
+            ) return@runCatching null
+            val bitmapPath = image.path
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(bitmapPath, bounds)
+            if (bounds.outWidth !in 1..4096 || bounds.outHeight !in 1..4096) return@runCatching null
+            val bmp = BitmapFactory.decodeFile(bitmapPath, BitmapFactory.Options().apply {
+              if (maxOf(bounds.outWidth, bounds.outHeight) > 2048) inSampleSize = 2
+            }) ?: return@runCatching null
+            try {
+              QrBarcodeRecognizer(app).decode(bmp)?.spokenText?.take(80)
+            } finally {
+              bmp.recycle()
+            }
+          }.onFailure(::reportError).getOrNull()
+          sendResult(receiver, if (!suggestion.isNullOrBlank()) 1 else 0, Bundle().apply {
+            putString(MeridianLauncherRuntimeHost.QR_SUGGESTION, suggestion.orEmpty())
+          })
+        }
       }
       RECORD, PLAY -> {
         val packageName = fields.getString(KEY_PACKAGE).orEmpty()
@@ -220,7 +365,7 @@ object LauncherRuntimeBridge {
     return active
   }
 
-  private fun requestState(context: Context, receiver: ResultReceiver) {
+  private fun requestState(context: Context, receiver: ResultReceiver, countsOnly: Boolean) {
     if (!canReadNotifications(context) || !TalkBackService.isServiceActive()) {
       sendState(context, receiver, null)
       return
@@ -242,10 +387,12 @@ object LauncherRuntimeBridge {
     notificationRequestRunning = true
     if (!notificationWorker.post {
         runCatching {
-          val notifications = snapshot(context, listener)
+          val active = activeNotifications(context, listener)
+          val counts = snapshotCounts(active)
+          val notifications = if (countsOnly) arrayListOf() else snapshot(active)
           val ready = listener === NotificationListService.instance &&
             TalkBackService.isServiceActive() && canReadNotifications(context)
-          sendState(context, receiver, if (ready) notifications else null)
+          sendState(context, receiver, if (ready) counts else null, if (ready) notifications else arrayListOf())
         }.onFailure {
           reportError(it)
           sendResult(receiver, 0, null)
@@ -260,14 +407,20 @@ object LauncherRuntimeBridge {
   private fun sendState(
     context: Context,
     receiver: ResultReceiver,
-    notifications: ArrayList<StatusBarNotification>?,
+    counts: Bundle?,
+    notifications: ArrayList<StatusBarNotification> = arrayListOf(),
   ) {
     val prefs = preferences(context)
     val recording = prefs.getString(REC_PENDING, null)
+    val timerSummary = buildTimerStatus(context)
     val data = Bundle().apply {
       putString(MeridianLauncherRuntimeHost.RECORDING, recording)
-      putParcelableArrayList(MeridianLauncherRuntimeHost.NOTIFICATIONS, notifications ?: arrayListOf())
-      putBoolean(MeridianLauncherRuntimeHost.NOTIFICATIONS_READY, notifications != null)
+      putBundle(MeridianLauncherRuntimeHost.NOTIFICATION_COUNTS, counts ?: Bundle())
+      putParcelableArrayList(MeridianLauncherRuntimeHost.NOTIFICATIONS, notifications)
+      putBoolean(MeridianLauncherRuntimeHost.NOTIFICATIONS_READY, counts != null)
+      if (timerSummary.isNotEmpty()) {
+        putString(MeridianLauncherRuntimeHost.TIMER_STATUS, timerSummary)
+      }
     }
     if (sendResult(receiver, 1, data)) {
       if (recording != null) {
@@ -294,10 +447,45 @@ object LauncherRuntimeBridge {
         it.notification != null
     }
 
-  private fun snapshot(context: Context, listener: NotificationListService): ArrayList<StatusBarNotification> {
+  internal fun readLatestNotification(context: Context, speak: Consumer<String>) {
+    if (!canReadNotifications(context) || !TalkBackService.isServiceActive()) {
+      speak.accept(context.getString(R.string.command_device_notification_access))
+      return
+    }
+    NotificationListService.keepConnected(context, 8_000)
+    val app = context.applicationContext
+    val delay = if (NotificationListService.instance == null) 1_000L else 0L
+    main.postDelayed({
+      val listener = NotificationListService.instance
+      if (listener == null) {
+        speak.accept(app.getString(R.string.command_device_notifications_connecting))
+      } else {
+        notificationWorker.post {
+          val text = runCatching {
+            val item = activeNotifications(app, listener)
+              .filterNot { it.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0 }
+              .maxByOrNull { it.postTime } ?: return@runCatching null
+            val extras = item.notification.extras
+            listOfNotNull(
+              NotificationReader.appName(app, item.packageName),
+              extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.take(240),
+              extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.take(400),
+            ).filter { it.isNotBlank() }.joinToString(", ")
+          }.onFailure(::reportError).getOrNull()
+          main.post {
+            if (TalkBackService.isServiceActive() && !PauseController.isPaused() &&
+              runCatching { canReadNotifications(app) }.getOrDefault(false)
+            ) speak.accept(text ?: app.getString(R.string.command_device_no_active_notifications))
+          }
+        }
+      }
+    }, delay)
+  }
+
+  private fun snapshot(items: List<StatusBarNotification>): ArrayList<StatusBarNotification> {
     val result = arrayListOf<StatusBarNotification>()
     var bytes = 0
-    for (item in activeNotifications(context, listener).sortedByDescending { it.postTime }) {
+    for (item in items.sortedByDescending { it.postTime }) {
       val parcel = Parcel.obtain()
       val size = try {
         item.writeToParcel(parcel, 0)
@@ -314,7 +502,61 @@ object LauncherRuntimeBridge {
     return result
   }
 
+  private fun snapshotCounts(items: List<StatusBarNotification>): Bundle {
+    val fresh = HashMap<String, Int>()
+    val summaryOnly = HashMap<String, Int>()
+    for (item in items) {
+      val pkg = item.packageName ?: continue
+      val notice = item.notification ?: continue
+      if (pkg == "android" || item.isOngoing || !item.isClearable) continue
+      val summary = (notice.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+      if (summary) {
+        if (notice.number > 0) {
+          summaryOnly[pkg] = maxOf(summaryOnly[pkg] ?: 0, notice.number)
+        }
+        continue
+      }
+      val messages = runCatching {
+        @Suppress("DEPRECATION")
+        notice.extras?.getParcelableArray(Notification.EXTRA_MESSAGES)
+      }.getOrNull()
+      val count = if (messages != null && messages.isNotEmpty()) messages.size else maxOf(notice.number, 1)
+      fresh[pkg] = (fresh[pkg] ?: 0) + count
+    }
+    for ((pkg, count) in summaryOnly) {
+      fresh.putIfAbsent(pkg, count)
+    }
+    return Bundle().apply {
+      for ((pkg, count) in fresh) {
+        putInt(pkg, count)
+      }
+    }
+  }
+
+  private fun buildTimerStatus(context: Context): String {
+    val parts = mutableListOf<String>()
+    runCatching {
+      if (Stopwatch.isRunning(context)) {
+        val elapsed = Stopwatch.elapsedText(context)
+        if (!elapsed.isNullOrBlank()) parts.add("Bấm giờ $elapsed")
+      }
+    }
+    runCatching {
+      val now = System.currentTimeMillis()
+      val active = CountdownAlarm.alarms(context).filter { it.deadlineMillis > now }
+      if (active.isNotEmpty()) {
+        val next = active.minBy { it.deadlineMillis }
+        val mins = maxOf(1L, (next.deadlineMillis - now + 59_999L) / 60_000L)
+        val label = if (next.name.isNotBlank()) next.name else "Hẹn giờ"
+        parts.add("$label còn $mins phút")
+      }
+    }
+    return parts.joinToString(", ")
+  }
+
   private fun reportError(error: Throwable) {
     LogUtils.e("LauncherRuntimeBridge", error, "Meridian Launcher runtime operation failed")
   }
+
+  private val QR_FILE_NAME = Regex("qr_[0-9]+[.]png")
 }

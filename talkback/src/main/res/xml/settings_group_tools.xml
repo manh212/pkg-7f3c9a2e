@@ -30,5 +30,8 @@
         android:fragment="com.google.android.accessibility.talkback.monitor.FullScreenMonitorSettingsFragment"
         android:key="pref_full_screen_monitor"
         android:title="@string/full_screen_monitor_title" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:key="pref_meridian_launcher_settings"
+        android:title="@string/title_pref_meridian_launcher_settings" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 </PreferenceScreen>

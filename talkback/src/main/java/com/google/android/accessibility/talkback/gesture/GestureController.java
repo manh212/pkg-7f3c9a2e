@@ -489,6 +489,8 @@ public class GestureController {
       result = OpenAppActions.open(service, action);
     } else if (TapTextActions.isAction(action)) {
       result = TapTextActions.perform(service, action);
+    } else if (com.google.android.accessibility.talkback.appstore.LauncherMacroCommands.isAction(action)) {
+      result = com.google.android.accessibility.talkback.appstore.LauncherMacroCommands.perform(service, action);
     } else if (ScriptCommands.isCommand(action)) {
       // A script command saved as an action: a taught voice phrase or a gesture runs it.
       // Without a running script for it, the failure is spoken and nothing else runs.
@@ -1383,6 +1385,9 @@ public class GestureController {
               action,
               PluginCommands.extractNodeText(focused),
               text -> pipeline.returnFeedback(eventId, Feedback.speech(text)));
+    } else if (com.google.android.accessibility.talkback.commands.LauncherCommandActions.perform(
+        service, action, text -> pipeline.returnFeedback(eventId, Feedback.speech(text)))) {
+      result = true;
     } else if (ExtendedCommandActions.perform(
         service, action, text -> pipeline.returnFeedback(eventId, Feedback.speech(text)))) {
       result = true;

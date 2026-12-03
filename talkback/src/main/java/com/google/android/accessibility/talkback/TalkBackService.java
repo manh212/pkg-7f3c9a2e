@@ -670,6 +670,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   private int yieldedInputFlags;
   private final StartupUiGate startupUiGate = new StartupUiGate();
   private com.google.android.accessibility.talkback.gesture.extended.ExtendedGesturesController extendedGesturesController;
+  private com.google.android.accessibility.talkback.floatingkeys.FloatingKeysController floatingKeysController;
 
   /**
    * Tracks whether a touch is currently passed to the app. Focus restoration leaves focus
@@ -1187,6 +1188,10 @@ public class TalkBackService extends AccessibilityServiceCompat
       extendedGesturesController.stop();
       extendedGesturesController = null;
     }
+    if (floatingKeysController != null) {
+      floatingKeysController.stop();
+      floatingKeysController = null;
+    }
     stopTouchInteractionMonitor();
     if (gestureController != null) {
       gestureController.shutdown();
@@ -1280,6 +1285,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   @Override
   public void onConfigurationChanged(Configuration newConfig) {
     if (extendedGesturesController != null) extendedGesturesController.configurationChanged(newConfig);
+    if (floatingKeysController != null) floatingKeysController.onConfigurationChanged(newConfig);
     this.getTheme().applyStyle(R.style.TalkbackBaseTheme, /* force= */ true);
 
     // onConfigurationChanged may be called before TalkBack initialization. To avoid crash, each
@@ -1605,6 +1611,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
     if (directTouchController != null) {
       directTouchController.onAccessibilityEvent(event);
+    if (floatingKeysController != null) {
+      floatingKeysController.onAccessibilityEvent(event);
+    }
     }
     if (singleTapTypingController != null) {
       singleTapTypingController.onAccessibilityEvent(event);
@@ -4289,6 +4298,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       menuManager.dismissAll();
     }
     if (extendedGesturesController != null) extendedGesturesController.stop();
+    if (floatingKeysController != null) floatingKeysController.stop();
     if (!isServiceActive()) {
       LogUtils.e(TAG, "Attempted to suspend while already suspended");
       return;
@@ -5256,6 +5266,9 @@ public class TalkBackService extends AccessibilityServiceCompat
       if (extendedGesturesController != null) {
         extendedGesturesController.stop();
       }
+      if (floatingKeysController != null) {
+        floatingKeysController.stop();
+      }
       stopTouchInteractionMonitor();
       if (FeatureSupport.supportPassthrough() && passThroughModeActor != null) {
         passThroughModeActor.resetForScreenReaderHandoff();
@@ -5520,6 +5533,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   private void updateExtendedGestures() {
+    updateFloatingKeys();
     if (prefs == null || gestureController == null) return;
     if (extendedGesturesController == null) {
       if (!com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.isEnabled(prefs)
@@ -5531,6 +5545,33 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
     extendedGesturesController.update(
         isServiceActive() && !PauseController.isPaused() && !yieldingToOtherScreenReader);
+  }
+
+  public void updateFloatingKeys() {
+    if (prefs == null) return;
+    boolean shouldBeActive =
+        isServiceActive()
+            && !PauseController.isPaused()
+            && !yieldingToOtherScreenReader
+            && !com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge
+                .hasLegacyFloatingKeys(this);
+    if (floatingKeysController == null) {
+      if (!shouldBeActive
+          || !com.google.android.accessibility.talkback.floatingkeys.FloatingKeySettings.isEnabled(
+              prefs)) {
+        return;
+      }
+      floatingKeysController =
+          new com.google.android.accessibility.talkback.floatingkeys.FloatingKeysController(
+              this, prefs);
+    }
+    floatingKeysController.update(shouldBeActive);
+  }
+
+  public void speakFloatingKeyFeedback(String text) {
+    if (pipeline != null && text != null && !text.isEmpty()) {
+      pipeline.getFeedbackReturner().returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(text));
+    }
   }
 
   @Override
@@ -5687,6 +5728,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (extendedGesturesController != null) {
       extendedGesturesController.stop();
     }
+    if (floatingKeysController != null) {
+      floatingKeysController.stop();
+    }
     if (VERSION.SDK_INT >= Build.VERSION_CODES.R && getServiceInfo() != null) {
       for (Display display : WindowUtils.getAllDisplays(getApplicationContext())) {
         setTouchExplorationPassthroughRegion(display.getDisplayId(), new Region());
@@ -5815,6 +5859,15 @@ public class TalkBackService extends AccessibilityServiceCompat
           } else {
             extendedGesturesController.refreshEdges(
                 isServiceActive() && !PauseController.isPaused() && !yieldingToOtherScreenReader);
+          }
+          return;
+        }
+        if (com.google.android.accessibility.talkback.floatingkeys.FloatingKeySettings.isPreferenceKey(
+            key)) {
+          if (floatingKeysController == null) {
+            updateFloatingKeys();
+          } else {
+            floatingKeysController.onPreferenceChanged(key);
           }
           return;
         }

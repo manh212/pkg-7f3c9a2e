@@ -82,9 +82,17 @@ object SystemPanelClicker {
 
   /** Clicks the tile named [label] in the system's quick settings. */
   fun click(label: String, onDone: (Result) -> Unit) {
-    val target = normalize(label)
+    clickAny(listOf(label), onDone)
+  }
+
+  fun clickAny(labels: List<String>, onDone: (Result) -> Unit) {
+    val targets = labels.map(::normalize).filter(String::isNotEmpty)
+    if (targets.isEmpty()) {
+      onDone(Result.NotFound)
+      return
+    }
     start(onDone = { onDone(Result.Failed) }) { job, roots, settled ->
-      val node = roots.firstNotNullOfOrNull { findTile(it, target) }
+      val node = roots.firstNotNullOfOrNull { findTile(it, targets) }
       when {
         node != null -> {
           val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
@@ -275,12 +283,14 @@ object SystemPanelClicker {
       emptyList()
     }
 
-  /** The tile whose name starts with [target], within the pager of tiles if there is one. */
-  private fun findTile(root: AccessibilityNodeInfo, target: String): AccessibilityNodeInfo? {
+  private fun findTile(root: AccessibilityNodeInfo, targets: List<String>): AccessibilityNodeInfo? {
     val within = pager(root) ?: root
     val named =
       nodes(within).firstOrNull { node ->
-        listOfNotNull(node.contentDescription, node.text).any { normalize(it).startsWith(target) }
+        listOfNotNull(node.contentDescription, node.text).any { label ->
+          val normalized = normalize(label)
+          targets.any { normalized.startsWith(it) }
+        }
       } ?: return null
     return clickable(named)
   }

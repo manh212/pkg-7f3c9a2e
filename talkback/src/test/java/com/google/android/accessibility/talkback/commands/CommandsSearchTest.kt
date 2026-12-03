@@ -69,6 +69,18 @@ class CommandsSearchTest {
   }
 
   @Test
+  fun launcherSearchUsesTheCommandShownInMeridian() {
+    val context = controller.get()
+    val command = LauncherCommandActions.Action.SCREEN_RECORDING
+    val matches = Commands.searchForLauncher(context, "ghi man hinh")
+    assertEquals(1, matches.count { it.value == command.value })
+    assertEquals(context.getString(command.label), matches.single { it.value == command.value }.label)
+    search().setQuery("ghi man hinh", false)
+    assertNotNull(fragment().findPreference<Preference>("pref_cmd_row_${command.value}"))
+    assertTrue(Commands.searchForLauncher(context, " ").isEmpty())
+  }
+
+  @Test
   fun typingFiltersImmediatelyAndComposingVietnameseKeepsResults() {
     val fragment = fragment()
     val search = search()

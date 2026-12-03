@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.appstore
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 
 /**
@@ -18,11 +19,28 @@ internal object MeridianLauncherIntegration {
   const val MIN_HOST_API = 8
   const val LAYOUT_IMPORT_API = 9
   const val RUNTIME_API = 10
+  const val EXTENDED_RUNTIME_API = 11
+  const val ACTION_OPEN_DRAWER = "com.ngocnhi.meridian.OPEN_APPS"
+  const val ACTION_OPEN_SETTINGS = "com.ngocnhi.meridian.ACTION_OPEN_SETTINGS"
 
   fun isLauncher(manifest: PluginManager.Manifest): Boolean =
     manifest.id == PLUGIN_ID && manifest.type == PluginManager.TYPE_APP &&
       manifest.entryClass == ENTRY_CLASS && manifest.minHostApi >= MIN_HOST_API &&
       manifest.dex == "classes.dex"
+
+  fun isAvailable(context: Context, minApi: Int = MIN_HOST_API): Boolean =
+    PluginManager.readManifest(context, PLUGIN_ID)?.let { isLauncher(it) && it.minHostApi >= minApi } == true &&
+      PluginManager.isInstalled(context, PLUGIN_ID)
+
+  fun open(context: Context, action: String): Boolean {
+    if (!isAvailable(context)) return false
+    return runCatching {
+      context.startActivity(
+        Intent(context, MeridianLauncherActivity::class.java).setAction(action)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+      )
+    }.isSuccess
+  }
 
   fun createHost(context: Context): MeridianLauncherHost? {
     val manifest = PluginManager.readManifest(context, PLUGIN_ID) ?: return null
@@ -35,8 +53,7 @@ internal object MeridianLauncherIntegration {
   fun syncLauncher(context: Context) {
     val manager = context.packageManager
     val next =
-      if (PluginManager.readManifest(context, PLUGIN_ID)?.let(::isLauncher) == true &&
-          PluginManager.isInstalled(context, PLUGIN_ID)) {
+      if (isAvailable(context)) {
         PackageManager.COMPONENT_ENABLED_STATE_ENABLED
       } else {
         PackageManager.COMPONENT_ENABLED_STATE_DEFAULT

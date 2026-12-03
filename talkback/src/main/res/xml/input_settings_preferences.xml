@@ -79,22 +79,24 @@
         android:defaultValue="false"
         android:key="pref_volume_keys_managed"
         android:title="@string/volume_keys_managed_title" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+    <com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference
         android:defaultValue="1500"
         android:dependency="pref_volume_keys_managed"
-        android:entries="@array/volume_short_hold_delay_entries"
-        android:entryValues="@array/volume_short_hold_delay_values"
         android:key="pref_volume_short_hold_ms"
-        android:summary="%s"
-        android:title="@string/volume_short_hold_delay_title" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+        android:max="2000"
+        android:title="@string/volume_short_hold_delay_title"
+        app:min="500"
+        app:seekBarIncrement="100"
+        app:showSeekBarValue="true" />
+    <com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference
         android:defaultValue="4000"
         android:dependency="pref_volume_keys_managed"
-        android:entries="@array/volume_long_hold_delay_entries"
-        android:entryValues="@array/volume_long_hold_delay_values"
         android:key="pref_volume_long_hold_ms"
-        android:summary="%s"
-        android:title="@string/volume_long_hold_delay_title" />
+        android:max="4000"
+        android:title="@string/volume_long_hold_delay_title"
+        app:min="2000"
+        app:seekBarIncrement="200"
+        app:showSeekBarValue="true" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
         android:defaultValue="@bool/pref_volume_keys_adjust_speech_while_speaking_default"
         android:key="@string/pref_volume_keys_adjust_speech_while_speaking_key"
@@ -111,6 +113,15 @@
         android:defaultValue="false"
         android:key="pref_notification_volume_keys_stop"
         android:title="@string/input_settings_volume_stop_notifications_title" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="pref_input_floating_keys_category"
+      android:title="@string/title_pref_floating_keys">
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:fragment="com.google.android.accessibility.talkback.floatingkeys.FloatingKeysSettingsFragment"
+        android:key="pref_floating_keys_screen"
+        android:title="@string/title_pref_floating_keys" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory

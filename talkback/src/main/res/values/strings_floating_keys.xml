@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string translatable="false" name="title_pref_floating_keys">Phím nổi</string>
+    <string translatable="false" name="pref_floating_keys_enabled_title">Bật phím nổi</string>
+    <string translatable="false" name="pref_floating_keys_feedback_category">Phản hồi và tự ẩn</string>
+    <string translatable="false" name="pref_floating_keys_haptic_feedback_title">Rung khi chạm</string>
+    <string translatable="false" name="pref_floating_keys_speak_name_title">Đọc tên phím khi chạm</string>
+    <string translatable="false" name="pref_floating_keys_hide_in_call_title">Tự ẩn khi đang gọi</string>
+    <string translatable="false" name="pref_floating_keys_hide_landscape_title">Tự ẩn khi xoay ngang</string>
+
+    <string translatable="false" name="pref_floating_keys_side_category">Phím cạnh</string>
+    <string translatable="false" name="pref_floating_keys_side_enabled_title">Phím âm lượng và nguồn</string>
+    <string translatable="false" name="pref_floating_keys_side_left_title">Đặt phím cạnh bên trái</string>
+    <string translatable="false" name="pref_floating_keys_side_mode_title">Cách bấm phím cạnh</string>
+    <string translatable="false" name="pref_floating_keys_volume_stream_title">Loại âm lượng</string>
+    <string translatable="false" name="pref_floating_keys_side_offset_title">Vị trí phím cạnh (mm)</string>
+
+    <string translatable="false" name="pref_floating_keys_nav_category">Phím điều hướng</string>
+    <string translatable="false" name="pref_floating_keys_nav_enabled_title">Ba phím điều hướng</string>
+    <string translatable="false" name="pref_floating_keys_nav_hide_keyboard_title">Ẩn khi mở bàn phím</string>
+    <string translatable="false" name="pref_floating_keys_nav_a11y_key_title">Phím trình đọc màn hình</string>
+    <string translatable="false" name="pref_floating_keys_nav_a11y_left_title">Đặt phím trình đọc bên trái</string>
+    <string translatable="false" name="pref_floating_keys_nav_reversed_title">Đảo thứ tự phím điều hướng</string>
+    <string translatable="false" name="pref_floating_keys_nav_mode_title">Cách bấm phím điều hướng</string>
+    <string translatable="false" name="pref_floating_keys_nav_height_title">Chiều cao phím điều hướng (mm)</string>
+    <string translatable="false" name="pref_floating_keys_nav_offset_title">Khoảng nâng phím điều hướng (mm)</string>
+
+    <string-array translatable="false" name="floating_keys_side_mode_entries">
+        <item>Giữ để chỉnh</item>
+        <item>Chạm nhanh</item>
+    </string-array>
+    <string-array translatable="false" name="floating_keys_side_mode_values">
+        <item>classic</item>
+        <item>instant</item>
+    </string-array>
+
+    <string-array translatable="false" name="floating_keys_volume_stream_entries">
+        <item>Tự động</item>
+        <item>Phương tiện</item>
+        <item>Chuông</item>
+        <item>Trợ năng</item>
+    </string-array>
+    <string-array translatable="false" name="floating_keys_volume_stream_values">
+        <item>auto</item>
+        <item>media</item>
+        <item>ring</item>
+        <item>accessibility</item>
+    </string-array>
+
+    <string-array translatable="false" name="floating_keys_nav_mode_entries">
+        <item>Nhấc tay</item>
+        <item>Chạm ngay</item>
+    </string-array>
+    <string-array translatable="false" name="floating_keys_nav_mode_values">
+        <item>lift</item>
+        <item>touch</item>
+    </string-array>
+
+    <string translatable="false" name="commands_target_floating_key">Phím nổi</string>
+    <string translatable="false" name="commands_reset_floating_keys">Đặt lại phím nổi</string>
+    <string translatable="false" name="commands_floating_keys_disabled_hint">Hãy bật trong Cài đặt → Cài đặt đầu vào → Phím nổi trước khi gán lệnh.</string>
+
+    <string translatable="false" name="floating_key_slot_vol_up">Phím Tăng âm lượng nổi</string>
+    <string translatable="false" name="floating_key_slot_vol_down">Phím Giảm âm lượng nổi</string>
+    <string translatable="false" name="floating_key_slot_power">Phím Nguồn nổi</string>
+    <string translatable="false" name="floating_key_slot_back">Phím Quay lại nổi</string>
+    <string translatable="false" name="floating_key_slot_home">Phím Màn hình chính nổi</string>
+    <string translatable="false" name="floating_key_slot_recents">Phím Ứng dụng gần đây nổi</string>
+    <string translatable="false" name="floating_key_slot_a11y">Phím Trình đọc màn hình nổi</string>
+    <string translatable="false" name="floating_key_slot_vol_up_hold">Giữ phím Tăng âm lượng nổi</string>
+    <string translatable="false" name="floating_key_slot_vol_down_hold">Giữ phím Giảm âm lượng nổi</string>
+    <string translatable="false" name="floating_key_slot_power_hold">Giữ phím Nguồn nổi</string>
+    <string translatable="false" name="floating_key_slot_back_hold">Giữ phím Quay lại nổi</string>
+    <string translatable="false" name="floating_key_slot_home_hold">Giữ phím Màn hình chính nổi</string>
+    <string translatable="false" name="floating_key_slot_recents_hold">Giữ phím Ứng dụng gần đây nổi</string>
+    <string translatable="false" name="floating_key_slot_a11y_hold">Giữ phím Trình đọc màn hình nổi</string>
+    <string name="commands_category_launcher_macros">Thao tác từ Meridian Launcher</string>
+
+    <string translatable="false" name="title_pref_meridian_launcher_settings">Cài đặt trình khởi chạy</string>
+</resources>

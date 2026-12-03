@@ -27,6 +27,7 @@ import com.google.android.accessibility.talkback.preference.TalkBackPreferencesA
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity.TalkBackSubSettings
 import com.google.android.accessibility.talkback.quicksettings.QuickControl
 import com.google.android.accessibility.talkback.quicksettings.QuickControls
+import com.google.android.accessibility.talkback.quicksettings.SystemPanelClicker
 import com.google.android.accessibility.talkback.recognition.LiveRecognitionActivity
 import com.google.android.accessibility.talkback.recognition.RecognitionMode
 import com.google.android.accessibility.utils.SharedPreferencesUtils
@@ -64,6 +65,12 @@ object ExtendedCommandActions {
       QuickControl.EXTRA_DIM,
       QuickControl.BATTERY_SAVER,
       QuickControl.AIRPLANE_MODE,
+      QuickControl.MOBILE_DATA,
+      QuickControl.LOCATION,
+      QuickControl.HOTSPOT,
+      QuickControl.NFC,
+      QuickControl.DARK_THEME,
+      QuickControl.NIGHT_LIGHT,
     )
 
   @Volatile private var cachedQuickControls: QuickControls? = null
@@ -204,6 +211,24 @@ object ExtendedCommandActions {
   ) {
     val controls = quickControls(context)
     val label = context.getString(control.title)
+
+    if (control == QuickControl.NIGHT_LIGHT &&
+      (!controls.isAvailable(control) || controls.isOn(control) == null)
+    ) {
+      SystemPanelClicker.clickAny(
+        listOf("Bảo vệ mắt", "Chế độ đọc sách", "Reading mode", "Eye comfort shield", "Night Light"),
+      ) { result ->
+        when (result) {
+          is SystemPanelClicker.Result.Clicked -> {
+            val text = result.state?.toString()?.takeIf { it.isNotBlank() }
+              ?: context.getString(R.string.command_device_tile_clicked_fmt, label)
+            speak.accept(text)
+          }
+          else -> speak.accept(context.getString(R.string.command_feedback_unavailable_fmt, label))
+        }
+      }
+      return
+    }
 
     if (!controls.isAvailable(control)) {
       speak.accept(context.getString(R.string.command_feedback_unavailable_fmt, label))

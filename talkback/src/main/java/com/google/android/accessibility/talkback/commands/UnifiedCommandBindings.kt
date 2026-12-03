@@ -22,6 +22,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.gesture.AppGestures
 import com.google.android.accessibility.talkback.gesture.CustomMenus
 import com.google.android.accessibility.talkback.gesture.GestureProfiles
+import com.google.android.accessibility.talkback.floatingkeys.FloatingKeySettings
 import com.google.android.accessibility.talkback.gesture.TapTextActions
 import com.google.android.accessibility.talkback.gesture.extended.EdgeGesture
 import com.google.android.accessibility.talkback.keyboard.KeyComboManager
@@ -46,6 +47,7 @@ object UnifiedCommandBindings {
     BACK_TAP,
     KEYBOARD_SHORTCUT,
     VOLUME_KEY,
+    FLOATING_KEY,
     MERIDIAN_MENU,
     CUSTOM_MENU,
     GESTURE_PROFILE,
@@ -58,6 +60,7 @@ object UnifiedCommandBindings {
     BACK_TAP,
     KEYBOARD_SHORTCUTS,
     VOLUME_KEYS,
+    FLOATING_KEYS,
     MERIDIAN_MENU,
     ALL,
   }
@@ -71,6 +74,8 @@ object UnifiedCommandBindings {
   )
 
   data class VolumeSlot(val key: String, val label: String)
+
+  data class FloatingKeySlotEntry(val slot: FloatingKeySettings.Slot, val label: String)
 
   private data class BuiltinMenuMapping(
     val shortcutValueRes: Int,
@@ -325,6 +330,23 @@ object UnifiedCommandBindings {
     prefs.edit().putString(slotKey, context.getString(R.string.shortcut_value_unassigned)).apply()
   }
 
+  fun activeFloatingKeySlots(context: Context, prefs: SharedPreferences): List<FloatingKeySlotEntry> =
+    FloatingKeySettings.activeSlots(prefs).map { slot ->
+      FloatingKeySlotEntry(slot, context.getString(slot.labelRes))
+    }
+
+  fun assignFloatingKeySlot(
+    prefs: SharedPreferences,
+    slot: FloatingKeySettings.Slot,
+    commandValue: String,
+  ) {
+    prefs.edit().putString(slot.prefKey, commandValue).apply()
+  }
+
+  fun clearFloatingKeySlot(context: Context, prefs: SharedPreferences, slotKey: String) {
+    prefs.edit().putString(slotKey, context.getString(R.string.shortcut_value_unassigned)).apply()
+  }
+
   fun assignToProfile(
     prefs: SharedPreferences,
     profileId: String,
@@ -427,6 +449,14 @@ object UnifiedCommandBindings {
       val value = prefs.getString(slot.key, unassigned) ?: unassigned
       if (value.isNotEmpty() && value != unassigned) {
         put(value, BindingEntry(TargetKind.VOLUME_KEY, slot.label, slot.key))
+      }
+    }
+
+    // 3b. Floating keys (active slots show their default or custom assignment)
+    for (slot in FloatingKeySettings.activeSlots(prefs)) {
+      val value = FloatingKeySettings.assignedCommand(context, prefs, slot)
+      if (value.isNotEmpty() && value != unassigned) {
+        put(value, BindingEntry(TargetKind.FLOATING_KEY, context.getString(slot.labelRes), slot.prefKey))
       }
     }
 
@@ -545,6 +575,7 @@ object UnifiedCommandBindings {
       TargetKind.BACK_TAP -> prefs.edit().putString(entry.slotKey, unassigned).apply()
       TargetKind.EDGE_GESTURE -> clearEdgeGesture(context, prefs, entry.slotKey)
       TargetKind.VOLUME_KEY -> clearVolumeSlot(context, prefs, entry.slotKey)
+      TargetKind.FLOATING_KEY -> clearFloatingKeySlot(context, prefs, entry.slotKey)
       TargetKind.KEYBOARD_SHORTCUT -> {
         keyComboManager.keyComboModel?.clearKeyCombo(entry.slotKey)
       }
@@ -589,6 +620,11 @@ object UnifiedCommandBindings {
     if (scope == ResetScope.VOLUME_KEYS || scope == ResetScope.ALL) {
       for (slot in volumeSlots(context)) {
         editor.remove(slot.key)
+      }
+    }
+    if (scope == ResetScope.FLOATING_KEYS || scope == ResetScope.ALL) {
+      for (slot in FloatingKeySettings.Slot.entries) {
+        editor.remove(slot.prefKey)
       }
     }
     if (scope == ResetScope.MERIDIAN_MENU || scope == ResetScope.ALL) {

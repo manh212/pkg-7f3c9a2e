@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:key="pref_floating_keys_screen">
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="false"
+      android:key="pref_floating_keys_enabled"
+      android:title="@string/pref_floating_keys_enabled_title" />
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="pref_floating_keys_feedback_category"
+      android:title="@string/pref_floating_keys_feedback_category">
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:dependency="pref_floating_keys_enabled"
+        android:key="pref_floating_keys_haptic_feedback"
+        android:title="@string/pref_floating_keys_haptic_feedback_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:dependency="pref_floating_keys_enabled"
+        android:key="pref_floating_keys_speak_name"
+        android:title="@string/pref_floating_keys_speak_name_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:dependency="pref_floating_keys_enabled"
+        android:key="pref_floating_keys_hide_in_call"
+        android:title="@string/pref_floating_keys_hide_in_call_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="false"
+        android:dependency="pref_floating_keys_enabled"
+        android:key="pref_floating_keys_hide_landscape"
+        android:title="@string/pref_floating_keys_hide_landscape_title" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="pref_floating_keys_side_category"
+      android:title="@string/pref_floating_keys_side_category">
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:dependency="pref_floating_keys_enabled"
+        android:key="pref_floating_keys_side_enabled"
+        android:title="@string/pref_floating_keys_side_enabled_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="false"
+        android:dependency="pref_floating_keys_side_enabled"
+        android:key="pref_floating_keys_side_left"
+        android:title="@string/pref_floating_keys_side_left_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+        android:defaultValue="classic"
+        android:dependency="pref_floating_keys_side_enabled"
+        android:entries="@array/floating_keys_side_mode_entries"
+        android:entryValues="@array/floating_keys_side_mode_values"
+        android:key="pref_floating_keys_side_mode"
+        android:summary="%s"
+        android:title="@string/pref_floating_keys_side_mode_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+        android:defaultValue="auto"
+        android:dependency="pref_floating_keys_side_enabled"
+        android:entries="@array/floating_keys_volume_stream_entries"
+        android:entryValues="@array/floating_keys_volume_stream_values"
+        android:key="pref_floating_keys_volume_stream"
+        android:summary="%s"
+        android:title="@string/pref_floating_keys_volume_stream_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference
+        android:defaultValue="0"
+        android:dependency="pref_floating_keys_side_enabled"
+        android:key="pref_floating_keys_side_offset_mm"
+        android:max="40"
+        android:title="@string/pref_floating_keys_side_offset_title"
+        app:min="-30"
+        app:seekBarIncrement="2"
+        app:showSeekBarValue="true" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="pref_floating_keys_nav_category"
+      android:title="@string/pref_floating_keys_nav_category">
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="false"
+        android:dependency="pref_floating_keys_enabled"
+        android:key="pref_floating_keys_nav_enabled"
+        android:title="@string/pref_floating_keys_nav_enabled_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:dependency="pref_floating_keys_nav_enabled"
+        android:key="pref_floating_keys_nav_hide_keyboard"
+        android:title="@string/pref_floating_keys_nav_hide_keyboard_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="false"
+        android:dependency="pref_floating_keys_nav_enabled"
+        android:key="pref_floating_keys_nav_a11y_key"
+        android:title="@string/pref_floating_keys_nav_a11y_key_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="false"
+        android:dependency="pref_floating_keys_nav_a11y_key"
+        android:key="pref_floating_keys_nav_a11y_left"
+        android:title="@string/pref_floating_keys_nav_a11y_left_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="false"
+        android:dependency="pref_floating_keys_nav_enabled"
+        android:key="pref_floating_keys_nav_reversed"
+        android:title="@string/pref_floating_keys_nav_reversed_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+        android:defaultValue="lift"
+        android:dependency="pref_floating_keys_nav_enabled"
+        android:entries="@array/floating_keys_nav_mode_entries"
+        android:entryValues="@array/floating_keys_nav_mode_values"
+        android:key="pref_floating_keys_nav_mode"
+        android:summary="%s"
+        android:title="@string/pref_floating_keys_nav_mode_title" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference
+        android:defaultValue="9"
+        android:dependency="pref_floating_keys_nav_enabled"
+        android:key="pref_floating_keys_nav_height_mm"
+        android:max="15"
+        android:title="@string/pref_floating_keys_nav_height_title"
+        app:min="5"
+        app:seekBarIncrement="1"
+        app:showSeekBarValue="true" />
+
+    <com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference
+        android:defaultValue="0"
+        android:dependency="pref_floating_keys_nav_enabled"
+        android:key="pref_floating_keys_nav_offset_mm"
+        android:max="30"
+        android:title="@string/pref_floating_keys_nav_offset_title"
+        app:min="0"
+        app:seekBarIncrement="2"
+        app:showSeekBarValue="true" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+</PreferenceScreen>

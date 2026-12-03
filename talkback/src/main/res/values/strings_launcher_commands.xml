@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="command_launcher_open_drawer">Mở danh sách ứng dụng của Meridian Launcher</string>
+    <string name="command_launcher_open_settings">Mở cài đặt Meridian Launcher</string>
+    <string name="command_device_time_and_battery">Đọc giờ, ngày và pin</string>
+    <string name="command_device_ring_vibrate">Chuyển giữa chuông và rung</string>
+    <string name="command_device_ring_vibrate_on">Đã chuyển sang rung</string>
+    <string name="command_device_ring_vibrate_off">Đã bật chuông</string>
+    <string name="command_device_open_assistant">Mở trợ lý giọng nói của hệ thống</string>
+    <string name="command_device_split_screen">Chia đôi màn hình</string>
+    <string name="command_device_system_settings">Mở cài đặt hệ thống</string>
+    <string name="command_device_accessibility_settings">Mở cài đặt trợ năng</string>
+    <string name="command_device_system_a11y_shortcut">Kích hoạt phím tắt trợ năng của hệ thống</string>
+    <string name="command_value_device_system_a11y_shortcut" translatable="false">DEVICE_COMMAND:SYSTEM_ACCESSIBILITY_SHORTCUT</string>
+    <string name="command_device_wifi_settings">Mở cài đặt Wi-Fi</string>
+    <string name="command_device_bluetooth_settings">Mở cài đặt Bluetooth</string>
+    <string name="command_device_current_app">Đọc tên ứng dụng đang mở</string>
+    <string name="command_device_current_app_info">Mở thông tin ứng dụng đang mở</string>
+    <string name="command_device_volume_levels">Đọc mức âm lượng</string>
+    <string name="command_device_volume_level_fmt">%1$s, %2$d phần trăm</string>
+    <string name="command_device_latest_active_notification">Đọc thông báo mới nhất đang còn trên thanh thông báo</string>
+    <string name="command_device_notification_access">Cần cấp quyền truy cập thông báo cho Meridian</string>
+    <string name="command_device_notifications_connecting">Meridian đang kết nối với thông báo. Hãy thử lại.</string>
+    <string name="command_device_no_active_notifications">Không có thông báo nào</string>
+    <string name="command_device_camera">Mở máy ảnh</string>
+    <string name="command_device_dialer">Mở bàn phím gọi điện</string>
+    <string name="command_device_screen_record">Bấm nút Ghi màn hình</string>
+    <string name="command_device_quick_share">Bấm nút Chia sẻ nhanh</string>
+    <string name="command_device_dolby_atmos">Bấm nút Dolby Atmos</string>
+    <string name="command_device_copy_quick_settings_tiles">Sao chép tên các nút Cài đặt nhanh</string>
+    <string name="command_device_tile_clicked_fmt">Đã thực hiện %1$s</string>
+    <string name="command_device_tiles_copied_fmt">Đã sao chép tên %1$d nút vào khay nhớ tạm</string>
+    <string name="command_launcher_unavailable">Lệnh này hiện không có trong Meridian</string>
+    <string name="command_launcher_voice_search">Tìm bằng giọng nói</string>
+    <string name="command_launcher_voice_prompt">Nói nội dung cần tìm trong %1$s</string>
+    <string name="command_launcher_voice_unavailable">Máy chưa có dịch vụ nhận dạng giọng nói</string>
+    <string name="command_launcher_voice_paste">Ứng dụng không hỗ trợ tìm từ bên ngoài. Đã sao chép nội dung để bạn dán vào ô tìm kiếm.</string>
+    <string name="command_launcher_voice_search_unsupported">Ứng dụng không hỗ trợ tìm từ bên ngoài</string>
+</resources>

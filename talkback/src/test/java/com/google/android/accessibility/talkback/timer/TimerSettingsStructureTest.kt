@@ -140,7 +140,6 @@ class TimerSettingsStructureTest {
     assertEquals(
       listOf(
         "UpdatesFragment",
-        "KeyboardStoreFragment",
         "TextToSpeechSettingsFragment",
         "SpeechGroupFragment",
         "NavigationGroupFragment",
@@ -155,6 +154,7 @@ class TimerSettingsStructureTest {
         "ToolsGroupFragment",
         "SettingsProfilesFragment",
         "AdvancedGroupFragment",
+        "KeyboardStoreFragment",
         "HelpCenterGroupFragment",
       ),
       topLevel.map { it.second?.substringAfterLast('.') },

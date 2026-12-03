@@ -16,10 +16,23 @@
 
 package com.google.android.accessibility.talkback.preference.base;
 
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.provider.Settings;
+import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment;
+import com.google.android.accessibility.talkback.appstore.MeridianLauncherActivity;
+import com.google.android.accessibility.talkback.appstore.PluginManager;
 
-/** Main settings group holding the clock and stopwatch, translation and the text editor. */
+/** Main settings group holding tools including clock, translation, text editor, and launcher settings. */
 public class ToolsGroupFragment extends TalkBackPreferenceFragment {
+
+  private static final String KEY_LAUNCHER_SETTINGS = "pref_meridian_launcher_settings";
+  private static final String ACTION_OPEN_LAUNCHER_SETTINGS =
+      "com.ngocnhi.meridian.ACTION_OPEN_SETTINGS";
+  private static final String LAUNCHER_PLUGIN_ID = "meridian_launcher";
 
   public ToolsGroupFragment() {
     super(R.xml.settings_group_tools);
@@ -28,5 +41,47 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   @Override
   public CharSequence getTitle() {
     return getText(R.string.title_pref_group_tools);
+  }
+
+  @Override
+  public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
+    super.onCreatePreferences(savedInstanceState, rootKey);
+    Preference launcherPref = findPreference(KEY_LAUNCHER_SETTINGS);
+    if (launcherPref != null) {
+      launcherPref.setOnPreferenceClickListener(
+          preference -> {
+            openLauncherSettings();
+            return true;
+          });
+    }
+  }
+
+  private void openLauncherSettings() {
+    Context context = getContext();
+    if (context == null) return;
+    if (PluginManager.isInstalled(context, LAUNCHER_PLUGIN_ID)) {
+      try {
+        Intent intent = new Intent(context, MeridianLauncherActivity.class);
+        intent.setAction(ACTION_OPEN_LAUNCHER_SETTINGS);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(intent);
+        return;
+      } catch (RuntimeException ignored) {
+        // Fall through to Home settings below if launcher component is unavailable.
+      }
+    }
+    if (isAdded()) {
+      getParentFragmentManager()
+          .beginTransaction()
+          .replace(getId(), new KeyboardStoreFragment())
+          .addToBackStack(null)
+          .commit();
+      return;
+    }
+    try {
+      startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+    } catch (RuntimeException ignored) {
+      startActivity(new Intent(Settings.ACTION_SETTINGS));
+    }
   }
 }

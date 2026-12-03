@@ -218,6 +218,12 @@
         </activity>
 
         <activity
+            android:name="com.google.android.accessibility.talkback.appstore.LauncherVoiceSearchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
             android:name="com.google.android.accessibility.talkback.appstore.VnspeakSettingsActivity"
             android:exported="true"
             android:label="@string/vnspeak_title"

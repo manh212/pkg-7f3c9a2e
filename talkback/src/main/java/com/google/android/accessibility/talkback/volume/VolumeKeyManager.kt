@@ -474,14 +474,20 @@ object VolumeKeyManager {
       !stateMatches
   }
 
-  internal fun readShortHoldMs(prefs: SharedPreferences): Long {
-    val raw = prefs.getString(KEY_SHORT_HOLD_MS, DEFAULT_SHORT_HOLD_MS.toString())?.toLongOrNull()
-    return (raw ?: DEFAULT_SHORT_HOLD_MS).coerceIn(500L, 2000L)
+  private fun readHoldMsCompat(prefs: SharedPreferences, key: String, defaultMs: Long): Long {
+    val raw = prefs.all[key] ?: return defaultMs
+    return when (raw) {
+      is Number -> raw.toLong()
+      is String -> raw.toLongOrNull() ?: defaultMs
+      else -> defaultMs
+    }
   }
 
+  internal fun readShortHoldMs(prefs: SharedPreferences): Long =
+    readHoldMsCompat(prefs, KEY_SHORT_HOLD_MS, DEFAULT_SHORT_HOLD_MS).coerceIn(500L, 2000L)
+
   internal fun readLongHoldMs(prefs: SharedPreferences, shortHoldMs: Long = readShortHoldMs(prefs)): Long {
-    val raw = prefs.getString(KEY_LONG_HOLD_MS, DEFAULT_LONG_HOLD_MS.toString())?.toLongOrNull()
-    val configured = (raw ?: DEFAULT_LONG_HOLD_MS).coerceIn(2000L, 4000L)
+    val configured = readHoldMsCompat(prefs, KEY_LONG_HOLD_MS, DEFAULT_LONG_HOLD_MS).coerceIn(2000L, 4000L)
     return maxOf(configured, shortHoldMs + MIN_HOLD_GAP_MS)
   }
 

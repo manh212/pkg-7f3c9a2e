@@ -40,6 +40,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.commands.UnifiedCommandBindings.BindingEntry
 import com.google.android.accessibility.talkback.commands.UnifiedCommandBindings.ResetScope
 import com.google.android.accessibility.talkback.commands.UnifiedCommandBindings.TargetKind
+import com.google.android.accessibility.talkback.floatingkeys.FloatingKeySettings
 import com.google.android.accessibility.talkback.gesture.AppGestures
 import com.google.android.accessibility.talkback.gesture.CustomMenus
 import com.google.android.accessibility.talkback.gesture.GestureProfiles
@@ -926,6 +927,7 @@ internal object UnifiedCommandDialogs {
       TargetKind.KEYBOARD_SHORTCUT to context.getString(R.string.commands_target_keyboard_shortcut)
     )
     options.add(TargetKind.VOLUME_KEY to context.getString(R.string.commands_target_volume_key))
+    options.add(TargetKind.FLOATING_KEY to context.getString(R.string.commands_target_floating_key))
     options.add(TargetKind.MERIDIAN_MENU to context.getString(R.string.commands_target_meridian_menu))
     options.add(TargetKind.CUSTOM_MENU to context.getString(R.string.commands_target_custom_menu))
     options.add(
@@ -1035,6 +1037,33 @@ internal object UnifiedCommandDialogs {
             announceAssigned(context, slot.label, command.label)
           },
         )
+      }
+      TargetKind.FLOATING_KEY -> {
+        val activeSlots = UnifiedCommandBindings.activeFloatingKeySlots(context, prefs)
+        if (activeSlots.isEmpty()) {
+          AlertDialog.Builder(context)
+            .setTitle(R.string.commands_target_floating_key)
+            .setMessage(R.string.commands_floating_keys_disabled_hint)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+          return
+        }
+        val unassigned = context.getString(R.string.shortcut_value_unassigned)
+        val slotLabels = activeSlots.map { entry ->
+          val current = FloatingKeySettings.assignedCommand(context, prefs, entry.slot)
+          if (current.isEmpty() || current == unassigned) entry.label
+          else "${entry.label}: ${Commands.label(context, current) ?: current}"
+        }
+        AlertDialog.Builder(context)
+          .setTitle(R.string.commands_target_floating_key)
+          .setItems(slotLabels.toTypedArray()) { _, which ->
+            val chosen = activeSlots[which]
+            UnifiedCommandBindings.assignFloatingKeySlot(prefs, chosen.slot, command.value)
+            onChanged()
+            announceAssigned(context, chosen.label, command.label)
+          }
+          .setNegativeButton(android.R.string.cancel, null)
+          .show()
       }
       TargetKind.KEYBOARD_SHORTCUT -> openKeyboardShortcutScreen(fragment, command)
       TargetKind.MERIDIAN_MENU -> {
@@ -1293,6 +1322,7 @@ internal object UnifiedCommandDialogs {
         ResetScope.BACK_TAP to context.getString(R.string.commands_reset_back_tap),
         ResetScope.KEYBOARD_SHORTCUTS to context.getString(R.string.commands_reset_keyboard),
         ResetScope.VOLUME_KEYS to context.getString(R.string.commands_reset_volume),
+        ResetScope.FLOATING_KEYS to context.getString(R.string.commands_reset_floating_keys),
         ResetScope.MERIDIAN_MENU to context.getString(R.string.commands_reset_meridian_menu),
         ResetScope.ALL to context.getString(R.string.commands_reset_all),
       )

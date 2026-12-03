@@ -19,6 +19,7 @@ package com.google.android.accessibility.talkback.commands
 import android.content.Context
 import androidx.annotation.StringRes
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.LauncherMacroCommands
 import com.google.android.accessibility.talkback.recognition.RecognitionMode
 import com.google.android.accessibility.talkback.actor.GestureReporter
 import com.google.android.accessibility.talkback.actor.ImageCaptioner
@@ -33,6 +34,7 @@ import com.google.android.accessibility.talkback.gesture.OpenAppActions
 import com.google.android.accessibility.talkback.gesture.TapTextActions
 import com.google.android.accessibility.talkback.keyboard.TalkBackPhysicalKeyboardShortcut
 import com.google.android.accessibility.talkback.keyboard.TalkBackPhysicalKeyboardShortcut as Key
+import com.google.android.accessibility.talkback.preference.base.SearchMatcher
 import com.google.android.accessibility.talkback.sandflyai.SandflyAi
 import com.google.android.accessibility.talkback.selector.SelectorController.Setting
 import com.google.android.accessibility.talkback.scripting.ScriptCommands
@@ -210,6 +212,18 @@ object Commands {
   fun categoriesWithoutApps(context: Context): List<Category> =
     Builder(context, withApps = false).build()
 
+  fun searchForLauncher(context: Context, query: String): List<Command> {
+    val normalized = SearchMatcher.normalize(query)
+    if (normalized.isEmpty()) return emptyList()
+    return Builder(context, withApps = true, withOpenAppCommands = false).build().asSequence()
+      .flatMap { it.commands.asSequence() }
+      .filterNot { OpenAppActions.isAction(it.value) || TapTextActions.isSentinel(it.value) }
+      .filter { SearchMatcher.matchesNormalized(normalized, SearchMatcher.normalize(it.label)) }
+      .distinctBy { it.value }
+      .take(15)
+      .toList()
+  }
+
   /** Returns the command saved as [value], or null when it isn't one. */
   @JvmStatic
   fun find(context: Context, value: String?): Command? {
@@ -222,6 +236,7 @@ object Commands {
     TapTextActions.label(context, value)?.let {
       return Command(value, it, keyboardAction = null)
     }
+    CustomMenus.label(context, value)?.let { return Command(value, it, keyboardAction = null) }
     gestureProfileLabel(context, value)?.let {
       return Command(value, it, keyboardAction = null)
     }
@@ -232,6 +247,9 @@ object Commands {
       return Command(value, it, keyboardAction = null)
     }
     PluginCommands.label(context, value)?.let {
+      return Command(value, it, keyboardAction = null)
+    }
+    LauncherMacroCommands.label(context, value)?.let {
       return Command(value, it, keyboardAction = null)
     }
     categoriesWithoutApps(context).forEach { category ->
@@ -272,6 +290,9 @@ object Commands {
     PluginCommands.label(context, value)?.let {
       return it
     }
+    LauncherMacroCommands.label(context, value)?.let {
+      return it
+    }
     return find(context, value)?.label
   }
 
@@ -310,7 +331,11 @@ object Commands {
     return if (action == Key.ACTION_UNKNOWN) null else action.getDescription(context.resources)
   }
 
-  private class Builder(private val context: Context, private val withApps: Boolean) {
+  private class Builder(
+    private val context: Context,
+    private val withApps: Boolean,
+    private val withOpenAppCommands: Boolean = withApps,
+  ) {
     private val categories = mutableListOf<Category>()
     private var commands = mutableListOf<Command>()
 
@@ -347,9 +372,13 @@ object Commands {
         customMenus()
         scripts()
         categories.addAll(PluginCommands.categories(context))
+        val macroCommands = LauncherMacroCommands.commands(context)
+        if (macroCommands.isNotEmpty()) {
+          categories.add(Category(R.string.commands_category_launcher_macros, macroCommands))
+        }
         gestureProfiles()
         voiceProfiles()
-        openApp()
+        if (withOpenAppCommands) openApp()
       }
       missingGestureActions()
       return categories
@@ -925,6 +954,11 @@ object Commands {
           available = systemActions,
         )
         gesture(R.string.shortcut_value_write_app_name, R.string.shortcut_write_app_name)
+        for (action in LauncherCommandActions.Action.entries) {
+          if (action.isAvailable(context)) {
+            commands.add(Command(action.value, context.getString(action.label), keyboardAction = null))
+          }
+        }
         gesture(
           R.string.shortcut_value_voice_commands,
           R.string.shortcut_voice_commands,

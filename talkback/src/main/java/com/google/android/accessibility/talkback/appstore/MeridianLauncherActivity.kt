@@ -17,9 +17,12 @@ import android.os.ResultReceiver
 import android.view.KeyEvent
 import android.widget.Toast
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.commands.CommandsFragment
 import com.google.android.accessibility.talkback.ipc.IpcService
 import com.google.android.accessibility.talkback.notificationlist.NotificationListActivity
+import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity.TalkBackSubSettings
 import com.google.android.accessibility.talkback.report.CrashLog
+import com.google.android.accessibility.utils.preference.PreferencesActivity
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 
 /**
@@ -29,9 +32,38 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils
  * Runs in the `:meridian_launcher` process. Reader features are reached through IPC.
  */
 class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, MeridianLauncherRuntimeHost {
+  private data class PendingRuntimeRequest(
+    val command: Int,
+    val fields: Bundle,
+    val receiver: ResultReceiver?,
+  )
+
   private var appHost: MeridianLauncherHost? = null
   private var importConnection: ServiceConnection? = null
-  private val runtimeConnections = mutableSetOf<ServiceConnection>()
+  private var runtimeMessenger: Messenger? = null
+  private var runtimeBound = false
+  private val pendingRuntimeRequests = ArrayDeque<PendingRuntimeRequest>()
+  private val runtimeConnection = object : ServiceConnection {
+    override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+      runtimeMessenger = Messenger(binder)
+      flushPendingRuntimeRequests()
+    }
+
+    override fun onServiceDisconnected(name: ComponentName) {
+      runtimeMessenger = null
+      failPendingRuntimeRequests()
+    }
+
+    override fun onBindingDied(name: ComponentName) {
+      unbindRuntimeService()
+      failPendingRuntimeRequests()
+    }
+
+    override fun onNullBinding(name: ComponentName) {
+      unbindRuntimeService()
+      failPendingRuntimeRequests()
+    }
+  }
   private val launcherPreferences by lazy { getSharedPreferences("meridian_launcher", MODE_PRIVATE) }
   private val keySettingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
     if (key != null && LauncherRuntimeBridge.isSetting(key)) syncLauncherKeys()
@@ -53,6 +85,12 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
 
   override fun getLauncherRuntimeState(receiver: ResultReceiver) {
     requestRuntime(LauncherRuntimeBridge.STATE, Bundle(), receiver)
+  }
+
+  override fun getLauncherSummary(receiver: ResultReceiver) {
+    requestRuntime(LauncherRuntimeBridge.STATE, Bundle().apply {
+      putBoolean(LauncherRuntimeBridge.KEY_COUNTS_ONLY, true)
+    }, receiver)
   }
 
   override fun recordLauncherAction(packageName: String, name: String, receiver: ResultReceiver) {
@@ -85,44 +123,125 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
     })
   }
 
-  private fun requestRuntime(command: Int, fields: Bundle, receiver: ResultReceiver? = null) {
-    val connection = object : ServiceConnection {
-      override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-        if (!runtimeConnections.contains(this)) return
-        try {
-          val message = Message.obtain(null, IpcService.MSG_LAUNCHER_RUNTIME, command, 0)
-          message.data.putBundle(IpcService.EXTRA_LAUNCHER_RUNTIME_FIELDS, fields)
-          if (receiver != null) IpcService.putLauncherResult(message.data, receiver)
-          Messenger(binder).send(message)
-        } catch (e: Exception) {
-          LogUtils.w(TAG, "Cannot send launcher request: %s", e.javaClass.simpleName)
-          receiver?.send(0, null)
-        } finally {
-          finishRuntimeConnection(this)
-        }
-      }
+  override fun runMeridianCommand(commandValue: String?) {
+    if (commandValue.isNullOrEmpty()) return
+    requestRuntime(LauncherRuntimeBridge.RUN_COMMAND, Bundle().apply {
+      putString(LauncherRuntimeBridge.KEY_NAME, commandValue)
+    })
+  }
 
-      override fun onServiceDisconnected(name: ComponentName) {
-        finishRuntimeConnection(this)
-        receiver?.send(0, null)
-      }
+  override fun searchMeridianCommands(query: String?, receiver: ResultReceiver?) {
+    if (receiver == null) return
+    requestRuntime(LauncherRuntimeBridge.SEARCH_COMMANDS, Bundle().apply {
+      putString(LauncherRuntimeBridge.KEY_NAME, query?.take(120))
+    }, receiver)
+  }
 
-      override fun onBindingDied(name: ComponentName) = onServiceDisconnected(name)
+  override fun openMeridianCommands(): Boolean = runCatching {
+    startActivity(Intent(this, TalkBackSubSettings::class.java).apply {
+      putExtra(PreferencesActivity.FRAGMENT_NAME, CommandsFragment::class.java.name)
+    })
+  }.isSuccess
 
-      override fun onNullBinding(name: ComponentName) = onServiceDisconnected(name)
-    }
-    val bound = runCatching {
-      bindService(Intent(this, IpcService::class.java), connection, Context.BIND_AUTO_CREATE)
-    }.onFailure { LogUtils.w(TAG, "Cannot bind launcher runtime: %s", it.javaClass.simpleName) }
-    if (bound.getOrDefault(false)) {
-      runtimeConnections.add(connection)
-    } else {
+  override fun syncLauncherMacros(macrosJson: String?) {
+    requestRuntime(LauncherRuntimeBridge.SYNC_MACROS, Bundle().apply {
+      putString(LauncherRuntimeBridge.KEY_STEPS, macrosJson.orEmpty())
+    })
+  }
+
+  override fun toggleAppDirectTouch(packageName: String?, receiver: ResultReceiver?) {
+    if (packageName.isNullOrEmpty()) {
       receiver?.send(0, null)
+      return
+    }
+    requestRuntime(LauncherRuntimeBridge.TOGGLE_DIRECT_TOUCH, Bundle().apply {
+      putString(LauncherRuntimeBridge.KEY_PACKAGE, packageName)
+    }, receiver)
+  }
+
+  override fun openAppAccessibilitySettings(packageName: String?, target: String?) {
+    requestRuntime(LauncherRuntimeBridge.OPEN_A11Y_SETTINGS, Bundle().apply {
+      putString(LauncherRuntimeBridge.KEY_PACKAGE, packageName.orEmpty())
+      putString(LauncherRuntimeBridge.KEY_NAME, target.orEmpty())
+    })
+  }
+
+  override fun recognizeQrImage(imagePath: String?, receiver: ResultReceiver?) {
+    if (imagePath.isNullOrEmpty()) {
+      receiver?.send(0, null)
+      return
+    }
+    requestRuntime(LauncherRuntimeBridge.RECOGNIZE_QR, Bundle().apply {
+      putString(LauncherRuntimeBridge.KEY_NAME, imagePath)
+    }, receiver)
+  }
+
+  private fun bindRuntimeService(): Boolean {
+    if (runtimeBound) return true
+    val bound = runCatching {
+      bindService(Intent(this, IpcService::class.java), runtimeConnection, Context.BIND_AUTO_CREATE)
+    }.onFailure { LogUtils.w(TAG, "Cannot bind launcher runtime: %s", it.javaClass.simpleName) }
+      .getOrDefault(false)
+    runtimeBound = bound
+    return bound
+  }
+
+  private fun unbindRuntimeService() {
+    runtimeMessenger = null
+    if (runtimeBound) {
+      runtimeBound = false
+      runCatching { unbindService(runtimeConnection) }
     }
   }
 
-  private fun finishRuntimeConnection(connection: ServiceConnection) {
-    if (runtimeConnections.remove(connection)) unbindService(connection)
+  private fun sendRuntimeMessage(messenger: Messenger, req: PendingRuntimeRequest): Boolean =
+    try {
+      val message = Message.obtain(null, IpcService.MSG_LAUNCHER_RUNTIME, req.command, 0)
+      message.data.putBundle(IpcService.EXTRA_LAUNCHER_RUNTIME_FIELDS, req.fields)
+      if (req.receiver != null) IpcService.putLauncherResult(message.data, req.receiver)
+      messenger.send(message)
+      true
+    } catch (e: Exception) {
+      LogUtils.w(TAG, "Cannot send launcher request: %s", e.javaClass.simpleName)
+      req.receiver?.send(0, null)
+      false
+    }
+
+  private fun flushPendingRuntimeRequests() {
+    val messenger = runtimeMessenger ?: return
+    while (pendingRuntimeRequests.isNotEmpty()) {
+      val req = pendingRuntimeRequests.removeFirst()
+      if (!sendRuntimeMessage(messenger, req)) {
+        unbindRuntimeService()
+        failPendingRuntimeRequests()
+        return
+      }
+    }
+  }
+
+  private fun failPendingRuntimeRequests() {
+    while (pendingRuntimeRequests.isNotEmpty()) {
+      pendingRuntimeRequests.removeFirst().receiver?.send(0, null)
+    }
+  }
+
+  private fun requestRuntime(command: Int, fields: Bundle, receiver: ResultReceiver? = null) {
+    val req = PendingRuntimeRequest(command, fields, receiver)
+    val messenger = runtimeMessenger
+    if (messenger != null) {
+      if (!sendRuntimeMessage(messenger, req)) {
+        runtimeMessenger = null
+        unbindRuntimeService()
+      }
+      return
+    }
+    if (pendingRuntimeRequests.size >= 16) {
+      pendingRuntimeRequests.removeFirst().receiver?.send(0, null)
+    }
+    pendingRuntimeRequests.addLast(req)
+    if (!bindRuntimeService()) {
+      failPendingRuntimeRequests()
+    }
   }
 
   override fun openMeridianNotifications(): Boolean {
@@ -226,6 +345,11 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
     runCatching { appHost?.onNewIntent(intent) }
   }
 
+  override fun onStart() {
+    super.onStart()
+    bindRuntimeService()
+  }
+
   override fun onResume() {
     super.onResume()
     runCatching { appHost?.onResume() }
@@ -236,10 +360,17 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
     super.onPause()
   }
 
+  override fun onStop() {
+    failPendingRuntimeRequests()
+    unbindRuntimeService()
+    super.onStop()
+  }
+
   override fun onDestroy() {
     closeImportConnection()
     launcherPreferences.unregisterOnSharedPreferenceChangeListener(keySettingsListener)
-    runtimeConnections.toList().forEach(::finishRuntimeConnection)
+    failPendingRuntimeRequests()
+    unbindRuntimeService()
     runCatching { appHost?.onDestroy() }
     appHost = null
     super.onDestroy()
