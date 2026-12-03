@@ -322,6 +322,8 @@ class SettingsBackupTest {
       .putString("custom_sound_uri", "file:///source-phone/sound")
       .putBoolean("use_calibrated_points", true)
       .putFloat("cal_x_1", 12.5f)
+      .putBoolean("eight_cal_valid", true)
+      .putFloat("eight_cal_x_8", 44.5f)
       .commit()
     val json = SettingsBackup.export(context)
 
@@ -331,6 +333,8 @@ class SettingsBackupTest {
     assertFalse(json.contains("use_custom_sound"))
     assertFalse(json.contains("use_calibrated_points"))
     assertFalse(json.contains("cal_x_1"))
+    assertFalse(json.contains("eight_cal_valid"))
+    assertFalse(json.contains("eight_cal_x_8"))
 
     braillePrefs
       .edit()
@@ -340,6 +344,8 @@ class SettingsBackupTest {
       .putString("custom_sound_uri", "file:///this-phone/sound")
       .putBoolean("use_calibrated_points", true)
       .putFloat("cal_x_1", 99f)
+      .putBoolean("eight_cal_valid", true)
+      .putFloat("eight_cal_x_8", 88f)
       .commit()
     assertTrue(SettingsBackup.import(context, json))
 
@@ -352,6 +358,8 @@ class SettingsBackupTest {
     assertEquals("file:///this-phone/sound", braillePrefs.getString("custom_sound_uri", null))
     assertTrue(braillePrefs.getBoolean("use_calibrated_points", false))
     assertEquals(99f, braillePrefs.getFloat("cal_x_1", 0f))
+    assertTrue(braillePrefs.getBoolean("eight_cal_valid", false))
+    assertEquals(88f, braillePrefs.getFloat("eight_cal_x_8", 0f))
   }
 
   @Test
