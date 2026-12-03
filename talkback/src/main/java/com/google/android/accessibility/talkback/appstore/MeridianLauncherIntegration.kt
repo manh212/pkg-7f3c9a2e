@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.core.os.UserManagerCompat
 
 /**
  * Coordinates the optional `meridian_launcher` `.mpk` package with Meridian's static Home launcher
@@ -51,6 +52,9 @@ internal object MeridianLauncherIntegration {
 
   @JvmStatic
   fun syncLauncher(context: Context) {
+    if (!UserManagerCompat.isUserUnlocked(context)) {
+      return
+    }
     val manager = context.packageManager
     val next =
       if (isAvailable(context)) {

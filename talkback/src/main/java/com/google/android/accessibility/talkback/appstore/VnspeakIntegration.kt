@@ -3,6 +3,7 @@ package com.google.android.accessibility.talkback.appstore
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.core.os.UserManagerCompat
 import java.util.Locale
 
 internal object VnspeakIntegration {
@@ -38,6 +39,9 @@ internal object VnspeakIntegration {
 
   @JvmStatic
   fun syncService(context: Context) {
+    if (!UserManagerCompat.isUserUnlocked(context)) {
+      return
+    }
     val manager = context.packageManager
     val service = ComponentName(context, VnspeakTtsService::class.java)
     val next =

@@ -5961,6 +5961,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
     unlockedBootCompleted = true;
     unlockedBootHandler.removeCallbacks(checkUnlockedBoot);
+    com.google.android.accessibility.talkback.appstore.KeyboardModule.syncComponents(this);
+    com.google.android.accessibility.talkback.appstore.VnspeakIntegration.syncService(this);
+    com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegration.syncLauncher(this);
     com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.prepareDirectBoot(this);
     com.google.android.accessibility.talkback.licensing.ActivationReminder.startService(this);
     com.google.android.accessibility.talkback.licensing.AdminAnnouncement.startService(this);

@@ -9,6 +9,7 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.inputmethod.InputMethodManager;
 import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
+import androidx.core.os.UserManagerCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.ActorState;
 import com.google.android.accessibility.talkback.Pipeline;
@@ -78,6 +79,9 @@ public enum KeyboardModule {
   }
 
   public static void syncComponents(Context context) {
+    if (!UserManagerCompat.isUserUnlocked(context)) {
+      return;
+    }
     PluginManager.init(context);
     for (KeyboardModule module : values()) {
       module.setComponentsAvailable(context, module.isSupported() && module.isInstalled(context));
@@ -108,6 +112,9 @@ public enum KeyboardModule {
   public Actions actions(Context context) {
     if (actionsResolved) {
       return actions;
+    }
+    if (!UserManagerCompat.isUserUnlocked(context)) {
+      return null;
     }
     synchronized (this) {
       if (!actionsResolved && isSupported() && isInstalled(context)) {
