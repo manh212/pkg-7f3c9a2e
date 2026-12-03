@@ -365,6 +365,7 @@ object Commands {
       translation()
       descriptions()
       liveRecognition()
+      brailleKeyboard()
       smartContextAndMonitor()
       sandFly()
       developer()
@@ -1243,6 +1244,14 @@ object Commands {
           val value = ExtendedCommandActions.liveRecognitionModeAction(mode)
           val label = ExtendedCommandActions.labelFor(context, value) ?: continue
           commands.add(Command(value, label, keyboardAction = null))
+        }
+      }
+
+    private fun brailleKeyboard() =
+      category(R.string.commands_category_braille_keyboard) {
+        for (action in ExtendedCommandActions.BRAILLE_ACTIONS) {
+          val label = ExtendedCommandActions.labelFor(context, action) ?: continue
+          commands.add(Command(action, label, keyboardAction = null))
         }
       }
 

@@ -19,6 +19,8 @@ package com.google.android.accessibility.talkback.commands
 import android.content.Context
 import android.content.Intent
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.KeyboardIntegration
+import com.google.android.accessibility.talkback.appstore.KeyboardModule
 import com.google.android.accessibility.talkback.directtouch.DirectTouchSettings
 import com.google.android.accessibility.talkback.gesture.BackTapCommands
 import com.google.android.accessibility.talkback.notificationlist.NotificationListActivity
@@ -38,6 +40,7 @@ import java.util.function.Consumer
  * Extended assignable commands exposed in the unified Commands list:
  * - Live Recognition (main screen + all 12 modes)
  * - Additional Meridian features (Direct Touch, Notification List/History, Back Tap toggle, Settings)
+ * - Braille keyboard commands (cycle table, eight-dot layout, contractions, ordered calibration)
  * - Quick device controls (Flashlight, Wi-Fi, Bluetooth, DND, Sound Mode, Auto-rotate, Extra Dim,
  *   Battery Saver, Airplane Mode)
  */
@@ -50,6 +53,22 @@ object ExtendedCommandActions {
   const val ACTION_OPEN_NOTIFICATION_LIST = "EXTENDED_OPEN_NOTIFICATION_LIST"
   const val ACTION_OPEN_NOTIFICATION_HISTORY = "EXTENDED_OPEN_NOTIFICATION_HISTORY"
   const val ACTION_TOGGLE_BACK_TAP = "EXTENDED_TOGGLE_BACK_TAP"
+
+  const val ACTION_BRAILLE_CYCLE_TABLE = "EXTENDED_BRAILLE_CYCLE_TABLE"
+  const val ACTION_BRAILLE_TOGGLE_EIGHT_DOT = "EXTENDED_BRAILLE_TOGGLE_EIGHT_DOT"
+  const val ACTION_BRAILLE_TOGGLE_CONTRACTIONS = "EXTENDED_BRAILLE_TOGGLE_CONTRACTIONS"
+  const val ACTION_BRAILLE_ORDERED_CALIBRATION = "EXTENDED_BRAILLE_ORDERED_CALIBRATION"
+
+  private val BRAILLE_LABELS: Map<String, Int> =
+    mapOf(
+      ACTION_BRAILLE_CYCLE_TABLE to R.string.command_braille_cycle_table,
+      ACTION_BRAILLE_TOGGLE_EIGHT_DOT to R.string.command_braille_toggle_eight_dot,
+      ACTION_BRAILLE_TOGGLE_CONTRACTIONS to R.string.command_braille_toggle_contractions,
+      ACTION_BRAILLE_ORDERED_CALIBRATION to R.string.command_braille_ordered_calibration,
+    )
+
+  /** The Braille keyboard commands, in the order they are listed. */
+  val BRAILLE_ACTIONS: List<String> = BRAILLE_LABELS.keys.toList()
 
   const val PREFIX_QUICK_CONTROL = "EXTENDED_QUICK_CONTROL:"
 
@@ -110,6 +129,13 @@ object ExtendedCommandActions {
       ACTION_OPEN_NOTIFICATION_LIST -> return context.getString(R.string.command_open_notification_list)
       ACTION_OPEN_NOTIFICATION_HISTORY -> return context.getString(R.string.command_open_notification_history)
       ACTION_TOGGLE_BACK_TAP -> return context.getString(R.string.command_toggle_back_tap)
+    }
+    BRAILLE_LABELS[action]?.let { labelRes ->
+      return if (KeyboardModule.BRAILLE.isInstalled(context)) {
+        context.getString(labelRes)
+      } else {
+        null
+      }
     }
     parseQuickControl(action)?.let { control ->
       return if (control == QuickControl.SOUND_MODE) {
@@ -182,6 +208,12 @@ object ExtendedCommandActions {
         )
         return true
       }
+      ACTION_BRAILLE_CYCLE_TABLE -> return KeyboardIntegration.cycleBrailleTable(context)
+      ACTION_BRAILLE_TOGGLE_EIGHT_DOT -> return KeyboardIntegration.toggleBrailleEightDot(context)
+      ACTION_BRAILLE_TOGGLE_CONTRACTIONS ->
+        return KeyboardIntegration.toggleBrailleContractions(context)
+      ACTION_BRAILLE_ORDERED_CALIBRATION ->
+        return KeyboardIntegration.startBrailleOrderedCalibration(context)
     }
 
     parseQuickControl(action)?.let { control ->
