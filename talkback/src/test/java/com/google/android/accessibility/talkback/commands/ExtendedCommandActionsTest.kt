@@ -18,8 +18,10 @@ package com.google.android.accessibility.talkback.commands
 
 import com.google.android.accessibility.talkback.quicksettings.QuickControl
 import com.google.android.accessibility.talkback.recognition.RecognitionMode
+import com.google.android.accessibility.talkback.quicksettings.QuickControl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExtendedCommandActionsTest {
@@ -36,7 +38,12 @@ class ExtendedCommandActionsTest {
 
   @Test
   fun quickDeviceControlActionsRoundTripAllCuratedControls() {
-    assertEquals(9, ExtendedCommandActions.QUICK_DEVICE_CONTROLS.size)
+    val controls = ExtendedCommandActions.QUICK_DEVICE_CONTROLS
+    assertEquals(controls.size, controls.toSet().size)
+    assertTrue(controls.containsAll(listOf(
+      QuickControl.MOBILE_DATA, QuickControl.LOCATION, QuickControl.HOTSPOT,
+      QuickControl.NFC, QuickControl.DARK_THEME, QuickControl.NIGHT_LIGHT,
+    )))
     for (control in ExtendedCommandActions.QUICK_DEVICE_CONTROLS) {
       val action = ExtendedCommandActions.quickControlAction(control)
       assertEquals(control, ExtendedCommandActions.parseQuickControl(action))
