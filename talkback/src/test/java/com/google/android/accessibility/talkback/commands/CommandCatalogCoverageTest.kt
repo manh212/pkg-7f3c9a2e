@@ -10,6 +10,7 @@ import com.google.android.accessibility.talkback.preference.base.GestureListPref
 import com.google.android.accessibility.talkback.recognition.RecognitionMode
 import com.google.android.accessibility.utils.FormFactorUtils
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -63,6 +64,15 @@ class CommandCatalogCoverageTest {
       assertNotNull(Commands.find(context, action))
     } finally {
       FeaturePlugins.clearTestOverrides()
+    }
+  }
+
+  @Test
+  fun brailleCommandsHiddenUntilBrailleKeyboardInstalled() {
+    val values = Commands.categories(context).flatMap { it.commands }.map { it.value }
+    for (action in ExtendedCommandActions.BRAILLE_ACTIONS) {
+      assertFalse(values.contains(action))
+      assertNull(ExtendedCommandActions.labelFor(context, action))
     }
   }
 

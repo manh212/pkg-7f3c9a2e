@@ -50,4 +50,20 @@ class ExtendedCommandActionsTest {
     assertNull(ExtendedCommandActions.parseQuickControl("EXTENDED_QUICK_CONTROL:UNKNOWN"))
     assertNull(ExtendedCommandActions.parseQuickControl(ExtendedCommandActions.ACTION_TOGGLE_DIRECT_TOUCH))
   }
+
+  @Test
+  fun brailleActionsAreFourDistinctExtendedValues() {
+    assertEquals(4, ExtendedCommandActions.BRAILLE_ACTIONS.size)
+    assertEquals(4, ExtendedCommandActions.BRAILLE_ACTIONS.toSet().size)
+    assertTrue(ExtendedCommandActions.BRAILLE_ACTIONS.all { it.startsWith("EXTENDED_BRAILLE_") })
+    assertEquals(
+      listOf(
+        ExtendedCommandActions.ACTION_BRAILLE_CYCLE_TABLE,
+        ExtendedCommandActions.ACTION_BRAILLE_TOGGLE_EIGHT_DOT,
+        ExtendedCommandActions.ACTION_BRAILLE_TOGGLE_CONTRACTIONS,
+        ExtendedCommandActions.ACTION_BRAILLE_ORDERED_CALIBRATION,
+      ),
+      ExtendedCommandActions.BRAILLE_ACTIONS,
+    )
+  }
 }
