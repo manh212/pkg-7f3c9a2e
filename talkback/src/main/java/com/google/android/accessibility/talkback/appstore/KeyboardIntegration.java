@@ -52,6 +52,26 @@ public final class KeyboardIntegration {
         + "Last user show: module unavailable\n";
   }
 
+  public static boolean cycleBrailleTable(Context context) {
+    KeyboardModule.Actions actions = context == null ? null : KeyboardModule.BRAILLE.actions(context);
+    return actions != null && actions.cycleBrailleTable(context);
+  }
+
+  public static boolean toggleBrailleEightDot(Context context) {
+    KeyboardModule.Actions actions = context == null ? null : KeyboardModule.BRAILLE.actions(context);
+    return actions != null && actions.toggleBrailleEightDot(context);
+  }
+
+  public static boolean toggleBrailleContractions(Context context) {
+    KeyboardModule.Actions actions = context == null ? null : KeyboardModule.BRAILLE.actions(context);
+    return actions != null && actions.toggleBrailleContractions(context);
+  }
+
+  public static boolean startBrailleOrderedCalibration(Context context) {
+    KeyboardModule.Actions actions = context == null ? null : KeyboardModule.BRAILLE.actions(context);
+    return actions != null && actions.startBrailleOrderedCalibration(context);
+  }
+
   public static boolean takesVietnameseTwoFingerGestures() {
     TalkBackService service = TalkBackService.getInstance();
     KeyboardModule.Actions actions =

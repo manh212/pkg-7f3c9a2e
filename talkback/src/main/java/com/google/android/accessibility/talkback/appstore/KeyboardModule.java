@@ -137,6 +137,10 @@ public enum KeyboardModule {
     default void onKeyboardPickerClick(Context context, AccessibilityEvent event) {}
     default void showFromUserActivation(Context context) {}
     default String diagnosticStatus(Context context) { return ""; }
+    default boolean cycleBrailleTable(Context context) { return false; }
+    default boolean toggleBrailleEightDot(Context context) { return false; }
+    default boolean toggleBrailleContractions(Context context) { return false; }
+    default boolean startBrailleOrderedCalibration(Context context) { return false; }
     default boolean takesTwoFingerGestures() { return false; }
     default boolean handleTwoFingerGesture(int gestureId) { return false; }
     default boolean isSpellCheckEnabled(Context context) { return false; }
