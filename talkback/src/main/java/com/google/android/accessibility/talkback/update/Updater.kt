@@ -37,6 +37,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
@@ -392,10 +393,13 @@ object Updater {
             downloading.set(false)
             cancelProgress(appContext)
           }
+        var keepApk = false
         try {
-          installApk(appContext, apk, saveDownload)
+          keepApk = installApk(appContext, apk, saveDownload)
         } finally {
-          apk.delete()
+          if (!keepApk) {
+            apk.delete()
+          }
         }
       } catch (e: WrongPackageException) {
         LogUtils.e(TAG, "Refused the update: %s", e.message)
@@ -519,7 +523,7 @@ object Updater {
 
   private class WrongPackageException(message: String) : Exception(message)
 
-  private fun installApk(context: Context, apk: File, saveDownload: Boolean) {
+  private fun installApk(context: Context, apk: File, saveDownload: Boolean): Boolean {
     val info = readArchive(context, apk)
     val apkPackage = info?.packageName
     val kind =
@@ -544,6 +548,9 @@ object Updater {
     // An update to this app, with the Play-installer setting on and Shizuku, is installed by the
     // shell so that it keeps recording Google Play as the installer. If that fails, fall back to
     // the normal install.
+    if (kind == AppIdMove.InstallKind.UPDATE) {
+      UpdateProcessManager.prepareForSelfUpdate(context)
+    }
     if (kind == AppIdMove.InstallKind.UPDATE &&
       PlayInstaller.isEnabled(context) &&
       ShizukuShell.isAllowed()) {
@@ -560,9 +567,16 @@ object Updater {
       // On success Meridian restarts before this returns, so the await just times out.
       installed.await(INSTALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
       if (worked.get()) {
-        return
+        return false
       }
       LogUtils.w(TAG, "Installing the update through Shizuku failed; installing normally")
+    }
+    // For same-package self-updates, hand the APK directly to the system package installer via
+    // ACTION_VIEW instead of committing a PackageInstaller session whose STATUS_SUCCESS
+    // PendingIntent wakes Meridian's main process early between killDueToPackageUpdate and
+    // ACTION_PACKAGE_REMOVED (pkg removed).
+    if (kind == AppIdMove.InstallKind.UPDATE && launchSystemInstaller(context, apk)) {
+      return true
     }
     val installer = context.packageManager.packageInstaller
     // The session names the APK's app ID: this app's for an update, and the new one for a move,
@@ -594,6 +608,28 @@ object Updater {
     } catch (e: Exception) {
       sessionId?.let { runCatching { installer.abandonSession(it) } }
       throw e
+    }
+    return false
+  }
+
+  private fun launchSystemInstaller(context: Context, apk: File): Boolean {
+    return try {
+      val uri =
+        FileProvider.getUriForFile(
+          context,
+          "${context.packageName}.providers.FileProvider",
+          apk,
+        )
+      val installIntent =
+        Intent(Intent.ACTION_VIEW)
+          .setDataAndType(uri, "application/vnd.android.package-archive")
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+      showConfirmNotification(context, installIntent)
+      context.startActivity(installIntent)
+      true
+    } catch (e: Exception) {
+      LogUtils.w(TAG, "Cannot launch system package installer directly; falling back: %s", e)
+      false
     }
   }
 
@@ -671,11 +707,6 @@ object Updater {
         val installed = intent.getStringExtra(UpdateReceiver.EXTRA_INSTALLED_PACKAGE)
         if (installed != null && installed != appContext.packageName) {
           onMoved(appContext, installed)
-        } else {
-          com.google.android.accessibility.talkback.PostUpdateRebindWatchdog.onPackageReplaced(
-            appContext,
-            "PACKAGE_INSTALLER_SUCCESS",
-          )
         }
       }
       PackageInstaller.STATUS_FAILURE_ABORTED -> toast(appContext, R.string.update_install_canceled)
