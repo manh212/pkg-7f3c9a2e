@@ -17,6 +17,7 @@
 package com.google.android.accessibility.talkback.timer
 
 import android.content.Context
+import android.content.Intent
 import android.text.InputType
 import android.view.View
 import android.view.WindowManager
@@ -42,6 +43,24 @@ object CountdownAlarmDialogs {
   /** Opens the add dialog: a name field, then hours, minutes and seconds typed as numbers. */
   @JvmStatic
   fun showAdd(context: Context, speaker: SpeechControllerImpl?, eventId: EventId) {
+    val launched =
+      runCatching {
+        context.startActivity(
+          Intent(context, CountdownAlarmDialogActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+      }.isSuccess
+    if (launched) {
+      return
+    }
+    showOverlay(buildAddDialog(context, speaker, eventId))
+  }
+
+  internal fun buildAddDialog(
+    context: Context,
+    speaker: SpeechControllerImpl?,
+    eventId: EventId,
+  ): AlertDialog {
     val layout = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     val padding = (24 * context.resources.displayMetrics.density).toInt()
     layout.setPadding(padding, padding / 2, padding, 0)
@@ -72,7 +91,11 @@ object CountdownAlarmDialogs {
         }
       }
     }
-    showOverlay(dialog)
+    dialog.window?.setSoftInputMode(
+      WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+    )
+    return dialog
   }
 
   /** Opens the list of alarms still to fire; choosing one offers to cancel it. */
