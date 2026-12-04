@@ -17,6 +17,7 @@
 package com.google.android.accessibility.talkback.gesture
 
 import android.text.InputType
+import android.view.WindowManager
 import android.widget.EditText
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
@@ -51,6 +52,10 @@ object SliderValueDialog {
         .create()
     service.registerDialog(dialog, /* hasEditText= */ true)
     dialog.setOnDismissListener { service.unregisterDialog(dialog) }
+    dialog.window?.setSoftInputMode(
+      WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+    )
     DialogUtils.setWindowTypeToDialog(dialog.window)
     dialog.show()
     input.requestFocus()
