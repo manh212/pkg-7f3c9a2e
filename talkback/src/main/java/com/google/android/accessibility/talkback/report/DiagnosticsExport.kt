@@ -129,7 +129,7 @@ object DiagnosticsExport {
     deviceAndApp(appContext, out)
     sandFlyState(appContext, out)
     out.append(
-      com.google.android.accessibility.talkback.PostUpdateRebindWatchdog
+      com.google.android.accessibility.talkback.AccessibilityBindingDiagnostics
         .buildDiagnosticsSection(appContext)
     )
     out.append("== Braille keyboard visibility ==\n")
