@@ -19,14 +19,17 @@ package com.google.android.accessibility.talkback.update
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.google.android.accessibility.talkback.PostUpdateRebindWatchdog
 
-/** Receives taps on the update notification and status updates from the install session. */
+/** Receives taps on the update notification, install session status, and package replacement. */
 class UpdateReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     when (intent.action) {
       ACTION_INSTALL ->
         intent.getStringExtra(EXTRA_DOWNLOAD_URL)?.let { Updater.install(context, it) }
       ACTION_INSTALL_STATUS -> Updater.onInstallStatus(context, intent)
+      Intent.ACTION_MY_PACKAGE_REPLACED ->
+        PostUpdateRebindWatchdog.onPackageReplaced(context, "MY_PACKAGE_REPLACED")
     }
   }
 

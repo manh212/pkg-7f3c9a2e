@@ -671,6 +671,11 @@ object Updater {
         val installed = intent.getStringExtra(UpdateReceiver.EXTRA_INSTALLED_PACKAGE)
         if (installed != null && installed != appContext.packageName) {
           onMoved(appContext, installed)
+        } else {
+          com.google.android.accessibility.talkback.PostUpdateRebindWatchdog.onPackageReplaced(
+            appContext,
+            "PACKAGE_INSTALLER_SUCCESS",
+          )
         }
       }
       PackageInstaller.STATUS_FAILURE_ABORTED -> toast(appContext, R.string.update_install_canceled)
