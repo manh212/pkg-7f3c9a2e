@@ -17,6 +17,8 @@ package com.google.android.accessibility.talkback.compositor.rule;
 
 import static com.google.android.accessibility.talkback.compositor.Compositor.EVENT_TYPE_VIEW_FOCUSED;
 
+import android.text.TextUtils;
+import android.view.accessibility.AccessibilityEvent;
 import androidx.annotation.Nullable;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.R;
@@ -44,6 +46,9 @@ import java.util.function.Function;
 public final class EventTypeViewFocusedFeedbackRule {
 
   private static final String TAG = "EventTypeViewFocusedFeedbackRule";
+  private static final String SAMSUNG_LAUNCHER_PACKAGE = "com.sec.android.app.launcher";
+  private static final int SAMSUNG_LAUNCHER_MAX_FOCUSED_TEXT_LENGTH = 150;
+  private static final int SAMSUNG_LAUNCHER_MAX_AGGREGATE_ITEMS = 5;
 
   /**
    * Adds the feedback rules to the provided event feedback rules map. So {@link
@@ -97,8 +102,30 @@ public final class EventTypeViewFocusedFeedbackRule {
     if (OwnInputFocus.take(eventOptions.sourceNode)) {
       return "";
     }
-    return AccessibilityEventFeedbackUtils.getEventContentDescriptionOrEventAggregateText(
-        eventOptions.eventObject, globalVariables.getUserPreferredLocale());
+    CharSequence output =
+        AccessibilityEventFeedbackUtils.getEventContentDescriptionOrEventAggregateText(
+            eventOptions.eventObject, globalVariables.getUserPreferredLocale());
+    if (isOverlongSamsungLauncherEvent(eventOptions.eventObject, output)) {
+      return "";
+    }
+    return output;
+  }
+
+  /**
+   * Samsung One UI Launcher emits TYPE_VIEW_FOCUSED on its App Drawer container FrameLayout with
+   * dozens of child app labels concatenated into a single 600+ character string. Speaking that
+   * aggregate dump floods the TTS queue right before the page announcement and icon focus.
+   */
+  private static boolean isOverlongSamsungLauncherEvent(
+      @Nullable AccessibilityEvent event, @Nullable CharSequence output) {
+    if (event == null || !TextUtils.equals(SAMSUNG_LAUNCHER_PACKAGE, event.getPackageName())) {
+      return false;
+    }
+    if (output != null && output.length() > SAMSUNG_LAUNCHER_MAX_FOCUSED_TEXT_LENGTH) {
+      return true;
+    }
+    return TextUtils.isEmpty(event.getContentDescription())
+        && event.getText().size() > SAMSUNG_LAUNCHER_MAX_AGGREGATE_ITEMS;
   }
 
   /**
