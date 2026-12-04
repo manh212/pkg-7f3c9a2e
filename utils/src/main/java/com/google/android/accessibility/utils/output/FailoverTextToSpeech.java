@@ -512,22 +512,8 @@ public class FailoverTextToSpeech {
   }
 
   /**
-   * How long an engine with nothing else to do may say nothing at all about new speech before it
-   * counts as hung, with low-latency audio on. A hung engine takes speech and never makes it, for
-   * every app, until its process is restarted, so Backtalk moves to another engine rather than
-   * going silent. This is shorter than {@link LowLatencyAudio#STALL_MS}, so a hung engine is not
-   * taken for a low-latency failure. With the setting off, the engine plays its own speech, and
-   * Backtalk leaves it be.
-   */
-  private static final long ENGINE_HANG_MS = 3000;
-
-  /** How long an engine that says it is speaking, perhaps for another app, may say nothing. */
-  private static final long ENGINE_BUSY_HANG_MS = 20_000;
-
-  /**
    * How long speech plays the usual way after the audio mode changes, such as when a call starts or
-   * ends. Engines can say nothing about the first speech after the mode changes for longer than
-   * {@link #ENGINE_HANG_MS}.
+   * ends. Engines can delay the first speech after the mode changes.
    */
   private static final long AUDIO_MODE_SETTLE_MS = 10_000;
 
@@ -540,16 +526,8 @@ public class FailoverTextToSpeech {
 
   private record SpeechOutput(int stream, float requestedGain, float appliedGain, boolean pcm) {}
 
-  /** When speech went to an engine with nothing else to do, or 0 once the engine responded. */
-  private volatile long engineQuietSince;
-
-  /** The utterance that {@link #engineQuietSince} waits on. */
-  private volatile @Nullable String engineQuietUtteranceId;
-
   /** Utterances the engine has taken but not yet reported finishing, stopping or failing. */
   private final Set<String> unfinishedUtterances = ConcurrentHashMap.newKeySet();
-
-  private final Runnable checkEngineHang = this::checkEngineHang;
 
   /** What each low-latency utterance said, to say it again the usual way if it gives no audio. */
   private record LowLatencyRequest(CharSequence text, Bundle bundle, long generation) {}
@@ -2367,9 +2345,6 @@ public class FailoverTextToSpeech {
         preparedAudioUtterances.add(utteranceId);
         stream.writePrepared(prepared);
         if (queueMode != QUEUE_ADD) {
-          engineQuietSince = 0;
-          engineQuietUtteranceId = null;
-          mHandler.removeCallbacks(checkEngineHang);
           unfinishedUtterances.clear();
           tts.speak("", SPEECH_FLUSH_ALL, null, null);
         }
@@ -2685,8 +2660,6 @@ public class FailoverTextToSpeech {
    */
   private void turnOffLowLatencyAudio() {
     dropHeldSpeech();
-    mHandler.removeCallbacks(checkEngineHang);
-    engineQuietSince = 0;
     unfinishedUtterances.clear();
     boolean speaking = !lowLatencyStreams.isEmpty();
     LowLatencyAudio.shutdownAll();
@@ -2714,8 +2687,6 @@ public class FailoverTextToSpeech {
     lowLatencyRequests.clear();
     startedLowLatencyUtterances.clear();
     respokenUtterances.clear();
-    mHandler.removeCallbacks(checkEngineHang);
-    engineQuietSince = 0;
     unfinishedUtterances.clear();
     LowLatencyAudio.shutdownAll();
   }
@@ -2841,29 +2812,17 @@ public class FailoverTextToSpeech {
         }
       };
 
-  /**
-   * Starts waiting for the engine to respond to {@code utteranceId}, if the engine has nothing else
-   * to do first, so it should respond at once.
-   */
+  /** Tracks {@code utteranceId} as in flight for the current engine. */
   private void watchForEngineHang(int queueMode, @Nullable String utteranceId) {
     if (utteranceId == null) {
       return;
     }
-    boolean idle = queueMode != QUEUE_ADD || unfinishedUtterances.isEmpty();
     if (queueMode != QUEUE_ADD) {
       // The engine may never report on the speech this flushes.
       unfinishedUtterances.clear();
     }
     unfinishedUtterances.add(utteranceId);
-    if (idle && engineQuietSince == 0) {
-      engineQuietUtteranceId = utteranceId;
-      engineQuietSince = SystemClock.uptimeMillis();
-      mHandler.removeCallbacks(checkEngineHang);
-      mHandler.postDelayed(checkEngineHang, ENGINE_HANG_MS);
-    }
   }
-
-  private static final int ENGINE_PROBE_RECHECK_MS = 300;
   private static final ThreadPoolExecutor ENGINE_PROBES =
       new ThreadPoolExecutor(0, 4, 10, TimeUnit.SECONDS, new SynchronousQueue<>(), runnable -> {
         Thread thread = new Thread(runnable, "MeridianTtsProbe");
@@ -2900,67 +2859,10 @@ public class FailoverTextToSpeech {
     }
   }
 
-  /** Notes that the engine said something about {@code utteranceId}, so it is not hung. */
+  /** Notes that the engine reported progress or completion for {@code utteranceId}. */
   private void engineResponded(String utteranceId, boolean finished) {
-    if (Objects.equals(engineQuietUtteranceId, utteranceId)) {
-      engineQuietSince = 0;
-      engineQuietUtteranceId = null;
-    }
     if (finished) {
       unfinishedUtterances.remove(utteranceId);
-    }
-  }
-
-  /** Moves to another engine if the engine has said nothing about new speech in time. */
-  private void checkEngineHang() {
-    long since = engineQuietSince;
-    if (since == 0 || tts == null) {
-      engineQuietSince = 0;
-      return;
-    }
-    long quiet = SystemClock.uptimeMillis() - since;
-    if (quiet < ENGINE_HANG_MS) {
-      mHandler.postDelayed(checkEngineHang, ENGINE_HANG_MS - quiet);
-      return;
-    }
-    if (quiet < ENGINE_BUSY_HANG_MS) {
-      Boolean speaking = engineSpeakingStatus();
-      if (speaking == null || speaking) {
-        mHandler.postDelayed(checkEngineHang, speaking == null ? ENGINE_PROBE_RECHECK_MS : ENGINE_HANG_MS);
-        return;
-      }
-    }
-    checkAudioMode();
-    long modeChangedAt = audioModeChangedAt;
-    if (quiet < ENGINE_BUSY_HANG_MS
-        && modeChangedAt != 0
-        && modeChangedAt >= since - AUDIO_MODE_SETTLE_MS) {
-      mHandler.postDelayed(checkEngineHang, ENGINE_HANG_MS);
-      return;
-    }
-    @Nullable String hungUtteranceId = engineQuietUtteranceId;
-    LogUtils.e(TAG, "TTS engine %s said nothing for %d ms", ttsEngine, quiet);
-    engineQuietSince = 0;
-    engineQuietUtteranceId = null;
-    unfinishedUtterances.clear();
-    if (hungUtteranceId != null && lowLatencyRequests.containsKey(hungUtteranceId)) {
-      speakAgainWithoutLowLatency(hungUtteranceId, lowLatencyStreams.get(hungUtteranceId), true);
-      return;
-    }
-    // Speech waiting on the hung engine stops, so that it holds up nothing.
-    mHandler.removeCallbacks(dropHeldSpeech);
-    heldUtteranceId = null;
-    heldPlayer = null;
-    lowLatencyStreams.clear();
-    preparedAudioUtterances.clear();
-    LowLatencyAudio.stopAllStreams();
-    lowLatencyRequests.clear();
-    respokenUtterances.clear();
-    // Restarting the same engine does not help, since its process stays hung.
-    ttsFailures = Math.max(ttsFailures, MAX_TTS_FAILURES - 1);
-    attemptTtsFailover(ttsEngine);
-    if (hungUtteranceId != null) {
-      utteranceProgressCallback.onError(reportedId(hungUtteranceId, true));
     }
   }
 
@@ -3385,8 +3287,6 @@ public class FailoverTextToSpeech {
     startedLowLatencyUtterances.clear();
     respokenUtterances.clear();
     LowLatencyAudio.stopAllStreams();
-    mHandler.removeCallbacks(checkEngineHang);
-    engineQuietSince = 0;
     unfinishedUtterances.clear();
     speechChunks.clear();
 
