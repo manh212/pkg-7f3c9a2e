@@ -48,11 +48,16 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
     super.onCreatePreferences(savedInstanceState, rootKey);
     Preference launcherPref = findPreference(KEY_LAUNCHER_SETTINGS);
     if (launcherPref != null) {
-      launcherPref.setOnPreferenceClickListener(
-          preference -> {
-            openLauncherSettings();
-            return true;
-          });
+      Context context = getContext();
+      boolean installed = context != null && PluginManager.isInstalled(context, LAUNCHER_PLUGIN_ID);
+      launcherPref.setVisible(installed);
+      if (installed) {
+        launcherPref.setOnPreferenceClickListener(
+            preference -> {
+              openLauncherSettings();
+              return true;
+            });
+      }
     }
   }
 
