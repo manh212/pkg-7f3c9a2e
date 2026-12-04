@@ -594,7 +594,8 @@ public class VoiceCommandProcessor {
    */
 
   private boolean handleRecorderVoiceCommand(String command) {
-    if (command == null || command.trim().isEmpty()) {
+    if (command == null || command.trim().isEmpty()
+        || !PluginManager.isInstalled(service, "meridian_recorder")) {
       return false;
     }
     String q = command.trim().toLowerCase(java.util.Locale.ROOT);
