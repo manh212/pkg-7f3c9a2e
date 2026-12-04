@@ -94,20 +94,27 @@ object LatencyMeasurementSession {
       }
     }
     if (!shouldFinish) return
-    val samples =
-      Performance.getInstance().finishNavigationMeasurement(MAX_CAPTURED_GESTURES)
-    val report = buildReport(reportContext, samples)
-    reportContext = null
-    LogUtils.i(
-      "LatencyTrace",
-      "Timed navigation measurement finished with ${samples.size} gestures",
-    )
+    val report =
+      try {
+        val samples =
+          Performance.getInstance().finishNavigationMeasurement(MAX_CAPTURED_GESTURES)
+        LogUtils.i(
+          "LatencyTrace",
+          "Timed navigation measurement finished with ${samples.size} gestures",
+        )
+        buildReport(reportContext, samples)
+      } catch (t: Throwable) {
+        LogUtils.e("LatencyTrace", t, "Timed navigation measurement failed")
+        ""
+      } finally {
+        reportContext = null
+      }
     mainHandler.post {
       TalkBackService.getInstance()?.updateNavigationMotionReporting()
       val listener = synchronized(lock) {
         running = false
         if (completionListener == null) {
-          pendingReport = report
+          if (report.isNotEmpty()) pendingReport = report
           null
         } else {
           completionListener
@@ -122,6 +129,8 @@ object LatencyMeasurementSession {
       when {
         sample.soundHeardMs >= 0 -> sample.soundHeardMs
         sample.soundSubmittedMs >= 0 -> sample.soundSubmittedMs
+        sample.audioSubmittedMs >= 0 -> sample.audioSubmittedMs
+        sample.ttsStartMs >= 0 -> sample.ttsStartMs
         else -> return -1L
       }
     return if (sample.inputToCallbackMs >= 0) sample.inputToCallbackMs + audioMs else audioMs
