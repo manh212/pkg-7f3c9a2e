@@ -42,6 +42,7 @@ import com.google.android.accessibility.talkback.timer.TimerKeepAliveService
 import com.google.android.accessibility.talkback.timer.TimerSounds
 import com.google.android.accessibility.talkback.utils.VerbosityPreferences
 import com.google.android.accessibility.talkback.appstore.KeyboardSoundFiles
+import com.google.android.accessibility.talkback.appstore.PluginStateCleaner
 import com.google.android.accessibility.utils.FormFactorUtils
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.labeling.LabelsTable
@@ -653,6 +654,7 @@ object SettingsBackup {
       val storageFiles = files.optJSONObject(storage) ?: continue
       for (file in storageFiles.keys()) {
         val name = importedName(context, file) ?: continue
+        if (PluginStateCleaner.isSkippedBackupPrefsFile(context, name)) continue
         val values = storageFiles.optJSONObject(file) ?: return false
         val prefs = storageContext.getSharedPreferences(name, Context.MODE_PRIVATE)
         val decoded = mutableMapOf<String, Any>()
@@ -742,6 +744,7 @@ object SettingsBackup {
       }
       if (!editor.commit()) return false
     }
+    PluginStateCleaner.pruneUninstalled(context)
     return true
   }
 
