@@ -350,6 +350,19 @@ public class FocusProcessorForTapAndTouchExploration {
       return true;
     }
     finishPendingKeyboardSpeechInterrupt();
+    if (!hasHoveredEnterNode
+        && isSingleTapEnabled
+        && touchedFocusableNode != null
+        && !touchedFocusableNode.isAccessibilityFocused()) {
+      AccessibilityNodeInfoCompat cursor = touchedFocusableNode.getParent();
+      for (int depth = 0; cursor != null && depth < 3; depth++) {
+        if (cursor.isAccessibilityFocused()) {
+          touchedFocusableNode = cursor;
+          break;
+        }
+        cursor = cursor.getParent();
+      }
+    }
     postDelayHandler.cancelLongPress();
     postDelayHandler.cancelRefocusTimeout();
     postDelayHandler.cancelEarlyTouchEnd();
