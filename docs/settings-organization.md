@@ -10,7 +10,7 @@ they do not maintain a second copy of its controls.
 | --- | --- |
 | Updates | Version, channel and update checks. |
 | Giọng đọc | Speech engine, output options and voice profiles. |
-| Nội dung đọc | Reading style, spoken item information, screen announcements and text reading options. |
+| Cài đặt cách đọc | Reading style, spoken item information, screen announcements and text reading options. |
 | Điều hướng | Movement, touch activation, direct touch, volume keys and spoken navigation feedback. |
 | Cử chỉ và phím tắt | Gesture and keyboard shortcut assignment. |
 | Menu và bảng điều khiển | Meridian menus, selector groups, navigation menu and quick settings panel. |
@@ -40,12 +40,12 @@ they do not maintain a second copy of its controls.
 ## Relocated settings
 
 - Container positions, list counts, table coordinates and headers, window names and progress announcements belong to Navigation.
-- Text-to-speech engine and output controls belong to Giọng đọc; reading verbosity and content options belong to Nội dung đọc.
-- Phonetic letter mode belongs to the reading-text options in Nội dung đọc; the Giọng đọc page owns speech output, engine and voice profiles.
+- Text-to-speech engine and output controls belong to Giọng đọc; reading verbosity and content options belong to Cài đặt cách đọc.
+- Phonetic letter mode belongs to the reading-text options in Cài đặt cách đọc; the Giọng đọc page owns speech output, engine and voice profiles.
 - Keyboard interruption, echo, method and timing controls belong to Nhập liệu. Dictation model selection stays with dictation.
 - Reading identifiers for unlabelled buttons belong to spoken item information.
 - Text-formatting announcement mode is a choice on its formatting page rather than a separate one-option screen.
-- Low-latency audio belongs to Âm thanh và rung; speech interruption belongs to Nội dung đọc; window delay and preparation before scrolling belong to Điều hướng; keyboard caching and long-press timing belong to Nhập liệu.
+- Low-latency audio belongs to Âm thanh và rung; speech interruption belongs to Cài đặt cách đọc; window delay and preparation before scrolling belong to Điều hướng; keyboard caching and long-press timing belong to Nhập liệu.
 - Notification delay and queue handling belong to When to read; repeating belongs to Repeats; the duration limit belongs to Stop reading.
 
 ## Preserved behavior and data

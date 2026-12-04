@@ -1,6 +1,6 @@
 # Call and volume controls
 
-Calls have their own settings under **Nội dung đọc > Cài đặt cuộc gọi**. Their
+Calls have their own settings under **Cài đặt cách đọc > Cài đặt cuộc gọi**. Their
 announcement switch, voice profile, repeat count, duration speech, Do Not Disturb
 choice and quiet hours are independent of notification reading settings.
 
