@@ -128,6 +128,10 @@ object DiagnosticsExport {
     val out = StringBuilder()
     deviceAndApp(appContext, out)
     sandFlyState(appContext, out)
+    out.append(
+      com.google.android.accessibility.talkback.PostUpdateRebindWatchdog
+        .buildDiagnosticsSection(appContext)
+    )
     out.append("== Braille keyboard visibility ==\n")
     out.append(KeyboardIntegration.brailleDiagnosticStatus(appContext)).append("\n")
     val recLogs = RecorderHostBridge.diagnosticLogs(appContext)
