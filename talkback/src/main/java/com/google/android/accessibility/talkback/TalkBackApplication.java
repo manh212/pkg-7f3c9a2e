@@ -56,7 +56,7 @@ public class TalkBackApplication extends Application {
     // Only Backtalk's main process imports them, not the notification reply's.
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P
         || getPackageName().equals(Application.getProcessName())) {
-      PostUpdateRebindWatchdog.onApplicationCreate(this);
+      AccessibilityBindingDiagnostics.onApplicationCreate(this);
       KeyboardModule.syncComponents(this);
       VnspeakIntegration.syncService(this);
       MeridianLauncherIntegration.syncLauncher(this);

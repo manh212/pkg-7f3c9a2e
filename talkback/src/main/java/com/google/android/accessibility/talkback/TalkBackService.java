@@ -950,7 +950,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   @Override
   public void onCreate() {
-    PostUpdateRebindWatchdog.onServiceCreate(this);
+    AccessibilityBindingDiagnostics.onServiceCreate();
     bootReceiver = new BootReceiver();
     ContextCompat.registerReceiver(this, bootReceiver, BootReceiver.getFilter(), RECEIVER_EXPORTED);
     super.onCreate();
@@ -1061,7 +1061,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   @Override
   public boolean onUnbind(Intent intent) {
-    PostUpdateRebindWatchdog.onServiceUnbind(this);
+    AccessibilityBindingDiagnostics.onServiceUnbind();
     PerformanceHintHelper.close();
     unregisterBatteryStateReceiver();
     fullScreenMonitor.stop();
@@ -1143,7 +1143,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   @Override
   public void onDestroy() {
-    PostUpdateRebindWatchdog.onServiceDestroy(this);
+    AccessibilityBindingDiagnostics.onServiceDestroy();
     recentAppSwitcher.close();
     unregisterBatteryStateReceiver();
     PerformanceHintHelper.close();
@@ -3004,7 +3004,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   @Override
   protected void onServiceConnected() {
-    PostUpdateRebindWatchdog.onServiceConnected(this);
+    AccessibilityBindingDiagnostics.onServiceConnected();
     ExitAfterTurnOff.cancel();
     super.onServiceConnected();
     // Menus read the settings profiles on the main thread.

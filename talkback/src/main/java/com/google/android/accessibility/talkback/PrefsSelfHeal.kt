@@ -83,10 +83,7 @@ object PrefsSelfHeal {
       }
       val current = currentVersionCode(context) ?: return
       val prefs = SharedPreferencesUtils.getSharedPreferences(context)
-      val result = heal(prefs, current) { logPreHealSnapshotAsync(context, prefs) }
-      if (result == Result.HEALED) {
-        PostUpdateRebindWatchdog.onPackageReplaced(context, "prefs_version_changed")
-      }
+      heal(prefs, current) { logPreHealSnapshotAsync(context, prefs) }
     } catch (t: Throwable) {
       LogUtils.w(TAG, "Preferences self-heal failed; startup continues unhealed: %s", t)
     }
