@@ -441,9 +441,11 @@ class DirectTouchController(
       val region = Region()
       if (keyboardBounds.isNotEmpty()) {
         keyboardBounds.forEach { region.union(it) }
+        val maxKeyboardLayer = keyboards.maxOfOrNull { it.layer } ?: Int.MIN_VALUE
         windows.forEach { window ->
           if (window.type == AccessibilityWindowInfo.TYPE_SYSTEM ||
-            window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) {
+            (window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+              window.layer > maxKeyboardLayer)) {
             if (navBarWindows.none { it.id == window.id }) {
               region.op(boundsOf(window), Region.Op.DIFFERENCE)
             }
