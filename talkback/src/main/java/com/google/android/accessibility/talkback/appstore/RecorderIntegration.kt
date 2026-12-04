@@ -22,7 +22,6 @@ internal object RecorderIntegration {
       "vn.ghiam.cuocgoi.QuickRecordActivity",
       "vn.ghiam.cuocgoi.PostRecordActivity",
       "vn.ghiam.cuocgoi.RecordService",
-      "vn.ghiam.cuocgoi.CallerNotices",
       "vn.ghiam.cuocgoi.ScheduleReceiver",
       "vn.ghiam.cuocgoi.ShareProvider",
       "vn.ghiam.cuocgoi.BridgeProvider",
