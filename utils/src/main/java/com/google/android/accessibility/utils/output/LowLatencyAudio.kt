@@ -551,7 +551,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     /** Mixes this stream's next frames into [out], and returns whether it has more to play. */
     internal fun mixInto(out: FloatArray, frames: Int): Boolean {
       var written = 0
-      val traceOnset = LatencyExperiments.Feature.TRACE.enabled()
+      val traceOnset = Performance.getInstance().isMeasuringNavigation()
       while (written < frames && pending.isNotEmpty()) {
         val head = pending.peekFirst()!!
         val available = head.size / 2 - headOffset
