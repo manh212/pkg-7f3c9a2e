@@ -65,6 +65,9 @@ object LauncherCommandActions {
     if (!value.startsWith("DEVICE_COMMAND:")) return false
     val action = Action.entries.firstOrNull { it.value == value } ?: return false
     if (!action.isAvailable(service)) {
+      if (action == Action.OPEN_DRAWER || action == Action.OPEN_LAUNCHER_SETTINGS) {
+        return true
+      }
       speak.accept(service.getString(R.string.command_feedback_unavailable_fmt, service.getString(action.label)))
       return true
     }

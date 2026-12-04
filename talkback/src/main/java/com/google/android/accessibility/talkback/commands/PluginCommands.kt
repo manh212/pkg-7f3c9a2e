@@ -129,7 +129,6 @@ object PluginCommands {
   ): Boolean {
     parseOpen(action)?.let { pluginId ->
       if (!PluginManager.isInstalled(context, pluginId)) {
-        speak.accept(context.getString(R.string.plugin_app_load_failed))
         return true
       }
       runCatching { context.startActivity(PluginAppActivity.createIntent(context, pluginId)) }
@@ -140,6 +139,9 @@ object PluginCommands {
       return true
     }
     parseCommand(action)?.let { (pluginId, cmdId) ->
+      if (!PluginManager.isInstalled(context, pluginId)) {
+        return true
+      }
       val appContext = context.applicationContext ?: context
       val clipboardText = runCatching { readClipboardText(appContext) }.getOrNull()
       val failMsg = appContext.getString(R.string.plugin_app_load_failed)

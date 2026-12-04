@@ -41,6 +41,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.appstore.PluginAppActivity
 import com.google.android.accessibility.talkback.appstore.PluginManager
+import com.google.android.accessibility.talkback.appstore.PluginStateCleaner
 import com.google.android.accessibility.talkback.commands.UnifiedCommandBindings.BindingEntry
 import com.google.android.accessibility.talkback.commands.UnifiedCommandBindings.ResetScope
 import com.google.android.accessibility.talkback.commands.UnifiedCommandBindings.TargetKind
@@ -964,11 +965,12 @@ internal object UnifiedCommandDialogs {
   }
 
   private fun runCommandNow(context: Context, command: Commands.Command) {
+    if (PluginStateCleaner.isUninstalledPluginCommand(context, command.value)) {
+      return
+    }
     PluginCommands.parseOpen(command.value)?.let { pluginId ->
       if (PluginManager.isInstalled(context, pluginId)) {
         context.startActivity(PluginAppActivity.createIntent(context, pluginId))
-      } else {
-        Toast.makeText(context, R.string.plugin_app_load_failed, Toast.LENGTH_SHORT).show()
       }
       return
     }

@@ -9,12 +9,13 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.appstore.PluginAppActivity
 import com.google.android.accessibility.talkback.appstore.PluginManager
+import com.google.android.accessibility.talkback.appstore.PluginStateCleaner
 
 class CommandShortcutActivity : Activity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val commandValue = CommandShortcuts.authorizeShortcut(this, intent).orEmpty()
-    if (commandValue.isEmpty()) {
+    if (commandValue.isEmpty() || PluginStateCleaner.isUninstalledPluginCommand(this, commandValue)) {
       finish()
       return
     }
@@ -22,8 +23,6 @@ class CommandShortcutActivity : Activity() {
     PluginCommands.parseOpen(commandValue)?.let { pluginId ->
       if (PluginManager.isInstalled(this, pluginId)) {
         startActivity(PluginAppActivity.createIntent(this, pluginId))
-      } else {
-        Toast.makeText(this, R.string.plugin_app_load_failed, Toast.LENGTH_SHORT).show()
       }
       finish()
       return
