@@ -3,8 +3,10 @@ package com.google.android.accessibility.talkback.appstore
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.ComponentName
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.SharedPreferences
 import android.os.Bundle
@@ -16,7 +18,9 @@ import android.os.Messenger
 import android.os.ResultReceiver
 import android.view.KeyEvent
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.update.UpdateProcessManager
 import com.google.android.accessibility.talkback.commands.CommandsFragment
 import com.google.android.accessibility.talkback.ipc.IpcService
 import com.google.android.accessibility.talkback.notificationlist.NotificationListActivity
@@ -42,6 +46,24 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
   private var importConnection: ServiceConnection? = null
   private var runtimeMessenger: Messenger? = null
   private var runtimeBound = false
+  private var quiescingForSelfUpdate = false
+  private val mainHandler = Handler(Looper.getMainLooper())
+  private val deferredBindRunnable = Runnable {
+    if (!isFinishing && !isDestroyed && !quiescingForSelfUpdate) {
+      bindRuntimeService()
+    }
+  }
+  private val prepareUpdateReceiver = object : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+      if (intent.action == UpdateProcessManager.ACTION_PREPARE_SELF_UPDATE) {
+        quiescingForSelfUpdate = true
+        mainHandler.removeCallbacks(deferredBindRunnable)
+        failPendingRuntimeRequests()
+        unbindRuntimeService()
+      }
+    }
+  }
+  private var prepareUpdateReceiverRegistered = false
   private val pendingRuntimeRequests = ArrayDeque<PendingRuntimeRequest>()
   private val runtimeConnection = object : ServiceConnection {
     override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -178,6 +200,13 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
 
   private fun bindRuntimeService(): Boolean {
     if (runtimeBound) return true
+    if (quiescingForSelfUpdate) return false
+    val quiesceMs = UpdateProcessManager.postUpdateQuiesceRemainingMs(this)
+    if (quiesceMs > 0L) {
+      mainHandler.removeCallbacks(deferredBindRunnable)
+      mainHandler.postDelayed(deferredBindRunnable, quiesceMs)
+      return true
+    }
     val bound = runCatching {
       bindService(Intent(this, IpcService::class.java), runtimeConnection, Context.BIND_AUTO_CREATE)
     }.onFailure { LogUtils.w(TAG, "Cannot bind launcher runtime: %s", it.javaClass.simpleName) }
@@ -332,6 +361,13 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
       val view = instance.onCreateView(this, savedInstanceState)
       if (view.parent == null) setContentView(view)
       launcherPreferences.registerOnSharedPreferenceChangeListener(keySettingsListener)
+      ContextCompat.registerReceiver(
+        this,
+        prepareUpdateReceiver,
+        IntentFilter(UpdateProcessManager.ACTION_PREPARE_SELF_UPDATE),
+        ContextCompat.RECEIVER_NOT_EXPORTED,
+      )
+      prepareUpdateReceiverRegistered = true
     } catch (t: Throwable) {
       LogUtils.e(TAG, t, "Failed to start meridian_launcher plugin")
       CrashLog.recordLauncherFailure(this, t)
@@ -356,6 +392,10 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
 
   override fun onResume() {
     super.onResume()
+    if (quiescingForSelfUpdate) {
+      quiescingForSelfUpdate = false
+      bindRuntimeService()
+    }
     runCatching { appHost?.onResume() }
   }
 
@@ -365,12 +405,18 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
   }
 
   override fun onStop() {
+    mainHandler.removeCallbacks(deferredBindRunnable)
     failPendingRuntimeRequests()
     unbindRuntimeService()
     super.onStop()
   }
 
   override fun onDestroy() {
+    mainHandler.removeCallbacks(deferredBindRunnable)
+    if (prepareUpdateReceiverRegistered) {
+      prepareUpdateReceiverRegistered = false
+      runCatching { unregisterReceiver(prepareUpdateReceiver) }
+    }
     closeImportConnection()
     launcherPreferences.unregisterOnSharedPreferenceChangeListener(keySettingsListener)
     failPendingRuntimeRequests()
