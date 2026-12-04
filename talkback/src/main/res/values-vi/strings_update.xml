@@ -33,4 +33,6 @@
     <string name="update_progress_installing">Đã tải xong. Đang chuẩn bị cài đặt.</string>
     <string name="update_progress_finished">Quá trình tải xuống đã kết thúc.</string>
     <string name="update_dialog_cancel">Hủy</string>
+    <string name="update_rebind_needed_title">Meridian đã cập nhật — chạm để kết nối lại</string>
+    <string name="update_rebind_needed_text">Hệ thống chưa tự bật lại trình đọc màn hình sau khi cập nhật. Chạm để mở Cài đặt Trợ năng và bật lại Meridian.</string>
 </resources>
