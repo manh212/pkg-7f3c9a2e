@@ -56,6 +56,4 @@
     <string name="update_progress_installing" translatable="false">Download complete. Preparing to install.</string>
     <string name="update_progress_finished" translatable="false">The download has finished.</string>
     <string name="update_dialog_cancel" translatable="false">Cancel</string>
-    <string name="update_rebind_needed_title" translatable="false">Meridian updated — tap to reconnect</string>
-    <string name="update_rebind_needed_text" translatable="false">Android has not reconnected the screen reader yet. Tap to open Accessibility settings and toggle Meridian.</string>
 </resources>
