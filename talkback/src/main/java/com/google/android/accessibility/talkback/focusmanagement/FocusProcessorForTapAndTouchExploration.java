@@ -344,24 +344,69 @@ public class FocusProcessorForTapAndTouchExploration {
    *
    * @return {@code true} if successfully performs an accessibility action.
    */
+
+  @Nullable
+  private static AccessibilityNodeInfoCompat findFocusedAncestorOrSelf(
+      @Nullable AccessibilityNodeInfoCompat node) {
+    AccessibilityNodeInfoCompat cursor = node;
+    while (cursor != null) {
+      if (cursor.isAccessibilityFocused()) {
+        return cursor;
+      }
+      cursor = cursor.getParent();
+    }
+    return null;
+  }
+
+  @Nullable
+  private static AccessibilityNodeInfoCompat findFocusedDescendant(
+      @Nullable AccessibilityNodeInfoCompat root) {
+    if (root == null) {
+      return null;
+    }
+    java.util.ArrayDeque<AccessibilityNodeInfoCompat> queue = new java.util.ArrayDeque<>();
+    queue.add(root);
+    int visited = 0;
+    while (!queue.isEmpty() && visited < 64) {
+      AccessibilityNodeInfoCompat current = queue.poll();
+      visited++;
+      if (current.isAccessibilityFocused()) {
+        return current;
+      }
+      int count = current.getChildCount();
+      for (int i = 0; i < count; i++) {
+        AccessibilityNodeInfoCompat child = current.getChild(i);
+        if (child != null) {
+          queue.add(child);
+        }
+      }
+    }
+    return null;
+  }
+
   private boolean handleHoverEnterNode(
       @Nullable AccessibilityNodeInfoCompat touchedFocusableNode, EventId eventId) {
     if (isRepeatedHover(touchedFocusableNode)) {
       return true;
     }
     finishPendingKeyboardSpeechInterrupt();
-    if (!hasHoveredEnterNode
-        && isSingleTapEnabled
+    if (isSingleTapEnabled
         && touchedFocusableNode != null
         && !touchedFocusableNode.isAccessibilityFocused()) {
-      AccessibilityNodeInfoCompat cursor = touchedFocusableNode.getParent();
-      for (int depth = 0; cursor != null && depth < 3; depth++) {
-        if (cursor.isAccessibilityFocused()) {
-          touchedFocusableNode = cursor;
-          break;
-        }
-        cursor = cursor.getParent();
+      AccessibilityNodeInfoCompat focusedMatch = findFocusedAncestorOrSelf(touchedFocusableNode);
+      if (focusedMatch == null) {
+        focusedMatch = findFocusedDescendant(touchedFocusableNode);
       }
+      if (focusedMatch != null) {
+        touchedFocusableNode = focusedMatch;
+      }
+    }
+    if (hasHoveredEnterNode
+        && isSingleTapEnabled
+        && mayBeSingleTap
+        && touchedFocusableNode != null
+        && touchedFocusableNode.equals(lastFocusableNodeBeingTouched)) {
+      return false;
     }
     postDelayHandler.cancelLongPress();
     postDelayHandler.cancelRefocusTimeout();
@@ -581,7 +626,7 @@ public class FocusProcessorForTapAndTouchExploration {
               Interpretation.Touch.create(LIFT, lastFocusableNodeBeingTouched));
     } else if (isSingleTapEnabled
         && mayBeSingleTap
-        && (currentTime - touchInteractionStartTime < TAP_TIMEOUT_MS)) {
+        && (currentTime - touchInteractionStartTime < Math.max(TAP_TIMEOUT_MS, 1000L))) {
       // Perform click for single-tap mode.
       result =
           interpretationReceiver.input(
@@ -707,7 +752,7 @@ public class FocusProcessorForTapAndTouchExploration {
       removeMessages(MSG_REFOCUS);
 
       final Message msg = obtainMessage(MSG_REFOCUS);
-      sendMessageDelayed(msg, TAP_TIMEOUT_MS);
+      sendMessageDelayed(msg, Math.max(TAP_TIMEOUT_MS, 1000L));
     }
 
     private void cancelRefocusTimeout() {
