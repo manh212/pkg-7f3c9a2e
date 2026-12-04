@@ -24,13 +24,13 @@ class PluginAppActivity : Activity() {
     installCrashGuard()
     super.onCreate(savedInstanceState)
     val pluginId = intent.getStringExtra(EXTRA_PLUGIN_ID)?.trim().orEmpty()
-    if (pluginId.isEmpty()) {
-      failAndFinish()
+    if (pluginId.isEmpty() || !PluginManager.isInstalled(this, pluginId)) {
+      finish()
       return
     }
     val manifest = PluginManager.readManifest(this, pluginId)
     if (manifest == null) {
-      failAndFinish()
+      finish()
       return
     }
     title = manifest.name ?: pluginId

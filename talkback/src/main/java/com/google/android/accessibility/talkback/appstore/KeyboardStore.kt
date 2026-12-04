@@ -184,6 +184,9 @@ internal object KeyboardStore {
     VnspeakIntegration.syncService(context)
     MeridianLauncherIntegration.syncLauncher(context)
     RecorderIntegration.syncRecorder(context)
+    if (removed && success) {
+      PluginStateCleaner.pruneUninstalled(context)
+    }
     val current = state.value ?: State()
     state.value =
       current.copy(

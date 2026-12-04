@@ -232,6 +232,9 @@ object LauncherRuntimeBridge {
           context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
         ) {
           TalkBackService.getInstance()?.let { service ->
+            if (PluginStateCleaner.isUninstalledPluginCommand(service, value)) {
+              return@let
+            }
             if (Commands.label(service, value) != null) {
               service.performUnifiedCommand(value)
             } else {

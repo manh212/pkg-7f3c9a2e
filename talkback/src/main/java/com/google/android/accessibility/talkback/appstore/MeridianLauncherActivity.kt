@@ -318,6 +318,10 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (!MeridianLauncherIntegration.isAvailable(this)) {
+      finish()
+      return
+    }
     try {
       val instance = MeridianLauncherIntegration.createHost(this)
       if (instance == null) {
