@@ -83,7 +83,10 @@ object PrefsSelfHeal {
       }
       val current = currentVersionCode(context) ?: return
       val prefs = SharedPreferencesUtils.getSharedPreferences(context)
-      heal(prefs, current) { logPreHealSnapshot(context, prefs) }
+      val result = heal(prefs, current) { logPreHealSnapshotAsync(context, prefs) }
+      if (result == Result.HEALED) {
+        PostUpdateRebindWatchdog.onPackageReplaced(context, "prefs_version_changed")
+      }
     } catch (t: Throwable) {
       LogUtils.w(TAG, "Preferences self-heal failed; startup continues unhealed: %s", t)
     }
@@ -192,7 +195,11 @@ object PrefsSelfHeal {
    * LogUtils' own flag is not loaded yet at this point in startup, so the switch is read from
    * the very preferences being healed.
    */
-  private fun logPreHealSnapshot(context: Context, prefs: SharedPreferences) {
+  /**
+   * Writes the diagnostics snapshot off the main thread so [TalkBackApplication.onCreate] never
+   * stalls binder/service rebinding right after an APK update.
+   */
+  private fun logPreHealSnapshotAsync(context: Context, prefs: SharedPreferences) {
     val debugLog =
       try {
         SharedPreferencesUtils.getBooleanPref(
@@ -205,18 +212,27 @@ object PrefsSelfHeal {
         false
       }
     if (!debugLog) return
-    try {
-      LogUtils.v(SNAPSHOT_TAG, "== Diagnostics snapshot in the log ==")
-      LogUtils.v(SNAPSHOT_TAG, "%s", DiagnosticsExport.performanceStatsStatusLine())
-      for (line in DiagnosticsExport.buildSnapshotSections(context).lines()) {
-        if (line.isNotEmpty()) {
-          LogUtils.v(SNAPSHOT_TAG, "%s", line)
-        }
-      }
-      LogUtils.v(SNAPSHOT_TAG, "== End of diagnostics snapshot ==")
-    } catch (t: Throwable) {
-      LogUtils.w(TAG, "Could not write the pre-heal diagnostics snapshot: %s", t)
-    }
+    val appContext = context.applicationContext ?: context
+    val thread =
+      Thread(
+        {
+          try {
+            LogUtils.v(SNAPSHOT_TAG, "== Diagnostics snapshot in the log ==")
+            LogUtils.v(SNAPSHOT_TAG, "%s", DiagnosticsExport.performanceStatsStatusLine())
+            for (line in DiagnosticsExport.buildSnapshotSections(appContext).lines()) {
+              if (line.isNotEmpty()) {
+                LogUtils.v(SNAPSHOT_TAG, "%s", line)
+              }
+            }
+            LogUtils.v(SNAPSHOT_TAG, "== End of diagnostics snapshot ==")
+          } catch (t: Throwable) {
+            LogUtils.w(TAG, "Could not write the pre-heal diagnostics snapshot: %s", t)
+          }
+        },
+        "MeridianPreHealSnapshot",
+      )
+    thread.isDaemon = true
+    thread.start()
   }
 
   private fun currentVersionCode(context: Context): Long? {
