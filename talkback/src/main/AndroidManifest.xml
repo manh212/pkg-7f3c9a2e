@@ -172,6 +172,11 @@
         android:localeConfig="@xml/locales_config">
         <!-- Gemini 3.5 live internal audio: Activity obtains system capture consent. -->
         <activity
+            android:name="com.google.android.accessibility.talkback.timer.CountdownAlarmDialogActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.SoundThemeInstall" />
+        <activity
             android:name="com.google.android.accessibility.talkback.liveaudio.InternalLiveRecognitionActivity"
             android:exported="false"
             android:excludeFromRecents="true"
