@@ -8,6 +8,8 @@ import android.media.AudioManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.view.accessibility.AccessibilityEvent;
 import androidx.annotation.Keep;
 import com.google.android.accessibility.talkback.R;
@@ -51,9 +53,17 @@ public final class RecorderHostBridge {
     String diagnosticLogs(Context context);
   }
 
+  private static final ExecutorService MONITOR_LOADER =
+      Executors.newSingleThreadExecutor(
+          r -> {
+            Thread t = new Thread(r, "MeridianRecorderMonitorLoader");
+            t.setDaemon(true);
+            return t;
+          });
+
   private static volatile CallMonitor callMonitor;
   private static volatile RecorderController controller;
-  private static volatile boolean monitorResolved;
+  private static volatile boolean monitorLoadScheduled;
   private static volatile int audioRouteIndex;
 
   public static boolean isScreenReaderActive() {
@@ -110,9 +120,38 @@ public final class RecorderHostBridge {
   }
 
   public static void invalidateMonitor() {
-    monitorResolved = false;
+    monitorLoadScheduled = false;
     callMonitor = null;
     controller = null;
+  }
+
+  /** Resolves {@code MeridianCallMonitor} off the main thread so AccessibilityService never stalls. */
+  public static void preloadMonitorAsync(Context context) {
+    if (context == null || callMonitor != null || monitorLoadScheduled) {
+      return;
+    }
+    final Context appContext = context.getApplicationContext();
+    monitorLoadScheduled = true;
+    MONITOR_LOADER.execute(
+        () -> {
+          CallMonitor loadedMonitor = null;
+          try {
+            if (PluginManager.isInstalled(appContext, RecorderIntegration.PLUGIN_ID)) {
+              Class<?> loaded =
+                  PluginManager.loadClassOrNull(
+                      appContext,
+                      RecorderIntegration.PLUGIN_ID,
+                      "vn.ghiam.cuocgoi.MeridianCallMonitor");
+              if (loaded != null) {
+                loadedMonitor =
+                    loaded.asSubclass(CallMonitor.class).getDeclaredConstructor().newInstance();
+              }
+            }
+          } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            loadedMonitor = null;
+          }
+          callMonitor = loadedMonitor;
+        });
   }
 
   public static boolean isRecordingOrStarting() {
@@ -274,34 +313,9 @@ public final class RecorderHostBridge {
     if (context == null || event == null) {
       return;
     }
-    CallMonitor monitor = resolveMonitor(context);
+    CallMonitor monitor = callMonitor;
     if (monitor != null) {
       monitor.onAccessibilityEvent(context, event);
-    }
-  }
-
-  private static CallMonitor resolveMonitor(Context context) {
-    if (monitorResolved) {
-      return callMonitor;
-    }
-    synchronized (RecorderHostBridge.class) {
-      if (!monitorResolved) {
-        if (PluginManager.isInstalled(context, RecorderIntegration.PLUGIN_ID)) {
-          try {
-            Class<?> loaded =
-                PluginManager.loadClassOrNull(
-                    context, RecorderIntegration.PLUGIN_ID, "vn.ghiam.cuocgoi.MeridianCallMonitor");
-            callMonitor =
-                loaded == null
-                    ? null
-                    : loaded.asSubclass(CallMonitor.class).getDeclaredConstructor().newInstance();
-          } catch (ReflectiveOperationException | LinkageError ignored) {
-            callMonitor = null;
-          }
-        }
-        monitorResolved = true;
-      }
-      return callMonitor;
     }
   }
 }

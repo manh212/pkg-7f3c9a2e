@@ -37,13 +37,17 @@ internal object RecorderIntegration {
     if (!UserManagerCompat.isUserUnlocked(context)) {
       return
     }
+    val available = isAvailable(context)
     RecorderHostBridge.invalidateMonitor()
+    if (available) {
+      RecorderHostBridge.preloadMonitorAsync(context)
+    }
     val manager = context.packageManager
     val next =
-      if (isAvailable(context)) {
+      if (available) {
         PackageManager.COMPONENT_ENABLED_STATE_ENABLED
       } else {
-        PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
       }
     for (cls in componentClasses) {
       val component = ComponentName(context.packageName, cls)
