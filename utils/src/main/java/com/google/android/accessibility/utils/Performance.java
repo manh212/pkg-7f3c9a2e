@@ -206,6 +206,7 @@ public class Performance {
     public final long firstPcmMs;
     public final long firstSoundPcmMs;
     public final long audioSubmittedMs;
+    public final long ttsStartMs;
     public final long soundSubmittedMs;
     public final long soundHeardMs;
     public final int pcmCacheHit;
@@ -220,6 +221,7 @@ public class Performance {
       firstPcmMs = sample.firstPcmMs;
       firstSoundPcmMs = sample.firstSoundPcmMs;
       audioSubmittedMs = sample.audioSubmittedMs;
+      ttsStartMs = sample.ttsStartMs;
       soundSubmittedMs = sample.soundSubmittedMs;
       soundHeardMs = sample.soundHeardMs;
       pcmCacheHit = sample.pcmCacheHit;

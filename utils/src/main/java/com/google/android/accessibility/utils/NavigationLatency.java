@@ -37,6 +37,7 @@ final class NavigationLatency {
     final long firstPcmMs;
     final long firstSoundPcmMs;
     final long audioSubmittedMs;
+    final long ttsStartMs;
     final long soundSubmittedMs;
     final long soundHeardMs;
     final int pcmCacheHit;
@@ -51,6 +52,7 @@ final class NavigationLatency {
         long firstPcmMs,
         long firstSoundPcmMs,
         long audioSubmittedMs,
+        long ttsStartMs,
         long soundSubmittedMs,
         long soundHeardMs,
         int pcmCacheHit) {
@@ -63,6 +65,7 @@ final class NavigationLatency {
       this.firstPcmMs = firstPcmMs;
       this.firstSoundPcmMs = firstSoundPcmMs;
       this.audioSubmittedMs = audioSubmittedMs;
+      this.ttsStartMs = ttsStartMs;
       this.soundSubmittedMs = soundSubmittedMs;
       this.soundHeardMs = soundHeardMs;
       this.pcmCacheHit = pcmCacheHit;
@@ -163,6 +166,9 @@ final class NavigationLatency {
     record(trace, stage, uptimeMs);
     if (trace != null && stage == Stage.AUDIO_SUBMITTED) {
       trace.outcome = trace.interrupted ? "interrupted_after_audio" : "audio_submitted";
+    } else if (trace != null && stage == Stage.TTS_START
+        && trace.elapsed[Stage.AUDIO_SUBMITTED.ordinal()] < 0) {
+      trace.outcome = trace.interrupted ? "interrupted_after_audio" : "tts_started";
     }
   }
 
@@ -316,6 +322,7 @@ final class NavigationLatency {
               trace.elapsed[Stage.FIRST_PCM.ordinal()],
               trace.elapsed[Stage.FIRST_SOUND_PCM.ordinal()],
               trace.elapsed[Stage.AUDIO_SUBMITTED.ordinal()],
+              trace.elapsed[Stage.TTS_START.ordinal()],
               trace.elapsed[Stage.SOUND_SUBMITTED.ordinal()],
               trace.elapsed[Stage.SOUND_HEARD.ordinal()],
               cacheHit));
