@@ -32,7 +32,7 @@
   <string name="reset_application_failed" translatable="false">Không thể đặt lại ứng dụng</string>
   <string name="title_pref_read_unlabelled_identifiers" translatable="false">Đọc mã nhận dạng của nút chưa có nhãn</string>
   <string name="title_pref_voice_settings" translatable="false">Giọng đọc</string>
-  <string name="title_pref_reading_content" translatable="false">Nội dung đọc</string>
+  <string name="title_pref_reading_content" translatable="false">Cài đặt cách đọc</string>
   <string name="title_pref_menu_panels" translatable="false">Menu và bảng điều khiển</string>
   <string name="title_pref_recognition_ai" translatable="false">Nhận dạng và AI</string>
   <string name="title_pref_translation" translatable="false">Dịch</string>
