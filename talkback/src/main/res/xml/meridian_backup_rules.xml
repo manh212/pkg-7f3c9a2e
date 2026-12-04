@@ -4,4 +4,7 @@
     <exclude domain="sharedpref" path="meridian_enrollment.xml" />
     <exclude domain="sharedpref" path="meridian_support_private.xml" />
     <exclude domain="sharedpref" path="meridian_forum_draft.xml" />
+    <exclude domain="sharedpref" path="meridian_launcher.xml" />
+    <exclude domain="sharedpref" path="meridian_launcher_runtime.xml" />
+    <exclude domain="sharedpref" path="meridian_command_shortcuts.xml" />
 </full-backup-content>
