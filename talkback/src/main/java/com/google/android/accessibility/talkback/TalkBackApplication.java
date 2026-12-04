@@ -21,6 +21,7 @@ import android.content.Context;
 import android.os.Build;
 import com.google.android.accessibility.talkback.appstore.KeyboardModule;
 import com.google.android.accessibility.talkback.appstore.PluginManager;
+import com.google.android.accessibility.talkback.appstore.PluginStateCleaner;
 import com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegration;
 import com.google.android.accessibility.talkback.appstore.RecorderIntegration;
 import com.google.android.accessibility.talkback.appstore.VnspeakIntegration;
@@ -61,6 +62,7 @@ public class TalkBackApplication extends Application {
       RecorderIntegration.syncRecorder(this);
       SettingsImporter.importIfNeeded(this);
       SettingsBackup.applyInitialDefaultsIfNeeded(this);
+      PluginStateCleaner.pruneUninstalled(this);
       SettingsBackup.applyEventProcessingLevelResetIfNeeded(this);
       SettingsBackup.applyUsageHintsResetIfNeeded(this);
       DeviceLicenseManager.prepareDirectBoot(this);
