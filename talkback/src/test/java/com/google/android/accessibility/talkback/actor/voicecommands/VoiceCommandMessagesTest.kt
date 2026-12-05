@@ -91,10 +91,14 @@ class VoiceCommandMessagesTest {
   }
 
   @Test
-  fun messageWithNoRecipientIsNotARequest() {
-    assertNull(parse("nhắn cho"))
-    assertNull(parse("nhắn"))
-    assertNull(parse("gửi tin nhắn cho"))
+  fun messageWithNoRecipientAsksWhoToMessage() {
+    for (command in listOf("nhắn cho", "nhắn", "gửi tin nhắn cho")) {
+      val request = parse(command)
+      assertTrue(request != null)
+      assertNull(request?.app)
+      assertNull(request?.whoAndText)
+      assertNull(request?.describeScreen)
+    }
   }
 
   @Test
@@ -120,9 +124,13 @@ class VoiceCommandMessagesTest {
   }
 
   @Test
-  fun describeSendWithoutRecipientIsNotARequest() {
-    assertNull(parse("gửi mô tả màn hình cho"))
-    assertNull(parse("gửi mô tả màn hình"))
+  fun describeSendWithoutRecipientAsksWhoToSendTo() {
+    for (command in listOf("gửi mô tả màn hình cho", "gửi mô tả màn hình")) {
+      val request = parse(command)
+      assertTrue(request != null)
+      assertNull(request?.whoAndText)
+      assertEquals(true, request?.describeScreen)
+    }
   }
 
   @Test
