@@ -2,6 +2,8 @@ package com.google.android.accessibility.talkback.commands
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ShortcutManager
+import android.os.Build
 import android.widget.Toast
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
@@ -17,6 +19,7 @@ object CommandShortcuts {
   const val EXTRA_SHORTCUT_TOKEN = "meridian_shortcut_token"
 
   private const val PREFS_NAME = "meridian_command_shortcuts"
+  private const val CMD_TOKEN_PREFIX = "cmd_token_"
 
   @JvmStatic
   fun pinCommand(context: Context, commandValue: String, commandLabel: String) {
@@ -24,11 +27,18 @@ object CommandShortcuts {
       Toast.makeText(context, R.string.commands_pin_shortcut_unsupported, Toast.LENGTH_SHORT).show()
       return
     }
-    val token = UUID.randomUUID().toString()
-    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-      .edit()
+    val id = shortcutId(commandValue)
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    // Reuse a stable authorization token per command so re-pinning or updating never invalidates
+    // an existing home-screen shortcut.
+    val tokenKey = "$CMD_TOKEN_PREFIX$id"
+    val token = prefs.getString(tokenKey, null)?.takeIf { it.isNotEmpty() }
+      ?: UUID.randomUUID().toString()
+    prefs.edit()
+      .putString(tokenKey, token)
       .putString(token, commandValue)
       .apply()
+
     val launchIntent =
       Intent(context, CommandShortcutActivity::class.java).apply {
         action = ACTION_RUN_COMMAND
@@ -39,12 +49,23 @@ object CommandShortcuts {
     val iconRes =
       context.applicationInfo.icon.takeIf { it != 0 } ?: R.drawable.ic_gesture_googblue_24dp
     val shortcut =
-      ShortcutInfoCompat.Builder(context, shortcutId(commandValue))
+      ShortcutInfoCompat.Builder(context, id)
         .setShortLabel(commandLabel)
         .setLongLabel(commandLabel)
         .setIcon(IconCompat.createWithResource(context, iconRes))
         .setIntent(launchIntent)
         .build()
+
+    // If this shortcut ID is already pinned in the system launcher, update it in place rather than
+    // failing requestPinShortcut with "unsupported".
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val sm = context.getSystemService(ShortcutManager::class.java)
+      val alreadyPinned = sm?.pinnedShortcuts?.any { it.id == id } == true
+      if (alreadyPinned) {
+        ShortcutManagerCompat.updateShortcuts(context, listOf(shortcut))
+      }
+    }
+
     val requested = ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
     if (requested) {
       Toast.makeText(

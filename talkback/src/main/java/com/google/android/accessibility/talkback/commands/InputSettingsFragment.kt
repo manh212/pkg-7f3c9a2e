@@ -16,52 +16,73 @@
 
 package com.google.android.accessibility.talkback.commands
 
+import android.content.Context
 import android.os.Bundle
-import androidx.preference.ListPreference
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.keyboard.CustomKeymaps
+import com.google.android.accessibility.talkback.keyboard.Keymap
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment
-import com.google.android.accessibility.talkback.training.TutorialInitiator
 import com.google.android.accessibility.talkback.volume.VolumeKeyManager
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 
 /**
- * Input Settings: houses all non-binding behavior controls (gesture options, edge gesture geometry,
- * back-tap sensitivity, volume key behaviors, keyboard keymap/modifier) plus container managers
- * (gesture profiles, per-app gestures, custom menus, and quick settings panel).
+ * Input Settings hub: organizes touch gestures, edge gestures, back tap, volume keys, floating
+ * keys, physical keyboard & keymap management, gesture profiles, and per-app gestures into
+ * dedicated sub-screens with concise live status summaries.
  */
 class InputSettingsFragment : TalkBackPreferenceFragment(R.xml.input_settings_preferences) {
 
   override fun getTitle(): CharSequence = getString(R.string.title_pref_input_settings)
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-    val context = requireContext()
     VolumeKeyManager.migrateHoldDurationPreferences(
-      SharedPreferencesUtils.getSharedPreferences(context),
+      SharedPreferencesUtils.getSharedPreferences(requireContext()),
     )
     super.onCreatePreferences(savedInstanceState, rootKey)
-    findPreference<Preference>(getString(R.string.pref_practice_gestures_entry_point_key))
-      ?.setOnPreferenceClickListener {
-        startActivity(TutorialInitiator.createPracticeGesturesIntent(context))
-        true
-      }
-    updateTriggerModifierVisibility()
   }
 
-  override fun syncDependentPreferencesVisibility() {
-    super.syncDependentPreferencesVisibility()
-    updateTriggerModifierVisibility()
+  override fun onResume() {
+    super.onResume()
+    refreshSummaries()
   }
 
-  private fun updateTriggerModifierVisibility() {
-    val keymap = findPreference<ListPreference>(getString(R.string.pref_select_keymap_key))
-    val modifier = findPreference<Preference>(getString(R.string.pref_default_keymap_trigger_modifier_key))
-    if (keymap != null && modifier != null) {
-      val classicValue = getString(R.string.default_keymap_entry_value)
-      val showModifier = keymap.value == classicValue
-      if (modifier.isVisible != showModifier) {
-        modifier.isVisible = showModifier
-      }
-    }
+  private fun refreshSummaries() {
+    val context = context ?: return
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val onLabel = getString(R.string.value_on)
+    val offLabel = getString(R.string.value_off)
+
+    findPreference<Preference>("pref_input_gestures_screen")?.summary =
+      gestureSetLabel(context, prefs.getString(getString(R.string.pref_gesture_set_key), null))
+
+    val edgeEnabled = prefs.getBoolean("pref_edge_gestures_enabled", false)
+    findPreference<Preference>("pref_input_edge_screen")?.summary =
+      if (edgeEnabled) onLabel else offLabel
+
+    val backTapEnabled = prefs.getBoolean("pref_back_tap_enabled", true)
+    findPreference<Preference>("pref_input_back_tap_screen")?.summary =
+      if (backTapEnabled) onLabel else offLabel
+
+    val volManaged = prefs.getBoolean("pref_volume_keys_managed", false)
+    findPreference<Preference>("pref_input_volume_screen")?.summary =
+      if (volManaged) onLabel else offLabel
+
+    val keymapKey =
+      prefs.getString(
+        getString(R.string.pref_select_keymap_key),
+        getString(R.string.new_keymap_entry_value),
+      ) ?: getString(R.string.new_keymap_entry_value)
+    val customKeymap = CustomKeymaps.of(context, keymapKey)
+    findPreference<Preference>("pref_input_keyboard_screen")?.summary =
+      customKeymap?.name ?: getString(Keymap.of(context, keymapKey).nameRes)
+  }
+
+  private fun gestureSetLabel(context: Context, value: String?): CharSequence {
+    val values = context.resources.getStringArray(R.array.pref_gesture_set_values)
+    val entries = context.resources.getStringArray(R.array.pref_gesture_set_entries)
+    val target = value ?: context.getString(R.string.pref_gesture_set_value_default)
+    val index = values.indexOf(target)
+    return if (index in entries.indices) entries[index] else entries.firstOrNull().orEmpty()
   }
 }
