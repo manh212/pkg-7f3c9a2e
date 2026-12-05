@@ -45,10 +45,10 @@ internal object FeaturePlugins {
     id in packagesInPrivateStorage
 
   private val packagesInPrivateStorage = setOf(
-    VnspeakIntegration.PLUGIN_ID, MeridianLauncherIntegration.PLUGIN_ID, RecorderIntegration.PLUGIN_ID, LOCAL_LLM, QR_BARCODE, OCR, GUIDED_PHOTO,
+    VnspeakIntegration.PLUGIN_ID, MeridianLauncherIntegration.PLUGIN_ID, RecorderIntegration.PLUGIN_ID, MeridianAssistantIntegration.PLUGIN_ID, LOCAL_LLM, QR_BARCODE, OCR, GUIDED_PHOTO,
     OFFLINE_TRANSLATION, VISION, CURRENCY, OBJECT_FINDER, COLOR, LIGHT,
     DICTATION, DOCUMENT_LABEL, LOTTERY, PEOPLE, DOORS,
-  )
+  ) + AppEnhancementIntegration.ALL_PLUGIN_IDS
 
   fun visionDependency(id: String, minimumApi: Int): String? =
     VISION.takeIf { minimumApi == 6 && id in setOf(GUIDED_PHOTO, CURRENCY, OBJECT_FINDER) }

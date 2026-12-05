@@ -267,6 +267,8 @@ internal object KeyboardStore {
     VnspeakIntegration.syncService(context)
     MeridianLauncherIntegration.syncLauncher(context)
     RecorderIntegration.syncRecorder(context)
+    AppEnhancementIntegration.sync(context)
+    MeridianAssistantIntegration.syncAssistant(context)
     if (removed && success) {
       PluginStateCleaner.pruneUninstalled(context)
     }
