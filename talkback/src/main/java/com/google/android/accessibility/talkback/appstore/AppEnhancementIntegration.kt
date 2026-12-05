@@ -72,7 +72,7 @@ object AppEnhancementIntegration {
         PluginManager.readManifest(app, spec.id)?.entryClass?.takeIf { it.isNotBlank() }
           ?: spec.defaultEntryClass
       try {
-        val clazz = PluginManager.loadClass(app, spec.id, entryClass)
+        val clazz = PluginManager.loadClassOrNull(app, spec.id, entryClass) ?: continue
         val instance = clazz.getDeclaredConstructor().newInstance()
         if (instance is AppAccessibilityPlugin) {
           loaded += instance

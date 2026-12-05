@@ -30,6 +30,7 @@ import com.google.android.accessibility.talkback.actor.voicecommands.VoiceComman
 import com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandKeywordListFragment
 import com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandPhraseListFragment
 import com.google.android.accessibility.talkback.dictation.ZipformerModels
+import com.google.android.accessibility.talkback.taskassistant.TaskAiCatalog
 import com.google.android.accessibility.talkback.taskassistant.TaskAiPicker
 import com.google.android.accessibility.talkback.taskassistant.TaskAssistant
 import com.google.android.accessibility.talkback.training.VoiceCommandHelpInitiator
@@ -68,9 +69,8 @@ object MeridianAssistantIntegration {
         ?: ENTRY_CLASS
     cachedPlugin =
       try {
-        val clazz = PluginManager.loadClass(app, PLUGIN_ID, entryClass)
-        val instance = clazz.getDeclaredConstructor().newInstance()
-        instance as? AssistantPluginBridge
+        val clazz = PluginManager.loadClassOrNull(app, PLUGIN_ID, entryClass)
+        clazz?.getDeclaredConstructor()?.newInstance() as? AssistantPluginBridge
       } catch (t: Throwable) {
         LogUtils.e(TAG, t, "Failed to load meridian_assistant plugin (%s)", entryClass)
         null
@@ -144,46 +144,57 @@ object MeridianAssistantIntegration {
           }
       }
 
-      override fun getAiSummary(context: Context): String = TaskAiPicker.summary(context)
+      override fun getAiSummary(context: Context): String {
+        val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+        return TaskAiCatalog.selected(context)?.label
+          ?: if (TaskAiCatalog.isLocal(prefs)) {
+            context.getString(R.string.task_local)
+          } else {
+            context.getString(R.string.task_ai_missing)
+          }
+      }
 
       override fun handleOfflineVoiceClick(context: Context, onStateChanged: Runnable) {
         val models = ZipformerModels.get(context)
         when {
           models.state is ZipformerModels.State.Downloading -> {
-            models.pauseDownload()
+            models.cancelDownload()
             onStateChanged.run()
           }
-          models.isInstalled -> {
+          models.isInstalled() -> onStateChanged.run()
+          else -> {
             AlertDialog.Builder(context)
-              .setTitle(R.string.title_pref_assistant_offline_voice)
-              .setMessage(R.string.assistant_offline_voice_remove_confirm)
-              .setPositiveButton(R.string.task_ai_local_remove) { _, _ ->
-                models.remove()
+              .setTitle(R.string.task_offline_voice_download)
+              .setMessage(R.string.task_offline_voice_download_message)
+              .setPositiveButton(R.string.task_download_model) { _, _ ->
+                models.startDownload()
                 onStateChanged.run()
               }
-              .setNegativeButton(android.R.string.cancel, null)
+              .setNegativeButton(R.string.task_close, null)
               .show()
-          }
-          else -> {
-            models.download()
-            onStateChanged.run()
           }
         }
       }
 
       override fun getOfflineVoiceSummary(context: Context): String {
         val models = ZipformerModels.get(context)
-        return when (val st = models.state) {
-          is ZipformerModels.State.Downloading ->
-            context.getString(R.string.assistant_offline_voice_downloading, st.percent)
-          is ZipformerModels.State.Error ->
-            context.getString(R.string.assistant_offline_voice_error)
-          else ->
-            if (models.isInstalled) {
-              context.getString(R.string.assistant_offline_voice_installed)
-            } else {
-              context.getString(R.string.assistant_offline_voice_not_installed)
-            }
+        val state = models.state
+        return when {
+          models.isInstalled() -> context.getString(R.string.task_offline_voice_ready)
+          state is ZipformerModels.State.Downloading -> {
+            val total = ZipformerModels.TOTAL_BYTES.coerceAtLeast(1L)
+            val percent = ((state.bytes * 100L) / total).toInt().coerceIn(0, 100)
+            context.getString(
+              R.string.task_download_progress,
+              context.getString(R.string.task_offline_voice_model),
+              percent,
+              "${state.bytes / (1024 * 1024)} MB",
+              "${total / (1024 * 1024)} MB",
+            )
+          }
+          state is ZipformerModels.State.Failed ->
+            context.getString(R.string.task_download_failed, state.failure.name)
+          else -> context.getString(R.string.task_offline_voice_not_downloaded)
         }
       }
 
