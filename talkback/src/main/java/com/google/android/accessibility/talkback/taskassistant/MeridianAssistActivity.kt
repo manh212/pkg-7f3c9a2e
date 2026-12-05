@@ -21,6 +21,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
 
 /**
  * Translucent entry point for [Intent.ACTION_ASSIST] and [Intent.ACTION_VOICE_COMMAND] (e.g.
@@ -33,7 +34,7 @@ class MeridianAssistActivity : Activity() {
     val service = TalkBackService.getInstance()
     if (service != null) {
       if (!service.startAssistantVoiceListening()) {
-        TaskAssistant.show(service)
+        MeridianAssistantIntegration.triggerAssistant(this, null)
       }
     } else {
       runCatching {

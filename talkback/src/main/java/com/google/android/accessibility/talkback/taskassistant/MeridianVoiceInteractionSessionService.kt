@@ -29,6 +29,7 @@ import android.provider.Settings
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
 
 /** Creates [MeridianVoiceInteractionSession] instances when the system triggers Assist. */
 class MeridianVoiceInteractionSessionService : VoiceInteractionSessionService() {
@@ -71,7 +72,7 @@ class MeridianVoiceInteractionSession(context: Context) : VoiceInteractionSessio
       hide()
       mainHandler.post {
         if (!service.startAssistantVoiceListening()) {
-          TaskAssistant.show(service)
+          MeridianAssistantIntegration.triggerAssistant(context, null)
         }
       }
     } else {
