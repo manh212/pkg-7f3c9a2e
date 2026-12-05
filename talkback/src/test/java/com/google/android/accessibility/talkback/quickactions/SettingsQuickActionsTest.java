@@ -95,6 +95,8 @@ public class SettingsQuickActionsTest {
         .edit()
         .putBoolean(context.getString(R.string.pref_collapse_list_item_actions_key), false)
         .commit();
+    AppEnhancementPlugins.setPlugins(0, 0, Collections.emptyList());
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
     SettingsQuickActions.setCurrentSection(QuickActionSections.Section.VOICE);
 
     assertFalse(actions.accept(context, node));
