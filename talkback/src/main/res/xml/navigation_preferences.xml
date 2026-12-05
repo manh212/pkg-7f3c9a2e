@@ -26,10 +26,6 @@
       android:summary="@string/summary_pref_auto_switch_page"
       android:title="@string/title_pref_auto_switch_page" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-      android:defaultValue="@bool/pref_collapse_list_item_actions_default"
-      android:key="@string/pref_collapse_list_item_actions_key"
-      android:title="@string/title_pref_collapse_list_item_actions" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_focus_new_windows_default"
       android:key="@string/pref_focus_new_windows_key"
       android:title="@string/title_pref_focus_new_windows" />
