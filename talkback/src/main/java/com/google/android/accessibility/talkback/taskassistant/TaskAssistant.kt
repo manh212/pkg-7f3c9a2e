@@ -125,13 +125,21 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   private fun voiceResult(token: Long, text: String?) {
     if (!voicePending || voiceGeneration != token || closed || engine?.active == true) return
     voicePending = false
-    if (text != null) draft = text
+    val spoken = text?.trim().orEmpty()
+    if (spoken.isNotEmpty()) draft = spoken
     val review = Runnable {
       if (closed || voiceGeneration != token || engine?.active == true) return@Runnable
+      if (spoken.isNotEmpty() && spoken.length <= 4000) {
+        val error = startGoal(spoken, TaskAiCatalog.isLocal(prefs))
+        if (error == null) return@Runnable
+        showEntry()
+        announce(error)
+        return@Runnable
+      }
       showEntry()
       when {
         draft.length > 4000 -> announce(service.getString(R.string.task_goal_too_long))
-        text.isNullOrBlank() -> announce(service.getString(R.string.task_voice_unavailable))
+        spoken.isEmpty() -> announce(service.getString(R.string.task_voice_unavailable))
       }
     }
     if (voiceOffline) main.post(review) else main.postDelayed(review, 350)
@@ -141,6 +149,15 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     if (!canOperate()) return service.getString(R.string.task_offline_interrupted)
     if (local != TaskAiCatalog.isLocal(prefs)) return service.getString(R.string.task_voice_unavailable)
     draft = goal
+    // Fast built-in Meridian Assistant commands (call, message, volume, timer, screen actions)
+    // run directly without invoking AI or screen-automation steps.
+    if (service.processVoiceCommandFromAssistant(goal)) {
+      dismissDialog()
+      cancelVoice()
+      offline.cancel()
+      if (engine?.active == true) engine?.cancel()
+      return null
+    }
     if (local) {
       dismissDialog()
       offline.cancel()
@@ -327,6 +344,45 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     dismissDialog()
   }
 
+  /**
+   * Handles a spoken sentence that did not match a built-in quick voice command by routing it to
+   * Meridian Assistant's offline screen controller or configured AI task engine. Returns false if
+   * neither offline commands nor an AI provider can handle it, so the caller can report it as
+   * unrecognized without prompting for AI setup.
+   */
+  /** Tier 2: runs Meridian Assistant's offline screen/multi-step engine without invoking AI. */
+  fun runOfflineFromVoice(goal: String): Boolean {
+    val trimmed = goal.trim()
+    if (trimmed.isEmpty() || trimmed.length > 4000 || !canOperate()) return false
+    draft = trimmed
+    dismissDialog()
+    cancelVoice()
+    offline.cancel()
+    if (engine?.active == true) engine?.cancel()
+    return offline.start(trimmed)
+  }
+
+  /** Tier 3: runs the configured local or cloud AI task engine after offline tiers did not match. */
+  fun runAiFromVoice(goal: String): Boolean {
+    val trimmed = goal.trim()
+    if (trimmed.isEmpty() || trimmed.length > 4000 || !canOperate()) return false
+    val choice = TaskAiCatalog.selected(service)
+    val problem = TaskAiCatalog.problem(service)
+    if (choice == null || problem != null) return false
+    draft = trimmed
+    dismissDialog()
+    cancelVoice()
+    offline.cancel()
+    if (engine?.active == true) engine?.cancel()
+    TaskAiCatalog.select(service, choice)
+    ai = choice
+    engine = TaskEngine(this, apps())
+    engine?.start(trimmed)
+    return true
+  }
+
+  fun runFromVoice(goal: String): Boolean = runOfflineFromVoice(goal) || runAiFromVoice(goal)
+
   private fun close() {
     closed = true
     cancelVoice()
@@ -343,6 +399,21 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     @JvmStatic fun show(service: TalkBackService) {
       val controller = instance ?: TaskAssistant(service).also { instance = it }
       controller.show()
+    }
+
+    @JvmStatic fun runOfflineFromVoice(service: TalkBackService, goal: String): Boolean {
+      val controller = instance ?: TaskAssistant(service).also { instance = it }
+      return controller.runOfflineFromVoice(goal)
+    }
+
+    @JvmStatic fun runAiFromVoice(service: TalkBackService, goal: String): Boolean {
+      val controller = instance ?: TaskAssistant(service).also { instance = it }
+      return controller.runAiFromVoice(goal)
+    }
+
+    @JvmStatic fun runFromVoice(service: TalkBackService, goal: String): Boolean {
+      val controller = instance ?: TaskAssistant(service).also { instance = it }
+      return controller.runFromVoice(goal)
     }
 
     @JvmStatic fun onAccessibilityEvent(event: AccessibilityEvent) { instance?.event(event) }

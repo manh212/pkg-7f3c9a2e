@@ -21,12 +21,18 @@ internal sealed interface OfflineScreenStep {
   data class EnterCurrentQuery(val query: String) : OfflineScreenStep
   data class SubmitSearch(val query: String) : OfflineScreenStep
   data class Scroll(val forward: Boolean) : OfflineScreenStep
+  data class SystemNav(val operation: TaskOperation) : OfflineScreenStep
+  data object Recents : OfflineScreenStep
+  data class WaitStep(val millis: Long) : OfflineScreenStep
+  data class QuickVoice(val command: String) : OfflineScreenStep
+  data class ReadLabel(val label: String) : OfflineScreenStep
 }
 
 internal class OfflineTaskScreen(private val screen: TaskScreen, private val apps: List<TaskApp> = emptyList()) {
   sealed interface Decision {
     data class Act(val step: TaskStep, val guard: String? = null) : Decision
     data object Ready : Decision
+    data class Speak(val text: String) : Decision
     data object Wait : Decision
     data object Ambiguous : Decision
     data object Unavailable : Decision
@@ -49,6 +55,18 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     is OfflineScreenStep.EnterCurrentQuery -> enterQuery(step.query)
     is OfflineScreenStep.SubmitSearch -> submitSearch(step.query)
     is OfflineScreenStep.Scroll -> scroll(step.forward)
+    is OfflineScreenStep.SystemNav -> Decision.Act(TaskStep(screen.id, step.operation, ""))
+    OfflineScreenStep.Recents, is OfflineScreenStep.WaitStep, is OfflineScreenStep.QuickVoice -> Decision.Ready
+    is OfflineScreenStep.ReadLabel -> readLabel(step.label)
+  }
+
+  private fun readLabel(label: String): Decision {
+    val wanted = normalize(label)
+    val matches = bestNodes(wanted)
+    if (matches.isEmpty()) return Decision.Wait
+    val best = matches.first()
+    val text = best.label.ifBlank { listOf(best.text, best.description).filter { it.isNotBlank() }.joinToString(", ") }
+    return if (text.isBlank()) Decision.Wait else Decision.Speak(text)
   }
 
   private fun clickLabel(label: String, action: TaskOperation = CLICK): Decision {

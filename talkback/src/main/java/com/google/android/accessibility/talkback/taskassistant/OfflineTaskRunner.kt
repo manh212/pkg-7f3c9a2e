@@ -20,6 +20,8 @@ internal class OfflineTaskRunner(
     var deadline = 0L
     var reading = false
     var awaitingScreen = false
+    var autoScrollsForStep = 0
+    var waitingChecksForStep = 0
   }
 
   @Volatile private var run: Run? = null
@@ -39,6 +41,7 @@ internal class OfflineTaskRunner(
     is OfflineTaskCommand.Click -> listOf(OfflineScreenStep.ClickLabel(command.label))
     is OfflineTaskCommand.LongClick -> listOf(OfflineScreenStep.LongClickLabel(command.label))
     is OfflineTaskCommand.Input -> listOf(OfflineScreenStep.Input(command.text, command.label, command.append))
+    is OfflineTaskCommand.ClearInput -> listOf(OfflineScreenStep.Input("", command.label, append = false))
     is OfflineTaskCommand.Toggle -> listOf(OfflineScreenStep.Toggle(command.label, command.checked),
       OfflineScreenStep.VerifyToggle(command.label, command.checked))
     is OfflineTaskCommand.Item -> listOf(OfflineScreenStep.Item(command.index, command.video))
@@ -46,6 +49,17 @@ internal class OfflineTaskRunner(
       OfflineScreenStep.EnterCurrentQuery(command.query), OfflineScreenStep.SubmitSearch(command.query))
     is OfflineTaskCommand.Scroll -> List(command.count) { OfflineScreenStep.Scroll(command.forward) }
     is OfflineTaskCommand.Drag -> listOf(OfflineScreenStep.Drag(command.label, command.direction))
+    OfflineTaskCommand.Back -> listOf(OfflineScreenStep.SystemNav(TaskOperation.BACK))
+    OfflineTaskCommand.Home -> listOf(OfflineScreenStep.SystemNav(TaskOperation.HOME))
+    OfflineTaskCommand.Recents -> listOf(OfflineScreenStep.Recents)
+    is OfflineTaskCommand.Wait -> listOf(OfflineScreenStep.WaitStep(command.millis))
+    is OfflineTaskCommand.QuickVoice -> listOf(OfflineScreenStep.QuickVoice(command.command))
+    is OfflineTaskCommand.ReadLabel -> listOf(OfflineScreenStep.ReadLabel(command.label))
+    is OfflineTaskCommand.HomeWidget -> listOf(
+      OfflineScreenStep.SystemNav(TaskOperation.HOME),
+      OfflineScreenStep.WaitStep(450L),
+      if (command.readOnly) OfflineScreenStep.ReadLabel(command.label) else OfflineScreenStep.ClickLabel(command.label),
+    )
     is OfflineTaskCommand.Sequence -> command.commands.flatMap(::screenSteps)
   }
 
@@ -82,6 +96,33 @@ internal class OfflineTaskRunner(
       finish(null)
       return
     }
+    if (step is OfflineScreenStep.WaitStep) {
+      current.steps.removeFirst()
+      current.deadline = 0L
+      current.autoScrollsForStep = 0
+      current.waitingChecksForStep = 0
+      schedule(step.millis)
+      return
+    }
+    if (step is OfflineScreenStep.Recents) {
+      service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS)
+      current.steps.removeFirst()
+      current.deadline = 0L
+      current.autoScrollsForStep = 0
+      current.waitingChecksForStep = 0
+      schedule(SCREEN_RECHECK_MS)
+      return
+    }
+    if (step is OfflineScreenStep.QuickVoice) {
+      service.processVoiceCommandFromAssistant(step.command)
+      current.steps.removeFirst()
+      current.deadline = 0L
+      current.autoScrollsForStep = 0
+      current.waitingChecksForStep = 0
+      schedule(QUICK_VOICE_GAP_MS)
+      return
+    }
+
     if (current.deadline == 0L) current.deadline = SystemClock.uptimeMillis() + STEP_TIMEOUT_MS
     if (SystemClock.uptimeMillis() >= current.deadline) {
       finish(R.string.task_offline_target_unavailable)
@@ -99,9 +140,20 @@ internal class OfflineTaskRunner(
           OfflineTaskScreen.Decision.Ready -> {
             current.steps.removeFirst()
             current.deadline = 0L
+            current.autoScrollsForStep = 0
+            current.waitingChecksForStep = 0
+            schedule(0)
+          }
+          is OfflineTaskScreen.Decision.Speak -> {
+            announce(decision.text)
+            current.steps.removeFirst()
+            current.deadline = 0L
+            current.autoScrollsForStep = 0
+            current.waitingChecksForStep = 0
             schedule(0)
           }
           OfflineTaskScreen.Decision.Wait -> {
+            current.waitingChecksForStep++
             current.awaitingScreen = true
             schedule(SCREEN_RECHECK_MS)
           }
@@ -116,7 +168,21 @@ internal class OfflineTaskRunner(
   private fun execute(current: Run, step: OfflineScreenStep): OfflineTaskScreen.Decision {
     val capture = runCatching { reader.read(includeStructure = true) }.getOrNull()
       ?: return OfflineTaskScreen.Decision.Wait
-    val decision = OfflineTaskScreen(capture.screen, current.apps).decide(step)
+    val screen = OfflineTaskScreen(capture.screen, current.apps)
+    val decision = screen.decide(step)
+    if (decision == OfflineTaskScreen.Decision.Wait &&
+        canAutoScrollFind(step) &&
+        current.waitingChecksForStep >= AUTO_SCROLL_AFTER_CHECKS &&
+        current.autoScrollsForStep < MAX_AUTO_SCROLLS) {
+      val scrollDecision = screen.decide(OfflineScreenStep.Scroll(forward = true))
+      if (scrollDecision is OfflineTaskScreen.Decision.Act &&
+          reader.perform(capture, scrollDecision.step)) {
+        current.autoScrollsForStep++
+        current.waitingChecksForStep = 0
+        current.deadline = SystemClock.uptimeMillis() + STEP_TIMEOUT_MS
+        return OfflineTaskScreen.Decision.Wait
+      }
+    }
     if (decision !is OfflineTaskScreen.Decision.Act) {
       return decision
     }
@@ -135,6 +201,12 @@ internal class OfflineTaskRunner(
     return OfflineTaskScreen.Decision.Ready
   }
 
+  private fun canAutoScrollFind(step: OfflineScreenStep): Boolean =
+    step is OfflineScreenStep.ClickLabel ||
+      step is OfflineScreenStep.LongClickLabel ||
+      step is OfflineScreenStep.Toggle ||
+      step is OfflineScreenStep.ReadLabel
+
   private fun finish(message: Int?) {
     cancel()
     if (message != null) announce(service.getString(message))
@@ -143,5 +215,8 @@ internal class OfflineTaskRunner(
   companion object {
     private const val STEP_TIMEOUT_MS = 8_000L
     private const val SCREEN_RECHECK_MS = 250L
+    private const val QUICK_VOICE_GAP_MS = 450L
+    private const val AUTO_SCROLL_AFTER_CHECKS = 2
+    private const val MAX_AUTO_SCROLLS = 4
   }
 }

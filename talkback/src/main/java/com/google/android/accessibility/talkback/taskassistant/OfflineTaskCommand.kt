@@ -7,28 +7,50 @@ internal sealed interface OfflineTaskCommand {
   data class Click(val label: String) : OfflineTaskCommand
   data class LongClick(val label: String) : OfflineTaskCommand
   data class Input(val text: String, val label: String = "", val append: Boolean = false) : OfflineTaskCommand
+  data class ClearInput(val label: String = "") : OfflineTaskCommand
   data class Toggle(val label: String, val checked: Boolean) : OfflineTaskCommand
   data class Item(val index: Int, val video: Boolean = false) : OfflineTaskCommand
   data class Search(val query: String) : OfflineTaskCommand
   data class Sequence(val commands: List<OfflineTaskCommand>) : OfflineTaskCommand
   data class Scroll(val forward: Boolean, val count: Int) : OfflineTaskCommand
   data class Drag(val label: String, val direction: String) : OfflineTaskCommand
+  data object Back : OfflineTaskCommand
+  data object Home : OfflineTaskCommand
+  data object Recents : OfflineTaskCommand
+  data class Wait(val millis: Long) : OfflineTaskCommand
+  data class QuickVoice(val command: String) : OfflineTaskCommand
+  data class ReadLabel(val label: String) : OfflineTaskCommand
+  data class HomeWidget(val label: String, val readOnly: Boolean) : OfflineTaskCommand
 
   companion object {
     private const val NUMBER = "(\\d{1,2}|mot|nhat|hai|ba|bon|nam|sau|bay|tam|chin|muoi|dau\\s+tien)"
+    private val leadingPoliteness = Regex("^(?:hay|vui\\s+long|ban|meridian|tro\\s+ly|giup\\s+(?:toi|minh)|gium\\s+(?:toi|minh)|cho\\s+(?:toi|minh))\\s+")
+    private val trailingPoliteness = Regex("\\s+(?:giup\\s+(?:toi|minh)|gium\\s+(?:toi|minh)|cho\\s+(?:toi|minh)|giup|gium|di|nhe|nha|voi|nao)$")
+
+    private val backCmd = Regex("^(?:quay\\s+lai|tro\\s+lai|tro\\s+ve|lui\\s+lai|back)$")
+    private val homeWidgetRead = Regex("^(?:doc|xem)\\s+(?:tien\\s+ich|widget)\\s+(.+)$")
+    private val homeWidgetOpen = Regex("^(?:mo|nhan|bam|cham|chon|dung)\\s+(?:tien\\s+ich|widget)\\s+(.+)$")
+    private val readLabelCmd = Regex("^(?:doc|xem)\\s+(?:muc|noi\\s+dung)\\s+(.+)$")
+    private val pageFlipCmd = Regex("^(?:lat\\s+sang\\s+|chuyen\\s+sang\\s+|vuot\\s+sang\\s+)?(?:trang\\s+(sau|tiep(?:\\s+theo)?|truoc)|trai|phai)$")
+    private val homeCmd = Regex("^(?:(?:ve|ra|mo)\\s+)?(?:man\\s+hinh\\s+chinh|trang\\s+chu|home)$")
+    private val recentsCmd = Regex("^(?:mo\\s+)?(?:ung\\s+dung\\s+gan\\s+day|da\\s+nhiem|gan\\s+day|recents)$")
+    private val waitCmd = Regex("^(?:cho|doi|tam\\s+dung)\\s+(\\d{1,2}|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\\s*(?:giay|s)$")
+    private val clearInput = Regex("^(?:xoa\\s+(?:het|tat\\s+ca|trang)(?:\\s+(?:trong\\s+)?o\\s+(.+))?|xoa\\s+(?:o|van\\s+ban)(?:\\s+(.+))?)$")
+    private val quickDeviceOrWeb = Regex("^(?:(?:bat|tat)\\s+(?:den\\s+pin|den\\s+flash|wifi|wi\\s*fi|bluetooth|du\\s+lieu\\s+di\\s+dong|4g|5g|diem\\s+phat\\s+song|phat\\s+wifi|khong\\s+lam\\s+phien|xoay\\s+man\\s+hinh|xoay\\s+tu\\s+dong|tiet\\s+kiem\\s+pin|che\\s+do\\s+may\\s+bay|giao\\s+dien\\s+toi|che\\s+do\\s+toi|dinh\\s+vi|gps|nfc)|(?:do\\s+sang(?:\\s+man\\s+hinh)?|tang\\s+do\\s+sang|giam\\s+do\\s+sang|am\\s+luong|toc\\s+do(?:\\s+(?:doc|noi))?|hen\\s+gio|dat\\s+hen\\s+gio|bao\\s+thuc|tim(?:\\s+kiem)?\\s+tren\\s+(?:google|youtube)|tra\\s+google|mo\\s+youtube\\s+tim)\\b.*)$")
+
     private val open = Regex("(?:mo|vao)\\s+(?:ung\\s+dung\\s+)?(.+)")
     private val longClick = Regex("(?:nhan\\s+giu|bam\\s+giu|giu)(?:\\s+(?:vao|nut|muc))*\\s+(.+)")
     private val input = Regex("(?:nhap|dien|viet|soan)(?:\\s+(?:noi\\s+dung|chu|tin\\s+nhan))?(?:\\s+la)?\\s+(.+)", RegexOption.DOT_MATCHES_ALL)
     private val namedInput = Regex("(?:nhap|dien)\\s+(?:vao\\s+)?o\\s+(.+?)(?:\\s*[:;,]\\s*|\\s+(?:voi\\s+)?noi\\s+dung\\s+)(.+)", RegexOption.DOT_MATCHES_ALL)
     private val append = Regex("(?:them|viet\\s+them|nhap\\s+them)\\s+(.+)", RegexOption.DOT_MATCHES_ALL)
-    private val toggle = Regex("(bat|tat)(?:\\s+(?:nut|tuy\\s+chon|cong\\s+tac))?\\s+(.+)")
+    private val toggle = Regex("(bat|tat)(?:\\s+(?:nut|tuy\\s+chon|cong\\s+tac|cai))?\\s+(.+)")
     private val item = Regex("(?:mo|chon|bam|nhan)(?:\\s+vao)?\\s+(muc|ket\\s+qua(?:\\s+tim\\s+kiem)?|video)(?:\\s+thu)?\\s+$NUMBER")
     private val search = Regex("tim(?:\\s+kiem)?\\s+(.+)", RegexOption.DOT_MATCHES_ALL)
-    private val connector = Regex("\\s*[,;]\\s*|\\s+(?:roi|sau\\s+do)\\s+")
+    private val connector = Regex("\\s*[,;]\\s*|\\s+(?:xong\\s+roi|sau\\s+do|tiep\\s+theo|roi|va)\\s+")
     private val quoted = Regex("\"[^\"]*\"|“[^”]*”", RegexOption.DOT_MATCHES_ALL)
-    private val commandStart = Regex("^(?:nhan|bam|cham|chon|mo|vao|tim|nhap|dien|viet|soan|them|bat|tat|cuon|vuot|giu|keo)\\b")
-    private val verbStart = Regex("\\b(?:nhan|bam|cham|chon|mo|vao|tim|nhap|dien|viet|soan|them|bat|tat|cuon|vuot|giu|keo)\\b")
-    private val click = Regex("(?:bam|nhan|cham|chon)(?:\\s+(?:vao|nut|muc))*\\s+(.+)")
+    private val commandStart = Regex("^(?:nhan|bam|cham|chon|mo|vao|tim|nhap|dien|viet|soan|them|bat|tat|cuon|vuot|giu|keo|quay|tro|lui|ve|cho|doi|xoa|ung\\s+dung\\s+gan\\s+day|man\\s+hinh\\s+chinh|trang\\s+chu|do\\s+sang|tang|giam|am\\s+luong|toc\\s+do|hen\\s+gio|dat\\s+hen\\s+gio|bao\\s+thuc|tra\\s+google)\\b")
+    private val verbStart = Regex("\\b(?:nhan|bam|cham|chon|mo|vao|tim|nhap|dien|viet|soan|them|bat|tat|cuon|vuot|giu|keo|quay\\s+lai|tro\\s+lai|tro\\s+ve|ve\\s+man\\s+hinh\\s+chinh|ve\\s+trang\\s+chu|cho|doi|xoa\\s+het|xoa\\s+tat\\s+ca)\\b")
+    private val click = Regex("(?:bam|nhan|cham|chon)(?:\\s+(?:vao|nut|muc|cai))*\\s+(.+)")
     private val scroll = Regex("(?:cuon|vuot)\\s+(len|xuong)(?:\\s+(\\d{1,2}|mot|hai|ba|bon|nam)\\s+lan)?")
     private val drag = Regex("(?:keo|vuot)(?:\\s+(?:vao|nut|muc))*\\s+(.+?)\\s+(len|xuong|(?:sang|qua)\\s+trai|(?:sang|qua)\\s+phai|trai|phai)")
 
@@ -45,7 +67,7 @@ internal sealed interface OfflineTaskCommand {
         val before = segment(raw.substring(start, separator.range.first))
         if (!commandStart.containsMatchIn(tail)) {
           if (before?.lastOrNull() !is Input && before?.lastOrNull() !is Search &&
-              separator.value.trim() !in setOf(",", ";")) return null
+              separator.value.trim() !in setOf(",", ";", "va")) return null
           continue
         }
         parts += before ?: return null
@@ -58,10 +80,10 @@ internal sealed interface OfflineTaskCommand {
     }
 
     private fun segment(text: String): List<OfflineTaskCommand>? {
-      val raw = text.trim()
+      val raw = stripPoliteness(text.trim())
       if (raw.isEmpty()) return null
       val single = parseSingle(raw)
-      if (single is Input || single is Search) return listOf(single)
+      if (single is Input || single is Search || single is QuickVoice) return listOf(single)
       val folded = fold(raw)
       if (raw.length != folded.length) return null
       val protected = quoted.findAll(raw).map { it.range }.toList()
@@ -69,7 +91,7 @@ internal sealed interface OfflineTaskCommand {
         val pos = match.range.first
         if (pos == 0 || protected.any { pos in it }) continue
         val head = parseSingle(raw.substring(0, pos)) ?: continue
-        if (head is Input || head is Search) continue
+        if (head is Input || head is Search || head is QuickVoice) continue
         val tail = parse(raw.substring(pos)) ?: continue
         val commands = listOf(head) + (if (tail is Sequence) tail.commands else listOf(tail))
         if (commands.size > 20) return null
@@ -78,15 +100,70 @@ internal sealed interface OfflineTaskCommand {
       return single?.let { listOf(it) }
     }
 
+    /** Strips natural Vietnamese politeness fillers around a clause while keeping accents intact. */
+    private fun stripPoliteness(text: String): String {
+      var cur = text.trim()
+      repeat(3) {
+        val folded = fold(cur)
+        if (folded.length != cur.length) return cur
+        val lead = leadingPoliteness.find(folded)
+        if (lead != null && lead.range.last + 1 < cur.length) {
+          cur = cur.substring(lead.range.last + 1).trim()
+          return@repeat
+        }
+        val trail = trailingPoliteness.find(folded)
+        if (trail != null && trail.range.first > 0) {
+          cur = cur.substring(0, trail.range.first).trim()
+          return@repeat
+        }
+        return cur
+      }
+      return cur
+    }
+
     private fun parseSingle(goal: String): OfflineTaskCommand? {
-      val raw = goal.trim()
+      val raw = stripPoliteness(goal.trim())
+      if (raw.isEmpty()) return null
       val folded = fold(raw)
       if (raw.length != folded.length) return null
       fun MatchResult.part(index: Int): String = groups[index]?.range?.let { raw.substring(it) }?.trim().orEmpty()
+
+      val command = folded.trimEnd('.', '!', '?').trimEnd()
+      if (backCmd.matches(command)) return Back
+      homeWidgetRead.matchEntire(command)?.let {
+        val label = it.part(1)
+        if (!fillerOnly(label)) return HomeWidget(label, readOnly = true)
+      }
+      homeWidgetOpen.matchEntire(command)?.let {
+        val label = it.part(1)
+        if (!fillerOnly(label)) return HomeWidget(label, readOnly = false)
+      }
+      readLabelCmd.matchEntire(command)?.let {
+        val label = it.part(1)
+        if (!fillerOnly(label)) return ReadLabel(label)
+      }
+      pageFlipCmd.matchEntire(command)?.let {
+        val forward = it.groupValues[1].startsWith("sau") || it.groupValues[1].startsWith("tiep") || command.endsWith("trai")
+        return Scroll(forward, 1)
+      }
+      if (homeCmd.matches(command)) return Home
+      if (recentsCmd.matches(command)) return Recents
+      waitCmd.matchEntire(command)?.let {
+        val sec = ordinal(it.groupValues[1]) ?: return null
+        if (sec in 1..10) return Wait(sec * 1000L)
+      }
+      clearInput.matchEntire(command)?.let {
+        val label = it.part(1).ifBlank { it.part(2) }
+        return ClearInput(label)
+      }
+      if (quickDeviceOrWeb.matches(command)) {
+        return QuickVoice(raw.trimEnd('.', '!', '?').trim())
+      }
+
       namedInput.matchEntire(folded)?.let { return Input(content(it.part(2)), it.part(1)) }
       append.matchEntire(folded)?.let { return Input(content(it.part(1)), append = true) }
       input.matchEntire(folded)?.let { return Input(content(it.part(1))) }
-      val command = folded.trimEnd('.', '!', '?').trimEnd()
+
       item.matchEntire(command)?.let {
         val index = ordinal(it.groupValues[2]) ?: return null
         return Item(index, it.groupValues[1] == "video")
@@ -118,25 +195,32 @@ internal sealed interface OfflineTaskCommand {
       return null
     }
 
-    private fun fillerOnly(label: String): Boolean {
-      val words = fold(label).trim().split(Regex("\\s+"))
-      return words.isNotEmpty() && words.all { it in setOf("vao", "nut", "muc") }
-    }
+    private fun content(text: String): String =
+      if (text.length >= 2 && ((text.startsWith("\"") && text.endsWith("\"")) ||
+          (text.startsWith("“") && text.endsWith("”")))) text.substring(1, text.length - 1)
+      else text
 
-    private fun ordinal(word: String): Int? = when (word) {
+    private fun fillerOnly(text: String): Boolean =
+      fold(text).split(Regex("\\s+")).all { it.isBlank() || it in setOf("vao", "nut", "muc", "o", "cai", "cong", "tac", "tuy", "chon") }
+
+    private fun ordinal(word: String): Int? = word.toIntOrNull() ?: when (word.replace(Regex("\\s+"), " ")) {
       "mot", "nhat", "dau tien" -> 1
-      else -> word.toIntOrNull() ?: listOf("hai", "ba", "bon", "nam", "sau", "bay", "tam", "chin", "muoi")
-        .indexOf(word).takeIf { it >= 0 }?.plus(2)
-    }?.takeIf { it in 1..20 }
-
-    private fun content(text: String): String = when {
-      text.startsWith('"') && text.endsWith('"') -> text.substring(1, text.lastIndex)
-      text.startsWith('“') && text.endsWith('”') -> text.substring(1, text.lastIndex)
-      else -> text
+      "hai" -> 2
+      "ba" -> 3
+      "bon" -> 4
+      "nam" -> 5
+      "sau" -> 6
+      "bay" -> 7
+      "tam" -> 8
+      "chin" -> 9
+      "muoi" -> 10
+      else -> null
     }
 
-    private fun fold(text: String): String =
-      Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-        .replace(Regex("\\p{M}+"), "").replace('đ', 'd')
+    private fun fold(text: String): String {
+      val stripped = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+      val lower = stripped.replace('đ', 'd').replace('Đ', 'd').lowercase(Locale.ROOT)
+      return lower
+    }
   }
 }

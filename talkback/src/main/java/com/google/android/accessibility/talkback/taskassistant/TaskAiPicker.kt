@@ -244,7 +244,7 @@ class TaskAiPicker(context: Context, private val configure: (AiProvider) -> Unit
   }
 
   private fun chooseLocal() {
-    val models = LocalModel.entries
+    val models = LocalModel.entries.filter { it.writesJson }
     val labels = models.map {
       val state = when {
         !it.writesJson -> context.getString(R.string.task_model_incompatible)
