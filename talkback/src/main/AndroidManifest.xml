@@ -859,6 +859,40 @@
         <receiver
             android:name="com.google.android.accessibility.talkback.appstore.PluginProxyReceiver"
             android:exported="false" />
+
+        <!-- Meridian System Digital Assistant (Power button, corner swipe, headset, lock screen) -->
+        <service
+            android:name="com.google.android.accessibility.talkback.taskassistant.MeridianVoiceInteractionService"
+            android:exported="true"
+            android:label="@string/title_pref_task_assistant"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/meridian_voice_interaction" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.google.android.accessibility.talkback.taskassistant.MeridianVoiceInteractionSessionService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <activity
+            android:name="com.google.android.accessibility.talkback.taskassistant.MeridianAssistActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/title_pref_task_assistant"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
 
