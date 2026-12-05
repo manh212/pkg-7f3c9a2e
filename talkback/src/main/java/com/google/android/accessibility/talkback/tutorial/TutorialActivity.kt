@@ -53,6 +53,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.accessibility.talkback.Feedback
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.commands.CommandBindings
@@ -247,12 +248,16 @@ class TutorialActivity : AppCompatActivity() {
       WindowInsetsCompat.CONSUMED
     }
     setContentView(root)
+    AssistantVoiceSpeaker.get(this).warmUp()
     onBackPressedDispatcher.addCallback(
       this,
       object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
           if (keepsBack()) speakNow(getString(R.string.sandfly_tutorial_back_in_lesson))
-          else finish()
+          else {
+            AssistantVoiceSpeaker.get(this@TutorialActivity).stop(AssistantVoiceSpeaker.OWNER_TUTORIAL)
+            finish()
+          }
         }
       },
     )
@@ -313,8 +318,14 @@ class TutorialActivity : AppCompatActivity() {
     if (TutorialHooks.listener === hooks) TutorialHooks.listener = null
   }
 
+  override fun onStop() {
+    super.onStop()
+    AssistantVoiceSpeaker.get(this).stop(AssistantVoiceSpeaker.OWNER_TUTORIAL)
+  }
+
   override fun onDestroy() {
     super.onDestroy()
+    AssistantVoiceSpeaker.get(this).stop(AssistantVoiceSpeaker.OWNER_TUTORIAL)
     handler.removeCallbacksAndMessages(null)
     mapping.onUnbind()
     TalkBackService.getInstance()?.onTutorialClosed()
@@ -1038,6 +1049,15 @@ class TutorialActivity : AppCompatActivity() {
   }
 
   private fun speak(text: CharSequence, queueMode: Int, then: (() -> Unit)?) {
+    val routed =
+      AssistantVoiceSpeaker.get(this)
+        .speak(
+          AssistantVoiceSpeaker.OWNER_TUTORIAL,
+          text.toString(),
+          interrupt = (queueMode == SpeechController.QUEUE_MODE_INTERRUPT),
+          onDone = then?.let { cb -> { if (!isDestroyed) cb() } },
+        )
+    if (routed) return
     val feedback = TutorialHooks.feedback
     if (feedback == null) {
       @Suppress("DEPRECATION") window.decorView.announceForAccessibility(text)
