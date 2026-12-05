@@ -17,39 +17,59 @@
 package com.google.android.accessibility.talkback.collapse;
 
 import android.text.TextUtils;
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
-/** The built-in collapse scripts, keyed by package name. At most one script per package. */
+/**
+ * Active collapse scripts, keyed by package name. Only packages whose corresponding App Store
+ * plugin is installed are active; dynamically loaded scripts from {@code a11y_*.mpk} override
+ * built-in fallbacks so plugin updates take effect without updating the main app.
+ */
 public final class CollapseScripts {
-  private static final Map<String, CollapseScript> BY_PACKAGE = new HashMap<>();
+  private static final Map<String, CollapseScript> BUILTIN_BY_PACKAGE = new HashMap<>();
+  private static volatile Map<String, CollapseScript> activeByPackage = Collections.emptyMap();
 
   static {
-    register(new YouTubeCollapseScript());
-    register(new FacebookCollapseScript());
-    register(new ZaloCollapseScript());
-    register(new MessengerCollapseScript());
-    register(new ChatGptCollapseScript());
-    register(new BaoMoiCollapseScript());
-    register(new PlayStoreCollapseScript());
+    registerBuiltin(new YouTubeCollapseScript());
+    registerBuiltin(new FacebookCollapseScript());
+    registerBuiltin(new ZaloCollapseScript());
+    registerBuiltin(new MessengerCollapseScript());
+    registerBuiltin(new ChatGptCollapseScript());
+    registerBuiltin(new BaoMoiCollapseScript());
+    registerBuiltin(new PlayStoreCollapseScript());
   }
 
   private CollapseScripts() {}
 
-  private static void register(CollapseScript script) {
-    BY_PACKAGE.put(script.packageName(), script);
+  private static void registerBuiltin(CollapseScript script) {
+    BUILTIN_BY_PACKAGE.put(script.packageName(), script);
+  }
+
+  /** Rebuilds the active script map strictly from installed App Store plugins. */
+  public static void setDynamicScripts(Map<String, CollapseScript> dynamicScripts) {
+    Map<String, CollapseScript> active = new HashMap<>();
+    for (Map.Entry<String, CollapseScript> entry : BUILTIN_BY_PACKAGE.entrySet()) {
+      if (AppEnhancementPlugins.isCollapseEnabledForPackage(entry.getKey())) {
+        active.put(entry.getKey(), entry.getValue());
+      }
+    }
+    if (dynamicScripts != null) {
+      active.putAll(dynamicScripts);
+    }
+    activeByPackage = active.isEmpty() ? Collections.emptyMap() : Collections.unmodifiableMap(active);
   }
 
   public static @Nullable CollapseScript forPackage(@Nullable CharSequence packageName) {
     if (TextUtils.isEmpty(packageName)) {
       return null;
     }
-    return BY_PACKAGE.get(packageName.toString());
+    return activeByPackage.get(packageName.toString());
   }
 
   static Map<String, CollapseScript> all() {
-    return BY_PACKAGE;
+    return activeByPackage;
   }
 }
-

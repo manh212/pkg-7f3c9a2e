@@ -84,13 +84,7 @@ public final class CollapseEngine {
   }
 
   public static boolean isEnabled(Context context) {
-    if (context == null) {
-      return false;
-    }
-    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
-    return prefs.getBoolean(
-        context.getString(R.string.pref_collapse_list_item_actions_key),
-        context.getResources().getBoolean(R.bool.pref_collapse_list_item_actions_default));
+    return context != null && !CollapseScripts.all().isEmpty();
   }
 
   /**
