@@ -164,9 +164,12 @@ class ScreenOverviewRequesterTest {
   }
 
   @Test
-  fun onlyGemmaModelsGetTheJsonFormat() {
+  fun onlyTheJsonWritingModelsGetTheJsonFormat() {
     val json = LocalModel.entries.filter { it.writesJson }.map { it.id }
-    assertEquals(listOf("e2b", "e4b", "gemma4-12b"), json)
-    assertTrue(LocalModel.entries.filter { it.id.startsWith("fastvlm") }.none { it.writesJson })
+    assertEquals(
+      listOf("qwen35-0.8b-int8", "qwen3-1.7b-int4", "qwen35-2b-int8", "qwen35-4b-int4",
+        "e2b", "e4b", "gemma4-12b"),
+      json)
+    assertTrue(LocalModel.entries.filter { it.id.startsWith("qwen35-vl") }.none { it.writesJson })
   }
 }
