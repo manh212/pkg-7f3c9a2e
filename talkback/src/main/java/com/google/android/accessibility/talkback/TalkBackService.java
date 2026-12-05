@@ -6344,6 +6344,24 @@ public class TalkBackService extends AccessibilityServiceCompat
                 : Feedback.DimScreen.Action.BRIGHTEN));
   }
 
+
+  public boolean processVoiceCommandFromAssistant(@Nullable String spokenText) {
+    if (voiceCommandProcessor == null || spokenText == null || spokenText.trim().isEmpty()) {
+      return false;
+    }
+    return voiceCommandProcessor.handleDirectFromAssistant(spokenText);
+  }
+
+  public boolean startAssistantVoiceListening() {
+    if (pipeline == null) {
+      return false;
+    }
+    return pipeline.getFeedbackReturner().returnFeedback(
+        com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED,
+        Feedback.voiceRecognition(
+            Feedback.VoiceRecognition.Action.START_LISTENING, /* checkDialog= */ false));
+  }
+
   public void onShutDown() {
     if (shouldLogAliveTime()) {
       analytics.sendAliveTimeLog();
