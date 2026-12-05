@@ -30,7 +30,7 @@
   <string name="menu_gesture_screen_search">Tìm kiếm trên màn hình</string>
   <string name="menu_gesture_enable_dimming">Ẩn hoặc hiện màn hình</string>
   <string name="menu_gesture_disable_dimming">Ẩn hoặc hiện màn hình</string>
-  <string name="menu_gesture_voice_commands">Lệnh giọng nói</string>
+  <string name="menu_gesture_voice_commands">Trợ lý Meridian</string>
   <string name="menu_gesture_pause_backtalk">Tạm dừng Meridian</string>
   <string name="menu_gesture_show_keyboard_shortcuts">Hiển thị phím tắt bàn phím</string>
   <string name="menu_gesture_talkback_settings">Mở cài đặt Meridian</string>
@@ -55,7 +55,7 @@
   <string name="menu_gesture_copy_more_menu">Sao chép thêm</string>
   <string name="menu_gesture_copy_full_screen_menu">Sao chép toàn bộ nội dung màn hình</string>
   <string name="menu_gesture_take_focus_screenshot_menu">Chụp vùng tiêu điểm</string>
-  <string name="menu_gesture_task_assistant_menu">Trợ lý tác vụ</string>
+  <string name="menu_gesture_task_assistant_menu">Nhập lệnh Trợ lý Meridian</string>
   <string name="menu_gesture_screen_recognition_menu">Nhận dạng màn hình</string>
   <string name="menu_gesture_recognize_screen_menu">Nhận dạng màn hình qua AI</string>
   <string name="menu_gesture_screen_recognition_app_menu">Nhận dạng nội dung ứng dụng qua AI</string>

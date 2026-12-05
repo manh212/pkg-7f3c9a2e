@@ -94,7 +94,7 @@
   <string name="voice_commands_no_next_link_feedback">Không có đường liên kết tiếp theo</string>
   <string name="voice_commands_no_next_control_feedback">Không có tùy chọn điều khiển tiếp theo</string>
   <string name="voice_commands_no_next_landmark_feedback">Không có mốc tiếp theo</string>
-  <string name="voice_commands_help_title">Tổng quan về lệnh thoại</string>
+  <string name="voice_commands_help_title">Trợ giúp Trợ lý Meridian</string>
   <string name="voice_commands_help_description">Để dùng lệnh thoại, hãy vuốt sang phải rồi vuốt lên, hoặc dùng thao tác bạn đã gán cho lệnh thoại. Hãy nói \"%1$s\" hoặc \"nói gì\" bất cứ lúc nào để xem lại danh sách này. Không cần nói đúng từng chữ: nói gần đúng, hoặc nói không dấu, Meridian vẫn hiểu.</string>
   <string name="voice_commands_help_hint">Mỗi trang sau liệt kê một nhóm lệnh kèm cách nói mẫu. Bạn cũng có thể tự đổi cách nói của từng lệnh trong Cài đặt, ở trang Lệnh thoại.</string>
   <string name="voice_command_screen_locked_hint">Bạn không thể dùng các lệnh thoại khi màn hình bị khóa. Để dùng trình đơn Meridian, hãy <xliff:g id="gesture" example="Swipe right then up">%1$s</xliff:g>.</string>
@@ -167,8 +167,8 @@
 
   <string name="voice_commands_confirm_question">%1$s? Nói đúng hoặc có để xác nhận.</string>
   <string name="voice_commands_confirm_cancelled">Đã hủy</string>
-  <string name="voice_commands_yes_answers">đúng,có</string>
-  <string name="voice_chain_connectors">rồi,sau đó</string>
+  <string name="voice_commands_yes_answers">đúng,có,ừ,vâng,dạ,ok,đồng ý,gửi đi,chắc chắn,chấp nhận</string>
+  <string name="voice_chain_connectors">rồi,sau đó,xong rồi,tiếp theo</string>
   <string name="voice_continuous_start_commands">nghe liên tục</string>
   <string name="voice_continuous_stop_words">dừng,xong</string>
   <string name="voice_continuous_on">Đã bật nghe liên tục</string>
@@ -179,24 +179,24 @@
   <string name="title_voice_commands_continuous">Nghe liên tục</string>
   <string name="summary_voice_commands_continuous">Sau mỗi lệnh, máy tự nghe tiếp lệnh sau. Nói “dừng” hoặc “xong” để thoát; máy cũng tự thoát khi khoảng 30 giây không có lệnh nào chạy.</string>
 
-  <string name="voice_param_volume">âm lượng</string>
+  <string name="voice_param_volume">âm lượng,âm thanh,tiếng</string>
   <string name="voice_param_media_volume">âm lượng nhạc,âm lượng phương tiện</string>
-  <string name="voice_param_speech_rate">tốc độ đọc</string>
+  <string name="voice_param_speech_rate">tốc độ đọc,tốc độ nói,tốc độ</string>
   <string name="voice_param_percent">phần trăm</string>
-  <string name="voice_param_alarm">báo thức</string>
-  <string name="voice_param_countdown">đếm ngược</string>
-  <string name="voice_param_hours">giờ</string>
+  <string name="voice_param_alarm">báo thức,đặt báo thức</string>
+  <string name="voice_param_countdown">đếm ngược,hẹn giờ,đặt hẹn giờ</string>
+  <string name="voice_param_hours">giờ,tiếng</string>
   <string name="voice_param_minutes">phút</string>
   <string name="voice_param_seconds">giây</string>
   <string name="voice_param_times">lần</string>
-  <string name="voice_param_increase">tăng</string>
-  <string name="voice_param_decrease">giảm</string>
+  <string name="voice_param_increase">tăng,to lên,lớn lên,nhanh lên,nhanh hơn,lớn hơn</string>
+  <string name="voice_param_decrease">giảm,nhỏ đi,nhỏ lại,bé lại,chậm lại,chậm hơn</string>
   <string name="voice_param_at">lúc</string>
   <string name="voice_param_day_parts">sáng,trưa,chiều,tối,đêm</string>
   <string name="voice_param_item_goto">đi tới mục,tới mục,đến mục</string>
   <string name="voice_param_item">mục</string>
   <string name="voice_param_number_word">số</string>
-  <string name="voice_param_call">gọi đến số,gọi số,quay số</string>
+  <string name="voice_param_call">gọi điện cho,gọi điện đến,gọi điện,gọi cho,gọi đến số,gọi số,gọi,quay số</string>
   <string name="voice_editor_select">chọn câu này,chọn đoạn này,chọn phần này</string>
   <string name="voice_editor_delete">xóa đoạn,xóa phần đã chọn,xóa câu này</string>
   <string name="voice_editor_read">đọc lại,đọc câu này,đọc đoạn này</string>
@@ -205,7 +205,7 @@
   <string name="voice_editor_redo">làm lại</string>
   <string name="voice_editor_find">tìm,tìm kiếm</string>
   <string name="voice_item_not_found">Không có mục số %1$d trên màn hình này</string>
-  <string name="voice_call_ask_number">Bạn muốn gọi đến số nào?</string>
+  <string name="voice_call_ask_number">Bạn muốn gọi cho ai hoặc số nào?</string>
   <string name="voice_call_number_not_understood">Không nghe rõ số điện thoại. Đã hủy lệnh gọi.</string>
   <string name="voice_call_confirm_title">Gọi số này?</string>
   <string name="voice_call_action">Gọi</string>
@@ -275,8 +275,8 @@
   <string name="voice_phrase_list_empty">Bạn chưa đặt cụm từ nào</string>
   <string name="voice_phrase_confirm_delete">Xóa cụm từ \'%1$s\'? Nói đúng hoặc có để xác nhận.</string>
   <string name="voice_phrase_deleted">Đã xóa cụm từ</string>
-  <string name="title_voice_commands_settings">Lệnh thoại</string>
-  <string name="title_voice_command_help">Trợ giúp lệnh thoại</string>
+  <string name="title_voice_commands_settings">Trợ lý Meridian</string>
+  <string name="title_voice_command_help">Trợ giúp Trợ lý Meridian</string>
   <string name="title_voice_command_keywords">Từ khóa lệnh thoại</string>
   <string name="title_voice_command_fixed_commands">Câu lệnh cố định</string>
   <string name="voice_speech_save">Lưu</string>
@@ -369,4 +369,59 @@
   <string name="voice_command_phrase_delete_message">Xóa cụm từ \'%1$s\' (cho %2$s)?</string>
   <string name="title_voice_command_ai_fallback">Dự phòng bằng AI</string>
   <string name="summary_voice_command_ai_fallback">Khi không nhận ra lệnh, gửi câu nói tới dịch vụ AI để đoán hành động rồi chạy ngay. Câu nói được gửi qua mạng.</string>
+  <string name="voice_message_app_messenger">messenger,facebook</string>
+  <string name="voice_message_ask_recipient">Bạn muốn nhắn tin cho ai?</string>
+  <string name="voice_call_contacts_permission">Để gọi theo tên trong danh bạ, hãy cho phép Meridian đọc danh bạ trước.</string>
+  <string name="voice_call_choose_platform_title">Gọi <xliff:g id="name">%1$s</xliff:g> qua</string>
+  <string name="voice_message_choose_platform_title">Nhắn tin cho <xliff:g id="name">%1$s</xliff:g> qua</string>
+  <string name="voice_call_choose_contact_title">Chọn người cần gọi</string>
+  <string name="voice_message_choose_contact_title">Chọn người nhận tin nhắn</string>
+  <string name="voice_platform_phone">Điện thoại</string>
+  <string name="voice_platform_sms">Tin nhắn SMS</string>
+  <string name="voice_message_messenger_opened">Đã mở Messenger và chép nội dung tin nhắn cho <xliff:g id="name">%1$s</xliff:g> vào bộ nhớ tạm.</string>
+  <string name="voice_device_turned_on">Đã bật <xliff:g id="name">%1$s</xliff:g></string>
+  <string name="voice_device_turned_off">Đã tắt <xliff:g id="name">%1$s</xliff:g></string>
+  <string name="voice_device_already_on"><xliff:g id="name">%1$s</xliff:g> đang bật sẵn</string>
+  <string name="voice_device_already_off"><xliff:g id="name">%1$s</xliff:g> đang tắt sẵn</string>
+  <string name="voice_device_opened_settings">Đã mở cài đặt <xliff:g id="name">%1$s</xliff:g></string>
+  <string name="voice_device_unavailable">Không điều khiển được <xliff:g id="name">%1$s</xliff:g></string>
+  <string name="voice_device_brightness_set">Độ sáng <xliff:g id="percent">%1$d</xliff:g>%%</string>
+  <string name="voice_search_google_opened">Đang tìm trên Google: <xliff:g id="query">%1$s</xliff:g></string>
+  <string name="voice_search_youtube_opened">Đang tìm trên YouTube: <xliff:g id="query">%1$s</xliff:g></string>
+  <string name="voice_param_brightness">độ sáng màn hình,độ sáng,ánh sáng màn hình</string>
+  <string name="voice_search_google_prefixes">tìm trên google,tìm kiếm trên google,tra google,hỏi google,google</string>
+  <string name="voice_search_youtube_prefixes">tìm trên youtube,tìm kiếm trên youtube,mở youtube tìm,youtube</string>
+  <string name="voice_word_message_prefixes">Nhắn tin</string>
+  <string name="voice_word_message_connectors">Từ nối ứng dụng (qua, bằng)</string>
+  <string name="voice_word_message_zalo">Ứng dụng Zalo</string>
+  <string name="voice_word_message_messenger">Ứng dụng Messenger</string>
+  <string name="voice_word_message_whatsapp">Ứng dụng WhatsApp</string>
+  <string name="voice_word_message_sms">Ứng dụng SMS</string>
+  <string name="voice_word_message_separator">Từ ngăn nội dung tin nhắn</string>
+  <string name="voice_word_brightness">Độ sáng màn hình</string>
+  <string name="voice_word_search_google">Tìm trên Google</string>
+  <string name="voice_word_search_youtube">Tìm trên YouTube</string>
+  <string name="voice_commands_help_call_title">Gọi điện</string>
+  <string name="voice_commands_help_call_description">Nói "gọi điện", "gọi điện cho An", "gọi Mẹ qua Zalo" hoặc đọc số điện thoại. Nếu chỉ nói "gọi điện", Trợ lý sẽ hỏi gọi cho ai rồi hiện tất cả nền tảng gọi có trên máy (Điện thoại, Zalo, Messenger, WhatsApp).</string>
+  <string name="voice_commands_help_message_title">Nhắn tin</string>
+  <string name="voice_commands_help_message_description">Nói "nhắn tin", "nhắn tin cho An", "nhắn cho An rằng mai gặp" hoặc "nhắn cho An qua Zalo". Nếu chưa nói tên người nhận hoặc nội dung, Trợ lý sẽ hỏi lại rồi hiện danh sách nền tảng (SMS, Zalo, Messenger, WhatsApp).</string>
+  <string name="voice_commands_help_task_assistant_title">Giao việc tự động bằng lời nói</string>
+  <string name="voice_commands_help_task_assistant_description">Nói các yêu cầu nhiều bước như "mở YouTube tìm nhạc Trịnh", "vào Cài đặt tắt Wi-Fi", "nhấn vào nút Gửi", "cuộn xuống hai lần". Trợ lý Meridian sẽ tự động thực hiện.</string>
+  <string name="voice_commands_help_web_search_title">Tìm trên Google và YouTube</string>
+  <string name="voice_commands_help_web_search_description">Nói "tìm trên Google thời tiết Hà Nội" hoặc "tìm trên YouTube nhạc Trịnh" để mở kết quả ngay lập tức.</string>
+  <string name="voice_commands_help_device_controls_title">Bật, tắt thiết bị nhanh</string>
+  <string name="voice_commands_help_device_controls_description">Nói "bật/tắt đèn pin", "bật/tắt Wi-Fi", "bật/tắt Bluetooth", "bật/tắt 4G", "bật/tắt không làm phiền", "bật/tắt xoay màn hình", "bật/tắt tiết kiệm pin", "bật/tắt chế độ máy bay", "bật/tắt định vị".</string>
+  <string name="voice_commands_help_quick_status_title">Xem nhanh trạng thái máy</string>
+  <string name="voice_commands_help_quick_status_description">Nói "pin" hoặc "mấy phần trăm pin", "mấy giờ rồi", "hôm nay ngày mấy", "tôi đang ở đâu", "đọc thông báo", "thông báo mới nhất".</string>
+  <string name="voice_commands_help_brightness_title">Độ sáng màn hình</string>
+  <string name="voice_commands_help_brightness_description">Nói "độ sáng 50%", "tăng độ sáng" hoặc "giảm độ sáng".</string>
+  <string name="voice_commands_help_live_recognition_title">Nhận diện trực tiếp bằng camera</string>
+  <string name="voice_commands_help_live_recognition_description">Nói "đọc tiền", "quét mã QR", "đọc chữ", "kiểm tra ánh sáng", "tìm đồ", "nhận diện màu", "dò vé số", "chụp ảnh", "mô tả màn hình" hoặc "mô tả ảnh".</string>
+  <string name="voice_commands_help_daily_shortcuts_title">Lệnh nhanh hàng ngày</string>
+  <string name="voice_commands_help_daily_shortcuts_description">Nói "đọc lại", "đánh vần lại", "dịch lại", "bảng nhớ tạm", "rèm màn hình", "khóa máy", "chụp ảnh màn hình", "phát nhạc", "dừng nhạc", "bài tiếp", "bấm giờ", "nghe máy", "hẹn giờ 5 phút".</string>
+  <string name="voice_open_widget_prefixes">mở tiện ích,gọi tiện ích,bật tiện ích,chạy tiện ích,tiện ích,mở widget,gọi widget,widget</string>
+  <string name="voice_widget_opened">Đã mở tiện ích %1$s</string>
+  <string name="voice_word_open_widget">Gọi tiện ích trực tiếp</string>
+  <string name="voice_commands_help_widget_title">Gọi tiện ích trực tiếp</string>
+  <string name="voice_commands_help_widget_description">Nói "mở tiện ích Thời tiết", "gọi tiện ích Lịch", "tiện ích Ghi chú" hoặc tên tiện ích/plugin/macro bất kỳ đã cài trên máy mà không cần ghim ra màn hình chính. Nếu muốn nghe nội dung đang hiển thị trên tiện ích ở màn hình chính, nói "đọc tiện ích …".</string>
 </resources>

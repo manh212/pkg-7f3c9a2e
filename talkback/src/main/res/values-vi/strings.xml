@@ -198,7 +198,7 @@
   <string name="keycombo_menu_category_web">Thao tác di chuyển trên web</string>
   <string name="keycombo_menu_other_read_current_url">Đọc địa chỉ trang web</string>
   <string name="keycombo_menu_other_read_link_url">Đọc địa chỉ liên kết</string>
-  <string name="keycombo_menu_other_open_voice_commands">Mở lệnh thoại</string>
+  <string name="keycombo_menu_other_open_voice_commands">Nói với Trợ lý Meridian</string>
   <string name="keycombo_menu_other_toggle_browse_mode">Bật hoặc tắt chế độ duyệt web</string>
   <string name="keycombo_summary_other_toggle_browse_mode">Hành động + Hành động</string>
   <string name="keycombo_menu_web_navigate_to_next_button">Chuyển tới nút tiếp theo</string>
@@ -414,7 +414,7 @@
   <string name="shortcut_read_from_current">Đọc từ mục được đặt tiêu điểm</string>
   <string name="shortcut_print_node_tree">In cây nút</string>
   <string name="shortcut_first_in_screen">Đặt tiêu điểm vào mục đầu tiên trên màn hình</string>
-  <string name="shortcut_voice_commands">Bắt đầu lệnh thoại</string>
+  <string name="shortcut_voice_commands">Nói với Trợ lý Meridian</string>
   <string name="shortcut_last_in_screen">Đặt tiêu điểm vào mục cuối cùng trên màn hình</string>
   <string name="shortcut_enable_dimming">Ẩn màn hình</string>
   <string name="shortcut_disable_dimming">Hiện rõ màn hình</string>
@@ -853,9 +853,9 @@
   <string name="dialog_title_continuous_reading_mode">Cách hoạt động của chế độ đọc liên tục</string>
   <string name="dialog_message_continuous_reading_mode">Sau khi chọn \"Đọc từ trên cùng\" hoặc \"Đọc từ mục được đặt tiêu điểm\", bạn vẫn có thể chuyển đến mục trước đó hoặc mục tiếp theo trong lúc văn bản đang được đọc. Tính năng này giúp bạn dễ dàng quay lại hoặc chuyển ngay sang mục tiếp theo.\n\nTrong khi Meridian nói, bạn có thể nhấn phím tăng hoặc giảm âm lượng để điều chỉnh âm lượng.</string>
   <string name="always_show_this_message_label">Luôn hiển thị thông báo này</string>
-  <string name="dialog_title_voice_commands">Dùng lệnh thoại để điều khiển Meridian</string>
+  <string name="dialog_title_voice_commands">Dùng Trợ lý Meridian bằng giọng nói</string>
   <string name="dialog_message_voice_commands">Sau đây là một số lệnh thoại mà bạn có thể nói:\n\n• Sao chép\n• Đọc từ mục được đặt tiêu điểm\n• Tìm [mục đã lưu]\n• Nói [nhanh hơn]\n• Cài đặt Meridian\n\nNói \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" để xem danh sách tất cả lệnh thoại</string>
-  <string name="start_voice_command">Dùng lệnh thoại</string>
+  <string name="start_voice_command">Mở Trợ lý Meridian</string>
   <string name="dialog_title_pass_through_mode">Bỏ qua cử chỉ Meridian để sử dụng cử chỉ hệ thống</string>
   <string name="dialog_message_pass_through_mode">Khi nghe thấy tiếng chuông, bạn có thể sử dụng cử chỉ hệ thống mà Meridian không hỗ trợ. Đây là cử chỉ gạt qua.</string>
   <string name="dialog_title_voice_input_download">Cập nhật Gboard để sử dụng tính năng nhập bằng giọng nói</string>
