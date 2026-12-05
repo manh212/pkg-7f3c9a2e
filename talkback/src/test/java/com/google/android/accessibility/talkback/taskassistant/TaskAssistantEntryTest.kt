@@ -59,11 +59,11 @@ class TaskAssistantEntryTest {
   @Test fun typedTextRunsThroughTheExecuteButton() {
     checkVoiceReview(offline = null)
   }
-  @Test fun offlineSpeechReturnsToTheEditableFormWithoutStartingATask() {
+  @Test fun offlineSpeechStartsTheTaskWithoutShowingTheForm() {
     checkVoiceReview(offline = true)
   }
 
-  @Test fun onlineSpeechReturnsToTheEditableFormWithoutStartingATask() {
+  @Test fun onlineSpeechStartsTheTaskWithoutShowingTheForm() {
     checkVoiceReview(offline = false)
   }
 
@@ -144,53 +144,86 @@ class TaskAssistantEntryTest {
     val serviceInstance = TalkBackService::class.java.getDeclaredField("instance").apply { isAccessible = true }
     val previousService = serviceInstance.get(null)
     try {
-      if (offline == null) assistant.show()
-      else {
+      if (offline == null) {
+        assistant.show()
+        val dialog = field("dialog") as AlertDialog
+        assertTrue(dialog.isShowing)
+        val editor = views(dialog.window!!.decorView).filterIsInstance<KeyboardSafeEditText>().single()
+        assertTrue(views(dialog.window!!.decorView).none { it is TaskAiPicker })
+        editor.setText("Nhấn Tin nhắn")
+        assertEquals("Nhấn Tin nhắn", editor.text.toString())
+        assertEquals(service.getString(R.string.task_start), dialog.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
+        assertNull(field("engine"))
+        assertFalse((field("offline") as OfflineTaskRunner).active)
+        serviceInstance.set(null, service)
+        TalkBackService::class.java.getDeclaredField("serviceState").apply { isAccessible = true }
+          .setInt(service, ServiceStateListener.SERVICE_STATE_ACTIVE)
+        shadowOf(service.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
+        val executed = CountDownLatch(1)
+        val target = AccessibilityNodeInfo.obtain().apply {
+          packageName = "example.app"
+          text = "Tin nhắn"
+          isVisibleToUser = true
+          isEnabled = true
+          isClickable = true
+          addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+        }
+        shadowOf(target).setRefreshReturnValue(true)
+        shadowOf(target).setOnPerformActionListener { action, _ ->
+          if (action == AccessibilityNodeInfo.ACTION_CLICK) executed.countDown()
+          true
+        }
+        val window = AccessibilityWindowInfo.obtain()
+        shadowOf(window).apply {
+          setId(target.windowId)
+          setType(AccessibilityWindowInfo.TYPE_APPLICATION)
+          setRoot(target)
+          setFocused(true)
+        }
+        (shadowOf(service) as ControlShadow).shown = listOf(window)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertTrue(executed.await(5, TimeUnit.SECONDS))
+      } else {
+        // Speech now starts the task directly: with the service active and the target
+        // on screen, the offline runner clicks it and no form is shown.
+        serviceInstance.set(null, service)
+        TalkBackService::class.java.getDeclaredField("serviceState").apply { isAccessible = true }
+          .setInt(service, ServiceStateListener.SERVICE_STATE_ACTIVE)
+        shadowOf(service.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
+        val executed = CountDownLatch(1)
+        val target = AccessibilityNodeInfo.obtain().apply {
+          packageName = "example.app"
+          text = "Tin nhắn"
+          isVisibleToUser = true
+          isEnabled = true
+          isClickable = true
+          addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+        }
+        shadowOf(target).setRefreshReturnValue(true)
+        shadowOf(target).setOnPerformActionListener { action, _ ->
+          if (action == AccessibilityNodeInfo.ACTION_CLICK) executed.countDown()
+          true
+        }
+        val window = AccessibilityWindowInfo.obtain()
+        shadowOf(window).apply {
+          setId(target.windowId)
+          setType(AccessibilityWindowInfo.TYPE_APPLICATION)
+          setRoot(target)
+          setFocused(true)
+        }
+        (shadowOf(service) as ControlShadow).shown = listOf(window)
         set("voicePending", true)
         set("voiceOffline", offline)
         set("voiceGeneration", 7L)
         TaskAssistant::class.java.getDeclaredMethod("voiceResult", java.lang.Long.TYPE, String::class.java)
-          .apply { isAccessible = true }.invoke(assistant, 7L, "Mở YouTube")
+          .apply { isAccessible = true }.invoke(assistant, 7L, "Nhấn Tin nhắn")
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
+        assertTrue(executed.await(5, TimeUnit.SECONDS))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertNull(field("dialog"))
+        assertNull(field("engine"))
+        assertFalse((field("offline") as OfflineTaskRunner).active)
       }
-      val dialog = field("dialog") as AlertDialog
-      assertTrue(dialog.isShowing)
-      val editor = views(dialog.window!!.decorView).filterIsInstance<KeyboardSafeEditText>().single()
-      if (offline != null) assertEquals("Mở YouTube", editor.text.toString())
-      assertTrue(views(dialog.window!!.decorView).none { it is TaskAiPicker })
-      editor.setText("Nhấn Tin nhắn")
-      assertEquals("Nhấn Tin nhắn", editor.text.toString())
-      assertEquals(service.getString(R.string.task_start), dialog.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
-      assertNull(field("engine"))
-      assertFalse((field("offline") as OfflineTaskRunner).active)
-      serviceInstance.set(null, service)
-      TalkBackService::class.java.getDeclaredField("serviceState").apply { isAccessible = true }
-        .setInt(service, ServiceStateListener.SERVICE_STATE_ACTIVE)
-      shadowOf(service.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
-      val executed = CountDownLatch(1)
-      val target = AccessibilityNodeInfo.obtain().apply {
-        packageName = "example.app"
-        text = "Tin nhắn"
-        isVisibleToUser = true
-        isEnabled = true
-        isClickable = true
-        addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
-      }
-      shadowOf(target).setRefreshReturnValue(true)
-      shadowOf(target).setOnPerformActionListener { action, _ ->
-        if (action == AccessibilityNodeInfo.ACTION_CLICK) executed.countDown()
-        true
-      }
-      val window = AccessibilityWindowInfo.obtain()
-      shadowOf(window).apply {
-        setId(target.windowId)
-        setType(AccessibilityWindowInfo.TYPE_APPLICATION)
-        setRoot(target)
-        setFocused(true)
-      }
-      (shadowOf(service) as ControlShadow).shown = listOf(window)
-      dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-      assertTrue(executed.await(5, TimeUnit.SECONDS))
     } finally {
       TaskAssistant::class.java.getDeclaredMethod("close").apply { isAccessible = true }.invoke(assistant)
       serviceInstance.set(null, previousService)

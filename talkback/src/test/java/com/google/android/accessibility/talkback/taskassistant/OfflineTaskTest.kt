@@ -129,7 +129,7 @@ class OfflineTaskTest {
     assertNull(OfflineTaskCommand.parse("Gọi đến số 0901234567"))
     assertNull(OfflineTaskCommand.parse("Đặt báo thức lúc 6 giờ 30 sáng"))
     assertNull(OfflineTaskCommand.parse("Tăng âm lượng 20 phần trăm"))
-    assertNull(OfflineTaskCommand.parse("Về màn hình chính"))
+    assertEquals(OfflineTaskCommand.Home, OfflineTaskCommand.parse("Về màn hình chính"))
     assertNull(OfflineTaskCommand.parse("Sao chép"))
     assertNull(OfflineTaskCommand.parse("Dán"))
     assertNull(OfflineTaskCommand.parse("Nhấn Gửi rồi làm chuyện chưa biết"))
