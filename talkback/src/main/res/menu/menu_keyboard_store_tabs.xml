@@ -8,8 +8,4 @@
         android:id="@+id/store_tab_installed"
         android:icon="@drawable/ic_store_tab_installed"
         android:title="@string/keyboard_store_tab_installed" />
-    <item
-        android:id="@+id/store_tab_updates"
-        android:icon="@drawable/ic_store_tab_updates"
-        android:title="@string/keyboard_store_tab_updates" />
 </menu>
