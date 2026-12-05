@@ -167,7 +167,7 @@ class QuickControls(private val context: Context) {
   }
 
   /** The flashlight's state, which Android reports only to a torch callback. */
-  private var torchOn = false
+  private var torchOn: Boolean? = null
 
   /**
    * Whether the microphone and camera are blocked, by sensor, which only a dump shows, so the
@@ -399,6 +399,7 @@ class QuickControls(private val context: Context) {
         val id = torchCamera ?: return Change.FAILED
         return try {
           camera.setTorchMode(id, on)
+          torchOn = on
           Change.DONE
         } catch (e: Exception) {
           LogUtils.w(TAG, "Cannot turn the flashlight on or off: %s", e)
