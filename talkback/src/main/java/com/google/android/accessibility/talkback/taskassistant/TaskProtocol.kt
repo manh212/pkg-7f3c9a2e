@@ -83,7 +83,10 @@ object TaskProtocol {
     val accB = normalizeAccented(candidate)
     if (accA.isNotEmpty() && accB.isNotEmpty()) {
       if (accA == accB) return 5
-      if (accA.contains(accB) || accB.contains(accA)) return 4
+      // Only an accented query may use the accented-contains tier: a folded query such as
+      // "nhan" also matches inside longer accented words ("nhanh"), which would break ties
+      // that callers rely on for ambiguity (e.g. "Nhan tin" vs "Nhan tin nhanh").
+      if (accA != normalize(accA) && (accA.contains(accB) || accB.contains(accA))) return 4
     }
     val a = normalize(wanted)
     val b = normalize(candidate)
