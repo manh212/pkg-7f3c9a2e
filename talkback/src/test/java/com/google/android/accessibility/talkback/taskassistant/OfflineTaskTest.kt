@@ -218,7 +218,7 @@ class OfflineTaskTest {
       OfflineTaskCommand.Sequence(
         listOf(
           OfflineTaskCommand.Click("tìm kiếm"),
-          OfflineTaskCommand.Input("xin chào"),
+          OfflineTaskCommand.Input("xin chào."),
         )
       ),
       OfflineTaskCommand.parse("Bấm vào tìm kiếm rồi gõ xin chào."),
