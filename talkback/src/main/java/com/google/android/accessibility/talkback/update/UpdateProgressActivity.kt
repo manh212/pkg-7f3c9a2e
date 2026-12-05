@@ -100,22 +100,24 @@ class UpdateProgressActivity : Activity() {
 
   private fun updateProgress() {
     if (!::progressBar.isInitialized || !::statusText.isInitialized) return
+    val customStatus = Updater.statusMessage
     when {
       Updater.isDownloading -> {
         val percent = Updater.downloadPercent
         if (percent < 0) {
           progressBar.isIndeterminate = true
-          statusText.setText(R.string.update_progress_indeterminate)
+          statusText.text = customStatus ?: getString(R.string.update_progress_indeterminate)
         } else {
           progressBar.isIndeterminate = false
           progressBar.progress = percent
-          statusText.text = getString(R.string.update_progress_percent, percent)
+          val pctText = getString(R.string.update_progress_percent, percent)
+          statusText.text = if (customStatus != null) "$customStatus — $pctText" else pctText
         }
       }
       Updater.isInstalling -> {
         progressBar.isIndeterminate = false
         progressBar.progress = 100
-        statusText.setText(R.string.update_progress_installing)
+        statusText.text = customStatus ?: getString(R.string.update_progress_installing)
       }
       else -> {
         progressBar.isIndeterminate = false

@@ -31,7 +31,11 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.ViewGroup
+import android.widget.CheckBox
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.SwitchCompat
@@ -43,7 +47,10 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.KeyboardStore
 import com.google.android.accessibility.talkback.migration.AppIdMove
+import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
+import com.google.android.accessibility.utils.preference.BasePreferencesActivity
 import com.google.android.accessibility.talkback.utils.NotificationUtils
 import com.google.android.accessibility.utils.FormFactorUtils
 import com.google.android.accessibility.utils.PreferenceSettingsUtils
@@ -79,6 +86,27 @@ object Updater {
   private val CONFIRM_NOTIFICATION_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(10)
   internal const val PREF_LAST_CHECK_TIME = "update_last_check_time"
   internal const val PREF_LAST_NOTIFIED_BUILD = "update_last_notified_build"
+  internal const val PREF_LAST_NOTIFIED_SIGNATURE = "update_last_notified_signature"
+
+  internal data class AvailableUpdates(
+    val appUpdate: UpdateInfo?,
+    val storeUpdates: List<KeyboardStore.StoreUpdate>,
+  ) {
+    val totalCount: Int
+      get() = (if (appUpdate != null) 1 else 0) + storeUpdates.size
+
+    val isEmpty: Boolean
+      get() = totalCount == 0
+
+    fun signature(): String {
+      val appPart = appUpdate?.build ?: 0
+      val storePart =
+        storeUpdates
+          .sortedBy { it.release.id }
+          .joinToString(",") { "${it.release.id}:${it.release.revision}" }
+      return "app:$appPart|store:$storePart"
+    }
+  }
   private const val APK_FILE_NAME = "meridian.apk"
   /** How long to wait for the shell install before falling back; Meridian usually restarts first. */
   private const val INSTALL_TIMEOUT_SECONDS = 150L
@@ -102,6 +130,7 @@ object Updater {
   private val downloading = AtomicBoolean(false)
   private val installing = AtomicBoolean(false)
   @Volatile private var currentDownloadPercent = -1
+  @Volatile private var currentStatusMessage: String? = null
 
   @JvmStatic
   val isBusy: Boolean
@@ -118,6 +147,10 @@ object Updater {
   @JvmStatic
   val downloadPercent: Int
     get() = currentDownloadPercent
+
+  @JvmStatic
+  val statusMessage: String?
+    get() = currentStatusMessage
   private var serviceContext: Context? = null
 
   private val startupCheck = Runnable { serviceContext?.let { checkAutomatically(it, true) } }
@@ -185,6 +218,20 @@ object Updater {
       R.bool.pref_dev_builds_default,
     )
 
+  private fun checkAll(context: Context): AvailableUpdates {
+    val appResult = runCatching { UpdateChecker.check(context) }
+    val storeResult = runCatching { KeyboardStore.fetchAvailableUpdates(context) }
+    if (appResult.isFailure && storeResult.isFailure) {
+      throw (appResult.exceptionOrNull() ?: storeResult.exceptionOrNull() ?: IOException("Update check failed"))
+    }
+    appResult.exceptionOrNull()?.let { LogUtils.w(TAG, "Main app update check failed: %s", it) }
+    storeResult.exceptionOrNull()?.let { LogUtils.w(TAG, "Store update check failed: %s", it) }
+    return AvailableUpdates(
+      appUpdate = appResult.getOrNull(),
+      storeUpdates = storeResult.getOrDefault(emptyList()),
+    )
+  }
+
   private fun checkAutomatically(context: Context, ignoreInterval: Boolean) {
     if (!isAutomaticCheckEnabled(context)) {
       return
@@ -198,36 +245,48 @@ object Updater {
       return
     }
     executor.execute {
-      val update =
+      val available =
         try {
-          UpdateChecker.check(context)
+          checkAll(context)
         } catch (e: Exception) {
           LogUtils.w(TAG, "Automatic update check failed: %s", e)
           return@execute
         }
       prefs.edit().putLong(PREF_LAST_CHECK_TIME, System.currentTimeMillis()).apply()
-      if (update != null && update.build > prefs.getInt(PREF_LAST_NOTIFIED_BUILD, 0)) {
-        // A notification that Android won't show doesn't count, so the build is still announced
+      if (available.isEmpty) {
+        return@execute
+      }
+      val signature = available.signature()
+      val lastSignature = prefs.getString(PREF_LAST_NOTIFIED_SIGNATURE, null)
+      val appAlreadyNotifiedOnly =
+        lastSignature == null &&
+          available.storeUpdates.isEmpty() &&
+          available.appUpdate != null &&
+          available.appUpdate.build <= prefs.getInt(PREF_LAST_NOTIFIED_BUILD, 0)
+      if (signature != lastSignature && !appAlreadyNotifiedOnly) {
+        // A notification that Android won't show doesn't count, so the updates are still announced
         // once notifications are allowed.
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-          LogUtils.w(TAG, "Build %d is available, but notifications are off", update.build)
+          LogUtils.w(TAG, "%d updates available, but notifications are off", available.totalCount)
           return@execute
         }
-        prefs.edit().putInt(PREF_LAST_NOTIFIED_BUILD, update.build).apply()
-        showNotification(context, update)
+        val editor = prefs.edit().putString(PREF_LAST_NOTIFIED_SIGNATURE, signature)
+        available.appUpdate?.let { editor.putInt(PREF_LAST_NOTIFIED_BUILD, it.build) }
+        editor.apply()
+        showUnifiedNotification(context, available)
       }
     }
   }
 
-  /** Checks now, and offers to install a newer build. */
+  /** Checks now for both Meridian and App Store updates, and offers to install them. */
   @JvmStatic
   fun checkManually(activity: Activity) {
     val context = activity.applicationContext
     toast(context, R.string.update_checking)
     executor.execute {
-      val update =
+      val available =
         try {
-          UpdateChecker.check(context)
+          checkAll(context)
         } catch (e: Exception) {
           LogUtils.w(TAG, "Update check failed: %s", e)
           mainHandler.post { toast(context, R.string.update_check_failed) }
@@ -239,9 +298,13 @@ object Updater {
         .apply()
       mainHandler.post {
         when {
-          update == null -> toast(context, R.string.update_up_to_date)
-          activity.isFinishing || activity.isDestroyed -> showNotification(context, update)
-          else -> showUpdateDialog(activity, update)
+          available.isEmpty -> toast(context, R.string.update_up_to_date)
+          activity.isFinishing || activity.isDestroyed -> showUnifiedNotification(context, available)
+          available.totalCount == 1 && available.appUpdate != null ->
+            showUpdateDialog(activity, available.appUpdate)
+          available.totalCount == 1 && available.storeUpdates.size == 1 ->
+            showSingleStoreUpdateDialog(activity, available.storeUpdates[0])
+          else -> showMultiUpdateDialog(activity, available)
         }
       }
     }
@@ -313,33 +376,318 @@ object Updater {
       .show()
   }
 
-  private fun showNotification(context: Context, update: UpdateInfo) {
-    val intent =
-      Intent(context, UpdateReceiver::class.java)
-        .setAction(UpdateReceiver.ACTION_INSTALL)
-        .putExtra(UpdateReceiver.EXTRA_DOWNLOAD_URL, update.downloadUrl)
+  private fun showSingleStoreUpdateDialog(activity: Activity, item: KeyboardStore.StoreUpdate) {
+    val builder =
+      A11yAlertDialogWrapper.materialDialogBuilder(activity)
+        .setTitle(activity.getString(R.string.update_store_dialog_title, item.displayName))
+        .setMessage(
+          activity.getString(
+            R.string.update_store_dialog_summary,
+            item.release.versionName,
+            item.installedRevision,
+          )
+        )
+        .setPositiveButton(R.string.update_multi_dialog_update) { _, _ ->
+          installBatch(activity, listOf(item), null)
+        }
+        .setNegativeButton(R.string.update_dialog_cancel) { dialog, _ -> dialog.dismiss() }
+        .setCancelable(true)
+    val changelog = item.release.changelog
+    if (!changelog.isNullOrBlank()) {
+      builder.setNeutralButton(R.string.update_dialog_changelog) { _, _ ->
+        mainHandler.post {
+          if (!activity.isFinishing && !activity.isDestroyed) {
+            A11yAlertDialogWrapper.materialDialogBuilder(activity)
+              .setTitle(R.string.update_changelog_title)
+              .setMessage(changelog)
+              .setPositiveButton(R.string.update_dialog_close, null)
+              .setCancelable(true)
+              .create()
+              .show()
+          }
+        }
+      }
+    }
+    builder.create().show()
+  }
+
+  private fun showMultiUpdateDialog(activity: Activity, available: AvailableUpdates) {
+    val storeItems = available.storeUpdates
+    val appUpdate = available.appUpdate
+    val total = available.totalCount
+    val checked = BooleanArray(total) { true }
+    val density = activity.resources.displayMetrics.density
+    val padding = (20 * density).toInt()
+    val minRowHeight = (48 * density).toInt()
+
+    val container =
+      LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(padding, (8 * density).toInt(), padding, (8 * density).toInt())
+      }
+
+    // Store updates are listed first and installed before the main app update.
+    storeItems.forEachIndexed { index, item ->
+      val cb =
+        CheckBox(activity).apply {
+          text =
+            activity.getString(
+              R.string.update_item_store_app,
+              item.displayName,
+              item.release.versionName,
+            )
+          isChecked = true
+          minHeight = minRowHeight
+          setOnCheckedChangeListener { _, isChecked -> checked[index] = isChecked }
+        }
+      container.addView(
+        cb,
+        LinearLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT,
+        ),
+      )
+    }
+
+    if (appUpdate != null) {
+      val mainIndex = storeItems.size
+      val mainCb =
+        CheckBox(activity).apply {
+          text = activity.getString(R.string.update_item_main_app, appUpdate.build)
+          isChecked = true
+          minHeight = minRowHeight
+          setOnCheckedChangeListener { _, isChecked -> checked[mainIndex] = isChecked }
+        }
+      container.addView(
+        mainCb,
+        LinearLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT,
+        ),
+      )
+      val saveDownload =
+        SwitchCompat(activity).apply {
+          setText(R.string.update_save_downloads)
+          isChecked = UpdateDownloads.isEnabled(activity)
+          setOnCheckedChangeListener { _, isChecked -> UpdateDownloads.setEnabled(activity, isChecked) }
+        }
+      container.addView(
+        saveDownload,
+        LinearLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply {
+          topMargin = (12 * density).toInt()
+        },
+      )
+    }
+
+    val scroll = ScrollView(activity).apply { addView(container) }
+    A11yAlertDialogWrapper.materialDialogBuilder(activity)
+      .setTitle(activity.getString(R.string.update_multi_dialog_title, total))
+      .setView(scroll)
+      .setPositiveButton(R.string.update_multi_dialog_update) { _, _ ->
+        val selectedStore = storeItems.filterIndexed { i, _ -> checked[i] }
+        val selectedApp = if (appUpdate != null && checked[storeItems.size]) appUpdate else null
+        if (selectedStore.isEmpty() && selectedApp == null) {
+          toast(activity, R.string.update_multi_select_at_least_one)
+          return@setPositiveButton
+        }
+        installBatch(activity, selectedStore, selectedApp)
+      }
+      .setNegativeButton(R.string.update_dialog_cancel) { dialog, _ -> dialog.dismiss() }
+      .setCancelable(true)
+      .create()
+      .show()
+  }
+
+  private fun showUnifiedNotification(context: Context, available: AvailableUpdates) {
+    val openUpdatesIntent =
+      Intent(context, TalkBackPreferencesActivity::class.java)
+        .putExtra(BasePreferencesActivity.FRAGMENT_NAME, UpdatesFragment::class.java.name)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     val pendingIntent =
-      PendingIntent.getBroadcast(
+      PendingIntent.getActivity(
         context,
-        0,
-        intent,
+        NOTIFICATION_ID,
+        openUpdatesIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
-    val title =
-      context.getString(
-        if (update.move) R.string.update_move_title else R.string.update_notification_title
-      )
-    val text = notificationText(context, update)
+    val title = context.getString(R.string.update_notification_count_title, available.totalCount)
+    val text =
+      when {
+        available.totalCount == 1 && available.appUpdate != null ->
+          notificationText(context, available.appUpdate)
+        available.totalCount == 1 && available.storeUpdates.size == 1 -> {
+          val item = available.storeUpdates[0]
+          context.getString(
+            R.string.update_notification_single_store_text,
+            item.displayName,
+            item.release.versionName,
+          )
+        }
+        else -> {
+          val names = buildList {
+            available.storeUpdates.forEach { add(it.displayName) }
+            if (available.appUpdate != null) add("Meridian")
+          }
+          context.getString(R.string.update_notification_multi_text, names.joinToString(", "))
+        }
+      }
     val notification =
       NotificationUtils.createDefaultNotificationBuilder(context)
         .setTicker(title)
         .setContentTitle(title)
         .setContentText(text)
-        .setStyle(NotificationCompat.BigTextStyle().bigText(describe(context, update)))
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
         .setContentIntent(pendingIntent)
         .setAutoCancel(true)
         .build()
     context.getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification)
+  }
+
+  /**
+   * Sequentially downloads and installs all selected App Store updates first, then installs the
+   * main Meridian app update last if selected.
+   */
+  internal fun installBatch(
+    context: Context,
+    storeUpdates: List<KeyboardStore.StoreUpdate>,
+    appUpdate: UpdateInfo?,
+  ) {
+    if (storeUpdates.isEmpty() && appUpdate != null) {
+      install(context, appUpdate.downloadUrl)
+      return
+    }
+    if (storeUpdates.isEmpty()) return
+
+    val appContext = context.applicationContext
+    val saveDownload = UpdateDownloads.isEnabled(appContext)
+    if (appUpdate != null && saveDownload && UpdateDownloads.needsStoragePermission(appContext)) {
+      appContext.startActivity(
+        Intent(appContext, UpdateStoragePermissionActivity::class.java)
+          .putExtra(UpdateReceiver.EXTRA_DOWNLOAD_URL, appUpdate.downloadUrl)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      )
+      return
+    }
+    if (!downloading.compareAndSet(false, true)) {
+      toast(appContext, R.string.update_already_downloading)
+      return
+    }
+    currentDownloadPercent = -1
+    currentStatusMessage = null
+    toast(appContext, R.string.update_downloading)
+    val totalSteps = storeUpdates.size + (if (appUpdate != null) 1 else 0)
+    downloadExecutor.execute {
+      var succeeded = 0
+      var failed = 0
+      try {
+        storeUpdates.forEachIndexed { idx, item ->
+          val step = idx + 1
+          val dlTitle =
+            appContext.getString(R.string.update_batch_downloading, step, totalSteps, item.displayName)
+          val instTitle =
+            appContext.getString(R.string.update_batch_installing, step, totalSteps, item.displayName)
+          currentStatusMessage = dlTitle
+          showProgress(appContext, -1, dlTitle)
+          try {
+            KeyboardStore.installPluginBlocking(appContext, item.release) { stage, pct ->
+              if (stage == KeyboardStore.Stage.INSTALLING) {
+                currentStatusMessage = instTitle
+                showProgress(appContext, 100, instTitle)
+              } else {
+                currentStatusMessage = dlTitle
+                showProgress(appContext, pct ?: -1, dlTitle)
+              }
+            }
+            succeeded++
+          } catch (e: Exception) {
+            failed++
+            LogUtils.e(TAG, "Cannot update store plugin %s: %s", item.release.id, e)
+          }
+        }
+
+        if (appUpdate != null) {
+          val throughShizuku = PlayInstaller.isEnabled(appContext) && ShizukuShell.isAllowed()
+          if (!throughShizuku && !appContext.packageManager.canRequestPackageInstalls()) {
+            mainHandler.post {
+              val intent =
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + appContext.packageName),
+                  )
+                  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              try {
+                appContext.startActivity(intent)
+              } catch (e: ActivityNotFoundException) {
+                LogUtils.w(TAG, "Cannot open the install apps setting: %s", e)
+              }
+              mainHandler.postDelayed(
+                { toast(appContext, R.string.update_allow_install, Toast.LENGTH_LONG) },
+                TOAST_AFTER_SCREEN_DELAY_MS,
+              )
+            }
+            return@execute
+          }
+          val dlTitle =
+            appContext.getString(R.string.update_batch_downloading, totalSteps, totalSteps, "Meridian")
+          val instTitle =
+            appContext.getString(R.string.update_batch_installing, totalSteps, totalSteps, "Meridian")
+          currentStatusMessage = dlTitle
+          val apk =
+            try {
+              download(appContext, appUpdate.downloadUrl, dlTitle)
+            } finally {
+              currentStatusMessage = instTitle
+              installing.set(true)
+              downloading.set(false)
+              cancelProgress(appContext)
+            }
+          var keepApk = false
+          try {
+            keepApk = installApk(appContext, apk, saveDownload)
+            succeeded++
+          } finally {
+            if (!keepApk) {
+              apk.delete()
+            }
+          }
+        } else {
+          mainHandler.post {
+            when {
+              failed == 0 ->
+                Toast.makeText(
+                    appContext,
+                    appContext.getString(R.string.update_batch_done, succeeded),
+                    Toast.LENGTH_SHORT,
+                  )
+                  .show()
+              succeeded == 0 -> toast(appContext, R.string.update_batch_all_failed, Toast.LENGTH_LONG)
+              else ->
+                Toast.makeText(
+                    appContext,
+                    appContext.getString(R.string.update_batch_done_partial, succeeded, totalSteps, failed),
+                    Toast.LENGTH_LONG,
+                  )
+                  .show()
+            }
+          }
+        }
+      } catch (e: WrongPackageException) {
+        LogUtils.e(TAG, "Refused the update: %s", e.message)
+        mainHandler.post { toast(appContext, R.string.update_wrong_package, Toast.LENGTH_LONG) }
+      } catch (e: Exception) {
+        LogUtils.e(TAG, "Cannot install the update batch: %s", e)
+        mainHandler.post { toast(appContext, R.string.update_install_failed) }
+      } finally {
+        currentStatusMessage = null
+        currentDownloadPercent = -1
+        downloading.set(false)
+        cancelProgress(appContext)
+        installing.set(false)
+      }
+    }
   }
 
   /**
@@ -419,7 +767,7 @@ object Updater {
    * Downloads the APK, showing its progress in a notification. A watch downloads over Wi-Fi or
    * another unmetered network when one comes up, not through the phone.
    */
-  private fun download(context: Context, url: String): File {
+  private fun download(context: Context, url: String, titleOverride: String? = null): File {
     val directory = File(context.cacheDir, "update")
     directory.mkdirs()
     val file = File(directory, APK_FILE_NAME)
@@ -445,7 +793,7 @@ object Updater {
               val percent = if (total > 0) (done * 100 / total).toInt() else -1
               if (percent != shownPercent && (percent < 0 || percent % 5 == 0)) {
                 shownPercent = percent
-                showProgress(context, percent)
+                showProgress(context, percent, titleOverride)
               }
             }
             if (done == 0L || (total > 0L && done != total)) throw IOException("Incomplete update download")
@@ -463,7 +811,7 @@ object Updater {
     return file
   }
 
-  private fun showProgress(context: Context, percent: Int) {
+  private fun showProgress(context: Context, percent: Int, titleOverride: String? = null) {
     currentDownloadPercent = percent
     if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
     val progressIntent =
@@ -476,9 +824,10 @@ object Updater {
         progressIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
+    val title = titleOverride ?: context.getString(R.string.update_downloading)
     val notification =
       NotificationUtils.createDefaultNotificationBuilder(context)
-        .setContentTitle(context.getString(R.string.update_downloading))
+        .setContentTitle(title)
         .setContentText(context.getString(R.string.update_progress_notification_tap))
         .setContentIntent(progressPendingIntent)
         .setProgress(100, percent.coerceAtLeast(0), percent < 0)
