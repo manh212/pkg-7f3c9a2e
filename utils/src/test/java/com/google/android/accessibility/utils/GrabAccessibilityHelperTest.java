@@ -21,6 +21,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
+import java.util.Collections;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -28,6 +31,16 @@ import org.junit.runners.JUnit4;
 /** Unit tests for {@link GrabAccessibilityHelper}. */
 @RunWith(JUnit4.class)
 public final class GrabAccessibilityHelperTest {
+
+  @Before
+  public void setUp() {
+    AppEnhancementPlugins.setPlugins(AppEnhancementPlugins.GRAB, 0, Collections.emptyList());
+  }
+
+  @After
+  public void tearDown() {
+    AppEnhancementPlugins.setPlugins(0, 0, Collections.emptyList());
+  }
 
   @Test
   public void isGrabPackage_matchesOnlyGrab() {

@@ -20,6 +20,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Collections;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -29,6 +32,16 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public final class BeAccessibilityHelperTest {
+
+  @Before
+  public void setUp() {
+    AppEnhancementPlugins.setPlugins(AppEnhancementPlugins.BE, 0, Collections.emptyList());
+  }
+
+  @After
+  public void tearDown() {
+    AppEnhancementPlugins.setPlugins(0, 0, Collections.emptyList());
+  }
 
   @Test
   public void isBePackage_matchesOnlyBeCustomer() {

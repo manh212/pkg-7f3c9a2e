@@ -7,6 +7,9 @@ import static org.junit.Assert.assertTrue;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
+import java.util.Collections;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -15,6 +18,16 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public final class FacebookAccessibilityHelperTest {
+
+  @Before
+  public void setUp() {
+    AppEnhancementPlugins.setPlugins(AppEnhancementPlugins.FACEBOOK, 0, Collections.emptyList());
+  }
+
+  @After
+  public void tearDown() {
+    AppEnhancementPlugins.setPlugins(0, 0, Collections.emptyList());
+  }
 
   private static AccessibilityNodeInfoCompat fbNode(String className, String desc, String text) {
     AccessibilityNodeInfo raw = AccessibilityNodeInfo.obtain();
