@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
@@ -49,9 +50,44 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     cancelIdleUnload()
     synthExecutor.execute {
       if (isAvailable()) {
-        synthesizer.ensureLoaded(models)
+        if (synthesizer.ensureLoaded(models)) {
+          synthesizer.warmUpInference()
+        }
         scheduleIdleUnload()
       }
+    }
+  }
+
+  /**
+   * Pre-synthesizes upcoming phrases into the in-memory PCM cache when the synth thread is idle.
+   * Immediately yields if a real [speak] or [stop] call arrives.
+   */
+  fun prefetch(vararg texts: String) {
+    if (!isAvailable() || isInActiveCall() || texts.isEmpty()) return
+    val snapshotGen = generation.get()
+    val chunks =
+      texts
+        .asSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .flatMap { KokoroPhonemes.splitForFastPlayback(it).asSequence() }
+        .filter { it.length <= MAX_CACHE_CHARS }
+        .distinct()
+        .toList()
+    if (chunks.isEmpty()) return
+    cancelIdleUnload()
+    synthExecutor.execute {
+      if (generation.get() != snapshotGen || isInActiveCall()) return@execute
+      if (!synthesizer.ensureLoaded(models)) return@execute
+      for (chunk in chunks) {
+        if (generation.get() != snapshotGen || isInActiveCall()) break
+        if (shortCache.get(chunk) != null) continue
+        val pcm = synthesizer.synthesizePcm16(chunk)
+        if (pcm != null && pcm.isNotEmpty()) {
+          shortCache.put(chunk, pcm)
+        }
+      }
+      scheduleIdleUnload()
     }
   }
 
@@ -80,7 +116,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
       fallback?.invoke()
       return false
     }
-    val sentences = KokoroPhonemes.splitSentences(trimmed)
+    val sentences = KokoroPhonemes.splitForFastPlayback(trimmed)
     if (sentences.isEmpty()) {
       fallback?.invoke()
       return false
@@ -223,12 +259,16 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         .build()
     val created =
       runCatching {
-        AudioTrack.Builder()
-          .setAudioAttributes(attrs)
-          .setAudioFormat(format)
-          .setTransferMode(AudioTrack.MODE_STREAM)
-          .setBufferSizeInBytes(minBuffer * 2)
-          .build()
+        val builder =
+          AudioTrack.Builder()
+            .setAudioAttributes(attrs)
+            .setAudioFormat(format)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(minBuffer * 2)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+        }
+        builder.build()
       }.getOrNull() ?: return null
     if (created.state != AudioTrack.STATE_INITIALIZED) {
       created.release()
@@ -274,11 +314,11 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     const val OWNER_TUTORIAL = "tutorial"
     const val OWNER_FIRST_RUN = "first_run"
 
-    private const val PREFETCH_CAPACITY = 3
+    private const val PREFETCH_CAPACITY = 5
     private const val WRITE_CHUNK_SAMPLES = 960
     private const val POLL_SLEEP_MS = 10L
-    private const val MAX_CACHE_BYTES = 4 * 1024 * 1024
-    private const val MAX_CACHE_CHARS = 60
+    private const val MAX_CACHE_BYTES = 16 * 1024 * 1024
+    private const val MAX_CACHE_CHARS = 220
     private const val IDLE_UNLOAD_MS = 150_000L
 
     @Volatile private var instance: AssistantVoiceSpeaker? = null

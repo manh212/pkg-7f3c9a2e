@@ -39,6 +39,9 @@ internal class KokoroPhonemes private constructor(
   companion object {
     const val MAX_PHONEME_TOKENS = 510
     private const val MAX_CHUNK_CHARS = 160
+    private const val FAST_FIRST_CHUNK_MAX = 68
+    private const val FAST_FIRST_CHUNK_MIN = 18
+    private const val FAST_FOLLOW_CHUNK_MAX = 115
     private val WHITESPACE_REGEX = Regex("""\s+""")
     private val SENTENCE_END_REGEX = Regex("""[.!?…\n]+(?:["”’)]*)""")
     private val WORD_REGEX = Regex("""[\p{L}]+""")
@@ -183,20 +186,57 @@ internal class KokoroPhonemes private constructor(
         if (chunk.length <= MAX_CHUNK_CHARS) {
           result.add(chunk)
         } else {
-          splitLongChunk(chunk, result)
+          splitLongChunk(chunk, MAX_CHUNK_CHARS, result)
         }
       }
       return result
     }
 
-    private fun splitLongChunk(chunk: String, out: MutableList<String>) {
+    /**
+     * Splits text for low time-to-first-audio: keeps the first spoken clause short (~18-68 chars)
+     * so ONNX synthesis begins playback rapidly while remaining clauses synthesize in parallel.
+     */
+    internal fun splitForFastPlayback(text: String): List<String> {
+      val sentences = splitSentences(text)
+      if (sentences.isEmpty()) return emptyList()
+      val out = ArrayList<String>(sentences.size + 1)
+      sentences.forEachIndexed { idx, sentence ->
+        if (idx == 0 && sentence.length > FAST_FIRST_CHUNK_MAX) {
+          val window = sentence.substring(0, FAST_FIRST_CHUNK_MAX)
+          val clauseCut =
+            window.indexOfAny(charArrayOf(',', ';', ':', '—'), FAST_FIRST_CHUNK_MIN).takeIf { it >= FAST_FIRST_CHUNK_MIN }
+              ?: window.lastIndexOf(' ').takeIf { it >= FAST_FIRST_CHUNK_MIN && sentence.length > 84 }
+          if (clauseCut != null && clauseCut + 1 < sentence.length) {
+            val first = sentence.substring(0, clauseCut + 1).trim()
+            val rest = sentence.substring(clauseCut + 1).trim()
+            if (first.isNotEmpty()) out.add(first)
+            if (rest.isNotEmpty()) {
+              if (rest.length <= FAST_FOLLOW_CHUNK_MAX) {
+                out.add(rest)
+              } else {
+                splitLongChunk(rest, FAST_FOLLOW_CHUNK_MAX, out)
+              }
+            }
+          } else {
+            out.add(sentence)
+          }
+        } else if (sentence.length > FAST_FOLLOW_CHUNK_MAX) {
+          splitLongChunk(sentence, FAST_FOLLOW_CHUNK_MAX, out)
+        } else {
+          out.add(sentence)
+        }
+      }
+      return out
+    }
+
+    private fun splitLongChunk(chunk: String, maxChars: Int, out: MutableList<String>) {
       var remaining = chunk
-      while (remaining.length > MAX_CHUNK_CHARS) {
-        val window = remaining.substring(0, MAX_CHUNK_CHARS)
+      while (remaining.length > maxChars) {
+        val window = remaining.substring(0, maxChars)
         val cut =
-          window.lastIndexOfAny(charArrayOf(',', ';', ':')).takeIf { it >= MAX_CHUNK_CHARS / 3 }
-            ?: window.lastIndexOf(' ').takeIf { it >= MAX_CHUNK_CHARS / 3 }
-            ?: MAX_CHUNK_CHARS
+          window.lastIndexOfAny(charArrayOf(',', ';', ':', '—')).takeIf { it >= maxChars / 3 }
+            ?: window.lastIndexOf(' ').takeIf { it >= maxChars / 3 }
+            ?: maxChars
         val head = remaining.substring(0, cut + 1).trim()
         if (head.isNotEmpty()) out.add(head)
         remaining = remaining.substring((cut + 1).coerceAtMost(remaining.length)).trim()

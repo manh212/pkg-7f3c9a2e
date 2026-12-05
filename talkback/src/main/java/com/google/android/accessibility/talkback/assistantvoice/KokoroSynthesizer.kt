@@ -21,6 +21,7 @@ internal class KokoroSynthesizer(private val context: Context) : Closeable {
   private var phonemes: KokoroPhonemes? = null
   private var voicePack: FloatArray? = null
   private var speedIsScalar = true
+  private var warmedUp = false
 
   fun ensureLoaded(models: AssistantVoiceModels): Boolean =
     synchronized(lock) {
@@ -32,28 +33,51 @@ internal class KokoroSynthesizer(private val context: Context) : Closeable {
           KokoroPhonemes.open(context, models.file(AssistantVoiceModels.Part.G2P_DICT).absolutePath)
             ?: return false
         val ortEnv = OrtEnvironment.getEnvironment()
-        val cores = Runtime.getRuntime().availableProcessors()
-        val intraThreads = min(4, max(2, cores / 2))
-        val options =
-          OrtSession.SessionOptions().apply {
-            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-            setIntraOpNumThreads(intraThreads)
-            setInterOpNumThreads(1)
-          }
-        val ortSession =
-          ortEnv.createSession(models.file(AssistantVoiceModels.Part.MODEL).absolutePath, options)
+        val modelPath = models.file(AssistantVoiceModels.Part.MODEL).absolutePath
+        val ortSession = createOptimizedSession(ortEnv, modelPath)
         val speedInfo = ortSession.inputInfo["speed"]?.info as? TensorInfo
         speedIsScalar = speedInfo?.shape?.isEmpty() ?: true
         env = ortEnv
         session = ortSession
         phonemes = loadedPhonemes
         voicePack = loadedVoice
+        warmedUp = false
         true
       }.getOrElse {
         closeLocked()
         false
       }
     }
+
+  private fun createOptimizedSession(ortEnv: OrtEnvironment, modelPath: String): OrtSession {
+    val cores = Runtime.getRuntime().availableProcessors()
+    val intraThreads = min(6, max(2, cores - 2))
+    fun buildOptions(useXnnpack: Boolean): OrtSession.SessionOptions =
+      OrtSession.SessionOptions().apply {
+        setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        setIntraOpNumThreads(intraThreads)
+        setInterOpNumThreads(1)
+        setMemoryPatternOptimization(true)
+        setCPUArenaAllocator(true)
+        runCatching { addConfigEntry("session.intra_op.allow_spinning", "0") }
+        if (useXnnpack) {
+          addXnnpack(mapOf("intra_op_num_threads" to intraThreads.toString()))
+        }
+      }
+    return runCatching {
+      buildOptions(useXnnpack = true).use { opts -> ortEnv.createSession(modelPath, opts) }
+    }.getOrElse {
+      buildOptions(useXnnpack = false).use { opts -> ortEnv.createSession(modelPath, opts) }
+    }
+  }
+
+  fun warmUpInference() {
+    synchronized(lock) {
+      if (warmedUp || session == null) return
+      warmedUp = true
+      synthesizePcm16("a")
+    }
+  }
 
   fun synthesizePcm16(sentence: String, speed: Float = DEFAULT_SPEED): ShortArray? =
     synchronized(lock) {
@@ -108,6 +132,7 @@ internal class KokoroSynthesizer(private val context: Context) : Closeable {
     runCatching { phonemes?.close() }
     phonemes = null
     voicePack = null
+    warmedUp = false
   }
 
   private fun loadVoicePack(): FloatArray? =
