@@ -52,4 +52,10 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
       )
     }
   }
+
+  companion object {
+    const val PREF_DEFAULT_CALL_PLATFORM = "pref_assistant_default_call_platform"
+    const val PREF_DEFAULT_MESSAGE_PLATFORM = "pref_assistant_default_message_platform"
+    const val PREF_CONFIRM_BEFORE_SEND = "pref_assistant_confirm_before_send"
+  }
 }
