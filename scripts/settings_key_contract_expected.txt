@@ -1,5 +1,15 @@
 # Preference keys reachable from the main settings screen.
 # Regenerate with: python3 scripts/check_settings_key_contract.py --generate
+assistant_category_ai
+assistant_category_behavior
+assistant_category_communication
+assistant_category_customize
+assistant_default_system
+assistant_offline_voice
+assistant_voice_fixed_commands
+assistant_voice_help
+assistant_voice_keywords
+assistant_voice_phrases
 forum_open
 meridian_braille_settings
 meridian_owner_private_chat
@@ -14,6 +24,9 @@ pref_allow_frequent_content_change_announcement_key
 pref_always_interrupt_speech
 pref_announce_full_charge
 pref_app_gestures_screen
+pref_assistant_confirm_before_send
+pref_assistant_default_call_platform
+pref_assistant_default_message_platform
 pref_audio_output_device
 pref_audio_path_manual_profile
 pref_audio_small_buffer
@@ -608,7 +621,8 @@ pref_vietnamese_keyboard_vibration_category
 pref_vietnamese_keyboard_vibration_level
 pref_vietnamese_keyboard_voice_profile
 pref_vietnamese_keyboard_word_suggestions
-pref_voice_commands_screen
+pref_voice_command_ai_fallback
+pref_voice_commands_continuous
 pref_voice_feature_alarm
 pref_voice_feature_bilingual_original
 pref_voice_feature_bilingual_translated
