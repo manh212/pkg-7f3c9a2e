@@ -118,7 +118,11 @@ public class AccessibilityNodeInfoUtils {
                     MessengerAccessibilityHelper.filterText(
                         node,
                         ZaloAccessibilityHelper.filterText(
-                            node, ShopeeAccessibilityHelper.filterText(node, node.getText())))))));
+                            node,
+                            ShopeeAccessibilityHelper.filterText(
+                                node,
+                                SamsungContactsAccessibilityHelper.filterText(
+                                    node, AppEnhancementPlugins.filterText(node, node.getText())))))))));
   }
 
   @FormatMethod
@@ -605,7 +609,11 @@ public class AccessibilityNodeInfoUtils {
                                 ShopeeAccessibilityHelper.filterContentDescription(
                                     node,
                                     XiaomiRecentsAccessibilityHelper.filterContentDescription(
-                                        node, node.getContentDescription())))))))));
+                                        node,
+                                        SamsungContactsAccessibilityHelper.filterContentDescription(
+                                            node,
+                                            AppEnhancementPlugins.filterContentDescription(
+                                                node, node.getContentDescription())))))))))));
     if (!TextUtils.isEmpty(contentDescription)
         && (TextUtils.getTrimmedLength(contentDescription) > 0)) {
       return contentDescription;
@@ -639,6 +647,9 @@ public class AccessibilityNodeInfoUtils {
     }
     if (overridden == null) {
       overridden = TikTokAccessibilityHelper.getStateOverride(node);
+    }
+    if (overridden == null) {
+      overridden = AppEnhancementPlugins.getStateOverride(node);
     }
     final CharSequence state = overridden != null ? overridden : node.getStateDescription();
     if (!TextUtils.isEmpty(state) && (TextUtils.getTrimmedLength(state) > 0)) {
@@ -989,7 +1000,9 @@ public class AccessibilityNodeInfoUtils {
                 || FacebookAccessibilityHelper.shouldHideNode(node)
                 || GrabAccessibilityHelper.shouldHideNode(node)
                 || BeAccessibilityHelper.shouldHideNode(node)
-                || XiaomiRecentsAccessibilityHelper.shouldHideNode(node)))) {
+                || XiaomiRecentsAccessibilityHelper.shouldHideNode(node)
+                || SamsungContactsAccessibilityHelper.shouldHideNode(node)
+                || AppEnhancementPlugins.shouldHideNode(node)))) {
       LogUtils.v(TAG, "Don't focus, hidden by override/app rule");
       return false;
     }
@@ -1008,7 +1021,8 @@ public class AccessibilityNodeInfoUtils {
                 || MessengerAccessibilityHelper.isGroupedCard(node)
                 || FacebookAccessibilityHelper.isGroupedCard(node)
                 || GrabAccessibilityHelper.isGroupedCard(node)
-                || BeAccessibilityHelper.isGroupedCard(node)))) {
+                || BeAccessibilityHelper.isGroupedCard(node)
+                || AppEnhancementPlugins.isGroupedCard(node)))) {
       return isVisible(node);
     }
     // Inside views that support web navigation, we delegate focus to the view itself and
@@ -1297,7 +1311,9 @@ public class AccessibilityNodeInfoUtils {
                   || FacebookAccessibilityHelper.shouldHideNode(child)
                   || GrabAccessibilityHelper.shouldHideNode(child)
                   || BeAccessibilityHelper.shouldHideNode(child)
-                  || XiaomiRecentsAccessibilityHelper.shouldHideNode(child)))
+                  || XiaomiRecentsAccessibilityHelper.shouldHideNode(child)
+                  || SamsungContactsAccessibilityHelper.shouldHideNode(child)
+                  || AppEnhancementPlugins.shouldHideNode(child)))
           || WebInterfaceUtils.supportsWebActions(child)) {
         continue;
       }
@@ -1326,7 +1342,8 @@ public class AccessibilityNodeInfoUtils {
                         || MessengerAccessibilityHelper.isGroupedCard(ancestor)
                         || FacebookAccessibilityHelper.isGroupedCard(ancestor)
                         || GrabAccessibilityHelper.isGroupedCard(ancestor)
-                        || BeAccessibilityHelper.isGroupedCard(ancestor)));
+                        || BeAccessibilityHelper.isGroupedCard(ancestor)
+                        || AppEnhancementPlugins.isGroupedCard(ancestor)));
           }
         });
   }
@@ -2373,7 +2390,11 @@ public class AccessibilityNodeInfoUtils {
                                     ZaloAccessibilityHelper.filterContentDescription(
                                         node,
                                         ShopeeAccessibilityHelper.filterContentDescription(
-                                            node, node.getContentDescription())))))))))
+                                            node,
+                                            SamsungContactsAccessibilityHelper.filterContentDescription(
+                                                node,
+                                                AppEnhancementPlugins.filterContentDescription(
+                                                    node, node.getContentDescription())))))))))))
             || !TextUtils.isEmpty(node.getHintText()));
   }
 

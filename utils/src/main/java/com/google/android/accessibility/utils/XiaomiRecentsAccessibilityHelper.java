@@ -82,6 +82,7 @@ public final class XiaomiRecentsAccessibilityHelper {
   }
 
   public static boolean isXiaomiHomeNode(@Nullable AccessibilityNodeInfoCompat node) {
+    if (!AppEnhancementPlugins.isLegacyFallbackEnabled(AppEnhancementPlugins.XIAOMI_RECENTS)) return false;
     if (node == null) return false;
     CharSequence pkg = node.getPackageName();
     return pkg != null && PACKAGE_MIUI_HOME.contentEquals(pkg);

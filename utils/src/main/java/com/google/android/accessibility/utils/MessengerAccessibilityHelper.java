@@ -56,6 +56,7 @@ public final class MessengerAccessibilityHelper {
   private MessengerAccessibilityHelper() {}
 
   public static boolean isMessengerPackage(@Nullable CharSequence packageName) {
+    if (!AppEnhancementPlugins.isLegacyFallbackEnabled(AppEnhancementPlugins.MESSENGER)) return false;
     return packageName != null && MESSENGER_PACKAGE.contentEquals(packageName);
   }
 

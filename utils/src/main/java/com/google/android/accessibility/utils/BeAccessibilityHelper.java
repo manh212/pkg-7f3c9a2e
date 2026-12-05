@@ -136,6 +136,7 @@ public final class BeAccessibilityHelper {
   private BeAccessibilityHelper() {}
 
   public static boolean isBePackage(@Nullable CharSequence packageName) {
+    if (!AppEnhancementPlugins.isLegacyFallbackEnabled(AppEnhancementPlugins.BE)) return false;
     return packageName != null && BE_PACKAGE.contentEquals(packageName);
   }
 

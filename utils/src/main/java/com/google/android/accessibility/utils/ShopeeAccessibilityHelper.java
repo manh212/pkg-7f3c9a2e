@@ -42,6 +42,7 @@ public final class ShopeeAccessibilityHelper {
   private ShopeeAccessibilityHelper() {}
 
   public static boolean isShopeePackage(@Nullable CharSequence packageName) {
+    if (!AppEnhancementPlugins.isLegacyFallbackEnabled(AppEnhancementPlugins.SHOPEE)) return false;
     if (packageName == null || packageName.length() < SHOPEE_PACKAGE_PREFIX.length()) {
       return false;
     }

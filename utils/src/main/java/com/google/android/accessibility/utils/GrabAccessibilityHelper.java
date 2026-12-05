@@ -256,6 +256,7 @@ public final class GrabAccessibilityHelper {
   private GrabAccessibilityHelper() {}
 
   public static boolean isGrabPackage(@Nullable CharSequence packageName) {
+    if (!AppEnhancementPlugins.isLegacyFallbackEnabled(AppEnhancementPlugins.GRAB)) return false;
     return packageName != null && GRAB_PACKAGE.contentEquals(packageName);
   }
 

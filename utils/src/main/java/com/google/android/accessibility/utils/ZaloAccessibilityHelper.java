@@ -167,6 +167,7 @@ public final class ZaloAccessibilityHelper {
   private ZaloAccessibilityHelper() {}
 
   public static boolean isZaloPackage(@Nullable CharSequence packageName) {
+    if (!AppEnhancementPlugins.isLegacyFallbackEnabled(AppEnhancementPlugins.ZALO)) return false;
     return packageName != null && ZALO_PACKAGE.contentEquals(packageName);
   }
 

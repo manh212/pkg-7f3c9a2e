@@ -34,6 +34,7 @@ public final class FacebookAccessibilityHelper {
   private FacebookAccessibilityHelper() {}
 
   public static boolean isFacebookPackage(@Nullable CharSequence packageName) {
+    if (!AppEnhancementPlugins.isLegacyFallbackEnabled(AppEnhancementPlugins.FACEBOOK)) return false;
     return packageName != null && FACEBOOK_PACKAGE.contentEquals(packageName);
   }
 
