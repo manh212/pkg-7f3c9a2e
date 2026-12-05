@@ -37,7 +37,7 @@
   <string name="title_pref_recognition_ai" translatable="false">Nhận dạng và AI</string>
   <string name="title_pref_translation" translatable="false">Dịch</string>
   <string name="title_pref_clock_stopwatch" translatable="false">Đồng hồ và bấm giờ</string>
-  <string name="title_pref_task_assistant" translatable="false">Giao việc cho Meridian</string>
+  <string name="title_pref_task_assistant" translatable="false">Cài đặt trợ lý</string>
   <string name="title_pref_scripts_labels" translatable="false">Tập lệnh và nhãn</string>
   <string name="title_pref_ocr_settings" translatable="false">Công cụ và dữ liệu OCR</string>
   <string name="title_pref_notification_list_settings" translatable="false">Danh sách thông báo</string>

@@ -408,9 +408,9 @@
   <!-- The word a voice command can say after a percentage number. [CHAR_LIMIT=NONE] -->
   <string name="voice_param_percent">percent</string>
   <!-- The word that starts a voice command setting a countdown alarm. [CHAR_LIMIT=NONE] -->
-  <string name="voice_param_alarm">alarm</string>
+  <string name="voice_param_alarm">alarm,set alarm</string>
   <!-- Another word that starts a voice command setting a countdown alarm. [CHAR_LIMIT=NONE] -->
-  <string name="voice_param_countdown">countdown</string>
+  <string name="voice_param_countdown">countdown,timer,set timer</string>
   <!-- The word for hours in a spoken countdown alarm duration. [CHAR_LIMIT=NONE] -->
   <string name="voice_param_hours">hours</string>
   <!-- The word for minutes in a spoken countdown alarm duration. [CHAR_LIMIT=NONE] -->
@@ -427,7 +427,7 @@
   <string name="voice_param_item">item</string>
   <string name="voice_param_number_word">number</string>
   <!-- The phrases that start a voice command calling a dictated phone number. [CHAR_LIMIT=NONE] -->
-  <string name="voice_param_call">call number,call the number,dial number</string>
+  <string name="voice_param_call">call number,call the number,dial number,call,dial,phone</string>
   <!-- The phrases of the voice commands that drive the text editor while it is on screen. [CHAR_LIMIT=NONE] -->
   <string name="voice_editor_select">select this sentence,select this passage,select this</string>
   <string name="voice_editor_delete">delete passage,delete selection,delete this sentence</string>
@@ -437,7 +437,7 @@
   <string name="voice_editor_redo">redo</string>
   <string name="voice_editor_find">find,search for,search</string>
   <string name="voice_item_not_found">Không có mục số %1$d trên màn hình này</string>
-  <string name="voice_call_ask_number">Bạn muốn gọi đến số nào?</string>
+  <string name="voice_call_ask_number">Who or what number would you like to call?</string>
   <string name="voice_call_number_not_understood">Không nghe rõ số điện thoại. Đã hủy lệnh gọi.</string>
   <string name="voice_call_confirm_title">Gọi số này?</string>
   <string name="voice_call_action">Gọi</string>
@@ -525,7 +525,7 @@
   <!-- Announces that a taught phrase was deleted. [CHAR_LIMIT=NONE] -->
   <string name="voice_phrase_deleted">Đã xóa cụm từ</string>
   <!-- Title of the voice command settings page. [CHAR_LIMIT=NONE] -->
-  <string name="title_voice_commands_settings">Lệnh thoại</string>
+  <string name="title_voice_commands_settings">Trợ lý Meridian</string>
   <string name="title_voice_command_help">Trợ giúp lệnh thoại</string>
   <string name="title_voice_command_keywords">Từ khóa lệnh thoại</string>
   <string name="title_voice_command_fixed_commands">Câu lệnh cố định</string>
@@ -626,4 +626,59 @@
   <string name="title_voice_command_ai_fallback">Dự phòng bằng AI</string>
   <!-- Summary of the AI fallback switch. [CHAR_LIMIT=NONE] -->
   <string name="summary_voice_command_ai_fallback">Khi không nhận ra lệnh, gửi câu nói tới dịch vụ AI để đoán hành động rồi chạy ngay. Câu nói được gửi qua mạng.</string>
+  <string name="voice_message_app_messenger">messenger,facebook</string>
+  <string name="voice_message_ask_recipient">Who would you like to message?</string>
+  <string name="voice_call_contacts_permission">To call a contact by name, allow Meridian to read contacts first.</string>
+  <string name="voice_call_choose_platform_title">Call <xliff:g id="name">%1$s</xliff:g> via</string>
+  <string name="voice_message_choose_platform_title">Message <xliff:g id="name">%1$s</xliff:g> via</string>
+  <string name="voice_call_choose_contact_title">Choose who to call</string>
+  <string name="voice_message_choose_contact_title">Choose message recipient</string>
+  <string name="voice_platform_phone">Phone</string>
+  <string name="voice_platform_sms">SMS</string>
+  <string name="voice_message_messenger_opened">Opened Messenger and copied the message for <xliff:g id="name">%1$s</xliff:g> to the clipboard.</string>
+  <string name="voice_device_turned_on">Turned on <xliff:g id="name">%1$s</xliff:g></string>
+  <string name="voice_device_turned_off">Turned off <xliff:g id="name">%1$s</xliff:g></string>
+  <string name="voice_device_already_on"><xliff:g id="name">%1$s</xliff:g> is already on</string>
+  <string name="voice_device_already_off"><xliff:g id="name">%1$s</xliff:g> is already off</string>
+  <string name="voice_device_opened_settings">Opened <xliff:g id="name">%1$s</xliff:g> settings</string>
+  <string name="voice_device_unavailable">Cannot control <xliff:g id="name">%1$s</xliff:g></string>
+  <string name="voice_device_brightness_set">Brightness <xliff:g id="percent">%1$d</xliff:g>%%</string>
+  <string name="voice_search_google_opened">Searching Google for <xliff:g id="query">%1$s</xliff:g></string>
+  <string name="voice_search_youtube_opened">Searching YouTube for <xliff:g id="query">%1$s</xliff:g></string>
+  <string name="voice_param_brightness">brightness,screen brightness</string>
+  <string name="voice_search_google_prefixes">search google for,search on google,google</string>
+  <string name="voice_search_youtube_prefixes">search youtube for,search on youtube,youtube</string>
+  <string name="voice_word_message_prefixes">Messaging</string>
+  <string name="voice_word_message_connectors">App connectors (via, using)</string>
+  <string name="voice_word_message_zalo">Zalo app</string>
+  <string name="voice_word_message_messenger">Messenger app</string>
+  <string name="voice_word_message_whatsapp">WhatsApp app</string>
+  <string name="voice_word_message_sms">SMS app</string>
+  <string name="voice_word_message_separator">Message text separator</string>
+  <string name="voice_word_brightness">Screen brightness</string>
+  <string name="voice_word_search_google">Google search</string>
+  <string name="voice_word_search_youtube">YouTube search</string>
+  <string name="voice_commands_help_call_title">Make a call</string>
+  <string name="voice_commands_help_call_description">Say "call", "call An", "call Mom via Zalo", or dictate a phone number. When you only say "call", Meridian asks who to call and lists all available platforms (Phone, Zalo, Messenger, WhatsApp).</string>
+  <string name="voice_commands_help_message_title">Send a message</string>
+  <string name="voice_commands_help_message_description">Say "message", "message An", or "message An via Zalo". If the recipient or text is missing, Meridian asks for it and lets you pick SMS, Zalo, Messenger, or WhatsApp.</string>
+  <string name="voice_commands_help_task_assistant_title">Automatic task execution</string>
+  <string name="voice_commands_help_task_assistant_description">Speak multi-step requests or use home-screen widgets (e.g. open/read widget, open an app, tap a button, scroll, or toggle a setting), and Meridian Assistant performs them automatically.</string>
+  <string name="voice_commands_help_web_search_title">Search Google and YouTube</string>
+  <string name="voice_commands_help_web_search_description">Say "search Google for ..." or "search YouTube for ..." to open results immediately.</string>
+  <string name="voice_commands_help_device_controls_title">Quick device controls</string>
+  <string name="voice_commands_help_device_controls_description">Turn flashlight, Wi-Fi, Bluetooth, mobile data, Do Not Disturb, auto-rotate, battery saver, airplane mode, or location on or off directly by voice.</string>
+  <string name="voice_commands_help_quick_status_title">Quick device status</string>
+  <string name="voice_commands_help_quick_status_description">Ask for battery level, current time, date, current location, or unread notifications.</string>
+  <string name="voice_commands_help_brightness_title">Screen brightness</string>
+  <string name="voice_commands_help_brightness_description">Say "brightness 50%", "brightness up", or "brightness down".</string>
+  <string name="voice_commands_help_live_recognition_title">Live camera recognition</string>
+  <string name="voice_commands_help_live_recognition_description">Open currency reader, QR scanner, text reader, light detector, object finder, color detector, guided photo, or screen/image description directly by voice.</string>
+  <string name="voice_commands_help_daily_shortcuts_title">Everyday shortcuts</string>
+  <string name="voice_commands_help_daily_shortcuts_description">Say repeat, translate last phrase, clipboard, screen curtain, lock screen, screenshot, play/pause music, next track, stopwatch, answer call, or set timer.</string>
+  <string name="voice_open_widget_prefixes">open widget,launch widget,run widget,widget</string>
+  <string name="voice_widget_opened">Opened widget %1$s</string>
+  <string name="voice_word_open_widget">Open widget directly</string>
+  <string name="voice_commands_help_widget_title">Open widgets directly</string>
+  <string name="voice_commands_help_widget_description">Say "open widget Weather", "widget Calendar", or any installed widget, plugin, or launcher macro directly by voice without pinning it to the home screen. Say "read widget …" to read live content shown on a home-screen widget.</string>
 </resources>

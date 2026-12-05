@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="task_title">Giao việc cho Meridian</string>
+    <string name="task_title">Trợ lý Meridian</string>
     <string name="task_goal">Việc cần thực hiện</string>
     <string name="task_goal_too_long">Yêu cầu tối đa 4.000 ký tự</string>
     <string name="task_speak">Nói yêu cầu</string>
     <string name="task_start">Thực hiện</string>
     <string name="task_close">Đóng</string>
-    <string name="task_ai">Cài đặt giao việc</string>
+    <string name="task_ai">Cài đặt AI cho Trợ lý</string>
     <string name="task_ai_missing">Chọn một dịch vụ AI đã cấu hình hoặc mô hình đã tải</string>
     <string name="task_data_notice">Nội dung màn hình được gửi đến AI đã chọn để thực hiện yêu cầu.</string>
     <string name="task_voice_unavailable">Không mở được nhận dạng giọng nói</string>
     <string name="task_paused">Tác vụ đã tạm dừng</string>
     <string name="task_resume">Tiếp tục</string>
-    <string name="task_new">Giao việc mới</string>
+    <string name="task_new">Yêu cầu mới</string>
     <string name="task_cancel">Hủy tác vụ</string>
     <string name="task_pause">Tạm dừng</string>
     <string name="task_interrupted">Bạn muốn tạm dừng hay hủy tác vụ?</string>
@@ -64,5 +64,52 @@
     <string name="task_offline_voice_not_downloaded">Chưa tải xong nhận giọng tiếng Việt · khoảng 34 MB</string>
     <string name="task_offline_voice_pause">Tạm dừng tải nhận giọng tiếng Việt</string>
     <string name="task_control_examples">Nhấn vào Điện thoại\nNhấn vào Tin nhắn\nNhấn vào nút Gửi\nNhấn vào Trang chủ\nNhấn giữ tên mục\nChọn mục thứ ba\nCuộn xuống hai lần\nBật tên công tắc\nTắt tên công tắc\nNhập Xin chào\nNhập vào ô Tin nhắn nội dung Mình đến muộn\nThêm mình đến muộn\nNhấn Sao chép\nTìm kiếm nhạc Trịnh\nMở video thứ hai\nNhấn Tin nhắn rồi nhập Mình đến muộn sau đó nhấn Gửi\nNhập Mình tới rồi nhấn nút Gửi rồi nhấn Trang chủ\nVào Cài đặt rồi vào Wi-Fi tắt Wi-Fi\n\nTên mục được tìm trên màn hình hiện tại; mở ứng dụng thì tìm thêm trong danh sách ứng dụng đã cài đặt. Đặt nội dung trong dấu ngoặc kép nếu nội dung chứa một câu lệnh.\nNhập hoặc nói yêu cầu, kiểm tra chữ rồi bấm Thực hiện.</string>
-    <string name="task_offline_voice_settings">Hãy mở Cài đặt giao việc để tải nhận giọng tiếng Việt.</string>
+    <string name="task_offline_voice_settings">Hãy mở Cài đặt AI cho Trợ lý để tải nhận giọng tiếng Việt.</string>
+    <string name="assistant_open_title">Mở Trợ lý Meridian</string>
+    <string name="assistant_category_voice_title">Lệnh giọng nói</string>
+    <string name="assistant_category_behavior_title">Cách hoạt động</string>
+    <string name="assistant_category_communication_title">Gọi điện và nhắn tin</string>
+    <string name="assistant_category_ai_title">AI và giọng nói ngoại tuyến</string>
+    <string name="assistant_category_customize_title">Tùy chỉnh và trợ giúp</string>
+    <string name="title_assistant_auto_task_fallback">Tự chuyển sang giao việc</string>
+    <string name="summary_assistant_auto_task_fallback">Tự động giao cho Trợ lý thao tác màn hình khi câu nói không khớp lệnh nhanh</string>
+    <string name="title_assistant_echo_recognized">Đọc lại câu đã nghe khi không hiểu</string>
+    <string name="summary_assistant_echo_recognized">Đọc lại những gì mic thu được để biết có bị nghe nhầm hay không</string>
+    <string name="title_assistant_default_call_platform">Nền tảng gọi điện mặc định</string>
+    <string name="title_assistant_default_message_platform">Nền tảng nhắn tin mặc định</string>
+    <string name="title_assistant_confirm_before_send">Hỏi xác nhận trước khi gửi tin nhắn</string>
+    <string name="summary_assistant_confirm_before_send">Đọc lại người nhận và nội dung trước khi nhấn Gửi</string>
+    <string-array name="assistant_call_platform_entries">
+        <item>Luôn hỏi (mặc định)</item>
+        <item>Điện thoại</item>
+        <item>Zalo</item>
+        <item>Messenger</item>
+        <item>WhatsApp</item>
+    </string-array>
+    <string-array name="assistant_call_platform_values" translatable="false">
+        <item>ask</item>
+        <item>phone</item>
+        <item>zalo</item>
+        <item>messenger</item>
+        <item>whatsapp</item>
+    </string-array>
+    <string-array name="assistant_message_platform_entries">
+        <item>Luôn hỏi (mặc định)</item>
+        <item>Tin nhắn SMS</item>
+        <item>Zalo</item>
+        <item>Messenger</item>
+        <item>WhatsApp</item>
+    </string-array>
+    <string-array name="assistant_message_platform_values" translatable="false">
+        <item>ask</item>
+        <item>sms</item>
+        <item>zalo</item>
+        <item>messenger</item>
+        <item>whatsapp</item>
+    </string-array>
+    <string name="assistant_default_system_title">System default digital assistant</string>
+    <string name="assistant_default_system_active">Active as default assistant (power button, corner swipe, or headset)</string>
+    <string name="assistant_default_system_inactive">Not set as default — tap to choose Meridian Assistant in system settings</string>
+    <string name="assistant_copied_page_link">Copied current page link</string>
+    <string name="assistant_no_page_link">No web link available from the current screen</string>
 </resources>
