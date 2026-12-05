@@ -24,9 +24,8 @@ import static com.google.android.accessibility.talkback.trainingcommon.TrainingC
 import android.content.Context;
 import android.content.Intent;
 import androidx.annotation.VisibleForTesting;
-import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
 import com.google.android.accessibility.talkback.trainingcommon.TrainingActivity;
-import com.google.android.accessibility.talkback.trainingcommon.TutorialChooserActivity;
+import com.google.android.accessibility.talkback.tutorial.MeridianTutorialActivity;
 import com.google.android.accessibility.talkback.tutorial.TutorialActivity;
 import com.google.android.accessibility.talkback.tutorial.TutorialLessons;
 import com.google.android.accessibility.utils.FeatureSupport;
@@ -49,11 +48,8 @@ public class TutorialInitiator {
           context, TRAINING_ID_TUTORIAL_FOR_WATCH, /* showExitBanner= */ true);
     } else if (FormFactorUtils.isAndroidTv()) {
       return TrainingActivity.createTrainingIntent(context, TRAINING_ID_TUTORIAL_FOR_TV);
-    } else if (FeatureFlagReader.enableShowTalkbackKeyboardTutorial(context)
-        && inputDeviceMonitor.hasPhysicalKeyboard()) {
-      return TutorialActivity.keyboardIntent(context);
     } else {
-      return TutorialActivity.intent(context);
+      return MeridianTutorialActivity.intent(context, null, false);
     }
   }
 
@@ -68,15 +64,8 @@ public class TutorialInitiator {
       return TrainingActivity.createTrainingIntent(context, TRAINING_ID_TUTORIAL_FOR_WATCH);
     } else if (FormFactorUtils.isAndroidTv()) {
       return TrainingActivity.createTrainingIntent(context, TRAINING_ID_TUTORIAL_FOR_TV);
-    } else if (FeatureFlagReader.enableShowTalkbackKeyboardTutorial(context)
-        && inputDeviceMonitor.hasPhysicalKeyboard()
-        && inputDeviceMonitor.hasTouchScreen()) {
-      return new Intent(context, TutorialChooserActivity.class);
-    } else if (FeatureFlagReader.enableShowTalkbackKeyboardTutorial(context)
-        && inputDeviceMonitor.hasPhysicalKeyboard()) {
-      return TutorialActivity.keyboardIntent(context);
     } else {
-      return TutorialActivity.intent(context);
+      return MeridianTutorialActivity.intent(context, null, true);
     }
   }
 
