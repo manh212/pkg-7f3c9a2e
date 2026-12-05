@@ -7,7 +7,7 @@
     <!-- Title of the switch that turns automatic update checks on or off. [CHAR LIMIT=40] -->
     <string name="title_pref_auto_update_check">Automatically check for updates</string>
     <!-- Summary of the automatic update check switch. [CHAR LIMIT=NONE] -->
-    <string name="summary_pref_auto_update_check">Check once a day and show a notification when a new build is available</string>
+    <string name="summary_pref_auto_update_check">Check once a day for Meridian and App Store updates and show a notification</string>
     <!-- Title of the switch that offers development builds as well as stable releases. [CHAR LIMIT=40] -->
     <string name="title_pref_dev_builds">Development builds</string>
 
@@ -56,4 +56,19 @@
     <string name="update_progress_installing" translatable="false">Download complete. Preparing to install.</string>
     <string name="update_progress_finished" translatable="false">The download has finished.</string>
     <string name="update_dialog_cancel" translatable="false">Cancel</string>
+    <string name="update_notification_count_title" translatable="false">%1$d updates available</string>
+    <string name="update_notification_single_store_text" translatable="false">%1$s version %2$s. Tap to update.</string>
+    <string name="update_notification_multi_text" translatable="false">%1$s. Tap to view and update.</string>
+    <string name="update_store_dialog_title" translatable="false">%1$s update available</string>
+    <string name="update_store_dialog_summary" translatable="false">Version %1$s is ready (installed: v%2$d).</string>
+    <string name="update_multi_dialog_title" translatable="false">%1$d updates available</string>
+    <string name="update_multi_dialog_update" translatable="false">Update</string>
+    <string name="update_multi_select_at_least_one" translatable="false">Select at least one update</string>
+    <string name="update_item_main_app" translatable="false">Meridian (build %1$d)</string>
+    <string name="update_item_store_app" translatable="false">%1$s (v%2$s)</string>
+    <string name="update_batch_downloading" translatable="false">Downloading (%1$d/%2$d): %3$s</string>
+    <string name="update_batch_installing" translatable="false">Installing (%1$d/%2$d): %3$s</string>
+    <string name="update_batch_done" translatable="false">Updated %1$d apps</string>
+    <string name="update_batch_done_partial" translatable="false">Updated %1$d/%2$d apps (%3$d failed)</string>
+    <string name="update_batch_all_failed" translatable="false">Could not update the selected apps</string>
 </resources>
