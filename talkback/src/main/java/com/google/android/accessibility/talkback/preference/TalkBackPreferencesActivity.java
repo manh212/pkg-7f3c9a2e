@@ -23,14 +23,20 @@ import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityEvent;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentOnAttachListener;
 import androidx.fragment.app.FragmentTransaction;
+import androidx.core.view.AccessibilityDelegateCompat;
+import androidx.core.view.ViewCompat;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
+import androidx.preference.PreferenceGroupAdapter;
+import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.accessibility.talkback.HatsSurveyRequester;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment;
@@ -43,6 +49,7 @@ import com.google.android.accessibility.talkback.preference.base.SettingsSearchI
 import com.google.android.accessibility.talkback.preference.base.SettingsSearchNavigation;
 import com.google.android.accessibility.talkback.preference.base.TalkBackGestureShortcutPreferenceFragment;
 import com.google.android.accessibility.talkback.preference.search.TalkBackSearchIndexablesProvider;
+import com.google.android.accessibility.talkback.tutorial.SettingsTourController;
 import com.google.android.accessibility.utils.FormFactorUtils;
 import com.google.android.accessibility.utils.PackageManagerUtils;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
@@ -84,6 +91,19 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
     getSupportFragmentManager().setFragmentFactory(
         new PluginFragmentFactory(getSupportFragmentManager().getFragmentFactory()));
     getSupportFragmentManager().addFragmentOnAttachListener(this);
+    getSupportFragmentManager()
+        .registerFragmentLifecycleCallbacks(
+            new FragmentManager.FragmentLifecycleCallbacks() {
+              @Override
+              public void onFragmentViewCreated(
+                  FragmentManager fm, Fragment fragment, View view, Bundle savedInstanceState) {
+                if (fragment instanceof PreferenceFragmentCompat) {
+                  PreferenceFragmentCompat preferences = (PreferenceFragmentCompat) fragment;
+                  view.post(() -> hookSettingsTourList(preferences));
+                }
+              }
+            },
+            /* recursive= */ false);
     super.onCreate(savedInstanceState);
     getWindow()
         .setSoftInputMode(
@@ -127,8 +147,56 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
 
   @Override
   protected void onDestroy() {
+    SettingsTourController.stopTour(this);
     super.onDestroy();
     getSupportFragmentManager().removeFragmentOnAttachListener(this);
+  }
+
+  private void hookSettingsTourList(PreferenceFragmentCompat fragment) {
+    RecyclerView list = fragment.getListView();
+    if (list == null
+        || ViewCompat.getAccessibilityDelegate(list) instanceof SettingsTourDelegate) {
+      return;
+    }
+    ViewCompat.setAccessibilityDelegate(
+        list, new SettingsTourDelegate(ViewCompat.getAccessibilityDelegate(list)));
+  }
+
+  /**
+   * Reports accessibility focus moving between preference rows to the settings tour, so the
+   * tour can narrate the section being explored. All other events pass through unchanged.
+   */
+  private static class SettingsTourDelegate extends AccessibilityDelegateCompat {
+    private final AccessibilityDelegateCompat wrapped;
+
+    SettingsTourDelegate(@Nullable AccessibilityDelegateCompat wrapped) {
+      this.wrapped = wrapped;
+    }
+
+    @Override
+    public boolean onRequestSendAccessibilityEvent(
+        ViewGroup host, View child, AccessibilityEvent event) {
+      if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
+          && host instanceof RecyclerView) {
+        RecyclerView list = (RecyclerView) host;
+        View row = child;
+        while (row.getParent() != null && row.getParent() != list
+            && row.getParent() instanceof View) {
+          row = (View) row.getParent();
+        }
+        int position = list.getChildAdapterPosition(row);
+        if (position >= 0 && list.getAdapter() instanceof PreferenceGroupAdapter) {
+          Preference preference = ((PreferenceGroupAdapter) list.getAdapter()).getItem(position);
+          if (preference != null) {
+            SettingsTourController.onPreferenceFocused(host.getContext(), preference.getKey());
+          }
+        }
+      }
+      if (wrapped != null) {
+        return wrapped.onRequestSendAccessibilityEvent(host, child, event);
+      }
+      return super.onRequestSendAccessibilityEvent(host, child, event);
+    }
   }
 
   @Override
