@@ -20,17 +20,17 @@ class VoiceCommandChainTest {
   private val keywords = VoiceCommandChain.Keywords(listOf("rồi", "sau đó", "then"))
 
   @Test
-  fun split_twoCommandsAtRoi() {
+  fun split_twoCommandsAtRoi_preservesDiacritics() {
     assertEquals(
-      listOf("mo chrome", "cuon xuong"),
+      listOf("mở chrome", "cuộn xuống"),
       VoiceCommandChain.split("mở chrome rồi cuộn xuống", keywords),
     )
   }
 
   @Test
-  fun split_twoCommandsAtSauDo() {
+  fun split_twoCommandsAtSauDo_preservesDiacritics() {
     assertEquals(
-      listOf("quay lai", "ve man hinh chinh"),
+      listOf("quay lại", "về màn hình chính"),
       VoiceCommandChain.split("quay lại sau đó về màn hình chính", keywords),
     )
   }
@@ -45,12 +45,12 @@ class VoiceCommandChainTest {
 
   @Test
   fun split_noConnectorIsOnePart() {
-    assertEquals(listOf("cuon xuong"), VoiceCommandChain.split("cuộn xuống", keywords))
+    assertEquals(listOf("cuộn xuống"), VoiceCommandChain.split("cuộn xuống", keywords))
   }
 
   @Test
   fun split_connectorAtTheEdgesDropsAway() {
-    assertEquals(listOf("cuon xuong"), VoiceCommandChain.split("rồi cuộn xuống", keywords))
-    assertEquals(listOf("cuon xuong"), VoiceCommandChain.split("cuộn xuống rồi", keywords))
+    assertEquals(listOf("cuộn xuống"), VoiceCommandChain.split("rồi cuộn xuống", keywords))
+    assertEquals(listOf("cuộn xuống"), VoiceCommandChain.split("cuộn xuống rồi", keywords))
   }
 }

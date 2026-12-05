@@ -251,4 +251,15 @@ class VoiceCommandMessagesTest {
     val vietnamese = VoiceCommandMatcher.match("đọc màn hình", entries)
     assertEquals("read-screen", vietnamese?.value)
   }
+
+  @Test
+  fun parseCommand_nhanClickWithDiacriticsDoesNotMatchMessaging() {
+    assertNull(VoiceCommandMessages.parseCommand("Nhấn vào thông báo", keywords))
+    assertNull(
+      VoiceCommandMessages.parseCommand(
+        "Nhấn vào trung tâm trợ giúp, rồi nhấn vào nhật ký",
+        keywords,
+      )
+    )
+  }
 }
