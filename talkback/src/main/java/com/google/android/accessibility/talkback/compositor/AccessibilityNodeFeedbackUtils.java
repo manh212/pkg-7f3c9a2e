@@ -746,11 +746,45 @@ public class AccessibilityNodeFeedbackUtils {
       return "";
     }
     CharSequence tooltipText = node.getTooltipText();
-    if (!TextUtils.isEmpty(tooltipText)
-        && !TextUtils.equals(tooltipText, getNodeTextDescription(node, context, globalVariables))) {
-      return tooltipText;
+    if (TextUtils.isEmpty(tooltipText)) {
+      return "";
     }
-    return "";
+    CharSequence nodeDesc = getNodeTextDescription(node, context, globalVariables);
+    if (isTooltipRedundantWithDescription(tooltipText, nodeDesc)) {
+      return "";
+    }
+    return tooltipText;
+  }
+
+  private static boolean isTooltipRedundantWithDescription(
+      CharSequence tooltipText, @Nullable CharSequence nodeDesc) {
+    String tip = tooltipText.toString().trim();
+    if (tip.isEmpty()) {
+      return true;
+    }
+    if (TextUtils.isEmpty(nodeDesc)) {
+      return false;
+    }
+    String desc = nodeDesc.toString().trim();
+    if (desc.equalsIgnoreCase(tip)) {
+      return true;
+    }
+    // Samsung One UI and similar apps set contentDescription like "Gọi, Phím" while tooltipText is
+    // "Gọi", which fails exact equality and causes TalkBack to announce the button twice.
+    String lowerDesc = desc.toLowerCase(java.util.Locale.ROOT);
+    String lowerTip = tip.toLowerCase(java.util.Locale.ROOT);
+    int idx = lowerDesc.indexOf(lowerTip);
+    while (idx >= 0) {
+      boolean leftBoundary = idx == 0 || !Character.isLetterOrDigit(lowerDesc.charAt(idx - 1));
+      int end = idx + lowerTip.length();
+      boolean rightBoundary =
+          end >= lowerDesc.length() || !Character.isLetterOrDigit(lowerDesc.charAt(end));
+      if (leftBoundary && rightBoundary) {
+        return true;
+      }
+      idx = lowerDesc.indexOf(lowerTip, idx + 1);
+    }
+    return false;
   }
 
   /**
