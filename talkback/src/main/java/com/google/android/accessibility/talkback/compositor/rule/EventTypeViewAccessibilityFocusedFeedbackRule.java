@@ -15,6 +15,7 @@
  */
 package com.google.android.accessibility.talkback.compositor.rule;
 
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
 import com.google.android.accessibility.utils.XiaomiRecentsAccessibilityHelper;
 import static com.google.android.accessibility.talkback.compositor.Compositor.EVENT_TYPE_VIEW_ACCESSIBILITY_FOCUSED;
 import static com.google.android.accessibility.talkback.compositor.CompositorConfigs.shouldEarlyAnnounceForLiftToType;
@@ -132,6 +133,9 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
     if (isEventNavigateByUser) {
       XiaomiRecentsAccessibilityHelper.clearCardActivated();
     } else if (XiaomiRecentsAccessibilityHelper.isSuppressingPostActivationFocus(srcNode)) {
+      return EMPTY_FEEDBACK;
+    }
+    if (AppEnhancementPlugins.shouldSuppressFocusAnnouncement(srcNode, isEventNavigateByUser)) {
       return EMPTY_FEEDBACK;
     }
     boolean isDeviceScreenNoTouch = globalVariables.isDeviceScreenNoTouch();
