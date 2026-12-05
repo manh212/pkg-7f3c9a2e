@@ -197,10 +197,13 @@ public class VoiceCommandProcessor {
   private final Runnable describeTimeout = this::onDescribeTimeout;
   private int phraseStage;
   private int dialStage;
+  private VoiceCommandMessages.App dialApp;
+  private int callGeneration;
   private int messageStage;
   private String messageName;
   private String messageNumber;
   private VoiceCommandMessages.App messageApp;
+  private Boolean messageDescribeScreen;
   private int describeRequestId;
   private GeminiActor.DescriptionReceiver describeReceiver;
   private boolean describeForScreen;
@@ -223,6 +226,7 @@ public class VoiceCommandProcessor {
 
   private static final int MESSAGE_STAGE_NONE = 0;
   private static final int MESSAGE_STAGE_TEXT = 1;
+  private static final int MESSAGE_STAGE_RECIPIENT = 2;
 
   /* How long the messaging app has to open before the confirmation is asked. */
   private static final long MESSAGE_COMPOSE_GAP_MS = 1500;
@@ -419,11 +423,40 @@ public class VoiceCommandProcessor {
   /* Returns true if the recognized string is one of the voice commands. */
   @CanIgnoreReturnValue
   public boolean handleSpeechCommand(String command, boolean isPartialResult) {
-    return handleSpeechCommand(command, isPartialResult, /* chainedPart= */ false);
+    return handleSpeechCommand(
+        command,
+        isPartialResult,
+        /* chainedPart= */ false,
+        /* allowTaskFallback= */ true,
+        /* silentOnUnrecognized= */ false);
+  }
+
+  /** Runs a built-in quick voice command from Meridian Assistant without looping back into TaskAssistant. */
+  public boolean handleDirectFromAssistant(String command) {
+    return handleSpeechCommand(
+        command,
+        /* isPartialResult= */ false,
+        /* chainedPart= */ false,
+        /* allowTaskFallback= */ false,
+        /* silentOnUnrecognized= */ true);
   }
 
   private boolean handleSpeechCommand(
       String command, boolean isPartialResult, boolean chainedPart) {
+    return handleSpeechCommand(
+        command,
+        isPartialResult,
+        chainedPart,
+        /* allowTaskFallback= */ !chainedPart,
+        /* silentOnUnrecognized= */ false);
+  }
+
+  private boolean handleSpeechCommand(
+      String command,
+      boolean isPartialResult,
+      boolean chainedPart,
+      boolean allowTaskFallback,
+      boolean silentOnUnrecognized) {
     if (TextUtils.isEmpty(command)) {
       return false;
     }
@@ -472,13 +505,17 @@ public class VoiceCommandProcessor {
       return true;
     }
 
-    // A message command asked for its text: this result is the text, never a command.
+    // A message command asked for its recipient or text: this result is the answer, never a command.
     if (messageStage != MESSAGE_STAGE_NONE) {
       if (isPartialResult) {
         return false;
       }
       mainHandler.removeCallbacks(messageStageTimeout);
-      handleMessageTextAnswer(command, eventId);
+      if (messageStage == MESSAGE_STAGE_RECIPIENT) {
+        handleMessageRecipientAnswer(command, eventId);
+      } else {
+        handleMessageTextAnswer(command, eventId);
+      }
       return true;
     }
 
@@ -517,6 +554,18 @@ public class VoiceCommandProcessor {
           eventId, command.substring(service.getString(R.string.voice_commands_gemini).length()));
       pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_GEMINI);
+      return true;
+    }
+
+    if (!isPartialResult
+        && VoiceCommandDeviceActions.tryHandle(
+            service,
+            command,
+            spoken -> {
+              speakDelayed(spoken);
+              return kotlin.Unit.INSTANCE;
+            })) {
+      noteCommandRan();
       return true;
     }
 
@@ -562,15 +611,25 @@ public class VoiceCommandProcessor {
       if (tryChainedCommands(command, eventId)) {
         return true;
       }
-      // Nothing matched. When the user turned the AI fallback on, the sentence is given
-      // to the AI before it is called unrecognized; the fallback speaks for itself.
+      // Tier 2: Always try Meridian Assistant's offline screen/multi-step engine BEFORE any AI call.
+      if (allowTaskFallback
+          && com.google.android.accessibility.talkback.taskassistant.TaskAssistant
+              .runOfflineFromVoice(service, command)) {
+        return true;
+      }
+      // Tier 3: Fall back to AI (VoiceCommandAi or configured TaskAssistant AI).
       if (startAiFallback(command, eventId)) {
+        return true;
+      }
+      if (allowTaskFallback
+          && com.google.android.accessibility.talkback.taskassistant.TaskAssistant.runAiFromVoice(
+              service, command)) {
         return true;
       }
     }
 
-    if (chainedPart) {
-      // One part of a chain that nothing recognized is skipped without a word.
+    if (chainedPart || silentOnUnrecognized) {
+      // One part of a chain or a direct check from Meridian Assistant returns false quietly.
       return false;
     }
     speakUnrecognized(command);
@@ -1433,11 +1492,14 @@ public class VoiceCommandProcessor {
     mainHandler.removeCallbacks(confirmationTimeout);
     clearPhraseDialogue();
     dialStage = DIAL_STAGE_NONE;
+    dialApp = null;
+    callGeneration++;
     mainHandler.removeCallbacks(dialStageTimeout);
     messageStage = MESSAGE_STAGE_NONE;
     messageName = null;
     messageNumber = null;
     messageApp = null;
+    messageDescribeScreen = null;
     mainHandler.removeCallbacks(messageStageTimeout);
     if (describeReceiver != null) {
       GeminiActor.forgetDescription(describeReceiver);
@@ -1538,9 +1600,10 @@ public class VoiceCommandProcessor {
     return VoiceCommandPhoneNumbers.Keywords.from(service);
   }
 
-  /* Asks for the number of a call command said with none, and listens for it. */
-  private void askDialNumber() {
+  /* Asks who to call (name or phone number) when the user only said "gọi điện", and listens. */
+  private void askDialNumber(VoiceCommandMessages.App app) {
     dialStage = DIAL_STAGE_NUMBER;
+    dialApp = app;
     mainHandler.removeCallbacks(dialStageTimeout);
     mainHandler.postDelayed(dialStageTimeout, CONFIRMATION_TIMEOUT_MS);
     speakDelayed(service.getString(R.string.voice_call_ask_number));
@@ -1549,38 +1612,161 @@ public class VoiceCommandProcessor {
     }
   }
 
-  /* Runs when the asked-for number never arrives: the call is abandoned. */
+  /* Runs when the asked-for recipient/number never arrives: the call is abandoned. */
   private void onDialStageTimeout() {
     if (dialStage != DIAL_STAGE_NONE) {
       dialStage = DIAL_STAGE_NONE;
+      dialApp = null;
       speakDelayed(service.getString(R.string.voice_commands_confirm_cancelled));
     }
   }
 
-  /* Takes the spoken answer to the call command's question for a number. */
+  /* Takes the spoken answer to "Bạn muốn gọi cho ai hoặc số nào?" — accepts either a number or a contact name. */
   private void handleDialAnswer(String command) {
+    VoiceCommandMessages.App app = dialApp;
     dialStage = DIAL_STAGE_NONE;
+    dialApp = null;
     if (VoiceCommandPhrases.isCancel(command, phraseKeywords())) {
       speakDelayed(service.getString(R.string.voice_commands_confirm_cancelled));
       return;
     }
-    String number = VoiceCommandPhoneNumbers.parseNumber(command);
-    if (number == null) {
+    String trimmed = command == null ? "" : command.trim();
+    if (trimmed.isEmpty()) {
       speakDelayed(service.getString(R.string.voice_call_number_not_understood));
       noteCommandRan();
       return;
     }
-    showCallConfirmation(number);
+    kotlin.Pair<VoiceCommandMessages.App, String> trailing =
+        VoiceCommandMessages.extractTrailingApp(trimmed, messageKeywords());
+    if (trailing.getFirst() != null) {
+      if (app == null) {
+        app = trailing.getFirst();
+      }
+      trimmed = trailing.getSecond().trim();
+    }
+    String number = VoiceCommandPhoneNumbers.parseNumber(trimmed);
+    if (number != null) {
+      openCallForTarget(VoiceCommandPhoneNumbers.grouped(number), number, app);
+      return;
+    }
+    resolveCallContact(trimmed, app);
+  }
+
+  /* Resolves a spoken contact name for calling, then shows all available calling platforms. */
+  private void resolveCallContact(String who, VoiceCommandMessages.App app) {
+    if (!VoiceCommandContacts.canRead(service)) {
+      PermissionUtils.requestPermissions(service, Manifest.permission.READ_CONTACTS);
+      speakDelayed(service.getString(R.string.voice_call_contacts_permission));
+      noteCommandRan();
+      return;
+    }
+    final int generation = ++callGeneration;
+    new Thread(
+            () -> {
+              List<VoiceCommandContacts.Number> numbers = VoiceCommandContacts.numbers(service);
+              VoiceCommandContacts.Found found = VoiceCommandContacts.find(numbers, who);
+              mainHandler.post(
+                  () -> {
+                    if (generation != callGeneration) {
+                      return;
+                    }
+                    if (found.getNumber() != null) {
+                      VoiceCommandContacts.Number contact = found.getNumber();
+                      openCallForTarget(contact.getName(), contact.getNumber(), app);
+                      return;
+                    }
+                    if (!found.getNames().isEmpty()) {
+                      List<String> choices =
+                          found.getNames().subList(0, Math.min(8, found.getNames().size()));
+                      VoiceCommandCallDialog.showContactChooser(
+                          service,
+                          service.getString(R.string.voice_call_choose_contact_title),
+                          choices,
+                          pickedName -> {
+                            resolveCallContact(pickedName, app);
+                            return kotlin.Unit.INSTANCE;
+                          });
+                      handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_DIAL);
+                      return;
+                    }
+                    speakDelayed(service.getString(R.string.voice_message_no_contact, who));
+                    noteCommandRan();
+                  });
+            })
+        .start();
   }
 
   /*
-   * Shows the confirmation dialog for a spoken number; the call itself is placed only
-   * from the dialog's call button. Without the call permission the dialog opens the
-   * dialler with the number filled in instead, and that is said aloud here.
+   * Launches the chosen calling app directly when one was spoken (e.g. "qua Zalo"), or opens the
+   * calling platform chooser (Phone, Zalo, Messenger, WhatsApp) when none was named.
    */
-  private void showCallConfirmation(String number) {
-    VoiceCommandCallDialog.show(
+  private boolean isConfirmBeforeSendEnabled() {
+    return SharedPreferencesUtils.getSharedPreferences(service)
+        .getBoolean(
+            com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment
+                .PREF_CONFIRM_BEFORE_SEND,
+            true);
+  }
+
+  private String defaultCallPlatformPref() {
+    return SharedPreferencesUtils.getSharedPreferences(service)
+        .getString(
+            com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment
+                .PREF_DEFAULT_CALL_PLATFORM,
+            "ask");
+  }
+
+  private VoiceCommandMessages.App defaultMessagePlatformPref() {
+    String pref =
+        SharedPreferencesUtils.getSharedPreferences(service)
+            .getString(
+                com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment
+                    .PREF_DEFAULT_MESSAGE_PLATFORM,
+                "ask");
+    if ("sms".equals(pref)) return VoiceCommandMessages.App.SMS;
+    if ("zalo".equals(pref)) return VoiceCommandMessages.App.ZALO;
+    if ("messenger".equals(pref)) return VoiceCommandMessages.App.MESSENGER;
+    if ("whatsapp".equals(pref)) return VoiceCommandMessages.App.WHATSAPP;
+    return null;
+  }
+
+  private void openCallForTarget(
+      String displayName, String number, VoiceCommandMessages.App app) {
+    if (app == null) {
+      String pref = defaultCallPlatformPref();
+      if ("phone".equals(pref)) {
+        VoiceCommandCallDialog.placeCall(
+            service,
+            number,
+            () -> {
+              speakDelayed(service.getString(R.string.voice_call_no_permission));
+              return kotlin.Unit.INSTANCE;
+            });
+        handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_DIAL);
+        return;
+      } else if ("zalo".equals(pref)) {
+        app = VoiceCommandMessages.App.ZALO;
+      } else if ("messenger".equals(pref)) {
+        app = VoiceCommandMessages.App.MESSENGER;
+      } else if ("whatsapp".equals(pref)) {
+        app = VoiceCommandMessages.App.WHATSAPP;
+      }
+    }
+    if (app != null && app != VoiceCommandMessages.App.SMS) {
+      boolean launched = VoiceCommandCallDialog.launchCallApp(service, app, displayName, number);
+      if (!launched) {
+        speakDelayed(
+            service.getString(
+                R.string.voice_message_no_app, VoiceCommandMessages.displayName(service, app)));
+        noteCommandRan();
+        return;
+      }
+      handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_DIAL);
+      return;
+    }
+    VoiceCommandCallDialog.showCallPlatforms(
         service,
+        displayName,
         number,
         () -> {
           speakDelayed(service.getString(R.string.voice_call_no_permission));
@@ -1625,8 +1811,7 @@ public class VoiceCommandProcessor {
       Boolean describeScreen,
       EventId eventId) {
     if (whoAndText == null || whoAndText.trim().isEmpty()) {
-      speakDelayed(service.getString(R.string.voice_message_no_recipient));
-      noteCommandRan();
+      askMessageRecipient(app, describeScreen);
       return;
     }
     kotlin.Pair<String, String> numberAtStart = VoiceCommandContacts.numberAtStart(whoAndText);
@@ -1660,16 +1845,25 @@ public class VoiceCommandProcessor {
                     if (found == null || found.getFirst().getNumber() == null) {
                       if (found != null && !found.getFirst().getNames().isEmpty()) {
                         List<String> names = found.getFirst().getNames();
-                        speakDelayed(
-                            service.getString(
-                                R.string.voice_message_contacts_several,
-                                whoAndText,
-                                String.join(
-                                    ", ", names.subList(0, Math.min(5, names.size())))));
-                      } else {
-                        speakDelayed(
-                            service.getString(R.string.voice_message_no_contact, whoAndText));
+                        List<String> choices = names.subList(0, Math.min(8, names.size()));
+                        String remainingText = found.getSecond();
+                        VoiceCommandCallDialog.showContactChooser(
+                            service,
+                            service.getString(R.string.voice_message_choose_contact_title),
+                            choices,
+                            pickedName -> {
+                              String combined =
+                                  remainingText == null || remainingText.isEmpty()
+                                      ? pickedName
+                                      : pickedName + " " + remainingText;
+                              resolveMessageRecipient(combined, app, describeScreen, eventId);
+                              return kotlin.Unit.INSTANCE;
+                            });
+                        noteCommandRan();
+                        return;
                       }
+                      speakDelayed(
+                          service.getString(R.string.voice_message_no_contact, whoAndText));
                       noteCommandRan();
                       return;
                     }
@@ -1728,6 +1922,49 @@ public class VoiceCommandProcessor {
       return;
     }
     composeMessage(name, number, app, text, /* fromDescription= */ false, eventId);
+  }
+
+  /* Asks who to message when the user only said "nhắn tin", and listens for the recipient. */
+  private void askMessageRecipient(VoiceCommandMessages.App app, Boolean describeScreen) {
+    messageStage = MESSAGE_STAGE_RECIPIENT;
+    messageName = null;
+    messageNumber = null;
+    messageApp = app;
+    messageDescribeScreen = describeScreen;
+    mainHandler.removeCallbacks(messageStageTimeout);
+    mainHandler.postDelayed(messageStageTimeout, CONFIRMATION_TIMEOUT_MS);
+    speakDelayed(service.getString(R.string.voice_message_ask_recipient));
+    if (confirmationSession != null) {
+      confirmationSession.requestListenAgain();
+    }
+  }
+
+  /* Takes the spoken recipient answer after "Bạn muốn nhắn tin cho ai?". */
+  private void handleMessageRecipientAnswer(String command, EventId eventId) {
+    VoiceCommandMessages.App app = messageApp;
+    Boolean describeScreen = messageDescribeScreen;
+    messageStage = MESSAGE_STAGE_NONE;
+    messageApp = null;
+    messageDescribeScreen = null;
+    if (VoiceCommandPhrases.isCancel(command, phraseKeywords())) {
+      speakDelayed(service.getString(R.string.voice_commands_confirm_cancelled));
+      return;
+    }
+    String trimmed = command == null ? "" : command.trim();
+    if (trimmed.isEmpty()) {
+      speakDelayed(service.getString(R.string.voice_message_no_recipient));
+      noteCommandRan();
+      return;
+    }
+    kotlin.Pair<VoiceCommandMessages.App, String> trailing =
+        VoiceCommandMessages.extractTrailingApp(trimmed, messageKeywords());
+    if (trailing.getFirst() != null) {
+      if (app == null) {
+        app = trailing.getFirst();
+      }
+      trimmed = trailing.getSecond().trim();
+    }
+    resolveMessageRecipient(trimmed, app, describeScreen, eventId);
   }
 
   /* Asks for the text of a message whose recipient is known, and listens for it. */
@@ -1790,14 +2027,29 @@ public class VoiceCommandProcessor {
       String text,
       boolean fromDescription,
       EventId eventId) {
+    if (app == null) {
+      app = defaultMessagePlatformPref();
+    }
+    if (app == null) {
+      List<VoiceCommandMessages.App> available = VoiceCommandMessages.availableMessageApps(service);
+      if (available.size() > 1) {
+        copyToClipboard(text);
+        VoiceCommandCallDialog.showMessagePlatforms(
+            service,
+            name,
+            pickedApp -> {
+              composeMessage(name, number, pickedApp, text, fromDescription, eventId);
+              return kotlin.Unit.INSTANCE;
+            });
+        noteCommandRan();
+        return;
+      }
+    }
     VoiceCommandMessages.App chosen = app == null ? VoiceCommandMessages.App.SMS : app;
     copyToClipboard(text);
     List<Intent> intents = VoiceCommandMessages.intentsFor(service, chosen, number, text);
     if (intents.isEmpty()) {
-      String appName =
-          chosen == VoiceCommandMessages.App.WHATSAPP
-              ? "WhatsApp"
-              : chosen == VoiceCommandMessages.App.ZALO ? "Zalo" : "SMS";
+      String appName = VoiceCommandMessages.displayName(service, chosen);
       speakDelayed(service.getString(R.string.voice_message_no_app, appName));
       noteCommandRan();
       return;
@@ -1817,6 +2069,11 @@ public class VoiceCommandProcessor {
       noteCommandRan();
       return;
     }
+    if (chosen == VoiceCommandMessages.App.MESSENGER) {
+      speakDelayed(service.getString(R.string.voice_message_messenger_opened, name));
+      noteCommandRan();
+      return;
+    }
     if (VoiceCommandMessages.needsTyping(chosen)) {
       // The chat opens first, then the text is typed into its message box, then the
       // confirmation is asked.
@@ -1826,7 +2083,13 @@ public class VoiceCommandProcessor {
       return;
     }
     mainHandler.postDelayed(
-        () -> askSendConfirmation(name, text, fromDescription, () -> pressSend(name, eventId)),
+        () -> {
+          if (isConfirmBeforeSendEnabled()) {
+            askSendConfirmation(name, text, fromDescription, () -> pressSend(name, eventId));
+          } else {
+            pressSend(name, eventId);
+          }
+        },
         MESSAGE_COMPOSE_GAP_MS);
   }
 
@@ -2012,14 +2275,19 @@ public class VoiceCommandProcessor {
   /* Runs a command carrying a spoken percentage or a countdown duration, if this is one. */
   private boolean handleParameterCommand(String command, EventId eventId) {
     VoiceCommandPhoneNumbers.Request call =
-        VoiceCommandPhoneNumbers.parseCommand(command, phoneKeywords());
+        VoiceCommandPhoneNumbers.parseCommand(command, phoneKeywords(), messageKeywords());
     if (call != null) {
       if (call instanceof VoiceCommandPhoneNumbers.Request.Number) {
-        showCallConfirmation(((VoiceCommandPhoneNumbers.Request.Number) call).getNumber());
+        VoiceCommandPhoneNumbers.Request.Number req = (VoiceCommandPhoneNumbers.Request.Number) call;
+        openCallForTarget(
+            VoiceCommandPhoneNumbers.grouped(req.getNumber()), req.getNumber(), req.getApp());
+      } else if (call instanceof VoiceCommandPhoneNumbers.Request.Contact) {
+        VoiceCommandPhoneNumbers.Request.Contact req =
+            (VoiceCommandPhoneNumbers.Request.Contact) call;
+        resolveCallContact(req.getName(), req.getApp());
       } else if (call instanceof VoiceCommandPhoneNumbers.Request.AskNumber) {
-        askDialNumber();
+        askDialNumber(null);
       } else {
-        // Words followed the call phrases but form no number: say so; nothing is shown.
         speakDelayed(service.getString(R.string.voice_call_number_not_understood));
         noteCommandRan();
       }
@@ -2485,6 +2753,11 @@ public class VoiceCommandProcessor {
           service.getString(
               R.string.countdown_alarm_added, Stopwatch.formatElapsed(service, durationMillis)));
     } else {
+      if (command != null
+          && com.google.android.accessibility.talkback.taskassistant.TaskAssistant.runAiFromVoice(
+              service, command)) {
+        return;
+      }
       analytics.onVoiceCommandEvent(VOICE_COMMAND_UNRECOGNIZED);
       speakUnrecognized(command);
     }

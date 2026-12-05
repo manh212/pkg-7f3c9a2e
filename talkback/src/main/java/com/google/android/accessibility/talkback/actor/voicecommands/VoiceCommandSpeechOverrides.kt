@@ -200,6 +200,61 @@ object VoiceCommandSpeechOverrides {
               R.string.voice_word_editor_find,
               listOf(R.string.voice_editor_find),
               true),
+          Item(
+              "message_prefixes",
+              R.string.voice_word_message_prefixes,
+              listOf(R.string.voice_message_prefixes),
+              true),
+          Item(
+              "message_connectors",
+              R.string.voice_word_message_connectors,
+              listOf(R.string.voice_message_app_connectors),
+              true),
+          Item(
+              "message_zalo",
+              R.string.voice_word_message_zalo,
+              listOf(R.string.voice_message_app_zalo),
+              true),
+          Item(
+              "message_messenger",
+              R.string.voice_word_message_messenger,
+              listOf(R.string.voice_message_app_messenger),
+              true),
+          Item(
+              "message_whatsapp",
+              R.string.voice_word_message_whatsapp,
+              listOf(R.string.voice_message_app_whatsapp),
+              true),
+          Item(
+              "message_sms",
+              R.string.voice_word_message_sms,
+              listOf(R.string.voice_message_app_sms),
+              true),
+          Item(
+              "message_separator",
+              R.string.voice_word_message_separator,
+              listOf(R.string.voice_message_text_separator),
+              true),
+          Item(
+              "brightness",
+              R.string.voice_word_brightness,
+              listOf(R.string.voice_param_brightness),
+              true),
+          Item(
+              "search_google",
+              R.string.voice_word_search_google,
+              listOf(R.string.voice_search_google_prefixes),
+              true),
+          Item(
+              "search_youtube",
+              R.string.voice_word_search_youtube,
+              listOf(R.string.voice_search_youtube_prefixes),
+              true),
+          Item(
+              "open_widget",
+              R.string.voice_word_open_widget,
+              listOf(R.string.voice_open_widget_prefixes),
+              true),
       )
 
   val COMMAND_ITEMS: List<Item> =

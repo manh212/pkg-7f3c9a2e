@@ -1,0 +1,447 @@
+/*
+ * Copyright 2026 Meridian contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License. You may obtain a copy of
+ * the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations under
+ * the License.
+ */
+
+package com.google.android.accessibility.talkback.actor.voicecommands
+
+import android.app.SearchManager
+import android.appwidget.AppWidgetManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.LauncherMacroCommands
+import com.google.android.accessibility.talkback.appstore.PluginAppActivity
+import com.google.android.accessibility.talkback.appstore.PluginManager
+import com.google.android.accessibility.talkback.commands.PluginCommands
+import com.google.android.accessibility.talkback.quicksettings.QuickControl
+import com.google.android.accessibility.talkback.quicksettings.QuickControls
+import com.google.android.accessibility.talkback.taskassistant.MeridianAssistContext
+import com.google.android.accessibility.talkback.timer.VietnameseNumbers
+
+/**
+ * Direct everyday voice commands for device hardware controls (explicit on/off for flashlight,
+ * Wi-Fi, Bluetooth, mobile data, hotspot, DND, auto-rotate, battery saver, airplane mode, dark
+ * theme, location), screen brightness percentage/step, explicit Google/YouTube web searches, and
+ * direct launching of installed widgets, plugins, and launcher macros without requiring them to be
+ * pinned on the home screen.
+ *
+ * Keyword lists for brightness, Google search, YouTube search, and direct widget launch are read
+ * through [VoiceCommandSpeechOverrides] so users can inspect and customize them in Assistant
+ * Settings.
+ */
+object VoiceCommandDeviceActions {
+
+  private data class SwitchSpec(val control: QuickControl, val names: List<String>)
+
+  private val switchSpecs = listOf(
+    SwitchSpec(QuickControl.FLASHLIGHT, listOf("den pin", "den flash", "flashlight", "torch")),
+    SwitchSpec(QuickControl.WIFI, listOf("wifi", "wi fi", "mang wifi")),
+    SwitchSpec(QuickControl.BLUETOOTH, listOf("bluetooth", "bu lu tut")),
+    SwitchSpec(QuickControl.MOBILE_DATA, listOf("du lieu di dong", "mang di dong", "4g", "5g", "mobile data")),
+    SwitchSpec(QuickControl.HOTSPOT, listOf("diem phat song", "phat wifi", "phat song wifi", "hotspot")),
+    SwitchSpec(QuickControl.DO_NOT_DISTURB, listOf("khong lam phien", "che do khong lam phien", "do not disturb")),
+    SwitchSpec(QuickControl.AUTO_ROTATE, listOf("xoay man hinh", "xoay tu dong", "auto rotate")),
+    SwitchSpec(QuickControl.BATTERY_SAVER, listOf("tiet kiem pin", "che do tiet kiem pin", "battery saver")),
+    SwitchSpec(QuickControl.AIRPLANE_MODE, listOf("che do may bay", "may bay", "airplane mode")),
+    SwitchSpec(QuickControl.DARK_THEME, listOf("giao dien toi", "che do toi", "dark mode", "dark theme")),
+    SwitchSpec(QuickControl.LOCATION, listOf("dinh vi", "vi tri", "gps", "location")),
+    SwitchSpec(QuickControl.NFC, listOf("nfc")),
+  )
+
+  private val onPrefixes = listOf("bat ", "mo ", "turn on ", "enable ")
+  private val offPrefixes = listOf("tat ", "dong ", "turn off ", "disable ")
+
+  private val increaseBrightness = listOf("tang do sang", "sang man hinh len", "man hinh sang hon", "brightness up")
+  private val decreaseBrightness = listOf("giam do sang", "toi man hinh lai", "man hinh toi hon", "brightness down")
+
+  private fun plain(text: String): String =
+    VoiceCommandMatcher.stripDiacritics(VoiceCommandMatcher.normalize(text))
+
+  private fun phrases(context: Context, resId: Int): List<String> =
+    (VoiceCommandSpeechOverrides.forResource(context, resId)
+      ?: VoiceCommandBilingual.list(context, resId))
+      .map { plain(it) }
+      .filter { it.isNotEmpty() }
+      .sortedByDescending { it.length }
+
+  /**
+   * Attempts to handle [command] as a direct device control, brightness setting, Google/YouTube
+   * search, or direct widget/plugin/macro launch. Calls [speak] with concise localized feedback
+   * and returns true if handled.
+   */
+  @JvmStatic
+  fun tryHandle(context: Context, command: String, speak: (String) -> Unit): Boolean {
+    val norm = plain(command)
+    if (norm.isEmpty()) return false
+
+    if (tryAssistContext(context, norm, speak)) return true
+    if (tryWebSearch(context, command, norm, speak)) return true
+    if (tryWidgetLaunch(context, command, norm, speak)) return true
+    if (tryBrightness(context, norm, speak)) return true
+    if (tryDeviceSwitch(context, norm, speak)) return true
+    return false
+  }
+
+  /**
+   * Launches an installed widget, Meridian plugin/plugin command, launcher macro, or utility app
+   * directly by voice command without requiring the user to pin the widget on the home screen.
+   */
+  private val copyLinkPhrases = setOf(
+    "sao chep link nay", "chep link nay", "sao chep duong dan nay", "chep duong dan nay",
+    "copy link", "copy page link", "copy url",
+  )
+  private val readLinkPhrases = setOf(
+    "doc link trang nay", "doc duong dan trang nay", "link trang nay la gi", "read page link",
+  )
+
+  private fun tryAssistContext(context: Context, norm: String, speak: (String) -> Unit): Boolean {
+    if (norm in copyLinkPhrases) {
+      val uri = MeridianAssistContext.freshWebUri()
+      if (uri == null) {
+        speak(context.getString(R.string.assistant_no_page_link))
+        return true
+      }
+      val clipboard = context.getSystemService(ClipboardManager::class.java)
+      clipboard?.setPrimaryClip(ClipData.newPlainText("URL", uri.toString()))
+      speak(context.getString(R.string.assistant_copied_page_link))
+      return true
+    }
+    if (norm in readLinkPhrases) {
+      val uri = MeridianAssistContext.freshWebUri()
+      speak(uri?.toString() ?: context.getString(R.string.assistant_no_page_link))
+      return true
+    }
+    return false
+  }
+
+  private fun tryWidgetLaunch(
+    context: Context,
+    rawCommand: String,
+    norm: String,
+    speak: (String) -> Unit,
+  ): Boolean {
+    val matchedPrefix = phrases(context, R.string.voice_open_widget_prefixes)
+      .firstOrNull { norm.startsWith("$it ") } ?: return false
+    val rawQuery = extractTailPreservingCase(rawCommand, matchedPrefix)
+    val query = plain(rawQuery)
+    if (query.isEmpty()) return false
+
+    // 1. Installed Meridian plugins & plugin commands (e.g. Recorder, QR, OCR, Guided Photo).
+    val plugins = runCatching { PluginManager.listInstalledPlugins(context) }.getOrDefault(emptyList())
+    for (manifest in plugins) {
+      val name = manifest.name ?: manifest.id
+      if (matchesName(query, name) || matchesName(query, manifest.id)) {
+        val hasAppUi =
+          manifest.type == PluginManager.TYPE_APP || manifest.type == PluginManager.TYPE_WEBAPP
+        if (hasAppUi) {
+          val started = runCatching {
+            context.startActivity(PluginAppActivity.createIntent(context, manifest.id))
+          }.isSuccess
+          if (started) {
+            speak(context.getString(R.string.voice_widget_opened, name))
+            return true
+          }
+        }
+      }
+      for (cmd in manifest.commands) {
+        if (matchesName(query, cmd.title)) {
+          val handled = PluginCommands.perform(
+            context,
+            PluginCommands.commandValue(manifest.id, cmd.id),
+            null,
+            { msg -> speak(msg) },
+          )
+          if (handled) return true
+        }
+      }
+    }
+
+    // 2. Saved Meridian Launcher macros.
+    val macros = runCatching { LauncherMacroCommands.list(context) }.getOrDefault(emptyList())
+    val matchedMacro = bestMatch(query, macros) { it.name }
+    if (matchedMacro != null && LauncherMacroCommands.perform(context, matchedMacro.commandValue)) {
+      speak(context.getString(R.string.voice_widget_opened, matchedMacro.name))
+      return true
+    }
+
+    // 3. Any Android AppWidget provider installed on the phone (does NOT need to be on Home screen).
+    val pm = context.packageManager
+    val providers = runCatching {
+      AppWidgetManager.getInstance(context).installedProviders
+    }.getOrDefault(emptyList())
+
+    data class WidgetCandidate(
+      val label: String,
+      val appLabel: String,
+      val packageName: String,
+      val configure: android.content.ComponentName?,
+    )
+
+    val widgetCandidates = providers.mapNotNull { info ->
+      val pkg = info.provider?.packageName ?: return@mapNotNull null
+      val widgetLabel = runCatching { info.loadLabel(pm) }.getOrNull().orEmpty().trim()
+      val appLabel = runCatching {
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+      }.getOrNull().orEmpty().trim()
+      val display = widgetLabel.ifEmpty { appLabel }
+      if (display.isEmpty()) null else WidgetCandidate(display, appLabel, pkg, info.configure)
+    }
+
+    val matchedWidget = bestMatch(query, widgetCandidates) { candidate ->
+      if (candidate.appLabel.isNotEmpty() && candidate.appLabel != candidate.label) {
+        "${candidate.label} ${candidate.appLabel}"
+      } else {
+        candidate.label
+      }
+    }
+    if (matchedWidget != null) {
+      val launch = pm.getLaunchIntentForPackage(matchedWidget.packageName)
+        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      val started = (launch != null && runCatching { context.startActivity(launch) }.isSuccess) ||
+        (matchedWidget.configure != null && runCatching {
+          val cfgIntent = Intent().setComponent(matchedWidget.configure)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          context.startActivity(cfgIntent)
+        }.isSuccess)
+      if (started) {
+        speak(context.getString(R.string.voice_widget_opened, matchedWidget.label))
+        return true
+      }
+    }
+
+    // 4. Fallback: installed launcher app matching the utility name directly.
+    val launcherApps = runCatching {
+      pm.queryIntentActivities(
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+        0,
+      )
+    }.getOrDefault(emptyList())
+    val matchedApp = bestMatch(query, launcherApps) { info ->
+      runCatching { info.loadLabel(pm).toString() }.getOrDefault("")
+    }
+    if (matchedApp != null) {
+      val pkg = matchedApp.activityInfo?.packageName
+      val launch = pkg?.let { pm.getLaunchIntentForPackage(it)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+      if (launch != null && runCatching { context.startActivity(launch) }.isSuccess) {
+        val label = runCatching { matchedApp.loadLabel(pm).toString() }.getOrDefault(rawQuery)
+        speak(context.getString(R.string.voice_widget_opened, label))
+        return true
+      }
+    }
+
+    return false
+  }
+
+  private fun matchesName(query: String, candidate: String): Boolean {
+    val norm = plain(candidate)
+    if (norm.isEmpty()) return false
+    return norm == query || norm.contains(query) || query.contains(norm)
+  }
+
+  private fun <T> bestMatch(query: String, items: List<T>, labelOf: (T) -> String): T? {
+    var best: T? = null
+    var bestScore = 0
+    for (item in items) {
+      val norm = plain(labelOf(item))
+      if (norm.isEmpty()) continue
+      val score = when {
+        norm == query -> 100
+        norm.startsWith("$query ") || norm.endsWith(" $query") -> 80
+        norm.contains(query) -> 60
+        query.contains(norm) && norm.length >= 3 -> 40
+        else -> 0
+      }
+      if (score > bestScore) {
+        bestScore = score
+        best = item
+      }
+    }
+    return best
+  }
+
+  private fun tryDeviceSwitch(context: Context, norm: String, speak: (String) -> Unit): Boolean {
+    val targetOn: Boolean
+    val rest: String
+    val onPrefix = onPrefixes.firstOrNull { norm.startsWith(it) }
+    val offPrefix = offPrefixes.firstOrNull { norm.startsWith(it) }
+    when {
+      onPrefix != null -> {
+        targetOn = true
+        rest = norm.removePrefix(onPrefix).trim()
+      }
+      offPrefix != null -> {
+        targetOn = false
+        rest = norm.removePrefix(offPrefix).trim()
+      }
+      else -> return false
+    }
+    if (rest.isEmpty()) return false
+    val spec = switchSpecs.firstOrNull { it.names.any { name -> rest == name } } ?: return false
+
+    val controls = QuickControls(context.applicationContext)
+    val label = context.getString(spec.control.title)
+    val current = controls.isOn(spec.control)
+    if (current != null && current == targetOn) {
+      speak(
+        context.getString(
+          if (targetOn) R.string.voice_device_already_on else R.string.voice_device_already_off,
+          label,
+        )
+      )
+      return true
+    }
+    val change = controls.setSwitch(spec.control, targetOn) {}
+    when (change) {
+      QuickControls.Change.APPLIED, QuickControls.Change.PENDING ->
+        speak(
+          context.getString(
+            if (targetOn) R.string.voice_device_turned_on else R.string.voice_device_turned_off,
+            label,
+          )
+        )
+      QuickControls.Change.OPENED_SETTINGS ->
+        speak(context.getString(R.string.voice_device_opened_settings, label))
+      QuickControls.Change.UNAVAILABLE -> {
+        val opened = controls.openSettings(spec.control)
+        if (opened == QuickControls.Change.OPENED_SETTINGS) {
+          speak(context.getString(R.string.voice_device_opened_settings, label))
+        } else {
+          speak(context.getString(R.string.voice_device_unavailable, label))
+        }
+      }
+    }
+    return true
+  }
+
+  private fun tryBrightness(context: Context, norm: String, speak: (String) -> Unit): Boolean {
+    val controls = QuickControls(context.applicationContext)
+    val state = controls.slider(QuickControl.BRIGHTNESS)
+
+    if (increaseBrightness.any { norm == it || norm.startsWith("$it ") }) {
+      val s = state ?: return openBrightnessFallback(context, controls, speak)
+      val target = (s.value + s.step.coerceAtLeast(10)).coerceAtMost(s.max)
+      return applyBrightness(context, controls, target, speak)
+    }
+    if (decreaseBrightness.any { norm == it || norm.startsWith("$it ") }) {
+      val s = state ?: return openBrightnessFallback(context, controls, speak)
+      val target = (s.value - s.step.coerceAtLeast(10)).coerceAtLeast(s.min)
+      return applyBrightness(context, controls, target, speak)
+    }
+
+    val converted = VietnameseNumbers.convert(norm)
+    for (kw in phrases(context, R.string.voice_param_brightness)) {
+      if (!converted.startsWith("$kw ")) continue
+      val tail = converted.removePrefix("$kw ").replace("phan tram", "").replace("%", "").trim()
+      val value = tail.toIntOrNull() ?: continue
+      if (value in 0..100) {
+        return applyBrightness(context, controls, value, speak)
+      }
+    }
+    return false
+  }
+
+  private fun applyBrightness(
+    context: Context,
+    controls: QuickControls,
+    percent: Int,
+    speak: (String) -> Unit,
+  ): Boolean {
+    val change = controls.setSlider(QuickControl.BRIGHTNESS, percent) {}
+    when (change) {
+      QuickControls.Change.APPLIED, QuickControls.Change.PENDING ->
+        speak(context.getString(R.string.voice_device_brightness_set, percent))
+      QuickControls.Change.OPENED_SETTINGS ->
+        speak(
+          context.getString(
+            R.string.voice_device_opened_settings,
+            context.getString(QuickControl.BRIGHTNESS.title),
+          )
+        )
+      QuickControls.Change.UNAVAILABLE -> return openBrightnessFallback(context, controls, speak)
+    }
+    return true
+  }
+
+  private fun openBrightnessFallback(
+    context: Context,
+    controls: QuickControls,
+    speak: (String) -> Unit,
+  ): Boolean {
+    val opened = controls.openSettings(QuickControl.BRIGHTNESS)
+    val label = context.getString(QuickControl.BRIGHTNESS.title)
+    if (opened == QuickControls.Change.OPENED_SETTINGS) {
+      speak(context.getString(R.string.voice_device_opened_settings, label))
+    } else {
+      speak(context.getString(R.string.voice_device_unavailable, label))
+    }
+    return true
+  }
+
+  private fun tryWebSearch(
+    context: Context,
+    rawCommand: String,
+    norm: String,
+    speak: (String) -> Unit,
+  ): Boolean {
+    for (prefix in phrases(context, R.string.voice_search_youtube_prefixes)) {
+      if (norm.startsWith("$prefix ")) {
+        val query = extractTailPreservingCase(rawCommand, prefix)
+        if (query.isEmpty()) return false
+        val uri = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(query))
+        val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val started = runCatching { context.startActivity(intent) }.isSuccess
+        if (started) {
+          speak(context.getString(R.string.voice_search_youtube_opened, query))
+          return true
+        }
+        return false
+      }
+    }
+    for (prefix in phrases(context, R.string.voice_search_google_prefixes)) {
+      if (norm.startsWith("$prefix ")) {
+        val query = extractTailPreservingCase(rawCommand, prefix)
+        if (query.isEmpty()) return false
+        val searchIntent = Intent(Intent.ACTION_WEB_SEARCH)
+          .putExtra(SearchManager.QUERY, query)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val started = runCatching { context.startActivity(searchIntent) }.isSuccess ||
+          runCatching {
+            val webIntent = Intent(
+              Intent.ACTION_VIEW,
+              Uri.parse("https://www.google.com/search?q=" + Uri.encode(query)),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(webIntent)
+          }.isSuccess
+        if (started) {
+          speak(context.getString(R.string.voice_search_google_opened, query))
+          return true
+        }
+        return false
+      }
+    }
+    return false
+  }
+
+  /** Strips the first N words corresponding to [normPrefix] from [rawCommand] while preserving accents. */
+  private fun extractTailPreservingCase(rawCommand: String, normPrefix: String): String {
+    val prefixWords = normPrefix.split(' ').filter { it.isNotEmpty() }.size
+    val rawWords = rawCommand.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (rawWords.size <= prefixWords) return ""
+    return rawWords.drop(prefixWords).joinToString(" ").trim()
+  }
+}

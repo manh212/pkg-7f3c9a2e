@@ -153,6 +153,7 @@ object VoiceCommandCatalog {
         }
       }
     }
+    entries.addAll(VoiceCommandAliases.entriesFor(context, seen))
     return entries
   }
 }

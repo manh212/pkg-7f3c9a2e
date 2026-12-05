@@ -23,30 +23,26 @@ import android.net.Uri
 import com.google.android.accessibility.talkback.R
 
 /**
- * Reads a spoken message command — "nhắn cho An rằng mai đi học nhé", "gửi mô tả màn hình cho
- * An qua Zalo" — and opens the messaging app for it.
+ * Reads a spoken message command — "nhắn tin", "nhắn cho An", "nhắn cho An rằng mai đi học nhé",
+ * "gửi mô tả màn hình cho An qua Zalo" — and opens the messaging app for it.
  *
- * Matching runs on the diacritic-free normalized form, like all voice command matching, but the
- * recipient and the text are taken from the words as they were said, so the message keeps its
- * diacritics and case. A word that normalizes to several tokens, "0903.567" to "0903" and "567",
- * is tracked back to the one word it came from, so the text never starts mid-word.
- *
- * The app is SMS unless the command names one: "qua Zalo", "bằng WhatsApp", before the
- * recipient or after it. SMS opens the thread with the text filled in; WhatsApp opens the chat
- * through its public send link; Zalo has no public send link, so its chat is opened with Zalo's
- * own link for the number and the text is typed into its message box instead.
+ * Supports SMS, Zalo, Messenger, and WhatsApp. When no app is named in the command, the caller
+ * can let the user pick from all installed messaging platforms.
  */
 object VoiceCommandMessages {
 
-  /** The messaging app a message goes by. */
+  /** The messaging/calling platform. */
   enum class App {
     SMS,
     WHATSAPP,
     ZALO,
+    MESSENGER,
   }
 
   /** The keyword phrases of every language listened for, normalized without diacritics. */
-  class Keywords(
+  class Keywords
+  @JvmOverloads
+  constructor(
     messagePrefixes: List<String>,
     describeScreenPrefixes: List<String>,
     describeImagePrefixes: List<String>,
@@ -55,6 +51,7 @@ object VoiceCommandMessages {
     whatsappNames: List<String>,
     smsNames: List<String>,
     textSeparators: List<String>,
+    messengerNames: List<String> = listOf("messenger"),
   ) {
     val messagePrefixTokens: List<List<String>> = tokenSets(messagePrefixes)
     val describeScreenPrefixTokens: List<List<String>> = tokenSets(describeScreenPrefixes)
@@ -64,6 +61,7 @@ object VoiceCommandMessages {
     val zaloTokens: List<List<String>> = tokenSets(zaloNames)
     val whatsappTokens: List<List<String>> = tokenSets(whatsappNames)
     val smsTokens: List<List<String>> = tokenSets(smsNames)
+    val messengerTokens: List<List<String>> = tokenSets(messengerNames)
     val separatorTokens: Set<String> =
       textSeparators.map { plain(it) }.filter { it.isNotEmpty() }.toSet()
 
@@ -79,6 +77,7 @@ object VoiceCommandMessages {
           phrases(context, R.string.voice_message_app_whatsapp),
           phrases(context, R.string.voice_message_app_sms),
           phrases(context, R.string.voice_message_text_separator),
+          phrases(context, R.string.voice_message_app_messenger),
         )
 
       /** The resource's keyword list, or the user's own phrasings when they replaced it. */
@@ -89,21 +88,24 @@ object VoiceCommandMessages {
   }
 
   /**
-   * What a message command asks for: the app, or null for SMS; the recipient and the text,
-   * still together in [whoAndText]; and, for a description send, which description, or null
-   * for a plain message.
+   * What a message command asks for: the app, or null when the user has not chosen one yet; the
+   * recipient and the text together in [whoAndText] (or null when the user only said "nhắn tin"
+   * and needs to be asked who to message); and, for a description send, which description.
    */
   class Request(val app: App?, val whoAndText: String?, val describeScreen: Boolean?)
 
   private const val WHATSAPP = "com.whatsapp"
   private const val WHATSAPP_BUSINESS = "com.whatsapp.w4b"
   private const val ZALO = "com.zing.zalo"
+  private const val MESSENGER = "com.facebook.orca"
+  private const val MESSENGER_LITE = "com.facebook.mlite"
 
   private const val CHO_TOKEN = "cho"
 
   /**
-   * What [command] asks about messaging, or null when it starts with no message phrase. The
-   * recipient and the text are the words as they were said.
+   * What [command] asks about messaging, or null when it starts with no message phrase. When the
+   * user says only the message prefix (e.g. "nhắn tin" or "nhắn tin qua Zalo"), returns a
+   * [Request] with `whoAndText = null` so Meridian asks who to message.
    */
   @JvmStatic
   fun parseCommand(command: String, keywords: Keywords): Request? {
@@ -121,9 +123,9 @@ object VoiceCommandMessages {
       index = afterApp
       index = dropCho(tokenized.plain, index)
       val rest = tokenized.textFrom(index)
-      if (rest.isBlank()) return null
+      if (rest.isBlank()) return Request(app, null, screen)
       val (trailingApp, recipient) = trailingApp(rest, keywords)
-      if (recipient.isBlank()) return null
+      if (recipient.isBlank()) return Request(app ?: trailingApp, null, screen)
       return Request(app ?: trailingApp, recipient, screen)
     }
     val used = matchPrefix(tokenized.plain, keywords.messagePrefixTokens) ?: return null
@@ -132,7 +134,7 @@ object VoiceCommandMessages {
     index = afterApp
     index = dropCho(tokenized.plain, index)
     val rest = tokenized.textFrom(index)
-    if (rest.isBlank()) return null
+    if (rest.isBlank()) return Request(app, null, null)
     return Request(app, rest, null)
   }
 
@@ -148,6 +150,14 @@ object VoiceCommandMessages {
     return app to tokenized.textFrom(used)
   }
 
+  /**
+   * Public wrapper for extracting a trailing platform phrase ("... qua Zalo", "... qua Messenger")
+   * from [text], returning the detected [App] and the remaining text.
+   */
+  @JvmStatic
+  fun extractTrailingApp(text: String, keywords: Keywords): Pair<App?, String> =
+    trailingApp(text, keywords)
+
   /** [text] without a leading separator word — "rằng" — between the recipient and the text. */
   @JvmStatic
   fun dropTextSeparator(text: String, keywords: Keywords): String {
@@ -158,11 +168,74 @@ object VoiceCommandMessages {
     return text
   }
 
+  /** Whether [app] is available on this device. SMS is always available. */
+  @JvmStatic
+  fun isAppInstalled(context: Context, app: App): Boolean =
+    when (app) {
+      App.SMS -> true
+      App.ZALO -> installed(context, ZALO) != null
+      App.MESSENGER -> installed(context, MESSENGER) != null || installed(context, MESSENGER_LITE) != null
+      App.WHATSAPP -> installed(context, WHATSAPP) != null || installed(context, WHATSAPP_BUSINESS) != null
+    }
+
+  /** All messaging platforms installed on this device, in preferred user-facing order. */
+  @JvmStatic
+  fun availableMessageApps(context: Context): List<App> = buildList {
+    add(App.SMS)
+    if (isAppInstalled(context, App.ZALO)) add(App.ZALO)
+    if (isAppInstalled(context, App.MESSENGER)) add(App.MESSENGER)
+    if (isAppInstalled(context, App.WHATSAPP)) add(App.WHATSAPP)
+  }
+
+  /** User-facing display name for [app]. */
+  @JvmStatic
+  fun displayName(context: Context, app: App): String =
+    when (app) {
+      App.SMS -> context.getString(R.string.voice_platform_sms)
+      App.ZALO -> "Zalo"
+      App.MESSENGER -> "Messenger"
+      App.WHATSAPP -> "WhatsApp"
+    }
+
+  /**
+   * Intents that open [app] to call [number] (used by the call platform chooser for Zalo,
+   * Messenger, and WhatsApp).
+   */
+  @JvmStatic
+  fun callIntentsFor(context: Context, app: App, number: String): List<Intent> =
+    when (app) {
+      App.ZALO -> {
+        if (installed(context, ZALO) == null) emptyList()
+        else {
+          val digits = internationalDigits(number)
+          listOf(
+            Intent(Intent.ACTION_VIEW, Uri.parse("zalo://qr/p/$digits")).setPackage(ZALO),
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://zalo.me/$digits")),
+          )
+        }
+      }
+      App.WHATSAPP -> {
+        val pkg = installed(context, WHATSAPP) ?: installed(context, WHATSAPP_BUSINESS)
+        if (pkg == null) emptyList()
+        else {
+          val phone = internationalDigits(number)
+          listOf(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$phone"))
+              .setPackage(pkg)
+          )
+        }
+      }
+      App.MESSENGER -> {
+        val pkg = installed(context, MESSENGER) ?: installed(context, MESSENGER_LITE)
+        if (pkg == null) emptyList()
+        else listOfNotNull(context.packageManager.getLaunchIntentForPackage(pkg))
+      }
+      App.SMS -> emptyList()
+    }
+
   /**
    * The intents that open the chat for [app] with [number] and [text], in the order to try
-   * them. Empty when the app isn't installed: WhatsApp and Zalo have nothing to open then.
-   * SMS always opens the thread with the text filled in; WhatsApp opens its public send link;
-   * Zalo opens its own link for the number, then its web link.
+   * them. Empty when the app isn't installed.
    */
   @JvmStatic
   fun intentsFor(context: Context, app: App, number: String, text: String): List<Intent> =
@@ -198,6 +271,14 @@ object VoiceCommandMessages {
             Intent(Intent.ACTION_VIEW, Uri.parse("zalo://qr/p/$digits")).setPackage(ZALO),
             Intent(Intent.ACTION_VIEW, Uri.parse("https://zalo.me/$digits")),
           )
+        }
+      }
+      App.MESSENGER -> {
+        val pkg = installed(context, MESSENGER) ?: installed(context, MESSENGER_LITE)
+        if (pkg == null) {
+          emptyList()
+        } else {
+          listOfNotNull(context.packageManager.getLaunchIntentForPackage(pkg))
         }
       }
     }
@@ -238,6 +319,7 @@ object VoiceCommandMessages {
     for ((tokens, app) in
       listOf(
         keywords.zaloTokens to App.ZALO,
+        keywords.messengerTokens to App.MESSENGER,
         keywords.whatsappTokens to App.WHATSAPP,
         keywords.smsTokens to App.SMS,
       )) {
@@ -261,6 +343,7 @@ object VoiceCommandMessages {
     for ((tokens, app) in
       listOf(
         keywords.zaloTokens to App.ZALO,
+        keywords.messengerTokens to App.MESSENGER,
         keywords.whatsappTokens to App.WHATSAPP,
         keywords.smsTokens to App.SMS,
       )) {

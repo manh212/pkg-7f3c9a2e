@@ -20,14 +20,9 @@ import android.content.Context
 import com.google.android.accessibility.talkback.R
 
 /**
- * Reads the phone number spoken inside a call voice command: "gọi đến số" and the dialling
- * words like it, then the number itself, digit by digit.
- *
- * A phone number is not a quantity, so it is never read through [VietnameseNumbers]: the
- * digits are taken one by one, as raw digits or as the ten single digit words, in the order
- * they are said. A word that is no digit — "trăm" in "một trăm" is the everyday case —
- * breaks the run, and words left over after the run mean the tail is no number at all.
- * A leading spoken "cộng" becomes the "+" of an international number.
+ * Reads a spoken call command — "gọi điện", "gọi điện cho An", "gọi Mẹ qua Zalo", or
+ * "gọi đến số 0912345678" — and extracts either a phone number, a contact name, or a prompt
+ * to ask who to call.
  */
 object VoiceCommandPhoneNumbers {
 
@@ -42,26 +37,30 @@ object VoiceCommandPhoneNumbers {
 
       /** The resource's keyword list, or the user's own phrasings when they replaced it. */
       private fun phrases(context: Context, resId: Int): List<String> =
-          VoiceCommandSpeechOverrides.forResource(context, resId)
-              ?: VoiceCommandBilingual.list(context, resId)
+        VoiceCommandSpeechOverrides.forResource(context, resId)
+          ?: VoiceCommandBilingual.list(context, resId)
     }
   }
 
   /** What a sentence asks about calling, once its call phrases are taken off. */
   sealed class Request {
-    /** The call phrases alone: the number still has to be asked for. */
+    /** The call phrases alone: who to call still has to be asked for. */
     object AskNumber : Request()
 
-    /** Words followed the call phrases, but they form no usable number. */
+    /** Words followed the call phrases, but they form no usable target. */
     object InvalidNumber : Request()
 
     /** A whole phone number was dictated after the call phrases. */
-    class Number(val number: String) : Request()
+    class Number(val number: String, val app: VoiceCommandMessages.App? = null) : Request()
+
+    /** A contact name was spoken after the call phrases (e.g. "gọi điện cho An"). */
+    class Contact(val name: String, val app: VoiceCommandMessages.App? = null) : Request()
   }
 
   private const val MIN_DIGITS = 3
   private const val MAX_DIGITS = 15
   private const val PLUS_WORD = "cong"
+  private val RECIPIENT_CONNECTORS = setOf("cho", "den", "toi", "so", "to")
 
   private val digitWords =
     mapOf(
@@ -84,19 +83,68 @@ object VoiceCommandPhoneNumbers {
     plain(text).split(' ').filter { it.isNotEmpty() }
 
   /**
-   * What [command] asks about calling, or null when it starts with no call phrase. The
-   * number is the whole rest of the sentence: anything said after it makes it invalid.
+   * What [command] asks about calling, or null when it starts with no call phrase.
+   * Supports bare "gọi điện", phone numbers, and contact names (with an optional trailing or
+   * leading platform such as "qua Zalo" or "qua Messenger").
    */
   @JvmStatic
-  fun parseCommand(command: String, keywords: Keywords): Request? {
-    val words = tokens(command)
-    val prefix =
-      keywords.callTokenSets.firstOrNull { words.startsWith(it) } ?: return null
-    val tail = words.drop(prefix.size)
-    if (tail.isEmpty()) {
+  @JvmOverloads
+  fun parseCommand(
+    command: String,
+    keywords: Keywords,
+    messageKeywords: VoiceCommandMessages.Keywords? = null,
+  ): Request? {
+    val rawWords = command.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (rawWords.isEmpty()) return null
+    val plainWords = mutableListOf<String>()
+    val rawIndexForPlain = mutableListOf<Int>()
+    for ((rawIdx, w) in rawWords.withIndex()) {
+      for (t in tokens(w)) {
+        plainWords.add(t)
+        rawIndexForPlain.add(rawIdx)
+      }
+    }
+    val prefix = keywords.callTokenSets.firstOrNull { plainWords.startsWith(it) } ?: return null
+    var index = prefix.size
+    var chosenApp: VoiceCommandMessages.App? = null
+
+    // Drop optional recipient connector ("cho", "đến", "tới", "số").
+    while (index < plainWords.size && plainWords[index] in RECIPIENT_CONNECTORS) {
+      index++
+    }
+    if (index >= plainWords.size) {
       return Request.AskNumber
     }
-    return numberFromTokens(tail)?.let { Request.Number(it) } ?: Request.InvalidNumber
+
+    var restRaw = rawWords.subList(rawIndexForPlain[index], rawWords.size).joinToString(" ").trim()
+    if (messageKeywords != null) {
+      val leading = VoiceCommandMessages.leadingApp(restRaw, messageKeywords)
+      if (leading.first != null) {
+        chosenApp = leading.first
+        restRaw = stripLeadingConnectors(leading.second)
+      }
+      val trailing = VoiceCommandMessages.extractTrailingApp(restRaw, messageKeywords)
+      if (trailing.first != null) {
+        if (chosenApp == null) chosenApp = trailing.first
+        restRaw = trailing.second.trim()
+      }
+    }
+    if (restRaw.isBlank()) {
+      return Request.AskNumber
+    }
+
+    parseNumber(restRaw)?.let { return Request.Number(it, chosenApp) }
+    return Request.Contact(restRaw, chosenApp)
+  }
+
+  /** Strips leading Vietnamese/English recipient connectors while preserving original case/accents. */
+  private fun stripLeadingConnectors(text: String): String {
+    val parts = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    var i = 0
+    while (i < parts.size && plain(parts[i]) in RECIPIENT_CONNECTORS) {
+      i++
+    }
+    return parts.drop(i).joinToString(" ").trim()
   }
 
   /**
