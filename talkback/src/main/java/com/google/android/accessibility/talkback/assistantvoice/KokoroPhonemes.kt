@@ -32,7 +32,7 @@ internal class KokoroPhonemes private constructor(
     const val MAX_PHONEME_TOKENS = 510
     private const val MAX_CHUNK_CHARS = 160
     private val WHITESPACE_REGEX = Regex("\\s+")
-    private val SENTENCE_END_REGEX = Regex("[.!?…\n]+(?:["”’)]*)")
+    private val SENTENCE_END_REGEX = Regex("[.!?…\n]+(?:[\"”’)]*)")
     private val WORD_REGEX = Regex("[\\p{L}]+")
     private val ENGLISH_S_CLUSTER = Regex("^s[ptklmnwchq]", RegexOption.IGNORE_CASE)
 
