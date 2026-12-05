@@ -97,7 +97,9 @@ final class VoiceCommandAndHelpConfigs {
           .addTextWithBullet(R.string.voice_commands_find)
           .addSubText(R.string.voice_commands_help_find_description)
           .addTextWithBullet(R.string.voice_commands_screen_search)
-          .addSubText(R.string.voice_commands_help_screen_search_description);
+          .addSubText(R.string.voice_commands_help_screen_search_description)
+          .addTextWithBullet(R.string.voice_commands_help_web_search_title)
+          .addSubText(R.string.voice_commands_help_web_search_description);
 
   static final PageConfig.Builder VoiceCommandTextEditing =
       PageConfig.builder(
@@ -129,7 +131,11 @@ final class VoiceCommandAndHelpConfigs {
           .addSubText(R.string.voice_commands_help_overview_description)
           .addTextWithBullet(R.string.voice_commands_all_apps, SUPPORT_SYSTEM_ACTIONS)
           .addTextWithBullet(R.string.voice_commands_assistant)
-          .addSubText(R.string.voice_commands_help_assistant_description);
+          .addSubText(R.string.voice_commands_help_assistant_description)
+          .addTextWithBullet(R.string.voice_commands_help_device_controls_title)
+          .addSubText(R.string.voice_commands_help_device_controls_description)
+          .addTextWithBullet(R.string.voice_commands_help_quick_status_title)
+          .addSubText(R.string.voice_commands_help_quick_status_description);
 
   static final PageConfig.Builder VoiceCommandOtherCommands =
       PageConfig.builder(
@@ -144,6 +150,12 @@ final class VoiceCommandAndHelpConfigs {
           .addSubText(R.string.voice_commands_help_actions_description)
           .addTextWithBullet(R.string.voice_commands_help_label)
           .addSubText(R.string.voice_commands_help_label_description)
+          .addTextWithBullet(R.string.voice_commands_help_live_recognition_title)
+          .addSubText(R.string.voice_commands_help_live_recognition_description)
+          .addTextWithBullet(R.string.voice_commands_help_daily_shortcuts_title)
+          .addSubText(R.string.voice_commands_help_daily_shortcuts_description)
+          .addTextWithBullet(R.string.voice_commands_help_widget_title)
+          .addSubText(R.string.voice_commands_help_widget_description)
           .addTextWithBullet(R.string.voice_commands_stop)
           .addSubText(R.string.voice_commands_help_stop_description);
 
@@ -154,6 +166,8 @@ final class VoiceCommandAndHelpConfigs {
           .addSubText(R.string.voice_commands_help_volume_description)
           .addTextWithBullet(R.string.voice_commands_help_volume_step)
           .addSubText(R.string.voice_commands_help_volume_step_description)
+          .addTextWithBullet(R.string.voice_commands_help_brightness_title)
+          .addSubText(R.string.voice_commands_help_brightness_description)
           .addTextWithBullet(R.string.voice_commands_help_alarm)
           .addSubText(R.string.voice_commands_help_alarm_description)
           .addTextWithBullet(R.string.voice_commands_help_alarm_clock)
@@ -166,6 +180,12 @@ final class VoiceCommandAndHelpConfigs {
   static final PageConfig.Builder VoiceCommandYourWay =
       PageConfig.builder(
               PageId.PAGE_ID_VOICE_COMMAND_YOUR_WAY, R.string.voice_commands_help_your_way_title)
+          .addTextWithBullet(R.string.voice_commands_help_call_title)
+          .addSubText(R.string.voice_commands_help_call_description)
+          .addTextWithBullet(R.string.voice_commands_help_message_title)
+          .addSubText(R.string.voice_commands_help_message_description)
+          .addTextWithBullet(R.string.voice_commands_help_task_assistant_title)
+          .addSubText(R.string.voice_commands_help_task_assistant_description)
           .addTextWithBullet(R.string.voice_commands_help_open_app)
           .addSubText(R.string.voice_commands_help_open_app_description)
           .addTextWithBullet(R.string.voice_commands_help_chain)
