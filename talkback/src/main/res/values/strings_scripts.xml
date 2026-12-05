@@ -205,15 +205,15 @@
     <!-- Spoken when no item has focus to inspect. [CHAR LIMIT=NONE] -->
     <string name="script_inspect_no_item">No item has focus</string>
     <!-- Gesture action and menu item that copies the items on screen as JSON, for writing scripts. [CHAR LIMIT=40] -->
-    <string name="shortcut_copy_screen_tree">Copy screen tree</string>
+    <string name="shortcut_copy_screen_tree">Export screen tree</string>
     <!-- Spoken after the items on screen are copied. [CHAR LIMIT=NONE] -->
-    <string name="script_tree_copied">Copied <xliff:g id="count">%1$d</xliff:g> items</string>
+    <string name="script_tree_copied">Exported <xliff:g id="count">%1$d</xliff:g> items</string>
     <!-- Spoken when there is no window to copy. [CHAR LIMIT=NONE] -->
-    <string name="script_tree_none">No window to copy</string>
+    <string name="script_tree_none">No window to export</string>
     <!-- Label of the clipboard entry with the screen tree. [CHAR LIMIT=40] -->
     <string name="script_tree_clip_label">Screen tree</string>
     <!-- Summary of the option that shows Copy screen tree in the Meridian menu. [CHAR LIMIT=NONE] -->
-    <string name="summary_copy_screen_tree_menu">Copy all items on screen as JSON, for writing scripts</string>
+    <string name="summary_copy_screen_tree_menu">Auto-scroll and export the full screen tree as JSON to share for writing accessibility scripts</string>
     <!-- Label of the clipboard entry with the focused item's details. [CHAR LIMIT=40] -->
     <string name="script_inspect_clip_label">Item details</string>
     <!-- Summary of the option that shows Inspect focused item in the Meridian menu. [CHAR LIMIT=NONE] -->
