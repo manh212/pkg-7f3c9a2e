@@ -41,7 +41,7 @@ import org.json.JSONObject
  * [send] can be called from any thread. [finish] gets all the text, or null when the session
  * failed, in which case the whole recording can still be sent the usual way.
  */
-internal class RamblerLive(private val apiKey: String, private val url: String = URL) {
+internal class RamblerLive(private val apiKey: String, private val url: String = URL, private val onSpeechActivity: () -> Unit = {}) {
   private val main = Handler(Looper.getMainLooper())
   private val lock = Any()
   private var socket: WebSocket? = null
@@ -223,6 +223,7 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
     val content = json.optJSONObject("serverContent") ?: return
     content.optJSONObject("interimInputTranscription")?.let {
       synchronized(lock) { pending = true }
+      onSpeechActivity()
     }
     content.optJSONObject("inputTranscription")?.optString("text")?.trim()?.let { text ->
       val finishing: Boolean
@@ -231,6 +232,7 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
         pending = false
         finishing = onDone != null
       }
+      if (text.isNotEmpty()) onSpeechActivity()
       // After the end of the audio, the last phrase is the one awaited.
       if (finishing) {
         main.removeCallbacks(complete)

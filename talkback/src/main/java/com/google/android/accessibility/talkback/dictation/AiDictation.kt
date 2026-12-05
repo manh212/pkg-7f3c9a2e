@@ -377,7 +377,7 @@ class AiDictation(
     // Rambler live transcription transcribes while the user speaks.
     val session =
       if (used == Recognition.RAMBLER && DictationSettings.ramblerLive(prefs)) {
-        RamblerLive(DictationSettings.ramblerKey(prefs)).also { it.start() }
+        RamblerLive(DictationSettings.ramblerKey(prefs), onSpeechActivity = ::heardSpeech).also { it.start() }
       } else {
         null
       }
@@ -571,18 +571,21 @@ class AiDictation(
 
   private fun recognitionFailed(used: Recognition, error: Int) {
     continuous = null
+    val hasCallback = onText != null
     // While recording, finish() unsilences speech and plays the stop chime.
     finish()
-    speak(
-      service.getString(
-        when (error) {
-          SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.voice_commands_no_mic_permissions
-          SpeechRecognizer.ERROR_NO_MATCH,
-          SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.dictation_nothing_recognized
-          else -> R.string.dictation_unavailable
-        }
+    if (!hasCallback) {
+      speak(
+        service.getString(
+          when (error) {
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.voice_commands_no_mic_permissions
+            SpeechRecognizer.ERROR_NO_MATCH,
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.dictation_nothing_recognized
+            else -> R.string.dictation_unavailable
+          }
+        )
       )
-    )
+    }
     deliver(null)
   }
 
@@ -590,8 +593,11 @@ class AiDictation(
     val target = editorTarget
     val heard = text.trim()
     if ((target == null && onText == null) || heard.isEmpty()) {
+      val hasCallback = onText != null
       finish()
-      speak(service.getString(R.string.dictation_nothing_recognized))
+      if (!hasCallback) {
+        speak(service.getString(R.string.dictation_nothing_recognized))
+      }
       deliver(null)
       return
     }
@@ -852,9 +858,9 @@ class AiDictation(
 
     private const val OFFLINE_TASK_PAUSE_MS = 1_200L
 
-    const val LISTEN_PAUSE_MS = 4_000L
+    const val LISTEN_PAUSE_MS = 1_500L
 
-    const val LISTEN_NOTHING_SAID_MS = 8_000L
+    const val LISTEN_NOTHING_SAID_MS = 5_000L
 
     private const val CHIME_MS = 600L
     /** How long progress tones play while speech is recognized or corrected. */
