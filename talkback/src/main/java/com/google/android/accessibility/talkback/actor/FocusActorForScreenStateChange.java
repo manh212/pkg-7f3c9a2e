@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.actor;
 
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
 import com.google.android.accessibility.utils.XiaomiRecentsAccessibilityHelper;
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.FOCUS_INPUT;
 import static androidx.core.view.accessibility.AccessibilityWindowInfoCompat.TYPE_INPUT_METHOD;
@@ -544,6 +545,7 @@ public class FocusActorForScreenStateChange {
           .firstContentAfterCover(nodeToFocus, root, traversalStrategy, nodeFilter);
       nodeToFocus =
           XiaomiRecentsAccessibilityHelper.preferInitialRecentsCard(nodeToFocus, root);
+      nodeToFocus = AppEnhancementPlugins.preferInitialFocus(nodeToFocus, root);
       focusActionInfo =
           FOCUS_ACTION_INFO_FIRST_FOCUSABLE_NODE_BUILDER
               .setForceMuteFeedback(forceMuteFeedback)

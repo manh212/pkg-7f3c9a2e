@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.actor;
 
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
 import com.google.android.accessibility.utils.XiaomiRecentsAccessibilityHelper;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -90,9 +91,11 @@ public class NodeActionPerformer {
       TraversalTreeCache.onNodeAction(nodeAction.actionId());
       PreparedFocusSpeech.onNodeAction(nodeAction.actionId());
       long time = SystemClock.uptimeMillis();
-      if (nodeAction.actionId() == AccessibilityNodeInfoCompat.ACTION_CLICK
-          && XiaomiRecentsAccessibilityHelper.isXiaomiRecentsCard(nodeActionTarget.getCompat())) {
-        XiaomiRecentsAccessibilityHelper.markCardActivated();
+      if (nodeAction.actionId() == AccessibilityNodeInfoCompat.ACTION_CLICK) {
+        if (XiaomiRecentsAccessibilityHelper.isXiaomiRecentsCard(nodeActionTarget.getCompat())) {
+          XiaomiRecentsAccessibilityHelper.markCardActivated();
+        }
+        AppEnhancementPlugins.onNodeActivated(nodeActionTarget.getCompat());
       }
       if (nodeAction.actionId() == AccessibilityNodeInfoCompat.ACTION_CLICK
           && AccessibilityNodeInfoUtils.isKeyboard(nodeActionTarget.getCompat())) {

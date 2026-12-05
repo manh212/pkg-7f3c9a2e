@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.actor;
 
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
 import com.google.android.accessibility.utils.XiaomiRecentsAccessibilityHelper;
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN;
 
@@ -268,6 +269,10 @@ public class AutoScrollActor {
     long timeoutMs = scrollTimeout.getTimeoutMillis();
     if (XiaomiRecentsAccessibilityHelper.isXiaomiRecentsScrollView(nodeCompat)) {
       timeoutMs = Math.min(timeoutMs, XiaomiRecentsAccessibilityHelper.RECENTS_SCROLL_TIMEOUT_MS);
+    }
+    long pluginTimeoutMs = AppEnhancementPlugins.scrollTimeoutOverrideMs(nodeCompat);
+    if (pluginTimeoutMs > 0L) {
+      timeoutMs = Math.min(timeoutMs, pluginTimeoutMs);
     }
     postDelayHandler.removeMessages();
     postDelayHandler.delay(timeoutMs, /* handlerArg= */ new EventIdAnd<>(false, null));
