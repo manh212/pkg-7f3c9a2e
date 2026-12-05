@@ -110,7 +110,7 @@ class FirstRunActivity : AppCompatActivity() {
   }
 
   private fun acceptTutorial() {
-    startActivity(TutorialActivity.intent(this, TutorialLessons.FIRST_LESSON))
+    startActivity(MeridianTutorialActivity.intent(this))
     finish()
   }
 
