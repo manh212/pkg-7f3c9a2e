@@ -122,7 +122,7 @@ internal object KeyboardStore {
       val installedRev = PluginManager.installedVersion(app, id)
       val release = allPlugins[id] ?: continue
       if (release.revision > installedRev) {
-        val name = release.name ?: manifest.name.ifBlank { id }
+        val name = release.name ?: manifest.name?.ifBlank { id } ?: id
         updates += StoreUpdate(release, name, installedRev)
       }
     }
