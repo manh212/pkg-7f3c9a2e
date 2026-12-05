@@ -152,3 +152,69 @@ class ItemInspectorInnerTreeTest {
     )
   }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class ItemInspectorExportTest {
+  @Test
+  fun captureRootTree_includesBoundsStandardAndCustomActionsAndFocusedPath() {
+    val root =
+      AccessibilityNodeInfo.obtain().apply {
+        packageName = "com.example.app"
+        className = "android.widget.FrameLayout"
+        isVisibleToUser = true
+        isEnabled = true
+        setBoundsInScreen(android.graphics.Rect(0, 0, 1080, 2400))
+      }
+    val btn =
+      AccessibilityNodeInfo.obtain().apply {
+        packageName = "com.example.app"
+        className = "androidx.appcompat.widget.AppCompatButton"
+        viewIdResourceName = "com.example.app:id/like_btn"
+        contentDescription = "Like"
+        isVisibleToUser = true
+        isEnabled = true
+        isClickable = true
+        isAccessibilityFocused = true
+        setBoundsInScreen(android.graphics.Rect(10, 20, 210, 120))
+        addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+        addAction(AccessibilityNodeInfo.AccessibilityAction(99999, "React"))
+      }
+    shadowOf(root).addChild(btn)
+
+    val snapshot = ItemInspector.captureRootTree(AccessibilityNodeInfoCompat.wrap(root))
+    assertEquals("0/0", snapshot.focusedPath)
+    assertEquals(2, snapshot.totalNodes)
+    assertFalse(snapshot.truncated)
+
+    val childJson = snapshot.rootJson.getJSONArray("children").getJSONObject(0)
+    assertEquals("AppCompatButton", childJson.getString("class"))
+    assertEquals("androidx.appcompat.widget.AppCompatButton", childJson.getString("fullClass"))
+    val bounds = childJson.getJSONArray("bounds")
+    assertEquals(listOf(10, 20, 210, 120), (0 until 4).map { bounds.getInt(it) })
+    val actions = childJson.getJSONArray("actions")
+    val actionList = (0 until actions.length()).map { actions.getString(it) }
+    assertTrue(actionList.toString(), actionList.contains("CLICK"))
+    assertTrue(actionList.toString(), actionList.contains("CUSTOM:React (99999)"))
+  }
+
+  @Test
+  fun buildAndSaveExport_writesJsonFileWithSchemaV2() {
+    val context = RuntimeEnvironment.getApplication()
+    val root =
+      AccessibilityNodeInfo.obtain().apply {
+        packageName = "com.example.app"
+        className = "android.widget.LinearLayout"
+        text = "Hello"
+        isVisibleToUser = true
+        isEnabled = true
+        setBoundsInScreen(android.graphics.Rect(0, 0, 1080, 2400))
+      }
+    val result = ItemInspector.buildAndSaveExport(context, AccessibilityNodeInfoCompat.wrap(root))
+    assertTrue(result != null)
+    assertTrue(result!!.file.isFile)
+    assertTrue(result.file.name.endsWith(".json"))
+    assertEquals(2, result.json.getInt("schemaVersion"))
+    assertEquals(1, result.json.getJSONArray("pages").length())
+  }
+}
