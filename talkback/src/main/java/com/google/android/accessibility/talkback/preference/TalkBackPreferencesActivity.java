@@ -30,6 +30,8 @@ import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentOnAttachListener;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.core.view.AccessibilityDelegateCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.core.view.accessibility.AccessibilityNodeProviderCompat;
 import androidx.core.view.ViewCompat;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
@@ -171,6 +173,75 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
 
     SettingsTourDelegate(@Nullable AccessibilityDelegateCompat wrapped) {
       this.wrapped = wrapped;
+    }
+
+    @Override
+    public void sendAccessibilityEvent(View host, int eventType) {
+      if (wrapped != null) {
+        wrapped.sendAccessibilityEvent(host, eventType);
+      } else {
+        super.sendAccessibilityEvent(host, eventType);
+      }
+    }
+
+    @Override
+    public boolean performAccessibilityAction(View host, int action, Bundle args) {
+      if (wrapped != null) {
+        return wrapped.performAccessibilityAction(host, action, args);
+      }
+      return super.performAccessibilityAction(host, action, args);
+    }
+
+    @Override
+    public boolean dispatchPopulateAccessibilityEvent(View host, AccessibilityEvent event) {
+      if (wrapped != null) {
+        return wrapped.dispatchPopulateAccessibilityEvent(host, event);
+      }
+      return super.dispatchPopulateAccessibilityEvent(host, event);
+    }
+
+    @Override
+    public void onPopulateAccessibilityEvent(View host, AccessibilityEvent event) {
+      if (wrapped != null) {
+        wrapped.onPopulateAccessibilityEvent(host, event);
+      } else {
+        super.onPopulateAccessibilityEvent(host, event);
+      }
+    }
+
+    @Override
+    public void onInitializeAccessibilityEvent(View host, AccessibilityEvent event) {
+      if (wrapped != null) {
+        wrapped.onInitializeAccessibilityEvent(host, event);
+      } else {
+        super.onInitializeAccessibilityEvent(host, event);
+      }
+    }
+
+    @Override
+    public void onInitializeAccessibilityNodeInfo(
+        View host, AccessibilityNodeInfoCompat info) {
+      if (wrapped != null) {
+        wrapped.onInitializeAccessibilityNodeInfo(host, info);
+      } else {
+        super.onInitializeAccessibilityNodeInfo(host, info);
+      }
+    }
+
+    @Override
+    public boolean onPerformAccessibilityAction(View host, int action, Bundle args) {
+      if (wrapped != null) {
+        return wrapped.onPerformAccessibilityAction(host, action, args);
+      }
+      return super.onPerformAccessibilityAction(host, action, args);
+    }
+
+    @Override
+    public AccessibilityNodeProviderCompat getAccessibilityNodeProvider(View host) {
+      if (wrapped != null) {
+        return wrapped.getAccessibilityNodeProvider(host);
+      }
+      return super.getAccessibilityNodeProvider(host);
     }
 
     @Override
