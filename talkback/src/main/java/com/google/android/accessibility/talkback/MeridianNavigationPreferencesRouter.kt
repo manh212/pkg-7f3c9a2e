@@ -98,18 +98,9 @@ object MeridianNavigationPreferencesRouter {
     EventFilter.setSpeakItemsBeforeScroll(true)
     AccessibilityNodeInfoUtils.setFocusTextInsideItems(FocusTextInsideItems.isOn(context))
     UniversalAccessibilityHelper.init(context)
-    val focusContentFilterEnabled =
-      SharedPreferencesUtils.getBooleanPref(
-        prefs,
-        res,
-        R.string.pref_focus_content_filter_key,
-        R.bool.pref_focus_content_filter_default,
-      )
-    if (UniversalAccessibilityHelper.isFocusFilterEnabled() != focusContentFilterEnabled) {
-      UniversalAccessibilityHelper.setFocusFilterEnabled(focusContentFilterEnabled)
+    if (!UniversalAccessibilityHelper.isFocusFilterEnabled()) {
+      UniversalAccessibilityHelper.setFocusFilterEnabled(true)
       TraversalTreeCache.clear("focus_content_filter_changed")
-    } else {
-      UniversalAccessibilityHelper.setFocusFilterEnabled(focusContentFilterEnabled)
     }
     return windowNames
   }

@@ -6103,6 +6103,8 @@ public class TalkBackService extends AccessibilityServiceCompat
     com.google.android.accessibility.talkback.appstore.VnspeakIntegration.syncService(this);
     com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegration.syncLauncher(this);
     com.google.android.accessibility.talkback.appstore.RecorderIntegration.syncRecorder(this);
+          com.google.android.accessibility.talkback.appstore.AppEnhancementIntegration.sync(this);
+          com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.syncAssistant(this);
     com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.prepareDirectBoot(this);
     com.google.android.accessibility.talkback.licensing.ActivationReminder.startService(this);
     com.google.android.accessibility.talkback.licensing.AdminAnnouncement.startService(this);
