@@ -31,7 +31,6 @@ import com.google.android.accessibility.talkback.commands.PluginCommands
 import com.google.android.accessibility.talkback.quicksettings.QuickControl
 import com.google.android.accessibility.talkback.quicksettings.QuickControls
 import com.google.android.accessibility.talkback.taskassistant.MeridianAssistContext
-import com.google.android.accessibility.talkback.timer.VietnameseNumbers
 
 /**
  * Direct everyday voice commands for device hardware controls (explicit on/off for flashlight,
@@ -307,18 +306,18 @@ object VoiceCommandDeviceActions {
     }
     val change = controls.setSwitch(spec.control, targetOn) {}
     when (change) {
-      QuickControls.Change.APPLIED, QuickControls.Change.PENDING ->
+      QuickControls.Change.DONE, QuickControls.Change.STARTED ->
         speak(
           context.getString(
             if (targetOn) R.string.voice_device_turned_on else R.string.voice_device_turned_off,
             label,
           )
         )
-      QuickControls.Change.OPENED_SETTINGS ->
+      QuickControls.Change.OPENED ->
         speak(context.getString(R.string.voice_device_opened_settings, label))
-      QuickControls.Change.UNAVAILABLE -> {
+      QuickControls.Change.FAILED -> {
         val opened = controls.openSettings(spec.control)
-        if (opened == QuickControls.Change.OPENED_SETTINGS) {
+        if (opened == QuickControls.Change.OPENED) {
           speak(context.getString(R.string.voice_device_opened_settings, label))
         } else {
           speak(context.getString(R.string.voice_device_unavailable, label))
@@ -363,16 +362,16 @@ object VoiceCommandDeviceActions {
   ): Boolean {
     val change = controls.setSlider(QuickControl.BRIGHTNESS, percent) {}
     when (change) {
-      QuickControls.Change.APPLIED, QuickControls.Change.PENDING ->
+      QuickControls.Change.DONE, QuickControls.Change.STARTED ->
         speak(context.getString(R.string.voice_device_brightness_set, percent))
-      QuickControls.Change.OPENED_SETTINGS ->
+      QuickControls.Change.OPENED ->
         speak(
           context.getString(
             R.string.voice_device_opened_settings,
             context.getString(QuickControl.BRIGHTNESS.title),
           )
         )
-      QuickControls.Change.UNAVAILABLE -> return openBrightnessFallback(context, controls, speak)
+      QuickControls.Change.FAILED -> return openBrightnessFallback(context, controls, speak)
     }
     return true
   }
@@ -384,7 +383,7 @@ object VoiceCommandDeviceActions {
   ): Boolean {
     val opened = controls.openSettings(QuickControl.BRIGHTNESS)
     val label = context.getString(QuickControl.BRIGHTNESS.title)
-    if (opened == QuickControls.Change.OPENED_SETTINGS) {
+    if (opened == QuickControls.Change.OPENED) {
       speak(context.getString(R.string.voice_device_opened_settings, label))
     } else {
       speak(context.getString(R.string.voice_device_unavailable, label))
