@@ -15,6 +15,7 @@
  */
 package com.google.android.accessibility.talkback.compositor.rule;
 
+import com.google.android.accessibility.utils.XiaomiRecentsAccessibilityHelper;
 import static com.google.android.accessibility.talkback.compositor.Compositor.EVENT_TYPE_VIEW_ACCESSIBILITY_FOCUSED;
 import static com.google.android.accessibility.talkback.compositor.CompositorConfigs.shouldEarlyAnnounceForLiftToType;
 import static com.google.android.accessibility.talkback.compositor.CompositorUtils.PRUNE_EMPTY;
@@ -128,6 +129,11 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
     boolean isInitialFocus =
         accessibilityFocusEventInterpretation.getIsInitialFocusAfterScreenStateChange();
     boolean isEventNavigateByUser = accessibilityFocusEventInterpretation.getIsNavigateByUser();
+    if (isEventNavigateByUser) {
+      XiaomiRecentsAccessibilityHelper.clearCardActivated();
+    } else if (XiaomiRecentsAccessibilityHelper.isSuppressingPostActivationFocus(srcNode)) {
+      return EMPTY_FEEDBACK;
+    }
     boolean isDeviceScreenNoTouch = globalVariables.isDeviceScreenNoTouch();
 
     // With control sounds on, the focus and list sounds come from where the focus lands, and a
