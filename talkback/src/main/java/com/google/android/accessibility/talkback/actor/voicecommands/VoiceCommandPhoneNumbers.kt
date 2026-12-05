@@ -107,9 +107,13 @@ object VoiceCommandPhoneNumbers {
     val prefix = keywords.callTokenSets.firstOrNull { plainWords.startsWith(it) } ?: return null
     var index = prefix.size
     var chosenApp: VoiceCommandMessages.App? = null
+    // A tail introduced as a number ("gọi số…", "call number…") must be a number:
+    // anything else is an invalid number, never a contact name.
+    var numberExpected = prefix.lastOrNull() == "so" || prefix.lastOrNull() == "number"
 
     // Drop optional recipient connector ("cho", "đến", "tới", "số").
     while (index < plainWords.size && plainWords[index] in RECIPIENT_CONNECTORS) {
+      if (plainWords[index] == "so") numberExpected = true
       index++
     }
     if (index >= plainWords.size) {
@@ -134,6 +138,7 @@ object VoiceCommandPhoneNumbers {
     }
 
     parseNumber(restRaw)?.let { return Request.Number(it, chosenApp) }
+    if (numberExpected) return Request.InvalidNumber
     return Request.Contact(restRaw, chosenApp)
   }
 
