@@ -70,6 +70,11 @@ internal sealed interface OfflineTaskCommand {
               separator.value.trim() !in setOf(",", ";", "va")) return null
           continue
         }
+        if (before?.lastOrNull() is Input || before?.lastOrNull() is Search) {
+          // Typed content may itself contain a separator and a word that starts a
+          // command: split only when the rest really parses as further commands.
+          if (segment(raw.substring(separator.range.last + 1).trimStart()) == null) continue
+        }
         parts += before ?: return null
         if (parts.size >= 20) return null
         start = separator.range.last + 1
