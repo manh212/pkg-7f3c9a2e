@@ -68,6 +68,8 @@ public class RuleAction extends NodeMenuRule {
       new GrabActionsMenu(pipeline),
       new BeActionsMenu(pipeline),
       new XiaomiRecentsActionsMenu(pipeline),
+      new SamsungContactsActionsMenu(pipeline),
+      new DynamicAppPluginActionsMenu(pipeline),
     };
   }
 
