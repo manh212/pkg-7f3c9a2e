@@ -1,0 +1,176 @@
+package com.google.android.accessibility.talkback.assistantvoice
+
+import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.StatFs
+import android.os.SystemClock
+import com.google.android.accessibility.talkback.actor.gemini.local.DownloadProgress
+import com.google.android.accessibility.talkback.actor.gemini.local.ModelDownloader
+import com.google.android.accessibility.talkback.actor.gemini.local.ModelFiles
+import java.io.File
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+class AssistantVoiceModels private constructor(context: Context) {
+  enum class Part(
+    val fileName: String,
+    val url: String,
+    val sizeBytes: Long,
+    val sha256: String,
+  ) {
+    MODEL(
+      "kokoro_vi.onnx",
+      "https://huggingface.co/contextboxai/Kokoro-Vietnamese/resolve/9f210d622209fcc216fe2ac6159fed2ff381cb8a/kokoro_vi.onnx",
+      325_731_953L,
+      "da191277f58633649a9c0d2ae8012e80ef57ea8e2a56e30323c0f7df1ca29087",
+    ),
+    G2P_DICT(
+      "sea_g2p.bin",
+      "https://raw.githubusercontent.com/pnnbao97/sea-g2p/e825173f235d08ea19315b2b279fb11153b44cea/python/sea_g2p/sea_g2p.bin",
+      62_829_820L,
+      "4346e690d0711ebc5231e7a42c5c88aaf6e40377e894b4617c018fd81c6f4096",
+    ),
+  }
+
+  sealed interface State {
+    data object Idle : State
+
+    data class Downloading(val bytes: Long) : State
+
+    data class Failed(val failure: ModelFiles.Failure) : State
+  }
+
+  private val appContext = context.applicationContext
+  val directory = File(appContext.filesDir, "assistant_voice")
+  private val main = Handler(Looper.getMainLooper())
+  private val worker =
+    Executors.newSingleThreadExecutor {
+      Thread(it, "assistant-voice-model").apply { isDaemon = true }
+    }
+  private val listeners = CopyOnWriteArraySet<() -> Unit>()
+  private val cancelled = AtomicBoolean(false)
+
+  @Volatile
+  var state: State = State.Idle
+    private set
+
+  fun addListener(listener: () -> Unit) {
+    listeners.add(listener)
+  }
+
+  fun removeListener(listener: () -> Unit) {
+    listeners.remove(listener)
+  }
+
+  fun file(part: Part): File = File(directory, part.fileName)
+
+  fun isDeviceSupported(): Boolean = Build.SUPPORTED_ABIS.any { it == "arm64-v8a" }
+
+  fun isInstalled(): Boolean =
+    isDeviceSupported() && Part.entries.all { file(it).length() == it.sizeBytes }
+
+  @Synchronized
+  fun startDownload(useForegroundService: Boolean = true) {
+    if (!isDeviceSupported() || state is State.Downloading) return
+    directory.mkdirs()
+    val remaining =
+      Part.entries
+        .filter { file(it).length() != it.sizeBytes }
+        .sumOf { it.sizeBytes - ModelFiles.partFile(file(it)).length() }
+    if (StatFs(directory.path).availableBytes < remaining + remaining / 10) {
+      setState(State.Failed(ModelFiles.Failure.LOW_SPACE))
+      return
+    }
+    cancelled.set(false)
+    setState(State.Downloading(downloadedBytes()))
+    if (useForegroundService) {
+      AssistantVoiceDownloadService.start(appContext)
+    }
+    worker.execute {
+      var failure: ModelFiles.Failure? = null
+      for (part in Part.entries) {
+        if (cancelled.get()) break
+        if (file(part).length() == part.sizeBytes) continue
+        var lastReport = SystemClock.elapsedRealtime()
+        val base =
+          Part.entries
+            .filter { it != part }
+            .sumOf { other ->
+              if (file(other).length() == other.sizeBytes) other.sizeBytes
+              else ModelFiles.partFile(file(other)).length()
+            }
+        val result =
+          ModelDownloader()
+            .download(
+              part.url,
+              file(part),
+              part.sizeBytes,
+              part.sha256,
+              onProgress = { bytes ->
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastReport >= PROGRESS_INTERVAL_MS) {
+                  lastReport = now
+                  setState(State.Downloading(base + bytes))
+                }
+              },
+              isCancelled = { cancelled.get() },
+            )
+        if (result is ModelDownloader.Result.Failed) {
+          failure = result.failure
+          break
+        }
+      }
+      setState(if (failure != null) State.Failed(failure) else State.Idle)
+    }
+  }
+
+  fun cancelDownload() {
+    cancelled.set(true)
+  }
+
+  fun delete(onComplete: (() -> Unit)? = null) {
+    cancelled.set(true)
+    worker.execute {
+      Part.entries.forEach {
+        file(it).delete()
+        ModelFiles.partFile(file(it)).delete()
+      }
+      setState(State.Idle)
+      if (onComplete != null) {
+        main.post(onComplete)
+      }
+    }
+  }
+
+  fun percent(state: State.Downloading): Int = DownloadProgress.percent(state.bytes, TOTAL_BYTES)
+
+  private fun downloadedBytes(): Long =
+    Part.entries.sumOf { part ->
+      when {
+        file(part).length() == part.sizeBytes -> part.sizeBytes
+        else -> ModelFiles.partFile(file(part)).length()
+      }
+    }
+
+  private fun setState(newState: State) {
+    state = newState
+    main.post { listeners.forEach { it() } }
+  }
+
+  companion object {
+    val TOTAL_BYTES: Long = Part.entries.sumOf { it.sizeBytes }
+    private const val PROGRESS_INTERVAL_MS = 500L
+
+    @Volatile private var instance: AssistantVoiceModels? = null
+
+    @JvmStatic
+    fun get(context: Context): AssistantVoiceModels =
+      instance
+        ?: synchronized(this) {
+          instance ?: AssistantVoiceModels(context).also { instance = it }
+        }
+  }
+}
