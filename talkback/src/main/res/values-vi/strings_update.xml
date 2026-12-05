@@ -4,7 +4,7 @@
     <string name="title_pref_check_for_updates">Kiểm tra bản cập nhật</string>
     <string name="summary_pref_check_for_updates_version">Phiên bản <xliff:g id="version" example="0.1.0">%1$s</xliff:g>, bản dựng <xliff:g id="build" example="96">%2$d</xliff:g></string>
     <string name="title_pref_auto_update_check">Tự động kiểm tra bản cập nhật</string>
-    <string name="summary_pref_auto_update_check">Kiểm tra mỗi ngày một lần và hiện thông báo khi có bản dựng mới</string>
+    <string name="summary_pref_auto_update_check">Kiểm tra mỗi ngày một lần cho Meridian cùng các ứng dụng trong kho và hiện thông báo khi có bản mới</string>
     <string name="title_pref_dev_builds">Bản dựng phát triển</string>
     <string name="update_notification_title">Đã có bản cập nhật Meridian</string>
     <string name="update_notification_text">Bản dựng <xliff:g id="build" example="97">%1$d</xliff:g>. Nhấn để cài đặt.</string>
@@ -33,4 +33,19 @@
     <string name="update_progress_installing">Đã tải xong. Đang chuẩn bị cài đặt.</string>
     <string name="update_progress_finished">Quá trình tải xuống đã kết thúc.</string>
     <string name="update_dialog_cancel">Hủy</string>
+    <string name="update_notification_count_title">Có %1$d bản cập nhật mới</string>
+    <string name="update_notification_single_store_text">%1$s phiên bản %2$s. Nhấn để cập nhật.</string>
+    <string name="update_notification_multi_text">%1$s. Nhấn để xem và cập nhật.</string>
+    <string name="update_store_dialog_title">Đã có bản cập nhật %1$s</string>
+    <string name="update_store_dialog_summary">Phiên bản %1$s đã sẵn sàng (đang cài bản %2$d).</string>
+    <string name="update_multi_dialog_title">Có %1$d bản cập nhật mới</string>
+    <string name="update_multi_dialog_update">Cập nhật</string>
+    <string name="update_multi_select_at_least_one">Hãy chọn ít nhất một bản cập nhật</string>
+    <string name="update_item_main_app">Meridian (bản dựng %1$d)</string>
+    <string name="update_item_store_app">%1$s (v%2$s)</string>
+    <string name="update_batch_downloading">Đang tải (%1$d/%2$d): %3$s</string>
+    <string name="update_batch_installing">Đang cài đặt (%1$d/%2$d): %3$s</string>
+    <string name="update_batch_done">Đã cập nhật xong %1$d ứng dụng</string>
+    <string name="update_batch_done_partial">Đã cập nhật %1$d/%2$d ứng dụng (%3$d thất bại)</string>
+    <string name="update_batch_all_failed">Không cập nhật được các ứng dụng đã chọn</string>
 </resources>
