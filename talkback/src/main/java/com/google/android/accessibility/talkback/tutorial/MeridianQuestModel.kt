@@ -1,6 +1,7 @@
 package com.google.android.accessibility.talkback.tutorial
 
 import androidx.annotation.StringRes
+import com.google.android.accessibility.talkback.R
 
 enum class QuestRegion(@StringRes val titleRes: Int) {
   BASICS(R.string.mtut_region_basics),
