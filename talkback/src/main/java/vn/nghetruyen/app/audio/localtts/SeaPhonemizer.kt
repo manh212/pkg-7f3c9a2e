@@ -17,11 +17,11 @@ object SeaPhonemizer {
     }.getOrDefault(false)
   }
 
-  @JvmStatic external fun open(dictPath: String): Long
+  @JvmStatic external fun open(dictPath: ByteArray): Long
 
   @JvmStatic external fun close(handle: Long)
 
-  @JvmStatic external fun normalize(handle: Long, text: String): String
+  @JvmStatic external fun normalize(handle: Long, text: ByteArray): ByteArray?
 
-  @JvmStatic external fun phonemize(handle: Long, text: String): String
+  @JvmStatic external fun phonemize(handle: Long, text: ByteArray): ByteArray?
 }

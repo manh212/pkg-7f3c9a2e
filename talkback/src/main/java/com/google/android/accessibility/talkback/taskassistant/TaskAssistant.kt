@@ -12,6 +12,8 @@ import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceModels
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
 import com.google.android.accessibility.talkback.dictation.SandflyDictation
 import com.google.android.accessibility.talkback.dictation.ZipformerModels
@@ -53,6 +55,26 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     offline.cancel()
     if (engine?.busy == true) engine?.cancel()
     if (engine?.state == TaskState.PAUSED) { showPaused(); return }
+    if (!AssistantVoicePrefs.isPrompted(service) &&
+        AssistantVoiceModels.get(service).isDeviceSupported() &&
+        !AssistantVoiceModels.get(service).isInstalled()) {
+      AssistantVoicePrefs.markPrompted(service)
+      display(
+        MaterialComponentUtils.alertDialogBuilder(service)
+          .setTitle(R.string.assistant_voice_prompt_title)
+          .setMessage(R.string.assistant_voice_prompt_message)
+          .setPositiveButton(R.string.assistant_voice_download_confirm) { _, _ ->
+            AssistantVoicePrefs.setEnabled(service, true)
+            AssistantVoiceModels.get(service).startDownload()
+            showEntry()
+          }
+          .setNegativeButton(R.string.task_close) { _, _ ->
+            AssistantVoicePrefs.setEnabled(service, false)
+            showEntry()
+          }
+      )
+      return
+    }
     showEntry()
   }
 

@@ -55,6 +55,15 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     }
   }
 
+  fun speak(ownerToken: String, text: String, interrupt: Boolean, fallback: Runnable?): Boolean =
+    speak(
+      ownerToken = ownerToken,
+      text = text,
+      interrupt = interrupt,
+      onDone = null,
+      fallback = fallback?.let { { it.run() } },
+    )
+
   fun speak(
     ownerToken: String,
     text: String,

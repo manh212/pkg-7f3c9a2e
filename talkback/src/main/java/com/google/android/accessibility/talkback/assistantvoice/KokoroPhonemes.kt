@@ -14,8 +14,16 @@ internal class KokoroPhonemes private constructor(
     if (g2pHandle == 0L) return LongArray(0)
     val cleaned = sentence.trim().replace(WHITESPACE_REGEX, " ")
     if (cleaned.isEmpty()) return LongArray(0)
-    val normalized = runCatching { SeaPhonemizer.normalize(g2pHandle, cleaned) }.getOrDefault(cleaned)
-    val rawPhonemes = runCatching { SeaPhonemizer.phonemize(g2pHandle, normalized) }.getOrDefault("")
+    val normalized =
+      runCatching {
+        SeaPhonemizer.normalize(g2pHandle, cleaned.toByteArray(Charsets.UTF_8))
+          ?.toString(Charsets.UTF_8)
+      }.getOrNull() ?: cleaned
+    val rawPhonemes =
+      runCatching {
+        SeaPhonemizer.phonemize(g2pHandle, normalized.toByteArray(Charsets.UTF_8))
+          ?.toString(Charsets.UTF_8)
+      }.getOrNull() ?: ""
     val adapted = adaptToKokoroVocab(rawPhonemes, normalized)
     return tokenizePhonemes(adapted, vocab)
   }
@@ -31,15 +39,16 @@ internal class KokoroPhonemes private constructor(
   companion object {
     const val MAX_PHONEME_TOKENS = 510
     private const val MAX_CHUNK_CHARS = 160
-    private val WHITESPACE_REGEX = Regex("\\s+")
-    private val SENTENCE_END_REGEX = Regex("[.!?…\n]+(?:[\"”’)]*)")
-    private val WORD_REGEX = Regex("[\\p{L}]+")
-    private val ENGLISH_S_CLUSTER = Regex("^s[ptklmnwchq]", RegexOption.IGNORE_CASE)
+    private val WHITESPACE_REGEX = Regex("""\s+""")
+    private val SENTENCE_END_REGEX = Regex("""[.!?…\n]+(?:["”’)]*)""")
+    private val WORD_REGEX = Regex("""[\p{L}]+""")
+    private val ENGLISH_S_CLUSTER = Regex("""^s[ptklmnwchq]""", RegexOption.IGNORE_CASE)
 
     fun open(context: Context, dictPath: String): KokoroPhonemes? {
       if (!SeaPhonemizer.ensureLoaded()) return null
       val vocab = loadVocab(context) ?: return null
-      val handle = runCatching { SeaPhonemizer.open(dictPath) }.getOrDefault(0L)
+      val handle =
+        runCatching { SeaPhonemizer.open(dictPath.toByteArray(Charsets.UTF_8)) }.getOrDefault(0L)
       if (handle == 0L) return null
       return KokoroPhonemes(vocab, handle)
     }
@@ -101,7 +110,7 @@ internal class KokoroPhonemes private constructor(
 
       val sb = StringBuilder(s.length)
       for (ch in s) {
-        if (ch == '-' || ch == '\'' || ch == '’' || ch == '‘' || ch == '̪' || ch == '̩' || ch == '*') {
+        if (ch == '-' || ch == '\'' || ch == '’' || ch == '‘' || ch == '\u032A' || ch == '\u0329' || ch == '*') {
           continue
         }
         sb.append(ch)

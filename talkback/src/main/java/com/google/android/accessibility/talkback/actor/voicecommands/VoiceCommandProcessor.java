@@ -112,6 +112,7 @@ import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.talkback.appstore.RecorderHostBridge;
 import com.google.android.accessibility.talkback.TalkBackService;
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker;
 import com.google.android.accessibility.talkback.actor.DimScreenActor;
 import com.google.android.accessibility.talkback.actor.SpeechRateAndPitchActor;
 import com.google.android.accessibility.talkback.actor.gemini.GeminiActor;
@@ -979,8 +980,15 @@ public class VoiceCommandProcessor {
         boolean success = sendInterpretation(VOICE_COMMAND_LABEL, node, label, eventId);
         if (success) {
           String successFeedback = service.getString(R.string.voice_commands_label_saved);
-          pipeline.returnFeedback(
-              eventId, Feedback.speech(successFeedback, SpeakOptions.create()).setDelayMs(500));
+          AssistantVoiceSpeaker.get(service)
+              .speak(
+                  AssistantVoiceSpeaker.OWNER_ASSISTANT,
+                  successFeedback,
+                  false,
+                  () ->
+                      pipeline.returnFeedback(
+                          eventId,
+                          Feedback.speech(successFeedback, SpeakOptions.create()).setDelayMs(500)));
         } else {
           speakDelayed(service.getString(R.string.voice_commands_cannot_label_feedback));
         }
@@ -2789,20 +2797,34 @@ public class VoiceCommandProcessor {
 
   /** Delay to announce message to inform user. */
   private void speakDelayed(String text) {
-    SpeakOptions speakOptions =
-        SpeakOptions.create()
-            .setFlags(
-                FeedbackItem.FLAG_NO_HISTORY
-                    | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL);
-    pipeline.returnFeedback(
-        EVENT_ID_UNTRACKED,
-        Feedback.speech(text, speakOptions).setDelayMs(RECOGNITION_SPEECH_DELAY_MS));
+    AssistantVoiceSpeaker.get(service)
+        .speak(
+            AssistantVoiceSpeaker.OWNER_ASSISTANT,
+            text,
+            false,
+            () -> {
+              SpeakOptions speakOptions =
+                  SpeakOptions.create()
+                      .setFlags(
+                          FeedbackItem.FLAG_NO_HISTORY
+                              | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL);
+              pipeline.returnFeedback(
+                  EVENT_ID_UNTRACKED,
+                  Feedback.speech(text, speakOptions).setDelayMs(RECOGNITION_SPEECH_DELAY_MS));
+            });
   }
 
   private void speakVolumeDelayed(String text) {
-    pipeline.returnFeedback(
-        EVENT_ID_UNTRACKED,
-        Feedback.speech(text, VolumeFeedback.speakOptions()).setDelayMs(RECOGNITION_SPEECH_DELAY_MS));
+    AssistantVoiceSpeaker.get(service)
+        .speak(
+            AssistantVoiceSpeaker.OWNER_ASSISTANT,
+            text,
+            false,
+            () ->
+                pipeline.returnFeedback(
+                    EVENT_ID_UNTRACKED,
+                    Feedback.speech(text, VolumeFeedback.speakOptions())
+                        .setDelayMs(RECOGNITION_SPEECH_DELAY_MS)));
   }
 
   private boolean sendInterpretation(Interpretation.VoiceCommand.Action action, EventId eventId) {

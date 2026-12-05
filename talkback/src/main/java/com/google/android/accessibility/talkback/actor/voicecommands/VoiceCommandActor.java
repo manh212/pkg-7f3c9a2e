@@ -38,6 +38,7 @@ import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Feedback.ShowToast;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker;
 import com.google.android.accessibility.talkback.analytics.TalkBackAnalytics;
 import com.google.android.accessibility.talkback.gesture.GestureHints;
 import com.google.android.accessibility.talkback.training.VoiceCommandHelpInitiator;
@@ -165,6 +166,7 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
                   talkbackContext.getString(R.string.voice_commands_no_mic_permissions),
                   true));
       case EVENT_START_LISTENING -> {
+        AssistantVoiceSpeaker.get(talkbackContext).stop(AssistantVoiceSpeaker.OWNER_ASSISTANT);
         pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(SILENCE));
         analytics.onVoiceCommandEvent(VOICE_COMMAND_ATTEMPT);
       }
@@ -317,23 +319,36 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
   }
 
   public void speakDelayed(String text) {
-    SpeakOptions speakOptions =
-        SpeakOptions.create()
-            .setFlags(
-                FeedbackItem.FLAG_NO_HISTORY
-                    | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL);
-    pipeline.returnFeedback(
-        // TODO: Add performance EventId support for speech commands.
-        EVENT_ID_UNTRACKED,
-        Feedback.speech(text, speakOptions).setDelayMs(RECOGNITION_SPEECH_DELAY_MS));
+    AssistantVoiceSpeaker.get(talkbackContext)
+        .speak(
+            AssistantVoiceSpeaker.OWNER_ASSISTANT,
+            text,
+            false,
+            () -> {
+              SpeakOptions speakOptions =
+                  SpeakOptions.create()
+                      .setFlags(
+                          FeedbackItem.FLAG_NO_HISTORY
+                              | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL);
+              pipeline.returnFeedback(
+                  EVENT_ID_UNTRACKED,
+                  Feedback.speech(text, speakOptions).setDelayMs(RECOGNITION_SPEECH_DELAY_MS));
+            });
   }
 
   private void speak(String text) {
-    SpeakOptions speakOptions =
-        SpeakOptions.create()
-            .setFlags(
-                FeedbackItem.FLAG_NO_HISTORY
-                    | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL);
-    pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(text, speakOptions));
+    AssistantVoiceSpeaker.get(talkbackContext)
+        .speak(
+            AssistantVoiceSpeaker.OWNER_ASSISTANT,
+            text,
+            false,
+            () -> {
+              SpeakOptions speakOptions =
+                  SpeakOptions.create()
+                      .setFlags(
+                          FeedbackItem.FLAG_NO_HISTORY
+                              | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL);
+              pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(text, speakOptions));
+            });
   }
 }
