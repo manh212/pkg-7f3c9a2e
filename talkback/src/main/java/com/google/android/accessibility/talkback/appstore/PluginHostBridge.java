@@ -12,6 +12,8 @@ import android.os.Environment;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -23,6 +25,8 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * Generic host bridge for all Meridian `.mpk` plugins. Provides stable access to Meridian speech,
@@ -389,5 +393,129 @@ public final class PluginHostBridge {
     } catch (Throwable ignored) {
       return false;
     }
+  }
+
+  // --- Accessibility Tree, Screen Interaction & Context ---
+
+  @Nullable
+  public static AccessibilityNodeInfo getRootInActiveWindow() {
+    return AssistantPluginCapabilities.getRootInActiveWindow();
+  }
+
+  @NonNull
+  public static List<AccessibilityWindowInfo> getAccessibilityWindows() {
+    return AssistantPluginCapabilities.getAccessibilityWindows();
+  }
+
+  @Nullable
+  public static String getActivePackageName() {
+    return AssistantPluginCapabilities.getActivePackageName();
+  }
+
+  @NonNull
+  public static String getFocusedNodeText() {
+    return AssistantPluginCapabilities.getFocusedNodeText();
+  }
+
+  @NonNull
+  public static String captureScreenText() {
+    return AssistantPluginCapabilities.captureScreenText();
+  }
+
+  public static boolean clickNodeByLabel(@NonNull String label, boolean longClick) {
+    return AssistantPluginCapabilities.clickNodeByLabel(label, longClick);
+  }
+
+  // --- Device Controls (QuickControls: Flashlight, Wi-Fi, Bluetooth, Brightness, etc.) ---
+
+  @Nullable
+  public static Boolean getDeviceSwitchState(
+      @NonNull Context context, @NonNull String controlName) {
+    return AssistantPluginCapabilities.getDeviceSwitchState(context, controlName);
+  }
+
+  @NonNull
+  public static String setDeviceSwitch(
+      @NonNull Context context, @NonNull String controlName, boolean on) {
+    return AssistantPluginCapabilities.setDeviceSwitch(context, controlName, on);
+  }
+
+  public static int getDeviceSliderValue(
+      @NonNull Context context, @NonNull String controlName) {
+    return AssistantPluginCapabilities.getDeviceSliderValue(context, controlName);
+  }
+
+  @NonNull
+  public static String setDeviceSliderValue(
+      @NonNull Context context, @NonNull String controlName, int value) {
+    return AssistantPluginCapabilities.setDeviceSliderValue(context, controlName, value);
+  }
+
+  public static boolean openDeviceControlSettings(
+      @NonNull Context context, @NonNull String controlName) {
+    return AssistantPluginCapabilities.openDeviceControlSettings(context, controlName);
+  }
+
+  // --- Multi-turn Voice Listening, AI & Offline Screen Engine ---
+
+  public static boolean listenForSpeech(@NonNull Consumer<String> onResult) {
+    return AssistantPluginCapabilities.listenForSpeech(onResult);
+  }
+
+  public static void cancelSpeechListening() {
+    AssistantPluginCapabilities.cancelSpeechListening();
+  }
+
+  public static boolean runOfflineTask(@NonNull String goal) {
+    return AssistantPluginCapabilities.runOfflineTask(goal);
+  }
+
+  public static boolean runAiTask(@NonNull String goal) {
+    return AssistantPluginCapabilities.runAiTask(goal);
+  }
+
+  public static void askAiText(
+      @NonNull Context context,
+      @NonNull String prompt,
+      @NonNull BiConsumer<String, String> onResult) {
+    AssistantPluginCapabilities.askAiText(context, prompt, onResult);
+  }
+
+  // --- Clipboard, Apps, Contacts, Calls & Accessible Overlay Dialogs ---
+
+  @NonNull
+  public static String getClipboardText(@NonNull Context context) {
+    return AssistantPluginCapabilities.getClipboardText(context);
+  }
+
+  public static boolean setClipboardText(@NonNull Context context, @NonNull String text) {
+    return AssistantPluginCapabilities.setClipboardText(context, text);
+  }
+
+  @NonNull
+  public static List<String> getInstalledApps(@NonNull Context context) {
+    return AssistantPluginCapabilities.getInstalledApps(context);
+  }
+
+  public static boolean launchApp(@NonNull Context context, @NonNull String packageName) {
+    return AssistantPluginCapabilities.launchApp(context, packageName);
+  }
+
+  @NonNull
+  public static List<String> searchContacts(
+      @NonNull Context context, @NonNull String query) {
+    return AssistantPluginCapabilities.searchContacts(context, query);
+  }
+
+  public static boolean placeCall(@NonNull Context context, @NonNull String number) {
+    return AssistantPluginCapabilities.placeCall(context, number);
+  }
+
+  public static void showOverlayChooser(
+      @NonNull Context context,
+      @NonNull String title,
+      @NonNull List<String> items,
+      @NonNull Consumer<Integer> onSelected) {
+    AssistantPluginCapabilities.showOverlayChooser(context, title, items, onSelected);
   }
 }

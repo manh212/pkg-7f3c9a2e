@@ -87,6 +87,26 @@ object AppEnhancementIntegration {
       }
     }
 
+    // Auto-discover any future a11y_* plugin installed from the App Store so adding new app
+    // accessibility plugins in meridian-data never requires a main Meridian APK update.
+    for (manifest in PluginManager.listInstalledPlugins(app)) {
+      if (!manifest.id.startsWith("a11y_") || manifest.id in ALL_PLUGIN_IDS) continue
+      val entryClass = manifest.entryClass?.takeIf { it.isNotBlank() } ?: continue
+      try {
+        val clazz = PluginManager.loadClassOrNull(app, manifest.id, entryClass) ?: continue
+        val instance = clazz.getDeclaredConstructor().newInstance()
+        if (instance is AppAccessibilityPlugin) {
+          loaded += instance
+          val script = instance.createCollapseScript()
+          if (script is CollapseScript) {
+            dynamicCollapse[script.packageName()] = script
+          }
+        }
+      } catch (t: Throwable) {
+        LogUtils.w(TAG, "Dynamic load failed for extra a11y plugin %s (%s): %s", manifest.id, entryClass, t)
+      }
+    }
+
     AppEnhancementPlugins.setPlugins(installedMask, dynamicMask, loaded)
     CollapseScripts.setDynamicScripts(dynamicCollapse)
     TraversalTreeCache.clear("app_enhancement_plugins_synced")

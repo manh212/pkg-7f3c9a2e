@@ -49,6 +49,7 @@ object MeridianAssistantIntegration {
 
   @Volatile private var cachedPlugin: AssistantPluginBridge? = null
   @Volatile private var cachedVersion: Int = -1
+  private val inPluginDispatch = ThreadLocal<Boolean>()
 
   @JvmStatic
   fun isInstalled(context: Context): Boolean =
@@ -91,6 +92,26 @@ object MeridianAssistantIntegration {
     return cachedPlugin
   }
 
+  /**
+   * Gives the dynamically loaded {@code meridian_assistant.mpk} plugin first priority to handle
+   * any voice command before the host's built-in processor runs. Protected against re-entrancy
+   * when the plugin delegates back to {@code host.runHostVoiceCommand(...)}.
+   */
+  @JvmStatic
+  fun handleVoiceCommand(context: Context, text: String): Boolean {
+    if (inPluginDispatch.get() == true) return false
+    val plugin = getPlugin(context) ?: return false
+    inPluginDispatch.set(true)
+    return try {
+      plugin.handleVoiceCommand(context, text, hostCallbacks)
+    } catch (t: Throwable) {
+      LogUtils.e(TAG, t, "meridian_assistant.handleVoiceCommand failed")
+      false
+    } finally {
+      inPluginDispatch.set(false)
+    }
+  }
+
   @JvmStatic
   fun triggerAssistant(context: Context, initialQuery: String? = null): Boolean {
     val plugin = getPlugin(context)
@@ -113,7 +134,11 @@ object MeridianAssistantIntegration {
         SharedPreferencesUtils.getSharedPreferences(context)
 
       override fun speak(context: Context, text: String) {
-        Toast.makeText(context.applicationContext, text, Toast.LENGTH_SHORT).show()
+        if (TalkBackService.getInstance() != null) {
+          PluginHostBridge.speak(text, false)
+        } else {
+          Toast.makeText(context.applicationContext, text, Toast.LENGTH_SHORT).show()
+        }
       }
 
       override fun openAssistantDialog(context: Context) {
