@@ -186,6 +186,11 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
+        <service
+            android:name="com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <activity
             android:name="com.google.android.accessibility.talkback.licensing.ForumActivity"
             android:exported="false"
