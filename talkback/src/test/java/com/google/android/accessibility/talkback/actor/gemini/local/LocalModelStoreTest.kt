@@ -112,14 +112,16 @@ class LocalModelStoreTest {
   }
 
   @Test
-  fun onlyTheGemma4ModelsThatWereTriedAreNotMarkedExperimental() {
-    assertEquals(listOf("e2b", "e4b"), LocalModel.entries.filter { !it.experimental }.map { it.id })
+  fun theTaskModelsAndTheTriedGemma4ModelsAreNotMarkedExperimental() {
+    assertEquals(
+      listOf("qwen35-0.8b-int8", "qwen3-1.7b-int4", "qwen35-2b-int8", "qwen35-4b-int4", "e2b", "e4b"),
+      LocalModel.entries.filter { !it.experimental }.map { it.id })
   }
 
   @Test
   fun managingListsCompleteModelsAndUnfinishedDownloadsSeparately() {
-    val small = LocalModel.fromId("smolvlm2-500m")!!
-    val other = LocalModel.fromId("internvl3-1b")!!
+    val small = LocalModel.fromId("qwen35-0.8b-int8")!!
+    val other = LocalModel.fromId("qwen35-vl-0.8b")!!
     RandomAccessFile(store.file(small), "rw").use { it.setLength(small.sizeBytes) }
     ModelFiles.partFile(store.file(other)).writeBytes(ByteArray(1234))
 
@@ -130,7 +132,7 @@ class LocalModelStoreTest {
 
   @Test
   fun aModelWithAPartAndAFullFileIsNotListedAsUnfinished() {
-    val small = LocalModel.fromId("smolvlm2-500m")!!
+    val small = LocalModel.fromId("qwen35-0.8b-int8")!!
     RandomAccessFile(store.file(small), "rw").use { it.setLength(small.sizeBytes) }
     ModelFiles.partFile(store.file(small)).writeBytes(ByteArray(10))
     assertTrue(store.unfinishedDownloads().isEmpty())
@@ -138,7 +140,7 @@ class LocalModelStoreTest {
 
   @Test
   fun deletingTheOnlyModelFreesAllTheStorage() {
-    val small = LocalModel.fromId("smolvlm2-500m")!!
+    val small = LocalModel.fromId("qwen35-0.8b-int8")!!
     RandomAccessFile(store.file(small), "rw").use { it.setLength(small.sizeBytes) }
     store.delete(small)
     assertTrue(store.installedModels().isEmpty())
