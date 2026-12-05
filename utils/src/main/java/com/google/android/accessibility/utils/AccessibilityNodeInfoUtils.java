@@ -603,7 +603,9 @@ public class AccessibilityNodeInfoUtils {
                             ZaloAccessibilityHelper.filterContentDescription(
                                 node,
                                 ShopeeAccessibilityHelper.filterContentDescription(
-                                    node, node.getContentDescription()))))))));
+                                    node,
+                                    XiaomiRecentsAccessibilityHelper.filterContentDescription(
+                                        node, node.getContentDescription())))))))));
     if (!TextUtils.isEmpty(contentDescription)
         && (TextUtils.getTrimmedLength(contentDescription) > 0)) {
       return contentDescription;
@@ -986,7 +988,8 @@ public class AccessibilityNodeInfoUtils {
                 || MessengerAccessibilityHelper.shouldHideNode(node)
                 || FacebookAccessibilityHelper.shouldHideNode(node)
                 || GrabAccessibilityHelper.shouldHideNode(node)
-                || BeAccessibilityHelper.shouldHideNode(node)))) {
+                || BeAccessibilityHelper.shouldHideNode(node)
+                || XiaomiRecentsAccessibilityHelper.shouldHideNode(node)))) {
       LogUtils.v(TAG, "Don't focus, hidden by override/app rule");
       return false;
     }
@@ -1293,7 +1296,8 @@ public class AccessibilityNodeInfoUtils {
                   || MessengerAccessibilityHelper.shouldHideNode(child)
                   || FacebookAccessibilityHelper.shouldHideNode(child)
                   || GrabAccessibilityHelper.shouldHideNode(child)
-                  || BeAccessibilityHelper.shouldHideNode(child)))
+                  || BeAccessibilityHelper.shouldHideNode(child)
+                  || XiaomiRecentsAccessibilityHelper.shouldHideNode(child)))
           || WebInterfaceUtils.supportsWebActions(child)) {
         continue;
       }
