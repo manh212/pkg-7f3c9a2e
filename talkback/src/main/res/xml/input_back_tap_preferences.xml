@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="true"
+      android:key="pref_back_tap_enabled"
+      android:title="@string/pref_back_tap_enabled_title" />
+  <ListPreference
+      android:defaultValue="@string/pref_back_tap_sensitivity_default"
+      android:dependency="pref_back_tap_enabled"
+      android:dialogTitle="@string/title_pref_back_tap_sensitivity"
+      android:entries="@array/pref_back_tap_sensitivity_entries"
+      android:entryValues="@array/pref_back_tap_sensitivity_values"
+      android:key="@string/pref_back_tap_sensitivity_key"
+      android:summary="%s"
+      android:title="@string/title_pref_back_tap_sensitivity" />
+</PreferenceScreen>

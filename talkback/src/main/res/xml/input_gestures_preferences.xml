@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+  <ListPreference
+      android:defaultValue="@string/pref_gesture_set_value_default"
+      android:entries="@array/pref_gesture_set_entries"
+      android:entryValues="@array/pref_gesture_set_values"
+      android:key="@string/pref_gesture_set_key"
+      android:summary="%s"
+      android:title="@string/pref_gesture_set_key_title" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="true"
+      android:key="pref_extended_two_finger_gestures"
+      android:summary="@string/extended_gestures_summary"
+      android:title="@string/extended_gestures_title" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="true"
+      android:key="@string/pref_two_finger_rotation_key"
+      android:summary="@string/two_finger_rotation_summary"
+      android:title="@string/two_finger_rotation_title" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_practice_gestures_entry_point_key"
+      android:title="@string/practice_gestures_title" />
+</PreferenceScreen>
