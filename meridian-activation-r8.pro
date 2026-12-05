@@ -177,10 +177,18 @@
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.actor.gemini.local.ModelFiles$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.KeyboardModule { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.KeyboardModule$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.AssistantHostCallbacks { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.AssistantHostCallbacks$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.AssistantPluginBridge { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.AssistantPluginBridge$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.KeyboardSoundFiles { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.KeyboardSoundFiles$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginManager { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginManager$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.collapse.CollapseScript { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.collapse.CollapseScript$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.collapse.CollapsedItem { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.collapse.CollapsedItem$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.contextmenu.ContextMenu { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.contextmenu.ContextMenu$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.contextmenu.ContextMenuItem { *; }
@@ -263,6 +271,8 @@
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.AccessibilityEventUtils$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.AccessibilityNodeInfoUtils { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.AccessibilityNodeInfoUtils$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.AppAccessibilityPlugin { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.AppAccessibilityPlugin$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.Performance { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.Performance$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.Role { *; }
