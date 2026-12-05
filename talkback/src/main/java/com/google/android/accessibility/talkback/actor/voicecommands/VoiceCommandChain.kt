@@ -49,15 +49,17 @@ object VoiceCommandChain {
    */
   @JvmStatic
   fun split(command: String, keywords: Keywords): List<String> {
-    val words = tokens(command)
+    val accentedWords =
+      VoiceCommandMatcher.normalize(command).split(' ').filter { it.isNotEmpty() }
+    val plainWords = accentedWords.map { VoiceCommandMatcher.stripDiacritics(it) }
     val parts = mutableListOf<String>()
     var current = mutableListOf<String>()
     var index = 0
-    while (index < words.size) {
+    while (index < plainWords.size) {
       val connector =
         keywords.connectorTokens.firstOrNull { connector ->
-          words.size - index >= connector.size &&
-            words.subList(index, index + connector.size) == connector
+          plainWords.size - index >= connector.size &&
+            plainWords.subList(index, index + connector.size) == connector
         }
       if (connector != null) {
         if (current.isNotEmpty()) {
@@ -66,7 +68,7 @@ object VoiceCommandChain {
         }
         index += connector.size
       } else {
-        current.add(words[index])
+        current.add(accentedWords[index])
         index++
       }
     }

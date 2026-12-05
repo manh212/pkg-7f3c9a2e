@@ -47,6 +47,18 @@ object VoiceCommandDeviceActions {
 
   private data class SwitchSpec(val control: QuickControl, val names: List<String>)
 
+  @Volatile private var cachedControls: QuickControls? = null
+
+  private fun quickControls(context: Context): QuickControls {
+    cachedControls?.let { return it }
+    return synchronized(this) {
+      cachedControls ?: QuickControls(context.applicationContext).also { qc ->
+        qc.start {}
+        cachedControls = qc
+      }
+    }
+  }
+
   private val switchSpecs = listOf(
     SwitchSpec(QuickControl.FLASHLIGHT, listOf("den pin", "den flash", "flashlight", "torch")),
     SwitchSpec(QuickControl.WIFI, listOf("wifi", "wi fi", "mang wifi")),
@@ -292,7 +304,7 @@ object VoiceCommandDeviceActions {
     if (rest.isEmpty()) return false
     val spec = switchSpecs.firstOrNull { it.names.any { name -> rest == name } } ?: return false
 
-    val controls = QuickControls(context.applicationContext)
+    val controls = quickControls(context)
     val label = context.getString(spec.control.title)
     val current = controls.isOn(spec.control)
     if (current != null && current == targetOn) {
@@ -328,7 +340,7 @@ object VoiceCommandDeviceActions {
   }
 
   private fun tryBrightness(context: Context, norm: String, speak: (String) -> Unit): Boolean {
-    val controls = QuickControls(context.applicationContext)
+    val controls = quickControls(context)
     val state = controls.slider(QuickControl.BRIGHTNESS)
 
     if (increaseBrightness.any { norm == it || norm.startsWith("$it ") }) {

@@ -54,8 +54,11 @@ object VoiceCommandMessages {
     messengerNames: List<String> = listOf("messenger"),
   ) {
     val messagePrefixTokens: List<List<String>> = tokenSets(messagePrefixes)
+    val messagePrefixAccentedTokens: List<List<String>> = accentedTokenSets(messagePrefixes)
     val describeScreenPrefixTokens: List<List<String>> = tokenSets(describeScreenPrefixes)
+    val describeScreenPrefixAccentedTokens: List<List<String>> = accentedTokenSets(describeScreenPrefixes)
     val describeImagePrefixTokens: List<List<String>> = tokenSets(describeImagePrefixes)
+    val describeImagePrefixAccentedTokens: List<List<String>> = accentedTokenSets(describeImagePrefixes)
     val appConnectorTokens: Set<String> =
       appConnectors.map { plain(it) }.filter { it.isNotEmpty() }.toSet()
     val zaloTokens: List<List<String>> = tokenSets(zaloNames)
@@ -111,13 +114,17 @@ object VoiceCommandMessages {
   fun parseCommand(command: String, keywords: Keywords): Request? {
     val tokenized = Tokenized(command)
     if (tokenized.plain.isEmpty()) return null
+    val hasDiacritics = tokenized.hasDiacritics
     // A description send first: its phrases start with "gửi" too.
-    for ((prefixes, screen) in
+    for ((accentedPrefixes, plainPrefixes, screen) in
       listOf(
-        keywords.describeScreenPrefixTokens to true,
-        keywords.describeImagePrefixTokens to false,
+        Triple(keywords.describeScreenPrefixAccentedTokens, keywords.describeScreenPrefixTokens, true),
+        Triple(keywords.describeImagePrefixAccentedTokens, keywords.describeImagePrefixTokens, false),
       )) {
-      val used = matchPrefix(tokenized.plain, prefixes) ?: continue
+      val used =
+        if (hasDiacritics) matchPrefix(tokenized.accented, accentedPrefixes)
+        else matchPrefix(tokenized.plain, plainPrefixes)
+      if (used == null) continue
       var index = used
       val (app, afterApp) = appAfter(tokenized.plain, index, keywords)
       index = afterApp
@@ -128,7 +135,9 @@ object VoiceCommandMessages {
       if (recipient.isBlank()) return Request(app ?: trailingApp, null, screen)
       return Request(app ?: trailingApp, recipient, screen)
     }
-    val used = matchPrefix(tokenized.plain, keywords.messagePrefixTokens) ?: return null
+    val used =
+      (if (hasDiacritics) matchPrefix(tokenized.accented, keywords.messagePrefixAccentedTokens)
+      else matchPrefix(tokenized.plain, keywords.messagePrefixTokens)) ?: return null
     var index = used
     val (app, afterApp) = appAfter(tokenized.plain, index, keywords)
     index = afterApp
@@ -380,6 +389,16 @@ object VoiceCommandMessages {
       .filter { it.isNotEmpty() }
       .sortedByDescending { it.size }
 
+  private fun accentedTokenSets(phrases: List<String>): List<List<String>> =
+    phrases
+      .map {
+        VoiceCommandMatcher.normalize(it)
+          .split(' ')
+          .filter { token -> token.isNotEmpty() }
+      }
+      .filter { it.isNotEmpty() }
+      .sortedByDescending { it.size }
+
   private fun List<String>.startsWith(prefix: List<String>): Boolean =
     size >= prefix.size && subList(0, prefix.size) == prefix
 
@@ -390,23 +409,32 @@ object VoiceCommandMessages {
   private class Tokenized(command: String) {
     val words: List<String> =
       command.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val accented: List<String>
     val plain: List<String>
     val wordOf: List<Int>
+    val hasDiacritics: Boolean
 
     init {
+      val accentedTokens = mutableListOf<String>()
       val tokens = mutableListOf<String>()
       val owners = mutableListOf<Int>()
+      var anyDiacritics = false
       words.forEachIndexed { index, word ->
         VoiceCommandMatcher.normalize(word)
           .split(' ')
           .filter { it.isNotEmpty() }
           .forEach { token ->
-            tokens.add(VoiceCommandMatcher.stripDiacritics(token))
+            val stripped = VoiceCommandMatcher.stripDiacritics(token)
+            if (stripped != token) anyDiacritics = true
+            accentedTokens.add(token)
+            tokens.add(stripped)
             owners.add(index)
           }
       }
+      accented = accentedTokens
       plain = tokens
       wordOf = owners
+      hasDiacritics = anyDiacritics
     }
 
     /** The said words from the word holding plain token [flatIndex] on. */

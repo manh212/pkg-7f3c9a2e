@@ -94,7 +94,7 @@ object VoiceCommandCallDialog {
       AlertDialog.Builder(context)
         .setTitle(context.getString(R.string.voice_call_choose_platform_title, displayName))
         .setItems(labels) { _, which -> options[which].run() }
-        .setNegativeButton(android.R.string.cancel, null)
+        .setNegativeButton(R.string.voice_commands_nevermind, null)
         .create()
     showOverlay(dialog)
   }
@@ -139,7 +139,7 @@ object VoiceCommandCallDialog {
       AlertDialog.Builder(context)
         .setTitle(context.getString(R.string.voice_message_choose_platform_title, displayName))
         .setItems(labels) { _, which -> onSelected(apps[which]) }
-        .setNegativeButton(android.R.string.cancel, null)
+        .setNegativeButton(R.string.voice_commands_nevermind, null)
         .create()
     showOverlay(dialog)
   }
@@ -160,7 +160,7 @@ object VoiceCommandCallDialog {
       AlertDialog.Builder(context)
         .setTitle(title)
         .setItems(items) { _, which -> onSelected(items[which]) }
-        .setNegativeButton(android.R.string.cancel, null)
+        .setNegativeButton(R.string.voice_commands_nevermind, null)
         .create()
     showOverlay(dialog)
   }

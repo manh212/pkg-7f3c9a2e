@@ -243,7 +243,7 @@ public class VoiceCommandProcessor {
   /* How long the reading of a description may take before the question is asked anyway. */
   private static final long SPEECH_MAX_MS = 60000;
 
-  private static final long CONFIRMATION_TIMEOUT_MS = 10000;
+  private static final long CONFIRMATION_TIMEOUT_MS = 15000;
   private static final long AI_FALLBACK_TIMEOUT_MS = 12000;
   private static final long REPEAT_INTERVAL_MS = 350;
   private static final long MACRO_STEP_INTERVAL_MS = 500;
@@ -557,6 +557,16 @@ public class VoiceCommandProcessor {
       return true;
     }
 
+    // Give the dynamically loaded meridian_assistant.mpk plugin first priority on voice commands
+    // so assistant logic can be upgraded via meridian-data without a main APK release.
+    if (!isPartialResult
+        && !chainedPart
+        && com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
+            .handleVoiceCommand(service, command)) {
+      noteCommandRan();
+      return true;
+    }
+
     if (!isPartialResult
         && VoiceCommandDeviceActions.tryHandle(
             service,
@@ -606,15 +616,17 @@ public class VoiceCommandProcessor {
       return true;
     }
         if (!isPartialResult && !chainedPart) {
-      // A sentence that matched nothing may still be a chain of commands joined by a
-      // connector: each part runs in order, and a part nothing recognizes is skipped.
-      if (tryChainedCommands(command, eventId)) {
-        return true;
-      }
-      // Tier 2: Always try Meridian Assistant's offline screen/multi-step engine BEFORE any AI call.
+      // Tier 2: Try Meridian Assistant's offline screen/multi-step engine BEFORE splitting as
+      // a generic voice chain, so multi-step UI commands ("bấm vào X rồi bấm vào Y",
+      // "bấm vào tìm kiếm rồi gõ ...") keep diacritics and wait for each screen to settle.
       if (allowTaskFallback
           && com.google.android.accessibility.talkback.taskassistant.TaskAssistant
               .runOfflineFromVoice(service, command)) {
+        return true;
+      }
+      // A sentence that matched nothing may still be a chain of built-in commands joined by a
+      // connector: each part runs in order, and a part nothing recognizes is skipped.
+      if (tryChainedCommands(command, eventId)) {
         return true;
       }
       // Tier 3: Fall back to AI (VoiceCommandAi or configured TaskAssistant AI).
