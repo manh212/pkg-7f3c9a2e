@@ -192,7 +192,12 @@ internal object KeyboardStore {
   }
 
   private fun syncIntegrations(context: Context) {
-    syncIntegrations(context)
+    KeyboardModule.syncComponents(context)
+    VnspeakIntegration.syncService(context)
+    MeridianLauncherIntegration.syncLauncher(context)
+    RecorderIntegration.syncRecorder(context)
+    AppEnhancementIntegration.sync(context)
+    MeridianAssistantIntegration.syncAssistant(context)
   }
 
   fun installPlugin(context: Context, release: KeyboardCatalog.PluginRelease) {
