@@ -229,14 +229,6 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
     }
 
     @Override
-    public boolean onPerformAccessibilityAction(View host, int action, Bundle args) {
-      if (wrapped != null) {
-        return wrapped.onPerformAccessibilityAction(host, action, args);
-      }
-      return super.onPerformAccessibilityAction(host, action, args);
-    }
-
-    @Override
     public AccessibilityNodeProviderCompat getAccessibilityNodeProvider(View host) {
       if (wrapped != null) {
         return wrapped.getAccessibilityNodeProvider(host);
