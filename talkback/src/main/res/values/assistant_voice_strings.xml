@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_voice_prompt_title">Tải giọng nói trợ lý</string>
+    <string name="assistant_voice_prompt_message">Bạn có muốn tải giọng nói riêng cho trợ lý không? Dữ liệu sẽ tự động tải trong nền. Nếu không, ứng dụng sẽ dùng giọng mặc định của trình đọc màn hình.</string>
+    <string name="assistant_voice_setting_title">Giọng nói trợ lý</string>
+    <string name="assistant_voice_ready_delete_summary">Đang sử dụng · Nhấn để xóa</string>
+    <string name="assistant_voice_not_downloaded_summary">Đang dùng giọng trình đọc màn hình · Nhấn để tải</string>
+    <string name="assistant_voice_downloading_summary">Đang tải xuống (%1$d%%) · Nhấn để hủy</string>
+    <string name="assistant_voice_downloading_notification">Đang tải giọng nói trợ lý (%1$d%%)</string>
+    <string name="assistant_voice_delete_title">Xóa giọng nói trợ lý</string>
+    <string name="assistant_voice_delete_message">Sau khi xóa, trợ lý sẽ chuyển về sử dụng giọng mặc định của trình đọc màn hình.</string>
+    <string name="assistant_voice_delete_confirm">Xóa</string>
+    <string name="assistant_voice_download_confirm">Tải xuống</string>
+</resources>
