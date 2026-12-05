@@ -66,7 +66,7 @@ object OnDeviceAiSettings {
    * are already on the phone, so that they can still be chosen or deleted.
    */
   fun modelsFor(totalRamBytes: Long, isInstalled: (LocalModel) -> Boolean): List<LocalModel> =
-    LocalModel.entries.filter { fits(it, totalRamBytes) || isInstalled(it) }
+    LocalModel.entries.filter { it.supportsVision && (fits(it, totalRamBytes) || isInstalled(it)) }
 
   /**
    * The model to use when the user has not chosen one: Gemma 4 E2B when it fits, otherwise the
@@ -77,7 +77,7 @@ object OnDeviceAiSettings {
       return LocalModel.E2B
     }
     return LocalModel.entries
-      .filter { fits(it, totalRamBytes) }
+      .filter { it.supportsVision && fits(it, totalRamBytes) }
       .sortedWith(compareBy<LocalModel> { it.experimental }.thenByDescending { it.sizeBytes })
       .firstOrNull() ?: LocalModel.E2B
   }

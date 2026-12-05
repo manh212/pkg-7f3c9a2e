@@ -30,7 +30,9 @@ class LocalModelStore(private val dir: File) {
 
   /** The model to run: [preferred] if it is installed, otherwise any installed model. */
   fun installed(preferred: LocalModel?): LocalModel? =
-    listOfNotNull(preferred).plus(LocalModel.entries).firstOrNull { isInstalled(it) }
+    listOfNotNull(preferred)
+      .plus(LocalModel.entries.filter { it.supportsVision })
+      .firstOrNull { isInstalled(it) }
 
   fun delete(model: LocalModel) {
     file(model).delete()
