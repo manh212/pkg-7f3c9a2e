@@ -21,6 +21,16 @@ class AssistantVoiceTest {
   }
 
   @Test
+  fun splitForFastPlayback_splitsLongOpeningSentenceAtClause() {
+    val text =
+      "Để di chuyển từng mục trên màn hình, bạn vuốt một ngón sang phải để tới mục tiếp theo và vuốt sang trái để lùi lại."
+    val chunks = KokoroPhonemes.splitForFastPlayback(text)
+    assertTrue(chunks.size >= 2)
+    assertTrue(chunks.first().length <= 68)
+    assertTrue(chunks.first().endsWith(","))
+  }
+
+  @Test
   fun adaptToKokoroVocab_mapsTonesAndConsonants() {
     val adapted = KokoroPhonemes.adaptToKokoroVocab("tʃe-1 ɗa2 ʐa3 ɓa4 ma5 ma6")
     assertEquals("ʧæ→ da↘ ʒa↗ ba↓ maʔ↗ maʔ↓", adapted)
