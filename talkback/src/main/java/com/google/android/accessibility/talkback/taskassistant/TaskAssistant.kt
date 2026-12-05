@@ -326,12 +326,20 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   override fun changed(state: TaskState, message: String) {
     if (closed || state == lastState) return
     lastState = state
-    if (state in setOf(TaskState.FINISHED, TaskState.FAILED, TaskState.CANCELLED, TaskState.PAUSED)) announce(message)
+    val displayMessage = formatUserMessage(message)
+    if (state in setOf(TaskState.CANCELLED, TaskState.PAUSED)) announce(displayMessage)
     if (state == TaskState.FINISHED || state == TaskState.FAILED) {
-      display(MaterialComponentUtils.alertDialogBuilder(service).setTitle(R.string.task_result).setMessage(message)
+      display(MaterialComponentUtils.alertDialogBuilder(service).setTitle(R.string.task_result).setMessage(displayMessage)
         .setPositiveButton(R.string.task_close, null).setNeutralButton(R.string.task_new) { _, _ -> showEntry() })
     }
   }
+
+  private fun formatUserMessage(message: String): String =
+    if (message.contains("tf_lite_vision_encoder", ignoreCase = true)) {
+      "Mô hình AI cục bộ hiện tại không hỗ trợ xử lý hình ảnh. Hãy cập nhật gói AI cục bộ hoặc chọn mô hình hỗ trợ ảnh."
+    } else {
+      message
+    }
 
   private fun announce(text: String) {
     service.speechController.speak(text, Performance.EVENT_ID_UNTRACKED,

@@ -74,7 +74,17 @@ object TaskProtocol {
 
   val dragDirections = setOf("len", "xuong", "trai", "phai")
 
+  fun normalizeAccented(text: String): String =
+    Normalizer.normalize(text.lowercase(java.util.Locale.ROOT), Normalizer.Form.NFC)
+      .replace(Regex("\\s+"), " ").trim()
+
   fun labelScore(wanted: String, candidate: String): Int {
+    val accA = normalizeAccented(wanted)
+    val accB = normalizeAccented(candidate)
+    if (accA.isNotEmpty() && accB.isNotEmpty()) {
+      if (accA == accB) return 5
+      if (accA.contains(accB) || accB.contains(accA)) return 4
+    }
     val a = normalize(wanted)
     val b = normalize(candidate)
     if (a.isEmpty() || b.isEmpty()) return if (a == b) 3 else 0
