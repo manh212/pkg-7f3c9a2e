@@ -211,4 +211,17 @@ class OfflineTaskTest {
 
   private fun node(id: String, label: String, action: String = "") =
     TaskNode(id, label, "", "", setOf(action).filter { it.isNotBlank() }.toSet())
+
+  @Test
+  fun parse_clickSearchThenGoText() {
+    assertEquals(
+      OfflineTaskCommand.Sequence(
+        listOf(
+          OfflineTaskCommand.Click("tìm kiếm"),
+          OfflineTaskCommand.Input("xin chào"),
+        )
+      ),
+      OfflineTaskCommand.parse("Bấm vào tìm kiếm rồi gõ xin chào."),
+    )
+  }
 }
