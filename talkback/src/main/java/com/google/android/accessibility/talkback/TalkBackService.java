@@ -101,6 +101,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.os.UserManagerCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker;
 import com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge;
 import com.google.android.accessibility.material.flags.MaterialFlags;
 import com.google.android.accessibility.talkback.sandflyai.SandflyAi;
@@ -947,6 +948,14 @@ public class TalkBackService extends AccessibilityServiceCompat
   private Configuration lastConfiguration;
 
   private InputDeviceMonitor inputDeviceMonitor;
+
+  @Override
+  public void onTrimMemory(int level) {
+    super.onTrimMemory(level);
+    if (level >= TRIM_MEMORY_RUNNING_LOW) {
+      AssistantVoiceSpeaker.get(this).onTrimMemory();
+    }
+  }
 
   @Override
   public void onCreate() {
