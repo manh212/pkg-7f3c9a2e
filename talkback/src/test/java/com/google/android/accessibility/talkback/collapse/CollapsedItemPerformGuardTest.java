@@ -29,9 +29,11 @@ import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.collapse.CollapseTestTrees.FacebookCommentTree;
 import com.google.android.accessibility.talkback.contextmenu.ContextMenuItem;
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.PerformActionUtils;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
+import java.util.Collections;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -132,6 +134,17 @@ public class CollapsedItemPerformGuardTest {
 
   @Before
   public void setUp() {
+    AppEnhancementPlugins.setPlugins(
+        AppEnhancementPlugins.ZALO
+            | AppEnhancementPlugins.MESSENGER
+            | AppEnhancementPlugins.FACEBOOK
+            | AppEnhancementPlugins.YOUTUBE
+            | AppEnhancementPlugins.PLAY_STORE
+            | AppEnhancementPlugins.CHATGPT
+            | AppEnhancementPlugins.BAOMOI,
+        0,
+        Collections.emptyList());
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
     context = RuntimeEnvironment.getApplication();
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
     prefs.edit().clear().commit();
@@ -145,6 +158,8 @@ public class CollapsedItemPerformGuardTest {
 
   @After
   public void tearDown() {
+    AppEnhancementPlugins.setPlugins(0, 0, Collections.emptyList());
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
     CollapsedItemActions.resetNodeRefresherForTest();
     CollapsedItemActions.resetSimulatedTapperForTest();
   }

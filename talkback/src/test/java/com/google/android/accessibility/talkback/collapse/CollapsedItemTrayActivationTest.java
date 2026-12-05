@@ -35,11 +35,13 @@ import com.google.android.accessibility.talkback.collapse.CollapseTestTrees.Face
 import com.google.android.accessibility.talkback.collapse.CollapseTestTrees.FacebookTrayTree;
 import com.google.android.accessibility.talkback.collapse.CollapseTestTrees.YouTubeTree;
 import com.google.android.accessibility.talkback.contextmenu.ContextMenuItem;
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.PerformActionUtils;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.After;
@@ -169,6 +171,17 @@ public class CollapsedItemTrayActivationTest {
 
   @Before
   public void setUp() {
+    AppEnhancementPlugins.setPlugins(
+        AppEnhancementPlugins.ZALO
+            | AppEnhancementPlugins.MESSENGER
+            | AppEnhancementPlugins.FACEBOOK
+            | AppEnhancementPlugins.YOUTUBE
+            | AppEnhancementPlugins.PLAY_STORE
+            | AppEnhancementPlugins.CHATGPT
+            | AppEnhancementPlugins.BAOMOI,
+        0,
+        Collections.emptyList());
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
     context = RuntimeEnvironment.getApplication();
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
     prefs.edit().clear().commit();
@@ -188,6 +201,8 @@ public class CollapsedItemTrayActivationTest {
 
   @After
   public void tearDown() {
+    AppEnhancementPlugins.setPlugins(0, 0, Collections.emptyList());
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
     CollapsedItemActions.resetFocusNodeProviderForTest();
     CollapsedItemActions.resetSimulatedTapperForTest();
     MenuAutomation.resetForTest();

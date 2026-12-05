@@ -26,8 +26,12 @@ import static org.robolectric.Shadows.shadowOf;
 import android.graphics.Rect;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
 import com.google.android.accessibility.utils.MessengerAccessibilityHelper;
 import com.google.android.accessibility.utils.Role;
+import java.util.Collections;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -53,6 +57,27 @@ public class MessengerCollapseScriptTest {
     info.setClickable(clickable);
     info.setLongClickable(longClickable);
     return AccessibilityNodeInfoCompat.wrap(info);
+  }
+
+  @Before
+  public void setUp() {
+    AppEnhancementPlugins.setPlugins(
+        AppEnhancementPlugins.ZALO
+            | AppEnhancementPlugins.MESSENGER
+            | AppEnhancementPlugins.FACEBOOK
+            | AppEnhancementPlugins.YOUTUBE
+            | AppEnhancementPlugins.PLAY_STORE
+            | AppEnhancementPlugins.CHATGPT
+            | AppEnhancementPlugins.BAOMOI,
+        0,
+        Collections.emptyList());
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
+  }
+
+  @After
+  public void tearDown() {
+    AppEnhancementPlugins.setPlugins(0, 0, Collections.emptyList());
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
   }
 
   @Test

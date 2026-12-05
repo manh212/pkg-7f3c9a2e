@@ -17,8 +17,10 @@ import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.collapse.CollapsedItem.ChildAction;
 import com.google.android.accessibility.talkback.compositor.CompositorUtils;
 import com.google.android.accessibility.talkback.contextmenu.ContextMenuItem;
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.After;
@@ -57,6 +59,17 @@ public class FacebookFeedCollapseScriptTest {
 
   @Before
   public void setUp() {
+    AppEnhancementPlugins.setPlugins(
+        AppEnhancementPlugins.ZALO
+            | AppEnhancementPlugins.MESSENGER
+            | AppEnhancementPlugins.FACEBOOK
+            | AppEnhancementPlugins.YOUTUBE
+            | AppEnhancementPlugins.PLAY_STORE
+            | AppEnhancementPlugins.CHATGPT
+            | AppEnhancementPlugins.BAOMOI,
+        0,
+        Collections.emptyList());
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
     context = RuntimeEnvironment.getApplication();
     SharedPreferencesUtils.getSharedPreferences(context)
         .edit()
@@ -72,6 +85,8 @@ public class FacebookFeedCollapseScriptTest {
 
   @After
   public void tearDown() {
+    AppEnhancementPlugins.setPlugins(0, 0, Collections.emptyList());
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
     CollapsedItemActions.resetFocusNodeProviderForTest();
     MenuAutomation.resetForTest();
   }
