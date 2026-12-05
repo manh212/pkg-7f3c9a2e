@@ -101,7 +101,7 @@ internal class KokoroPhonemes private constructor(
 
       val sb = StringBuilder(s.length)
       for (ch in s) {
-        if (ch == '-' || ch == ''' || ch == '’' || ch == '‘' || ch == '̪' || ch == '̩' || ch == '*') {
+        if (ch == '-' || ch == '\'' || ch == '’' || ch == '‘' || ch == '̪' || ch == '̩' || ch == '*') {
           continue
         }
         sb.append(ch)
