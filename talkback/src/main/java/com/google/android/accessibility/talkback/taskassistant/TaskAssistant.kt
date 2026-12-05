@@ -12,6 +12,7 @@ import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
 import com.google.android.accessibility.talkback.dictation.SandflyDictation
 import com.google.android.accessibility.talkback.dictation.ZipformerModels
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager
@@ -47,6 +48,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
 
   fun show() {
     if (closed || dialog?.isShowing == true) return
+    AssistantVoiceSpeaker.get(service).warmUp()
     cancelVoice()
     offline.cancel()
     if (engine?.busy == true) engine?.cancel()
@@ -92,6 +94,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   private fun speakGoal() {
+    AssistantVoiceSpeaker.get(service).stop(AssistantVoiceSpeaker.OWNER_ASSISTANT)
     val local = TaskAiCatalog.isLocal(prefs)
     if (local) {
       val models = ZipformerModels.get(service)
@@ -194,7 +197,11 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     created.window?.let(DialogUtils::setWindowTypeToDialog)
     dialog = created
     created.setOnDismissListener {
-      if (dialog === created) { dialog = null; onDismiss() }
+      if (dialog === created) {
+        dialog = null
+        AssistantVoiceSpeaker.get(service).stop(AssistantVoiceSpeaker.OWNER_ASSISTANT)
+        onDismiss()
+      }
     }
     created.show()
     return created
@@ -210,7 +217,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     if (dialog != null) return false
     if (offline.active) {
       offline.cancel()
-      announce(service.getString(R.string.task_offline_interrupted))
+      announce(service.getString(R.string.task_offline_interrupted), interrupt = true)
       return true
     }
     if (engine?.busy != true) return false
@@ -331,6 +338,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     if (state == TaskState.FINISHED || state == TaskState.FAILED) {
       display(MaterialComponentUtils.alertDialogBuilder(service).setTitle(R.string.task_result).setMessage(displayMessage)
         .setPositiveButton(R.string.task_close, null).setNeutralButton(R.string.task_new) { _, _ -> showEntry() })
+      if (AssistantVoiceSpeaker.get(service).isAvailable()) announce(displayMessage)
     }
   }
 
@@ -341,9 +349,22 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       message
     }
 
-  private fun announce(text: String) {
-    service.speechController.speak(text, Performance.EVENT_ID_UNTRACKED,
-      SpeechController.SpeakOptions.create().setQueueMode(SpeechController.QUEUE_MODE_QUEUE))
+  private fun announce(text: String, interrupt: Boolean = false) {
+    AssistantVoiceSpeaker.get(service).speak(
+      ownerToken = AssistantVoiceSpeaker.OWNER_ASSISTANT,
+      text = text,
+      interrupt = interrupt,
+      fallback = {
+        val mode =
+          if (interrupt) SpeechController.QUEUE_MODE_INTERRUPT
+          else SpeechController.QUEUE_MODE_QUEUE
+        service.speechController.speak(
+          text,
+          Performance.EVENT_ID_UNTRACKED,
+          SpeechController.SpeakOptions.create().setQueueMode(mode),
+        )
+      },
+    )
   }
 
   override fun cancelOperations() {
@@ -393,6 +414,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
 
   private fun close() {
     closed = true
+    AssistantVoiceSpeaker.get(service).stop(AssistantVoiceSpeaker.OWNER_ASSISTANT)
     cancelVoice()
     offline.cancel()
     engine?.cancel()
