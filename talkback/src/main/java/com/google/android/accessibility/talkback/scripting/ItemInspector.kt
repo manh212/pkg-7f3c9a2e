@@ -20,15 +20,24 @@ import android.accessibilityservice.AccessibilityService
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.annotation.StringRes
+import androidx.core.content.FileProvider
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Consumer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,6 +45,8 @@ import org.json.JSONObject
 object ItemInspector {
   /** A part of an item's details: a heading and its lines, each a name and a value. */
   data class Section(@StringRes val title: Int, val lines: List<Pair<String, String>>)
+
+  private val exporting = AtomicBoolean(false)
 
   /**
    * Opens a window with the details of [node], under a heading for each part. Returns what to say
@@ -106,7 +117,9 @@ object ItemInspector {
     if (line.first.isEmpty()) line.second else "${line.first}: ${line.second}"
 
   private fun lines(vararg values: Pair<String, CharSequence?>): List<Pair<String, String>> =
-    values.mapNotNull { (name, value) -> value?.toString()?.takeIf { it.isNotEmpty() }?.let { name to it } }
+    values.mapNotNull { (name, value) ->
+      value?.toString()?.takeIf { it.isNotEmpty() }?.let { name to it }
+    }
 
   /** The texts of [node]: its text, description, hint and state. */
   private fun texts(node: AccessibilityNodeInfoCompat): List<Pair<String, CharSequence?>> =
@@ -138,10 +151,18 @@ object ItemInspector {
         if (count >= MAX_TREE_ITEMS || lines.size >= MAX_TREE_LINES) return
         count++
         if (!child.isVisibleToUser) continue
-        val texts = texts(child).mapNotNull { (name, value) -> value?.toString()?.takeIf { it.isNotEmpty() }?.let { "$name: $it" } }
-        val clickable = listOfNotNull("clickable".takeIf { child.isClickable }, "longClickable".takeIf { child.isLongClickable })
+        val texts =
+          texts(child).mapNotNull { (name, value) ->
+            value?.toString()?.takeIf { it.isNotEmpty() }?.let { "$name: $it" }
+          }
+        val clickable =
+          listOfNotNull(
+            "clickable".takeIf { child.isClickable },
+            "longClickable".takeIf { child.isLongClickable },
+          )
         if (texts.isNotEmpty() || clickable.isNotEmpty()) {
-          val parts = listOfNotNull(child.className?.toString()?.substringAfterLast('.')) + clickable + texts
+          val parts =
+            listOfNotNull(child.className?.toString()?.substringAfterLast('.')) + clickable + texts
           lines += "level $level" to parts.joinToString("; ")
         }
         if (level < MAX_TREE_LEVEL) visit(child, level + 1)
@@ -152,56 +173,535 @@ object ItemInspector {
   }
 
   /**
-   * Copies every item on screen as JSON, then gives [done] what to say. Reading the screen asks the
-   * app about each item in turn, so it happens off the main thread.
+   * Auto-scrolls the current screen, exports all captured accessibility trees (multi-window +
+   * bounds, actions, focusability, semantics) to a JSON file, and opens the Android share sheet.
+   *
+   * Kept under the legacy [copyScreenTree] name for binary/caller compatibility with existing
+   * menu/gesture bindings.
    */
   @JvmStatic
   fun copyScreenTree(context: Context, node: AccessibilityNodeInfoCompat?, done: Consumer<String>) {
+    exportScreenTree(context, node, done)
+  }
+
+  @JvmStatic
+  fun exportScreenTree(
+    context: Context,
+    node: AccessibilityNodeInfoCompat?,
+    done: Consumer<String>,
+  ) {
+    if (!exporting.compareAndSet(false, true)) return
     val main = Handler(Looper.getMainLooper())
     treeReader.execute {
-      val message =
-        try {
-          readScreenTree(context, node)
-        } catch (e: RuntimeException) {
-          context.getString(R.string.script_tree_none)
+      try {
+        val result = buildAndSaveExport(context, node)
+        main.post {
+          if (result == null) {
+            done.accept(context.getString(R.string.script_tree_none))
+          } else {
+            shareExportFile(context, result.file)
+            done.accept(context.getString(R.string.script_tree_copied, result.totalNodes))
+          }
         }
-      main.post { done.accept(message) }
+      } catch (e: RuntimeException) {
+        main.post { done.accept(context.getString(R.string.script_tree_none)) }
+      } finally {
+        exporting.set(false)
+      }
     }
   }
 
-  private fun readScreenTree(context: Context, node: AccessibilityNodeInfoCompat?): String {
-    val activeRoot = (context as? AccessibilityService)?.rootInActiveWindow
-    val root =
-      node?.let(AccessibilityNodeInfoUtils::getRoot)
-        ?: activeRoot?.let(AccessibilityNodeInfoCompat::wrap)
-        ?: return context.getString(R.string.script_tree_none)
+  internal data class ExportResult(val file: File, val totalNodes: Int, val json: JSONObject)
+
+  internal fun buildAndSaveExport(
+    context: Context,
+    node: AccessibilityNodeInfoCompat?,
+  ): ExportResult? {
+    val service = context as? AccessibilityService
+    var initialRoot = resolveTargetRoot(context, service, node)
+    // If triggered from Meridian's own context menu, wait briefly for the menu window to dismiss.
+    if (service != null && initialRoot?.packageName?.toString() == context.packageName) {
+      sleepQuietly(MENU_DISMISS_WAIT_MS)
+      initialRoot = resolveTargetRoot(context, service, null) ?: initialRoot
+    }
+    val root = initialRoot ?: return null
+
+    val initialApp = root.packageName?.toString()
+    val metrics = context.resources.displayMetrics
+    val screenObj =
+      JSONObject()
+        .put("width", metrics.widthPixels)
+        .put("height", metrics.heightPixels)
+        .put("density", metrics.density.toDouble())
+
+    val pages = JSONArray()
+    var totalNodesAllPages = 0
+
+    // Step 0: full multi-window snapshot of the initial screen.
+    val step0Windows = collectWindowsSnapshot(service, root)
+    var step0NodeCount = 0
+    for (i in 0 until step0Windows.length()) {
+      step0NodeCount += step0Windows.getJSONObject(i).optInt("totalNodes", 0)
+    }
+    totalNodesAllPages += step0NodeCount
+    pages.put(
+      JSONObject()
+        .put("step", 0)
+        .put("totalNodes", step0NodeCount)
+        .put("windows", step0Windows)
+    )
+
+    // Auto-scroll capture if a scrollable container exists on the main app window.
+    var stopReason = "no_scrollable"
+    var scrollableInfo: JSONObject? = null
+    val initialScrollable = findBestScrollable(root, node, metrics.heightPixels)
+    if (initialScrollable != null) {
+      scrollableInfo = describeScrollableTarget(initialScrollable)
+      var previousSignature = buildScrollSignature(initialScrollable)
+      var stepsDone = 0
+      stopReason = "max_steps"
+
+      while (stepsDone < MAX_SCROLL_STEPS) {
+        val currentRoot =
+          if (stepsDone == 0) root
+          else (service?.rootInActiveWindow?.let(AccessibilityNodeInfoCompat::wrap) ?: break)
+        if (initialApp != null && currentRoot.packageName?.toString() != initialApp) {
+          stopReason = "app_changed"
+          break
+        }
+        val scroller =
+          if (stepsDone == 0) initialScrollable
+          else findMatchingScrollable(currentRoot, scrollableInfo, metrics.heightPixels)
+        if (scroller == null) {
+          stopReason = "scrollable_lost"
+          break
+        }
+        val scrolled =
+          scroller.performAction(AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD) ||
+            scroller.performAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_DOWN.id)
+        if (!scrolled) {
+          stopReason = "end_of_scroll"
+          break
+        }
+        sleepQuietly(SCROLL_SETTLE_MS)
+
+        val nextRoot = service?.rootInActiveWindow?.let(AccessibilityNodeInfoCompat::wrap)
+        if (nextRoot == null) {
+          stopReason = "window_lost"
+          break
+        }
+        if (initialApp != null && nextRoot.packageName?.toString() != initialApp) {
+          stopReason = "app_changed"
+          break
+        }
+        val nextScroller = findMatchingScrollable(nextRoot, scrollableInfo, metrics.heightPixels)
+        val nextSignature = buildScrollSignature(nextScroller ?: nextRoot)
+        if (nextSignature == previousSignature) {
+          stopReason = "unchanged_content"
+          break
+        }
+        previousSignature = nextSignature
+        stepsDone++
+
+        val pageSnap = captureRootTree(nextRoot)
+        totalNodesAllPages += pageSnap.totalNodes
+        pages.put(
+          JSONObject()
+            .put("step", stepsDone)
+            .put("totalNodes", pageSnap.totalNodes)
+            .put("truncated", pageSnap.truncated)
+            .putOpt("focusedPath", pageSnap.focusedPath)
+            .put("root", pageSnap.rootJson)
+        )
+      }
+    }
+
+    val scrollCapture =
+      JSONObject()
+        .put("performed", pages.length() > 1)
+        .put("pages", pages.length())
+        .put("stopReason", stopReason)
+        .putOpt("scrollable", scrollableInfo)
+
+    val timestamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US).format(Date())
+    val exportJson =
+      JSONObject()
+        .put("schemaVersion", 2)
+        .put("exportedAt", timestamp)
+        .putOpt("app", initialApp)
+        .putOpt("activity", Scripts.currentActivity())
+        .putOpt("window", Scripts.currentWindowTitle())
+        .put("screen", screenObj)
+        .put("scrollCapture", scrollCapture)
+        .put("totalNodes", totalNodesAllPages)
+        .put("pages", pages)
+
+    val outFile = writeExportFile(context, initialApp, exportJson)
+    return ExportResult(outFile, totalNodesAllPages, exportJson)
+  }
+
+  private fun resolveTargetRoot(
+    context: Context,
+    service: AccessibilityService?,
+    node: AccessibilityNodeInfoCompat?,
+  ): AccessibilityNodeInfoCompat? {
+    val active = service?.rootInActiveWindow?.let(AccessibilityNodeInfoCompat::wrap)
+    val fromNode = node?.let(AccessibilityNodeInfoUtils::getRoot)
+    if (fromNode != null && fromNode.packageName?.toString() != context.packageName) {
+      return fromNode
+    }
+    if (active != null && active.packageName?.toString() != context.packageName) {
+      return active
+    }
+    return fromNode ?: active
+  }
+
+  private fun collectWindowsSnapshot(
+    service: AccessibilityService?,
+    fallbackRoot: AccessibilityNodeInfoCompat,
+  ): JSONArray {
+    val result = JSONArray()
+    val serviceWindows =
+      try {
+        service?.windows
+      } catch (_: RuntimeException) {
+        null
+      }
+    if (!serviceWindows.isNullOrEmpty()) {
+      for (win in serviceWindows) {
+        val type = win.type
+        // Include app windows, overlays, and system dialogs; skip input method unless active.
+        if (
+          type != AccessibilityWindowInfo.TYPE_APPLICATION &&
+            type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+            type != AccessibilityWindowInfo.TYPE_SYSTEM
+        ) {
+          continue
+        }
+        val winRoot = win.root?.let(AccessibilityNodeInfoCompat::wrap) ?: continue
+        val snap = captureRootTree(winRoot)
+        val rect = Rect()
+        win.getBoundsInScreen(rect)
+        result.put(
+          JSONObject()
+            .put("windowId", win.id)
+            .put("type", windowTypeName(type))
+            .put("layer", win.layer)
+            .putOpt("title", win.title?.toString())
+            .put("active", win.isActive)
+            .put("focused", win.isFocused)
+            .put("bounds", rectArray(rect))
+            .put("totalNodes", snap.totalNodes)
+            .put("truncated", snap.truncated)
+            .putOpt("focusedPath", snap.focusedPath)
+            .put("root", snap.rootJson)
+        )
+      }
+    }
+    if (result.length() == 0) {
+      val snap = captureRootTree(fallbackRoot)
+      result.put(
+        JSONObject()
+          .put("type", "APPLICATION")
+          .put("active", true)
+          .put("totalNodes", snap.totalNodes)
+          .put("truncated", snap.truncated)
+          .putOpt("focusedPath", snap.focusedPath)
+          .put("root", snap.rootJson)
+      )
+    }
+    return result
+  }
+
+  internal data class TreeSnapshot(
+    val rootJson: JSONObject,
+    val totalNodes: Int,
+    val truncated: Boolean,
+    val focusedPath: String?,
+  )
+
+  internal fun captureRootTree(root: AccessibilityNodeInfoCompat): TreeSnapshot {
+    val rootPkg = root.packageName?.toString()
     var count = 0
-    fun describe(item: AccessibilityNodeInfoCompat, depth: Int): JSONObject =
+    var truncated = false
+    var focusedPath: String? = null
+    val boundsRect = Rect()
+
+    fun describe(item: AccessibilityNodeInfoCompat, depth: Int, path: String): JSONObject =
       JSONObject().apply {
         count++
+        if (focusedPath == null && item.isAccessibilityFocused) {
+          focusedPath = path
+        }
         putOpt("id", item.viewIdResourceName)
-        putOpt("class", item.className?.toString()?.substringAfterLast('.'))
+        val fullClassName = item.className?.toString()
+        val shortClass = fullClassName?.substringAfterLast('.')
+        putOpt("class", shortClass)
+        if (
+          fullClassName != null &&
+            !fullClassName.startsWith("android.view.") &&
+            !fullClassName.startsWith("android.widget.")
+        ) {
+          put("fullClass", fullClassName)
+        }
+        val itemPkg = item.packageName?.toString()
+        if (itemPkg != null && itemPkg != rootPkg) {
+          put("pkg", itemPkg)
+        }
         putOpt("role", ScriptRoles.role(item).takeIf { it != "none" })
+        putOpt("roleDesc", item.roleDescription?.toString()?.takeIf { it.isNotEmpty() })
+        putOpt("paneTitle", item.paneTitle?.toString()?.takeIf { it.isNotEmpty() })
         putOpt("text", AccessibilityNodeInfoUtils.getText(item)?.toString())
         putOpt("description", item.contentDescription?.toString())
         putOpt("hint", item.hintText?.toString())
         putOpt("state", item.stateDescription?.toString())
+        putOpt("tooltip", item.tooltipText?.toString()?.takeIf { it.isNotEmpty() })
+
+        item.getBoundsInScreen(boundsRect)
+        put("bounds", rectArray(boundsRect))
+        if (item.drawingOrder > 0) {
+          put("drawingOrder", item.drawingOrder)
+        }
+
+        item.collectionInfo?.let { ci ->
+          put(
+            "collection",
+            JSONObject()
+              .put("rows", ci.rowCount)
+              .put("cols", ci.columnCount)
+              .put("hierarchical", ci.isHierarchical),
+          )
+        }
+        item.collectionItemInfo?.let { cii ->
+          put(
+            "collectionItem",
+            JSONObject()
+              .put("row", cii.rowIndex)
+              .put("col", cii.columnIndex)
+              .put("rowSpan", cii.rowSpan)
+              .put("colSpan", cii.columnSpan),
+          )
+        }
+        item.rangeInfo?.let { ri ->
+          put(
+            "range",
+            JSONObject()
+              .put("type", ri.type)
+              .put("min", ri.min.toDouble())
+              .put("max", ri.max.toDouble())
+              .put("current", ri.current.toDouble()),
+          )
+        }
+        item.labeledBy?.let { labelNode ->
+          val labelSummary =
+            labelNode.text?.toString()
+              ?: labelNode.contentDescription?.toString()
+              ?: labelNode.viewIdResourceName
+          putOpt("labeledBy", labelSummary)
+        }
+
         putList("flags", FLAGS.filter { (_, test) -> test(item) }.map { it.first })
-        putList("actions", item.actionList.mapNotNull { it.label?.toString() })
+        putList("actions", formatActions(item))
         putList("rules", Scripts.rule(item)?.sources.orEmpty())
-        if (depth < MAX_DEPTH) {
-          val children = item.children().asSequence().takeWhile { count < MAX_ITEMS }
-          putList("children", children.map { describe(it, depth + 1) }.toList())
+
+        val totalChildren = item.childCount
+        if (totalChildren > 0) {
+          if (depth >= MAX_DEPTH || count >= MAX_ITEMS_PER_PAGE) {
+            truncated = true
+            put("truncated", true)
+            put("totalChildren", totalChildren)
+          } else {
+            val childList = mutableListOf<JSONObject>()
+            val children = item.children()
+            for ((index, child) in children.withIndex()) {
+              if (count >= MAX_ITEMS_PER_PAGE) {
+                truncated = true
+                put("truncated", true)
+                put("totalChildren", totalChildren)
+                break
+              }
+              childList += describe(child, depth + 1, "$path/$index")
+            }
+            putList("children", childList)
+          }
         }
       }
-    val tree =
-      JSONObject()
-        .putOpt("app", root.packageName?.toString())
-        .putOpt("activity", Scripts.currentActivity())
-        .putOpt("window", Scripts.currentWindowTitle())
-        .put("root", describe(root, 0))
-    context.copyToClipboard(context.getString(R.string.script_tree_clip_label), tree.toString(1))
-    return context.getString(R.string.script_tree_copied, count)
+
+    val rootJson = describe(root, 0, "0")
+    return TreeSnapshot(rootJson, count, truncated, focusedPath)
+  }
+
+  private fun formatActions(item: AccessibilityNodeInfoCompat): List<String> {
+    val result = mutableListOf<String>()
+    for (action in item.actionList) {
+      val id = action.id
+      val label = action.label?.toString()?.takeIf { it.isNotBlank() }
+      val standardName = STANDARD_ACTION_NAMES[id]
+      when {
+        standardName != null && label != null -> result += "$standardName:$label"
+        standardName != null -> result += standardName
+        label != null -> result += "CUSTOM:$label ($id)"
+      }
+    }
+    return result
+  }
+
+  private fun findBestScrollable(
+    root: AccessibilityNodeInfoCompat,
+    focusedNode: AccessibilityNodeInfoCompat?,
+    screenHeight: Int,
+  ): AccessibilityNodeInfoCompat? {
+    // 1. Prefer a scrollable ancestor of the currently focused node if sufficiently large.
+    var cursor = focusedNode
+    while (cursor != null) {
+      if (isCandidateScrollable(cursor, screenHeight)) return cursor
+      cursor = cursor.parent
+    }
+    // 2. Otherwise pick the largest visible scrollable container in the tree.
+    var best: AccessibilityNodeInfoCompat? = null
+    var bestArea = 0L
+    val rect = Rect()
+    var visited = 0
+    fun walk(n: AccessibilityNodeInfoCompat) {
+      if (visited >= MAX_ITEMS_PER_PAGE) return
+      visited++
+      if (isCandidateScrollable(n, screenHeight)) {
+        n.getBoundsInScreen(rect)
+        val area = rect.width().toLong() * rect.height().toLong()
+        if (area > bestArea) {
+          bestArea = area
+          best = n
+        }
+      }
+      for (c in n.children()) walk(c)
+    }
+    walk(root)
+    return best
+  }
+
+  private fun findMatchingScrollable(
+    root: AccessibilityNodeInfoCompat,
+    targetInfo: JSONObject?,
+    screenHeight: Int,
+  ): AccessibilityNodeInfoCompat? {
+    val targetId = targetInfo?.optString("id")?.takeIf { it.isNotEmpty() }
+    val targetClass = targetInfo?.optString("class")?.takeIf { it.isNotEmpty() }
+    var matchedById: AccessibilityNodeInfoCompat? = null
+    var visited = 0
+    fun walk(n: AccessibilityNodeInfoCompat) {
+      if (visited >= MAX_ITEMS_PER_PAGE || matchedById != null) return
+      visited++
+      if (isCandidateScrollable(n, screenHeight)) {
+        val idMatch = targetId != null && n.viewIdResourceName == targetId
+        val classMatch = targetClass == null || n.className?.toString() == targetClass
+        if (idMatch && classMatch) {
+          matchedById = n
+          return
+        }
+      }
+      for (c in n.children()) walk(c)
+    }
+    if (targetId != null) walk(root)
+    return matchedById ?: findBestScrollable(root, null, screenHeight)
+  }
+
+  private fun isCandidateScrollable(node: AccessibilityNodeInfoCompat, screenHeight: Int): Boolean {
+    if (!node.isVisibleToUser || !node.isScrollable) return false
+    val supportsForward =
+      node.actionList.any {
+        it.id == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD ||
+          it.id == AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_DOWN.id
+      }
+    if (!supportsForward) return false
+    val rect = Rect()
+    node.getBoundsInScreen(rect)
+    val minHeight = if (screenHeight > 0) (screenHeight * 0.2f).toInt() else 1
+    return rect.width() > 0 && rect.height() >= minHeight
+  }
+
+  private fun describeScrollableTarget(node: AccessibilityNodeInfoCompat): JSONObject {
+    val rect = Rect()
+    node.getBoundsInScreen(rect)
+    return JSONObject()
+      .putOpt("id", node.viewIdResourceName)
+      .putOpt("class", node.className?.toString())
+      .put("bounds", rectArray(rect))
+  }
+
+  private fun buildScrollSignature(container: AccessibilityNodeInfoCompat): String {
+    val sb = StringBuilder()
+    var count = 0
+    fun walk(n: AccessibilityNodeInfoCompat) {
+      if (count >= 120) return
+      if (!n.isVisibleToUser) return
+      val t = AccessibilityNodeInfoUtils.getText(n)?.toString()
+      val d = n.contentDescription?.toString()
+      if (!t.isNullOrEmpty() || !d.isNullOrEmpty()) {
+        count++
+        sb.append(t.orEmpty()).append('|').append(d.orEmpty()).append('\n')
+      }
+      for (c in n.children()) walk(c)
+    }
+    walk(container)
+    return sb.toString()
+  }
+
+  private fun writeExportFile(context: Context, appPackage: String?, json: JSONObject): File {
+    val dir = File(context.cacheDir, EXPORT_DIR_NAME).apply { mkdirs() }
+    pruneOldExports(dir)
+    val safeApp =
+      (appPackage ?: "screen")
+        .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        .take(48)
+    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+    val file = File(dir, "screen_tree_${safeApp}_${stamp}.json")
+    file.writeText(json.toString(2), Charsets.UTF_8)
+    return file
+  }
+
+  private fun pruneOldExports(dir: File) {
+    val files = dir.listFiles()?.sortedByDescending { it.lastModified() } ?: return
+    if (files.size > MAX_CACHED_EXPORTS) {
+      files.drop(MAX_CACHED_EXPORTS).forEach { it.delete() }
+    }
+  }
+
+  private fun shareExportFile(context: Context, file: File) {
+    val authority = "${context.packageName}.providers.FileProvider"
+    val uri = FileProvider.getUriForFile(context, authority, file)
+    val share =
+      Intent(Intent.ACTION_SEND).apply {
+        type = "application/json"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, file.name)
+        clipData = ClipData.newRawUri(file.name, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+    val chooser =
+      Intent.createChooser(share, context.getString(R.string.shortcut_copy_screen_tree)).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+    context.startActivity(chooser)
+  }
+
+  private fun rectArray(rect: Rect): JSONArray =
+    JSONArray().put(rect.left).put(rect.top).put(rect.right).put(rect.bottom)
+
+  private fun windowTypeName(type: Int): String =
+    when (type) {
+      AccessibilityWindowInfo.TYPE_APPLICATION -> "APPLICATION"
+      AccessibilityWindowInfo.TYPE_INPUT_METHOD -> "INPUT_METHOD"
+      AccessibilityWindowInfo.TYPE_SYSTEM -> "SYSTEM"
+      AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY -> "ACCESSIBILITY_OVERLAY"
+      else -> "TYPE_$type"
+    }
+
+  private fun sleepQuietly(ms: Long) {
+    try {
+      Thread.sleep(ms)
+    } catch (_: InterruptedException) {
+      Thread.currentThread().interrupt()
+    }
   }
 
   private fun JSONObject.putList(key: String, values: List<Any>) {
@@ -211,18 +711,50 @@ object ItemInspector {
   private val treeReader by lazy {
     ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS, LinkedBlockingQueue<Runnable>())
   }
+
+  private const val EXPORT_DIR_NAME = "screen_trees"
+  private const val MAX_CACHED_EXPORTS = 20
+  private const val MENU_DISMISS_WAIT_MS = 350L
+  private const val SCROLL_SETTLE_MS = 650L
+  private const val MAX_SCROLL_STEPS = 10
   private const val MAX_DEPTH = 60
-  private const val MAX_ITEMS = 2000
+  private const val MAX_ITEMS_PER_PAGE = 2000
+
   /** How many items in the inspected item Items inside looks at and lists, and how deep. */
   private const val MAX_TREE_ITEMS = 120
   private const val MAX_TREE_LINES = 40
   private const val MAX_TREE_LEVEL = 8
+
+  private val STANDARD_ACTION_NAMES: Map<Int, String> =
+    mapOf(
+      AccessibilityNodeInfoCompat.ACTION_CLICK to "CLICK",
+      AccessibilityNodeInfoCompat.ACTION_LONG_CLICK to "LONG_CLICK",
+      AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD to "SCROLL_FWD",
+      AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD to "SCROLL_BWD",
+      AccessibilityNodeInfoCompat.ACTION_EXPAND to "EXPAND",
+      AccessibilityNodeInfoCompat.ACTION_COLLAPSE to "COLLAPSE",
+      AccessibilityNodeInfoCompat.ACTION_DISMISS to "DISMISS",
+      AccessibilityNodeInfoCompat.ACTION_COPY to "COPY",
+      AccessibilityNodeInfoCompat.ACTION_PASTE to "PASTE",
+      AccessibilityNodeInfoCompat.ACTION_CUT to "CUT",
+      AccessibilityNodeInfoCompat.ACTION_SET_TEXT to "SET_TEXT",
+      AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SET_PROGRESS.id to "SET_PROGRESS",
+      AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_UP.id to "SCROLL_UP",
+      AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_DOWN.id to "SCROLL_DOWN",
+      AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_LEFT.id to "SCROLL_LEFT",
+      AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_RIGHT.id to "SCROLL_RIGHT",
+      AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN.id to "SHOW_ON_SCREEN",
+    )
 
   private val FLAGS: List<Pair<String, (AccessibilityNodeInfoCompat) -> Boolean>> =
     listOf(
       "clickable" to { it.isClickable },
       "longClickable" to { it.isLongClickable },
       "focusable" to { it.isFocusable },
+      "shouldFocus" to { AccessibilityNodeInfoUtils.shouldFocusNode(it) },
+      "srFocusable" to { it.isScreenReaderFocusable },
+      "notImportant" to { !it.isImportantForAccessibility },
+      "textSelectable" to { AccessibilityNodeInfoUtils.isTextSelectable(it) },
       "checkable" to { it.isCheckable },
       "checked" to { it.isChecked },
       "selected" to { it.isSelected },
