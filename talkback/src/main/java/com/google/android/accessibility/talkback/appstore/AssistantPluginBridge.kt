@@ -37,6 +37,8 @@ interface AssistantHostCallbacks {
   fun getAiSummary(context: Context): String
   fun handleOfflineVoiceClick(context: Context, onStateChanged: Runnable)
   fun getOfflineVoiceSummary(context: Context): String
+  fun handleAssistantVoiceClick(context: Context, onStateChanged: Runnable)
+  fun getAssistantVoiceSummary(context: Context): String
   fun openSystemAssistantSettings(context: Context)
   fun openPhraseList(fragment: PreferenceFragmentCompat)
   fun openFixedList(fragment: PreferenceFragmentCompat)

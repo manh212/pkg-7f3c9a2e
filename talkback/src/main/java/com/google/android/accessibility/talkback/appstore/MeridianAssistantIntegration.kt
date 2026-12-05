@@ -29,6 +29,9 @@ import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandFixedListFragment
 import com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandKeywordListFragment
 import com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandPhraseListFragment
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceModels
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
 import com.google.android.accessibility.talkback.dictation.ZipformerModels
 import com.google.android.accessibility.talkback.taskassistant.TaskAiCatalog
 import com.google.android.accessibility.talkback.taskassistant.TaskAiPicker
@@ -135,7 +138,12 @@ object MeridianAssistantIntegration {
 
       override fun speak(context: Context, text: String) {
         if (TalkBackService.getInstance() != null) {
-          PluginHostBridge.speak(text, false)
+          AssistantVoiceSpeaker.get(context)
+            .speak(
+              AssistantVoiceSpeaker.OWNER_ASSISTANT,
+              text,
+              fallback = { PluginHostBridge.speak(text, false) },
+            )
         } else {
           Toast.makeText(context.applicationContext, text, Toast.LENGTH_SHORT).show()
         }
@@ -220,6 +228,51 @@ object MeridianAssistantIntegration {
           state is ZipformerModels.State.Failed ->
             context.getString(R.string.task_download_failed, state.failure.name)
           else -> context.getString(R.string.task_offline_voice_not_downloaded)
+        }
+      }
+
+      override fun handleAssistantVoiceClick(context: Context, onStateChanged: Runnable) {
+        val models = AssistantVoiceModels.get(context)
+        when {
+          models.state is AssistantVoiceModels.State.Downloading -> {
+            models.cancelDownload()
+            onStateChanged.run()
+          }
+          models.isInstalled() -> {
+            AlertDialog.Builder(context)
+              .setTitle(R.string.assistant_voice_delete_title)
+              .setMessage(R.string.assistant_voice_delete_message)
+              .setPositiveButton(R.string.assistant_voice_delete_confirm) { _, _ ->
+                AssistantVoiceSpeaker.get(context).release()
+                AssistantVoicePrefs.setEnabled(context, false)
+                models.delete { onStateChanged.run() }
+              }
+              .setNegativeButton(R.string.task_close, null)
+              .show()
+          }
+          else -> {
+            AlertDialog.Builder(context)
+              .setTitle(R.string.assistant_voice_prompt_title)
+              .setMessage(R.string.assistant_voice_prompt_message)
+              .setPositiveButton(R.string.assistant_voice_download_confirm) { _, _ ->
+                AssistantVoicePrefs.setEnabled(context, true)
+                models.startDownload()
+                onStateChanged.run()
+              }
+              .setNegativeButton(R.string.task_close, null)
+              .show()
+          }
+        }
+      }
+
+      override fun getAssistantVoiceSummary(context: Context): String {
+        val models = AssistantVoiceModels.get(context)
+        val state = models.state
+        return when {
+          models.isInstalled() -> context.getString(R.string.assistant_voice_ready_delete_summary)
+          state is AssistantVoiceModels.State.Downloading ->
+            context.getString(R.string.assistant_voice_downloading_summary, models.percent(state))
+          else -> context.getString(R.string.assistant_voice_not_downloaded_summary)
         }
       }
 
