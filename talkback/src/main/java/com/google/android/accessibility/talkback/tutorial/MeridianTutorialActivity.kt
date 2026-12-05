@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.CheckBox
@@ -18,6 +19,7 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
@@ -29,6 +31,7 @@ import com.google.android.accessibility.utils.output.SpeechController
 class MeridianTutorialActivity : AppCompatActivity() {
   private val handler = Handler(Looper.getMainLooper())
   private lateinit var soundPlayer: TutorialSoundPlayer
+  private lateinit var scrollView: ScrollView
   private lateinit var rootContainer: LinearLayout
   private lateinit var titleView: TextView
   private lateinit var progressView: TextView
@@ -52,15 +55,32 @@ class MeridianTutorialActivity : AppCompatActivity() {
     soundPlayer = TutorialSoundPlayer(this)
     AssistantVoiceSpeaker.get(this).warmUp()
 
-    val scroll = ScrollView(this)
+    val basePad = dp(18)
+    scrollView =
+      ScrollView(this).apply {
+        isFocusable = false
+        isFocusableInTouchMode = false
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+      }
     rootContainer =
       LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        val pad = dp(18)
-        setPadding(pad, pad, pad, pad)
+        setPadding(basePad, basePad, basePad, basePad)
       }
-    scroll.addView(rootContainer)
-    setContentView(scroll)
+    scrollView.addView(rootContainer)
+    setContentView(scrollView)
+
+    ViewCompat.setOnApplyWindowInsetsListener(scrollView) { _, insets ->
+      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+      rootContainer.setPadding(
+        basePad + bars.left,
+        basePad + bars.top,
+        basePad + bars.right,
+        basePad + bars.bottom,
+      )
+      insets
+    }
+    ViewCompat.requestApplyInsets(scrollView)
 
     titleView =
       TextView(this).apply {
@@ -83,15 +103,15 @@ class MeridianTutorialActivity : AppCompatActivity() {
       LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         addView(
-          Button(this@MeridianTutorialActivity).apply {
-            setText(R.string.mtut_btn_repeat)
-            setOnClickListener { repeatCurrentPrompt() }
+          createButton(R.string.mtut_btn_repeat) {
+            soundPlayer.playRepeatPing()
+            repeatCurrentPrompt()
           }
         )
         addView(
-          Button(this@MeridianTutorialActivity).apply {
-            setText(R.string.mtut_btn_map)
-            setOnClickListener { showChapterMap() }
+          createButton(R.string.mtut_btn_map) {
+            soundPlayer.playMapOpen()
+            showChapterMap()
           }
         )
       }
@@ -99,18 +119,8 @@ class MeridianTutorialActivity : AppCompatActivity() {
     val navRowBottom =
       LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        addView(
-          Button(this@MeridianTutorialActivity).apply {
-            setText(R.string.mtut_btn_next)
-            setOnClickListener { goNextChapter() }
-          }
-        )
-        addView(
-          Button(this@MeridianTutorialActivity).apply {
-            setText(R.string.mtut_btn_exit)
-            setOnClickListener { exitTutorialImmediately() }
-          }
-        )
+        addView(createButton(R.string.mtut_btn_next) { goNextChapter() })
+        addView(createButton(R.string.mtut_btn_exit) { exitTutorialImmediately() })
       }
 
     rootContainer.addView(titleView)
@@ -140,6 +150,14 @@ class MeridianTutorialActivity : AppCompatActivity() {
       openChapter(0)
     }
   }
+
+  private fun createButton(textRes: Int? = null, label: CharSequence? = null, onClick: (() -> Unit)? = null): Button =
+    Button(this).apply {
+      isAllCaps = false
+      if (textRes != null) setText(textRes)
+      if (label != null) text = label
+      if (onClick != null) setOnClickListener { onClick() }
+    }
 
   private fun exitTutorialImmediately() {
     handler.removeCallbacksAndMessages(null)
@@ -186,6 +204,7 @@ class MeridianTutorialActivity : AppCompatActivity() {
     chapterIndex = index.coerceIn(0, MeridianQuestCatalog.chapters.lastIndex)
     stepIndex = 0
     stepHits.clear()
+    scrollView.scrollTo(0, 0)
     val chapter = currentChapter()
     if (lastRegion != null && lastRegion != chapter.region) {
       soundPlayer.playRegionEnter()
@@ -209,14 +228,42 @@ class MeridianTutorialActivity : AppCompatActivity() {
     instructionView.text = introText
     renderPractice(chapter.practice)
     speakGuide(introText, interrupt = true)
+    prefetchChapterAudio(chapterIndex)
     scheduleNudge()
     titleView.post {
       titleView.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
     }
   }
 
+  private fun prefetchChapterAudio(index: Int) {
+    val chapter = MeridianQuestCatalog.chapters.getOrNull(index) ?: return
+    val texts = ArrayList<String>()
+    chapter.steps.forEachIndexed { idx, step ->
+      texts.add(getString(step.nudgeRes))
+      val next = chapter.steps.getOrNull(idx + 1)
+      if (next != null) {
+        texts.add("${getString(step.successRes)} ${getString(next.promptRes)}")
+      } else {
+        texts.add("${getString(step.successRes)} ${getString(chapter.outroRes)}")
+      }
+    }
+    val nextChapter = MeridianQuestCatalog.chapters.getOrNull(index + 1)
+    if (nextChapter != null) {
+      val nextFirst = nextChapter.steps.firstOrNull()
+      val nextIntro =
+        if (nextFirst != null) {
+          "${getString(nextChapter.introRes)} ${getString(nextFirst.promptRes)}"
+        } else {
+          getString(nextChapter.introRes)
+        }
+      texts.add(nextIntro)
+    }
+    AssistantVoiceSpeaker.get(this).prefetch(*texts.toTypedArray())
+  }
+
   private fun showChapterMap() {
     handler.removeCallbacks(nudgeRunnable)
+    scrollView.scrollTo(0, 0)
     titleView.setText(R.string.mtut_map_title)
     progressView.setText(R.string.mtut_map_subtitle)
     instructionView.setText(R.string.mtut_map_hint)
@@ -225,13 +272,16 @@ class MeridianTutorialActivity : AppCompatActivity() {
     MeridianQuestCatalog.chapters.forEachIndexed { idx, ch ->
       val mark = if (ch.id in doneSet) " ✓" else ""
       practiceContainer.addView(
-        Button(this).apply {
-          text = "${idx + 1}. ${getString(ch.titleRes)}$mark"
-          setOnClickListener { openChapter(idx) }
+        createButton(label = "${idx + 1}. ${getString(ch.titleRes)}$mark") {
+          soundPlayer.playNavFocus(idx)
+          openChapter(idx)
         }
       )
     }
     speakGuide(getString(R.string.mtut_map_hint), interrupt = true)
+    titleView.post {
+      titleView.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+    }
   }
 
   private fun repeatCurrentPrompt() {
@@ -302,19 +352,17 @@ class MeridianTutorialActivity : AppCompatActivity() {
             "keys" to R.string.mtut_item_keys,
             "phone" to R.string.mtut_item_phone,
           )
-        items.forEach { (key, resId) ->
+        items.forEachIndexed { idx, (key, resId) ->
           practiceContainer.addView(
-            Button(this).apply {
-              setText(resId)
-              setOnClickListener {
-                if (stepIndex == 0) {
-                  recordHit(key)
-                } else if (key == "phone") {
-                  soundPlayer.playActionPop()
-                  recordHit("open_phone")
-                } else {
-                  soundPlayer.playSoftBoundary()
-                }
+            createButton(textRes = resId) {
+              if (stepIndex == 0) {
+                soundPlayer.playNavFocus(idx)
+                recordHit(key)
+              } else if (key == "phone") {
+                soundPlayer.playActionPop()
+                recordHit("open_phone")
+              } else {
+                soundPlayer.playSoftBoundary()
               }
             }
           )
@@ -324,23 +372,28 @@ class MeridianTutorialActivity : AppCompatActivity() {
         practiceContainer.addView(
           CheckBox(this).apply {
             setText(R.string.mtut_ch2_switch_label)
-            setOnCheckedChangeListener { _, _ ->
+            ViewCompat.setStateDescription(this, getString(R.string.mtut_state_unchecked))
+            setOnCheckedChangeListener { buttonView, isChecked ->
+              ViewCompat.setStateDescription(
+                buttonView,
+                getString(if (isChecked) R.string.mtut_state_checked else R.string.mtut_state_unchecked),
+              )
+              soundPlayer.playSwitch(isChecked)
               if (stepIndex == 0) {
-                soundPlayer.playActionPop()
                 recordHit("toggle_switch")
               }
             }
           }
         )
         practiceContainer.addView(
-          Button(this).apply {
-            setText(R.string.mtut_ch2_bell_label)
+          createButton(textRes = R.string.mtut_ch2_bell_label).apply {
             setOnLongClickListener {
               if (stepIndex == 1) {
-                soundPlayer.playActionPop()
+                soundPlayer.playLongPressBell()
                 recordHit("long_press_bell")
                 true
               } else {
+                soundPlayer.playSoftBoundary()
                 false
               }
             }
@@ -348,19 +401,20 @@ class MeridianTutorialActivity : AppCompatActivity() {
         )
       }
       QuestPractice.VN_NEWS_ARTICLE -> {
-        listOf(R.string.mtut_news_h1 to "h1", R.string.mtut_news_h2 to "h2").forEach { (resId, key) ->
+        listOf(R.string.mtut_news_h1 to "h1", R.string.mtut_news_h2 to "h2").forEachIndexed { idx, (resId, key) ->
           practiceContainer.addView(
-            Button(this).apply {
-              setText(resId)
+            createButton(textRes = resId) {
+              soundPlayer.playNavFocus(idx)
+              if (stepIndex == 0) recordHit(key)
+            }.apply {
               ViewCompat.setAccessibilityHeading(this, true)
-              setOnClickListener { if (stepIndex == 0) recordHit(key) }
             }
           )
         }
         practiceContainer.addView(
-          Button(this).apply {
-            setText(R.string.mtut_news_read_all)
-            setOnClickListener { if (stepIndex == 1) recordHit("continuous_read") }
+          createButton(textRes = R.string.mtut_news_read_all) {
+            soundPlayer.playActionPop()
+            if (stepIndex == 1) recordHit("continuous_read")
           }
         )
       }
@@ -373,7 +427,10 @@ class MeridianTutorialActivity : AppCompatActivity() {
             setOnSeekBarChangeListener(
               object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                  if (fromUser && stepIndex == 0) recordHit("slider")
+                  if (fromUser) {
+                    soundPlayer.playSliderTick(value, bar?.max ?: 100)
+                    if (stepIndex == 0) recordHit("slider")
+                  }
                 }
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
@@ -383,9 +440,9 @@ class MeridianTutorialActivity : AppCompatActivity() {
         )
         listOf(R.string.mtut_song_1, R.string.mtut_song_2, R.string.mtut_song_3).forEachIndexed { i, resId ->
           practiceContainer.addView(
-            Button(this).apply {
-              setText(resId)
-              setOnClickListener { if (stepIndex == 1) recordHit("song_$i") }
+            createButton(textRes = resId) {
+              soundPlayer.playNavFocus(i)
+              if (stepIndex == 1) recordHit("song_$i")
             }
           )
         }
@@ -430,16 +487,20 @@ class MeridianTutorialActivity : AppCompatActivity() {
         practiceContainer.addView(
           createCustomActionCard(R.string.mtut_zalo_card, R.string.mtut_zalo_action_heart) {
             if (stepIndex == 0) {
-              soundPlayer.playActionPop()
+              soundPlayer.playCardAction()
               recordHit("zalo_action")
+            } else {
+              soundPlayer.playSoftBoundary()
             }
           }
         )
         practiceContainer.addView(
           createCustomActionCard(R.string.mtut_shopee_card, R.string.mtut_shopee_action_plus) {
             if (stepIndex == 1) {
-              soundPlayer.playActionPop()
+              soundPlayer.playCardAction()
               recordHit("shopee_action")
+            } else {
+              soundPlayer.playSoftBoundary()
             }
           }
         )
@@ -452,7 +513,10 @@ class MeridianTutorialActivity : AppCompatActivity() {
               object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {
-                  if (!s.isNullOrBlank()) recordHit("typed")
+                  if (!s.isNullOrBlank()) {
+                    soundPlayer.playKeyTap()
+                    recordHit("typed")
+                  }
                 }
                 override fun afterTextChanged(s: Editable?) {}
               }
@@ -476,13 +540,10 @@ class MeridianTutorialActivity : AppCompatActivity() {
         cmds.forEach { (key, resPair) ->
           val (labelRes, replyRes) = resPair
           practiceContainer.addView(
-            Button(this).apply {
-              setText(labelRes)
-              setOnClickListener {
-                soundPlayer.playAssistantChime()
-                speakGuide(getString(replyRes), interrupt = true) {
-                  if (!isDestroyed) recordHit(key)
-                }
+            createButton(textRes = labelRes) {
+              soundPlayer.playAssistantChime()
+              speakGuide(getString(replyRes), interrupt = true) {
+                if (!isDestroyed) recordHit(key)
               }
             }
           )
@@ -499,13 +560,10 @@ class MeridianTutorialActivity : AppCompatActivity() {
         visionDemos.forEach { (key, titleRes, pair) ->
           val (replyRes, pan) = pair
           practiceContainer.addView(
-            Button(this).apply {
-              setText(titleRes)
-              setOnClickListener {
-                soundPlayer.playVisionScan(pan)
-                speakGuide(getString(replyRes), interrupt = true) {
-                  if (!isDestroyed) recordHit(key)
-                }
+            createButton(textRes = titleRes) {
+              soundPlayer.playVisionScan(pan)
+              speakGuide(getString(replyRes), interrupt = true) {
+                if (!isDestroyed) recordHit(key)
               }
             }
           )
@@ -513,19 +571,17 @@ class MeridianTutorialActivity : AppCompatActivity() {
       }
       QuestPractice.LIVE_SETTINGS_TOUR -> {
         practiceContainer.addView(
-          Button(this).apply {
-            setText(R.string.mtut_open_live_settings)
-            setOnClickListener {
-              returningFromSettingsTour = true
-              SettingsTourController.startTour(this@MeridianTutorialActivity)
-              startActivity(Intent(this@MeridianTutorialActivity, TalkBackPreferencesActivity::class.java))
-            }
+          createButton(textRes = R.string.mtut_open_live_settings) {
+            soundPlayer.playSettingsEnter()
+            returningFromSettingsTour = true
+            SettingsTourController.startTour(this@MeridianTutorialActivity)
+            startActivity(Intent(this@MeridianTutorialActivity, TalkBackPreferencesActivity::class.java))
           }
         )
         practiceContainer.addView(
-          Button(this).apply {
-            setText(R.string.mtut_skip_settings_summary)
-            setOnClickListener { recordHit("skip_settings") }
+          createButton(textRes = R.string.mtut_skip_settings_summary) {
+            soundPlayer.playActionPop()
+            recordHit("skip_settings")
           }
         )
       }
@@ -541,18 +597,15 @@ class MeridianTutorialActivity : AppCompatActivity() {
       QuestPractice.GRADUATION_CHALLENGE -> {
         practiceContainer.addView(
           createCustomActionCard(R.string.mtut_grad_card, R.string.mtut_zalo_action_heart) {
-            soundPlayer.playActionPop()
+            soundPlayer.playCardAction()
             recordHit("grad_zalo")
           }
         )
         practiceContainer.addView(
-          Button(this).apply {
-            setText(R.string.mtut_grad_assistant)
-            setOnClickListener {
-              soundPlayer.playAssistantChime()
-              speakGuide(getString(R.string.mtut_grad_assistant_reply), interrupt = true) {
-                if (!isDestroyed) recordHit("grad_asst")
-              }
+          createButton(textRes = R.string.mtut_grad_assistant) {
+            soundPlayer.playAssistantChime()
+            speakGuide(getString(R.string.mtut_grad_assistant_reply), interrupt = true) {
+              if (!isDestroyed) recordHit("grad_asst")
             }
           }
         )
@@ -561,16 +614,13 @@ class MeridianTutorialActivity : AppCompatActivity() {
   }
 
   private fun addSimulationButtons(items: List<Pair<String, Pair<Int, Int>>>) {
-    items.forEach { (key, resPair) ->
+    items.forEachIndexed { idx, (key, resPair) ->
       val (labelRes, demoRes) = resPair
       practiceContainer.addView(
-        Button(this).apply {
-          setText(labelRes)
-          setOnClickListener {
-            soundPlayer.playActionPop()
-            speakGuide(getString(demoRes), interrupt = true) {
-              if (!isDestroyed) recordHit(key)
-            }
+        createButton(textRes = labelRes) {
+          soundPlayer.playNavFocus(idx)
+          speakGuide(getString(demoRes), interrupt = true) {
+            if (!isDestroyed) recordHit(key)
           }
         }
       )
@@ -582,8 +632,7 @@ class MeridianTutorialActivity : AppCompatActivity() {
     actionRes: Int,
     onAction: () -> Unit,
   ): Button =
-    Button(this).apply {
-      setText(labelRes)
+    createButton(textRes = labelRes).apply {
       ViewCompat.addAccessibilityAction(this, getString(actionRes)) { _, _ ->
         onAction()
         true
