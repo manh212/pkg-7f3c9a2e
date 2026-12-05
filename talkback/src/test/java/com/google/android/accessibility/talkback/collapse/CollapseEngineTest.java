@@ -127,6 +127,21 @@ public class CollapseEngineTest {
         .edit()
         .putBoolean(context.getString(R.string.pref_collapse_list_item_actions_key), enabled)
         .commit();
+    if (enabled) {
+      AppEnhancementPlugins.setPlugins(
+          AppEnhancementPlugins.ZALO
+              | AppEnhancementPlugins.MESSENGER
+              | AppEnhancementPlugins.FACEBOOK
+              | AppEnhancementPlugins.YOUTUBE
+              | AppEnhancementPlugins.PLAY_STORE
+              | AppEnhancementPlugins.CHATGPT
+              | AppEnhancementPlugins.BAOMOI,
+          0,
+          Collections.emptyList());
+    } else {
+      AppEnhancementPlugins.setPlugins(0, 0, Collections.emptyList());
+    }
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
   }
 
   @Test

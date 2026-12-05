@@ -113,6 +113,8 @@ public class ZaloCollapseScriptTest {
         .edit()
         .putBoolean(context.getString(R.string.pref_collapse_list_item_actions_key), false)
         .commit();
+    AppEnhancementPlugins.setPlugins(0, 0, Collections.emptyList());
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
     assertFalse(actions.accept(context, conversation));
     assertTrue(actions.getMenuItemsForNode(context, conversation, false).isEmpty());
   }
