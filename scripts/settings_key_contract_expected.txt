@@ -158,6 +158,7 @@ keycombo_shortcut_other_voice_profiles
 keycombo_shortcut_perform_click
 keycombo_shortcut_perform_double_click
 keycombo_shortcut_perform_long_click
+meridian_assistant_install_prompt
 meridian_braille_settings
 meridian_owner_private_chat
 pref_a11y_hints
@@ -235,7 +236,6 @@ pref_category_voice_general_key
 pref_check_for_updates
 pref_clipboard_history_screen
 pref_cmd_row_${command.value}
-pref_collapse_list_item_actions_key
 pref_collapse_repeated_symbols
 pref_commands_no_results
 pref_commands_results
@@ -315,7 +315,6 @@ pref_floating_keys_side_mode
 pref_floating_keys_side_offset_mm
 pref_floating_keys_speak_name
 pref_floating_keys_volume_stream
-pref_focus_content_filter_key
 pref_focus_new_windows_key
 pref_formatting_inline_detail_key
 pref_formatting_inline_key
