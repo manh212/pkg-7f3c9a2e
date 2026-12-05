@@ -51,13 +51,10 @@ internal object KeyboardStoreMeta {
   ): Pair<String, StatusTone> {
     val installed = module.isInstalled(context)
     val release = state.releases[module]
-    val hasUpdate = installed && release != null && release.revision > module.revision(context)
     return when {
       !module.isSupported ->
         context.getString(R.string.keyboard_store_requires_android_11) to StatusTone.NEUTRAL
       state.workingPluginId == module.splitName -> progressLabel(context, state) to StatusTone.UPDATE
-      hasUpdate ->
-        context.getString(R.string.keyboard_store_status_update_available) to StatusTone.UPDATE
       installed && module.isSelected(context) ->
         context.getString(R.string.keyboard_store_status_active) to StatusTone.INSTALLED
       installed && module.isEnabled(context) ->
@@ -79,13 +76,9 @@ internal object KeyboardStoreMeta {
   ): Pair<String, StatusTone> {
     if (module != null) return statusFor(context, module, state)
     val installed = PluginManager.isInstalled(context, pluginId)
-    val installedVer = PluginManager.installedVersion(context, pluginId)
     val release = state.pluginReleases[pluginId]
-    val hasUpdate = installed && release != null && release.revision > installedVer
     return when {
       state.workingPluginId == pluginId -> progressLabel(context, state) to StatusTone.UPDATE
-      hasUpdate ->
-        context.getString(R.string.keyboard_store_status_update_available) to StatusTone.UPDATE
       installed ->
         context.getString(R.string.keyboard_store_status_installed) to StatusTone.INSTALLED
       state.fetching -> context.getString(R.string.keyboard_store_fetching) to StatusTone.NEUTRAL

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import androidx.annotation.WorkerThread
 import androidx.lifecycle.MutableLiveData
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.dictation.ZipformerModels
@@ -17,6 +18,12 @@ internal object KeyboardStore {
     INSTALLING,
     REMOVING,
   }
+
+  data class StoreUpdate(
+    val release: KeyboardCatalog.PluginRelease,
+    val displayName: String,
+    val installedRevision: Int,
+  )
 
   data class State(
     val releases: Map<KeyboardModule, KeyboardCatalog.Release> = emptyMap(),
@@ -77,47 +84,123 @@ internal object KeyboardStore {
     installPlugin(context, pr)
   }
 
+  @WorkerThread
+  fun fetchAvailableUpdates(context: Context): List<StoreUpdate> {
+    val app = context.applicationContext
+    val installedPlugins = PluginManager.listInstalledPlugins(app)
+    val hasInstalledModule = KeyboardModule.values().any { it.isInstalled(app) }
+    if (!hasInstalledModule && installedPlugins.isEmpty()) {
+      return emptyList()
+    }
+    val allPlugins = KeyboardCatalog(app).fetchAll()
+    val keyboardReleases =
+      allPlugins.values.mapNotNull { pr -> pr.toKeyboardRelease()?.let { pr.module!! to it } }.toMap()
+    val current = state.value ?: State()
+    state.postValue(
+      current.copy(
+        releases = keyboardReleases,
+        pluginReleases = allPlugins,
+        unavailable = false,
+      )
+    )
+    val updates = mutableListOf<StoreUpdate>()
+    val seen = HashSet<String>()
+    for (mod in KeyboardModule.values()) {
+      if (!mod.isInstalled(app)) continue
+      val id = mod.splitName
+      seen += id
+      val installedRev = mod.revision(app)
+      val release = allPlugins[id] ?: continue
+      if (release.revision > installedRev) {
+        val name = release.name ?: app.getString(mod.titleRes)
+        updates += StoreUpdate(release, name, installedRev)
+      }
+    }
+    for (manifest in installedPlugins) {
+      val id = manifest.id
+      if (!seen.add(id)) continue
+      val installedRev = PluginManager.installedVersion(app, id)
+      val release = allPlugins[id] ?: continue
+      if (release.revision > installedRev) {
+        val name = release.name ?: manifest.name.ifBlank { id }
+        updates += StoreUpdate(release, name, installedRev)
+      }
+    }
+    return updates
+  }
+
+  @WorkerThread
+  fun installPluginBlocking(
+    context: Context,
+    release: KeyboardCatalog.PluginRelease,
+    onStage: (Stage, Int?) -> Unit = { _, _ -> },
+  ) {
+    val app = context.applicationContext
+    val cached = state.value?.pluginReleases ?: emptyMap()
+    try {
+      performInstallBlocking(app, release, cached, onStage)
+    } finally {
+      syncIntegrations(app)
+    }
+  }
+
+  private fun performInstallBlocking(
+    app: Context,
+    release: KeyboardCatalog.PluginRelease,
+    cachedReleases: Map<String, KeyboardCatalog.PluginRelease>,
+    onStage: (Stage, Int?) -> Unit,
+  ) {
+    val catalog = KeyboardCatalog(app)
+    val dependency = FeaturePlugins.packageDependency(release.id, release.minHostApi)
+    if (dependency != null && !PluginManager.isInstalled(app, dependency)) {
+      val required = cachedReleases[dependency] ?: catalog.fetchAll()[dependency]
+        ?: throw IOException("Missing required feature package")
+      val requiredFile = catalog.downloadPlugin(required) {}
+      try {
+        PluginManager.install(app, required.id, requiredFile, required.sha256)
+      } finally {
+        requiredFile.delete()
+      }
+    }
+    var previous = -1
+    val file =
+      catalog.downloadPlugin(release) { bytes ->
+        val percent =
+          if (release.bytes > 0L) (bytes * 100 / release.bytes).toInt().coerceIn(0, 100) else -1
+        if (percent != previous) {
+          previous = percent
+          onStage(Stage.DOWNLOADING, if (percent >= 0) percent else null)
+        }
+      }
+    try {
+      if (release.id == FeaturePlugins.DICTATION && release.minHostApi >= FeaturePlugins.STANDALONE_API) {
+        onStage(Stage.DOWNLOADING, null)
+        if (!ZipformerModels.get(app).prepareForInstallation()) {
+          throw IOException("Could not prepare the Vietnamese dictation model")
+        }
+      }
+      onStage(Stage.INSTALLING, null)
+      val mod = release.module
+      if (mod != null) {
+        KeyboardInstaller.install(app, mod, file, release.sha256)
+      } else {
+        PluginManager.install(app, release.id, file, release.sha256)
+      }
+    } finally {
+      file.delete()
+    }
+  }
+
+  private fun syncIntegrations(context: Context) {
+    syncIntegrations(context)
+  }
+
   fun installPlugin(context: Context, release: KeyboardCatalog.PluginRelease) {
     val displayName =
       release.name ?: release.module?.let { context.getString(it.titleRes) } ?: release.id
     runPlugin(context, release.id, release.module, displayName, Stage.DOWNLOADING) { app, pending ->
-      val catalog = KeyboardCatalog(app)
-      val dependency = FeaturePlugins.packageDependency(release.id, release.minHostApi)
-      if (dependency != null && !PluginManager.isInstalled(app, dependency)) {
-        val required = pending.pluginReleases[dependency] ?: catalog.fetchAll()[dependency]
-          ?: throw java.io.IOException("Missing required feature package")
-        val requiredFile = catalog.downloadPlugin(required) {}
-        try {
-          PluginManager.install(app, required.id, requiredFile, required.sha256)
-        } finally {
-          requiredFile.delete()
-        }
-      }
-      var previous = -1
-      val file =
-        catalog.downloadPlugin(release) { bytes ->
-          val percent = (bytes * 100 / release.bytes).toInt().coerceIn(0, 100)
-          if (percent != previous) {
-            previous = percent
-            state.postValue(pending.copy(stage = Stage.DOWNLOADING, progress = percent))
-          }
-        }
-      try {
-        if (release.id == FeaturePlugins.DICTATION && release.minHostApi >= FeaturePlugins.STANDALONE_API) {
-          state.postValue(pending.copy(stage = Stage.DOWNLOADING, progress = null))
-          if (!ZipformerModels.get(app).prepareForInstallation()) {
-            throw IOException("Could not prepare the Vietnamese dictation model")
-          }
-        }
-        state.postValue(pending.copy(stage = Stage.INSTALLING, progress = null))
-        val mod = release.module
-        if (mod != null) {
-          KeyboardInstaller.install(app, mod, file, release.sha256)
-        } else {
-          PluginManager.install(app, release.id, file, release.sha256)
-        }
-      } finally {
-        file.delete()
+      performInstallBlocking(app, release, pending.pluginReleases) { stage, pct ->
+        state.postValue(pending.copy(stage = stage, progress = pct))
       }
     }
   }

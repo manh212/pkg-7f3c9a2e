@@ -103,7 +103,6 @@ class KeyboardStoreDetailFragment : Fragment() {
     val release = state.pluginReleases[pluginId]
     val manifest = PluginManager.readManifest(context, pluginId)
     val installedRev = mod?.revision(context) ?: PluginManager.installedVersion(context, pluginId)
-    val hasUpdate = installed && release != null && release.revision > installedRev
     val isWorking = state.workingPluginId == pluginId
     val busy = state.workingPluginId != null || state.fetching
     val supported = mod?.isSupported ?: true
@@ -140,14 +139,11 @@ class KeyboardStoreDetailFragment : Fragment() {
     val (statusText, _) = KeyboardStoreMeta.statusForPlugin(context, pluginId, mod, state)
     val metaParts = mutableListOf<String>()
     release?.author?.let { metaParts += it }
-    if (hasUpdate && release != null) {
-      metaParts += getString(R.string.keyboard_store_meta_version_update, installedRev, release.versionName)
-      metaParts += Formatter.formatShortFileSize(context, release.bytes)
+    if (installed) {
+      metaParts += "v$installedRev"
     } else if (release != null) {
       metaParts += "v${release.versionName}"
       metaParts += Formatter.formatShortFileSize(context, release.bytes)
-    } else if (installed) {
-      metaParts += "v$installedRev"
     }
     metaParts += statusText
     metaLineView.text = metaParts.joinToString(" • ")
@@ -177,11 +173,6 @@ class KeyboardStoreDetailFragment : Fragment() {
       !supported -> {
         primaryButton.setText(R.string.keyboard_store_requires_android_11)
         primaryButton.isEnabled = false
-      }
-      hasUpdate && release != null -> {
-        primaryButton.text = getString(R.string.keyboard_store_btn_update_to, release.versionName)
-        primaryButton.isEnabled = !busy
-        primaryButton.setOnClickListener { KeyboardStore.installPlugin(requireContext(), release) }
       }
       !installed && release != null -> {
         primaryButton.text =
@@ -235,38 +226,10 @@ class KeyboardStoreDetailFragment : Fragment() {
         KeyboardStoreMeta.confirmRemovePlugin(requireContext(), pluginId, appName, mod)
       }
 
-      if (hasUpdate && (mod != null || openableApp)) {
-        secondaryButton.visibility = View.VISIBLE
-        secondaryButton.isEnabled = !busy
-        val lp = removeButton.layoutParams as LinearLayout.LayoutParams
-        lp.marginStart = (10 * resources.displayMetrics.density).toInt()
-        removeButton.layoutParams = lp
-        when {
-          mod == null -> {
-            secondaryButton.setText(R.string.keyboard_store_btn_open_short)
-            secondaryButton.setOnClickListener {
-              startActivity(PluginAppActivity.createIntent(requireContext(), pluginId))
-            }
-          }
-          !enabled -> {
-            secondaryButton.setText(R.string.keyboard_store_btn_enable_short)
-            secondaryButton.setOnClickListener {
-              startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-            }
-          }
-          else -> {
-            secondaryButton.setText(R.string.keyboard_store_btn_choose_short)
-            secondaryButton.setOnClickListener {
-              context.getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
-            }
-          }
-        }
-      } else {
-        secondaryButton.visibility = View.GONE
-        val lp = removeButton.layoutParams as LinearLayout.LayoutParams
-        lp.marginStart = 0
-        removeButton.layoutParams = lp
-      }
+      secondaryButton.visibility = View.GONE
+      val lp = removeButton.layoutParams as LinearLayout.LayoutParams
+      lp.marginStart = 0
+      removeButton.layoutParams = lp
     } else {
       secondaryRow.visibility = View.GONE
     }

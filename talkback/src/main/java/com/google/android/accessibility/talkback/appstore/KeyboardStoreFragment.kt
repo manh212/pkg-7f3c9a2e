@@ -35,7 +35,6 @@ class KeyboardStoreFragment : Fragment() {
   private enum class Tab {
     AVAILABLE,
     INSTALLED,
-    UPDATES,
   }
 
   private data class StoreEntry(
@@ -113,7 +112,6 @@ class KeyboardStoreFragment : Fragment() {
       activeTab =
         when (item.itemId) {
           R.id.store_tab_installed -> Tab.INSTALLED
-          R.id.store_tab_updates -> Tab.UPDATES
           else -> Tab.AVAILABLE
         }
       render(KeyboardStore.state.value ?: KeyboardStore.State())
@@ -195,26 +193,13 @@ class KeyboardStoreFragment : Fragment() {
 
     val availableEntries = mutableListOf<StoreEntry>()
     val installedEntries = mutableListOf<StoreEntry>()
-    val updateEntries = mutableListOf<StoreEntry>()
 
     for (entry in allEntries) {
-      val installed = isInstalled(context, entry)
-      val installedRev = installedRevision(context, entry)
-      val hasUpdate = installed && entry.release != null && entry.release.revision > installedRev
-      if (installed) {
+      if (isInstalled(context, entry)) {
         installedEntries += entry
-        if (hasUpdate) updateEntries += entry
       } else {
         availableEntries += entry
       }
-    }
-
-    if (updateEntries.isNotEmpty()) {
-      val badge = bottomNav.getOrCreateBadge(R.id.store_tab_updates)
-      badge.isVisible = true
-      badge.number = updateEntries.size
-    } else {
-      bottomNav.removeBadge(R.id.store_tab_updates)
     }
 
     val busy = state.fetching || state.workingPluginId != null
@@ -230,16 +215,10 @@ class KeyboardStoreFragment : Fragment() {
       when (activeTab) {
         Tab.AVAILABLE -> availableEntries
         Tab.INSTALLED -> installedEntries
-        Tab.UPDATES -> updateEntries
       }
     val filtered = filterEntries(context, tabEntries)
 
-    val showUpdatesToolbar = activeTab == Tab.UPDATES && filtered.isNotEmpty()
-    updatesToolbar.visibility = if (showUpdatesToolbar) View.VISIBLE else View.GONE
-    if (showUpdatesToolbar) {
-      updatesCountText.text = getString(R.string.keyboard_store_updates_count, updateEntries.size)
-      updatesCheckButton.isEnabled = !busy
-    }
+    updatesToolbar.visibility = View.GONE
 
     listContainer.removeAllViews()
     if (filtered.isEmpty()) {
@@ -248,14 +227,11 @@ class KeyboardStoreFragment : Fragment() {
       emptyText.setText(
         when {
           searchQuery.isNotEmpty() -> R.string.keyboard_store_search_empty
-          activeTab == Tab.UPDATES -> R.string.keyboard_store_empty_updates
           activeTab == Tab.INSTALLED -> R.string.keyboard_store_empty_installed
           else -> R.string.keyboard_store_empty_available
         }
       )
-      val showEmptyCheck = activeTab == Tab.UPDATES && searchQuery.isEmpty()
-      emptyCheckButton.visibility = if (showEmptyCheck) View.VISIBLE else View.GONE
-      emptyCheckButton.isEnabled = !busy
+      emptyCheckButton.visibility = View.GONE
       return
     }
 
@@ -305,7 +281,6 @@ class KeyboardStoreFragment : Fragment() {
     val selected = module != null && installed && module.isSelected(context)
     val release = entry.release
     val installedRev = installedRevision(context, entry)
-    val hasUpdate = installed && release != null && release.revision > installedRev
     val isWorking = state.workingPluginId == entry.id
     val busy = state.workingPluginId != null || state.fetching
     val supported = module?.isSupported ?: true
@@ -319,14 +294,11 @@ class KeyboardStoreFragment : Fragment() {
 
     val metaParts = mutableListOf<String>()
     release?.author?.let { metaParts += it }
-    if (hasUpdate && release != null) {
-      metaParts += getString(R.string.keyboard_store_meta_version_update, installedRev, release.versionName)
-      metaParts += Formatter.formatShortFileSize(context, release.bytes)
+    if (installed) {
+      metaParts += "v$installedRev"
     } else if (release != null) {
       metaParts += "v${release.versionName}"
       metaParts += Formatter.formatShortFileSize(context, release.bytes)
-    } else if (installed) {
-      metaParts += "v$installedRev"
     }
     val metaLine = metaParts.joinToString(" • ")
     card.findViewById<TextView>(R.id.app_card_meta).text = metaLine
@@ -371,12 +343,7 @@ class KeyboardStoreFragment : Fragment() {
     )
 
     if (!isWorking && supported && !busy) {
-      if (hasUpdate && release != null) {
-        ViewCompat.addAccessibilityAction(card, getString(R.string.keyboard_store_btn_update_short)) { _, _ ->
-          KeyboardStore.installPlugin(requireContext(), release)
-          true
-        }
-      } else if (!installed && release != null) {
+      if (!installed && release != null) {
         ViewCompat.addAccessibilityAction(card, getString(R.string.keyboard_store_btn_install_short)) { _, _ ->
           KeyboardStore.installPlugin(requireContext(), release)
           true
