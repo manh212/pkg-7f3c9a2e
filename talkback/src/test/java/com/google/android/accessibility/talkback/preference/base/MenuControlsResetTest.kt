@@ -2,9 +2,11 @@ package com.google.android.accessibility.talkback.preference.base
 
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.preference.ItemOrder
+import com.google.android.accessibility.utils.FormFactorUtils
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -14,6 +16,11 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MenuControlsResetTest {
+  @Before
+  fun setUp() {
+    FormFactorUtils.initialize(RuntimeEnvironment.getApplication())
+  }
+
   @Test
   fun resettingMenusRestoresMembershipAndOrderWithoutClearingUnrelatedSettings() {
     val context = RuntimeEnvironment.getApplication()
