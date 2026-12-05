@@ -67,6 +67,7 @@ public class RuleAction extends NodeMenuRule {
       new FacebookActionsMenu(pipeline),
       new GrabActionsMenu(pipeline),
       new BeActionsMenu(pipeline),
+      new XiaomiRecentsActionsMenu(pipeline),
     };
   }
 
