@@ -26,13 +26,16 @@ import android.view.Menu;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.calls.CallSettingsFragment;
+import com.google.android.accessibility.talkback.collapse.CollapseScripts;
 import com.google.android.accessibility.talkback.contextmenu.ContextMenuItem;
 import com.google.android.accessibility.talkback.preference.base.SoundFeedbackFragment;
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceProfileFragment;
 import com.google.android.accessibility.talkback.speech.VoiceProfileNames;
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.output.VoiceProfiles;
+import java.util.Collections;
 import java.util.List;
 import org.junit.After;
 import org.junit.Before;
@@ -54,6 +57,17 @@ public class SettingsQuickActionsTest {
 
   @Before
   public void setUp() {
+    AppEnhancementPlugins.setPlugins(
+        AppEnhancementPlugins.ZALO
+            | AppEnhancementPlugins.MESSENGER
+            | AppEnhancementPlugins.FACEBOOK
+            | AppEnhancementPlugins.YOUTUBE
+            | AppEnhancementPlugins.PLAY_STORE
+            | AppEnhancementPlugins.CHATGPT
+            | AppEnhancementPlugins.BAOMOI,
+        0,
+        Collections.emptyList());
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
     context = RuntimeEnvironment.getApplication();
     prefs = SharedPreferencesUtils.getSharedPreferences(context);
     prefs.edit().clear().commit();
@@ -70,6 +84,8 @@ public class SettingsQuickActionsTest {
 
   @After
   public void tearDown() {
+    AppEnhancementPlugins.setPlugins(0, 0, Collections.emptyList());
+    CollapseScripts.setDynamicScripts(Collections.emptyMap());
     SettingsQuickActions.setCurrentSection(null);
   }
 
