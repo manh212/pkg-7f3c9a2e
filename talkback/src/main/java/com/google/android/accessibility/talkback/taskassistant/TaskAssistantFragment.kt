@@ -61,7 +61,7 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
       val models = ZipformerModels.get(context)
       when {
         models.state is ZipformerModels.State.Downloading -> {
-          models.pauseDownload()
+          models.cancelDownload()
           refresh()
         }
         models.isInstalled() -> refresh()
