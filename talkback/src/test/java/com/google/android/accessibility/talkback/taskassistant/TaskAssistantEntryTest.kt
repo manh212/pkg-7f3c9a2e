@@ -219,10 +219,20 @@ class TaskAssistantEntryTest {
           .apply { isAccessible = true }.invoke(assistant, 7L, "Nhấn Tin nhắn")
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
         assertTrue(executed.await(5, TimeUnit.SECONDS))
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        // The runner finishes on the main looper after the worker thread posts the
+        // click result: wait for it to settle instead of asserting at once.
+        var settled = false
+        for (attempt in 0 until 20) {
+          shadowOf(Looper.getMainLooper()).idle()
+          if (!(field("offline") as OfflineTaskRunner).active) {
+            settled = true
+            break
+          }
+          Thread.sleep(100)
+        }
+        assertTrue(settled)
         assertNull(field("dialog"))
         assertNull(field("engine"))
-        assertFalse((field("offline") as OfflineTaskRunner).active)
       }
     } finally {
       TaskAssistant::class.java.getDeclaredMethod("close").apply { isAccessible = true }.invoke(assistant)
