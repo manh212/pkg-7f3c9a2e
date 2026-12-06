@@ -88,7 +88,12 @@ class TaskPlanner(private val context: Context) {
           runningToken.set(token)
           try {
             check(generation.get() == token)
-            model.generate(prompt, image?.takeIf { selected.supportsVision })
+            val jpeg = image?.takeIf { selected.supportsVision }?.let { picture ->
+              java.io.ByteArrayOutputStream().also {
+                picture.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it)
+              }.toByteArray()
+            }
+            model.generate(prompt, jpeg)
           } finally {
             runningToken.compareAndSet(token, 0L)
             if (localModel === model) localModel = null

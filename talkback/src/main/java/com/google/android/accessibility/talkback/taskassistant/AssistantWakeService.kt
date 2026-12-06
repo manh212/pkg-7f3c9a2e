@@ -53,7 +53,7 @@ class AssistantWakeService : Service() {
         DeviceLicenseManager.restricted(this@AssistantWakeService)) { stopSelf(); return }
       val audio = getSystemService(AudioManager::class.java)
       val busy = AssistantInteraction.isBusy() || SandflyDictation.isListening ||
-        TaskAssistant.hasPendingWork() || AssistantVoiceSpeaker.get(this@AssistantWakeService).isSpeaking() ||
+        TaskAssistant.hasPendingWork() || com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.hasPendingWork() || AssistantVoiceSpeaker.get(this@AssistantWakeService).isSpeaking() ||
         TalkBackService.getInstance()?.speechController?.isSpeaking == true ||
         audio?.mode != AudioManager.MODE_NORMAL || audio.isMicrophoneMute
       if (busy) stopCapture() else if (!decoding && recording == null) startCapture()

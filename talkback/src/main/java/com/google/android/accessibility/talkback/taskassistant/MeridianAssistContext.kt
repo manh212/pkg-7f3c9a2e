@@ -119,7 +119,7 @@ object MeridianAssistContext {
       }
     }
     for (i in 0 until minOf(structure.windowNodeCount, 20)) {
-      collect(structure.getWindowNodeAt(i).rootViewNode, 0)
+      structure.getWindowNodeAt(i).rootViewNode?.let { collect(it, 0) }
       if (remaining <= 0 || out.length >= MAX_TEXT_CHARS) { privateContent = true; break }
     }
     return out.toString().trim()

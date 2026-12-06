@@ -32,7 +32,7 @@ object AssistantNativeRequest {
     val value = get(token) ?: return
     pending = null
     main.removeCallbacksAndMessages(null)
-    value.done(index?.takeIf { it in value.options.indices })
+    runCatching { value.done(index?.takeIf { it in value.options.indices }) }
   }
   fun cancel(request: VoiceInteractionSession.Request) {
     if (pending?.request === request) { pending = null; main.removeCallbacksAndMessages(null) }

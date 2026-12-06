@@ -370,8 +370,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     offline.event(event)
   }
 
-  private fun canOperate(): Boolean = TalkBackService.isServiceActive() && !PauseController.isPaused() &&
-    !DeviceLicenseManager.restricted(service) &&
+  private fun canOperate(): Boolean = AssistantAvailability.available(service) &&
     service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
 
   override fun observe(done: (Result<TaskScreen>) -> Unit) {

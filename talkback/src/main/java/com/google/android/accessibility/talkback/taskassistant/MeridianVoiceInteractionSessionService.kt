@@ -98,27 +98,27 @@ class MeridianVoiceInteractionSession(context: Context) : VoiceInteractionSessio
 
   override fun onRequestConfirmation(request: ConfirmationRequest) {
     if (!AssistantAvailability.available(context) || locked()) { request.sendConfirmationResult(false, null); return }
-    AssistantNativeRequest.present(this, request, request.voicePrompt.getVoicePromptAt(0).toString(), listOf("Đồng ý", "Không")) { index ->
+    AssistantNativeRequest.present(this, request, request.voicePrompt?.getVoicePromptAt(0)?.toString().orEmpty().ifBlank { "Yêu cầu từ ứng dụng" }, listOf("Đồng ý", "Không")) { index ->
       request.sendConfirmationResult(index == 0 && !locked(), null)
     }
   }
 
   override fun onRequestPickOption(request: PickOptionRequest) {
     if (!AssistantAvailability.available(context) || locked() || request.options.size !in 1..20) { request.cancel(); return }
-    AssistantNativeRequest.present(this, request, request.voicePrompt.getVoicePromptAt(0).toString(), request.options.map { it.label.toString() }) { index ->
+    AssistantNativeRequest.present(this, request, request.voicePrompt?.getVoicePromptAt(0)?.toString().orEmpty().ifBlank { "Yêu cầu từ ứng dụng" }, request.options.map { it.label.toString() }) { index ->
       if (index == null || locked()) request.cancel()
-      else request.sendPickOptionResult(true, arrayOf(request.options[index]), null)
+      else request.sendPickOptionResult(arrayOf(request.options[index]), null)
     }
   }
 
   override fun onRequestCompleteVoice(request: CompleteVoiceRequest) {
     if (!AssistantAvailability.available(context) || locked()) { request.cancel(); return }
-    AssistantNativeRequest.present(this, request, request.voicePrompt.getVoicePromptAt(0).toString(), listOf("Đóng")) { _ -> request.sendCompleteResult(null) }
+    AssistantNativeRequest.present(this, request, request.voicePrompt?.getVoicePromptAt(0)?.toString().orEmpty().ifBlank { "Yêu cầu từ ứng dụng" }, listOf("Đóng")) { _ -> request.sendCompleteResult(null) }
   }
 
   override fun onRequestAbortVoice(request: AbortVoiceRequest) {
     if (!AssistantAvailability.available(context) || locked()) { request.cancel(); return }
-    AssistantNativeRequest.present(this, request, request.voicePrompt.getVoicePromptAt(0).toString(), listOf("Đóng")) { _ -> request.sendAbortResult(null) }
+    AssistantNativeRequest.present(this, request, request.voicePrompt?.getVoicePromptAt(0)?.toString().orEmpty().ifBlank { "Yêu cầu từ ứng dụng" }, listOf("Đóng")) { _ -> request.sendAbortResult(null) }
   }
 
   override fun onRequestCommand(request: CommandRequest) { request.cancel() }

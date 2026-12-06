@@ -16,6 +16,7 @@ object MeridianDirectActions {
   private var sourcePackage = ""
   private var token = -1L
   private var revision = 0L
+  private var executionGeneration = 0L
   private var actions = emptyList<DirectAction>()
   private var pending: CancellationSignal? = null
   private var completion: ((Boolean) -> Unit)? = null
@@ -47,15 +48,21 @@ object MeridianDirectActions {
   }
 
   @android.annotation.SuppressLint("NewApi")
-  fun perform(packageName: String, node: String, done: (Boolean) -> Unit) {
+  @Synchronized fun perform(packageName: String, node: String, done: (Boolean) -> Unit) {
+    cancelPending()
+    val execution = executionGeneration
     main.post {
+      if (execution != executionGeneration) { done(false); return@post }
       val item = synchronized(this) {
         val nodes = nodes(packageName)
         val index = nodes.indexOfFirst { it.id == node }
         if (index < 0 || session == null || Build.VERSION.SDK_INT < 29) null else session!! to actions[index]
       }
       if (item == null) { done(false); return@post }
-      cancelPending()
+      if (!AssistantAvailability.available(item.first.context) ||
+        item.first.context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) {
+        done(false); return@post
+      }
       val version = revision
       val signal = CancellationSignal()
       pending = signal
@@ -74,6 +81,7 @@ object MeridianDirectActions {
   }
 
   @Synchronized fun cancelPending() {
+    executionGeneration++
     pending?.cancel(); pending = null
     val callback = completion; completion = null
     callback?.invoke(false)
