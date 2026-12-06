@@ -20,6 +20,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.view.accessibility.AccessibilityNodeInfo;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import java.util.Collections;
 import org.junit.After;
 import org.junit.Before;
@@ -139,5 +141,84 @@ public final class BeAccessibilityHelperTest {
         BeAccessibilityHelper.cleanBeDescription(
             "food_coupon_item_7955136094_selected\nGiảm 16K, thêm nhiều ưu đãi - BE165\nĐơn hàng từ 40K",
             null));
+  }
+
+  @Test
+  public void rideBooking_offscreenBottomBarIsVisibleAndLabeled() {
+    AccessibilityNodeInfoCompat bottomBar = makeBeNode("xyz.be.customer:id/cvBottomAction", "android.view.ViewGroup", false);
+    AccessibilityNodeInfoCompat btnConfirm = makeBeNode("xyz.be.customer:id/btnConfirm", "android.view.View", false);
+    btnConfirm.setClickable(true);
+    AccessibilityNodeInfoCompat tvConfirm = makeBeNode("xyz.be.customer:id/tvConfirm", "android.widget.TextView", false);
+    tvConfirm.setText("Đặt beBike");
+    addChild(btnConfirm, tvConfirm);
+    addChild(bottomBar, btnConfirm);
+
+    AccessibilityNodeInfoCompat lltPayment = makeBeNode("xyz.be.customer:id/lltPayment", "android.view.View", false);
+    lltPayment.setClickable(true);
+    AccessibilityNodeInfoCompat tvPayment = makeBeNode("xyz.be.customer:id/tvPaymentValue", "android.widget.TextView", false);
+    tvPayment.setText("Cake by VPBank*0580");
+    addChild(lltPayment, tvPayment);
+    addChild(bottomBar, lltPayment);
+
+    assertTrue(BeAccessibilityHelper.isForceVisibleBottomAction(btnConfirm));
+    assertTrue(AccessibilityNodeInfoUtils.isVisible(btnConfirm));
+    assertEquals("Đặt beBike", BeAccessibilityHelper.filterContentDescription(btnConfirm, null));
+    assertEquals(Integer.valueOf(Role.ROLE_BUTTON), BeAccessibilityHelper.getRoleOverride(btnConfirm));
+    assertEquals(
+        "Phương thức thanh toán: Cake by VPBank*0580",
+        BeAccessibilityHelper.filterContentDescription(lltPayment, null));
+    assertEquals(Integer.valueOf(Role.ROLE_BUTTON), BeAccessibilityHelper.getRoleOverride(lltPayment));
+  }
+
+  @Test
+  public void rideBooking_hidesOverlayLabelsCoinSwitchAndSelectedServiceTab() {
+    AccessibilityNodeInfoCompat overlay = makeBeNode("xyz.be.customer:id/fltOverlay", "android.widget.FrameLayout", true);
+    overlay.setClickable(true);
+    assertTrue(BeAccessibilityHelper.shouldHideNode(overlay));
+
+    AccessibilityNodeInfoCompat bottomBar = makeBeNode("xyz.be.customer:id/cvBottomAction", "android.view.ViewGroup", false);
+    AccessibilityNodeInfoCompat coinRow = makeBeNode(null, "android.view.View", false);
+    AccessibilityNodeInfoCompat coinText = makeBeNode(null, "android.widget.TextView", false);
+    coinText.setText("Dùng 1.000 xu");
+    AccessibilityNodeInfoCompat coinToggle = makeBeNode(null, "android.view.View", false);
+    coinToggle.setClickable(true);
+    AccessibilityNodeInfoCompat cashbackText = makeBeNode(null, "android.widget.TextView", false);
+    cashbackText.setText("Hoàn đến 5%");
+    addChild(coinRow, coinText);
+    addChild(coinRow, coinToggle);
+    addChild(coinRow, cashbackText);
+    addChild(bottomBar, coinRow);
+
+    assertEquals(
+        "Dùng 1.000 xu, Hoàn đến 5%",
+        BeAccessibilityHelper.filterContentDescription(coinToggle, null));
+    assertEquals(Integer.valueOf(Role.ROLE_SWITCH), BeAccessibilityHelper.getRoleOverride(coinToggle));
+    assertTrue(BeAccessibilityHelper.shouldHideNode(coinText));
+    assertTrue(BeAccessibilityHelper.shouldHideNode(cashbackText));
+
+    AccessibilityNodeInfoCompat selectedTab = makeBeNode("xyz.be.customer:id/flType", "android.view.View", true);
+    selectedTab.setClickable(false);
+    selectedTab.setFocused(true);
+    AccessibilityNodeInfoCompat tabText = makeBeNode("xyz.be.customer:id/tvType", "android.widget.TextView", true);
+    tabText.setText("beTaxi");
+    addChild(selectedTab, tabText);
+
+    assertEquals("beTaxi, Đã chọn", BeAccessibilityHelper.filterContentDescription(selectedTab, null));
+    assertEquals(Integer.valueOf(Role.ROLE_ACTION_BAR_TAB), BeAccessibilityHelper.getRoleOverride(selectedTab));
+  }
+
+  private static AccessibilityNodeInfoCompat makeBeNode(String viewId, String className, boolean visible) {
+    AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
+    info.setPackageName("xyz.be.customer");
+    info.setClassName(className);
+    if (viewId != null) {
+      info.setViewIdResourceName(viewId);
+    }
+    info.setVisibleToUser(visible);
+    return AccessibilityNodeInfoCompat.wrap(info);
+  }
+
+  private static void addChild(AccessibilityNodeInfoCompat parent, AccessibilityNodeInfoCompat child) {
+    org.robolectric.Shadows.shadowOf(parent.unwrap()).addChild(child.unwrap());
   }
 }
