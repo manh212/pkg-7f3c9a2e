@@ -132,6 +132,38 @@ public class FacebookCollapseScriptTest {
   }
 
   @Test
+  public void commentWithoutAvatar_matches_labelIsAuthorTimeBody() {
+    AccessibilityNodeInfoCompat list = CollapseTestTrees.list(CollapseTestTrees.FACEBOOK_PACKAGE);
+    FacebookCommentTree tree = CollapseTestTrees.facebookCommentNoAvatar(list);
+
+    CollapsedItem item = CollapseEngine.matchItemRoot(tree.root, SCRIPTS);
+
+    assertNotNull(item);
+    assertEquals(tree.root, item.representative());
+    String separator = CompositorUtils.getSeparator();
+    assertEquals(
+        "Nguyen Van A" + separator + "1 day" + separator + "This is a great comment",
+        item.composedLabel());
+    List<String> clickLabels = new ArrayList<>();
+    for (ChildAction action : item.actions()) {
+      if (!action.longClick) {
+        clickLabels.add(action.label.toString());
+        if ("This is a great comment".contentEquals(action.label)) {
+          assertEquals(tree.bodyActionTarget, action.node);
+        }
+      }
+    }
+    // No avatar action stands before the author; the rest of the item is unchanged.
+    assertEquals(
+        labelsAroundTray(
+            List.of("Nguyen Van A", "This is a great comment"),
+            List.of("5 reactions", "Demote comment")),
+        clickLabels);
+    assertEquals(12, trayActionsOf(item).size());
+    assertEquals(tree.body, item.selectionTarget());
+  }
+
+  @Test
   public void commentWithFollowButton_stillMatches() {
     AccessibilityNodeInfoCompat list = CollapseTestTrees.list(CollapseTestTrees.FACEBOOK_PACKAGE);
     FacebookCommentTree tree = CollapseTestTrees.facebookCommentWithFollow(list);

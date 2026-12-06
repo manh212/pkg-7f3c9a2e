@@ -234,6 +234,15 @@ final class CollapseTestTrees {
   }
 
   /**
+   * The newer live shape: Facebook exposes no avatar node in the comment at all, so the
+   * header group holds only the author, the timestamp and the body shell.
+   */
+  static FacebookCommentTree facebookCommentNoAvatar(AccessibilityNodeInfoCompat list) {
+    return facebookComment(
+        list, /* splitBody= */ true, /* withFollow= */ false, /* withAvatar= */ false);
+  }
+
+  /**
    * The earlier recorded shape: the body is itself a clickable button carrying its text, with
    * a nested "see more" button inside it.
    */
@@ -243,6 +252,14 @@ final class CollapseTestTrees {
 
   private static FacebookCommentTree facebookComment(
       AccessibilityNodeInfoCompat list, boolean splitBody, boolean withFollow) {
+    return facebookComment(list, splitBody, withFollow, /* withAvatar= */ true);
+  }
+
+  private static FacebookCommentTree facebookComment(
+      AccessibilityNodeInfoCompat list,
+      boolean splitBody,
+      boolean withFollow,
+      boolean withAvatar) {
     FacebookCommentTree tree = new FacebookCommentTree();
     tree.root = item(list);
     tree.root.setClickable(true);
@@ -255,11 +272,13 @@ final class CollapseTestTrees {
     AccessibilityNodeInfoCompat content = node(header, "android.view.ViewGroup");
     bounds(content, 0, 0, 1080, 300);
 
-    tree.avatar = node(content, "android.widget.ImageView");
-    tree.avatar.setClickable(true);
-    tree.avatar.setFocusable(true);
-    tree.avatar.setContentDescription("Profile picture of Nguyen Van A");
-    bounds(tree.avatar, 0, 0, 120, 120);
+    if (withAvatar) {
+      tree.avatar = node(content, "android.widget.ImageView");
+      tree.avatar.setClickable(true);
+      tree.avatar.setFocusable(true);
+      tree.avatar.setContentDescription("Profile picture of Nguyen Van A");
+      bounds(tree.avatar, 0, 0, 120, 120);
+    }
 
     tree.author = node(content, "android.view.ViewGroup");
     tree.author.setClickable(true);
