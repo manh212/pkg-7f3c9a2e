@@ -586,7 +586,7 @@ public class VoiceCommandProcessor {
     if (VoiceCommandMessages.parseCommand(command, messageKeywords()) != null) {
       return handleMessageCommand(command, eventId);
     }
-    String protectedPrefix = VoiceCommandMatcher.stripDiacritics(VoiceCommandMatcher.normalize(command));
+    String protectedPrefix = VoiceCommandMatcher.INSTANCE.stripDiacritics(VoiceCommandMatcher.INSTANCE.normalize(command));
     if (equals(command, R.string.voice_commands_screen_search) || equals(command, R.string.voice_commands_search_on_screen)) {
       return handleLegacyCommands(command, eventId);
     }
