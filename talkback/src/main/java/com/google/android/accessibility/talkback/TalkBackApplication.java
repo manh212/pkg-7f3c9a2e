@@ -57,6 +57,7 @@ public class TalkBackApplication extends Application {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P
         || getPackageName().equals(Application.getProcessName())) {
       AccessibilityBindingDiagnostics.onApplicationCreate(this);
+      com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver.register(this);
       KeyboardModule.syncComponents(this);
       VnspeakIntegration.syncService(this);
       MeridianLauncherIntegration.syncLauncher(this);

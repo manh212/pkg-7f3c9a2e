@@ -409,6 +409,7 @@ object LauncherRuntimeBridge {
   }
 
   private fun requestState(context: Context, receiver: ResultReceiver, countsOnly: Boolean) {
+    LauncherBadgeReceiver.register(context)
     if (!canReadNotifications(context) || !TalkBackService.isServiceActive()) {
       sendState(context, receiver, null)
       return
@@ -461,6 +462,7 @@ object LauncherRuntimeBridge {
       putBundle(MeridianLauncherRuntimeHost.NOTIFICATION_COUNTS, counts ?: Bundle())
       putParcelableArrayList(MeridianLauncherRuntimeHost.NOTIFICATIONS, notifications)
       putBoolean(MeridianLauncherRuntimeHost.NOTIFICATIONS_READY, counts != null)
+      if (counts != null && canReadNotifications(context)) putAll(LauncherBadgeReceiver.snapshot(context))
       if (timerSummary.isNotEmpty()) {
         putString(MeridianLauncherRuntimeHost.TIMER_STATUS, timerSummary)
       }

@@ -148,6 +148,10 @@ class NotificationListService : NotificationListenerService() {
     if (listEnabled()) NotificationList.onPosted(notification, ranking)
     val posted = Posted(textOf(notification.notification), notification.notification.`when`)
     val before = postedTexts.put(notification.key, posted)
+    if (before != null && before != posted) {
+      com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver.notificationChanged(this, notification.packageName)
+    }
+    com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver.notifyLauncher(this)
     // The same text posted again at a new time alerts again, such as the same message twice,
     // unless the app asked to alert once or the notification is ongoing.
     val flags = notification.notification.flags
@@ -175,6 +179,7 @@ class NotificationListService : NotificationListenerService() {
       return
     }
     TalkBackService.getInstance()?.progressBarAnnouncer?.onNotificationRemoved(notification.key)
+    com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver.notifyLauncher(this)
     if (notification.notification.category == Notification.CATEGORY_CALL) {
       CallAnnouncements.onCallNotificationRemoved(notification.packageName)
     }
