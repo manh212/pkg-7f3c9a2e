@@ -103,6 +103,10 @@ public final class AppEnhancementPlugins {
     return (installedMask & flag) != 0 && (dynamicMask & flag) == 0;
   }
 
+  public static boolean isDynamicEnabled(int flag) {
+    return (installedMask & flag) != 0 && (dynamicMask & flag) != 0;
+  }
+
   public static @Nullable AppAccessibilityPlugin forNode(
       @Nullable AccessibilityNodeInfoCompat node) {
     if (node == null) return null;

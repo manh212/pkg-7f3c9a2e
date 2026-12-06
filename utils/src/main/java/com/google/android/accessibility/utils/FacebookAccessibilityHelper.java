@@ -35,13 +35,33 @@ public final class FacebookAccessibilityHelper {
 
   public static boolean isFacebookPackage(@Nullable CharSequence packageName) {
     if (!AppEnhancementPlugins.isLegacyFallbackEnabled(AppEnhancementPlugins.FACEBOOK)) return false;
+    return isFacebookPackageName(packageName);
+  }
+
+  static boolean isFacebookPackageName(@Nullable CharSequence packageName) {
     return packageName != null && FACEBOOK_PACKAGE.contentEquals(packageName);
+  }
+
+  public static boolean isFacebookPackageActive(@Nullable CharSequence packageName) {
+    return isFacebookPackageName(packageName)
+        && AppEnhancementPlugins.isEnabled(AppEnhancementPlugins.FACEBOOK);
   }
 
   public static boolean isLeafFeedPost(@Nullable AccessibilityNodeInfoCompat node) {
     if (node == null || !isFacebookPackage(node.getPackageName())) {
       return false;
     }
+    return isLeafFeedPostShape(node);
+  }
+
+  public static boolean isLeafFeedPostAny(@Nullable AccessibilityNodeInfoCompat node) {
+    if (node == null || !isFacebookPackageName(node.getPackageName())) {
+      return false;
+    }
+    return isLeafFeedPostShape(node);
+  }
+
+  private static boolean isLeafFeedPostShape(AccessibilityNodeInfoCompat node) {
     if (!node.isClickable() || !node.isLongClickable() || !node.isFocusable()) {
       return false;
     }
