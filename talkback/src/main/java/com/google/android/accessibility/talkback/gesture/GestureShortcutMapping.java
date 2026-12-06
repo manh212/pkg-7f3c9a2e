@@ -1265,6 +1265,23 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
     return context.getString(R.string.shortcut_unassigned);
   }
 
+  public static Map<String, String> voiceAssignmentKeys(Context context) {
+    SharedPreferences preferences = SharedPreferencesUtils.getSharedPreferences(context);
+    int set = isGestureSetEnabled(context, preferences, R.string.pref_multiple_gesture_set_key,
+        R.bool.pref_multiple_gesture_set_default)
+        ? SharedPreferencesUtils.getIntFromStringPref(preferences, context.getResources(),
+            R.string.pref_gesture_set_key, R.string.pref_gesture_set_value_default) : 0;
+    Map<String, String> result = new java.util.LinkedHashMap<>();
+    boolean rtl = WindowUtils.isScreenLayoutRTL(context);
+    for (TalkBackGesture gesture : TalkBackGesture.values()) {
+      if (gesture.gestureType != SINGLE_FINGER
+          || gesture.rtlType == LTR_GESTURE && rtl || gesture.rtlType == RTL_GESTURE && !rtl) continue;
+      String label = getGestureString(context, gesture.gestureId);
+      if (label != null) result.put(label, getPrefKeyWithGestureSet(context.getString(gesture.keyId), set));
+    }
+    return result;
+  }
+
   /** Returns if the device supports multiple gesture set. */
   public static boolean isGestureSetEnabled(
       Context context, SharedPreferences prefs, int resKeyId, int defaultValue) {

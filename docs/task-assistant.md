@@ -180,3 +180,24 @@ results, loop prevention and independent AI selection. GitHub Actions performs
 checks, tests, lint and APK packaging. Application changes on master publish the
 dev build. CI also retains the R8 mapping for the exact commit. Shared CI workflow
 changes broaden test selection to all affected modules. No local build or test is run.
+
+## Intent routing and completion
+
+Courtesy words are removed from control commands without rewriting dictated text,
+message bodies or pending dialogue answers. Numeric controls distinguish a target
+percentage from a relative change. Short follow-up adjustments use the most recent
+control for up to one minute; missing or conflicting targets request clarification.
+
+Structured screen sequences run before broad legacy matches. YouTube searches
+wait for changed results, and playback steps verify player state and the selected
+title before continuing. Continuous listening waits for tasks, plugin queries and
+speech playback to finish. AI interpretation has a bounded deadline and cancels
+its network request when superseded or timed out; service failures retain their
+specific error category.
+
+Launcher placement travels over the existing private runtime connection. An
+exported launcher Intent carries no layout payload. The launcher resolves the
+app, validates coordinates and preserves occupied items when swapping positions.
+An occupied target without an identifiable source is rejected without changing
+the layout. Offline diagnostics retain bounded step outcomes without message
+bodies or dictated content.

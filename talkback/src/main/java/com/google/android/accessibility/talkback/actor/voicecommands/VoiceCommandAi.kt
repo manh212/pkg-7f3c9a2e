@@ -14,6 +14,8 @@ package com.google.android.accessibility.talkback.actor.voicecommands
 
 import android.content.Context
 import com.google.android.accessibility.talkback.actor.gemini.AiTextRequests
+import com.google.android.accessibility.talkback.actor.gemini.GeminiFailure
+import org.json.JSONObject
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 
 /**
@@ -34,6 +36,8 @@ object VoiceCommandAi {
     class Percent(val percent: VoiceCommandParameters.Percent) : Interpretation()
 
     class Alarm(val durationMillis: Long) : Interpretation()
+
+    class Failure(val failure: GeminiFailure) : Interpretation()
 
     object None : Interpretation()
   }
@@ -62,10 +66,16 @@ object VoiceCommandAi {
     done: (Interpretation) -> Unit,
   ) {
     val ai = requests ?: AiTextRequests(context) {}.also { requests = it }
-    ai.ask(buildPrompt(command, entries), /* json= */ true) { text, _ ->
-      done(if (text == null) Interpretation.None else parseAnswer(text, entries))
+    ai.ask(buildPrompt(command, entries), /* json= */ true) { text, failure ->
+      done(when {
+        failure != null -> Interpretation.Failure(failure)
+        text == null -> Interpretation.None
+        else -> parseAnswer(text, entries)
+      })
     }
   }
+
+  @JvmStatic fun cancel() { requests?.cancel() }
 
   /** The prompt: the sentence, the numbered actions, and the only answer shapes allowed. */
   internal fun buildPrompt(
@@ -98,8 +108,18 @@ object VoiceCommandAi {
     text: String,
     entries: List<VoiceCommandMatcher.Entry>,
   ): Interpretation {
-    fun number(key: String): Int? =
-      Regex("\"" + key + "\"\\s*:\\s*(\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull()
+    val raw = text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+    val answer = runCatching { JSONObject(raw) }.getOrNull() ?: return Interpretation.None
+    val keys = answer.keys().asSequence().toSet()
+    val choices = keys.intersect(setOf("action", "volume", "media", "rate", "alarmSeconds"))
+    if (choices.size != 1 || keys.any { it !in choices && it != "repeat" } ||
+        "repeat" in keys && "action" !in keys) return Interpretation.None
+    fun number(key: String): Int? {
+      val value = answer.opt(key) as? Number ?: return null
+      val result = value.toDouble()
+      return if (result.isFinite() && result == result.toInt().toDouble()) result.toInt() else null
+    }
+    if ("repeat" in keys && (number("repeat") == null || number("repeat")!! < 1)) return Interpretation.None
     number("volume")?.let {
       if (it in 0..100) {
         return Interpretation.Percent(
@@ -127,10 +147,10 @@ object VoiceCommandAi {
       }
     }
     val action = number("action") ?: return Interpretation.None
-    if (action == 0 || action > entries.size) {
+    if (action !in 1..entries.size) {
       return Interpretation.None
     }
-    val repeat = number("repeat")?.coerceIn(2, 20) ?: 1
+    val repeat = number("repeat")?.coerceIn(1, 20) ?: 1
     return Interpretation.Action(entries[action - 1], repeat)
   }
 }

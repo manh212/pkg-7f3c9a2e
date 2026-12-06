@@ -69,6 +69,26 @@ class TaskScreenReader(private val service: AccessibilityService) {
     return CapturedTaskScreen(TaskScreen(sequence.incrementAndGet(), packageName, title, fingerprint, nodes, pending.isNotEmpty()), window.id, handles)
   }
 
+  fun mediaPlaying(packageName: String, expectedTitle: String? = null): Boolean? = runCatching {
+    val manager = service.getSystemService(android.media.session.MediaSessionManager::class.java) ?: return@runCatching null
+    val listener = android.content.ComponentName(service,
+      com.google.android.accessibility.talkback.notificationlist.NotificationListService::class.java)
+    val controllers = manager.getActiveSessions(listener).filter { it.packageName == packageName }
+    if (controllers.size != 1) return@runCatching null
+    val controller = controllers.single()
+    if (expectedTitle != null) {
+      val title = controller.metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+      if (title.isBlank()) return@runCatching null
+      val expected = expectedTitle.substringBefore(" - ").trim()
+      if (TaskProtocol.labelScore(title, expected) < 800 && TaskProtocol.labelScore(expected, title) < 800) return@runCatching false
+    }
+    when (controller.playbackState?.state) {
+      android.media.session.PlaybackState.STATE_PLAYING -> true
+      android.media.session.PlaybackState.STATE_PAUSED, android.media.session.PlaybackState.STATE_STOPPED -> false
+      else -> null
+    }
+  }.getOrNull()
+
   private fun withStructure(
     item: TaskNode,
     node: AccessibilityNodeInfoCompat,

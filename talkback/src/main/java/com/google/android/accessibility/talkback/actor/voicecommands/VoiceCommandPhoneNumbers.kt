@@ -112,9 +112,13 @@ object VoiceCommandPhoneNumbers {
     var numberExpected = prefix.lastOrNull() == "so" || prefix.lastOrNull() == "number"
 
     // Drop optional recipient connector ("cho", "đến", "tới", "số").
-    while (index < plainWords.size && plainWords[index] in RECIPIENT_CONNECTORS) {
-      if (plainWords[index] == "so") numberExpected = true
-      index++
+    while (index < plainWords.size) {
+      if (plainWords[index] in RECIPIENT_CONNECTORS) {
+        if (plainWords[index] == "so") numberExpected = true
+        index++
+      } else if (numberExpected && plainWords.getOrNull(index) == "dien" && plainWords.getOrNull(index + 1) == "thoai") {
+        index += 2
+      } else break
     }
     if (index >= plainWords.size) {
       return Request.AskNumber

@@ -20,9 +20,12 @@ internal sealed interface OfflineScreenStep {
   data class VerifyToggle(val label: String, val checked: Boolean) : OfflineScreenStep
   data class Item(val index: Int, val video: Boolean = false) : OfflineScreenStep
   data class Drag(val label: String, val direction: String) : OfflineScreenStep
+  data class Media(val playing: Boolean) : OfflineScreenStep
+  data class VerifyMediaState(val playing: Boolean, val title: String? = null) : OfflineScreenStep
   data object SearchCurrent : OfflineScreenStep
   data class EnterCurrentQuery(val query: String) : OfflineScreenStep
   data class SubmitSearch(val query: String) : OfflineScreenStep
+  data class VerifySearch(val query: String, val previousResults: Set<String>) : OfflineScreenStep
   data class Scroll(val forward: Boolean) : OfflineScreenStep
   data class SystemNav(val operation: TaskOperation) : OfflineScreenStep
   data object Recents : OfflineScreenStep
@@ -60,9 +63,12 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     is OfflineScreenStep.VerifyToggle -> toggle(step.label, step.checked, verify = true)
     is OfflineScreenStep.Item -> if (step.video) firstMedia(null, step.index) else item(step.index)
     is OfflineScreenStep.Drag -> drag(step.label, step.direction)
+    is OfflineScreenStep.Media -> Decision.Ready
+    is OfflineScreenStep.VerifyMediaState -> verifyMediaState(step.playing, step.title)
     OfflineScreenStep.SearchCurrent -> search()
     is OfflineScreenStep.EnterCurrentQuery -> enterQuery(step.query)
     is OfflineScreenStep.SubmitSearch -> submitSearch(step.query)
+    is OfflineScreenStep.VerifySearch -> verifySearch(step.query, step.previousResults)
     is OfflineScreenStep.Scroll -> scroll(step.forward)
     is OfflineScreenStep.SystemNav -> Decision.Act(TaskStep(screen.id, step.operation, ""))
     OfflineScreenStep.Recents, is OfflineScreenStep.WaitStep, is OfflineScreenStep.QuickVoice -> Decision.Ready
@@ -251,6 +257,15 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     }
   }
 
+  fun videoResultLabels(): Set<String> = nodes.filter { CLICK.wire in it.actions && isVideo(it) }.map { it.label }.toSet()
+
+  private fun verifySearch(query: String, previous: Set<String>): Decision {
+    val results = videoResultLabels()
+    val queryVisible = nodes.any { node -> labeled(node) { equalNames(it, query) } }
+    if (!queryVisible || results.isEmpty() || results == previous || nodes.any { it.role == "ProgressBar" }) return Decision.Wait
+    return Decision.Ready
+  }
+
   private fun firstMedia(query: String?, index: Int): Decision {
     if (screen.truncated) return Decision.Wait
     val explicitResults = nodes.filter { it.collection && it.viewId.contains("search_result", ignoreCase = true) }
@@ -261,19 +276,35 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
       nodes.any { labeled(it) { name -> equalNames(name, query) } }
     val resultLists = when {
       explicitResults.isNotEmpty() -> explicitResults
-      filters || hasQuery -> nodes.filter { it.collection }
+      filters || hasQuery || screen.packageName == "com.google.android.youtube" -> nodes.filter { it.collection }
       else -> return Decision.Wait
     }
-    val candidates = resultLists.mapNotNull { list ->
+    val candidates = resultLists.flatMap { list ->
       val videos = nodes.filter { node ->
         CLICK.wire in node.actions && ancestors(node).any { it.id == list.id } && isVideo(node)
       }
-      if (videos.isEmpty()) return@mapNotNull null
+      if (videos.isEmpty()) return@flatMap emptyList<TaskNode>()
       val rows = videos.filter { video -> ancestors(video).none { parent -> videos.any { it.id == parent.id } } }
       rows.sortedWith(compareBy<TaskNode> { rowIndex(it, list) ?: Int.MAX_VALUE }
-        .thenBy { it.top }.thenBy { it.left }).getOrNull(index - 1)
+        .thenBy { it.top }.thenBy { it.left })
     }.distinctBy { it.id }
-    return clickFirst(candidates)
+    return candidates.getOrNull(index - 1)?.let { act(CLICK, it, spokenLabel = it.label) } ?: Decision.Wait
+  }
+
+  private fun verifyMediaState(playing: Boolean, title: String?): Decision {
+    val stateLabels = if (playing) setOf("tam dung", "tam dung video", "tam dung nhac", "pause", "pause video")
+      else setOf("phat", "phat video", "phat nhac", "play", "play video")
+    if (nodes.none { node -> labeled(node) { normalize(it) in stateLabels } }) return Decision.Wait
+    if (title != null) {
+      val expected = title.substringBefore(" - ").trim()
+      val titles = nodes.filter { node -> node.viewId.contains("title", true) &&
+        (node.viewId.contains("player", true) || node.viewId.contains("watch_metadata", true) ||
+          ancestors(node).take(3).any { it.viewId.contains("player_metadata", true) || it.viewId.contains("watch_metadata", true) }) }
+      if (titles.none { node -> listOf(node.text, node.description, node.label).any { candidate ->
+          TaskProtocol.labelScore(expected, candidate) >= 800 || TaskProtocol.labelScore(candidate, expected) >= 800
+        } }) return Decision.Wait
+    }
+    return Decision.Ready
   }
 
   private fun rowIndex(node: TaskNode, list: TaskNode): Int? =
@@ -281,7 +312,7 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
 
   private fun isVideo(node: TaskNode): Boolean {
     val label = normalize(node.label)
-    if (listOf("quang cao", "tai tro", "sponsored", "action menu", "trinh don thao tac", "chuyen den kenh",
+    if (node.collection || listOf("quang cao", "tai tro", "sponsored", "action menu", "menu tac vu", "tuy chon", "trinh don thao tac", "chuyen den kenh",
         "go to channel", "shorts").any { label.startsWith(it) }) return false
     if (label.isBlank()) return false
     val duration = Regex("\\b(?:\\d{1,2}:\\d{2}|\\d+\\s*(?:gio|phut|giay|hours?|minutes?|seconds?))\\b")

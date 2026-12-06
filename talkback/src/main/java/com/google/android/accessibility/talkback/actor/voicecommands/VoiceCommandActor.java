@@ -79,6 +79,7 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
   private boolean awaitingAnswer;
   private boolean relistenRequested;
   private long lastCommandRanAtMs;
+  private final Runnable continuousRelisten = this::continueWhenIdle;
   private VoiceCommandDialog voiceCommandDialog;
   private final Context talkbackContext;
   private final TalkBackAnalytics analytics;
@@ -135,17 +136,35 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
 
   /* Listens once more for continuous listening, unless the idle limit has passed. */
   private void scheduleContinuousRelisten(int delayMs) {
+    mainHandler.removeCallbacks(continuousRelisten);
+    if (!continuousActive || continuousIdleExpired()) {
+      continuousActive = false;
+      return;
+    }
+    mainHandler.postDelayed(continuousRelisten, delayMs);
+  }
+
+  private void continueWhenIdle() {
+    if (!continuousActive || awaitingAnswer) return;
+    com.google.android.accessibility.talkback.TalkBackService service =
+        com.google.android.accessibility.talkback.TalkBackService.getInstance();
+    if (service == null || ScreenMonitor.isDeviceLocked(talkbackContext)) {
+      continuousActive = false;
+      return;
+    }
+    if (voiceCommandProcessor.hasPendingWork()
+        || AssistantVoiceSpeaker.get(talkbackContext).isSpeaking()
+        || service.getSpeechController().isSpeaking()) {
+      lastCommandRanAtMs = SystemClock.uptimeMillis();
+      mainHandler.postDelayed(continuousRelisten, 250);
+      return;
+    }
     if (continuousIdleExpired()) {
       continuousActive = false;
       return;
     }
-    mainHandler.postDelayed(
-        () -> {
-          AssistantSoundEffects.play(
-              talkbackContext, AssistantSoundEffects.Sound.LISTEN_START);
-          speechRecognizerPerformer.doListening();
-        },
-        delayMs);
+    AssistantSoundEffects.play(talkbackContext, AssistantSoundEffects.Sound.LISTEN_START);
+    speechRecognizerPerformer.doListening();
   }
 
   @VisibleForTesting
@@ -211,11 +230,7 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
           speakDelayed(talkbackContext, R.string.voice_commands_no_mic_permissions);
       case ERROR_RECOGNIZER_BUSY ->
           speakDelayed(talkbackContext, R.string.voice_commands_many_requests);
-      case ERROR_NO_MATCH ->
-          speakDelayed(
-              talkbackContext.getString(
-                  R.string.voice_commands_partial_result,
-                  talkbackContext.getString(R.string.title_pref_help)));
+      case ERROR_NO_MATCH -> speakDelayed("Chưa nghe rõ yêu cầu. Hãy nói lại");
       case ERROR_SPEECH_TIMEOUT ->
           speakDelayed(
               talkbackContext.getString(
@@ -311,6 +326,8 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
 
   /** Stops speech recognition. */
   public void stopListening() {
+    continuousActive = false;
+    mainHandler.removeCallbacks(continuousRelisten);
     AssistantGreetings.cancelPendingGreeting();
     AssistantSoundEffects.stopAiThinkingPulse();
     speechRecognizerPerformer.stopListening();

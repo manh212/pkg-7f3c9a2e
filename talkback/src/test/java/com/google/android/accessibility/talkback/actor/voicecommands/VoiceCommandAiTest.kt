@@ -25,6 +25,13 @@ class VoiceCommandAiTest {
       VoiceCommandMatcher.Entry("Về đầu", "first_item"),
     )
 
+  @Test fun contradictoryAndMalformedResponsesNeverExecuteAnAction() {
+    for (text in listOf("{\"action\":-1}", "{\"action\":1,\"repeat\":-1}", "{\"action\":1,\"rate\":150}", "{\"action\":1.5}",
+      "{\"action\":\"1\"}", "{\"action\":1,\"unknown\":2}", "{\"rate\":120,\"repeat\":2}")) {
+      assertTrue(text, VoiceCommandAi.parseAnswer(text, entries) is VoiceCommandAi.Interpretation.None)
+    }
+  }
+
   @Test
   fun promptListsTheSentenceAndTheNumberedActions() {
     val prompt = VoiceCommandAi.buildPrompt("cho tôi xuống dưới một chút", entries)

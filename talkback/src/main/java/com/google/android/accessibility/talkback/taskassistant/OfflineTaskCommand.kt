@@ -13,6 +13,7 @@ internal sealed interface OfflineTaskCommand {
   data class Toggle(val label: String, val checked: Boolean) : OfflineTaskCommand
   data class Item(val index: Int, val video: Boolean = false) : OfflineTaskCommand
   data class Search(val query: String) : OfflineTaskCommand
+  data class Media(val playing: Boolean) : OfflineTaskCommand
   data class Sequence(val commands: List<OfflineTaskCommand>) : OfflineTaskCommand
   data class Scroll(val forward: Boolean, val count: Int) : OfflineTaskCommand
   data class Drag(val label: String, val direction: String) : OfflineTaskCommand
@@ -34,7 +35,7 @@ internal sealed interface OfflineTaskCommand {
     private val homeWidgetOpen = Regex("^(?:mo|nhan|bam|cham|chon|dung)\\s+(?:tien\\s+ich|widget)\\s+(.+)$")
     private val readLabelCmd = Regex("^(?:doc|xem)\\s+(?:muc|noi\\s+dung)\\s+(.+)$")
     private val pageFlipCmd = Regex("^(?:lat\\s+sang\\s+|chuyen\\s+sang\\s+|vuot\\s+sang\\s+)?(?:trang\\s+(sau|tiep(?:\\s+theo)?|truoc)|trai|phai)$")
-    private val homeCmd = Regex("^(?:(?:ve|ra|mo|vao|den|toi|di\\s+ve|quay\\s+ve)\\s+)?(?:man\\s+hinh\\s+chinh|trang\\s+chu|home)$")
+    private val homeCmd = Regex("^(?:(?:ve|ra|mo|vao|den|toi|di\\s+ve|quay\\s+ve|tro\\s+ve)\\s+)?(?:man\\s+hinh\\s+chinh|trang\\s+chu|home)(?:\\s+(?:cua\\s+)?dien\\s+thoai)?$")
     private val recentsCmd = Regex("^(?:mo\\s+)?(?:ung\\s+dung\\s+gan\\s+day|da\\s+nhiem|gan\\s+day|recents)$")
     private val waitCmd = Regex("^(?:cho|doi|tam\\s+dung)\\s+(\\d{1,2}|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\\s*(?:giay|s)$")
     private val clearInput = Regex("^(?:xoa\\s+(?:het|tat\\s+ca|trang)(?:\\s+(?:trong\\s+)?o\\s+(.+))?|xoa\\s+(?:o|van\\s+ban)(?:\\s+(.+))?)$")
@@ -47,7 +48,7 @@ internal sealed interface OfflineTaskCommand {
     private val namedInput = Regex("(?:nhap|dien|go)\\s+(?:vao\\s+)?o\\s+(.+?)(?:\\s*[:;,]\\s*|\\s+(?:voi\\s+)?noi\\s+dung\\s+)(.+)", RegexOption.DOT_MATCHES_ALL)
     private val append = Regex("(?:them|viet\\s+them|nhap\\s+them)\\s+(.+)", RegexOption.DOT_MATCHES_ALL)
     private val toggle = Regex("(bat|tat)(?:\\s+(?:nut|tuy\\s+chon|cong\\s+tac|cai))?\\s+(.+)")
-    private val item = Regex("(?:mo|chon|bam|nhan)(?:\\s+vao)?\\s+(muc|ket\\s+qua(?:\\s+tim\\s+kiem)?|video)(?:\\s+thu)?\\s+$NUMBER")
+    private val item = Regex("(?:mo|chon|bam|nhan|phat)(?:\\s+vao)?\\s+(muc|ket\\s+qua(?:\\s+tim\\s+kiem)?|video)(?:\\s+thu)?\\s+$NUMBER")
     private val search = Regex("tim(?:\\s+kiem)?\\s+(.+)", RegexOption.DOT_MATCHES_ALL)
     private val connector = Regex("\\s*[,;]\\s*|\\s+(?:xong\\s+roi|sau\\s+do|tiep\\s+theo|roi|va)\\s+")
     private val quoted = Regex("\"[^\"]*\"|“[^”]*”", RegexOption.DOT_MATCHES_ALL)
@@ -61,6 +62,7 @@ internal sealed interface OfflineTaskCommand {
       val raw = Normalizer.normalize(goal.trim(), Normalizer.Form.NFC)
       val folded = fold(raw)
       if (raw.length != folded.length) return null
+      youtubeGoal(raw)?.let { return it }
       val protected = quoted.findAll(raw).map { it.range }.toList()
       val parts = mutableListOf<OfflineTaskCommand>()
       var start = 0
@@ -83,6 +85,29 @@ internal sealed interface OfflineTaskCommand {
       parts += segment(raw.substring(start)) ?: return null
       if (parts.size > 20) return null
       return parts.singleOrNull() ?: Sequence(parts)
+    }
+
+    private fun youtubeGoal(raw: String): OfflineTaskCommand? {
+      val folded = fold(raw)
+      val song = Regex("^(?:mo|phat) (?:bai hat |nhac |video )?(.+?) (?:tren|bang) youtube[.!?]?$").matchEntire(folded)
+      if (song != null) {
+        val range = song.groups[1]!!.range
+        return Sequence(listOf(Open("YouTube"), Search(content(raw.substring(range))), Item(1, true)))
+      }
+      val search = Regex("^(?:mo|vao)(?: ung dung)? youtube (?:vao )?tim(?: kiem)? (.+)$").matchEntire(folded) ?: return null
+      var query = raw.substring(search.groups[1]!!.range).trim()
+      val tail = Regex("(?: (?:bam|nhan|cham) (?:nut )?tim kiem)? (?:mo|phat|chon) video (?:thu )?$NUMBER[.!?]?$").find(fold(query))
+      val steps = mutableListOf<OfflineTaskCommand>(Open("YouTube"))
+      if (tail != null && quoted.findAll(query).none { tail.range.first in it.range }) {
+        val index = ordinal(tail.groupValues[1]) ?: return null
+        query = query.substring(0, tail.range.first).trim()
+        if (query.isBlank()) return null
+        steps += Search(content(query))
+        steps += Item(index, true)
+      } else {
+        steps += Search(content(query))
+      }
+      return Sequence(steps)
     }
 
     data class PartialPlan(
@@ -234,6 +259,8 @@ internal sealed interface OfflineTaskCommand {
         val forward = it.groupValues[1].startsWith("sau") || it.groupValues[1].startsWith("tiep") || command.endsWith("trai")
         return Scroll(forward, 1)
       }
+      if (Regex("^tam dung(?: phat)?(?: video|nhac)?$").matches(command)) return Media(false)
+      if (Regex("^(?:phat|tiep tuc phat)(?: tiep| lai)?(?: video|nhac)?$").matches(command)) return Media(true)
       if (homeCmd.matches(command)) return Home
       if (recentsCmd.matches(command)) return Recents
       waitCmd.matchEntire(command)?.let {
@@ -256,7 +283,11 @@ internal sealed interface OfflineTaskCommand {
         val index = ordinal(it.groupValues[2]) ?: return null
         return Item(index, it.groupValues[1] == "video")
       }
-      search.matchEntire(command)?.let { return Search(content(it.part(1))) }
+      search.matchEntire(command)?.let {
+        val query = it.part(1)
+        if (fold(query) == "tai khoan") return null
+        return Search(content(if (fold(query).startsWith("tai khoan ")) query.substring("tai khoan ".length) else query))
+      }
       focus.matchEntire(command)?.let {
         val label = it.part(1)
         if (!fillerOnly(label)) return Focus(label)

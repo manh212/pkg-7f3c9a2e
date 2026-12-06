@@ -100,6 +100,25 @@ object VoiceCommandDeviceActions {
     val norm = plain(command)
     if (norm.isEmpty()) return false
 
+    VoiceUtilityIntent.parse(command)?.let { target ->
+      val intent = when (target) {
+        VoiceUtilityIntent.Target.LOGS -> Intent(context,
+          com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity.TalkBackSubSettings::class.java)
+          .putExtra(":android:show_fragment", "com.google.android.accessibility.talkback.preference.base.LogAndReportsFragment")
+        VoiceUtilityIntent.Target.SUPPORT_LOG -> Intent(context, com.google.android.accessibility.talkback.licensing.SupportActivity::class.java)
+          .putExtra("compose", true).putExtra("latestLog", true)
+        VoiceUtilityIntent.Target.ACCESSIBILITY -> Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        VoiceUtilityIntent.Target.CALL_RECORDER -> {
+          if (!PluginManager.isInstalled(context, "meridian_recorder")) {
+            speak("Hãy cài đặt plugin Ghi âm Meridian để mở phần ghi âm cuộc gọi")
+            return true
+          }
+          PluginAppActivity.createIntent(context, "meridian_recorder")
+        }
+      }
+      if (runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure) speak("Chưa mở được chức năng này")
+      return true
+    }
     if (tryAssistContext(context, norm, speak)) return true
     if (tryWebSearch(context, command, norm, speak)) return true
     if (tryWidgetLaunch(context, command, norm, speak)) return true

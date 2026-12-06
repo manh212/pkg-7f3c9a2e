@@ -119,6 +119,12 @@ object MeridianAssistantIntegration {
   }
 
   @JvmStatic
+  fun hasPendingWork(): Boolean {
+    val plugin = cachedPlugin ?: return false
+    return runCatching { plugin.javaClass.getMethod("hasPendingWork").invoke(plugin) == true }.getOrDefault(false)
+  }
+
+  @JvmStatic
   fun cancelPending(context: Context) {
     runCatching { cachedPlugin?.stop(context) }
   }

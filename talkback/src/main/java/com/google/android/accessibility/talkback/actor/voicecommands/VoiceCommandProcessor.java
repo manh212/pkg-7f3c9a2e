@@ -217,6 +217,8 @@ public class VoiceCommandProcessor {
   private final List<String> phraseDraftLabels = new ArrayList<>();
   private int aiRequestId;
   private String aiCommand;
+  private VoiceCommandParameters.PercentKind lastControlKind;
+  private long lastControlAt;
   private final Runnable aiFallbackTimeout = this::onAiFallbackTimeout;
 
   private static final int PHRASE_STAGE_NONE = 0;
@@ -244,7 +246,7 @@ public class VoiceCommandProcessor {
   private static final long SPEECH_MAX_MS = 60000;
 
   private static final long CONFIRMATION_TIMEOUT_MS = 15000;
-  private static final long AI_FALLBACK_TIMEOUT_MS = 12000;
+  private static final long AI_FALLBACK_TIMEOUT_MS = 40000;
   private static final long REPEAT_INTERVAL_MS = 350;
   private static final long MACRO_STEP_INTERVAL_MS = 500;
   private static final int MAX_PHRASE_ACTIONS = 10;
@@ -452,11 +454,15 @@ public class VoiceCommandProcessor {
   }
 
   private boolean handleSpeechCommand(
-      String command,
+      String rawCommand,
       boolean isPartialResult,
       boolean chainedPart,
       boolean allowTaskFallback,
       boolean silentOnUnrecognized) {
+    if (TextUtils.isEmpty(rawCommand)) return false;
+    String command = pendingConfirmationAction != null || phraseStage != PHRASE_STAGE_NONE
+        || dialStage != DIAL_STAGE_NONE || messageStage != MESSAGE_STAGE_NONE
+        ? rawCommand : VoiceCommandPoliteness.clean(rawCommand);
     if (TextUtils.isEmpty(command)) {
       return false;
     }
@@ -534,12 +540,19 @@ public class VoiceCommandProcessor {
     // Taught phrases are managed, and a taught phrase said in full is used, before any
     // built-in command, so a taught phrase wins over a built-in name. Partial results are
     // not matched: the phrase may still be growing into another command.
-    if (!isPartialResult && handlePhraseCommand(command, eventId)) {
+    if (!isPartialResult && handlePhraseCommand(rawCommand, eventId)) {
       return true;
     }
 
     // Asking for continuous listening switches this session to listen again after every
     // command, until a stop word or an idle stretch ends it.
+    if (!isPartialResult && handleGestureAssignment(command)) return true;
+    if (!isPartialResult && handleNaturalControl(command)) return true;
+    if (!isPartialResult && com.google.android.accessibility.talkback.appstore.LauncherVoiceLayout.handle(service, command)) {
+      noteCommandRan();
+      return true;
+    }
+
     if (!isPartialResult && isContinuousStartCommand(command)) {
       if (confirmationSession != null) {
         confirmationSession.enableContinuousListening();
@@ -575,6 +588,12 @@ public class VoiceCommandProcessor {
         && !chainedPart
         && com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
             .handleVoiceCommand(service, command)) {
+      noteCommandRan();
+      return true;
+    }
+
+    if (!isPartialResult && !chainedPart
+        && com.google.android.accessibility.talkback.taskassistant.TaskAssistant.runStructuredFromVoice(service, command)) {
       noteCommandRan();
       return true;
     }
@@ -1572,8 +1591,52 @@ public class VoiceCommandProcessor {
     invalidateAiFallback();
   }
 
-  /* Applies one spoken percentage to the volume or the speech rate it names. */
+  private boolean handleGestureAssignment(String command) {
+    VoiceGestureIntent.Assignment assignment = VoiceGestureIntent.parse(command);
+    if (assignment == null) return false;
+    List<VoiceCommandMatcher.Entry> gestures = new ArrayList<>();
+    com.google.android.accessibility.talkback.gesture.GestureShortcutMapping.voiceAssignmentKeys(service)
+        .forEach((label, key) -> gestures.add(new VoiceCommandMatcher.Entry(label, key)));
+    VoiceCommandMatcher.Match gesture = VoiceCommandMatcher.INSTANCE.match(assignment.getGesture(), gestures);
+    if (catalogEntries == null) catalogEntries = VoiceCommandCatalog.entries(service);
+    VoiceCommandMatcher.Match action = VoiceCommandMatcher.INSTANCE.match(assignment.getAction(), catalogEntries);
+    if (gesture == null || action == null) {
+      speakDelayed("Chưa xác định rõ cử chỉ và thao tác cần gán");
+      return true;
+    }
+    requestConfirmationText("Gán " + gesture.getPhrase() + " thành " + action.getPhrase() + "?",
+        () -> {
+          SharedPreferencesUtils.getSharedPreferences(service).edit().putString(gesture.getValue(), action.getValue()).apply();
+          speakDelayed("Đã cập nhật cử chỉ");
+        });
+    return true;
+  }
+
+  private boolean handleNaturalControl(String command) {
+    VoiceCommandParameters.PercentKind recent =
+        android.os.SystemClock.uptimeMillis() - lastControlAt < 60000 ? lastControlKind : null;
+    VoiceControlIntent.Adjustment adjustment = VoiceControlIntent.parse(command, recent);
+    if (adjustment == null) return false;
+    if (adjustment.getProblem() != null) speakDelayed(adjustment.getProblem());
+    else if (adjustment.getAbsolute() != null) {
+      applyPercent(new VoiceCommandParameters.Percent(adjustment.getKind(), adjustment.getAbsolute()));
+    } else {
+      applyRelativePercent(new VoiceCommandParameters.RelativePercent(adjustment.getKind(), adjustment.getDelta()));
+    }
+    noteCommandRan();
+    return true;
+  }
+
+  public boolean hasPendingWork() {
+    return aiCommand != null || describeReceiver != null
+        || com.google.android.accessibility.talkback.appstore.LauncherVoiceLayout.hasPendingWork()
+        || com.google.android.accessibility.talkback.taskassistant.TaskAssistant.hasPendingWork()
+        || com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.hasPendingWork();
+  }
+
   private void applyPercent(VoiceCommandParameters.Percent percent) {
+    lastControlKind = percent.getKind();
+    lastControlAt = android.os.SystemClock.uptimeMillis();
     switch (percent.getKind()) {
       case SPEECH_VOLUME -> {
         boolean announce = service.canAnnounceVolumeChange();
@@ -2747,6 +2810,7 @@ public class VoiceCommandProcessor {
     aiRequestId++;
     aiCommand = null;
     mainHandler.removeCallbacks(aiFallbackTimeout);
+    VoiceCommandAi.cancel();
   }
 
   /*
@@ -2788,7 +2852,9 @@ public class VoiceCommandProcessor {
     String command = aiCommand;
     aiCommand = null;
     aiRequestId++;
-    if (interpretation instanceof VoiceCommandAi.Interpretation.Action) {
+    if (interpretation instanceof VoiceCommandAi.Interpretation.Failure) {
+      speakDelayed(((VoiceCommandAi.Interpretation.Failure) interpretation).getFailure().userMessage(service));
+    } else if (interpretation instanceof VoiceCommandAi.Interpretation.Action) {
       VoiceCommandAi.Interpretation.Action action =
           (VoiceCommandAi.Interpretation.Action) interpretation;
       VoiceCommandMatcher.Entry entry = action.getEntry();
@@ -2825,11 +2891,10 @@ public class VoiceCommandProcessor {
     if (aiCommand == null) {
       return;
     }
-    String command = aiCommand;
     aiCommand = null;
     aiRequestId++;
-    analytics.onVoiceCommandEvent(VOICE_COMMAND_UNRECOGNIZED);
-    speakUnrecognized(command);
+    VoiceCommandAi.cancel();
+    speakDelayed("Dịch vụ AI chưa trả lời kịp. Yêu cầu đã dừng, hãy thử lại");
   }
 
   /** Delay to announce message to inform user. */

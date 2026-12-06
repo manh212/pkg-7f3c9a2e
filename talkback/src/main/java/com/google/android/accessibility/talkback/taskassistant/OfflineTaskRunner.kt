@@ -36,6 +36,17 @@ internal class OfflineTaskRunner(
   }
 
   @Volatile private var run: Run? = null
+  private var generation = 0L
+  private val recent = ArrayDeque<String>()
+
+  @Synchronized private fun trace(message: String) {
+    val line = "run=$generation $message"
+    if (recent.size >= 16) recent.removeFirst()
+    recent.addLast(line)
+    com.google.android.libraries.accessibility.utils.log.LogUtils.i("OfflineTask", "%s", line)
+  }
+
+  @Synchronized fun diagnostics(): String = recent.joinToString("\n", postfix = "\n")
   private val next = Runnable { run?.let(::advance) }
 
   val active: Boolean get() = run != null
@@ -43,7 +54,9 @@ internal class OfflineTaskRunner(
   fun start(goal: String): Boolean {
     val command = OfflineTaskCommand.parse(goal)
     if (command != null) {
+      cancel()
       val current = Run(ArrayDeque(screenSteps(command)), apps())
+      trace("start steps=${current.steps.size}")
       run = current
       advance(current)
       return true
@@ -51,7 +64,9 @@ internal class OfflineTaskRunner(
     val partial = OfflineTaskCommand.parsePartial(goal) ?: return false
     val steps = partial.commands.flatMap(::screenSteps)
     if (steps.isEmpty()) return false
+    cancel()
     val current = Run(ArrayDeque(steps), apps(), tailHandoff = partial.remainderText)
+    trace("start steps=${steps.size} tail=true")
     run = current
     advance(current)
     return true
@@ -79,6 +94,7 @@ internal class OfflineTaskRunner(
     is OfflineTaskCommand.Toggle -> listOf(OfflineScreenStep.Toggle(command.label, command.checked),
       OfflineScreenStep.VerifyToggle(command.label, command.checked))
     is OfflineTaskCommand.Item -> listOf(OfflineScreenStep.Item(command.index, command.video))
+    is OfflineTaskCommand.Media -> listOf(OfflineScreenStep.Media(command.playing), OfflineScreenStep.VerifyMediaState(command.playing))
     is OfflineTaskCommand.Search -> listOf(OfflineScreenStep.SearchCurrent,
       OfflineScreenStep.EnterCurrentQuery(command.query), OfflineScreenStep.SubmitSearch(command.query))
     is OfflineTaskCommand.Scroll -> List(command.count) { OfflineScreenStep.Scroll(command.forward) }
@@ -110,6 +126,7 @@ internal class OfflineTaskRunner(
   }
 
   fun cancel() {
+    generation++
     main.removeCallbacks(next)
     run = null
   }
@@ -130,7 +147,8 @@ internal class OfflineTaskRunner(
       val tail = current.tailHandoff?.trim().orEmpty()
       if (tail.isNotEmpty() && onTailHandoff != null) {
         cancel()
-        main.postDelayed({ onTailHandoff.invoke(tail) }, STEP_TRANSITION_DELAY_MS)
+        val token = generation
+        main.postDelayed({ if (generation == token && canOperate()) onTailHandoff.invoke(tail) }, STEP_TRANSITION_DELAY_MS)
         return
       }
       AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS)
@@ -146,6 +164,17 @@ internal class OfflineTaskRunner(
     if (step is OfflineScreenStep.Recents) {
       announce("Đang mở ứng dụng gần đây")
       service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS)
+      current.steps.removeFirst()
+      resetStepCounters(current)
+      schedule(STEP_TRANSITION_DELAY_MS)
+      return
+    }
+    if (step is OfflineScreenStep.Media) {
+      val audio = service.getSystemService(android.media.AudioManager::class.java)
+      if (audio == null) { finishText("Chưa điều khiển được trình phát"); return }
+      val key = if (step.playing) android.view.KeyEvent.KEYCODE_MEDIA_PLAY else android.view.KeyEvent.KEYCODE_MEDIA_PAUSE
+      audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key))
+      audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key))
       current.steps.removeFirst()
       resetStepCounters(current)
       schedule(STEP_TRANSITION_DELAY_MS)
@@ -176,6 +205,7 @@ internal class OfflineTaskRunner(
         if (run !== current) return@post
         current.reading = false
         outcome.statusText?.let(announce)
+        if (outcome.decision != OfflineTaskScreen.Decision.Wait) trace("step=${step.javaClass.simpleName} result=${outcome.decision.javaClass.simpleName}")
         when (val decision = outcome.decision) {
           OfflineTaskScreen.Decision.Ready -> {
             current.steps.removeFirst()
@@ -272,6 +302,11 @@ internal class OfflineTaskRunner(
     val capture = runCatching { reader.read(includeStructure = true) }.getOrNull()
       ?: return StepOutcome(OfflineTaskScreen.Decision.Wait)
     current.lastScreen = capture.screen
+    if (step is OfflineScreenStep.VerifyMediaState) {
+      reader.mediaPlaying(capture.screen.packageName, step.title)?.let { state ->
+        return StepOutcome(if (state == step.playing) OfflineTaskScreen.Decision.Ready else OfflineTaskScreen.Decision.Wait)
+      }
+    }
     val screen = OfflineTaskScreen(capture.screen, current.apps)
     val decision = screen.decide(step)
     if (decision == OfflineTaskScreen.Decision.Wait &&
@@ -323,8 +358,14 @@ internal class OfflineTaskRunner(
     if (!quietMicClick) {
       AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.ACTION_EXEC)
     }
+    if (step is OfflineScreenStep.SubmitSearch && capture.screen.packageName == "com.google.android.youtube") {
+      current.steps.add(1, OfflineScreenStep.VerifySearch(step.query, screen.videoResultLabels()))
+    }
     if (step is OfflineScreenStep.Input) {
       current.steps.add(1, OfflineScreenStep.VerifyInput(decision.step.text, step.label))
+    }
+    if (step is OfflineScreenStep.Item && step.video) {
+      current.steps.add(1, OfflineScreenStep.VerifyMediaState(true, decision.spokenLabel))
     }
     val announcement = if (quietMicClick) null else actionAnnouncement(decision)
     return StepOutcome(OfflineTaskScreen.Decision.Ready, announcement)
@@ -371,6 +412,10 @@ internal class OfflineTaskRunner(
     val label = stepTargetLabel(step).trim()
     return if (label.isNotEmpty()) {
       "Không tìm thấy $label trên màn hình."
+    } else if (step is OfflineScreenStep.VerifySearch) {
+      "Chưa xác nhận được kết quả tìm kiếm mới. Đã dừng các bước tiếp theo."
+    } else if (step is OfflineScreenStep.VerifyMediaState) {
+      "Chưa xác nhận được trạng thái phát video hoặc nhạc. Đã dừng các bước tiếp theo."
     } else if (step is OfflineScreenStep.Input) {
       "Không tìm thấy ô nhập liệu trên màn hình."
     } else {
@@ -387,6 +432,7 @@ internal class OfflineTaskRunner(
       step is OfflineScreenStep.ReadLabel
 
   private fun finishText(message: String?) {
+    trace(if (message == null) "finished" else "failed")
     cancel()
     if (!message.isNullOrBlank()) {
       AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.ERROR)

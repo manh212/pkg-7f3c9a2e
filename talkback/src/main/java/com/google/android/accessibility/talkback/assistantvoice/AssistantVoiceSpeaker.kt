@@ -34,6 +34,9 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     Executors.newSingleThreadExecutor { Thread(it, "assistant-voice-play").apply { isDaemon = true } }
 
   private val generation = AtomicLong(0L)
+  private val pendingPlayback = java.util.concurrent.atomic.AtomicInteger()
+  fun isSpeaking(): Boolean = pendingPlayback.get() > 0
+
   @Volatile private var activeOwner: String? = null
   @Volatile private var activeTrack: AudioTrack? = null
 
@@ -179,6 +182,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
       }
     }
 
+    pendingPlayback.incrementAndGet()
     playExecutor.execute {
       var playedAny = false
       try {
@@ -194,6 +198,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           }
         }
       } finally {
+        pendingPlayback.decrementAndGet()
         if (playedAny && !fallbackStarted.get() && generation.get() == token && onDone != null) {
           main.post(onDone)
         }
@@ -232,6 +237,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         generation.get()
       }
     activeOwner = ownerToken
+    pendingPlayback.incrementAndGet()
     playExecutor.execute {
       var played = false
       try {
@@ -241,6 +247,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           played = writeNonBlocking(pcm, token)
         }
       } finally {
+        pendingPlayback.decrementAndGet()
         if (generation.get() == token && !isInActiveCall()) {
           if (!played) releaseTrack()
           val callback = if (played) onDone else fallback
@@ -335,6 +342,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
       }
     }
 
+    pendingPlayback.incrementAndGet()
     playExecutor.execute {
       var playedAny = false
       try {
@@ -350,6 +358,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           }
         }
       } finally {
+        pendingPlayback.decrementAndGet()
         if (playedAny && !fallbackStarted.get() && generation.get() == token && onDone != null) {
           main.post(onDone)
         }

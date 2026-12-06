@@ -35,6 +35,13 @@ class VoiceCommandPhoneNumbersTest {
         as VoiceCommandPhoneNumbers.Request.Number)
       .number
 
+  @Test fun repeatedNumberIntroductionsDoNotBecomeContactNames() {
+    val request = VoiceCommandPhoneNumbers.parseCommand("Gọi điện thoại số điện thoại 1800 2097",
+      VoiceCommandPhoneNumbers.Keywords(listOf("gọi điện thoại"))) as VoiceCommandPhoneNumbers.Request.Number
+    assertEquals("18002097", request.number)
+    assertTrue(VoiceCommandPhoneNumbers.parseCommand("gọi số điện thoại xin chào", keywords) is VoiceCommandPhoneNumbers.Request.InvalidNumber)
+  }
+
   @Test
   fun digitWordsInARow() {
     assertEquals(

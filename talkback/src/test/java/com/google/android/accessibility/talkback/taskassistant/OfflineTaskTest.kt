@@ -214,6 +214,49 @@ class OfflineTaskTest {
     assertEquals(TaskOperation.CLICK, decision.step.operation)
   }
 
+  @Test fun longYouTubeRequestsKeepSearchTextSeparateFromPlayback() {
+    for (verb in listOf("mở", "phát")) {
+      assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Open("YouTube"),
+        OfflineTaskCommand.Search("nhạc Trịnh Công Sơn"), OfflineTaskCommand.Item(1, true))),
+        OfflineTaskCommand.parse("Mở YouTube vào tìm kiếm nhạc Trịnh Công Sơn bấm tìm kiếm $verb video đầu tiên"))
+    }
+    assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Open("YouTube"),
+      OfflineTaskCommand.Search("con cò bé bé"), OfflineTaskCommand.Item(1, true))),
+      OfflineTaskCommand.parse("Mở bài hát con cò bé bé trên YouTube"))
+    assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Media(false), OfflineTaskCommand.Home)),
+      OfflineTaskCommand.parse("tạm dừng phát video và trở về trang chủ điện thoại"))
+    assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Open("Messenger"),
+      OfflineTaskCommand.Search("Nguyễn Quốc Thắng"))),
+      OfflineTaskCommand.parse("Mở Messenger Tìm kiếm tài khoản Nguyễn Quốc Thắng"))
+  }
+
+  @Test fun playerStateAndTitleMustBothMatchBeforeContinuing() {
+    val pause = node("pause", "Tạm dừng video", "click")
+    val title = node("title", "Bài A").copy(text = "Bài A", viewId = "com.google.android.youtube:id/player_video_title")
+    val step = OfflineScreenStep.VerifyMediaState(true, "Bài A - 3 phút - 100 lượt xem")
+    assertEquals(OfflineTaskScreen.Decision.Ready, screen(pause, title).decide(step))
+    assertEquals(OfflineTaskScreen.Decision.Wait, screen(pause, title.copy(text = "Bài B", label = "Bài B")).decide(step))
+    assertEquals(OfflineTaskScreen.Decision.Wait, screen(title).decide(step))
+    assertEquals(OfflineTaskScreen.Decision.Wait, screen(pause).decide(OfflineScreenStep.VerifyMediaState(false)))
+  }
+
+  @Test fun youtubeOrdinalsDoNotNeedAFilterChipAndSkipMenus() {
+    val list = node("list", "").copy(collection = true)
+    val first = node("first", "Bài A 50 lượt xem", "click").copy(parent = "list", row = 1)
+    val menu = node("menu", "Menu tác vụ Bài A 50 lượt xem", "click").copy(parent = "list", row = 0)
+    val state = OfflineTaskScreen(TaskScreen(1, "com.google.android.youtube", "", "", listOf(list, menu, first)))
+    assertEquals("first", (state.decide(OfflineScreenStep.Item(1, true)) as OfflineTaskScreen.Decision.Act).step.node)
+  }
+
+  @Test fun oldSearchResultsCannotSatisfyANewSearch() {
+    val query = node("query", "nhạc Trịnh").copy(text = "nhạc Trịnh")
+    val oldVideo = node("old", "Bài cũ 50 lượt xem", "click")
+    val step = OfflineScreenStep.VerifySearch("nhạc Trịnh", setOf(oldVideo.label))
+    assertEquals(OfflineTaskScreen.Decision.Wait, screen(query, oldVideo).decide(step))
+    assertEquals(OfflineTaskScreen.Decision.Ready, screen(query, node("new", "Bài mới 100 lượt xem", "click")).decide(step))
+    assertEquals(OfflineTaskScreen.Decision.Wait, screen(node("new", "Bài mới 100 lượt xem", "click")).decide(step))
+  }
+
   private fun screen(vararg nodes: TaskNode) =
     OfflineTaskScreen(TaskScreen(1, "example.app", "", "", nodes.toList()))
 

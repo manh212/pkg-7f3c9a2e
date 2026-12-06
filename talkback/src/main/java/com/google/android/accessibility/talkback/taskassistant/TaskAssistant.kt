@@ -198,20 +198,18 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     LogUtils.i("TaskAssistant", "request=%d entry=reviewed length=%d", requestId, goal.length)
     // Fast built-in Meridian Assistant commands (call, message, volume, timer, screen actions)
     // run directly without invoking AI or screen-automation steps.
+    offline.cancel()
     val previousEngine = engine
     if (service.processVoiceCommandFromAssistant(goal)) {
       dismissDialog()
       cancelVoice()
-      offline.cancel()
       if (engine === previousEngine && previousEngine?.active == true) previousEngine.cancel()
       return null
     }
-    if (local) {
-      dismissDialog()
-      offline.cancel()
-      if (engine?.active == true) engine?.cancel()
-      if (offline.start(goal)) return null
-    }
+    dismissDialog()
+    offline.cancel()
+    if (engine?.active == true) engine?.cancel()
+    if (offline.start(goal)) return null
     val choice = TaskAiCatalog.selected(service)
     val problem = TaskAiCatalog.problem(service)
     if (choice == null || problem != null) {
@@ -608,6 +606,14 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       controller.show()
     }
 
+    @JvmStatic fun runStructuredFromVoice(service: TalkBackService, goal: String): Boolean {
+      val command = OfflineTaskCommand.parse(goal)
+      if (command !is OfflineTaskCommand.Sequence && command !is OfflineTaskCommand.Media) return false
+      if (command is OfflineTaskCommand.Media && service.getSystemService(android.media.AudioManager::class.java)?.isMusicActive != true &&
+          service.rootInActiveWindow?.packageName?.toString() != "com.google.android.youtube") return false
+      return runOfflineFromVoice(service, goal)
+    }
+
     @JvmStatic fun runOfflineFromVoice(service: TalkBackService, goal: String): Boolean {
       val controller = instance ?: TaskAssistant(service).also { instance = it }
       return controller.runOfflineFromVoice(goal)
@@ -640,10 +646,14 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       instance?.voiceResult(token, text)
     }
 
+    @JvmStatic fun hasPendingWork(): Boolean = instance?.let {
+      it.offline.active || it.engine?.busy == true || it.voicePending
+    } == true
+
     @JvmStatic fun diagnostics(): String {
       val controller = instance ?: return "Assistant controller not initialized\n"
       return "Request: ${controller.requestId}\nState: ${controller.engine?.state ?: TaskState.IDLE}\n" +
-        "Voice input pending: ${controller.voicePending}\nOffline sequence active: ${controller.offline.active}\n"
+        "Voice input pending: ${controller.voicePending}\nOffline sequence active: ${controller.offline.active}\n" + controller.offline.diagnostics()
     }
   }
 }

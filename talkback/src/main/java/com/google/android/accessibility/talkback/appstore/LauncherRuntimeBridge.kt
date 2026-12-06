@@ -411,7 +411,7 @@ object LauncherRuntimeBridge {
   private fun requestState(context: Context, receiver: ResultReceiver, countsOnly: Boolean) {
     LauncherBadgeReceiver.register(context)
     if (!canReadNotifications(context) || !TalkBackService.isServiceActive()) {
-      sendState(context, receiver, null)
+      sendState(context, receiver, null, includeLayout = !countsOnly)
       return
     }
     val listener = NotificationListService.instance
@@ -421,7 +421,7 @@ object LauncherRuntimeBridge {
       NotificationListService.keepConnected(context, 8_000)
     }
     if (listener == null) {
-      sendState(context, receiver, null)
+      sendState(context, receiver, null, includeLayout = !countsOnly)
       return
     }
     if (notificationRequestRunning) {
@@ -436,7 +436,7 @@ object LauncherRuntimeBridge {
           val notifications = if (countsOnly) arrayListOf() else snapshot(active)
           val ready = listener === NotificationListService.instance &&
             TalkBackService.isServiceActive() && canReadNotifications(context)
-          sendState(context, receiver, if (ready) counts else null, if (ready) notifications else arrayListOf())
+          sendState(context, receiver, if (ready) counts else null, if (ready) notifications else arrayListOf(), includeLayout = !countsOnly)
         }.onFailure {
           reportError(it)
           sendResult(receiver, 0, null)
@@ -453,6 +453,7 @@ object LauncherRuntimeBridge {
     receiver: ResultReceiver,
     counts: Bundle?,
     notifications: ArrayList<StatusBarNotification> = arrayListOf(),
+    includeLayout: Boolean = false,
   ) {
     val prefs = preferences(context)
     val recording = prefs.getString(REC_PENDING, null)
@@ -462,6 +463,7 @@ object LauncherRuntimeBridge {
       putBundle(MeridianLauncherRuntimeHost.NOTIFICATION_COUNTS, counts ?: Bundle())
       putParcelableArrayList(MeridianLauncherRuntimeHost.NOTIFICATIONS, notifications)
       putBoolean(MeridianLauncherRuntimeHost.NOTIFICATIONS_READY, counts != null)
+      if (includeLayout) LauncherVoiceLayout.take(context)?.let { putBundle("launcher_voice_layout", it) }
       if (counts != null && canReadNotifications(context)) putAll(LauncherBadgeReceiver.snapshot(context))
       if (timerSummary.isNotEmpty()) {
         putString(MeridianLauncherRuntimeHost.TIMER_STATUS, timerSummary)
