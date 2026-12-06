@@ -67,6 +67,7 @@ ALLOWLIST_EXACT = {
     "com/google/android/accessibility/talkback/collapse/CollapseScript",
     "com/google/android/accessibility/talkback/collapse/CollapsedItem",
     "com/google/android/accessibility/talkback/collapse/CollapsedItem$ChildAction",
+    "com/google/android/accessibility/talkback/collapse/ItemScan",
     "com/google/android/accessibility/talkback/appstore/AssistantPluginBridge",
     "com/google/android/accessibility/talkback/appstore/AssistantHostCallbacks",
     "com/google/android/accessibility/talkback/R",
