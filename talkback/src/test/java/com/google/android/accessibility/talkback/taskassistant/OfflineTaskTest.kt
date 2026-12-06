@@ -81,8 +81,9 @@ class OfflineTaskTest {
     val zalo = screen(node("zalo", "Zalo", "click"))
     assertEquals("zalo", (zalo.decide(OfflineScreenStep.ClickLabel("Sa lô"))
       as OfflineTaskScreen.Decision.Act).step.node)
-    val bestShort = screen(node("one", "Nhắn tin", "click"), node("two", "Nhắn tin nhanh", "click"))
-      .decide(OfflineScreenStep.ClickLabel("Nhắn")) as OfflineTaskScreen.Decision.Act
+    val messaging = screen(node("one", "Nhắn tin", "click"), node("two", "Nhắn tin nhanh", "click"))
+    assertEquals(OfflineTaskScreen.Decision.Ambiguous, messaging.decide(OfflineScreenStep.ClickLabel("Nhắn")))
+    val bestShort = messaging.decide(OfflineScreenStep.ClickLabel("Nhắn tin")) as OfflineTaskScreen.Decision.Act
     assertEquals("one", bestShort.step.node)
     val exact = screen(node("one", "Gửi", "click"), node("two", "Gửi tin nhắn", "click"))
       .decide(OfflineScreenStep.ClickLabel("Gửi")) as OfflineTaskScreen.Decision.Act
@@ -93,6 +94,16 @@ class OfflineTaskTest {
     val wifi = node("wifi", "Wi-Fi", "click").copy(checked = false)
     assertEquals(TaskOperation.CLICK, (screen(wifi)
       .decide(OfflineScreenStep.Toggle("WiFi", true)) as OfflineTaskScreen.Decision.Act).step.operation)
+  }
+
+  @Test fun equallyNamedSwitchesRequireAnExplicitTarget() {
+    val first = node("one", "Âm thanh", "click").copy(checked = false)
+    val second = node("two", "Âm thanh", "click").copy(checked = false)
+    assertEquals(OfflineTaskScreen.Decision.Ambiguous,
+      screen(first, second).decide(OfflineScreenStep.Toggle("Âm thanh", true)))
+    val label = node("label", "Âm thanh", "").copy(parent = "one", text = "Âm thanh")
+    val selected = screen(first, label).decide(OfflineScreenStep.Toggle("Âm thanh", true)) as OfflineTaskScreen.Decision.Act
+    assertEquals("one", selected.step.node)
   }
 
   @Test fun misspokenAppNamesStillOpenFromTheCatalog() {

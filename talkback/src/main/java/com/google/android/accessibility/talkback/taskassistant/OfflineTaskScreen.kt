@@ -147,8 +147,8 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
 
   private fun bestNodeScore(node: TaskNode, wanted: String): Int {
     val own = nodeScore(node, wanted)
-    if (own > 0) return own
-    return joinedLabelScore(node, wanted)
+    if (own > 0) return own * 2 + 1
+    return joinedLabelScore(node, wanted) * 2
   }
 
   private fun nodeScore(node: TaskNode, wanted: String): Int =
@@ -192,12 +192,10 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
           ?: return@mapNotNull null
         checkable to score
       }
-      .sortedWith(
-        compareByDescending<Pair<TaskNode, Int>> { it.second }
-          .thenBy { it.first.top }
-          .thenBy { it.first.left }
-      )
-    val node = candidates.firstOrNull()?.first ?: return Decision.Wait
+      .groupBy { it.first.id }.values.map { matches -> matches.maxBy { it.second } }
+    val top = TaskProtocol.topScored(candidates) { it.second }
+    if (top.size > 1) ambiguous = true
+    val node = top.singleOrNull()?.first ?: return Decision.Wait
     if (node.checked == checked) return Decision.Ready
     if (verify) return Decision.Wait
     val target = clickable(node) ?: return Decision.Unavailable
