@@ -777,6 +777,10 @@ public class Role {
     if (overridden != null) {
       return overridden;
     }
+    @Nullable Integer pluginRole = AppEnhancementPlugins.getRoleOverride(node);
+    if (pluginRole != null) {
+      return pluginRole;
+    }
     @Nullable Integer shopeeRole = ShopeeAccessibilityHelper.getRoleOverride(node);
     if (shopeeRole != null) {
       return shopeeRole;

@@ -81,6 +81,14 @@ public interface AppAccessibilityPlugin {
     return null;
   }
 
+  default @Nullable Integer getRoleOverride(AccessibilityNodeInfoCompat node) {
+    return null;
+  }
+
+  default boolean isForceVisible(AccessibilityNodeInfoCompat node) {
+    return false;
+  }
+
   default boolean shouldAllowAutoOcr(AccessibilityNodeInfoCompat node) {
     return false;
   }

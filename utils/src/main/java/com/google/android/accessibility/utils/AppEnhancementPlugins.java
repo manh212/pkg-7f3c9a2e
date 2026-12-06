@@ -142,6 +142,16 @@ public final class AppEnhancementPlugins {
     return plugin != null ? plugin.getStateOverride(node) : null;
   }
 
+  public static @Nullable Integer getRoleOverride(@Nullable AccessibilityNodeInfoCompat node) {
+    AppAccessibilityPlugin plugin = forNode(node);
+    return plugin != null ? plugin.getRoleOverride(node) : null;
+  }
+
+  public static boolean isForceVisible(@Nullable AccessibilityNodeInfoCompat node) {
+    AppAccessibilityPlugin plugin = forNode(node);
+    return plugin != null && plugin.isForceVisible(node);
+  }
+
   public static @Nullable AccessibilityNodeInfoCompat preferInitialFocus(
       @Nullable AccessibilityNodeInfoCompat candidate,
       @Nullable AccessibilityNodeInfoCompat root) {
