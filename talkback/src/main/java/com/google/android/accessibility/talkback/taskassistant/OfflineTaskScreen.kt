@@ -129,7 +129,7 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     if (wanted.isBlank()) return Decision.Wait
     val chosen = apps
       .map { it to TaskProtocol.labelScore(wanted, it.name) }
-      .filter { it.second >= 400 }
+      .filter { it.second >= 200 }
       .sortedWith(
         compareByDescending<Pair<TaskApp, Int>> { it.second }
           .thenBy { it.first.name.length }

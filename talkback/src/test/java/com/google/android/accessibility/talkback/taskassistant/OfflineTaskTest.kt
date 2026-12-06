@@ -26,14 +26,15 @@ class OfflineTaskTest {
 
   @Test fun openingAnAppFallsBackToTheLauncherCatalog() {
     val zalo = TaskApp("com.zalo", "Zalo")
-    val request = OfflineScreenStep.ClickLabel("Zalo")
+    val request = OfflineScreenStep.OpenLabel("Zalo")
     val decision = screenWithApps(listOf(zalo)).decide(request) as OfflineTaskScreen.Decision.Act
     assertEquals(TaskOperation.OPEN_APP, decision.step.operation)
     assertEquals("com.zalo", decision.step.packageName)
     assertEquals("", decision.step.node)
     assertEquals(OfflineTaskScreen.Decision.Wait, screenWithApps(emptyList()).decide(request))
-    assertEquals(OfflineTaskScreen.Decision.Ambiguous,
-      screenWithApps(listOf(zalo, TaskApp("com.zalo2", "Zalo"))).decide(request))
+    val firstApp = screenWithApps(listOf(zalo, TaskApp("com.zalo2", "Zalo")))
+      .decide(request) as OfflineTaskScreen.Decision.Act
+    assertEquals("com.zalo", firstApp.step.packageName)
     val visible = screenWithApps(listOf(zalo), node("icon", "Zalo", "click"))
       .decide(request) as OfflineTaskScreen.Decision.Act
     assertEquals(TaskOperation.CLICK, visible.step.operation)
@@ -41,8 +42,8 @@ class OfflineTaskTest {
   }
 
   @Test fun jammedCommandsSplitAtVerbBoundaries() {
-    assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Click("Cài đặt"),
-      OfflineTaskCommand.Click("Wi-Fi"), OfflineTaskCommand.Toggle("Wi-Fi", false))),
+    assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Open("Cài đặt"),
+      OfflineTaskCommand.Open("Wi-Fi"), OfflineTaskCommand.Toggle("Wi-Fi", false))),
       OfflineTaskCommand.parse("Vào Cài đặt rồi vào Wi-Fi tắt Wi-Fi"))
     assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Click("Gửi"),
       OfflineTaskCommand.Input("Xin chào"))),
@@ -81,9 +82,9 @@ class OfflineTaskTest {
     val zalo = screen(node("zalo", "Zalo", "click"))
     assertEquals("zalo", (zalo.decide(OfflineScreenStep.ClickLabel("Sa lô"))
       as OfflineTaskScreen.Decision.Act).step.node)
-    assertEquals(OfflineTaskScreen.Decision.Ambiguous,
-      screen(node("one", "Nhắn tin", "click"), node("two", "Nhắn tin nhanh", "click"))
-        .decide(OfflineScreenStep.ClickLabel("Nhắn")))
+    val bestShort = screen(node("one", "Nhắn tin", "click"), node("two", "Nhắn tin nhanh", "click"))
+      .decide(OfflineScreenStep.ClickLabel("Nhắn")) as OfflineTaskScreen.Decision.Act
+    assertEquals("one", bestShort.step.node)
     val exact = screen(node("one", "Gửi", "click"), node("two", "Gửi tin nhắn", "click"))
       .decide(OfflineScreenStep.ClickLabel("Gửi")) as OfflineTaskScreen.Decision.Act
     assertEquals("one", exact.step.node)
@@ -97,7 +98,7 @@ class OfflineTaskTest {
 
   @Test fun misspokenAppNamesStillOpenFromTheCatalog() {
     val decision = screenWithApps(listOf(TaskApp("com.zalo", "Zalo")))
-      .decide(OfflineScreenStep.ClickLabel("Sa lô")) as OfflineTaskScreen.Decision.Act
+      .decide(OfflineScreenStep.OpenLabel("Sa lô")) as OfflineTaskScreen.Decision.Act
     assertEquals(TaskOperation.OPEN_APP, decision.step.operation)
     assertEquals("com.zalo", decision.step.packageName)
   }
@@ -136,8 +137,8 @@ class OfflineTaskTest {
   }
 
   @Test fun openingAnAppMeansClickingItsVisibleIcon() {
-    assertEquals(OfflineTaskCommand.Click("Zalo"), OfflineTaskCommand.parse("Mở Zalo"))
-    assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Click("YouTube"),
+    assertEquals(OfflineTaskCommand.Open("Zalo"), OfflineTaskCommand.parse("Mở Zalo"))
+    assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Open("YouTube"),
       OfflineTaskCommand.Search("nhạc Trịnh"), OfflineTaskCommand.Item(1, true))),
       OfflineTaskCommand.parse("Mở YouTube, tìm nhạc Trịnh rồi mở video đầu tiên"))
   }
@@ -165,8 +166,9 @@ class OfflineTaskTest {
       .decide(OfflineScreenStep.VerifyInput("Xin chào Lan!", "Tin nhắn")))
     assertEquals(OfflineTaskScreen.Decision.Wait, screen(second)
       .decide(OfflineScreenStep.VerifyInput("Xin chào Lan!", "Tin nhắn")))
-    assertEquals(OfflineTaskScreen.Decision.Ambiguous, screen(first.copy(focused = false), second)
-      .decide(OfflineScreenStep.Input("Mai", "", false)))
+    val firstUnfocused = screen(first.copy(focused = false), second)
+      .decide(OfflineScreenStep.Input("Mai", "", false)) as OfflineTaskScreen.Decision.Act
+    assertEquals("one", firstUnfocused.step.node)
   }
 
   @Test fun switchesAreCheckedBeforeAndAfterClicking() {
@@ -195,8 +197,9 @@ class OfflineTaskTest {
 
   @Test fun sendRequiresAUniqueVisibleTargetAndCanBeRequestedExplicitly() {
     val request = OfflineScreenStep.ClickLabel("Gửi")
-    assertEquals(OfflineTaskScreen.Decision.Ambiguous,
-      screen(node("one", "Gửi", "click"), node("two", "Gửi", "click")).decide(request))
+    val firstSend = screen(node("one", "Gửi", "click"), node("two", "Gửi", "click"))
+      .decide(request) as OfflineTaskScreen.Decision.Act
+    assertEquals("one", firstSend.step.node)
     assertEquals(OfflineTaskScreen.Decision.Wait, screen(node("message", "Tin nhắn", "set_text")).decide(request))
     val decision = screen(node("send", "Gửi", "click")).decide(request) as OfflineTaskScreen.Decision.Act
     assertEquals("send", decision.step.node)

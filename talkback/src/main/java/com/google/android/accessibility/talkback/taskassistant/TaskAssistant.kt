@@ -429,11 +429,13 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
         val mode =
           if (interrupt) SpeechController.QUEUE_MODE_INTERRUPT
           else SpeechController.QUEUE_MODE_QUEUE
-        service.speechController.speak(
-          text,
-          Performance.EVENT_ID_UNTRACKED,
-          SpeechController.SpeakOptions.create().setQueueMode(mode),
-        )
+        runCatching {
+          service.speechController?.speak(
+            text,
+            Performance.EVENT_ID_UNTRACKED,
+            SpeechController.SpeakOptions.create().setQueueMode(mode),
+          )
+        }
       },
     )
   }

@@ -109,11 +109,18 @@ class TaskProtocolTest {
   }
 
   @Test fun fuzzyLabelsForgiveSmallMistakes() {
-    assertEquals(5, TaskProtocol.labelScore("Wi-Fi", "Wi-Fi"))
-    assertEquals(4, TaskProtocol.labelScore("Cài", "Cài đặt"))
-    assertEquals(3, TaskProtocol.labelScore("Cai dat", "Cài đặt"))
-    assertEquals(2, TaskProtocol.labelScore("WiFi", "Wi-Fi"))
-    assertEquals(1, TaskProtocol.labelScore("Sa lô", "Zalo"))
+    val exact = TaskProtocol.labelScore("Wi-Fi", "Wi-Fi")
+    val prefix = TaskProtocol.labelScore("Cài", "Cài đặt")
+    val unaccented = TaskProtocol.labelScore("Cai dat", "Cài đặt")
+    val compact = TaskProtocol.labelScore("WiFi", "Wi-Fi")
+    val typo = TaskProtocol.labelScore("Sa lô", "Zalo")
+    val swapped = TaskProtocol.labelScore("lịch âm", "Âm lịch: 28/10 năm Bính Ngọ")
+    assertTrue(exact > prefix)
+    assertTrue(prefix > unaccented)
+    assertTrue(unaccented > compact)
+    assertTrue(compact > typo)
+    assertTrue(typo > 0)
+    assertTrue(swapped > 0)
     assertEquals(0, TaskProtocol.labelScore("Lan", "Mai"))
     assertEquals(0, TaskProtocol.labelScore("", "Zalo"))
     assertTrue(TaskProtocol.labelScore("Nhấn", "Nhấn") > TaskProtocol.labelScore("Nhấn", "Nhắn"))

@@ -122,7 +122,7 @@ class TaskAssistantEntryTest {
       TaskScreenReader(service), { true }, {})
     try {
       assertTrue(runner.start("Nhập Mình tới rồi nhấn Gửi rồi nhấn Trang chủ"))
-      shadowOf(Looper.getMainLooper()).idle()
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
       assertEquals(if (typingSucceeds) listOf("Nhập", "Gửi", "Trang chủ") else emptyList<String>(), executed)
       assertEquals(!typingSucceeds, runner.active)
     } finally {
