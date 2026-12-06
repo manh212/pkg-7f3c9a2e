@@ -187,12 +187,9 @@ class RemoteLocalLlm(
           binding++
           connected = CountDownLatch(1)
           // Not perceptible: when memory runs out, Android stops the model before Backtalk.
-          val flags =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-              Context.BIND_AUTO_CREATE or Context.BIND_NOT_PERCEPTIBLE
-            } else {
-              Context.BIND_AUTO_CREATE
-            }
+          // BIND_IMPORTANT keeps :ondeviceai alive during active inference on aggressive OEM
+          // memory managers (e.g. Xiaomi HyperOS umms_pressure on 12 GB RAM devices).
+          val flags = Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT
           bound =
             appContext.bindService(
               Intent(appContext, LocalModelService::class.java),

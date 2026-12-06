@@ -38,6 +38,8 @@ import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Feedback.ShowToast;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.assistantvoice.AssistantGreetings;
+import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects;
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker;
 import com.google.android.accessibility.talkback.analytics.TalkBackAnalytics;
 import com.google.android.accessibility.talkback.gesture.GestureHints;
@@ -137,7 +139,13 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
       continuousActive = false;
       return;
     }
-    mainHandler.postDelayed(speechRecognizerPerformer::doListening, delayMs);
+    mainHandler.postDelayed(
+        () -> {
+          AssistantSoundEffects.play(
+              talkbackContext, AssistantSoundEffects.Sound.LISTEN_START);
+          speechRecognizerPerformer.doListening();
+        },
+        delayMs);
   }
 
   @VisibleForTesting
@@ -231,6 +239,7 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     this.analytics = analytics;
     this.speechRecognizerPerformer = speechRecognizerPerformer;
     speechRecognizerPerformer.setListener(this);
+    mainHandler.postDelayed(() -> AssistantGreetings.startBackgroundPrebake(talkbackContext), 4000L);
     voiceCommandProcessor.setConfirmationSession(
         new VoiceCommandProcessor.ConfirmationSession() {
           @Override
@@ -278,7 +287,11 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
       return;
     }
     LogUtils.v(TAG, "getSpeechPermissionAndListen with checkDialog: %b", checkDialog);
-    speechRecognizerPerformer.doListening();
+    if (pipeline != null) {
+      pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(SILENCE));
+    }
+    AssistantGreetings.playGreetingThenListen(
+        talkbackContext, speechRecognizerPerformer::doListening);
   }
 
   public void startListeningIfScreenNotLocked(boolean checkDialog, String nodeMenuShortcut) {
@@ -297,6 +310,8 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
 
   /** Stops speech recognition. */
   public void stopListening() {
+    AssistantGreetings.cancelPendingGreeting();
+    AssistantSoundEffects.stopAiThinkingPulse();
     speechRecognizerPerformer.stopListening();
   }
 

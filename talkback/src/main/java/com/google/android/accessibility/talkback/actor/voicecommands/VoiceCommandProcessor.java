@@ -961,13 +961,20 @@ public class VoiceCommandProcessor {
     if (inputCommand >= 0) {
       node = getEditTextFocus();
       if (node != null) {
-        CharSequence inputText = remainder(command, inputCommand);
-        if (!TextUtils.isEmpty(inputText)) {
-          sendInterpretation(VOICE_COMMAND_INSERT, node, inputText, eventId);
+        CharSequence rawInput = remainder(command, inputCommand);
+        String cleanedInput = rawInput == null ? "" : rawInput.toString().trim();
+        cleanedInput =
+            cleanedInput
+                .replaceFirst("(?i)^(?:tin nhắn|nội dung|chữ)(?:\s+là)?\s*[:;,]?\s*", "")
+                .trim();
+        if (!TextUtils.isEmpty(cleanedInput)) {
+          sendInterpretation(VOICE_COMMAND_INSERT, node, cleanedInput, eventId);
+          handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_INSERT);
+          return true;
         }
       }
-      handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_INSERT);
-      return true;
+      // If no EditText is currently focused, fall through to OfflineTaskRunner so it can locate
+      // the visible EditText on screen and enter the text automatically.
     }
 
     // label voice command

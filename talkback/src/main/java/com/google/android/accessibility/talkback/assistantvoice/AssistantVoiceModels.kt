@@ -124,6 +124,9 @@ class AssistantVoiceModels private constructor(context: Context) {
         }
       }
       setState(if (failure != null) State.Failed(failure) else State.Idle)
+      if (failure == null && isInstalled()) {
+        AssistantGreetings.startBackgroundPrebake(appContext)
+      }
     }
   }
 

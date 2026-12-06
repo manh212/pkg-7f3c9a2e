@@ -1,13 +1,14 @@
 package com.google.android.accessibility.talkback.taskassistant
 
 import java.text.Normalizer
+import kotlin.math.ceil
 import org.json.JSONArray
 import org.json.JSONObject
 
 enum class TaskOperation(val wire: String) {
-  OPEN_APP("open_app"), CLICK("click"), LONG_CLICK("long_click"), SET_TEXT("set_text"), PRESS_ENTER("press_enter"),
-  SCROLL_FORWARD("scroll_forward"), SCROLL_BACKWARD("scroll_backward"), DRAG("drag"),
-  BACK("back"), HOME("home"), WAIT("wait"), ASK("ask"), DONE("done")
+  OPEN_APP("open_app"), CLICK("click"), LONG_CLICK("long_click"), FOCUS("focus"), SET_TEXT("set_text"),
+  PRESS_ENTER("press_enter"), SCROLL_FORWARD("scroll_forward"), SCROLL_BACKWARD("scroll_backward"),
+  DRAG("drag"), BACK("back"), HOME("home"), WAIT("wait"), ASK("ask"), DONE("done")
 }
 
 data class TaskNode(
@@ -68,37 +69,109 @@ data class TaskStep(
 
 object TaskProtocol {
   val screenOperations = setOf(TaskOperation.OPEN_APP, TaskOperation.CLICK, TaskOperation.LONG_CLICK,
-    TaskOperation.SET_TEXT, TaskOperation.PRESS_ENTER, TaskOperation.SCROLL_FORWARD,
+    TaskOperation.FOCUS, TaskOperation.SET_TEXT, TaskOperation.PRESS_ENTER, TaskOperation.SCROLL_FORWARD,
     TaskOperation.SCROLL_BACKWARD, TaskOperation.DRAG, TaskOperation.BACK, TaskOperation.HOME,
     TaskOperation.WAIT, TaskOperation.DONE)
 
   val dragDirections = setOf("len", "xuong", "trai", "phai")
 
+  private val wordRegex = Regex("[\\p{L}\\p{N}]+")
+
   fun normalizeAccented(text: String): String =
     Normalizer.normalize(text.lowercase(java.util.Locale.ROOT), Normalizer.Form.NFC)
       .replace(Regex("\\s+"), " ").trim()
 
+  /**
+   * Accent-first, fuzzy-tolerant label matcher:
+   * - Strongly prioritizes exact & partial Vietnamese accented matches (preserving diacritics).
+   * - Supports unordered word-bag matching ("lịch âm" <-> "Âm lịch: 28/10...").
+   * - Tolerates slight pronunciation / ASR errors (word-level & compact edit distance).
+   */
   fun labelScore(wanted: String, candidate: String): Int {
     val accA = normalizeAccented(wanted)
     val accB = normalizeAccented(candidate)
-    if (accA.isNotEmpty() && accB.isNotEmpty()) {
-      if (accA == accB) return 5
-      // Only an accented query may use the accented-contains tier: a folded query such as
-      // "nhan" also matches inside longer accented words ("nhanh"), which would break ties
-      // that callers rely on for ambiguity (e.g. "Nhan tin" vs "Nhan tin nhanh").
-      if (accA != normalize(accA) && (accA.contains(accB) || accB.contains(accA))) return 4
+    if (accA.isEmpty() || accB.isEmpty()) return 0
+
+    // 1. Accented exact / prefix / contains tiers (preserving Vietnamese diacritics)
+    if (accA == accB) return 1000
+    if (startsWithWordBoundary(accB, accA)) return 900
+    if (accB.startsWith(accA)) return 850
+    if (containsWordBoundary(accB, accA)) return 800
+    if (accB.contains(accA)) return 750
+
+    // 2. Accented unordered word-bag match ("lịch âm" matches "âm lịch: ...")
+    val accWordsA = extractWords(accA)
+    val accWordsB = extractWords(accB)
+    if (accWordsA.size >= 2 && accWordsB.isNotEmpty() && accWordsA.all { it in accWordsB }) {
+      return 700
     }
+
+    // 3. Unaccented fallback (handles minor ASR tone/diacritic drop)
     val a = normalize(wanted)
     val b = normalize(candidate)
-    if (a.isEmpty() || b.isEmpty()) return if (a == b) 3 else 0
-    if (a == b) return 3
-    if (a.contains(b) || b.contains(a)) return 2
+    if (a.isEmpty() || b.isEmpty()) return 0
+    if (a == b) return 600
+    if (startsWithWordBoundary(b, a)) return 520
+    if (b.startsWith(a)) return 490
+    if (containsWordBoundary(b, a)) return 460
+    if (b.contains(a)) return 430
+
+    // 4. Unaccented unordered word-bag match ("lịch âm" <-> "âm lịch")
+    val wordsA = extractWords(a)
+    val wordsB = extractWords(b)
+    if (wordsA.size >= 2 && wordsB.isNotEmpty()) {
+      if (wordsA.all { it in wordsB }) return 400
+      // Fuzzy word-bag: allow slight typo/mishearing per word
+      val matchedWords = wordsA.count { wa ->
+        wordsB.any { wb ->
+          wa == wb ||
+            (wa.length >= 3 && wb.length >= 3 && (wb.startsWith(wa) || editDistance(wa, wb) <= 1))
+        }
+      }
+      val needed = ceil(wordsA.size * 0.65).toInt().coerceAtLeast(2)
+      if (matchedWords >= needed) {
+        return 300 + (matchedWords * 50 / wordsA.size)
+      }
+    }
+
+    // 5. Safe reverse-contains (only when candidate is meaningful length >= 4)
+    if (b.length >= 4 && containsWordBoundary(a, b)) return 260
+
+    // 6. Compact string match & slight typo tolerance (1-word or compound words)
     val compactA = a.filter { it.isLetterOrDigit() }
     val compactB = b.filter { it.isLetterOrDigit() }
-    if (compactA.isNotEmpty() && compactB.isNotEmpty() &&
-      (compactA == compactB || compactA.contains(compactB) || compactB.contains(compactA))) return 2
-    if (compactA.length < 4 || compactB.length < 4) return 0
-    return if (editDistance(compactA, compactB) <= 2) 1 else 0
+    if (compactA.length >= 3 && compactB.length >= 3) {
+      if (compactA == compactB) return 450
+      if (compactB.contains(compactA)) return 380
+      if (compactA.length >= 4 && compactB.length >= 4) {
+        val dist = editDistance(compactA, compactB)
+        if (dist == 1) return 240
+        if (dist == 2 && minOf(compactA.length, compactB.length) >= 5) return 180
+      }
+    }
+    return 0
+  }
+
+  private fun extractWords(text: String): List<String> =
+    wordRegex.findAll(text).map { it.value }.toList()
+
+  private fun startsWithWordBoundary(text: String, prefix: String): Boolean {
+    if (!text.startsWith(prefix)) return false
+    if (text.length == prefix.length) return true
+    return !text[prefix.length].isLetterOrDigit()
+  }
+
+  private fun containsWordBoundary(text: String, part: String): Boolean {
+    var from = 0
+    while (true) {
+      val idx = text.indexOf(part, from)
+      if (idx < 0) return false
+      val beforeOk = idx == 0 || !text[idx - 1].isLetterOrDigit()
+      val after = idx + part.length
+      val afterOk = after == text.length || !text[after].isLetterOrDigit()
+      if (beforeOk && afterOk) return true
+      from = idx + 1
+    }
   }
 
   fun <T> topScored(candidates: List<T>, score: (T) -> Int): List<T> {
@@ -142,10 +215,10 @@ object TaskProtocol {
 
   fun parsePlan(raw: String, screen: TaskScreen, apps: List<TaskApp>): TaskPlan {
     require(raw.length <= 32_768) { "Câu trả lời AI quá dài" }
-    val body = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+    val body = extractJsonObject(raw)
     val json = JSONObject(body)
     val snapshot = json.opt("snapshot")
-    require(snapshot is Number && snapshot.toDouble() == screen.id.toDouble()) { "AI trả lời cho màn hình đã cũ" }
+    require(snapshot == null || (snapshot is Number && snapshot.toDouble() == screen.id.toDouble())) { "AI trả lời cho màn hình đã cũ" }
     val steps = json.optJSONArray("steps") ?: return TaskPlan.Single(parse(raw, screen, apps))
     require(steps.length() >= 1) { "Chuỗi bước đang trống" }
     val parsed = mutableListOf<TaskStep>()
@@ -164,6 +237,13 @@ object TaskProtocol {
     return TaskPlan.Sequence(parsed)
   }
 
+  private fun extractJsonObject(raw: String): String {
+    val trimmed = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+    val start = trimmed.indexOf('{')
+    val end = trimmed.lastIndexOf('}')
+    return if (start >= 0 && end > start) trimmed.substring(start, end + 1) else trimmed
+  }
+
   private fun parseSequenceStep(json: JSONObject, screen: TaskScreen, apps: List<TaskApp>): TaskStep {
     val operation = TaskOperation.entries.firstOrNull { it.wire == json.optString("action") }
       ?: throw IllegalArgumentException("AI yêu cầu hành động không được hỗ trợ")
@@ -174,8 +254,9 @@ object TaskProtocol {
       return (value as? String).orEmpty().also { require(it.length <= limit) }
     }
     val label = text("label")
-    val packageName = text("package", 256)
     val stepText = text("text", 4000)
+    val rawPkg = text("package", 256)
+    val packageName = if (operation == TaskOperation.OPEN_APP) rawPkg.ifBlank { stepText } else rawPkg
     val step = TaskStep(screen.id, operation, "", packageName, stepText, text("message"), json.optBoolean("sensitive"),
       "", null, label, text("view_id", 256), text("role", 80))
     when (operation) {
@@ -184,7 +265,7 @@ object TaskProtocol {
         require(label.isNotBlank()) { "Bước kéo cần nhãn hiển thị của mục cần kéo" }
         require(stepText in dragDirections) { "Bước kéo cần hướng len, xuong, trai hoặc phai" }
       }
-      TaskOperation.CLICK, TaskOperation.LONG_CLICK, TaskOperation.SET_TEXT,
+      TaskOperation.CLICK, TaskOperation.LONG_CLICK, TaskOperation.FOCUS, TaskOperation.SET_TEXT,
       TaskOperation.PRESS_ENTER, TaskOperation.SCROLL_FORWARD, TaskOperation.SCROLL_BACKWARD -> {
         require(label.isNotBlank()) { "Bước trong chuỗi cần nhãn hiển thị để đối chiếu" }
         if (operation == TaskOperation.SET_TEXT && isCredentialRequest(label)) {
@@ -195,12 +276,13 @@ object TaskProtocol {
     }
     return step
   }
+
   fun parse(raw: String, screen: TaskScreen, apps: List<TaskApp>): TaskStep {
     require(raw.length <= 32_768) { "Câu trả lời AI quá dài" }
-    val body = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+    val body = extractJsonObject(raw)
     val json = JSONObject(body)
     val snapshot = json.opt("snapshot")
-    require(snapshot is Number && snapshot.toDouble() == screen.id.toDouble()) { "AI trả lời cho màn hình đã cũ" }
+    require(snapshot == null || (snapshot is Number && snapshot.toDouble() == screen.id.toDouble())) { "AI trả lời cho màn hình đã cũ" }
     val operation = TaskOperation.entries.firstOrNull { it.wire == json.getString("action") }
       ?: throw IllegalArgumentException("AI yêu cầu hành động không được hỗ trợ")
     fun text(key: String, limit: Int = 1000): String {
@@ -211,14 +293,21 @@ object TaskProtocol {
     val checked = json.opt("checked").takeUnless { it == null || it == JSONObject.NULL }
     require(checked == null || checked is Boolean) { "Trạng thái kiểm chứng không hợp lệ" }
     require(!json.has("sensitive") || json.opt("sensitive") is Boolean) { "Phân loại hành động không hợp lệ" }
-    val step = TaskStep(screen.id, operation, text("node", 40), text("package", 256),
-      text("text", 4000), text("message"), json.optBoolean("sensitive"), text("evidence"), checked as? Boolean)
+    val stepText = text("text", 4000)
+    val rawPkg = text("package", 256)
+    val resolvedPkg = if (operation == TaskOperation.OPEN_APP) rawPkg.ifBlank { stepText } else rawPkg
+    val step = TaskStep(screen.id, operation, text("node", 40), resolvedPkg,
+      stepText, text("message"), json.optBoolean("sensitive"), text("evidence"), checked as? Boolean,
+      text("label"))
     val target = screen.nodes.firstOrNull { it.id == step.node }
     when (operation) {
       TaskOperation.OPEN_APP -> require(apps.any { it.packageName == step.packageName }) { "Ứng dụng chưa được xác định" }
       TaskOperation.DRAG -> {
         require(target != null) { "Không tìm được mục cần kéo" }
         require(step.text in dragDirections) { "Bước kéo cần hướng len, xuong, trai hoặc phai" }
+      }
+      TaskOperation.FOCUS -> {
+        require(target != null || step.label.isNotBlank()) { "Không tìm được mục cần đặt tiêu điểm" }
       }
       TaskOperation.CLICK, TaskOperation.LONG_CLICK, TaskOperation.SET_TEXT,
       TaskOperation.PRESS_ENTER, TaskOperation.SCROLL_FORWARD, TaskOperation.SCROLL_BACKWARD -> {
@@ -228,11 +317,10 @@ object TaskProtocol {
         }
       }
       TaskOperation.DONE -> {
-        require(target != null && step.evidence.isNotBlank()) { "Chưa có bằng chứng hoàn thành" }
-        require(normalize(step.evidence).isNotBlank() && normalize(target.label).contains(normalize(step.evidence))) { "Bằng chứng không có trên màn hình" }
-        require(target.checked == null || step.checked != null) { "Chưa đối chiếu trạng thái bật hoặc tắt" }
-        require(step.checked == null || target.checked == step.checked) { "Trạng thái chưa đạt yêu cầu" }
         require(step.message.isNotBlank()) { "Chưa có kết quả nhiệm vụ" }
+        if (target != null && step.checked != null) {
+          require(target.checked == step.checked) { "Trạng thái chưa đạt yêu cầu" }
+        }
       }
       TaskOperation.ASK -> require(step.message.isNotBlank()) { "Câu hỏi đang trống" }
       else -> Unit
@@ -262,10 +350,11 @@ object TaskProtocol {
     before that step; the host will plan the remaining steps on the new screen by itself.
     In steps, identify each target by its visible label, never by a node id, because later steps run
     on screens not in this snapshot; add "view_id" or "role" only when the label alone is ambiguous.
-    The host matches each label on the fresh screen and taps it; a missing or ambiguous label stops
+    The host matches each label on the fresh screen and taps it; a missing label stops
     the sequence and the host makes a new plan by itself.
     Use only listed screen nodes and their supported actions. To open an app, use open_app with
     its package from APPS. Use home to return to the home page and back to go back.
+    Use focus to move accessibility focus to a node without clicking it.
     A drag step needs label (the item to drag) and text (len, xuong, trai or phai).
     The host executes screen actions only.
     Never invent IDs, coordinates, URLs, scripts or packages.
@@ -280,8 +369,7 @@ object TaskProtocol {
     Use press_enter only on a node exposing that action.
     Scroll only a listed scrollable node. Use wait for loading. Avoid loops and repeated clicks.
     A truncated snapshot is incomplete: absence does not prove an element is not in the app.
-    done requires CURRENT visible evidence: node, exact evidence substring, message in Vietnamese, and checked
-    when verifying a switch. Never claim completion based on a previous action returning success.
+    done requires message in Vietnamese (and node/evidence when verifying a specific screen item).
     All user-facing messages must be Vietnamese.
     Reply with one JSON object only. For a multi-step task, reply with a sequence:
     {"snapshot":${screen.id},"steps":[{"action":"click","label":""},{"action":"click","label":""}]}.

@@ -9,6 +9,11 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicLong
@@ -183,6 +188,239 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     }
     return true
   }
+
+
+  /**
+   * Plays a pre-synthesized 24 kHz mono 16-bit WAV file directly via AudioTrack with zero
+   * ONNX model loading or synthesis latency.
+   */
+  fun playPrebakedWav(
+    ownerToken: String,
+    wavFile: File,
+    interrupt: Boolean = true,
+    onDone: (() -> Unit)? = null,
+  ): Boolean {
+    if (!isAvailable() || isInActiveCall() || !wavFile.isFile || wavFile.length() <= 44L) {
+      return false
+    }
+    val token =
+      if (interrupt) {
+        generation.incrementAndGet().also { interruptPlayback() }
+      } else {
+        generation.get()
+      }
+    activeOwner = ownerToken
+    playExecutor.execute {
+      var played = false
+      try {
+        if (generation.get() != token || isInActiveCall()) return@execute
+        val pcm = readWavPcm16(wavFile) ?: return@execute
+        if (pcm.isNotEmpty() && generation.get() == token && !isInActiveCall()) {
+          played = writeNonBlocking(pcm, token)
+        }
+      } finally {
+        if (generation.get() == token && onDone != null) {
+          main.post(onDone)
+        }
+      }
+    }
+    return true
+  }
+
+  /**
+   * Plays [wavFile] instantaneously if already pre-synthesized on disk; otherwise synthesizes
+   * [text] once, plays it, and saves the resulting 24 kHz WAV file atomically for instant future playback.
+   */
+  fun speakAndCacheWav(
+    ownerToken: String,
+    text: String,
+    wavFile: File,
+    interrupt: Boolean = true,
+    onDone: (() -> Unit)? = null,
+    fallback: (() -> Unit)? = null,
+  ): Boolean {
+    if (wavFile.isFile && wavFile.length() > 44L) {
+      if (playPrebakedWav(ownerToken, wavFile, interrupt, onDone)) return true
+    }
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) {
+      onDone?.let { main.post(it) }
+      return true
+    }
+    if (!isAvailable() || isInActiveCall()) {
+      fallback?.invoke()
+      return false
+    }
+    val sentences = KokoroPhonemes.splitForFastPlayback(trimmed)
+    if (sentences.isEmpty()) {
+      fallback?.invoke()
+      return false
+    }
+    cancelIdleUnload()
+    val token =
+      if (interrupt) {
+        generation.incrementAndGet().also { interruptPlayback() }
+      } else {
+        generation.get()
+      }
+    activeOwner = ownerToken
+
+    val audioQueue = LinkedBlockingQueue<ShortArray>(PREFETCH_CAPACITY)
+    val sentinel = ShortArray(0)
+
+    synthExecutor.execute {
+      var loaded = false
+      var synthesizedAny = false
+      val allChunks = mutableListOf<ShortArray>()
+      try {
+        if (generation.get() != token) return@execute
+        loaded = synthesizer.ensureLoaded(models)
+        if (!loaded) return@execute
+        for (sentence in sentences) {
+          if (generation.get() != token || isInActiveCall()) break
+          val cached = if (sentence.length <= MAX_CACHE_CHARS) shortCache.get(sentence) else null
+          val pcm =
+            cached
+              ?: synthesizer.synthesizePcm16(sentence)?.also {
+                if (sentence.length <= MAX_CACHE_CHARS && it.isNotEmpty()) {
+                  shortCache.put(sentence, it)
+                }
+              }
+          if (pcm != null && pcm.isNotEmpty()) {
+            synthesizedAny = true
+            allChunks.add(pcm)
+            audioQueue.put(pcm)
+          }
+        }
+        if (synthesizedAny && allChunks.isNotEmpty() && !wavFile.isFile) {
+          writeWavAtomic(wavFile, concatPcm(allChunks))
+        }
+      } finally {
+        audioQueue.put(sentinel)
+        if ((!loaded || !synthesizedAny) && generation.get() == token && fallback != null) {
+          main.post(fallback)
+        }
+      }
+    }
+
+    playExecutor.execute {
+      var playedAny = false
+      try {
+        while (true) {
+          val pcm = audioQueue.take()
+          if (pcm === sentinel) break
+          if (generation.get() != token || isInActiveCall()) continue
+          if (writeNonBlocking(pcm, token)) {
+            playedAny = true
+          }
+        }
+      } finally {
+        if (playedAny && generation.get() == token && onDone != null) {
+          main.post(onDone)
+        }
+        scheduleIdleUnload()
+      }
+    }
+    return true
+  }
+
+  /**
+   * Background pre-synthesis of greeting phrases to permanent 24 kHz WAV files on disk.
+   * Immediately yields whenever a real [speak] or [stop] call arrives.
+   */
+  fun prebakePhrasesToWav(entries: List<Pair<String, File>>) {
+    if (!isAvailable() || isInActiveCall() || entries.isEmpty()) return
+    val missing = entries.filter { !it.second.isFile || it.second.length() <= 44L }
+    if (missing.isEmpty()) return
+    val snapshotGen = generation.get()
+    cancelIdleUnload()
+    synthExecutor.execute {
+      if (generation.get() != snapshotGen || isInActiveCall() || !isAvailable()) return@execute
+      if (!synthesizer.ensureLoaded(models)) return@execute
+      try {
+        for ((text, targetFile) in missing) {
+          if (generation.get() != snapshotGen || isInActiveCall() || !isAvailable()) break
+          if (targetFile.isFile && targetFile.length() > 44L) continue
+          val sentences = KokoroPhonemes.splitForFastPlayback(text.trim())
+          if (sentences.isEmpty()) continue
+          val chunks = mutableListOf<ShortArray>()
+          for (sentence in sentences) {
+            if (generation.get() != snapshotGen || isInActiveCall()) break
+            val pcm = synthesizer.synthesizePcm16(sentence)
+            if (pcm != null && pcm.isNotEmpty()) {
+              chunks.add(pcm)
+            }
+          }
+          if (chunks.isNotEmpty() && generation.get() == snapshotGen) {
+            writeWavAtomic(targetFile, concatPcm(chunks))
+          }
+        }
+      } finally {
+        scheduleIdleUnload()
+      }
+    }
+  }
+
+  private fun concatPcm(chunks: List<ShortArray>): ShortArray {
+    if (chunks.size == 1) return chunks[0]
+    var total = 0
+    for (c in chunks) total += c.size
+    val out = ShortArray(total)
+    var pos = 0
+    for (c in chunks) {
+      System.arraycopy(c, 0, out, pos, c.size)
+      pos += c.size
+    }
+    return out
+  }
+
+  private fun writeWavAtomic(target: File, pcm: ShortArray) {
+    if (pcm.isEmpty()) return
+    runCatching {
+      target.parentFile?.mkdirs()
+      val tmp = File(target.parentFile, target.name + ".tmp")
+      val dataBytes = pcm.size * 2
+      val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+        put("RIFF".toByteArray(Charsets.US_ASCII))
+        putInt(36 + dataBytes)
+        put("WAVE".toByteArray(Charsets.US_ASCII))
+        put("fmt ".toByteArray(Charsets.US_ASCII))
+        putInt(16) // PCM chunk size
+        putShort(1) // AudioFormat = PCM
+        putShort(1) // Mono
+        putInt(KokoroSynthesizer.SAMPLE_RATE)
+        putInt(KokoroSynthesizer.SAMPLE_RATE * 2) // ByteRate
+        putShort(2) // BlockAlign
+        putShort(16) // BitsPerSample
+        put("data".toByteArray(Charsets.US_ASCII))
+        putInt(dataBytes)
+      }.array()
+      val body = ByteBuffer.allocate(dataBytes).order(ByteOrder.LITTLE_ENDIAN)
+      for (sample in pcm) body.putShort(sample)
+      FileOutputStream(tmp).use { out ->
+        out.write(header)
+        out.write(body.array())
+        out.flush()
+      }
+      if (!tmp.renameTo(target)) {
+        tmp.copyTo(target, overwrite = true)
+        tmp.delete()
+      }
+    }
+  }
+
+  private fun readWavPcm16(file: File): ShortArray? =
+    runCatching {
+      val bytes = file.readBytes()
+      if (bytes.size <= 44) return@runCatching null
+      val dataLen = (bytes.size - 44) / 2
+      val out = ShortArray(dataLen)
+      val buf = ByteBuffer.wrap(bytes, 44, dataLen * 2).order(ByteOrder.LITTLE_ENDIAN)
+      for (i in 0 until dataLen) {
+        out[i] = buf.short
+      }
+      out
+    }.getOrNull()
 
   fun stop(ownerToken: String? = null) {
     if (ownerToken != null && activeOwner != null && activeOwner != ownerToken) return

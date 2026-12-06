@@ -44,7 +44,14 @@ class TaskPlanner(private val context: Context) {
       }
     }
     timeout = timedOut
-    main.postDelayed(timedOut, 60_000)
+    val timeoutMs =
+      if (choice.provider == null) {
+        val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+        OnDeviceAiSettings.timeoutSeconds(prefs).toLong().coerceAtLeast(120L) * 1000L
+      } else {
+        60_000L
+      }
+    main.postDelayed(timedOut, timeoutMs)
     val complete: (Result<String>) -> Unit = {
       main.removeCallbacks(timedOut)
       if (token == generation.get()) done(it)

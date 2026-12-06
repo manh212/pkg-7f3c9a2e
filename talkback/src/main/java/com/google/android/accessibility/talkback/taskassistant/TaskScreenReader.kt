@@ -169,6 +169,7 @@ class TaskScreenReader(private val service: AccessibilityService) {
     if (!matches(capture, step.node)) return false
     val id = when (step.operation) {
       TaskOperation.CLICK -> AccessibilityNodeInfo.ACTION_CLICK
+      TaskOperation.FOCUS -> AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS
       TaskOperation.LONG_CLICK -> AccessibilityNodeInfo.ACTION_LONG_CLICK
       TaskOperation.SET_TEXT -> AccessibilityNodeInfo.ACTION_SET_TEXT
       TaskOperation.PRESS_ENTER -> AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_IME_ENTER.id

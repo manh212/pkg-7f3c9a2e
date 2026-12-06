@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects
 import java.util.concurrent.Executor
 
 internal class OfflineTaskRunner(
@@ -39,7 +40,9 @@ internal class OfflineTaskRunner(
 
   private fun screenSteps(command: OfflineTaskCommand): List<OfflineScreenStep> = when (command) {
     is OfflineTaskCommand.Click -> listOf(OfflineScreenStep.ClickLabel(command.label))
+    is OfflineTaskCommand.Open -> listOf(OfflineScreenStep.OpenLabel(command.label))
     is OfflineTaskCommand.LongClick -> listOf(OfflineScreenStep.LongClickLabel(command.label))
+    is OfflineTaskCommand.Focus -> listOf(OfflineScreenStep.FocusLabel(command.label))
     is OfflineTaskCommand.Input -> listOf(OfflineScreenStep.Input(command.text, command.label, command.append))
     is OfflineTaskCommand.ClearInput -> listOf(OfflineScreenStep.Input("", command.label, append = false))
     is OfflineTaskCommand.Toggle -> listOf(OfflineScreenStep.Toggle(command.label, command.checked),
@@ -71,7 +74,7 @@ internal class OfflineTaskRunner(
       AccessibilityEvent.TYPE_WINDOWS_CHANGED,
       AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
       AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
-      AccessibilityEvent.TYPE_VIEW_SCROLLED -> schedule(0)
+      AccessibilityEvent.TYPE_VIEW_SCROLLED -> schedule(120L)
     }
   }
 
@@ -88,86 +91,106 @@ internal class OfflineTaskRunner(
   private fun advance(current: Run) {
     if (current.reading || run !== current) return
     if (!canOperate()) {
-      finish(R.string.task_offline_interrupted)
+      finishText(service.getString(R.string.task_offline_interrupted))
       return
     }
     val step = current.steps.firstOrNull()
     if (step == null) {
-      finish(null)
+      AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS)
+      finishText(null)
       return
     }
     if (step is OfflineScreenStep.WaitStep) {
       current.steps.removeFirst()
-      current.deadline = 0L
-      current.autoScrollsForStep = 0
-      current.waitingChecksForStep = 0
+      resetStepCounters(current)
       schedule(step.millis)
       return
     }
     if (step is OfflineScreenStep.Recents) {
+      announce("Đang mở ứng dụng gần đây")
       service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS)
       current.steps.removeFirst()
-      current.deadline = 0L
-      current.autoScrollsForStep = 0
-      current.waitingChecksForStep = 0
-      schedule(SCREEN_RECHECK_MS)
+      resetStepCounters(current)
+      schedule(STEP_TRANSITION_DELAY_MS)
       return
     }
     if (step is OfflineScreenStep.QuickVoice) {
       service.processVoiceCommandFromAssistant(step.command)
       current.steps.removeFirst()
-      current.deadline = 0L
-      current.autoScrollsForStep = 0
-      current.waitingChecksForStep = 0
+      resetStepCounters(current)
       schedule(QUICK_VOICE_GAP_MS)
       return
     }
 
     if (current.deadline == 0L) current.deadline = SystemClock.uptimeMillis() + STEP_TIMEOUT_MS
     if (SystemClock.uptimeMillis() >= current.deadline) {
-      finish(R.string.task_offline_target_unavailable)
+      finishText(notFoundMessage(step))
       return
     }
     current.reading = true
     current.awaitingScreen = false
     worker.execute {
-      val decision = if (run !== current || !canOperate()) OfflineTaskScreen.Decision.Wait
-      else runCatching { execute(current, step) }.getOrDefault(OfflineTaskScreen.Decision.Unavailable)
+      val outcome = if (run !== current || !canOperate()) {
+        StepOutcome(OfflineTaskScreen.Decision.Wait)
+      } else {
+        runCatching { execute(current, step) }.getOrDefault(StepOutcome(OfflineTaskScreen.Decision.Unavailable))
+      }
       main.post {
         if (run !== current) return@post
         current.reading = false
-        when (decision) {
+        outcome.statusText?.let(announce)
+        when (val decision = outcome.decision) {
           OfflineTaskScreen.Decision.Ready -> {
             current.steps.removeFirst()
-            current.deadline = 0L
-            current.autoScrollsForStep = 0
-            current.waitingChecksForStep = 0
-            schedule(0)
+            resetStepCounters(current)
+            val delay = if (current.steps.isNotEmpty() && needsTransitionSettle(step)) {
+              STEP_TRANSITION_DELAY_MS
+            } else {
+              0L
+            }
+            schedule(delay)
           }
           is OfflineTaskScreen.Decision.Speak -> {
             announce(decision.text)
             current.steps.removeFirst()
-            current.deadline = 0L
-            current.autoScrollsForStep = 0
-            current.waitingChecksForStep = 0
-            schedule(0)
+            resetStepCounters(current)
+            schedule(0L)
           }
           OfflineTaskScreen.Decision.Wait -> {
             current.waitingChecksForStep++
             current.awaitingScreen = true
             schedule(SCREEN_RECHECK_MS)
           }
-          OfflineTaskScreen.Decision.Ambiguous -> finish(R.string.task_offline_target_ambiguous)
-          OfflineTaskScreen.Decision.Unavailable -> finish(R.string.task_offline_target_unavailable)
+          OfflineTaskScreen.Decision.Ambiguous -> finishText(service.getString(R.string.task_offline_target_ambiguous))
+          OfflineTaskScreen.Decision.Unavailable -> finishText(notFoundMessage(step))
           is OfflineTaskScreen.Decision.Act -> error("Unresolved offline action")
         }
       }
     }
   }
 
-  private fun execute(current: Run, step: OfflineScreenStep): OfflineTaskScreen.Decision {
+  private fun resetStepCounters(current: Run) {
+    current.deadline = 0L
+    current.autoScrollsForStep = 0
+    current.waitingChecksForStep = 0
+  }
+
+  private fun needsTransitionSettle(step: OfflineScreenStep): Boolean =
+    step is OfflineScreenStep.ClickLabel ||
+      step is OfflineScreenStep.OpenLabel ||
+      step is OfflineScreenStep.LongClickLabel ||
+      step is OfflineScreenStep.SystemNav ||
+      step is OfflineScreenStep.Item ||
+      step is OfflineScreenStep.SubmitSearch
+
+  private data class StepOutcome(
+    val decision: OfflineTaskScreen.Decision,
+    val statusText: String? = null,
+  )
+
+  private fun execute(current: Run, step: OfflineScreenStep): StepOutcome {
     val capture = runCatching { reader.read(includeStructure = true) }.getOrNull()
-      ?: return OfflineTaskScreen.Decision.Wait
+      ?: return StepOutcome(OfflineTaskScreen.Decision.Wait)
     val screen = OfflineTaskScreen(capture.screen, current.apps)
     val decision = screen.decide(step)
     if (decision == OfflineTaskScreen.Decision.Wait &&
@@ -177,44 +200,92 @@ internal class OfflineTaskRunner(
       val scrollDecision = screen.decide(OfflineScreenStep.Scroll(forward = true))
       if (scrollDecision is OfflineTaskScreen.Decision.Act &&
           reader.perform(capture, scrollDecision.step)) {
+        val status = if (current.autoScrollsForStep == 0) {
+          val targetLabel = stepTargetLabel(step)
+          if (targetLabel.isNotBlank()) "Đang cuộn tìm $targetLabel" else "Đang cuộn tìm trên màn hình"
+        } else null
         current.autoScrollsForStep++
         current.waitingChecksForStep = 0
         current.deadline = SystemClock.uptimeMillis() + STEP_TIMEOUT_MS
-        return OfflineTaskScreen.Decision.Wait
+        return StepOutcome(OfflineTaskScreen.Decision.Wait, status)
       }
     }
     if (decision !is OfflineTaskScreen.Decision.Act) {
-      return decision
+      return StepOutcome(decision)
     }
     if (run !== current || SystemClock.uptimeMillis() >= current.deadline || !canOperate()) {
-      return OfflineTaskScreen.Decision.Wait
+      return StepOutcome(OfflineTaskScreen.Decision.Wait)
     }
-    if (decision.guard != null && !reader.matches(capture, decision.guard)) return OfflineTaskScreen.Decision.Wait
+    if (decision.guard != null && !reader.matches(capture, decision.guard)) {
+      return StepOutcome(OfflineTaskScreen.Decision.Wait)
+    }
     val performed = reader.perform(capture, decision.step) ||
       (step is OfflineScreenStep.SubmitSearch &&
         decision.step.operation == TaskOperation.PRESS_ENTER &&
         run === current && canOperate() && reader.clickSearchKey(capture, decision.step.node))
-    if (!performed) return OfflineTaskScreen.Decision.Wait
+    if (!performed) return StepOutcome(OfflineTaskScreen.Decision.Wait)
+    AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.ACTION_EXEC)
     if (step is OfflineScreenStep.Input) {
       current.steps.add(1, OfflineScreenStep.VerifyInput(decision.step.text, step.label))
     }
-    return OfflineTaskScreen.Decision.Ready
+    return StepOutcome(OfflineTaskScreen.Decision.Ready, actionAnnouncement(decision))
+  }
+
+  private fun actionAnnouncement(decision: OfflineTaskScreen.Decision.Act): String? {
+    val label = decision.spokenLabel.trim()
+    return when (decision.step.operation) {
+      TaskOperation.OPEN_APP -> if (label.isNotEmpty()) "Đang mở $label" else "Đang mở ứng dụng"
+      TaskOperation.CLICK -> if (label.isNotEmpty()) "Đang nhấn $label" else null
+      TaskOperation.LONG_CLICK -> if (label.isNotEmpty()) "Đang nhấn giữ $label" else null
+      TaskOperation.FOCUS -> if (label.isNotEmpty()) "Đã chuyển tiêu điểm đến $label" else null
+      TaskOperation.SET_TEXT -> "Đang nhập nội dung"
+      TaskOperation.HOME -> "Về màn hình chính"
+      TaskOperation.BACK -> "Quay lại"
+      else -> null
+    }
+  }
+
+  private fun stepTargetLabel(step: OfflineScreenStep): String = when (step) {
+    is OfflineScreenStep.ClickLabel -> step.label
+    is OfflineScreenStep.OpenLabel -> step.label
+    is OfflineScreenStep.LongClickLabel -> step.label
+    is OfflineScreenStep.FocusLabel -> step.label
+    is OfflineScreenStep.Toggle -> step.label
+    is OfflineScreenStep.ReadLabel -> step.label
+    else -> ""
+  }
+
+  private fun notFoundMessage(step: OfflineScreenStep): String {
+    val label = stepTargetLabel(step).trim()
+    return if (label.isNotEmpty()) {
+      "Không tìm thấy $label trên màn hình."
+    } else if (step is OfflineScreenStep.Input) {
+      "Không tìm thấy ô nhập liệu trên màn hình."
+    } else {
+      service.getString(R.string.task_offline_target_unavailable)
+    }
   }
 
   private fun canAutoScrollFind(step: OfflineScreenStep): Boolean =
     step is OfflineScreenStep.ClickLabel ||
+      step is OfflineScreenStep.OpenLabel ||
       step is OfflineScreenStep.LongClickLabel ||
+      step is OfflineScreenStep.FocusLabel ||
       step is OfflineScreenStep.Toggle ||
       step is OfflineScreenStep.ReadLabel
 
-  private fun finish(message: Int?) {
+  private fun finishText(message: String?) {
     cancel()
-    if (message != null) announce(service.getString(message))
+    if (!message.isNullOrBlank()) {
+      AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.ERROR)
+      announce(message)
+    }
   }
 
   companion object {
     private const val STEP_TIMEOUT_MS = 8_000L
     private const val SCREEN_RECHECK_MS = 250L
+    private const val STEP_TRANSITION_DELAY_MS = 350L
     private const val QUICK_VOICE_GAP_MS = 450L
     private const val AUTO_SCROLL_AFTER_CHECKS = 2
     private const val MAX_AUTO_SCROLLS = 4

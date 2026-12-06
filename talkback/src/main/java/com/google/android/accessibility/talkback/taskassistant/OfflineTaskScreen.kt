@@ -1,6 +1,7 @@
 package com.google.android.accessibility.talkback.taskassistant
 
 import com.google.android.accessibility.talkback.taskassistant.TaskOperation.CLICK
+import com.google.android.accessibility.talkback.taskassistant.TaskOperation.FOCUS
 import com.google.android.accessibility.talkback.taskassistant.TaskOperation.PRESS_ENTER
 import com.google.android.accessibility.talkback.taskassistant.TaskOperation.SCROLL_BACKWARD
 import com.google.android.accessibility.talkback.taskassistant.TaskOperation.SCROLL_FORWARD
@@ -10,7 +11,9 @@ import java.util.Locale
 
 internal sealed interface OfflineScreenStep {
   data class ClickLabel(val label: String) : OfflineScreenStep
+  data class OpenLabel(val label: String) : OfflineScreenStep
   data class LongClickLabel(val label: String) : OfflineScreenStep
+  data class FocusLabel(val label: String) : OfflineScreenStep
   data class Input(val text: String, val label: String, val append: Boolean) : OfflineScreenStep
   data class VerifyInput(val text: String, val label: String) : OfflineScreenStep
   data class Toggle(val label: String, val checked: Boolean) : OfflineScreenStep
@@ -30,7 +33,7 @@ internal sealed interface OfflineScreenStep {
 
 internal class OfflineTaskScreen(private val screen: TaskScreen, private val apps: List<TaskApp> = emptyList()) {
   sealed interface Decision {
-    data class Act(val step: TaskStep, val guard: String? = null) : Decision
+    data class Act(val step: TaskStep, val guard: String? = null, val spokenLabel: String = "") : Decision
     data object Ready : Decision
     data class Speak(val text: String) : Decision
     data object Wait : Decision
@@ -43,8 +46,10 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
   private val searchLabels = setOf("tim kiem", "search")
 
   fun decide(step: OfflineScreenStep): Decision = when (step) {
-    is OfflineScreenStep.ClickLabel -> clickLabel(step.label)
-    is OfflineScreenStep.LongClickLabel -> clickLabel(step.label, TaskOperation.LONG_CLICK)
+    is OfflineScreenStep.ClickLabel -> clickLabel(step.label, CLICK, allowOpenApp = false)
+    is OfflineScreenStep.OpenLabel -> clickLabel(step.label, CLICK, allowOpenApp = true)
+    is OfflineScreenStep.LongClickLabel -> clickLabel(step.label, TaskOperation.LONG_CLICK, allowOpenApp = false)
+    is OfflineScreenStep.FocusLabel -> focusLabel(step.label)
     is OfflineScreenStep.Input -> input(step.text, step.label, step.append)
     is OfflineScreenStep.VerifyInput -> verifyInput(step.text, step.label)
     is OfflineScreenStep.Toggle -> toggle(step.label, step.checked, verify = false)
@@ -61,50 +66,107 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
   }
 
   private fun readLabel(label: String): Decision {
-    val wanted = normalize(label)
-    val matches = bestNodes(wanted)
-    if (matches.isEmpty()) return Decision.Wait
-    val best = matches.first()
+    val wanted = label.trim()
+    val best = pickBestNode(wanted) ?: return Decision.Wait
     val text = best.label.ifBlank { listOf(best.text, best.description).filter { it.isNotBlank() }.joinToString(", ") }
     return if (text.isBlank()) Decision.Wait else Decision.Speak(text)
   }
 
-  private fun clickLabel(label: String, action: TaskOperation = CLICK): Decision {
-    val wanted = normalize(label)
-    if (action == CLICK && wanted in searchLabels) return search()
-    val targets = bestNodes(wanted).mapNotNull { target(it, action.wire) }.distinctBy { it.id }
-    return when (targets.size) {
-      0 -> if (action == CLICK) openApp(wanted) else Decision.Wait
-      1 -> act(action, targets.single())
-      else -> Decision.Ambiguous
+  private fun focusLabel(label: String): Decision {
+    val wanted = label.trim()
+    val best = pickBestNode(wanted) ?: return Decision.Wait
+    val display = best.label.ifBlank { best.text.ifBlank { best.description } }.take(80)
+    return act(FOCUS, best, spokenLabel = display)
+  }
+
+  /**
+   * Accent-preserving, zero-ambiguity click selection:
+   * Ranks matching clickable nodes (accented exact > prefix > contains > unordered words > fuzzy),
+   * breaking ties by shorter label and top-to-bottom visual order, and immediately clicks the #1 target.
+   */
+  private fun clickLabel(
+    label: String,
+    action: TaskOperation = CLICK,
+    allowOpenApp: Boolean = false,
+  ): Decision {
+    val wanted = label.trim()
+    if (wanted.isEmpty()) return Decision.Wait
+    if (action == CLICK && normalize(wanted) in searchLabels) return search()
+
+    val scoredTargets = nodes.mapNotNull { node ->
+      val score = bestNodeScore(node, wanted)
+      if (score <= 0) return@mapNotNull null
+      val clickableTarget = target(node, action.wire) ?: return@mapNotNull null
+      Triple(clickableTarget, score, node)
     }
+
+    // Deduplicate by clickable target ID, keeping the highest score for each target
+    val bestByTarget = LinkedHashMap<String, Triple<TaskNode, Int, TaskNode>>()
+    for (entry in scoredTargets) {
+      val prev = bestByTarget[entry.first.id]
+      if (prev == null || entry.second > prev.second) {
+        bestByTarget[entry.first.id] = entry
+      }
+    }
+
+    val chosen = bestByTarget.values
+      .sortedWith(
+        compareByDescending<Triple<TaskNode, Int, TaskNode>> { it.second }
+          .thenBy { it.third.label.length.takeIf { len -> len > 0 } ?: Int.MAX_VALUE }
+          .thenBy { it.first.top }
+          .thenBy { it.first.left }
+      )
+      .firstOrNull()
+
+    if (chosen != null) {
+      val display = chosen.third.label.ifBlank { chosen.first.label }.take(60)
+      return act(action, chosen.first, spokenLabel = display)
+    }
+    return if (action == CLICK && allowOpenApp) openApp(wanted) else Decision.Wait
   }
 
   private fun openApp(wanted: String): Decision {
     if (wanted.isBlank()) return Decision.Wait
-    val matches = TaskProtocol.topScored(apps) { TaskProtocol.labelScore(wanted, it.name) }
-    return when (matches.size) {
-      0 -> Decision.Wait
-      1 -> Decision.Act(TaskStep(screen.id, TaskOperation.OPEN_APP, "", matches.single().packageName))
-      else -> Decision.Ambiguous
-    }
+    val chosen = apps
+      .map { it to TaskProtocol.labelScore(wanted, it.name) }
+      .filter { it.second >= 400 }
+      .sortedWith(
+        compareByDescending<Pair<TaskApp, Int>> { it.second }
+          .thenBy { it.first.name.length }
+      )
+      .firstOrNull()
+      ?: return Decision.Wait
+    return Decision.Act(
+      TaskStep(screen.id, TaskOperation.OPEN_APP, "", chosen.first.packageName),
+      spokenLabel = chosen.first.name,
+    )
   }
 
   private fun drag(label: String, direction: String): Decision {
     if (direction !in TaskProtocol.dragDirections) return Decision.Unavailable
-    val wanted = normalize(label)
-    val matches = bestNodes(wanted)
-    return when (matches.size) {
-      0 -> Decision.Wait
-      1 -> act(TaskOperation.DRAG, matches.single(), direction)
-      else -> Decision.Ambiguous
-    }
+    val best = pickBestNode(label.trim()) ?: return Decision.Wait
+    return act(TaskOperation.DRAG, best, direction, spokenLabel = best.label.take(60))
   }
 
-  private fun bestNodes(wanted: String, candidates: List<TaskNode> = nodes): List<TaskNode> {
-    val own = TaskProtocol.topScored(candidates) { nodeScore(it, wanted) }
-    if (own.isNotEmpty()) return own
-    return TaskProtocol.topScored(candidates) { joinedLabelScore(it, wanted) }
+  private fun pickBestNode(wanted: String, candidates: List<TaskNode> = nodes): TaskNode? {
+    if (wanted.isBlank()) return null
+    return candidates
+      .map { it to bestNodeScore(it, wanted) }
+      .filter { it.second > 0 }
+      .sortedWith(
+        compareByDescending<Pair<TaskNode, Int>> { it.second }
+          .thenBy { it.first.label.length.takeIf { len -> len > 0 } ?: Int.MAX_VALUE }
+          .thenBy { it.first.top }
+          .thenBy { it.first.left }
+      )
+      .firstOrNull()
+      ?.first
+  }
+
+  private fun bestNodeScore(node: TaskNode, wanted: String): Int {
+    val own = nodeScore(node, wanted)
+    if (own > 0) return own
+    return joinedLabelScore(node, wanted)
   }
 
   private fun nodeScore(node: TaskNode, wanted: String): Int =
@@ -115,17 +177,16 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     node.label.splitToSequence("; ")
       .maxOfOrNull { TaskProtocol.labelScore(wanted, it) } ?: 0
 
-  private fun editor(label: String): List<TaskNode> {
+  private fun editor(label: String): TaskNode? {
     val editable = nodes.filter { SET_TEXT.wire in it.actions }
-    if (label.isNotBlank()) return bestNodes(label, editable)
-    val focused = editable.filter { it.focused }
-    return focused.ifEmpty { editable }
+    if (editable.isEmpty()) return null
+    if (label.isNotBlank()) return pickBestNode(label.trim(), editable)
+    return editable.firstOrNull { it.focused }
+      ?: editable.sortedWith(compareBy<TaskNode> { it.top }.thenBy { it.left }).firstOrNull()
   }
 
   private fun input(text: String, label: String, append: Boolean): Decision {
-    val editors = editor(label)
-    if (editors.size > 1) return Decision.Ambiguous
-    val field = editors.singleOrNull() ?: return Decision.Wait
+    val field = editor(label) ?: return Decision.Wait
     val result = if (append && field.text.isNotEmpty()) {
       field.text + (if (field.text.last().isWhitespace() || text.firstOrNull()?.isWhitespace() == true) "" else " ") + text
     } else text
@@ -134,22 +195,30 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
   }
 
   private fun verifyInput(text: String, label: String): Decision {
-    val editors = editor(label)
-    if (editors.size > 1) return Decision.Ambiguous
-    return if (editors.singleOrNull()?.text == text) Decision.Ready else Decision.Wait
+    val field = editor(label) ?: return Decision.Wait
+    return if (field.text == text) Decision.Ready else Decision.Wait
   }
 
   private fun toggle(label: String, checked: Boolean, verify: Boolean): Decision {
-    val matches = bestNodes(label)
-      .flatMap { node ->
-        (sequenceOf(node) + ancestors(node).take(3)).filter { it.checked != null }.toList()
-      }.distinctBy { it.id }
-    if (matches.size > 1) return Decision.Ambiguous
-    val node = matches.singleOrNull() ?: return Decision.Wait
+    val wanted = label.trim()
+    val candidates = nodes
+      .mapNotNull { node ->
+        val score = bestNodeScore(node, wanted)
+        if (score <= 0) return@mapNotNull null
+        val checkable = (sequenceOf(node) + ancestors(node).take(3)).firstOrNull { it.checked != null }
+          ?: return@mapNotNull null
+        checkable to score
+      }
+      .sortedWith(
+        compareByDescending<Pair<TaskNode, Int>> { it.second }
+          .thenBy { it.first.top }
+          .thenBy { it.first.left }
+      )
+    val node = candidates.firstOrNull()?.first ?: return Decision.Wait
     if (node.checked == checked) return Decision.Ready
     if (verify) return Decision.Wait
     val target = clickable(node) ?: return Decision.Unavailable
-    return act(CLICK, target, guard = node.id)
+    return act(CLICK, target, guard = node.id, spokenLabel = node.label.take(60))
   }
 
   private fun item(index: Int): Decision {
@@ -163,44 +232,36 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
         .sortedWith(compareBy<TaskNode> { rowIndex(it, list) ?: Int.MAX_VALUE }
           .thenBy { it.top }.thenBy { it.left }).getOrNull(index - 1)
     }.distinctBy { it.id }
-    return clickUnique(candidates)
+    return clickFirst(candidates)
   }
 
   private fun scroll(forward: Boolean): Decision {
     val action = if (forward) SCROLL_FORWARD else SCROLL_BACKWARD
     val options = nodes.filter { action.wire in it.actions }
     val primary = options.filter { node -> ancestors(node).none { action.wire in it.actions } }
-    return when (primary.size) {
-      0 -> Decision.Wait
-      1 -> act(action, primary.single())
-      else -> Decision.Ambiguous
-    }
+    val chosen = primary.maxByOrNull { (it.bottom - it.top).coerceAtLeast(0) * (it.right - it.left).coerceAtLeast(0) }
+      ?: return Decision.Wait
+    return act(action, chosen)
   }
 
   private fun search(): Decision {
-    val fields = searchFields()
-    if (fields.size > 1) return Decision.Ambiguous
-    val field = fields.singleOrNull()
+    val field = searchFields().firstOrNull { it.focused } ?: searchFields().firstOrNull()
     if (field != null) {
       return if (field.focused) Decision.Ready
-      else clickable(field)?.let { act(CLICK, it) } ?: Decision.Ready
+      else clickable(field)?.let { act(CLICK, it, spokenLabel = "tìm kiếm") } ?: Decision.Ready
     }
-    return clickUnique(nodes.filter { isSearch(it) }.mapNotNull(::clickable).distinctBy { it.id })
+    return clickFirst(nodes.filter { isSearch(it) }.mapNotNull(::clickable).distinctBy { it.id })
   }
 
   private fun enterQuery(query: String): Decision {
-    val fields = searchFields()
-    if (fields.size > 1) return Decision.Ambiguous
-    val field = fields.singleOrNull() ?: return Decision.Wait
+    val field = searchFields().firstOrNull { it.focused } ?: searchFields().firstOrNull() ?: return Decision.Wait
     return if (equalNames(field.text, query)) Decision.Ready else act(SET_TEXT, field, query)
   }
 
   private fun submitSearch(query: String): Decision {
-    val fields = searchFields().filter { equalNames(it.text, query) }
-    if (fields.size > 1) return Decision.Ambiguous
-    val field = fields.singleOrNull() ?: return Decision.Wait
+    val field = searchFields().firstOrNull { equalNames(it.text, query) } ?: return Decision.Wait
     if (PRESS_ENTER.wire in field.actions) return act(PRESS_ENTER, field)
-    return when (val button = clickUnique(nodes.filter { node ->
+    return when (val button = clickFirst(nodes.filter { node ->
       CLICK.wire in node.actions && labeled(node) { normalize(it) in searchLabels } &&
         SET_TEXT.wire !in node.actions
     })) {
@@ -231,7 +292,7 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
       rows.sortedWith(compareBy<TaskNode> { rowIndex(it, list) ?: Int.MAX_VALUE }
         .thenBy { it.top }.thenBy { it.left }).getOrNull(index - 1)
     }.distinctBy { it.id }
-    return clickUnique(candidates)
+    return clickFirst(candidates)
   }
 
   private fun rowIndex(node: TaskNode, list: TaskNode): Int? =
@@ -261,10 +322,10 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     (sequenceOf(node) + ancestors(node).take(4)).takeWhile { !it.collection }
       .firstOrNull { action in it.actions }
 
-  private fun clickUnique(options: List<TaskNode>): Decision = when (options.size) {
-    0 -> Decision.Wait
-    1 -> act(CLICK, options.single())
-    else -> Decision.Ambiguous
+  private fun clickFirst(options: List<TaskNode>): Decision {
+    val first = options.sortedWith(compareBy<TaskNode> { it.top }.thenBy { it.left }).firstOrNull()
+      ?: return Decision.Wait
+    return act(CLICK, first, spokenLabel = first.label.take(60))
   }
 
   private fun labeled(node: TaskNode, matches: (String) -> Boolean): Boolean =
@@ -274,8 +335,13 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
   private fun ancestors(node: TaskNode): Sequence<TaskNode> =
     generateSequence(node.parent?.let(byId::get)) { it.parent?.let(byId::get) }
 
-  private fun act(action: TaskOperation, node: TaskNode, text: String = "", guard: String? = null) =
-    Decision.Act(TaskStep(screen.id, action, node.id, screen.packageName, text), guard)
+  private fun act(
+    action: TaskOperation,
+    node: TaskNode,
+    text: String = "",
+    guard: String? = null,
+    spokenLabel: String = "",
+  ) = Decision.Act(TaskStep(screen.id, action, node.id, screen.packageName, text), guard, spokenLabel)
 
   companion object {
     fun equalNames(first: String, second: String): Boolean =

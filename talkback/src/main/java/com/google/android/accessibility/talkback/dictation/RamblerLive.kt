@@ -162,6 +162,18 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
               JSONObject()
                 .put("model", "models/$MODEL")
                 .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("TEXT")))
+                .put(
+                  "systemInstruction",
+                  JSONObject().put(
+                    "parts",
+                    JSONArray().put(
+                      JSONObject().put(
+                        "text",
+                        "Người dùng nói tiếng Việt có dấu (có thể xen tên ứng dụng hoặc thuật ngữ tiếng Anh như YouTube, Nekogram, Zalo, Telegram, Messenger). Luôn phiên âm chính xác sang tiếng Việt có dấu.",
+                      )
+                    ),
+                  ),
+                )
                 .put("inputAudioTranscription", JSONObject().put("mode", "SMART")),
             )
         webSocket.send(setup.toString())

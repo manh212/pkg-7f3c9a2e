@@ -14,6 +14,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceModels
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs
+import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
 import com.google.android.accessibility.talkback.dictation.SandflyDictation
 import com.google.android.accessibility.talkback.dictation.ZipformerModels
@@ -304,6 +305,10 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
           if (effective == null) TaskExecution.STALE
           else if (effective.operation !in TaskProtocol.screenOperations) TaskExecution.FAILED
           else {
+            if (effective.operation == TaskOperation.OPEN_APP) {
+              val appName = apps().firstOrNull { it.packageName == effective.packageName }?.name ?: effective.packageName
+              main.post { announce("Đang mở $appName") }
+            }
             val performed = if (epoch.get() != token || !canOperate()) false
             else if (effective.operation == TaskOperation.WAIT) true else reader.perform(fresh, effective)
             if (performed) TaskExecution.PERFORMED else TaskExecution.FAILED
@@ -321,7 +326,15 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
         (!needsNodeAction(step.operation) || step.operation.wire in it.actions) &&
         (step.checked == null || it.checked == step.checked)
     }
-    return if (matches.size == 1) matches[0].id else null
+    return matches
+      .sortedWith(
+        compareByDescending<TaskNode> { TaskProtocol.labelScore(step.label, it.label) }
+          .thenBy { it.label.length }
+          .thenBy { it.top }
+          .thenBy { it.left }
+      )
+      .firstOrNull()
+      ?.id
   }
 
   private fun resolveTarget(planned: TaskScreen, step: TaskStep, fresh: CapturedTaskScreen): String? {
@@ -331,7 +344,15 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
         it.role == target.role && (!needsNodeAction(step.operation) || step.operation.wire in it.actions) &&
         (target.checked == null || it.checked == target.checked)
     }
-    return if (matches.size == 1) matches[0].id else null
+    return matches
+      .sortedWith(
+        compareByDescending<TaskNode> { TaskProtocol.labelScore(target.label, it.label) }
+          .thenBy { it.label.length }
+          .thenBy { it.top }
+          .thenBy { it.left }
+      )
+      .firstOrNull()
+      ?.id
   }
 
   private fun needsNodeAction(operation: TaskOperation): Boolean = operation in setOf(TaskOperation.CLICK,
@@ -346,21 +367,49 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   private fun matchesName(fresh: String, planned: String): Boolean {
-    val a = TaskProtocol.normalize(fresh)
-    val b = TaskProtocol.normalize(planned)
-    if (a.isEmpty() || b.isEmpty()) return a == b
-    return TaskProtocol.labelScore(b, a) > 0
+    if (fresh.isBlank() || planned.isBlank()) return fresh.isBlank() && planned.isBlank()
+    return TaskProtocol.labelScore(planned, fresh) > 0
   }
 
   override fun changed(state: TaskState, message: String) {
     if (closed || state == lastState) return
     lastState = state
     val displayMessage = formatUserMessage(message)
-    if (state in setOf(TaskState.CANCELLED, TaskState.PAUSED)) announce(displayMessage)
-    if (state == TaskState.FINISHED || state == TaskState.FAILED) {
-      display(MaterialComponentUtils.alertDialogBuilder(service).setTitle(R.string.task_result).setMessage(displayMessage)
-        .setPositiveButton(R.string.task_close, null).setNeutralButton(R.string.task_new) { _, _ -> showEntry() })
-      if (AssistantVoiceSpeaker.get(service).isAvailable()) announce(displayMessage)
+    when (state) {
+      TaskState.PLANNING -> {
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.AI_WAKE)
+        AssistantSoundEffects.startAiThinkingPulse(service)
+        announce(if (ai?.provider == null) "AI ngoại tuyến đang suy nghĩ" else "AI đang suy nghĩ")
+      }
+      TaskState.EXECUTING -> {
+        AssistantSoundEffects.stopAiThinkingPulse()
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.AI_STEP)
+        if (displayMessage.isNotBlank()) announce(displayMessage)
+      }
+      TaskState.CANCELLED -> {
+        AssistantSoundEffects.stopAiThinkingPulse()
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.CANCEL)
+        announce(displayMessage)
+      }
+      TaskState.PAUSED -> {
+        AssistantSoundEffects.stopAiThinkingPulse()
+        announce(displayMessage)
+      }
+      TaskState.FINISHED -> {
+        AssistantSoundEffects.stopAiThinkingPulse()
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.AI_DONE)
+        display(MaterialComponentUtils.alertDialogBuilder(service).setTitle(R.string.task_result).setMessage(displayMessage)
+          .setPositiveButton(R.string.task_close, null).setNeutralButton(R.string.task_new) { _, _ -> showEntry() })
+        announce(displayMessage)
+      }
+      TaskState.FAILED -> {
+        AssistantSoundEffects.stopAiThinkingPulse()
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.AI_ERROR)
+        display(MaterialComponentUtils.alertDialogBuilder(service).setTitle(R.string.task_result).setMessage(displayMessage)
+          .setPositiveButton(R.string.task_close, null).setNeutralButton(R.string.task_new) { _, _ -> showEntry() })
+        announce(displayMessage)
+      }
+      else -> Unit
     }
   }
 
@@ -390,6 +439,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   override fun cancelOperations() {
+    AssistantSoundEffects.stopAiThinkingPulse()
     epoch.incrementAndGet()
     if (plannerHandle.isInitialized()) planner.cancel()
     dismissDialog()
@@ -419,12 +469,16 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     if (trimmed.isEmpty() || trimmed.length > 4000 || !canOperate()) return false
     val choice = TaskAiCatalog.selected(service)
     val problem = TaskAiCatalog.problem(service)
-    if (choice == null || problem != null) return false
+    if (choice == null || problem != null) {
+      if (!problem.isNullOrBlank()) announce(problem)
+      return !problem.isNullOrBlank()
+    }
     draft = trimmed
     dismissDialog()
     cancelVoice()
     offline.cancel()
     if (engine?.active == true) engine?.cancel()
+    lastState = TaskState.IDLE
     TaskAiCatalog.select(service, choice)
     ai = choice
     engine = TaskEngine(this, apps())
