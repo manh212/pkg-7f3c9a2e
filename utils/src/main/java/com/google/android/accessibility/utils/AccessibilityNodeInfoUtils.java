@@ -2943,6 +2943,7 @@ public class AccessibilityNodeInfoUtils {
     // move focus if WebView itself is invisible.
     return node != null
         && (node.isVisibleToUser()
+            || BeAccessibilityHelper.isForceVisibleBottomAction(node)
             || (WebInterfaceUtils.isWebContainer(node)
                 && Role.getRole(node) != Role.ROLE_WEB_VIEW));
   }

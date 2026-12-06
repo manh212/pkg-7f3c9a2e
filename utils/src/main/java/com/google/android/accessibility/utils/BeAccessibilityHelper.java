@@ -95,6 +95,16 @@ public final class BeAccessibilityHelper {
   private static final String ID_TV_PROMO_VALID_COUNT = ID_PREFIX + "tvPromoValidCount";
   private static final String ID_TV_PROMO_TITLE = ID_PREFIX + "tvPromoTitle";
   private static final String ID_CV_BOTTOM_ACTION = ID_PREFIX + "cvBottomAction";
+  private static final String ID_FLT_OVERLAY = ID_PREFIX + "fltOverlay";
+  private static final String ID_BOOK_FOR_OTHER = ID_PREFIX + "book_for_other_container";
+  private static final String ID_FL_TYPE = ID_PREFIX + "flType";
+  private static final String ID_TV_TYPE = ID_PREFIX + "tvType";
+  private static final String ID_LLT_PAYMENT = ID_PREFIX + "lltPayment";
+  private static final String ID_TV_PAYMENT_VALUE = ID_PREFIX + "tvPaymentValue";
+  private static final String ID_LLT_SCHEDULE = ID_PREFIX + "lltSchedule";
+  private static final String ID_LLT_BE_NOW = ID_PREFIX + "lltBeNow";
+  private static final String ID_BTN_CONFIRM = ID_PREFIX + "btnConfirm";
+  private static final String ID_TV_CONFIRM = ID_PREFIX + "tvConfirm";
 
   // Delivery (Compose unprefixed IDs)
   private static final String RAW_BTN_BACK = "btnBack";
@@ -142,6 +152,20 @@ public final class BeAccessibilityHelper {
 
   public static boolean isBeNode(@Nullable AccessibilityNodeInfoCompat node) {
     return node != null && isBePackage(node.getPackageName());
+  }
+
+  /**
+   * Be's Ride Booking bottom bar ({@code cvBottomAction}) is often flagged {@code offscreen}
+   * ({@code isVisibleToUser() == false}) by Compose/CoordinatorLayout while the vehicle sheet is
+   * shown, hiding payment, promo, schedule, and the main booking button ({@code btnConfirm}).
+   */
+  public static boolean isForceVisibleBottomAction(@Nullable AccessibilityNodeInfoCompat node) {
+    if (!isBeNode(node)) {
+      return false;
+    }
+    String id = node.getViewIdResourceName();
+    return (ID_CV_BOTTOM_ACTION.equals(id) || isDescendantOfId(node, ID_CV_BOTTOM_ACTION))
+        && !shouldHideNode(node);
   }
 
   // ===== 1. Text & ContentDescription Filtering =====
@@ -237,6 +261,32 @@ public final class BeAccessibilityHelper {
       }
       return "Ưu đãi";
     }
+    if (ID_LLT_PAYMENT.equals(id)) {
+      String payment = cleanBeText(findFirstTextById(node, ID_TV_PAYMENT_VALUE));
+      return payment.isEmpty() ? "Phương thức thanh toán" : "Phương thức thanh toán: " + payment;
+    }
+    if (ID_BTN_CONFIRM.equals(id)) {
+      String confirm = cleanBeText(findFirstTextById(node, ID_TV_CONFIRM));
+      if (!confirm.isEmpty()) {
+        return confirm;
+      }
+    }
+    if (ID_FL_TYPE.equals(id)) {
+      String tabLabel = cleanBeText(findFirstTextById(node, ID_TV_TYPE));
+      if (!tabLabel.isEmpty()) {
+        return isRideServiceTabSelected(node) ? tabLabel + ", Đã chọn" : tabLabel;
+      }
+    }
+    if (isBottomActionCoinToggle(node)) {
+      AccessibilityNodeInfoCompat parent = node.getParent();
+      if (parent != null) {
+        String joined = buildCoinRowLabel(parent);
+        if (!joined.isEmpty()) {
+          return joined;
+        }
+      }
+      return "Dùng xu";
+    }
     if (isMiddleActionLocationButton(node)) {
       return "Vị trí hiện tại";
     }
@@ -267,6 +317,12 @@ public final class BeAccessibilityHelper {
       return Role.ROLE_NONE;
     }
     String id = node.getViewIdResourceName();
+    if (ID_FL_TYPE.equals(id)) {
+      return Role.ROLE_ACTION_BAR_TAB;
+    }
+    if (isBottomActionCoinToggle(node)) {
+      return Role.ROLE_SWITCH;
+    }
     if (ID_BTN_BACK.equals(id)
         || RAW_BTN_BACK.equals(id)
         || ID_BACK_CONTAINER.equals(id)
@@ -274,8 +330,14 @@ public final class BeAccessibilityHelper {
         || ID_BTN_SWAP.equals(id)
         || RAW_BTN_SWAP.equals(id)
         || ID_BTN_ADD_STOP_POINT.equals(id)
+        || ID_BOOK_FOR_OTHER.equals(id)
         || ID_IMV_RIDE_DETAILS.equals(id)
+        || ID_LLT_PAYMENT.equals(id)
+        || ID_LLT_PROMO.equals(id)
         || ID_LLT_NOTE.equals(id)
+        || ID_LLT_SCHEDULE.equals(id)
+        || ID_LLT_BE_NOW.equals(id)
+        || ID_BTN_CONFIRM.equals(id)
         || isMiddleActionLocationButton(node)
         || isBeFoodDishDetailShareButton(node)
         || getBeFoodMerchantHeaderButtonLabel(node) != null) {
@@ -341,8 +403,21 @@ public final class BeAccessibilityHelper {
       return true;
     }
 
+    // Empty full-screen overlay on Ride Booking screen
+    if (ID_FLT_OVERLAY.equals(id)
+        && node.getChildCount() == 0
+        && TextUtils.isEmpty(node.getText())
+        && TextUtils.isEmpty(node.getContentDescription())) {
+      return true;
+    }
+
     // Empty decorative ImageView before "Đặt trước" in Ride Booking bottom bar
     if (isEmptyRideScheduleIcon(node)) {
+      return true;
+    }
+
+    // Redundant TextViews in coin toggle row (merged into the coin switch)
+    if (isRedundantBottomActionCoinLabel(node)) {
       return true;
     }
 
@@ -888,6 +963,75 @@ public final class BeAccessibilityHelper {
     return isDescendantOfId(node, ID_CV_BOTTOM_ACTION);
   }
 
+  private static boolean isRideServiceTabSelected(AccessibilityNodeInfoCompat node) {
+    return node.isSelected() || (!node.isClickable() && node.isFocused()) || !node.isClickable();
+  }
+
+  private static boolean isBottomActionCoinToggle(AccessibilityNodeInfoCompat node) {
+    if (!node.isClickable()
+        || node.getViewIdResourceName() != null
+        || !TextUtils.isEmpty(node.getText())
+        || !TextUtils.isEmpty(node.getContentDescription())
+        || !isDescendantOfId(node, ID_CV_BOTTOM_ACTION)) {
+      return false;
+    }
+    return hasCoinRowTextSibling(node.getParent());
+  }
+
+  private static boolean isRedundantBottomActionCoinLabel(AccessibilityNodeInfoCompat node) {
+    if (node.isClickable()
+        || node.getViewIdResourceName() != null
+        || TextUtils.isEmpty(node.getText())
+        || !isDescendantOfId(node, ID_CV_BOTTOM_ACTION)) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat parent = node.getParent();
+    if (parent == null || !hasCoinRowTextSibling(parent)) {
+      return false;
+    }
+    for (int i = 0; i < parent.getChildCount(); i++) {
+      AccessibilityNodeInfoCompat sibling = parent.getChild(i);
+      if (sibling != null
+          && sibling.isClickable()
+          && sibling.getViewIdResourceName() == null
+          && TextUtils.isEmpty(sibling.getText())
+          && TextUtils.isEmpty(sibling.getContentDescription())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean hasCoinRowTextSibling(@Nullable AccessibilityNodeInfoCompat parent) {
+    if (parent == null) {
+      return false;
+    }
+    for (int i = 0; i < parent.getChildCount(); i++) {
+      AccessibilityNodeInfoCompat child = parent.getChild(i);
+      if (child != null && child.getText() != null) {
+        String lower = child.getText().toString().toLowerCase(Locale.ROOT);
+        if (lower.contains("xu")) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private static String buildCoinRowLabel(AccessibilityNodeInfoCompat parent) {
+    List<String> parts = new ArrayList<>();
+    for (int i = 0; i < parent.getChildCount(); i++) {
+      AccessibilityNodeInfoCompat child = parent.getChild(i);
+      if (child != null && child.getText() != null) {
+        String clean = cleanBeText(child.getText().toString());
+        if (!clean.isEmpty() && !parts.contains(clean)) {
+          parts.add(clean);
+        }
+      }
+    }
+    return TextUtils.join(", ", parts);
+  }
+
   // ===== 7. Delivery Promotion Item =====
 
   private static boolean isDeliveryPromotionItem(AccessibilityNodeInfoCompat node) {
@@ -1292,7 +1436,9 @@ public final class BeAccessibilityHelper {
 
   private static void collectVisibleTexts(
       AccessibilityNodeInfoCompat node, List<String> out, int depth) {
-    if (node == null || depth > MAX_DEPTH || !node.isVisibleToUser()) {
+    if (node == null
+        || depth > MAX_DEPTH
+        || (!node.isVisibleToUser() && !isForceVisibleBottomAction(node))) {
       return;
     }
     if (node.getText() != null) {
@@ -1313,7 +1459,9 @@ public final class BeAccessibilityHelper {
 
   private static void collectCleanDescriptions(
       AccessibilityNodeInfoCompat node, List<String> out, int depth) {
-    if (node == null || depth > MAX_DEPTH || !node.isVisibleToUser()) {
+    if (node == null
+        || depth > MAX_DEPTH
+        || (!node.isVisibleToUser() && !isForceVisibleBottomAction(node))) {
       return;
     }
     if (node.getContentDescription() != null) {
