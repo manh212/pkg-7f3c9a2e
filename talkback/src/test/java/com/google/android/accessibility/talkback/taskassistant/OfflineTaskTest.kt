@@ -230,6 +230,16 @@ class OfflineTaskTest {
       OfflineTaskCommand.parse("Mở Messenger Tìm kiếm tài khoản Nguyễn Quốc Thắng"))
   }
 
+  @Test fun completeHomeCommandsDoNotTurnPhoneIntoTextInput() {
+    for (home in listOf("trở về trang chủ điện thoại", "về màn hình chính của điện thoại",
+        "mở trang chủ điện thoại")) {
+      assertEquals(OfflineTaskCommand.Home, OfflineTaskCommand.parse(home))
+      assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Media(false), OfflineTaskCommand.Home)),
+        OfflineTaskCommand.parse("tạm dừng phát video và $home"))
+    }
+    assertEquals(OfflineTaskCommand.Input("điện thoại"), OfflineTaskCommand.parse("nhập điện thoại"))
+  }
+
   @Test fun playerStateAndTitleMustBothMatchBeforeContinuing() {
     val pause = node("pause", "Tạm dừng video", "click")
     val title = node("title", "Bài A").copy(text = "Bài A", viewId = "com.google.android.youtube:id/player_video_title")

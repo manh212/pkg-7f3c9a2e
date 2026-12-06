@@ -198,6 +198,8 @@ internal sealed interface OfflineTaskCommand {
       if (raw.isEmpty()) return null
       val single = parseSingle(raw)
       if (single is Input || single is Search || single is QuickVoice) return listOf(single)
+      if (single == Home || single == Back || single == Recents || single is Media ||
+          single is Wait || single is Item || single is Scroll) return listOf(single)
       val folded = fold(raw)
       if (raw.length != folded.length) return null
       val protected = quoted.findAll(raw).map { it.range }.toList()
