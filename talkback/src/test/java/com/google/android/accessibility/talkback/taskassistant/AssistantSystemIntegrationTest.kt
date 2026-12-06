@@ -7,6 +7,7 @@ import android.os.Looper
 import android.text.InputType
 import java.time.Duration
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,7 +19,19 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], instrumentedPackages = ["com.google.android.accessibility.talkback.licensing"],
   shadows = [TaskAssistantEntryTest.LicenseShadow::class])
 class AssistantSystemIntegrationTest {
-  @After fun release() { MeridianAssistContext.clear() }
+  private var previousService: Any? = null
+  private fun serviceField() = com.google.android.accessibility.talkback.TalkBackService::class.java
+    .getDeclaredField("instance").apply { isAccessible = true }
+
+  @Before fun isolateService() {
+    previousService = serviceField().get(null)
+    serviceField().set(null, null)
+  }
+
+  @After fun release() {
+    MeridianAssistContext.clear()
+    serviceField().set(null, previousService)
+  }
 
   @Test fun assistantCannotStartWithoutTheScreenReaderAndWakeIsOffByDefault() {
     val app = org.robolectric.RuntimeEnvironment.getApplication()

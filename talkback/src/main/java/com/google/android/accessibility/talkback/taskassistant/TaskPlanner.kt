@@ -26,7 +26,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class TaskPlanner(private val context: Context) {
-  private val queue = Volley.newRequestQueue(context.applicationContext)
+  private val queueHandle = lazy { Volley.newRequestQueue(context.applicationContext) }
+  private val queue by queueHandle
   private val worker = Executors.newSingleThreadExecutor()
   private val main = Handler(Looper.getMainLooper())
   private val generation = AtomicLong()
@@ -165,7 +166,7 @@ class TaskPlanner(private val context: Context) {
     val previousToken = generation.getAndIncrement()
     timeout?.let(main::removeCallbacks)
     timeout = null
-    queue.cancelAll(tag)
+    if (queueHandle.isInitialized()) queue.cancelAll(tag)
     val model = localModel ?: return
     val requestId = (model as? RemoteLocalLlm)?.currentRequestId() ?: 0
     workerCancel.execute {
@@ -181,7 +182,7 @@ class TaskPlanner(private val context: Context) {
 
   fun close() {
     cancel()
-    queue.stop()
+    if (queueHandle.isInitialized()) queue.stop()
     worker.execute { localClient?.close(); localClient = null }
     worker.shutdown()
   }
