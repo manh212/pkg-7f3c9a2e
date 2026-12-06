@@ -32,6 +32,7 @@ import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.contextmenu.ContextMenu;
 import com.google.android.accessibility.talkback.contextmenu.ContextMenuItem;
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
 import com.google.android.accessibility.utils.FacebookAccessibilityHelper;
 import com.google.android.accessibility.utils.Role;
 import java.util.ArrayDeque;
@@ -81,8 +82,12 @@ public final class FacebookActionsMenu implements NodeMenu {
 
   @Override
   public boolean accept(Context context, AccessibilityNodeInfoCompat node) {
-    if (node == null || !FacebookAccessibilityHelper.isFacebookPackage(node.getPackageName())) {
+    if (node == null
+        || !FacebookAccessibilityHelper.isFacebookPackageActive(node.getPackageName())) {
       return false;
+    }
+    if (AppEnhancementPlugins.isDynamicEnabled(AppEnhancementPlugins.FACEBOOK)) {
+      return FacebookAccessibilityHelper.isLeafFeedPostAny(node);
     }
     return FacebookAccessibilityHelper.isLeafFeedPost(node)
         || FacebookAccessibilityHelper.isPymkCard(node)
@@ -94,7 +99,15 @@ public final class FacebookActionsMenu implements NodeMenu {
   public List<ContextMenuItem> getMenuItemsForNode(
       Context context, AccessibilityNodeInfoCompat node, boolean includeAncestors) {
     List<ContextMenuItem> items = new ArrayList<>();
-    if (node == null || !FacebookAccessibilityHelper.isFacebookPackage(node.getPackageName())) {
+    if (node == null
+        || !FacebookAccessibilityHelper.isFacebookPackageActive(node.getPackageName())) {
+      return items;
+    }
+
+    if (AppEnhancementPlugins.isDynamicEnabled(AppEnhancementPlugins.FACEBOOK)) {
+      if (FacebookAccessibilityHelper.isLeafFeedPostAny(node)) {
+        addFeedTrayActions(context, node, items);
+      }
       return items;
     }
 
@@ -295,7 +308,7 @@ public final class FacebookActionsMenu implements NodeMenu {
       for (int i = windows.size() - 1; i >= 0; i--) {
         AccessibilityWindowInfo window = windows.get(i);
         AccessibilityNodeInfo root = window == null ? null : window.getRoot();
-        if (root == null || !FacebookAccessibilityHelper.isFacebookPackage(root.getPackageName())) {
+        if (root == null || !FacebookAccessibilityHelper.isFacebookPackageActive(root.getPackageName())) {
           continue;
         }
         AccessibilityNodeInfoCompat compatRoot = AccessibilityNodeInfoCompat.wrap(root);
@@ -309,7 +322,7 @@ public final class FacebookActionsMenu implements NodeMenu {
       }
     }
     AccessibilityNodeInfo active = service.getRootInActiveWindow();
-    if (active != null && FacebookAccessibilityHelper.isFacebookPackage(active.getPackageName())) {
+    if (active != null && FacebookAccessibilityHelper.isFacebookPackageActive(active.getPackageName())) {
       AccessibilityNodeInfoCompat compatActive = AccessibilityNodeInfoCompat.wrap(active);
       if (containsLabel(compatActive, FEED_TRAY_SIGNATURE)) {
         return findMatchingButton(compatActive, targetLabels);
