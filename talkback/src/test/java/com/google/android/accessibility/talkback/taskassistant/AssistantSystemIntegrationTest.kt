@@ -15,7 +15,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], instrumentedPackages = ["com.google.android.accessibility.talkback.licensing"],
+  shadows = [TaskAssistantEntryTest.LicenseShadow::class])
 class AssistantSystemIntegrationTest {
   @After fun release() { MeridianAssistContext.clear() }
 
@@ -26,6 +27,29 @@ class AssistantSystemIntegrationTest {
     val controller = org.robolectric.Robolectric.buildActivity(AssistantConversationActivity::class.java).create()
     assertTrue(controller.get().isFinishing)
     controller.destroy()
+  }
+
+  @Test fun stoppingAConversationRemovesThePendingUnlockAction() {
+    val service = org.robolectric.Robolectric.buildService(com.google.android.accessibility.talkback.TalkBackService::class.java).get()
+    val instance = com.google.android.accessibility.talkback.TalkBackService::class.java.getDeclaredField("instance").apply { isAccessible = true }
+    val previous = instance.get(null)
+    instance.set(null, service)
+    com.google.android.accessibility.talkback.TalkBackService::class.java.getDeclaredField("serviceState").apply { isAccessible = true }
+      .setInt(service, com.google.android.accessibility.utils.ServiceStateListener.SERVICE_STATE_ACTIVE)
+    val controller = org.robolectric.Robolectric.buildActivity(AssistantConversationActivity::class.java).create().start().resume()
+    val activity = controller.get()
+    try {
+      val pending = AssistantConversationActivity::class.java.getDeclaredField("pendingGoal").apply { isAccessible = true }
+      pending.set(activity, "Mở tin nhắn")
+      val unlock = AssistantConversationActivity::class.java.getDeclaredField("unlock").apply { isAccessible = true }.get(activity) as android.widget.Button
+      unlock.visibility = android.view.View.VISIBLE
+      AssistantConversationActivity::class.java.getDeclaredMethod("cancel").apply { isAccessible = true }.invoke(activity)
+      assertEquals("", pending.get(activity))
+      assertEquals(android.view.View.GONE, unlock.visibility)
+    } finally {
+      controller.pause().stop().destroy()
+      instance.set(null, previous)
+    }
   }
 
   @Test fun invokingAgainDropsOldLinksAndLateCallbacks() {

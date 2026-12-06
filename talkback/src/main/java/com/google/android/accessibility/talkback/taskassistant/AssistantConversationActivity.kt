@@ -35,6 +35,7 @@ class AssistantConversationActivity : Activity() {
   private val history = ArrayDeque<String>()
   private var image: android.graphics.Bitmap? = null
   private var lockedAtRequest = false
+  private var unlocking = false
   private val screenChanges = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
       if (intent?.action == AssistantAvailability.STOP || !AssistantAvailability.available(this@AssistantConversationActivity)) { cancel(); finish(); return }
@@ -101,7 +102,9 @@ class AssistantConversationActivity : Activity() {
   }
 
   override fun onPause() {
-    if (::planner.isInitialized) cancel()
+    if (::planner.isInitialized && !unlocking) cancel()
+    if (::speech.isInitialized) speech.cancel()
+    AssistantVoiceSpeaker.get(this).stop("system-conversation")
     AssistantInteraction.setBusy("conversation", false)
     super.onPause()
   }
@@ -178,8 +181,11 @@ class AssistantConversationActivity : Activity() {
   private fun continueTask() {
     val goal = pendingGoal
     if (goal.isBlank()) return
+    if (input.text.toString().trim() != goal) { cancel(); showMessage("Yêu cầu đã thay đổi. Hãy gửi lại yêu cầu"); return }
+    val token = generation
     fun perform() {
-      if (locked()) return
+      unlocking = false
+      if (locked() || isFinishing || token != generation || !AssistantAvailability.available(this)) return
       val service = TalkBackService.getInstance()
       if (service == null || !TalkBackService.isServiceActive()) {
         showMessage("Hãy bật Meridian trong cài đặt trợ năng để thực hiện thao tác")
@@ -191,9 +197,15 @@ class AssistantConversationActivity : Activity() {
         }, 300)
       }
     }
-    if (locked()) getSystemService(KeyguardManager::class.java)?.requestDismissKeyguard(this,
-      object : KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() { perform() } })
-    else perform()
+    if (locked()) {
+      unlocking = true
+      getSystemService(KeyguardManager::class.java)?.requestDismissKeyguard(this,
+        object : KeyguardManager.KeyguardDismissCallback() {
+          override fun onDismissSucceeded() { perform() }
+          override fun onDismissCancelled() { unlocking = false }
+          override fun onDismissError() { unlocking = false }
+        })
+    } else perform()
   }
 
   private fun showMessage(message: String) {
@@ -205,6 +217,9 @@ class AssistantConversationActivity : Activity() {
 
   private fun cancel() {
     generation++
+    unlocking = false
+    pendingGoal = ""
+    if (::unlock.isInitialized) unlock.visibility = View.GONE
     waiting = false
     AssistantInteraction.setBusy("conversation", false)
     planner.cancel()

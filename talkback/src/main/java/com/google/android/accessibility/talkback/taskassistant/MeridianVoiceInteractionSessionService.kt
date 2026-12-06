@@ -75,7 +75,8 @@ class MeridianVoiceInteractionSession(context: Context) : VoiceInteractionSessio
   override fun onShow(args: Bundle?, showFlags: Int) {
     super.onShow(args, showFlags)
     shown = true
-    main.postDelayed(launch, if (showFlags and SHOW_WITH_ASSIST != 0 && !locked()) 500L else 0L)
+    if (showFlags and SHOW_SOURCE_ACTIVITY != 0) dispatched = true
+    else main.postDelayed(launch, if (showFlags and SHOW_WITH_ASSIST != 0 && !locked()) 500L else 0L)
     val invocation = token
     main.postDelayed({ if (shown && token == invocation) hide() }, 60_000L)
   }

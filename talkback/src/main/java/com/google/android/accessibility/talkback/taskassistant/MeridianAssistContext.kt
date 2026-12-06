@@ -107,7 +107,10 @@ object MeridianAssistContext {
     var remaining = 1800
     fun collect(node: AssistStructure.ViewNode, depth: Int) {
       if (--remaining < 0 || depth > 40 || out.length >= MAX_TEXT_CHARS) { privateContent = true; return }
-      if (privateInput(node.inputType)) { privateContent = true; return }
+      if (privateInput(node.inputType) || TaskProtocol.isCredentialRequest(
+          node.hint.orEmpty() + " " + node.idEntry.orEmpty().replace('_', ' '))) {
+        privateContent = true; return
+      }
       val piece = node.text?.toString()?.trim().orEmpty().ifEmpty { node.contentDescription?.toString()?.trim().orEmpty() }
       if (piece.isNotEmpty()) {
         if (out.isNotEmpty() && out.length < MAX_TEXT_CHARS) out.append('\n')
