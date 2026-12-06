@@ -50,6 +50,12 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * lands on the body shell instead of the frame. A comment that is only a photo still does not
  * match: it has no author, time or body text to compose a label from.
  *
+ * <p>Newer Facebook trees expose no avatar node in a comment at all: the header group holds
+ * only the author, the timestamp and the body shell. Field resolution therefore never
+ * requires the avatar — the author is the first labelled non-image clickable, and without an
+ * avatar the header cluster is the author's parent group instead of the avatar/author
+ * common ancestor.
+ *
  * <p>The action cap covers the heaviest recorded combination: a photo comment with a follow
  * button and a reactions block reaches eleven actions after de-duplication.
  */
@@ -107,7 +113,7 @@ final class FacebookCollapseScript extends CollapseScript {
 
     ResolvedFields(ItemScan scan) {
       avatar = avatarNode(scan);
-      author = authorNode(scan, avatar);
+      author = authorNode(scan);
       time = timeNode(scan, avatar, author);
       body = bodyNode(scan, avatar, author, time);
     }
@@ -276,23 +282,33 @@ final class FacebookCollapseScript extends CollapseScript {
     return null;
   }
 
-  /** The author name: the first labelled clickable after the avatar, skipping images. */
-  private static @Nullable AccessibilityNodeInfoCompat authorNode(
-      ItemScan scan, @Nullable AccessibilityNodeInfoCompat avatar) {
-    if (avatar == null) {
-      return null;
-    }
-    int avatarIndex = scan.indexOf(avatar);
+  /**
+   * The author name: the first labelled clickable in the item, skipping images. The avatar,
+   * when the tree exposes one, is an image button and is skipped by the same rule; the frame
+   * and the body shell carry no label, so the author is the first match in both shapes.
+   */
+  private static @Nullable AccessibilityNodeInfoCompat authorNode(ItemScan scan) {
     for (AccessibilityNodeInfoCompat node : scan.clickables()) {
-      if (scan.indexOf(node) <= avatarIndex) {
-        continue;
-      }
       if (Role.getRole(node) != Role.ROLE_IMAGE_BUTTON
           && !TextUtils.isEmpty(ItemScan.spokenLabel(node))) {
         return node;
       }
     }
     return null;
+  }
+
+  /**
+   * The header cluster holding the author, timestamp and body: the avatar/author common
+   * ancestor when the tree exposes an avatar, otherwise the author's parent group, which
+   * holds the same fields in the avatar-less shape.
+   */
+  private static @Nullable AccessibilityNodeInfoCompat headerCluster(
+      @Nullable AccessibilityNodeInfoCompat avatar,
+      @Nullable AccessibilityNodeInfoCompat author) {
+    if (author == null) {
+      return null;
+    }
+    return avatar != null ? lowestCommonAncestor(avatar, author) : author.getParent();
   }
 
   /**
@@ -304,10 +320,10 @@ final class FacebookCollapseScript extends CollapseScript {
       ItemScan scan,
       @Nullable AccessibilityNodeInfoCompat avatar,
       @Nullable AccessibilityNodeInfoCompat author) {
-    if (avatar == null || author == null) {
+    if (author == null) {
       return null;
     }
-    AccessibilityNodeInfoCompat cluster = lowestCommonAncestor(avatar, author);
+    AccessibilityNodeInfoCompat cluster = headerCluster(avatar, author);
     if (cluster == null) {
       return null;
     }
@@ -325,9 +341,8 @@ final class FacebookCollapseScript extends CollapseScript {
   }
 
   /**
-   * The comment body: a content node inside the header region — the subtree of the lowest
-   * common ancestor of avatar, author and timestamp, which never contains an action block in
-   * either recorded nesting shape. The header's one clickable, long-clickable node is the
+   * The comment body: a content node inside the header region — the header cluster widened
+   * to the timestamp, which never contains an action block in either recorded nesting shape. The header's one clickable, long-clickable node is the
    * shell wrapping the body text, so the body is the longest spoken label in the shell's
    * subtree; without such a shell it is the longest spoken label in the region, excluding
    * the avatar, author and timestamp and anything above or below them. The tap target for
@@ -338,10 +353,10 @@ final class FacebookCollapseScript extends CollapseScript {
       @Nullable AccessibilityNodeInfoCompat avatar,
       @Nullable AccessibilityNodeInfoCompat author,
       @Nullable AccessibilityNodeInfoCompat time) {
-    if (avatar == null || author == null || time == null) {
+    if (author == null || time == null) {
       return null;
     }
-    AccessibilityNodeInfoCompat cluster = lowestCommonAncestor(avatar, author);
+    AccessibilityNodeInfoCompat cluster = headerCluster(avatar, author);
     AccessibilityNodeInfoCompat region =
         cluster == null ? null : lowestCommonAncestor(cluster, time);
     if (region == null) {
@@ -394,14 +409,15 @@ final class FacebookCollapseScript extends CollapseScript {
   /** Whether a node is one of the resolved fields, or an ancestor or descendant of one. */
   private static boolean isFieldOrKin(
       AccessibilityNodeInfoCompat node,
-      AccessibilityNodeInfoCompat avatar,
+      @Nullable AccessibilityNodeInfoCompat avatar,
       AccessibilityNodeInfoCompat author,
       AccessibilityNodeInfoCompat time) {
     AccessibilityNodeInfoCompat[] fields = {avatar, author, time};
     for (AccessibilityNodeInfoCompat field : fields) {
-      if (node.equals(field)
-          || AccessibilityNodeInfoUtils.hasAncestor(node, field)
-          || AccessibilityNodeInfoUtils.hasAncestor(field, node)) {
+      if (field != null
+          && (node.equals(field)
+              || AccessibilityNodeInfoUtils.hasAncestor(node, field)
+              || AccessibilityNodeInfoUtils.hasAncestor(field, node))) {
         return true;
       }
     }
