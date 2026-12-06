@@ -1267,6 +1267,12 @@ public class FocusProcessorForLogicalNavigation {
   // goesForward, and the port keeps SandFly's layout verbatim.
   /** Whether {@code navigationAction} moves forward in reading order. */
   private boolean goesForward(NavigationAction navigationAction) {
+    if (navigationAction.searchDirection == TraversalStrategy.SEARCH_FOCUS_UNKNOWN) {
+      return navigationAction.actionType != NavigationAction.SCROLL_BACKWARD
+          && navigationAction.actionType != NavigationAction.SCROLL_DOWN
+          && navigationAction.actionType != NavigationAction.SCROLL_RIGHT
+          && navigationAction.actionType != NavigationAction.JUMP_TO_TOP;
+    }
     return TraversalStrategyUtils.getLogicalDirection(
             navigationAction.searchDirection, WindowUtils.isScreenLayoutRTL(service))
         != SEARCH_FOCUS_BACKWARD;

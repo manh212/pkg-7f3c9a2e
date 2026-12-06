@@ -37,7 +37,17 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   private val plannerHandle = lazy { TaskPlanner(service) }
   private val planner by plannerHandle
   private val prefs = SharedPreferencesUtils.getSharedPreferences(service)
-  private val offline = OfflineTaskRunner(service, main, worker, reader, ::canOperate, ::announce, ::apps)
+  private val offline = OfflineTaskRunner(
+    service,
+    main,
+    worker,
+    reader,
+    ::canOperate,
+    ::announce,
+    ::apps,
+    askConfirm = { question, onYes -> service.requestVoiceConfirmation(question, onYes) },
+    onTailHandoff = { tail -> runAiFromVoice(tail) },
+  )
   private var engine: TaskEngine? = null
   private var ai: TaskAiChoice? = null
   private var dialog: AlertDialog? = null
@@ -512,6 +522,11 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     @JvmStatic fun runOfflineFromVoice(service: TalkBackService, goal: String): Boolean {
       val controller = instance ?: TaskAssistant(service).also { instance = it }
       return controller.runOfflineFromVoice(goal)
+    }
+
+    @JvmStatic fun suggestOfflineFromVoice(goal: String): Array<String>? {
+      val s = OfflineTaskCommand.suggest(goal) ?: return null
+      return arrayOf(s.displayAction, s.resolvedCommand)
     }
 
     @JvmStatic fun runAiFromVoice(service: TalkBackService, goal: String): Boolean {

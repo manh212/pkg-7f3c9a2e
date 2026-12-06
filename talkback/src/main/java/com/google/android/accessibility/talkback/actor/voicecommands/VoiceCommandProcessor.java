@@ -113,6 +113,7 @@ import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.talkback.appstore.RecorderHostBridge;
 import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker;
+import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects;
 import com.google.android.accessibility.talkback.actor.DimScreenActor;
 import com.google.android.accessibility.talkback.actor.SpeechRateAndPitchActor;
 import com.google.android.accessibility.talkback.actor.gemini.GeminiActor;
@@ -553,7 +554,7 @@ public class VoiceCommandProcessor {
         && startsWith(command, R.string.voice_commands_gemini)) {
       performGeminiCommand(
           eventId, command.substring(service.getString(R.string.voice_commands_gemini).length()));
-      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+      AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_GEMINI);
       return true;
     }
@@ -644,6 +645,20 @@ public class VoiceCommandProcessor {
     if (chainedPart || silentOnUnrecognized) {
       // One part of a chain or a direct check from Meridian Assistant returns false quietly.
       return false;
+    }
+    if (!isPartialResult && allowTaskFallback && confirmationSession != null) {
+      String[] suggestion =
+          com.google.android.accessibility.talkback.taskassistant.TaskAssistant
+              .suggestOfflineFromVoice(command);
+      if (suggestion != null && suggestion.length == 2) {
+        final String resolved = suggestion[1];
+        requestConfirmationText(
+            "Có phải bạn muốn " + suggestion[0] + " không?",
+            () ->
+                com.google.android.accessibility.talkback.taskassistant.TaskAssistant
+                    .runOfflineFromVoice(service, resolved));
+        return true;
+      }
     }
     speakUnrecognized(command);
     if (!isPartialResult) {
@@ -809,7 +824,7 @@ public class VoiceCommandProcessor {
           sendInterpretation(VOICE_COMMAND_NEXT_GRANULARITY, CursorGranularity.HEADING, eventId);
 
       if (!result) {
-        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
         speakDelayed(service.getString(R.string.voice_commands_no_next_heading_feedback));
       }
 
@@ -823,7 +838,7 @@ public class VoiceCommandProcessor {
       node = accessibilityFocusMonitor.getAccessibilityFocus(false);
 
       if (!sendInterpretation(VOICE_COMMAND_NEXT_GRANULARITY, CursorGranularity.CONTROL, eventId)) {
-        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
         speakDelayed(service.getString(R.string.voice_commands_no_next_control_feedback));
       }
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_NEXT_CONTROL);
@@ -836,7 +851,7 @@ public class VoiceCommandProcessor {
       node = accessibilityFocusMonitor.getAccessibilityFocus(false);
 
       if (!sendInterpretation(VOICE_COMMAND_NEXT_GRANULARITY, CursorGranularity.LINK, eventId)) {
-        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
         speakDelayed(service.getString(R.string.voice_commands_no_next_link_feedback));
       }
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_NEXT_LINK);
@@ -892,7 +907,7 @@ public class VoiceCommandProcessor {
       if (!WebInterfaceUtils.supportsWebActions(node)
           || !sendInterpretation(
               VOICE_COMMAND_NEXT_GRANULARITY, CursorGranularity.WEB_LANDMARK, eventId)) {
-        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
         speakDelayed(service.getString(R.string.voice_commands_no_next_landmark_feedback));
       }
 
@@ -1108,7 +1123,7 @@ public class VoiceCommandProcessor {
         || (containsWord(command, R.string.voice_commands_top))) {
       boolean result = sendInterpretation(VOICE_COMMAND_FIRST, eventId);
       if (!result) {
-        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
       }
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_FIRST);
       return true;
@@ -1120,7 +1135,7 @@ public class VoiceCommandProcessor {
         || containsWord(command, R.string.voice_commands_bottom)) {
       boolean result = sendInterpretation(VOICE_COMMAND_LAST, eventId);
       if (!result) {
-        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
       }
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_LAST);
       return true;
@@ -1141,7 +1156,7 @@ public class VoiceCommandProcessor {
     if (notificationCommand >= 0) {
       boolean result = sendInterpretation(VOICE_COMMAND_NOTIFICATIONS, eventId);
       if (!result) {
-        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
       }
 
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_NOTIFICATION);
@@ -1156,7 +1171,7 @@ public class VoiceCommandProcessor {
         && !containsWord(command, R.string.voice_commands_recents)) {
       boolean result = sendInterpretation(VOICE_COMMAND_ALL_APPS, eventId);
       if (!result) {
-        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
       }
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_ALL_APPS);
       return true;
@@ -1168,7 +1183,7 @@ public class VoiceCommandProcessor {
     if (overviewCommand >= 0) {
       boolean result = sendInterpretation(VOICE_COMMAND_RECENT, eventId);
       if (!result) {
-        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
       }
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_RECENT_APPS);
       return true;
@@ -1252,6 +1267,15 @@ public class VoiceCommandProcessor {
   private void requestConfirmation(String label, Runnable action) {
     requestConfirmationText(
         service.getString(R.string.voice_commands_confirm_question, label), action);
+  }
+
+  /** Allows Meridian Assistant to ask a spoken yes/no confirmation and execute [action] on "Yes". */
+  public boolean requestConfirmationFromAssistant(String question, Runnable action) {
+    if (confirmationSession == null) {
+      return false;
+    }
+    requestConfirmationText(question, action);
+    return true;
   }
 
   /* Asks a yes-or-no question by voice and holds [action] until the spoken answer arrives. */
@@ -2666,31 +2690,30 @@ public class VoiceCommandProcessor {
       return false;
     }
     final int chainId = ++chainGeneration;
-    for (int i = 0; i < parts.size(); i++) {
+    if (!handleChainedPart(chainId, parts.get(0), eventId)) {
+      return false;
+    }
+    for (int i = 1; i < parts.size(); i++) {
       final String part = parts.get(i);
-      if (i == 0) {
-        handleChainedPart(chainId, part, eventId);
-      } else {
-        mainHandler.postDelayed(
-            () -> handleChainedPart(chainId, part, eventId), REPEAT_INTERVAL_MS * i);
-      }
+      mainHandler.postDelayed(
+          () -> handleChainedPart(chainId, part, eventId), REPEAT_INTERVAL_MS * i);
     }
     return true;
   }
 
   /* Runs one part of a chain, unless an earlier part took the session over. */
-  private void handleChainedPart(int chainId, String part, EventId eventId) {
+  private boolean handleChainedPart(int chainId, String part, EventId eventId) {
     if (chainId != chainGeneration) {
-      return;
+      return false;
     }
     if (pendingConfirmationAction != null || phraseStage != PHRASE_STAGE_NONE
         || dialStage != DIAL_STAGE_NONE || messageStage != MESSAGE_STAGE_NONE
         || describeReceiver != null) {
       // A part asked a question: the chain stops there and the rest is dropped.
       chainGeneration++;
-      return;
+      return false;
     }
-    handleSpeechCommand(part, /* isPartialResult= */ false, /* chainedPart= */ true);
+    return handleSpeechCommand(part, /* isPartialResult= */ false, /* chainedPart= */ true);
   }
 
   /* Tells the listening session that a command just ran. */

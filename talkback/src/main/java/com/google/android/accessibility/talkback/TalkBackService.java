@@ -6363,6 +6363,16 @@ public class TalkBackService extends AccessibilityServiceCompat
     return voiceCommandProcessor.handleDirectFromAssistant(spokenText);
   }
 
+  public boolean requestVoiceConfirmation(@Nullable String question, @Nullable Runnable onYes) {
+    if (voiceCommandProcessor == null
+        || question == null
+        || question.trim().isEmpty()
+        || onYes == null) {
+      return false;
+    }
+    return voiceCommandProcessor.requestConfirmationFromAssistant(question, onYes);
+  }
+
   public boolean startAssistantVoiceListening() {
     if (pipeline == null) {
       return false;

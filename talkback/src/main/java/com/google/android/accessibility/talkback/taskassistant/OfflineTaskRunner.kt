@@ -6,6 +6,7 @@ import android.view.accessibility.AccessibilityEvent
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
 import java.util.concurrent.Executor
 
 internal class OfflineTaskRunner(
@@ -16,13 +17,20 @@ internal class OfflineTaskRunner(
   private val canOperate: () -> Boolean,
   private val announce: (String) -> Unit,
   private val apps: () -> List<TaskApp> = { emptyList() },
+  private val askConfirm: ((String, () -> Unit) -> Boolean)? = null,
+  private val onTailHandoff: ((String) -> Unit)? = null,
 ) {
-  private class Run(val steps: ArrayDeque<OfflineScreenStep>, val apps: List<TaskApp>) {
+  private class Run(
+    val steps: ArrayDeque<OfflineScreenStep>,
+    val apps: List<TaskApp>,
+    val tailHandoff: String? = null,
+  ) {
     var deadline = 0L
     var reading = false
     var awaitingScreen = false
     var autoScrollsForStep = 0
     var waitingChecksForStep = 0
+    var lastScreen: TaskScreen? = null
   }
 
   @Volatile private var run: Run? = null
@@ -31,11 +39,32 @@ internal class OfflineTaskRunner(
   val active: Boolean get() = run != null
 
   fun start(goal: String): Boolean {
-    val command = OfflineTaskCommand.parse(goal) ?: return false
-    val current = Run(ArrayDeque(screenSteps(command)), apps())
+    val command = OfflineTaskCommand.parse(goal)
+    if (command != null) {
+      val current = Run(ArrayDeque(screenSteps(command)), apps())
+      run = current
+      advance(current)
+      return true
+    }
+    val partial = OfflineTaskCommand.parsePartial(goal) ?: return false
+    val steps = partial.commands.flatMap(::screenSteps)
+    if (steps.isEmpty()) return false
+    val current = Run(ArrayDeque(steps), apps(), tailHandoff = partial.remainderText)
     run = current
     advance(current)
     return true
+  }
+
+  private fun resumeSteps(
+    steps: ArrayDeque<OfflineScreenStep>,
+    cachedApps: List<TaskApp>,
+    tailHandoff: String?,
+  ) {
+    if (!canOperate()) return
+    cancel()
+    val resumed = Run(steps, cachedApps, tailHandoff)
+    run = resumed
+    advance(resumed)
   }
 
   private fun screenSteps(command: OfflineTaskCommand): List<OfflineScreenStep> = when (command) {
@@ -96,6 +125,12 @@ internal class OfflineTaskRunner(
     }
     val step = current.steps.firstOrNull()
     if (step == null) {
+      val tail = current.tailHandoff?.trim().orEmpty()
+      if (tail.isNotEmpty() && onTailHandoff != null) {
+        cancel()
+        main.postDelayed({ onTailHandoff.invoke(tail) }, STEP_TRANSITION_DELAY_MS)
+        return
+      }
       AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS)
       finishText(null)
       return
@@ -124,7 +159,7 @@ internal class OfflineTaskRunner(
 
     if (current.deadline == 0L) current.deadline = SystemClock.uptimeMillis() + STEP_TIMEOUT_MS
     if (SystemClock.uptimeMillis() >= current.deadline) {
-      finishText(notFoundMessage(step))
+      handleStepNotFound(current, step)
       return
     }
     current.reading = true
@@ -162,11 +197,42 @@ internal class OfflineTaskRunner(
             schedule(SCREEN_RECHECK_MS)
           }
           OfflineTaskScreen.Decision.Ambiguous -> finishText(service.getString(R.string.task_offline_target_ambiguous))
-          OfflineTaskScreen.Decision.Unavailable -> finishText(notFoundMessage(step))
+          OfflineTaskScreen.Decision.Unavailable -> handleStepNotFound(current, step)
           is OfflineTaskScreen.Decision.Act -> error("Unresolved offline action")
         }
       }
     }
+  }
+
+  private fun handleStepNotFound(current: Run, step: OfflineScreenStep) {
+    val snapshot = current.lastScreen
+    val near = snapshot?.let { OfflineTaskScreen(it, current.apps).findNearMatch(step) }
+    val confirmer = askConfirm
+    if (near != null && confirmer != null) {
+      val remaining = ArrayDeque<OfflineScreenStep>()
+      remaining.add(near.replacementStep)
+      var skippedFirst = false
+      for (s in current.steps) {
+        if (!skippedFirst) {
+          skippedFirst = true
+        } else {
+          remaining.add(s)
+        }
+      }
+      val savedApps = current.apps
+      val savedTail = current.tailHandoff
+      val wanted = stepTargetLabel(step).trim()
+      val question = if (wanted.isNotEmpty()) {
+        "Không thấy chính xác $wanted, trên màn hình có ${near.displayLabel}. Có phải bạn muốn ${near.verbText} ${near.displayLabel} không?"
+      } else {
+        "Trên màn hình có ${near.displayLabel}. Có phải bạn muốn ${near.verbText} ${near.displayLabel} không?"
+      }
+      cancel()
+      if (confirmer.invoke(question) { resumeSteps(remaining, savedApps, savedTail) }) {
+        return
+      }
+    }
+    finishText(notFoundMessage(step))
   }
 
   private fun resetStepCounters(current: Run) {
@@ -191,6 +257,7 @@ internal class OfflineTaskRunner(
   private fun execute(current: Run, step: OfflineScreenStep): StepOutcome {
     val capture = runCatching { reader.read(includeStructure = true) }.getOrNull()
       ?: return StepOutcome(OfflineTaskScreen.Decision.Wait)
+    current.lastScreen = capture.screen
     val screen = OfflineTaskScreen(capture.screen, current.apps)
     val decision = screen.decide(step)
     if (decision == OfflineTaskScreen.Decision.Wait &&
@@ -219,16 +286,37 @@ internal class OfflineTaskRunner(
     if (decision.guard != null && !reader.matches(capture, decision.guard)) {
       return StepOutcome(OfflineTaskScreen.Decision.Wait)
     }
+    val quietMicClick =
+      decision.step.operation == TaskOperation.CLICK && isVoiceOrMicLabel(decision.spokenLabel)
+    if (quietMicClick) {
+      AssistantVoiceSpeaker.get(service).stop(AssistantVoiceSpeaker.OWNER_ASSISTANT)
+    }
     val performed = reader.perform(capture, decision.step) ||
       (step is OfflineScreenStep.SubmitSearch &&
         decision.step.operation == TaskOperation.PRESS_ENTER &&
         run === current && canOperate() && reader.clickSearchKey(capture, decision.step.node))
     if (!performed) return StepOutcome(OfflineTaskScreen.Decision.Wait)
-    AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.ACTION_EXEC)
+    if (!quietMicClick) {
+      AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.ACTION_EXEC)
+    }
     if (step is OfflineScreenStep.Input) {
       current.steps.add(1, OfflineScreenStep.VerifyInput(decision.step.text, step.label))
     }
-    return StepOutcome(OfflineTaskScreen.Decision.Ready, actionAnnouncement(decision))
+    val announcement = if (quietMicClick) null else actionAnnouncement(decision)
+    return StepOutcome(OfflineTaskScreen.Decision.Ready, announcement)
+  }
+
+  private fun isVoiceOrMicLabel(label: String): Boolean {
+    val folded = TaskProtocol.normalize(label)
+    if (folded.isEmpty()) return false
+    return folded.contains("giong noi") ||
+      folded.contains("voice search") ||
+      folded.contains("ghi am") ||
+      folded.contains("micro") ||
+      folded.contains("noi de tim") ||
+      folded == "mic" ||
+      folded.startsWith("mic ") ||
+      folded.endsWith(" mic")
   }
 
   private fun actionAnnouncement(decision: OfflineTaskScreen.Decision.Act): String? {

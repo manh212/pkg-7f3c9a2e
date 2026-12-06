@@ -239,6 +239,7 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     this.analytics = analytics;
     this.speechRecognizerPerformer = speechRecognizerPerformer;
     speechRecognizerPerformer.setListener(this);
+    AssistantSoundEffects.preload(talkbackContext);
     mainHandler.postDelayed(() -> AssistantGreetings.startBackgroundPrebake(talkbackContext), 4000L);
     voiceCommandProcessor.setConfirmationSession(
         new VoiceCommandProcessor.ConfirmationSession() {

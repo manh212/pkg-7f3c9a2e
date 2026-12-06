@@ -29,12 +29,12 @@ internal sealed interface OfflineTaskCommand {
     private val leadingPoliteness = Regex("^(?:hay|vui\\s+long|ban|meridian|tro\\s+ly|giup\\s+(?:toi|minh)|gium\\s+(?:toi|minh)|cho\\s+(?:toi|minh))\\s+")
     private val trailingPoliteness = Regex("\\s+(?:giup\\s+(?:toi|minh)|gium\\s+(?:toi|minh)|cho\\s+(?:toi|minh)|giup|gium|di|nhe|nha|voi|nao)$")
 
-    private val backCmd = Regex("^(?:quay\\s+lai|tro\\s+lai|tro\\s+ve|lui\\s+lai|back)$")
+    private val backCmd = Regex("^(?:quay\\s+lai|tro\\s+lai|tro\\s+ve|lui\\s+lai|quay\\s+ve|back)$")
     private val homeWidgetRead = Regex("^(?:doc|xem)\\s+(?:tien\\s+ich|widget)\\s+(.+)$")
     private val homeWidgetOpen = Regex("^(?:mo|nhan|bam|cham|chon|dung)\\s+(?:tien\\s+ich|widget)\\s+(.+)$")
     private val readLabelCmd = Regex("^(?:doc|xem)\\s+(?:muc|noi\\s+dung)\\s+(.+)$")
     private val pageFlipCmd = Regex("^(?:lat\\s+sang\\s+|chuyen\\s+sang\\s+|vuot\\s+sang\\s+)?(?:trang\\s+(sau|tiep(?:\\s+theo)?|truoc)|trai|phai)$")
-    private val homeCmd = Regex("^(?:(?:ve|ra|mo)\\s+)?(?:man\\s+hinh\\s+chinh|trang\\s+chu|home)$")
+    private val homeCmd = Regex("^(?:(?:ve|ra|mo|vao|den|toi|di\\s+ve|quay\\s+ve)\\s+)?(?:man\\s+hinh\\s+chinh|trang\\s+chu|home)$")
     private val recentsCmd = Regex("^(?:mo\\s+)?(?:ung\\s+dung\\s+gan\\s+day|da\\s+nhiem|gan\\s+day|recents)$")
     private val waitCmd = Regex("^(?:cho|doi|tam\\s+dung)\\s+(\\d{1,2}|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\\s*(?:giay|s)$")
     private val clearInput = Regex("^(?:xoa\\s+(?:het|tat\\s+ca|trang)(?:\\s+(?:trong\\s+)?o\\s+(.+))?|xoa\\s+(?:o|van\\s+ban)(?:\\s+(.+))?)$")
@@ -83,6 +83,89 @@ internal sealed interface OfflineTaskCommand {
       parts += segment(raw.substring(start)) ?: return null
       if (parts.size > 20) return null
       return parts.singleOrNull() ?: Sequence(parts)
+    }
+
+    data class PartialPlan(
+      val commands: List<OfflineTaskCommand>,
+      val remainderText: String,
+    )
+
+    data class Suggestion(
+      val displayAction: String,
+      val resolvedCommand: String,
+    )
+
+    /**
+     * When a multi-clause command has valid leading offline steps followed by an unrecognized
+     * natural-language tail (e.g. "Vào trung tâm trợ giúp, rồi gửi cho nhà phát triển..."),
+     * returns the valid prefix steps so they execute immediately, plus the remainder text for AI.
+     */
+    fun parsePartial(goal: String): PartialPlan? {
+      val raw = Normalizer.normalize(goal.trim(), Normalizer.Form.NFC)
+      val folded = fold(raw)
+      if (raw.length != folded.length) return null
+      val protected = quoted.findAll(raw).map { it.range }.toList()
+      val parts = mutableListOf<OfflineTaskCommand>()
+      var start = 0
+      for (separator in connector.findAll(folded)) {
+        if (protected.any { separator.range.first in it }) continue
+        val chunk = raw.substring(start, separator.range.first).trim()
+        val parsed = segment(chunk)
+        if (parsed == null) {
+          return if (parts.isNotEmpty()) {
+            PartialPlan(parts.toList(), raw.substring(start).trim())
+          } else null
+        }
+        parts += parsed
+        if (parts.size >= 20) break
+        start = separator.range.last + 1
+      }
+      val tailText = raw.substring(start).trim()
+      if (tailText.isNotEmpty()) {
+        val tailParsed = segment(tailText)
+        if (tailParsed != null) {
+          parts += tailParsed
+          return null // Fully parseable; normal parse() handles it.
+        }
+        if (parts.isNotEmpty()) {
+          return PartialPlan(parts.toList(), tailText)
+        }
+      }
+      return null
+    }
+
+    /**
+     * Suggests a high-confidence near-match offline command when the user's phrasing is
+     * slightly outside exact rules, so the assistant can ask "Có phải bạn muốn ... không?".
+     */
+    @JvmStatic
+    fun suggest(goal: String): Suggestion? {
+      val raw = stripPoliteness(Normalizer.normalize(goal.trim(), Normalizer.Form.NFC))
+      val folded = fold(raw).trimEnd('.', '!', '?').trim()
+      if (folded.length < 4 || folded.length > 80) return null
+      if (parse(raw) != null) return null
+
+      val candidates = listOf(
+        Triple(listOf("man hinh chinh", "trang chu", "man hinh goc", "ra ngoai"), "về màn hình chính", "về màn hình chính"),
+        Triple(listOf("ung dung gan day", "da nhiem", "cac ung dung dang mo"), "mở ứng dụng gần đây", "mở ứng dụng gần đây"),
+        Triple(listOf("quay lai", "tro ve", "tro lai", "lui lai"), "quay lại trang trước", "quay lại"),
+        Triple(listOf("cuon xuong", "vuot xuong", "keo xuong"), "cuộn xuống", "cuộn xuống"),
+        Triple(listOf("cuon len", "vuot len", "keo len"), "cuộn lên", "cuộn lên"),
+      )
+      for ((phrases, display, resolved) in candidates) {
+        if (phrases.any { phrase -> folded.contains(phrase) || tokenOverlap(folded, phrase) >= 0.70 }) {
+          return Suggestion(display, resolved)
+        }
+      }
+      return null
+    }
+
+    private fun tokenOverlap(a: String, b: String): Double {
+      val ta = a.split(Regex("\\s+")).filter { it.isNotBlank() }.toSet()
+      val tb = b.split(Regex("\\s+")).filter { it.isNotBlank() }.toSet()
+      if (ta.isEmpty() || tb.isEmpty()) return 0.0
+      val common = ta.intersect(tb).size.toDouble()
+      return common / minOf(ta.size, tb.size).toDouble()
     }
 
     private fun segment(text: String): List<OfflineTaskCommand>? {

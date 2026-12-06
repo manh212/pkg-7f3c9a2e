@@ -343,6 +343,147 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     spokenLabel: String = "",
   ) = Decision.Act(TaskStep(screen.id, action, node.id, screen.packageName, text), guard, spokenLabel)
 
+  data class NearMatch(
+    val displayLabel: String,
+    val verbText: String,
+    val replacementStep: OfflineScreenStep,
+  )
+
+  /**
+   * Finds the closest moderate-confidence candidate on the current screen (or installed apps
+   * for OpenLabel) when exact/high-confidence matching failed, so the assistant can ask
+   * "Có phải bạn muốn ... không?" instead of silently failing.
+   */
+  fun findNearMatch(step: OfflineScreenStep): NearMatch? {
+    val wanted: String
+    val verb: String
+    val requireAction: String?
+    val allowApps: Boolean
+    val makeReplacement: (String) -> OfflineScreenStep
+    when (step) {
+      is OfflineScreenStep.ClickLabel -> {
+        wanted = step.label.trim()
+        verb = "nhấn"
+        requireAction = CLICK.wire
+        allowApps = false
+        makeReplacement = { OfflineScreenStep.ClickLabel(it) }
+      }
+      is OfflineScreenStep.OpenLabel -> {
+        wanted = step.label.trim()
+        verb = "mở"
+        requireAction = CLICK.wire
+        allowApps = true
+        makeReplacement = { OfflineScreenStep.OpenLabel(it) }
+      }
+      is OfflineScreenStep.LongClickLabel -> {
+        wanted = step.label.trim()
+        verb = "nhấn giữ"
+        requireAction = TaskOperation.LONG_CLICK.wire
+        allowApps = false
+        makeReplacement = { OfflineScreenStep.LongClickLabel(it) }
+      }
+      is OfflineScreenStep.FocusLabel -> {
+        wanted = step.label.trim()
+        verb = "chuyển tiêu điểm đến"
+        requireAction = null
+        allowApps = false
+        makeReplacement = { OfflineScreenStep.FocusLabel(it) }
+      }
+      is OfflineScreenStep.Toggle -> {
+        wanted = step.label.trim()
+        verb = if (step.checked) "bật" else "tắt"
+        requireAction = CLICK.wire
+        allowApps = false
+        makeReplacement = { OfflineScreenStep.Toggle(it, step.checked) }
+      }
+      is OfflineScreenStep.ReadLabel -> {
+        wanted = step.label.trim()
+        verb = "đọc"
+        requireAction = null
+        allowApps = false
+        makeReplacement = { OfflineScreenStep.ReadLabel(it) }
+      }
+      else -> return null
+    }
+    if (wanted.length < 2) return null
+
+    var bestLabel: String? = null
+    var bestScore = 0.0
+
+    for (node in nodes) {
+      if (requireAction != null && target(node, requireAction) == null) continue
+      val candidateText = node.label.ifBlank { node.text.ifBlank { node.description } }.trim()
+      if (candidateText.length < 2 || candidateText.length > 90) continue
+      val sim = softSimilarity(wanted, candidateText)
+      if (sim > bestScore) {
+        bestScore = sim
+        bestLabel = candidateText
+      }
+    }
+
+    if (allowApps) {
+      for (app in apps) {
+        val sim = softSimilarity(wanted, app.name)
+        if (sim > bestScore) {
+          bestScore = sim
+          bestLabel = app.name
+        }
+      }
+    }
+
+    val chosen = bestLabel?.take(60) ?: return null
+    if (bestScore < 0.45) return null
+    return NearMatch(chosen, verb, makeReplacement(chosen))
+  }
+
+  private fun softSimilarity(wanted: String, candidate: String): Double {
+    val wNorm = normalize(wanted)
+    val cNorm = normalize(candidate)
+    if (wNorm.isEmpty() || cNorm.isEmpty()) return 0.0
+    if (wNorm == cNorm) return 1.0
+    if (cNorm.contains(wNorm) || wNorm.contains(cNorm)) {
+      val ratio = minOf(wNorm.length, cNorm.length).toDouble() / maxOf(wNorm.length, cNorm.length).toDouble()
+      return 0.65 + 0.30 * ratio
+    }
+    val wTokens = wNorm.split(Regex("\\s+")).filter { it.length >= 2 }
+    val cTokens = cNorm.split(Regex("\\s+")).filter { it.length >= 2 }
+    if (wTokens.isEmpty() || cTokens.isEmpty()) return 0.0
+    var matched = 0.0
+    for (wt in wTokens) {
+      var bestTok = 0.0
+      for (ct in cTokens) {
+        val tokSim = when {
+          wt == ct -> 1.0
+          ct.startsWith(wt) || wt.startsWith(ct) -> 0.80
+          wt.length >= 3 && ct.length >= 3 -> {
+            val d = levenshtein(wt, ct)
+            val maxLen = maxOf(wt.length, ct.length)
+            if (d <= 1 || (maxLen >= 5 && d <= 2)) 1.0 - (d.toDouble() / maxLen) else 0.0
+          }
+          else -> 0.0
+        }
+        if (tokSim > bestTok) bestTok = tokSim
+      }
+      matched += bestTok
+    }
+    return matched / maxOf(wTokens.size, 1).toDouble()
+  }
+
+  private fun levenshtein(a: String, b: String): Int {
+    val dp = IntArray(b.length + 1) { it }
+    for (i in 1..a.length) {
+      var prev = dp[0]
+      dp[0] = i
+      for (j in 1..b.length) {
+        val temp = dp[j]
+        val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+        dp[j] = minOf(dp[j] + 1, dp[j - 1] + 1, prev + cost)
+        prev = temp
+      }
+    }
+    return dp[b.length]
+  }
+
   companion object {
     fun equalNames(first: String, second: String): Boolean =
       nameKey(first) == nameKey(second)
