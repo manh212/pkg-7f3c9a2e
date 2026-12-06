@@ -61,7 +61,13 @@ class TaskScreenReader(private val service: AccessibilityService) {
       }
     }
     val packageName = root.packageName?.toString() ?: error("Không xác định được ứng dụng")
+    MeridianAssistContext.freshAssistText(packageName)?.let { reference ->
+      if (nodes.size < nodeLimit && nodes.none { it.label.contains(reference) }) {
+        nodes += TaskNode("assist_context", reference, "", "AssistContent", emptySet())
+      }
+    }
     val title = window.title?.toString().orEmpty()
+    nodes += MeridianDirectActions.nodes(packageName)
     val fingerprint = run {
       val signature = "$packageName:${window.id}:$title:${nodes.filter { it.label.isNotBlank() || it.actions.isNotEmpty() }.joinToString { it.json().apply { remove("id") }.toString() }}"
       MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }

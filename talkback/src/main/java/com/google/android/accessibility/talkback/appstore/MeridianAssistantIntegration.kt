@@ -310,16 +310,9 @@ object MeridianAssistantIntegration {
       }
 
       override fun openSystemAssistantSettings(context: Context) {
-        val opened =
-          runCatching { context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
-            .isSuccess ||
-            runCatching {
-                context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
-              }
-              .isSuccess
-        if (!opened) {
-          runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-        }
+        context.startActivity(Intent(context,
+          com.google.android.accessibility.talkback.taskassistant.AssistantSystemSettingsActivity::class.java)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       }
 
       override fun openPhraseList(fragment: PreferenceFragmentCompat) {

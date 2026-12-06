@@ -3,6 +3,7 @@ package com.google.android.accessibility.talkback.taskassistant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -19,6 +20,17 @@ class TaskProtocolTest {
     assertTrue(TaskProtocol.completionVerified("Nhắn tin cho Lan", after, done, "xin chào"))
     assertFalse(TaskProtocol.completionVerified("Nhắn tin cho Lan", after, done, ""))
     assertFalse(TaskProtocol.completionVerified("Gọi Lan", screen, done, ""))
+  }
+
+  @Test fun publishedAppActionsRequireNativeConfirmationAndCannotProveCompletion() {
+    val node = TaskNode("direct_1_0", "refresh", "", "DirectAction", setOf("direct_action"))
+    val current = TaskScreen(1, "example.app", "Example", "state", listOf(node))
+    val step = TaskProtocol.parse("""{"action":"direct_action","node":"direct_1_0"}""", current, emptyList())
+    assertNotNull(TaskProtocol.confirmationMessage(current, step, true))
+    assertFalse(TaskProtocol.completionVerified("Mở kết quả", current, step.copy(evidence = "refresh"), ""))
+    assertTrue(runCatching {
+      TaskProtocol.parse("""{"action":"direct_action","node":"missing"}""", current, emptyList())
+    }.isFailure)
   }
 
   private val apps = listOf(TaskApp("example.player", "Trình phát"))

@@ -68,6 +68,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   private var requestId = 0L
   private var replacingRequest = false
   private var voiceTask = false
+  private var observedPackage = ""
 
   fun show() {
     if (closed || dialog?.isShowing == true) return
@@ -388,16 +389,37 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     }, 700)
   }
 
-  override fun createPrompt(goal: String, screen: TaskScreen, apps: List<TaskApp>, history: List<String>): String =
-    if (ai?.provider == null) TaskPrompt.local(goal, screen, apps, history) else TaskProtocol.prompt(goal, screen, apps, history)
+  override fun createPrompt(goal: String, screen: TaskScreen, apps: List<TaskApp>, history: List<String>): String {
+    observedPackage = screen.packageName
+    return if (ai?.provider == null) TaskPrompt.local(goal, screen, apps, history) else TaskProtocol.prompt(goal, screen, apps, history)
+  }
 
   override fun plan(prompt: String, done: (Result<String>) -> Unit) {
     val selected = ai ?: return done(Result.failure(IllegalStateException("Chưa chọn AI")))
-    planner.request(prompt, selected, done)
+    val wantsScreen = Regex("\\b(man hinh|anh nay|trang nay|noi dung nay)\\b")
+      .containsMatchIn(TaskProtocol.normalize(engine?.goal.orEmpty()))
+    val picture = if (wantsScreen && canOperate() && (selected.provider != null ||
+      com.google.android.accessibility.talkback.actor.gemini.local.LocalModel.entries.any { it.id == selected.model && it.supportsVision }))
+      MeridianAssistContext.freshScreenshot(observedPackage) else null
+    planner.request(prompt, selected, { result ->
+      if (canOperate()) done(result) else engine?.cancel()
+    }, conversationOnly = false, image = picture)
   }
 
   override fun execute(screen: TaskScreen, step: TaskStep, done: (TaskExecution) -> Unit) {
     val token = epoch.get()
+    if (step.operation == TaskOperation.DIRECT_ACTION) {
+      if (!step.confirmed || !canOperate()) { done(TaskExecution.FAILED); return }
+      observe { result ->
+        if (closed || epoch.get() != token) return@observe
+        val fresh = result.getOrNull()
+        if (fresh == null || fresh.fingerprint != screen.fingerprint || !canOperate()) done(TaskExecution.STALE)
+        else MeridianDirectActions.perform(screen.packageName, step.node) { performed ->
+          if (!closed && epoch.get() == token) done(if (performed && canOperate()) TaskExecution.PERFORMED else TaskExecution.FAILED)
+        }
+      }
+      return
+    }
     worker.execute {
       val outcome = runCatching {
         val fresh = reader.read(includeStructure = step.operation == TaskOperation.DRAG)
@@ -469,6 +491,8 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   override fun changed(state: TaskState, message: String) {
+    AssistantInteraction.setBusy("task", state in setOf(TaskState.OBSERVING, TaskState.PLANNING,
+      TaskState.EXECUTING, TaskState.ASKING, TaskState.CONFIRMING))
     if (closed || state == lastState) return
     lastState = state
     AssistantRequestTrace.note("task_state=$state")
@@ -544,6 +568,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   override fun cancelOperations() {
+    MeridianDirectActions.cancelPending()
     AssistantSoundEffects.stopAiThinkingPulse()
     epoch.incrementAndGet()
     service.cancelAssistantVoiceQuestion()
@@ -598,6 +623,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   fun runFromVoice(goal: String): Boolean = runOfflineFromVoice(goal) || runAiFromVoice(goal)
 
   private fun close() {
+    AssistantInteraction.setBusy("task", false)
     closed = true
     AssistantVoiceSpeaker.get(service).stop(AssistantVoiceSpeaker.OWNER_ASSISTANT)
     cancelVoice()

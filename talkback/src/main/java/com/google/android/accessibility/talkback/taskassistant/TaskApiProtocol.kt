@@ -12,13 +12,14 @@ object TaskApiProtocol {
     return "https://generativelanguage.googleapis.com/v1beta/models/${URLEncoder.encode(id, "UTF-8").replace("+", "%20")}:generateContent"
   }
 
-  fun geminiRequest(prompt: String, model: String = "gemini"): JSONObject {
+  fun geminiRequest(prompt: String, model: String = "gemini", conversationOnly: Boolean = false): JSONObject {
     val fields = JSONObject().put("snapshot", JSONObject().put("type", "INTEGER"))
-      .put("action", JSONObject().put("type", "STRING").put("enum", JSONArray(TaskProtocol.replyOperations.map { it.wire })))
+      .put("action", JSONObject().put("type", "STRING").put("enum", JSONArray(
+        if (conversationOnly) listOf("answer", "ask", "unlock") else TaskProtocol.replyOperations.map { it.wire })))
     listOf("node", "label", "package", "text", "message", "evidence").forEach { fields.put(it, JSONObject().put("type", "STRING")) }
     fields.put("checked", JSONObject().put("type", "BOOLEAN")).put("sensitive", JSONObject().put("type", "BOOLEAN"))
     val stepFields = JSONObject().put("action", JSONObject().put("type", "STRING")
-      .put("enum", JSONArray(TaskProtocol.screenOperations.filter { it != TaskOperation.DONE }.map { it.wire })))
+      .put("enum", JSONArray(TaskProtocol.screenOperations.filter { it !in setOf(TaskOperation.DONE, TaskOperation.DIRECT_ACTION) }.map { it.wire })))
     listOf("label", "package", "text", "view_id", "role").forEach {
       stepFields.put(it, JSONObject().put("type", "STRING"))
     }
@@ -26,7 +27,7 @@ object TaskApiProtocol {
       JSONObject().put("type", "OBJECT").put("properties", stepFields)
         .put("required", JSONArray(listOf("action", "label")))))
     val schema = JSONObject().put("type", "OBJECT").put("properties", fields)
-      .put("required", JSONArray(listOf("snapshot")))
+      .put("required", JSONArray(if (conversationOnly) listOf("action", "message") else listOf("snapshot")))
     val config = JSONObject().put("maxOutputTokens", 4096)
     if (model.removePrefix("models/").startsWith("gemini")) {
       config.put("responseMimeType", "application/json").put("responseSchema", schema)

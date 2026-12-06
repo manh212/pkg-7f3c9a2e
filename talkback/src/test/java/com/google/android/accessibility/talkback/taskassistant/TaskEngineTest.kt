@@ -77,6 +77,55 @@ class TaskEngineTest {
     assertTrue(host.lastPrompt.contains("not verified"))
   }
 
+  @Test fun aQuestionOutsideTheOldPhraseListCanBeAnswered() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList())
+    engine.start("Âm thanh truyền trong nước nhanh hơn trong không khí không?")
+    host.screen(screen)
+    host.reply("""{"action":"answer","message":"Có, âm thanh truyền trong nước nhanh hơn."}""")
+    assertEquals(TaskState.FINISHED, engine.state)
+    assertEquals(0, host.performed)
+  }
+
+  @Test fun aMixedGoalCanAnswerAfterVerifiedActions() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList())
+    engine.start("Bật phụ đề rồi cho tôi biết trạng thái")
+    host.screen(screen)
+    host.reply("""{"action":"click","node":"n0"}""")
+    host.execution!!(TaskExecution.PERFORMED)
+    val after = screen.copy(id = 2, fingerprint = "enabled", nodes = listOf(screen.nodes[0].copy(checked = true)))
+    host.screen(after)
+    host.reply("""{"snapshot":2,"action":"answer","node":"n0","evidence":"Phụ đề","checked":true,"message":"Phụ đề đang bật."}""")
+    assertEquals(TaskState.PLANNING, engine.state)
+    host.screen(after.copy(id = 3))
+    assertEquals(TaskState.FINISHED, engine.state)
+    assertEquals("Phụ đề đang bật.", engine.message)
+  }
+
+  @Test fun answeringCannotBypassAnUnverifiedAction() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList())
+    engine.start("Bật phụ đề rồi giải thích phụ đề là gì")
+    host.screen(screen)
+    repeat(2) { host.reply("""{"action":"answer","message":"Đã bật phụ đề."}""") }
+    assertEquals(TaskState.FAILED, engine.state)
+    assertEquals(0, host.performed)
+  }
+
+  @Test fun aLateMixedAnswerVerificationCannotFinishACancelledTask() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList())
+    engine.start("Bật phụ đề rồi trả lời")
+    val enabled = screen.copy(nodes = listOf(screen.nodes[0].copy(checked = true)))
+    host.screen(enabled)
+    host.reply("""{"action":"answer","node":"n0","evidence":"Phụ đề","checked":true,"message":"Phụ đề đang bật."}""")
+    val verify = host.observation!!
+    engine.cancel()
+    verify(Result.success(enabled))
+    assertEquals(TaskState.CANCELLED, engine.state)
+  }
+
   @Test fun conversationalAnswersDoNotOpenAnUnrelatedApplication() {
     val host = Host()
     val engine = TaskEngine(host, emptyList())

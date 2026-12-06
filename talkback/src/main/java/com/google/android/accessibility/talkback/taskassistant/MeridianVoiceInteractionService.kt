@@ -27,7 +27,42 @@ import android.service.voice.VoiceInteractionService
  */
 class MeridianVoiceInteractionService : VoiceInteractionService() {
 
+  override fun onReady() {
+    super.onReady()
+    active = this
+    if (AssistantAvailability.available(this) && AssistantWakeSettings.enabled(this)) AssistantWakeService.start(this)
+  }
+
+  override fun onLaunchVoiceAssistFromKeyguard() {
+    if (!AssistantAvailability.available(this)) return
+    MeridianAssistContext.begin()
+    startActivity(android.content.Intent(this, AssistantConversationActivity::class.java)
+      .putExtra("listen", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+  }
+
+  override fun onShutdown() {
+    if (active === this) active = null
+    stopService(android.content.Intent(this, AssistantWakeService::class.java))
+    MeridianAssistContext.clear()
+    super.onShutdown()
+  }
+
+  override fun onDestroy() {
+    if (active === this) active = null
+    super.onDestroy()
+  }
+
   companion object {
+    @Volatile private var active: MeridianVoiceInteractionService? = null
+    fun wake() {
+      val service = active ?: return
+      if (!AssistantAvailability.available(service)) return
+      val locked = service.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+      val flags = if (locked) 0 else android.service.voice.VoiceInteractionSession.SHOW_WITH_ASSIST or
+        android.service.voice.VoiceInteractionSession.SHOW_WITH_SCREENSHOT
+      runCatching { service.showSession(null, flags) }
+    }
+
     @JvmStatic
     fun isDefaultAssistant(context: Context): Boolean =
       runCatching {

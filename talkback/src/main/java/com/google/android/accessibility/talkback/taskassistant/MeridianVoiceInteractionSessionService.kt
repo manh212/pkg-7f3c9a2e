@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.taskassistant
 
+import android.app.KeyguardManager
 import android.app.assist.AssistContent
 import android.app.assist.AssistStructure
 import android.content.Context
@@ -25,63 +26,111 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
 
-/** Creates [MeridianVoiceInteractionSession] instances when the system triggers Assist. */
 class MeridianVoiceInteractionSessionService : VoiceInteractionSessionService() {
-  override fun onNewSession(args: Bundle?): VoiceInteractionSession =
-    MeridianVoiceInteractionSession(this)
+  override fun onNewSession(args: Bundle?): VoiceInteractionSession = MeridianVoiceInteractionSession(this)
 }
 
-/**
- * Handles system assist triggers (power button, corner swipe, headset, lock screen): captures
- * system-supplied screenshot/URL/structure into [MeridianAssistContext] and immediately starts
- * Meridian's unified voice assistant listener without leaving the current app.
- */
 class MeridianVoiceInteractionSession(context: Context) : VoiceInteractionSession(context) {
-  private val mainHandler = Handler(Looper.getMainLooper())
+  private val main = Handler(Looper.getMainLooper())
+  private var token = 0L
+  private var dispatched = false
+  private var shown = false
+  private val launch = Runnable { dispatch() }
+  private fun locked(): Boolean = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+
+  override fun onPrepareShow(args: Bundle?, showFlags: Int) {
+    super.onPrepareShow(args, showFlags)
+    setUiEnabled(false)
+    main.removeCallbacksAndMessages(null)
+    token = MeridianAssistContext.begin()
+    MeridianDirectActions.clear()
+    dispatched = false
+    shown = false
+  }
 
   override fun onHandleAssist(state: AssistState) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      MeridianAssistContext.updateAssist(state.assistStructure, state.assistContent)
+    if (Build.VERSION.SDK_INT >= 29 && !locked() && state.index == 0) {
+      MeridianAssistContext.updateAssist(state.assistStructure, state.assistContent, token)
+      val packageName = state.assistStructure?.activityComponent?.packageName.orEmpty()
+      MeridianDirectActions.discover(this, state.activityId, packageName, token)
+      if (shown) main.post(launch)
     }
   }
 
   @Suppress("DEPRECATION")
-  override fun onHandleAssist(
-    data: Bundle?,
-    structure: AssistStructure?,
-    content: AssistContent?,
-  ) {
-    MeridianAssistContext.updateAssist(structure, content)
+  override fun onHandleAssist(data: Bundle?, structure: AssistStructure?, content: AssistContent?) {
+    if (!locked()) MeridianAssistContext.updateAssist(structure, content, token)
+    if (shown) main.post(launch)
   }
 
   override fun onHandleScreenshot(screenshot: Bitmap?) {
-    MeridianAssistContext.updateScreenshot(screenshot)
+    if (!locked()) MeridianAssistContext.updateScreenshot(screenshot, token)
   }
 
   override fun onShow(args: Bundle?, showFlags: Int) {
     super.onShow(args, showFlags)
+    shown = true
+    main.postDelayed(launch, if (showFlags and SHOW_WITH_ASSIST != 0 && !locked()) 500L else 0L)
+    val invocation = token
+    main.postDelayed({ if (shown && token == invocation) hide() }, 60_000L)
+  }
+
+  private fun dispatch() {
+    if (!shown || dispatched || token != MeridianAssistContext.token()) return
+    if (!AssistantAvailability.available(context)) { hide(); return }
+    dispatched = true
+    main.removeCallbacks(launch)
     val service = TalkBackService.getInstance()
-    if (service != null) {
-      // Close the empty system session window first so focus and audio return cleanly to Meridian.
-      hide()
-      mainHandler.post {
-        if (!service.startAssistantVoiceListening()) {
-          MeridianAssistantIntegration.triggerAssistant(context, null)
-        }
-      }
-    } else {
-      hide()
-      runCatching {
-        context.startActivity(
-          Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-      }
+    if (locked() || service == null || !TalkBackService.isServiceActive()) {
+      if (locked()) MeridianAssistContext.clear()
+      startAssistantActivity(Intent(context, AssistantConversationActivity::class.java).putExtra("listen", true))
+    } else if (!service.startAssistantVoiceListening()) MeridianAssistantIntegration.triggerAssistant(context, null)
+  }
+
+  override fun onDirectActionsInvalidated(activityId: ActivityId) {
+    if (Build.VERSION.SDK_INT >= 29 && !locked()) MeridianDirectActions.refresh(this, activityId, token)
+  }
+
+  override fun onRequestConfirmation(request: ConfirmationRequest) {
+    if (!AssistantAvailability.available(context) || locked()) { request.sendConfirmationResult(false, null); return }
+    AssistantNativeRequest.present(this, request, request.voicePrompt.getVoicePromptAt(0).toString(), listOf("Đồng ý", "Không")) { index ->
+      request.sendConfirmationResult(index == 0 && !locked(), null)
     }
+  }
+
+  override fun onRequestPickOption(request: PickOptionRequest) {
+    if (!AssistantAvailability.available(context) || locked() || request.options.size !in 1..20) { request.cancel(); return }
+    AssistantNativeRequest.present(this, request, request.voicePrompt.getVoicePromptAt(0).toString(), request.options.map { it.label.toString() }) { index ->
+      if (index == null || locked()) request.cancel()
+      else request.sendPickOptionResult(true, arrayOf(request.options[index]), null)
+    }
+  }
+
+  override fun onRequestCompleteVoice(request: CompleteVoiceRequest) {
+    if (!AssistantAvailability.available(context) || locked()) { request.cancel(); return }
+    AssistantNativeRequest.present(this, request, request.voicePrompt.getVoicePromptAt(0).toString(), listOf("Đóng")) { _ -> request.sendCompleteResult(null) }
+  }
+
+  override fun onRequestAbortVoice(request: AbortVoiceRequest) {
+    if (!AssistantAvailability.available(context) || locked()) { request.cancel(); return }
+    AssistantNativeRequest.present(this, request, request.voicePrompt.getVoicePromptAt(0).toString(), listOf("Đóng")) { _ -> request.sendAbortResult(null) }
+  }
+
+  override fun onRequestCommand(request: CommandRequest) { request.cancel() }
+  override fun onCancelRequest(request: Request) { AssistantNativeRequest.cancel(request) }
+  override fun onLockscreenShown() { clear(); super.onLockscreenShown() }
+  override fun onHide() { clear(); super.onHide() }
+  override fun onDestroy() { clear(); super.onDestroy() }
+  private fun clear() {
+    shown = false
+    main.removeCallbacksAndMessages(null)
+    MeridianDirectActions.clear()
+    AssistantNativeRequest.cancelAll()
+    MeridianAssistContext.clear()
   }
 }

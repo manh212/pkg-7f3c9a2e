@@ -351,6 +351,7 @@ public class SpeechRecognizerPerformer {
       return;
     }
     dictating = true;
+    com.google.android.accessibility.talkback.taskassistant.AssistantInteraction.setBusy("recognition", true);
     long generation = ++dictationGeneration;
     SpeechRecognizerRequester requester = speechRecognizerRequester;
     requester.onFeedbackEvent(SpeechRecognizerRequester.EVENT_START_LISTENING);
@@ -360,6 +361,7 @@ public class SpeechRecognizerPerformer {
         text -> {
           if (!dictating || generation != dictationGeneration) return Unit.INSTANCE;
           dictating = false;
+          com.google.android.accessibility.talkback.taskassistant.AssistantInteraction.setBusy("recognition", false);
           executeCommandDelayHandler.removeCallbacks(stopDictation);
           requester.onFeedbackEvent(SpeechRecognizerRequester.EVENT_STOP_LISTENING);
           if (text == null) {
@@ -388,6 +390,7 @@ public class SpeechRecognizerPerformer {
   }
 
   public void reset() {
+    com.google.android.accessibility.talkback.taskassistant.AssistantInteraction.setBusy("recognition", false);
     dictationGeneration++;
     if (dictating) {
       dictating = false;
@@ -526,6 +529,7 @@ public class SpeechRecognizerPerformer {
       return;
     }
     this.isListening = isListening;
+    com.google.android.accessibility.talkback.taskassistant.AssistantInteraction.setBusy("recognition", isListening);
     setDictationScreenLock(isListening);
     speechRecognizerRequester.onFeedbackEvent(
         isListening

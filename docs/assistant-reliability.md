@@ -60,3 +60,57 @@ These checks do not replace device tests for microphone/audio timing, notificati
 access, app-specific recipient headers, third-party media metadata, or changing
 YouTube layouts. Unverifiable states stop or ask for clarification. They are not
 reported as successful delivery or completion.
+
+## System assistant and combined requests
+
+The assistant requires the Meridian screen reader to be active, unpaused and
+licensed. Choosing Meridian as Android's assistant does not bypass this gate.
+Disabling or pausing the screen reader stops the wake service, clears assist
+context, cancels native requests and closes the locked-screen conversation UI.
+The physical display does not have to stay on.
+
+Information questions no longer need a whitelisted opening phrase. A combined
+action and question can finish with `answer` after the action result has passed
+native completion validation and a fresh screen comparison. Answers cannot bypass
+an unverified send, call, input, or switch state. Both planner modes receive these
+rules. Current-information source checks remain enabled.
+
+The system session disables its empty window instead of immediately hiding the
+session. Assist callbacks and invocation launch have separate lifetimes. Each
+invocation invalidates old text, links, images and Direct Actions. Context expires
+automatically, image copies are capped at 1024 pixels on the longer side, password
+input text is excluded, and app reference text is matched to its source package.
+Reference content and published action names cannot prove task completion.
+Screenshots are attached only for explicit screen/image questions and compatible
+local models, or the selected cloud endpoint. A cloud model may reject image input;
+there is no automatic switch of provider or credentials.
+
+On the lock screen the conversation activity has no screen-action executor or
+personal-data tools, clears prior history/context and accepts only answer, ask or
+unlock replies. Unlock uses Android's authentication UI. The original user request
+can be handed to the executor only after authentication and an explicit button
+press. Turning the screen reader off invalidates outstanding replies.
+
+Supported application-published Direct Actions are exposed as non-coordinate
+controls for the current source activity. Every invocation requires native
+confirmation, rejects stale descriptors and has a cancellable deadline. The app
+callback triggers a new screen observation; it does not establish completion.
+Confirmation and option requests through VoiceInteractor have bounded accessible
+button/voice dialogs; unsupported custom commands are explicitly cancelled.
+
+Wake listening is opt-in, off by default, and requires the default assistant role,
+microphone permission, the existing offline dictation package and its Zipformer
+model. The default phrase is `Meridian ơi`; users can save a two-to-five-word phrase.
+A microphone foreground service and persistent stop action identify background
+listening. Silence retains only a bounded pre-roll. Speech is segmented on-device;
+waiting audio is neither uploaded nor saved. Detection yields the microphone for
+recognition, assistant work, speech output and audio call modes. Models are loaded
+only for a bounded speech segment. It uses software recognition, not a claim of
+hardware DSP wake support or a battery/recognition-accuracy guarantee.
+
+CI regressions cover out-of-list questions, combined answers and cancellation,
+Direct Action validation, conversation-only output, stale assist callbacks,
+context expiry, bounded images, private input filtering, wake word boundaries,
+bounded speech segmentation and refusal to start without the screen reader.
+Device validation is still required for lock-screen behavior, microphone handoff,
+manufacturer background limits, phrase recognition and actual battery use.

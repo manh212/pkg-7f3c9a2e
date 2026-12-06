@@ -186,7 +186,12 @@ class TaskEngine(
         TaskProtocol.parsePlan(answer, screen, apps).also { parsed ->
           val step = (parsed as? TaskProtocol.TaskPlan.Single)?.step
           if (step?.operation == TaskOperation.ANSWER) {
-            require(TaskProtocol.isInformationGoal(goal)) { "Cần kiểm chứng thao tác trước khi báo hoàn tất" }
+            if (!TaskProtocol.isInformationGoal(goal) || steps > 0) {
+              require(step.evidence.isNotBlank() &&
+                TaskProtocol.completionVerified(goal, screen, step, submittedDraft)) {
+                "Cần kiểm chứng thao tác trước khi trả lời kết quả. Hãy dùng node, evidence và checked của kết quả hiện tại"
+              }
+            }
             val correction = Regex("^(khong|con|y toi la|toi muon biet)\\b").containsMatchIn(TaskProtocol.normalize(goal))
             val needsEvidence = TaskProtocol.needsCurrentEvidence(goal) ||
               correction && conversation.takeLast(2).any(TaskProtocol::needsCurrentEvidence)
@@ -233,8 +238,20 @@ class TaskEngine(
               }
             }
             TaskOperation.ANSWER -> {
-              invalidate()
-              setState(TaskState.FINISHED, step.message)
+              if (steps > 0 || !TaskProtocol.isInformationGoal(goal)) {
+                host.observe verified@ { latest ->
+                  if (generation != token || state != TaskState.PLANNING) return@verified
+                  if (!withinBudget()) return@verified
+                  val current = latest.getOrElse { fail("Không kiểm chứng được kết quả"); return@verified }
+                  if (current.fingerprint != screen.fingerprint) observe() else {
+                    invalidate()
+                    setState(TaskState.FINISHED, step.message)
+                  }
+                }
+              } else {
+                invalidate()
+                setState(TaskState.FINISHED, step.message)
+              }
             }
             TaskOperation.ASK -> askForDetails(step.message)
             else -> execute(screen, step)

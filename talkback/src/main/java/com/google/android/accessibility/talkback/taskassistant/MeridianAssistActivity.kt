@@ -31,7 +31,18 @@ import com.google.android.accessibility.talkback.appstore.MeridianAssistantInteg
 class MeridianAssistActivity : Activity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (!AssistantAvailability.available(this)) {
+      android.widget.Toast.makeText(this, "Hãy bật trình đọc màn hình Meridian để sử dụng trợ lý", android.widget.Toast.LENGTH_LONG).show()
+      finish(); return
+    }
+    MeridianAssistContext.begin()
+    val locked = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
     val service = TalkBackService.getInstance()
+    if (locked || service == null || !TalkBackService.isServiceActive()) {
+      startActivity(Intent(this, AssistantConversationActivity::class.java).putExtra("listen", true))
+      finish()
+      return
+    }
     if (service != null) {
       if (!service.startAssistantVoiceListening()) {
         MeridianAssistantIntegration.triggerAssistant(this, null)

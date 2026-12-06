@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 enum class TaskOperation(val wire: String) {
+  DIRECT_ACTION("direct_action"),
   OPEN_APP("open_app"), CLICK("click"), LONG_CLICK("long_click"), FOCUS("focus"), SET_TEXT("set_text"),
   PRESS_ENTER("press_enter"), SCROLL_FORWARD("scroll_forward"), SCROLL_BACKWARD("scroll_backward"),
   DRAG("drag"), BACK("back"), HOME("home"), WAIT("wait"), ASK("ask"), ANSWER("answer"), DONE("done")
@@ -72,7 +73,7 @@ object TaskProtocol {
   val screenOperations = setOf(TaskOperation.OPEN_APP, TaskOperation.CLICK, TaskOperation.LONG_CLICK,
     TaskOperation.FOCUS, TaskOperation.SET_TEXT, TaskOperation.PRESS_ENTER, TaskOperation.SCROLL_FORWARD,
     TaskOperation.SCROLL_BACKWARD, TaskOperation.DRAG, TaskOperation.BACK, TaskOperation.HOME,
-    TaskOperation.WAIT, TaskOperation.DONE)
+    TaskOperation.WAIT, TaskOperation.DONE, TaskOperation.DIRECT_ACTION)
 
   val dragDirections = setOf("len", "xuong", "trai", "phai")
   val replyOperations = screenOperations + setOf(TaskOperation.ASK, TaskOperation.ANSWER)
@@ -81,8 +82,7 @@ object TaskProtocol {
     val text = normalize(goal)
     if (Regex("^(hay )?(nhan|bam|cham|chon|mo|vao|nhap|viet|soan|gui|goi|bat|tat|cuon|keo|thuc hien)\\b")
         .containsMatchIn(text)) return false
-    return Regex("^(hay )?(tra cuu |tim hieu |giai thich |ke chuyen |doi |quy doi |cho (toi|minh|toi biet) |toi muon biet |khong[, ]|con |y toi la |ban (biet|co)|tai sao|vi sao|the nao|bao nhieu|mot |[0-9])").containsMatchIn(text) ||
-      Regex("\\b(thoi tiet|ty gia|gia vang|am lich|lich am|bao nhieu|o dau|dia chi|khoang cach|tu vi|cung hoang dao|cho nao|la gi)\\b").containsMatchIn(text)
+    return true
   }
 
   fun needsCurrentEvidence(goal: String): Boolean =
@@ -102,6 +102,7 @@ object TaskProtocol {
         .containsMatchIn(normalize(it.label)) }
     }
     val target = screen.nodes.firstOrNull { it.id == step.node } ?: return false
+    if (target.role in setOf("AssistContent", "DirectAction")) return false
     if (Regex("^(bat|tat)\\b").containsMatchIn(request) && target.checked != null) {
       return target.checked == request.startsWith("bat ") && step.checked == target.checked
     }
@@ -111,6 +112,10 @@ object TaskProtocol {
   }
 
   fun confirmationMessage(screen: TaskScreen, step: TaskStep, explicitUserTarget: Boolean = false): String? {
+    if (step.operation == TaskOperation.DIRECT_ACTION) {
+      val name = screen.nodes.firstOrNull { it.id == step.node }?.label ?: step.label
+      return "Thực hiện hành động ${name.take(160)} do ứng dụng ${screen.packageName} cung cấp?"
+    }
     if (step.operation !in setOf(TaskOperation.CLICK, TaskOperation.LONG_CLICK,
         TaskOperation.PRESS_ENTER, TaskOperation.DRAG)) return null
     val target = screen.nodes.firstOrNull { it.id == step.node }
@@ -309,7 +314,7 @@ object TaskProtocol {
   private fun parseSequenceStep(json: JSONObject, screen: TaskScreen, apps: List<TaskApp>): TaskStep {
     val operation = TaskOperation.entries.firstOrNull { it.wire == json.optString("action") }
       ?: throw IllegalArgumentException("AI yêu cầu hành động không được hỗ trợ")
-    require(operation in screenOperations && operation != TaskOperation.DONE) { "Chuỗi chỉ chứa thao tác màn hình" }
+    require(operation in screenOperations && operation !in setOf(TaskOperation.DONE, TaskOperation.DIRECT_ACTION)) { "Chuỗi chỉ chứa thao tác màn hình" }
     fun text(key: String, limit: Int = 1000): String {
       val value = json.opt(key)
       require(value == null || value == JSONObject.NULL || value is String) { "Trường $key không hợp lệ" }
@@ -364,6 +369,7 @@ object TaskProtocol {
       text("label"))
     val target = screen.nodes.firstOrNull { it.id == step.node }
     when (operation) {
+      TaskOperation.DIRECT_ACTION -> require(target != null && target.role == "DirectAction" && "direct_action" in target.actions) { "Hành động ứng dụng không còn khả dụng" }
       TaskOperation.OPEN_APP -> require(apps.any { it.packageName == step.packageName }) { "Ứng dụng chưa được xác định" }
       TaskOperation.DRAG -> {
         require(target != null) { "Không tìm được mục cần kéo" }
@@ -397,6 +403,7 @@ object TaskProtocol {
           require(target != null && normalize(step.evidence).isNotBlank() &&
             normalize(target.label).contains(normalize(step.evidence))) { "Nguồn trả lời chưa có trên màn hình" }
         }
+        require(step.checked == null || target?.checked == step.checked) { "Trạng thái chưa đạt yêu cầu" }
       }
       else -> Unit
     }
@@ -432,11 +439,17 @@ object TaskProtocol {
     Use focus to move accessibility focus to a node without clicking it.
     A drag step needs label (the item to drag) and text (len, xuong, trai or phai).
     The host executes screen actions only.
+    A node with role DirectAction is a native action published by the current app. You may use
+    direct_action with that node id, without extra arguments. It always requires host confirmation
+    and fresh screen evidence afterward; the app callback alone never proves completion.
     Never invent IDs, coordinates, URLs, scripts or packages.
     Names may appear in Vietnamese or English (Cài đặt = Settings); match by meaning, not exact wording.
     Do not change settings or perform actions unrelated to the goal.
     For a question, answer directly with action=answer and message in Vietnamese when reliable general
     knowledge is enough. Do not open unrelated apps to answer a conversational question.
+    A goal can combine actions and a question. Perform the actions first, then answer the question.
+    After actions, answer requires node/evidence from their verified result and checked for switches.
+    If actions failed or remain unverified, do not claim completion; retry safely or ask the user.
     Current prices, local addresses and distances need fresh visible source evidence. Use node and
     evidence from that source with answer. Never invent current data, a home address or a recipient.
     When an essential place, person, account or choice is missing, return ask with one short question.

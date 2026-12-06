@@ -30,85 +30,108 @@ import android.os.SystemClock
 object MeridianAssistContext {
   private const val MAX_AGE_MS = 60_000L
   private const val MAX_TEXT_CHARS = 4_000
+  private val main = android.os.Handler(android.os.Looper.getMainLooper())
+  private var generation = 0L
+  private var screenshot: Bitmap? = null
+  private var webUri: Uri? = null
+  private var assistText: String? = null
+  private var sourcePackage = ""
+  private var privateContent = false
+  private var assistAtMs = -1L
+  private var screenshotAtMs = -1L
 
-  @Volatile private var screenshot: Bitmap? = null
-  @Volatile private var webUri: Uri? = null
-  @Volatile private var assistText: String? = null
-  @Volatile private var assistAtMs: Long = 0L
-  @Volatile private var screenshotAtMs: Long = 0L
+  @Synchronized fun begin(): Long {
+    clear()
+    return generation
+  }
 
-  @Synchronized
-  fun updateAssist(structure: AssistStructure?, content: AssistContent?) {
+  @Synchronized fun token(): Long = generation
+
+  @Synchronized fun updateAssist(structure: AssistStructure?, content: AssistContent?, token: Long = generation) {
+    if (token != generation) return
     assistAtMs = SystemClock.elapsedRealtime()
-    webUri = content?.webUri
+    sourcePackage = structure?.activityComponent?.packageName.orEmpty()
+    webUri = content?.webUri?.takeIf { it.scheme in setOf("http", "https") }
+    privateContent = false
     assistText = structure?.let(::extractText)?.takeIf { it.isNotBlank() }
+    expire(token)
   }
 
-  @Synchronized
-  fun updateScreenshot(bitmap: Bitmap?) {
-    screenshotAtMs = SystemClock.elapsedRealtime()
-    val previous = screenshot
+  @Synchronized fun updateScreenshot(bitmap: Bitmap?, token: Long = generation) {
+    if (token != generation) return
+    screenshot?.takeUnless { it.isRecycled }?.recycle()
     screenshot = bitmap?.let { src ->
-      runCatching { src.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+      runCatching {
+        val scale = minOf(1.0, 1024.0 / maxOf(src.width, src.height))
+        val scaled = Bitmap.createScaledBitmap(src, maxOf(1, (src.width * scale).toInt()), maxOf(1, (src.height * scale).toInt()), true)
+        val copy = scaled.copy(Bitmap.Config.ARGB_8888, false)
+        if (scaled !== src) scaled.recycle()
+        copy
+      }.getOrNull()
     }
-    if (previous != null && previous !== screenshot && !previous.isRecycled) {
-      previous.recycle()
-    }
+    screenshotAtMs = SystemClock.elapsedRealtime()
+    expire(token)
   }
 
-  @Synchronized
-  fun freshWebUri(): Uri? = if (isFresh(assistAtMs)) webUri else null
+  @Synchronized fun freshWebUri(packageName: String? = null): Uri? =
+    if (isFresh(assistAtMs) && (packageName == null || packageName == sourcePackage)) webUri else null
 
-  @Synchronized
-  fun freshAssistText(): String? = if (isFresh(assistAtMs)) assistText else null
+  @Synchronized fun freshAssistText(packageName: String? = null): String? =
+    if (isFresh(assistAtMs) && (packageName == null || packageName == sourcePackage)) assistText else null
 
-  @Synchronized
-  fun freshScreenshot(): Bitmap? {
-    val bmp = screenshot
-    if (!isFresh(screenshotAtMs) || bmp == null || bmp.isRecycled) return null
-    return bmp
-  }
+  @Synchronized fun freshScreenshot(packageName: String? = null): Bitmap? =
+    screenshot?.takeIf { !privateContent && (packageName == null || packageName == sourcePackage) && isFresh(screenshotAtMs) && !it.isRecycled }?.copy(Bitmap.Config.ARGB_8888, false)
 
-  @Synchronized
-  fun clear() {
-    val previous = screenshot
+  @Synchronized fun clear() {
+    generation++
+    main.removeCallbacksAndMessages(null)
+    screenshot?.takeUnless { it.isRecycled }?.recycle()
     screenshot = null
     webUri = null
     assistText = null
-    assistAtMs = 0L
-    screenshotAtMs = 0L
-    if (previous != null && !previous.isRecycled) {
-      previous.recycle()
-    }
+    sourcePackage = ""
+    privateContent = false
+    assistAtMs = -1L
+    screenshotAtMs = -1L
+  }
+
+  private fun expire(token: Long) {
+    main.postDelayed({ synchronized(this) { if (token == generation) clear() } }, MAX_AGE_MS)
   }
 
   private fun isFresh(timestamp: Long): Boolean =
-    timestamp > 0L && (SystemClock.elapsedRealtime() - timestamp) in 0..MAX_AGE_MS
+    timestamp >= 0L && (SystemClock.elapsedRealtime() - timestamp) in 0 until MAX_AGE_MS
 
   private fun extractText(structure: AssistStructure): String {
     val out = StringBuilder()
-    val count = structure.windowNodeCount
-    for (i in 0 until count) {
-      val root = structure.getWindowNodeAt(i).rootViewNode ?: continue
-      collectNodeText(root, out)
-      if (out.length >= MAX_TEXT_CHARS) break
+    var remaining = 1800
+    fun collect(node: AssistStructure.ViewNode, depth: Int) {
+      if (--remaining < 0 || depth > 40 || out.length >= MAX_TEXT_CHARS) { privateContent = true; return }
+      if (privateInput(node.inputType)) { privateContent = true; return }
+      val piece = node.text?.toString()?.trim().orEmpty().ifEmpty { node.contentDescription?.toString()?.trim().orEmpty() }
+      if (piece.isNotEmpty()) {
+        if (out.isNotEmpty() && out.length < MAX_TEXT_CHARS) out.append('\n')
+        out.append(piece.take(MAX_TEXT_CHARS - out.length))
+      }
+      for (i in 0 until node.childCount) {
+        if (remaining <= 0 || out.length >= MAX_TEXT_CHARS) { privateContent = true; break }
+        collect(node.getChildAt(i), depth + 1)
+      }
+    }
+    for (i in 0 until minOf(structure.windowNodeCount, 20)) {
+      collect(structure.getWindowNodeAt(i).rootViewNode, 0)
+      if (remaining <= 0 || out.length >= MAX_TEXT_CHARS) { privateContent = true; break }
     }
     return out.toString().trim()
   }
 
-  private fun collectNodeText(node: AssistStructure.ViewNode, out: StringBuilder) {
-    if (out.length >= MAX_TEXT_CHARS) return
-    val text = node.text?.toString()?.trim().orEmpty()
-    val desc = node.contentDescription?.toString()?.trim().orEmpty()
-    val piece = text.ifEmpty { desc }
-    if (piece.isNotEmpty()) {
-      if (out.isNotEmpty()) out.append('\n')
-      out.append(piece.take(MAX_TEXT_CHARS - out.length))
-    }
-    val children = node.childCount
-    for (i in 0 until children) {
-      if (out.length >= MAX_TEXT_CHARS) break
-      collectNodeText(node.getChildAt(i), out)
-    }
+  internal fun privateInput(inputType: Int): Boolean {
+    val kind = inputType and android.text.InputType.TYPE_MASK_CLASS
+    val variation = inputType and android.text.InputType.TYPE_MASK_VARIATION
+    return kind == android.text.InputType.TYPE_CLASS_TEXT && variation in setOf(
+      android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,
+      android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+      android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) ||
+      kind == android.text.InputType.TYPE_CLASS_NUMBER && variation == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
   }
 }

@@ -37,7 +37,11 @@ class TaskPlanner(private val context: Context) {
   private var localClient: RemoteLocalLlm? = null
   private var localKey = ""
 
-  fun request(prompt: String, choice: TaskAiChoice, done: (Result<String>) -> Unit) {
+  fun request(prompt: String, choice: TaskAiChoice, done: (Result<String>) -> Unit) =
+    request(prompt, choice, done, false, null)
+
+  fun request(prompt: String, choice: TaskAiChoice, done: (Result<String>) -> Unit,
+    conversationOnly: Boolean, image: android.graphics.Bitmap? = null) {
     cancel()
     val token = generation.get()
     val completed = AtomicBoolean()
@@ -84,7 +88,7 @@ class TaskPlanner(private val context: Context) {
           runningToken.set(token)
           try {
             check(generation.get() == token)
-            model.generate(prompt, null)
+            model.generate(prompt, image?.takeIf { selected.supportsVision })
           } finally {
             runningToken.compareAndSet(token, 0L)
             if (localModel === model) localModel = null
@@ -108,9 +112,18 @@ class TaskPlanner(private val context: Context) {
     val address = if (gemini) {
       TaskApiProtocol.geminiUrl(choice.model)
     } else AiService.chatUrl(provider.addressOf(prefs))
-    val body = if (gemini) TaskApiProtocol.geminiRequest(prompt, choice.model)
+    val body = if (gemini) TaskApiProtocol.geminiRequest(prompt, choice.model, conversationOnly)
     else JSONObject().put("model", choice.model)
       .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+    if (image != null) {
+      val bytes = java.io.ByteArrayOutputStream().also { image.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+      val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+      if (gemini) body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts")
+        .put(JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", encoded)))
+      else body.getJSONArray("messages").getJSONObject(0).put("content", JSONArray()
+        .put(JSONObject().put("type", "text").put("text", prompt))
+        .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$encoded"))))
+    }
     val apiKey = if (gemini) GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY) else provider.apiKey(prefs)
     fun send(attempt: Int) {
       if (generation.get() != token || completed.get()) return

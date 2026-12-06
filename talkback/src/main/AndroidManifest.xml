@@ -871,6 +871,25 @@
             android:name="com.google.android.accessibility.talkback.appstore.PluginProxyReceiver"
             android:exported="false" />
 
+        <activity
+            android:name="com.google.android.accessibility.talkback.taskassistant.AssistantConversationActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/TalkBackSettings" />
+        <activity
+            android:name="com.google.android.accessibility.talkback.taskassistant.AssistantSystemSettingsActivity"
+            android:exported="false"
+            android:theme="@style/TalkBackSettings" />
+        <activity
+            android:name="com.google.android.accessibility.talkback.taskassistant.AssistantNativeRequestActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/TalkBackSettings" />
+        <service
+            android:name="com.google.android.accessibility.talkback.taskassistant.AssistantWakeService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
         <!-- Meridian System Digital Assistant (Power button, corner swipe, headset, lock screen) -->
         <service
             android:name="com.google.android.accessibility.talkback.taskassistant.MeridianVoiceInteractionService"

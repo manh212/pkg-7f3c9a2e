@@ -1801,6 +1801,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
 
     serviceState = newState;
+    com.google.android.accessibility.talkback.taskassistant.AssistantAvailability.changed(this);
     if (newState == ServiceStateListener.SERVICE_STATE_ACTIVE) {
       com.google.android.accessibility.talkback.licensing.SupportNotifications.start(this);
     } else {
@@ -5463,6 +5464,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   /** Turns off, or back on, what pausing Backtalk turns off besides events and feedback. */
   private void onPauseChanged(boolean paused) {
+    com.google.android.accessibility.talkback.taskassistant.AssistantAvailability.changed(this);
     paused = paused || yieldingToOtherScreenReader;
     if (paused) {
       NotificationReader.stop();

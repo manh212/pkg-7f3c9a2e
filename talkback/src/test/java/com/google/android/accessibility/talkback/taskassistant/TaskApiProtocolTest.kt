@@ -32,6 +32,16 @@ class TaskApiProtocolTest {
     assertTrue(stepFields.has("package"))
   }
 
+  @Test fun conversationSchemaCannotRequestPhoneActions() {
+    val properties = TaskApiProtocol.geminiRequest("question", "gemini-test", true)
+      .getJSONObject("generationConfig").getJSONObject("responseSchema").getJSONObject("properties")
+    val actions = properties.getJSONObject("action").getJSONArray("enum").toString()
+    assertTrue(actions.contains("answer"))
+    assertTrue(actions.contains("unlock"))
+    assertFalse(actions.contains("click"))
+    assertFalse(actions.contains("direct_action"))
+  }
+
   @Test fun nonGeminiModelsDoNotReceiveGeminiOnlyOutputOptions() {
     val config = TaskApiProtocol.geminiRequest("request", "gemma-model").getJSONObject("generationConfig")
     assertFalse(config.has("responseSchema"))

@@ -146,7 +146,7 @@ object VoiceCommandDeviceActions {
 
   private fun tryAssistContext(context: Context, norm: String, speak: (String) -> Unit): Boolean {
     if (norm in copyLinkPhrases) {
-      val uri = MeridianAssistContext.freshWebUri()
+      val uri = MeridianAssistContext.freshWebUri(com.google.android.accessibility.talkback.TalkBackService.getInstance()?.rootInActiveWindow?.packageName?.toString().orEmpty())
       if (uri == null) {
         speak(context.getString(R.string.assistant_no_page_link))
         return true
@@ -157,7 +157,7 @@ object VoiceCommandDeviceActions {
       return true
     }
     if (norm in readLinkPhrases) {
-      val uri = MeridianAssistContext.freshWebUri()
+      val uri = MeridianAssistContext.freshWebUri(com.google.android.accessibility.talkback.TalkBackService.getInstance()?.rootInActiveWindow?.packageName?.toString().orEmpty())
       speak(uri?.toString() ?: context.getString(R.string.assistant_no_page_link))
       return true
     }
