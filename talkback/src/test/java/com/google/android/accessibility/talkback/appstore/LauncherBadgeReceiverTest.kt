@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
-import androidx.test.core.app.ApplicationProvider
+import org.robolectric.RuntimeEnvironment
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,7 +39,7 @@ class LauncherBadgeReceiverTest {
   }
 
   @Test fun zeroSurvivesStorageWhileExpiredAndUnknownPackagesDoNot() {
-    val context = ApplicationProvider.getApplicationContext<Context>()
+    val context = RuntimeEnvironment.getApplication()
     context.getSharedPreferences("launcher_badge_state", Context.MODE_PRIVATE).edit().clear().commit()
     val receiver = LauncherBadgeReceiver()
     receiver.onReceive(context, badge(3))
