@@ -35,6 +35,12 @@ import org.json.JSONObject
  * or pick one contact when several share a name.
  */
 object VoiceCommandCallDialog {
+  private var activeDialog: AlertDialog? = null
+
+  @JvmStatic fun dismissAll() {
+    activeDialog?.dismiss()
+    activeDialog = null
+  }
 
   private data class PlatformOption(
     val label: String,
@@ -186,6 +192,9 @@ object VoiceCommandCallDialog {
   }
 
   private fun placeConfirmedCall(context: Context, number: String, onDialFallback: () -> Unit) {
+    if (!TalkBackService.isServiceActive() ||
+        context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true ||
+        com.google.android.accessibility.talkback.pause.PauseController.isPaused()) return
     val uri = Uri.parse("tel:" + Uri.encode(number))
     val granted =
       ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) ==
@@ -209,6 +218,8 @@ object VoiceCommandCallDialog {
    * BadTokenException and kills the process, so the overlay type is set first.
    */
   private fun showOverlay(dialog: AlertDialog) {
+    dismissAll()
+    activeDialog = dialog
     dialog.window?.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
     dialog.show()
   }

@@ -89,6 +89,27 @@ object TaskProtocol {
     Regex("\\b(hom nay|hien tai|bay gio|moi nhat|ty gia|gia vang|dia chi|cua hang|khoang cach|bao nhieu cay so|bao nhieu km)\\b")
       .containsMatchIn(normalize(goal))
 
+  fun completionVerified(goal: String, screen: TaskScreen, step: TaskStep, submittedDraft: String): Boolean {
+    if (screen.truncated) return false
+    val request = normalize(goal)
+    if (Regex("^(nhan tin|gui|send)\\b").containsMatchIn(request)) {
+      return submittedDraft.isNotBlank() &&
+        screen.nodes.filter { "set_text" in it.actions }.singleOrNull()?.text == "" &&
+        screen.nodes.any { "set_text" !in it.actions && it.text == submittedDraft }
+    }
+    if (Regex("^goi\\b").containsMatchIn(request)) {
+      return screen.nodes.any { Regex("\\b(dang goi|dang ket noi|cuoc goi dang|calling|outgoing|connecting|in call)\\b")
+        .containsMatchIn(normalize(it.label)) }
+    }
+    val target = screen.nodes.firstOrNull { it.id == step.node } ?: return false
+    if (Regex("^(bat|tat)\\b").containsMatchIn(request) && target.checked != null) {
+      return target.checked == request.startsWith("bat ") && step.checked == target.checked
+    }
+    return target.checked != null && step.checked == target.checked ||
+      target.actions.isEmpty() && normalize(step.evidence).length >= 3 ||
+      Regex("^(mo|vao|ve|quay)\\b").containsMatchIn(request)
+  }
+
   fun confirmationMessage(screen: TaskScreen, step: TaskStep, explicitUserTarget: Boolean = false): String? {
     if (step.operation !in setOf(TaskOperation.CLICK, TaskOperation.LONG_CLICK,
         TaskOperation.PRESS_ENTER, TaskOperation.DRAG)) return null
@@ -226,7 +247,8 @@ object TaskProtocol {
         top += candidate
       } else if (value == best) top += candidate
     }
-    return top
+    if (best == 0) return emptyList()
+    return candidates.filter { score(it) > 0 && best - score(it) < 80 }
   }
 
   private fun editDistance(a: String, b: String): Int {

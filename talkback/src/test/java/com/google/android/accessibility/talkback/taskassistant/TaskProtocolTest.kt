@@ -7,6 +7,20 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class TaskProtocolTest {
+  @Test fun completionRequiresPostconditionsRatherThanASendButton() {
+    val screen = TaskScreen(1, "messages", "Lan", "current", listOf(
+      TaskNode("send", "Gửi", "send", "Button", setOf("click")),
+      TaskNode("edit", "Tin nhắn", "input", "EditText", setOf("set_text"), text = "xin chào"),
+    ))
+    val done = TaskStep(1, TaskOperation.DONE, "send", evidence = "Gửi", message = "Đã gửi")
+    assertFalse(TaskProtocol.completionVerified("Nhắn tin cho Lan", screen, done, "xin chào"))
+    val after = screen.copy(nodes = listOf(screen.nodes[1].copy(text = ""),
+      TaskNode("body", "xin chào", "message_body", "TextView", emptySet(), text = "xin chào")))
+    assertTrue(TaskProtocol.completionVerified("Nhắn tin cho Lan", after, done, "xin chào"))
+    assertFalse(TaskProtocol.completionVerified("Nhắn tin cho Lan", after, done, ""))
+    assertFalse(TaskProtocol.completionVerified("Gọi Lan", screen, done, ""))
+  }
+
   private val apps = listOf(TaskApp("example.player", "Trình phát"))
   private val screen = TaskScreen(7, "example.player", "Cài đặt", "a", listOf(
     TaskNode("n0", "Phụ đề", "captions", "Switch", setOf("click"), false),

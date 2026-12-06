@@ -80,6 +80,8 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
   private boolean relistenRequested;
   private long lastCommandRanAtMs;
   private final Runnable continuousRelisten = this::continueWhenIdle;
+  private final Runnable answerRelisten = this::listenAfterQuestion;
+  private long answerSpeechDeadline;
   private VoiceCommandDialog voiceCommandDialog;
   private final Context talkbackContext;
   private final TalkBackAnalytics analytics;
@@ -98,11 +100,13 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     }
     boolean wasAwaitingAnswer = awaitingAnswer;
     awaitingAnswer = false;
+    mainHandler.removeCallbacks(answerRelisten);
     relistenRequested = false;
     if (continuousActive && !wasAwaitingAnswer && isContinuousStopWord(text)) {
       // A stop word ends continuous listening without reaching the processor, unless the
       // result is the answer to a question the processor asked.
       continuousActive = false;
+      voiceCommandProcessor.cancelAllWork();
       return true;
     }
     boolean handled = voiceCommandProcessor.handleSpeechCommand(text, /* isPartialResult= */ false);
@@ -148,7 +152,8 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     if (!continuousActive || awaitingAnswer) return;
     com.google.android.accessibility.talkback.TalkBackService service =
         com.google.android.accessibility.talkback.TalkBackService.getInstance();
-    if (service == null || ScreenMonitor.isDeviceLocked(talkbackContext)) {
+    if (service == null || service.getSpeechController() == null || ScreenMonitor.isDeviceLocked(talkbackContext)
+        || com.google.android.accessibility.talkback.pause.PauseController.isPaused()) {
       continuousActive = false;
       return;
     }
@@ -164,6 +169,29 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
       return;
     }
     AssistantSoundEffects.play(talkbackContext, AssistantSoundEffects.Sound.LISTEN_START);
+    speechRecognizerPerformer.doListening();
+  }
+
+  private void listenAfterQuestion() {
+    if (!awaitingAnswer) return;
+    com.google.android.accessibility.talkback.TalkBackService service =
+        com.google.android.accessibility.talkback.TalkBackService.getInstance();
+    if (service == null || service.getSpeechController() == null || ScreenMonitor.isDeviceLocked(talkbackContext)
+        || com.google.android.accessibility.talkback.pause.PauseController.isPaused()) {
+      stopListening();
+      return;
+    }
+    if (AssistantVoiceSpeaker.get(talkbackContext).isSpeaking()
+        || service.getSpeechController().isSpeaking()) {
+      if (SystemClock.uptimeMillis() >= answerSpeechDeadline) {
+        awaitingAnswer = false;
+        voiceCommandProcessor.cancelPendingConfirmation();
+        return;
+      }
+      mainHandler.postDelayed(answerRelisten, 100);
+      return;
+    }
+    voiceCommandProcessor.onAnswerListening();
     speechRecognizerPerformer.doListening();
   }
 
@@ -224,6 +252,9 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     }
     // The error message below already tells the user; a command waiting for its confirmation
     // is dropped with the failed answer round.
+    awaitingAnswer = false;
+    relistenRequested = false;
+    mainHandler.removeCallbacks(answerRelisten);
     voiceCommandProcessor.cancelPendingConfirmation();
     switch (error) {
       case ERROR_INSUFFICIENT_PERMISSIONS ->
@@ -241,6 +272,11 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     analytics.onVoiceCommandEvent(
         error == ERROR_SPEECH_TIMEOUT ? VOICE_COMMAND_TIMEOUT : VOICE_COMMAND_ENGINE_ERROR);
     analytics.onVoiceCommandError(error);
+    if (continuousActive && (error == ERROR_NO_MATCH || error == ERROR_SPEECH_TIMEOUT)) {
+      scheduleContinuousRelisten(CONTINUOUS_RELISTEN_DELAY_MS);
+    } else if (error != ERROR_NO_MATCH && error != ERROR_SPEECH_TIMEOUT) {
+      continuousActive = false;
+    }
   }
 
   /** Constructor to initialize variables needed from GestureController. */
@@ -262,8 +298,17 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
           public void requestListenAgain() {
             relistenRequested = true;
             awaitingAnswer = true;
-            mainHandler.postDelayed(
-                speechRecognizerPerformer::doListening, CONFIRMATION_RELISTEN_DELAY_MS);
+            mainHandler.removeCallbacks(continuousRelisten);
+            mainHandler.removeCallbacks(answerRelisten);
+            answerSpeechDeadline = SystemClock.uptimeMillis() + 60000;
+            mainHandler.postDelayed(answerRelisten, RECOGNITION_SPEECH_DELAY_MS + 150);
+          }
+
+          @Override
+          public void cancelAnswerListening() {
+            awaitingAnswer = false;
+            relistenRequested = false;
+            mainHandler.removeCallbacks(answerRelisten);
           }
 
           @Override
@@ -327,10 +372,14 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
   /** Stops speech recognition. */
   public void stopListening() {
     continuousActive = false;
+    awaitingAnswer = false;
+    relistenRequested = false;
+    mainHandler.removeCallbacks(answerRelisten);
     mainHandler.removeCallbacks(continuousRelisten);
     AssistantGreetings.cancelPendingGreeting();
     AssistantSoundEffects.stopAiThinkingPulse();
-    speechRecognizerPerformer.stopListening();
+    speechRecognizerPerformer.cancelListening();
+    voiceCommandProcessor.cancelAllWork();
   }
 
   /** Returns first run tutorial dialog for voice commands */

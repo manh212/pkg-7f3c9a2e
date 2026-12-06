@@ -224,8 +224,10 @@ object VoiceCommandParameters {
    */
   @JvmStatic
   fun parseClockAlarmMillis(command: String, keywords: Keywords, nowMillis: Long): Long? {
+    if (Regex("[-−]\\s*\\d").containsMatchIn(command)) return null
     val words = tokens(VietnameseNumbers.convert(plain(command)))
     val alarmSize = prefixLength(words, keywords.alarmTokenSets)
+    if (alarmSize == 0) return null
     val countdownSize = prefixLength(words, keywords.countdownTokenSets)
     var rest =
       when {
@@ -320,6 +322,7 @@ object VoiceCommandParameters {
   /** The countdown duration in [command] in milliseconds, or null when it sets no alarm. */
   @JvmStatic
   fun parseDurationMillis(command: String, keywords: Keywords): Long? {
+    if (Regex("[-−]\\s*\\d").containsMatchIn(command)) return null
     val tokens = tokens(VietnameseNumbers.convert(plain(command)))
     val alarmSize = prefixLength(tokens, keywords.alarmTokenSets)
     val countdownSize = prefixLength(tokens, keywords.countdownTokenSets)
@@ -328,7 +331,7 @@ object VoiceCommandParameters {
         alarmSize > 0 -> tokens.drop(alarmSize)
         countdownSize > 0 -> tokens.drop(countdownSize)
         else -> return null
-      }
+      }.dropWhile { it == "sau" }
     if (rest.isEmpty() || rest.size % 2 != 0) return null
     var totalSeconds = 0L
     val seenUnits = mutableSetOf<List<String>>()
@@ -345,12 +348,19 @@ object VoiceCommandParameters {
           else -> return null
         }
       if (!seenUnits.add(unit)) return null
+      if (number > MAX_ALARM_MILLIS / 1000 / multiplier) return null
       totalSeconds += number * multiplier
+      if (totalSeconds > MAX_ALARM_MILLIS / 1000) return null
       index += 2
     }
     if (totalSeconds <= 0) return null
     val millis = totalSeconds * 1000
     return if (millis <= MAX_ALARM_MILLIS) millis else null
+  }
+
+  @JvmStatic fun isAlarmRequest(command: String, keywords: Keywords): Boolean {
+    val words = tokens(plain(command))
+    return prefixLength(words, keywords.alarmTokenSets) > 0 || prefixLength(words, keywords.countdownTokenSets) > 0
   }
 
   /** The repeat count at the end of [command], or null when the command repeats nothing. */

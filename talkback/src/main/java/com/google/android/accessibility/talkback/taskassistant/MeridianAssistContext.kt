@@ -34,18 +34,19 @@ object MeridianAssistContext {
   @Volatile private var screenshot: Bitmap? = null
   @Volatile private var webUri: Uri? = null
   @Volatile private var assistText: String? = null
-  @Volatile private var capturedAtMs: Long = 0L
+  @Volatile private var assistAtMs: Long = 0L
+  @Volatile private var screenshotAtMs: Long = 0L
 
   @Synchronized
   fun updateAssist(structure: AssistStructure?, content: AssistContent?) {
-    capturedAtMs = SystemClock.elapsedRealtime()
+    assistAtMs = SystemClock.elapsedRealtime()
     webUri = content?.webUri
     assistText = structure?.let(::extractText)?.takeIf { it.isNotBlank() }
   }
 
   @Synchronized
   fun updateScreenshot(bitmap: Bitmap?) {
-    capturedAtMs = SystemClock.elapsedRealtime()
+    screenshotAtMs = SystemClock.elapsedRealtime()
     val previous = screenshot
     screenshot = bitmap?.let { src ->
       runCatching { src.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
@@ -56,15 +57,15 @@ object MeridianAssistContext {
   }
 
   @Synchronized
-  fun freshWebUri(): Uri? = if (isFresh()) webUri else null
+  fun freshWebUri(): Uri? = if (isFresh(assistAtMs)) webUri else null
 
   @Synchronized
-  fun freshAssistText(): String? = if (isFresh()) assistText else null
+  fun freshAssistText(): String? = if (isFresh(assistAtMs)) assistText else null
 
   @Synchronized
   fun freshScreenshot(): Bitmap? {
     val bmp = screenshot
-    if (!isFresh() || bmp == null || bmp.isRecycled) return null
+    if (!isFresh(screenshotAtMs) || bmp == null || bmp.isRecycled) return null
     return bmp
   }
 
@@ -74,14 +75,15 @@ object MeridianAssistContext {
     screenshot = null
     webUri = null
     assistText = null
-    capturedAtMs = 0L
+    assistAtMs = 0L
+    screenshotAtMs = 0L
     if (previous != null && !previous.isRecycled) {
       previous.recycle()
     }
   }
 
-  private fun isFresh(): Boolean =
-    capturedAtMs > 0L && (SystemClock.elapsedRealtime() - capturedAtMs) <= MAX_AGE_MS
+  private fun isFresh(timestamp: Long): Boolean =
+    timestamp > 0L && (SystemClock.elapsedRealtime() - timestamp) in 0..MAX_AGE_MS
 
   private fun extractText(structure: AssistStructure): String {
     val out = StringBuilder()

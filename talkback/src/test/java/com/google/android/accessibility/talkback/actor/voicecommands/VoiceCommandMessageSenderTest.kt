@@ -29,4 +29,11 @@ class VoiceCommandMessageSenderTest {
     assertFalse(VoiceCommandMessageSender.sentVisible(after, "Lan", "0901111111", "Xin chào", "sms.app", previousCount = 1))
     assertFalse(VoiceCommandMessageSender.sentVisible(after.copy(truncated = true), "Lan", "0901111111", "Xin chào", "sms.app"))
   }
+
+  @Test fun aMessageBodyCannotStandInForTheRecipientHeader() {
+    val wrongChat = screen.copy(nodes = screen.nodes.map {
+      if (it.id == "name") it.copy(label = "Mai; 0902222222") else it
+    } + TaskNode("body", "Lan; 0901111111", "message_body", "TextView", emptySet()))
+    assertNull(VoiceCommandMessageSender.sendStep(wrongChat, "Lan", "0901111111", "Xin chào", "sms.app"))
+  }
 }

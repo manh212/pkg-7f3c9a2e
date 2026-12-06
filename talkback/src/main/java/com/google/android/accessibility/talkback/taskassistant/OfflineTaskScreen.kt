@@ -25,7 +25,7 @@ internal sealed interface OfflineScreenStep {
   data object SearchCurrent : OfflineScreenStep
   data class EnterCurrentQuery(val query: String) : OfflineScreenStep
   data class SubmitSearch(val query: String) : OfflineScreenStep
-  data class VerifySearch(val query: String, val previousResults: Set<String>) : OfflineScreenStep
+  data class VerifySearch(val query: String, val previousResults: Set<String>, val allowUnchanged: Boolean = false) : OfflineScreenStep
   data class Scroll(val forward: Boolean) : OfflineScreenStep
   data class SystemNav(val operation: TaskOperation) : OfflineScreenStep
   data object Recents : OfflineScreenStep
@@ -63,12 +63,12 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     is OfflineScreenStep.VerifyToggle -> toggle(step.label, step.checked, verify = true)
     is OfflineScreenStep.Item -> if (step.video) firstMedia(null, step.index) else item(step.index)
     is OfflineScreenStep.Drag -> drag(step.label, step.direction)
-    is OfflineScreenStep.Media -> Decision.Ready
+    is OfflineScreenStep.Media -> mediaControl(step.playing)
     is OfflineScreenStep.VerifyMediaState -> verifyMediaState(step.playing, step.title)
     OfflineScreenStep.SearchCurrent -> search()
     is OfflineScreenStep.EnterCurrentQuery -> enterQuery(step.query)
     is OfflineScreenStep.SubmitSearch -> submitSearch(step.query)
-    is OfflineScreenStep.VerifySearch -> verifySearch(step.query, step.previousResults)
+    is OfflineScreenStep.VerifySearch -> verifySearch(step.query, step.previousResults, step.allowUnchanged)
     is OfflineScreenStep.Scroll -> scroll(step.forward)
     is OfflineScreenStep.SystemNav -> Decision.Act(TaskStep(screen.id, step.operation, ""))
     OfflineScreenStep.Recents, is OfflineScreenStep.WaitStep, is OfflineScreenStep.QuickVoice -> Decision.Ready
@@ -129,7 +129,7 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
 
   private fun openApp(wanted: String): Decision {
     if (wanted.isBlank()) return Decision.Wait
-    val top = TaskProtocol.topScored(apps) { TaskProtocol.labelScore(wanted, it.name).takeIf { score -> score >= 200 } ?: 0 }
+    val top = TaskProtocol.topScored(apps) { TaskProtocol.labelScore(wanted, it.name).takeIf { score -> score >= 400 } ?: 0 }
     if (top.size > 1) ambiguous = true
     val chosen = top.singleOrNull() ?: return Decision.Wait
     return Decision.Act(
@@ -159,11 +159,11 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
 
   private fun nodeScore(node: TaskNode, wanted: String): Int =
     listOf(node.text, node.hint, node.description)
-      .maxOfOrNull { TaskProtocol.labelScore(wanted, it) } ?: 0
+      .maxOfOrNull { TaskProtocol.labelScore(wanted, it).takeIf { score -> score >= 400 } ?: 0 } ?: 0
 
   private fun joinedLabelScore(node: TaskNode, wanted: String): Int =
     node.label.splitToSequence("; ")
-      .maxOfOrNull { TaskProtocol.labelScore(wanted, it) } ?: 0
+      .maxOfOrNull { TaskProtocol.labelScore(wanted, it).takeIf { score -> score >= 400 } ?: 0 } ?: 0
 
   private fun editor(label: String): TaskNode? {
     val editable = nodes.filter { SET_TEXT.wire in it.actions }
@@ -219,6 +219,7 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
         .sortedWith(compareBy<TaskNode> { rowIndex(it, list) ?: Int.MAX_VALUE }
           .thenBy { it.top }.thenBy { it.left }).getOrNull(index - 1)
     }.distinctBy { it.id }
+    if (candidates.size > 1) return Decision.Ambiguous
     return clickFirst(candidates)
   }
 
@@ -232,7 +233,8 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
   }
 
   private fun search(): Decision {
-    val field = searchFields().firstOrNull { it.focused } ?: searchFields().firstOrNull()
+    val field = searchEditor()
+    if (ambiguous) return Decision.Ambiguous
     if (field != null) {
       return if (field.focused) Decision.Ready
       else clickable(field)?.let { act(CLICK, it, spokenLabel = "tìm kiếm") } ?: Decision.Ready
@@ -241,7 +243,7 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
   }
 
   private fun enterQuery(query: String): Decision {
-    val field = searchFields().firstOrNull { it.focused } ?: searchFields().firstOrNull() ?: return Decision.Wait
+    val field = searchEditor() ?: return Decision.Wait
     return if (equalNames(field.text, query)) Decision.Ready else act(SET_TEXT, field, query)
   }
 
@@ -259,10 +261,12 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
 
   fun videoResultLabels(): Set<String> = nodes.filter { CLICK.wire in it.actions && isVideo(it) }.map { it.label }.toSet()
 
-  private fun verifySearch(query: String, previous: Set<String>): Decision {
+  fun queryMatches(query: String): Boolean = searchFields().any { equalNames(it.text, query) }
+
+  private fun verifySearch(query: String, previous: Set<String>, allowUnchanged: Boolean): Decision {
     val results = videoResultLabels()
     val queryVisible = nodes.any { node -> labeled(node) { equalNames(it, query) } }
-    if (!queryVisible || results.isEmpty() || results == previous || nodes.any { it.role == "ProgressBar" }) return Decision.Wait
+    if (!queryVisible || results.isEmpty() || !allowUnchanged && results == previous || nodes.any { it.role == "ProgressBar" }) return Decision.Wait
     return Decision.Ready
   }
 
@@ -296,15 +300,23 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
       else setOf("phat", "phat video", "phat nhac", "play", "play video")
     if (nodes.none { node -> labeled(node) { normalize(it) in stateLabels } }) return Decision.Wait
     if (title != null) {
-      val expected = title.substringBefore(" - ").trim()
       val titles = nodes.filter { node -> node.viewId.contains("title", true) &&
         (node.viewId.contains("player", true) || node.viewId.contains("watch_metadata", true) ||
           ancestors(node).take(3).any { it.viewId.contains("player_metadata", true) || it.viewId.contains("watch_metadata", true) }) }
       if (titles.none { node -> listOf(node.text, node.description, node.label).any { candidate ->
-          TaskProtocol.labelScore(expected, candidate) >= 800 || TaskProtocol.labelScore(candidate, expected) >= 800
+          TaskScreenReader.mediaTitleMatches(title, candidate)
         } }) return Decision.Wait
     }
     return Decision.Ready
+  }
+
+  private fun mediaControl(playing: Boolean): Decision {
+    if (verifyMediaState(playing, null) == Decision.Ready) return Decision.Ready
+    val labels = if (playing) setOf("phat", "phat video", "phat nhac", "play", "play video")
+      else setOf("tam dung", "tam dung video", "tam dung nhac", "pause", "pause video")
+    val targets = nodes.filter { CLICK.wire in it.actions && labeled(it) { name -> normalize(name) in labels } }
+    if (targets.size > 1) return Decision.Ambiguous
+    return targets.singleOrNull()?.let { act(CLICK, it) } ?: Decision.Wait
   }
 
   private fun rowIndex(node: TaskNode, list: TaskNode): Int? =
@@ -315,12 +327,20 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     if (node.collection || listOf("quang cao", "tai tro", "sponsored", "action menu", "menu tac vu", "tuy chon", "trinh don thao tac", "chuyen den kenh",
         "go to channel", "shorts").any { label.startsWith(it) }) return false
     if (label.isBlank()) return false
+    if (Regex("\\b(quang cao|tai tro|sponsored|advertisement)\\b").containsMatchIn(label)) return false
     val duration = Regex("\\b(?:\\d{1,2}:\\d{2}|\\d+\\s*(?:gio|phut|giay|hours?|minutes?|seconds?))\\b")
     return duration.containsMatchIn(label) ||
       listOf("luot xem", " views", " thoi luong", "duration").any(label::contains)
   }
 
   private fun searchFields() = nodes.filter { SET_TEXT.wire in it.actions && isSearch(it) }
+
+  private fun searchEditor(): TaskNode? {
+    val fields = searchFields()
+    val focused = fields.filter { it.focused }
+    if (focused.size > 1 || focused.isEmpty() && fields.size > 1) ambiguous = true
+    return focused.singleOrNull() ?: fields.singleOrNull()
+  }
 
   private fun isSearch(node: TaskNode): Boolean =
     labeled(node) { normalize(it) in searchLabels } ||

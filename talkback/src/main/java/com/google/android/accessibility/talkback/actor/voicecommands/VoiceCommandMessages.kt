@@ -176,9 +176,8 @@ object VoiceCommandMessages {
   @JvmStatic
   fun dropTextSeparator(text: String, keywords: Keywords): String {
     val tokenized = Tokenized(text)
-    if (tokenized.plain.isNotEmpty() && tokenized.plain[0] in keywords.separatorTokens) {
-      return tokenized.textFrom(1)
-    }
+    val used = matchPrefix(tokenized.plain, keywords.separatorTokens.map { it.split(' ') })
+    if (used != null) return tokenized.textFrom(used)
     return text
   }
 

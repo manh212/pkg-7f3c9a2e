@@ -21,6 +21,12 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class VoiceCommandMatcherTest {
+  @Test fun accentCollisionsCannotSelectTheFirstUnaccentedCandidate() {
+    val entries = listOf(VoiceCommandMatcher.Entry("Nhấn Lan", "press"), VoiceCommandMatcher.Entry("Nhắn Lan", "message"))
+    assertNull(VoiceCommandMatcher.match("nhan lan", entries))
+    assertEquals("message", VoiceCommandMatcher.match("Nhắn Lan", entries)!!.value)
+  }
+
 
   private val entries =
     listOf(

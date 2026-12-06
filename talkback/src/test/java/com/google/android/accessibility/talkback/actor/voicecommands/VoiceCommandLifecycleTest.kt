@@ -1,0 +1,109 @@
+package com.google.android.accessibility.talkback.actor.voicecommands
+
+import android.os.Looper
+import com.google.android.accessibility.talkback.Pipeline
+import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.utils.SpeechRecognizerPerformer
+import java.time.Duration
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.Implementation
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], shadows = [VoiceCommandLifecycleTest.ActiveServiceShadow::class])
+class VoiceCommandLifecycleTest {
+  @Implements(value = TalkBackService::class, isInAndroidSdk = false)
+  class ActiveServiceShadow {
+    companion object {
+      @Implementation @JvmStatic fun isServiceActive(): Boolean = true
+    }
+  }
+
+  @Test fun anAiSubmitStillRequiresConfirmationAndCannotRepeatSending() {
+    val (service, processor) = processor()
+    val interpretation = VoiceCommandAi.Interpretation.Action(
+      VoiceCommandMatcher.Entry("Gửi văn bản", service.getString(R.string.shortcut_value_submit_text)), 20)
+    val method = VoiceCommandProcessor::class.java.getDeclaredMethod("onAiInterpretation", Int::class.javaPrimitiveType,
+      VoiceCommandAi.Interpretation::class.java, com.google.android.accessibility.utils.Performance.EventId::class.java)
+    method.isAccessible = true
+    method.invoke(processor, 0, interpretation, null)
+    val pending = VoiceCommandProcessor::class.java.getDeclaredField("pendingConfirmationAction").apply { isAccessible = true }
+    assertNotNull(pending.get(processor))
+    processor.cancelAllWork()
+    assertNull(pending.get(processor))
+    assertFalse(processor.hasPendingWork())
+  }
+
+  private fun processor(): Pair<TalkBackService, VoiceCommandProcessor> {
+    val service = Robolectric.buildService(TalkBackService::class.java).get()
+    service.setTheme(R.style.TalkBackSettings)
+    val processor = VoiceCommandProcessor(service, null, null, null, null)
+    processor.setPipeline(Pipeline.FeedbackReturner { true })
+    processor.setConfirmationSession(object : VoiceCommandProcessor.ConfirmationSession {
+      override fun requestListenAgain() {}
+      override fun enableContinuousListening() {}
+      override fun noteCommandRan() {}
+    })
+    return service to processor
+  }
+
+  @Test fun rejectionAndTimeoutCompleteOnlyOnce() {
+    val (_, processor) = processor()
+    var accepted = 0
+    var rejected = 0
+    assertTrue(processor.requestConfirmationFromAssistant("Gửi?", { accepted++ }, { rejected++ }))
+    assertTrue(processor.handleSpeechCommand("không", false))
+    processor.onAnswerListening()
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(80))
+    assertEquals(0, accepted)
+    assertEquals(1, rejected)
+    assertTrue(processor.requestConfirmationFromAssistant("Gửi?", { accepted++ }, { rejected++ }))
+    processor.onAnswerListening()
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16))
+    assertEquals(2, rejected)
+    processor.cancelAllWork()
+    assertEquals(2, rejected)
+  }
+
+  @Test fun partialCannotConsumeAConfirmationOrPerformALegacyCommand() {
+    val (_, processor) = processor()
+    var accepted = false
+    processor.requestConfirmationFromAssistant("Gửi?", { accepted = true }, {})
+    assertFalse(processor.handleSpeechCommand("có", true))
+    assertFalse(accepted)
+    assertFalse(processor.handleSpeechCommand("xóa", true))
+    assertTrue(processor.handleSpeechCommand("có", false))
+    assertTrue(accepted)
+    processor.cancelAllWork()
+  }
+
+  @Test fun stopRemovesPendingAnswerMicrophoneStart() {
+    val (service, processor) = processor()
+    var listens = 0
+    val performer = object : SpeechRecognizerPerformer(service, 10000, true) {
+      override fun doListening() { listens++ }
+    }
+    val actor = VoiceCommandActor(service, processor, null, performer)
+    actor.setPipeline(Pipeline.FeedbackReturner { true })
+    processor.requestConfirmationFromAssistant("Gửi?", {}, {})
+    actor.stopListening()
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+    assertEquals(0, listens)
+  }
+
+  @Test fun cancellingAFreeAnswerReportsNullOnce() {
+    val (_, processor) = processor()
+    val answers = mutableListOf<String?>()
+    assertTrue(processor.requestAnswerFromAssistant("Ở đâu?") { answers += it })
+    processor.cancelAllWork()
+    processor.cancelAllWork()
+    assertEquals(listOf<String?>(null), answers)
+  }
+}

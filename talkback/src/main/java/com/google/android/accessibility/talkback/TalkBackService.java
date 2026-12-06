@@ -2375,6 +2375,11 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
+  public boolean tryPerformCatalogAction(String action, EventId eventId) {
+    return isServiceActive() && !PauseController.isPaused() && gestureController != null
+        && gestureController.tryPerformAction(action, eventId);
+  }
+
   public void performCatalogActionOnNode(
       String action, @Nullable AccessibilityNodeInfoCompat node) {
     if (gestureController != null) {
@@ -6365,13 +6370,18 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   public boolean requestVoiceConfirmation(@Nullable String question, @Nullable Runnable onYes) {
+    return requestVoiceConfirmation(question, onYes, () -> {});
+  }
+
+  public boolean requestVoiceConfirmation(
+      @Nullable String question, @Nullable Runnable onYes, Runnable onNo) {
     if (voiceCommandProcessor == null
         || question == null
         || question.trim().isEmpty()
         || onYes == null) {
       return false;
     }
-    return voiceCommandProcessor.requestConfirmationFromAssistant(question, onYes);
+    return voiceCommandProcessor.requestConfirmationFromAssistant(question, onYes, onNo);
   }
 
   public boolean startAssistantVoiceListening() {
@@ -6382,6 +6392,15 @@ public class TalkBackService extends AccessibilityServiceCompat
         com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED,
         Feedback.voiceRecognition(
             Feedback.VoiceRecognition.Action.START_LISTENING, /* checkDialog= */ false));
+  }
+
+  public boolean requestVoiceAnswer(String question, java.util.function.Consumer<String> answer) {
+    return voiceCommandProcessor != null && answer != null && question != null && !question.trim().isEmpty()
+        && voiceCommandProcessor.requestAnswerFromAssistant(question, answer);
+  }
+
+  public void cancelAssistantVoiceQuestion() {
+    if (voiceCommandProcessor != null) voiceCommandProcessor.cancelPendingConfirmation();
   }
 
   public void onShutDown() {

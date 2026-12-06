@@ -126,6 +126,13 @@ class VoiceCommandParametersTest {
       300_000L, VoiceCommandParameters.parseDurationMillis("bao thuc 5 phut", keywords))
   }
 
+  @Test fun alarmArithmeticRejectsOverflowAndNegativeDurations() {
+    assertNull(VoiceCommandParameters.parseDurationMillis("báo thức 9223372036854775807 giây", keywords))
+    assertNull(VoiceCommandParameters.parseDurationMillis("báo thức -5 giây", keywords))
+    assertEquals(5000L, VoiceCommandParameters.parseDurationMillis("báo thức sau 5 giây", keywords))
+    assertNull(VoiceCommandParameters.parseClockAlarmMillis("đếm ngược 7 giờ", keywords, 0L))
+  }
+
   @Test
   fun alarmDurationRejectsInvalid() {
     assertNull(VoiceCommandParameters.parseDurationMillis("báo thức", keywords))

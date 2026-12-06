@@ -37,7 +37,7 @@ object VoiceCommandContacts {
   private const val MAX_ROWS = 10_000
 
   /** The most words of a contact's name tried at the start of a message. */
-  private const val MAX_NAME_WORDS = 5
+  private const val MAX_NAME_WORDS = 32
 
   /** A phone number of the contact [name]. */
   data class Number(
@@ -142,14 +142,30 @@ object VoiceCommandContacts {
   @JvmStatic
   fun findAtStart(numbers: List<Number>, text: String): Pair<Found, String>? {
     val words = text.trim().split(Regex("\\s+"))
+    val separator = words.indices.firstOrNull { index ->
+      plain(words[index]) == "rang" || plain(words[index]) == "noi" && words.getOrNull(index + 1)?.let(::plain) == "dung"
+    }
+    if (separator != null) {
+      val name = words.take(separator).joinToString(" ")
+      val found = find(numbers, name)
+      if (found.number == null && found.names.isEmpty()) return null
+      return found to words.drop(separator).joinToString(" ")
+    }
+    val matches = mutableListOf<Pair<Found, String>>()
     for (count in minOf(words.size, MAX_NAME_WORDS) downTo 1) {
       val name = words.take(count).joinToString(" ")
       val found = find(numbers, name).takeIf { it.number != null || it.names.isNotEmpty() }
       if (found != null) {
-        return found to words.drop(count).joinToString(" ")
+        val exact = numbers.any { plain(it.name) == plain(name) }
+        if (exact) matches += found to words.drop(count).joinToString(" ")
       }
     }
-    return null
+    if (matches.isEmpty()) return null
+    if (matches.size == 1) return matches.single()
+    val choices = matches.flatMap { match -> match.first.names.ifEmpty {
+      match.first.number?.let { listOf("${it.name} · ${it.number}") }.orEmpty()
+    } }.distinct()
+    return Found(null, choices) to text
   }
 
   /**
@@ -166,6 +182,12 @@ object VoiceCommandContacts {
       }
     }
     return best
+  }
+
+  @JvmStatic fun textAfterName(text: String, name: String): String {
+    val words = text.trim().split(Regex("\\s+"))
+    val count = name.trim().split(Regex("\\s+")).size
+    return if (plain(words.take(count).joinToString(" ")) == plain(name)) words.drop(count).joinToString(" ") else ""
   }
 
   /** The number to use: the default one, else a mobile one, else the first. */

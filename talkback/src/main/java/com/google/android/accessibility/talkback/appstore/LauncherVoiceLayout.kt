@@ -52,6 +52,8 @@ object LauncherVoiceLayout {
 
   @JvmStatic fun hasPendingWork(): Boolean = pending != null && SystemClock.uptimeMillis() < expiresAt
 
+  @JvmStatic fun cancel() { pending = null }
+
   @Synchronized internal fun take(context: Context): Bundle? {
     if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true || !TalkBackService.isServiceActive()) return null
     val value = pending

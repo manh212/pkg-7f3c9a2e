@@ -2,9 +2,32 @@ package com.google.android.accessibility.talkback.taskassistant
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class OfflineTaskTest {
+  @Test fun repeatedSearchMayKeepResultsButAChangedSearchMustSettle() {
+    val query = node("query", "nhạc Trịnh").copy(text = "nhạc Trịnh")
+    val video = node("video", "Bài A 50 lượt xem", "click")
+    val repeated = OfflineScreenStep.VerifySearch("nhạc Trịnh", setOf(video.label), allowUnchanged = true)
+    assertEquals(OfflineTaskScreen.Decision.Ready, screen(query, video).decide(repeated))
+    assertEquals(OfflineTaskScreen.Decision.Wait, screen(query, video).decide(repeated.copy(allowUnchanged = false)))
+  }
+
+  @Test fun multipleUnfocusedSearchFieldsRequireDisambiguation() {
+    val first = node("one", "Tìm kiếm", "set_text")
+    val second = first.copy(id = "two")
+    assertEquals(OfflineTaskScreen.Decision.Ambiguous, screen(first, second).decide(OfflineScreenStep.SearchCurrent))
+    assertEquals(OfflineTaskScreen.Decision.Ambiguous, screen(first, second).decide(OfflineScreenStep.EnterCurrentQuery("Lan")))
+  }
+
+  @Test fun mediaTitlesCannotMatchOnlyAGenericPrefix() {
+    assertTrue(TaskScreenReader.mediaTitleMatches("Bài A - 3 phút - 100 lượt xem", "Bài A"))
+    assertTrue(TaskScreenReader.mediaTitleMatches("Bài A 50 lượt xem", "Bài A"))
+    assertFalse(TaskScreenReader.mediaTitleMatches("Nhạc - phiên bản một", "Nhạc - phiên bản hai"))
+  }
+
   @Test fun dragMovesANamedItemInADirection() {
     assertEquals(OfflineTaskCommand.Drag("Wi-Fi", "len"), OfflineTaskCommand.parse("Kéo Wi-Fi lên"))
     assertEquals(OfflineTaskCommand.Drag("Lan", "phai"), OfflineTaskCommand.parse("Kéo Lan sang phải"))

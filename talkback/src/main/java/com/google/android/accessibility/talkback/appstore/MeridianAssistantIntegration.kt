@@ -54,6 +54,14 @@ object MeridianAssistantIntegration {
   @Volatile private var cachedVersion: Int = -1
   private val inPluginDispatch = ThreadLocal<Boolean>()
 
+  private fun releasePlugin(context: Context) {
+    val previous = cachedPlugin ?: return
+    runCatching { previous.stop(context) }
+    runCatching { previous.javaClass.getMethod("close", Context::class.java).invoke(previous, context) }
+    cachedPlugin = null
+    cachedVersion = -1
+  }
+
   @JvmStatic
   fun isInstalled(context: Context): Boolean =
     PluginManager.isInstalled(context.applicationContext, PLUGIN_ID)
@@ -62,12 +70,14 @@ object MeridianAssistantIntegration {
   fun syncAssistant(context: Context) {
     val app = context.applicationContext
     if (!PluginManager.isInstalled(app, PLUGIN_ID)) {
+      releasePlugin(app)
       cachedPlugin = null
       cachedVersion = -1
       return
     }
     val version = PluginManager.installedVersion(app, PLUGIN_ID)
     if (cachedPlugin != null && cachedVersion == version) return
+    releasePlugin(app)
     val entryClass =
       PluginManager.readManifest(app, PLUGIN_ID)?.entryClass?.takeIf { it.isNotBlank() }
         ?: ENTRY_CLASS
@@ -85,6 +95,7 @@ object MeridianAssistantIntegration {
   @JvmStatic
   fun getPlugin(context: Context): AssistantPluginBridge? {
     if (!isInstalled(context)) {
+      releasePlugin(context)
       cachedPlugin = null
       cachedVersion = -1
       return null
@@ -129,6 +140,10 @@ object MeridianAssistantIntegration {
     runCatching { cachedPlugin?.stop(context) }
   }
 
+  @JvmStatic fun clearConversation(context: Context) {
+    runCatching { cachedPlugin?.javaClass?.getMethod("clearConversation")?.invoke(cachedPlugin) }
+  }
+
   @JvmStatic
   fun triggerAssistant(context: Context, initialQuery: String? = null): Boolean {
     val plugin = getPlugin(context)
@@ -154,6 +169,7 @@ object MeridianAssistantIntegration {
         if (com.google.android.accessibility.talkback.pause.PauseController.isPaused()) return
         if (context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return
         LogUtils.i(TAG, "reply=%s", text.take(1500))
+        com.google.android.accessibility.talkback.taskassistant.AssistantRequestTrace.note("plugin_reply")
         if (TalkBackService.getInstance() != null) {
           AssistantVoiceSpeaker.get(context)
             .speak(
@@ -178,7 +194,7 @@ object MeridianAssistantIntegration {
 
       override fun runHostVoiceCommand(context: Context, text: String): Boolean {
         val service = TalkBackService.getInstance() ?: return false
-        return TaskAssistant.runFromVoice(service, text)
+        return service.processVoiceCommandFromAssistant(text) || TaskAssistant.runFromVoice(service, text)
       }
 
       override fun openAiPicker(context: Context, onDismiss: Runnable) {

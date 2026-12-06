@@ -66,6 +66,8 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   private var pendingAnswer: ((String?) -> Unit)? = null
   private var pendingQuestion = ""
   private var requestId = 0L
+  private var replacingRequest = false
+  private var voiceTask = false
 
   fun show() {
     if (closed || dialog?.isShowing == true) return
@@ -191,6 +193,8 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   private fun startGoal(goal: String, local: Boolean): String? {
+    voiceTask = false
+    AssistantRequestTrace.begin("reviewed")
     if (!canOperate()) return service.getString(R.string.task_offline_interrupted)
     if (local != TaskAiCatalog.isLocal(prefs)) return service.getString(R.string.task_voice_unavailable)
     draft = goal
@@ -234,11 +238,12 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   override fun ask(question: String, done: (String?) -> Unit) {
+    if (voiceTask && service.requestVoiceAnswer(question) { done(it) }) return
     showAnswerForm(question, "", done)
   }
 
   private fun askOfflineConfirmation(question: String, onYes: () -> Unit): Boolean {
-    if (service.requestVoiceConfirmation(question, onYes)) return true
+    if (service.requestVoiceConfirmation(question, onYes, { offline.cancel() })) return true
     confirm(question) { approved ->
       if (approved && canOperate()) onYes() else offline.cancel()
     }
@@ -283,6 +288,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   override fun confirm(question: String, done: (Boolean) -> Unit) {
+    if (voiceTask && service.requestVoiceConfirmation(question, { done(true) }, { done(false) })) return
     var resolved = false
     val finish: (Boolean) -> Unit = { accepted ->
       if (!resolved) {
@@ -345,7 +351,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       announce(service.getString(R.string.task_offline_interrupted), interrupt = true)
       return true
     }
-    if (engine?.busy != true) return false
+    if (engine?.active != true) return false
     engine?.cancel()
     return true
   }
@@ -402,7 +408,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
             step.operation in setOf(TaskOperation.OPEN_APP, TaskOperation.BACK, TaskOperation.HOME,
               TaskOperation.WAIT) -> step
             step.node.isBlank() && step.label.isNotBlank() -> resolveLabeled(fresh, step)?.let { step.copy(node = it) }
-            fresh.screen.fingerprint == screen.fingerprint -> step
+            fresh.screen.fingerprint == screen.fingerprint && step.operation != TaskOperation.DRAG -> step
             else -> resolveTarget(screen, step, fresh)?.let { step.copy(node = it) }
           }
           if (effective == null) TaskExecution.STALE
@@ -459,12 +465,14 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
 
   private fun matchesName(fresh: String, planned: String): Boolean {
     if (fresh.isBlank() || planned.isBlank()) return fresh.isBlank() && planned.isBlank()
-    return TaskProtocol.labelScore(planned, fresh) > 0
+    return TaskProtocol.labelScore(planned, fresh) >= 400
   }
 
   override fun changed(state: TaskState, message: String) {
     if (closed || state == lastState) return
     lastState = state
+    AssistantRequestTrace.note("task_state=$state")
+    if (replacingRequest) return
     val displayMessage = formatUserMessage(message)
     LogUtils.i("TaskAssistant", "request=%d state=%s message=%s", requestId, state, displayMessage)
     when (state) {
@@ -538,6 +546,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   override fun cancelOperations() {
     AssistantSoundEffects.stopAiThinkingPulse()
     epoch.incrementAndGet()
+    service.cancelAssistantVoiceQuestion()
     pendingAnswer = null
     pendingQuestion = ""
     if (plannerHandle.isInitialized()) planner.cancel()
@@ -573,6 +582,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       return !problem.isNullOrBlank()
     }
     draft = trimmed
+    voiceTask = true
     dismissDialog()
     cancelVoice()
     offline.cancel()
@@ -598,8 +608,23 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     dismissDialog()
   }
 
+  private fun cancelRequest() {
+    replacingRequest = true
+    try {
+      cancelVoice()
+      offline.cancel()
+      engine?.takeIf { it.active }?.cancel()
+      pendingAnswer = null
+      dismissDialog()
+    } finally {
+      replacingRequest = false
+    }
+  }
+
   companion object {
     private var instance: TaskAssistant? = null
+
+    @JvmStatic fun cancelForNewRequest() { instance?.cancelRequest() }
 
     @JvmStatic fun show(service: TalkBackService) {
       val controller = instance ?: TaskAssistant(service).also { instance = it }
@@ -609,7 +634,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     @JvmStatic fun runStructuredFromVoice(service: TalkBackService, goal: String): Boolean {
       val command = OfflineTaskCommand.parse(goal)
       if (command !is OfflineTaskCommand.Sequence && command !is OfflineTaskCommand.Media) return false
-      if (command is OfflineTaskCommand.Media && service.getSystemService(android.media.AudioManager::class.java)?.isMusicActive != true &&
+      if (command is OfflineTaskCommand.Media && !command.playing && service.getSystemService(android.media.AudioManager::class.java)?.isMusicActive != true &&
           service.rootInActiveWindow?.packageName?.toString() != "com.google.android.youtube") return false
       return runOfflineFromVoice(service, goal)
     }
@@ -640,7 +665,12 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
 
     @JvmStatic fun onKeyEvent(event: KeyEvent): Boolean = instance?.keyEvent(event) == true
 
-    @JvmStatic fun closeService() { instance?.close(); instance = null }
+    @JvmStatic fun closeService() {
+      instance?.close()
+      instance = null
+      com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandCallDialog.dismissAll()
+      com.google.android.accessibility.talkback.appstore.LauncherVoiceLayout.cancel()
+    }
 
     @JvmStatic fun onVoiceResult(token: Long, text: String?) {
       instance?.voiceResult(token, text)
@@ -651,9 +681,9 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     } == true
 
     @JvmStatic fun diagnostics(): String {
-      val controller = instance ?: return "Assistant controller not initialized\n"
+      val controller = instance ?: return "Screen task controller not initialized\n" + AssistantRequestTrace.diagnostics()
       return "Request: ${controller.requestId}\nState: ${controller.engine?.state ?: TaskState.IDLE}\n" +
-        "Voice input pending: ${controller.voicePending}\nOffline sequence active: ${controller.offline.active}\n" + controller.offline.diagnostics()
+        "Voice input pending: ${controller.voicePending}\nOffline sequence active: ${controller.offline.active}\n" + controller.offline.diagnostics() + AssistantRequestTrace.diagnostics()
     }
   }
 }

@@ -60,7 +60,8 @@ object VoiceCommandMatcher {
       var score = 0.0
       for (form in forms(entry.phrase)) {
         for (spokenForm in spokenForms) {
-          score = maxOf(score, score(spokenForm, form))
+          val value = score(spokenForm, form)
+          score = maxOf(score, if (value == 1.0 && normalize(spoken) != normalize(entry.phrase)) 0.97 else value)
         }
       }
       val current = best
@@ -73,6 +74,7 @@ object VoiceCommandMatcher {
     }
     val winner = best ?: return null
     if (winner.score < MIN_SCORE) return null
+    if (winner.score == 1.0 && runnerUp == 1.0) return null
     // An exact match needs no margin; anything else must clearly beat the runner-up.
     if (winner.score < 1.0 && winner.score - runnerUp < MIN_MARGIN) return null
     return winner

@@ -21,11 +21,13 @@ object VoiceCommandMessageSender {
   internal fun recipientVisible(screen: TaskScreen, name: String, number: String): Boolean {
     val wantedName = TaskProtocol.normalize(name)
     val wantedNumber = normalizedNumber(number)
-    return screen.nodes.filter { "set_text" !in it.actions }.any { node ->
-      (node.label.split(';') + screen.title).any { label ->
+    val headers = screen.nodes.filter { node ->
+      "set_text" !in node.actions && Regex("(?:^|[_/])(title|toolbar|recipient|contact|conversation_name|address)(?:$|[_/])")
+        .containsMatchIn(node.viewId.lowercase())
+    }.flatMap { it.label.split(';') } + screen.title
+    return headers.any { label ->
         wantedNumber.isBlank() && wantedName.isNotBlank() && TaskProtocol.normalize(label) == wantedName ||
           wantedNumber.length >= 7 && normalizedNumber(label) == wantedNumber
-      }
     }
   }
 

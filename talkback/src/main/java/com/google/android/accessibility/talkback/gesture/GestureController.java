@@ -380,6 +380,10 @@ public class GestureController {
     performAction(action, eventId, null, false, false);
   }
 
+  public boolean tryPerformAction(String action, EventId eventId) {
+    return performAction(action, eventId, null, false, false);
+  }
+
   public boolean replayTwoFingerScroll(android.graphics.Path path, long duration) {
     RecentUserInput.mark();
     return pullToRefresh.replayScroll(path, duration);
@@ -407,7 +411,7 @@ public class GestureController {
     performAction(action, eventId, menuTarget, true, false);
   }
 
-  private void performAction(
+  private boolean performAction(
       String action,
       EventId eventId,
       @Nullable AccessibilityNodeInfoCompat menuTarget,
@@ -1014,9 +1018,9 @@ public class GestureController {
       // For customized gesture(s) which perform the "Activate"/click action, they are regarded
       // the same behavior as the native "Double-Tap" gesture.
       if (selectorController.activateLiveRecognition()) {
-        return;
+        return true;
       } else if (selectorController.activateClipboardHistory()) {
-        return;
+        return true;
       } else if (doubleTap
           && (SelectorController.getCurrentSetting(service) != Setting.ACTIONS
               || !selectorController.hasSelectedCustomAction())
@@ -1025,7 +1029,7 @@ public class GestureController {
               eventId,
               pipeline,
               actorState.getDirectionNavigation().getCurrentGranularity())) {
-        return;
+        return true;
       } else if (SelectorController.getCurrentSetting(service).equals(Setting.ACTIONS)) {
         selectorController.activateCurrentAction(eventId);
       } else {
@@ -1398,6 +1402,7 @@ public class GestureController {
       // Show failure hint if perform action fail.
       pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
     }
+    return result;
   }
 
   public boolean isFingerprintGestureAssigned(int fingerprintGestureId) {

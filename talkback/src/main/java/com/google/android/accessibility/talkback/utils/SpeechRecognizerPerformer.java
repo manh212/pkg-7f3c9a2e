@@ -338,6 +338,13 @@ public class SpeechRecognizerPerformer {
     }
   }
 
+  public void cancelListening() {
+    sessionActive = false;
+    executeCommandDelayHandler.removeCallbacksAndMessages(null);
+    stopListeningDelayHandler.removeMessages();
+    reset();
+  }
+
   private void listenWithDictation() {
     if (dictating) {
       SandflyDictation.stop();

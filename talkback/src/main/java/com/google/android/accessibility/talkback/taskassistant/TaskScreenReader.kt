@@ -62,8 +62,8 @@ class TaskScreenReader(private val service: AccessibilityService) {
     }
     val packageName = root.packageName?.toString() ?: error("Không xác định được ứng dụng")
     val title = window.title?.toString().orEmpty()
-    val fingerprint = if (includeStructure) "" else {
-      val signature = "$packageName:${window.id}:$title:${nodes.joinToString { it.json().toString() }}"
+    val fingerprint = run {
+      val signature = "$packageName:${window.id}:$title:${nodes.filter { it.label.isNotBlank() || it.actions.isNotEmpty() }.joinToString { it.json().apply { remove("id") }.toString() }}"
       MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }
     }
     return CapturedTaskScreen(TaskScreen(sequence.incrementAndGet(), packageName, title, fingerprint, nodes, pending.isNotEmpty()), window.id, handles)
@@ -79,14 +79,27 @@ class TaskScreenReader(private val service: AccessibilityService) {
     if (expectedTitle != null) {
       val title = controller.metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).orEmpty()
       if (title.isBlank()) return@runCatching null
-      val expected = expectedTitle.substringBefore(" - ").trim()
-      if (TaskProtocol.labelScore(title, expected) < 800 && TaskProtocol.labelScore(expected, title) < 800) return@runCatching false
+      if (!mediaTitleMatches(expectedTitle, title)) return@runCatching false
     }
     when (controller.playbackState?.state) {
       android.media.session.PlaybackState.STATE_PLAYING -> true
       android.media.session.PlaybackState.STATE_PAUSED, android.media.session.PlaybackState.STATE_STOPPED -> false
       else -> null
     }
+  }.getOrNull()
+
+  fun setMediaPlaying(playing: Boolean): String? = runCatching {
+    val manager = service.getSystemService(android.media.session.MediaSessionManager::class.java) ?: return@runCatching null
+    val listener = android.content.ComponentName(service,
+      com.google.android.accessibility.talkback.notificationlist.NotificationListService::class.java)
+    val sessions = manager.getActiveSessions(listener)
+    val foreground = service.rootInActiveWindow?.packageName?.toString()
+    val matching = sessions.filter { it.packageName == foreground }
+    val target = (if (matching.isNotEmpty()) matching else sessions).singleOrNull() ?: return@runCatching null
+    val action = if (playing) android.media.session.PlaybackState.ACTION_PLAY else android.media.session.PlaybackState.ACTION_PAUSE
+    if ((target.playbackState?.actions ?: 0L) and action == 0L) return@runCatching null
+    if (playing) target.transportControls.play() else target.transportControls.pause()
+    target.packageName
   }.getOrNull()
 
   private fun withStructure(
@@ -235,5 +248,10 @@ class TaskScreenReader(private val service: AccessibilityService) {
 
   companion object {
     private const val DRAG_MS = 400L
+
+    internal fun mediaTitleMatches(expected: String, actual: String): Boolean {
+      val title = expected.replace(Regex("\\s+(?:[-•·,]\\s*)?(?:\\d[\\d., ]*\\s*(?:lượt xem|views|phút|minutes?|giây|seconds?|giờ|hours?)|\\d{1,2}:\\d{2}).*$", RegexOption.IGNORE_CASE), "").trim()
+      return TaskProtocol.normalize(title) == TaskProtocol.normalize(actual) && title.isNotBlank()
+    }
   }
 }

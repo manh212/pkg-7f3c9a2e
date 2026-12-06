@@ -34,6 +34,9 @@ object VoiceControlIntent {
     val volume = Regex("\\bam luong\\b").containsMatchIn(cleaned)
     if (speed && volume) return Adjustment(null, problem = "Hãy nêu một cài đặt: tốc độ đọc hoặc âm lượng")
     val media = Regex("\\b(nhac|video|phim|da phuong tien)\\b").containsMatchIn(cleaned)
+    if (volume && media && Regex("\\b(giong|doc|noi)\\b").containsMatchIn(cleaned)) {
+      return Adjustment(null, problem = "Hãy nêu một cài đặt: âm lượng giọng đọc hoặc âm lượng nhạc")
+    }
     val kind = when {
       speed -> VoiceCommandParameters.PercentKind.SPEECH_RATE
       volume && media -> VoiceCommandParameters.PercentKind.MEDIA_VOLUME

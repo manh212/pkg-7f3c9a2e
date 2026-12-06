@@ -59,6 +59,37 @@ class TaskAssistantEntryTest {
   @Test fun typedTextRunsThroughTheExecuteButton() {
     checkVoiceReview(offline = null)
   }
+
+  @Test fun structuralCaptureKeepsTheSameScreenFingerprintForConfirmedDragging() {
+    val service = Robolectric.buildService(TalkBackService::class.java).get()
+    val root = AccessibilityNodeInfo.obtain().apply {
+      packageName = "example.app"
+      isVisibleToUser = true
+      isEnabled = true
+    }
+    val child = AccessibilityNodeInfo.obtain().apply {
+      packageName = "example.app"
+      text = "Mục kéo"
+      isVisibleToUser = true
+      isEnabled = true
+      isClickable = true
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+    }
+    shadowOf(root).addChild(child)
+    val window = AccessibilityWindowInfo.obtain()
+    shadowOf(window).apply {
+      setId(root.windowId)
+      setType(AccessibilityWindowInfo.TYPE_APPLICATION)
+      setRoot(root)
+      setFocused(true)
+    }
+    (shadowOf(service) as ControlShadow).shown = listOf(window)
+    val reader = TaskScreenReader(service)
+    val planned = reader.read().screen
+    val structural = reader.read(includeStructure = true).screen
+    assertTrue(planned.fingerprint.isNotBlank())
+    assertEquals(planned.fingerprint, structural.fingerprint)
+  }
   @Test fun offlineSpeechRequiresReviewBeforeExecution() {
     checkVoiceReview(offline = true)
   }

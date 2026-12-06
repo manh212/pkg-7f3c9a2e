@@ -121,8 +121,13 @@ object VoiceCommandDeviceActions {
     }
     if (tryAssistContext(context, norm, speak)) return true
     if (tryWebSearch(context, command, norm, speak)) return true
-    if (tryWidgetLaunch(context, command, norm, speak)) return true
-    if (tryBrightness(context, norm, speak)) return true
+    try {
+      if (tryWidgetLaunch(context, command, norm, speak)) return true
+    } catch (_: AmbiguousMatch) {
+      speak("Có nhiều chức năng gần tên này. Hãy nói tên đầy đủ")
+      return true
+    }
+    if (tryBrightness(context, command, norm, speak)) return true
     if (tryDeviceSwitch(context, norm, speak)) return true
     return false
   }
@@ -173,6 +178,11 @@ object VoiceCommandDeviceActions {
 
     // 1. Installed Meridian plugins & plugin commands (e.g. Recorder, QR, OCR, Guided Photo).
     val plugins = runCatching { PluginManager.listInstalledPlugins(context) }.getOrDefault(emptyList())
+    val matches = plugins.sumOf { manifest ->
+      (if (matchesName(query, manifest.name ?: manifest.id) || matchesName(query, manifest.id)) 1 else 0) +
+        manifest.commands.count { matchesName(query, it.title) }
+    }
+    if (matches > 1) throw AmbiguousMatch()
     for (manifest in plugins) {
       val name = manifest.name ?: manifest.id
       if (matchesName(query, name) || matchesName(query, manifest.id)) {
@@ -280,8 +290,10 @@ object VoiceCommandDeviceActions {
   private fun matchesName(query: String, candidate: String): Boolean {
     val norm = plain(candidate)
     if (norm.isEmpty()) return false
-    return norm == query || norm.contains(query) || query.contains(norm)
+    return norm == query
   }
+
+  private class AmbiguousMatch : IllegalArgumentException()
 
   private fun <T> bestMatch(query: String, items: List<T>, labelOf: (T) -> String): T? {
     var best: T? = null
@@ -300,6 +312,20 @@ object VoiceCommandDeviceActions {
         bestScore = score
         best = item
       }
+    }
+    if (bestScore > 0) {
+      val chosen = plain(labelOf(best!!))
+      if (items.count { plain(labelOf(it)) == chosen } > 1) throw AmbiguousMatch()
+      val competing = items.filter { it !== best }.any {
+        val name = plain(labelOf(it))
+        when (bestScore) {
+          100 -> name == query
+          80 -> name.startsWith("$query ") || name.endsWith(" $query")
+          60 -> name.contains(query)
+          else -> query.contains(name) && name.length >= 3
+        }
+      }
+      if (competing) throw AmbiguousMatch()
     }
     return best
   }
@@ -335,9 +361,10 @@ object VoiceCommandDeviceActions {
       )
       return true
     }
-    val change = controls.setSwitch(spec.control, targetOn) {}
+    val change = controls.setSwitch(spec.control, targetOn) { speak("Chưa đổi được $label. Hãy kiểm tra trong cài đặt") }
     when (change) {
-      QuickControls.Change.DONE, QuickControls.Change.STARTED ->
+      QuickControls.Change.STARTED -> speak("Đang thay đổi $label")
+      QuickControls.Change.DONE ->
         speak(
           context.getString(
             if (targetOn) R.string.voice_device_turned_on else R.string.voice_device_turned_off,
@@ -358,9 +385,15 @@ object VoiceCommandDeviceActions {
     return true
   }
 
-  private fun tryBrightness(context: Context, norm: String, speak: (String) -> Unit): Boolean {
+  private fun tryBrightness(context: Context, raw: String, norm: String, speak: (String) -> Unit): Boolean {
     val controls = quickControls(context)
     val state = controls.slider(QuickControl.BRIGHTNESS)
+    VoiceBrightnessIntent.parse(raw)?.let { adjustment ->
+      if (adjustment.problem != null) { speak(adjustment.problem); return true }
+      val target = adjustment.absolute ?: state?.let { (it.value + (adjustment.delta ?: 0)).coerceIn(it.min, it.max) }
+        ?: return openBrightnessFallback(context, controls, speak)
+      return applyBrightness(context, controls, target, speak)
+    }
 
     if (increaseBrightness.any { norm == it || norm.startsWith("$it ") }) {
       val s = state ?: return openBrightnessFallback(context, controls, speak)
@@ -391,9 +424,10 @@ object VoiceCommandDeviceActions {
     percent: Int,
     speak: (String) -> Unit,
   ): Boolean {
-    val change = controls.setSlider(QuickControl.BRIGHTNESS, percent) {}
+    val change = controls.setSlider(QuickControl.BRIGHTNESS, percent) { speak("Chưa đổi được độ sáng. Hãy kiểm tra quyền cài đặt") }
     when (change) {
-      QuickControls.Change.DONE, QuickControls.Change.STARTED ->
+      QuickControls.Change.STARTED -> speak("Đang thay đổi độ sáng")
+      QuickControls.Change.DONE ->
         speak(context.getString(R.string.voice_device_brightness_set, percent))
       QuickControls.Change.OPENED ->
         speak(

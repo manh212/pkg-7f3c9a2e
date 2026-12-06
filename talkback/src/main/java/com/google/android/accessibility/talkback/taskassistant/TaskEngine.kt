@@ -41,6 +41,8 @@ class TaskEngine(
   private var verificationChecks = 0
   private var elapsedActive = 0L
   private var activeSince: Long? = null
+  private var verifiedDraft = ""
+  private var submittedDraft = ""
 
   val busy: Boolean
     get() = state in setOf(TaskState.OBSERVING, TaskState.PLANNING, TaskState.EXECUTING)
@@ -63,6 +65,8 @@ class TaskEngine(
     pendingSteps = null
     verification = null
     verificationChecks = 0
+    verifiedDraft = ""
+    submittedDraft = ""
     elapsedActive = 0L
     activeSince = null
     observe()
@@ -145,6 +149,7 @@ class TaskEngine(
           return@observe
         }
         verification = null
+        if (pendingVerification.operation == TaskOperation.SET_TEXT) verifiedDraft = pendingVerification.text
         verificationChecks = 0
         pendingChange = null
       }
@@ -187,6 +192,11 @@ class TaskEngine(
               correction && conversation.takeLast(2).any(TaskProtocol::needsCurrentEvidence)
             require(!needsEvidence || step.evidence.isNotBlank()) {
               "Cần đọc nguồn dữ liệu hiện tại trước khi trả lời. Hãy hỏi lại nếu thiếu địa điểm hoặc thông tin cần thiết"
+            }
+          }
+          if (step?.operation == TaskOperation.DONE) {
+            require(TaskProtocol.completionVerified(goal, screen, step, submittedDraft)) {
+              "Chưa có kết quả đúng với yêu cầu. Hãy kiểm tra trạng thái thực tế hoặc hỏi người dùng"
             }
           }
           parseFailures = 0
@@ -275,6 +285,11 @@ class TaskEngine(
       when (outcome) {
         TaskExecution.PERFORMED -> {
           failures = 0
+          val acted = screen.nodes.firstOrNull { it.id == step.node }?.label ?: step.label
+          if (step.operation in setOf(TaskOperation.CLICK, TaskOperation.PRESS_ENTER) &&
+              TaskProtocol.normalize(acted) in setOf("gui", "send", "gui tin nhan", "send message", "gui sms")) {
+            submittedDraft = verifiedDraft
+          }
           pendingChange = if (step.operation in setOf(TaskOperation.WAIT, TaskOperation.FOCUS)) null else screen.fingerprint
           verification = if (step.operation in setOf(TaskOperation.OPEN_APP, TaskOperation.SET_TEXT)) {
             val targetNode = screen.nodes.firstOrNull { it.id == step.node }
