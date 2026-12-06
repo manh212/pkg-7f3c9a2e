@@ -189,6 +189,8 @@
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.collapse.CollapseScript$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.collapse.CollapsedItem { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.collapse.CollapsedItem$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.collapse.ItemScan { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.collapse.ItemScan$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.contextmenu.ContextMenu { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.contextmenu.ContextMenu$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.contextmenu.ContextMenuItem { *; }
