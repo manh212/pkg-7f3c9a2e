@@ -1,8 +1,8 @@
 package com.google.android.accessibility.talkback.taskassistant
 
-enum class TaskState { IDLE, OBSERVING, PLANNING, EXECUTING, PAUSED, FINISHED, FAILED, CANCELLED }
+enum class TaskState { IDLE, OBSERVING, PLANNING, EXECUTING, ASKING, CONFIRMING, PAUSED, FINISHED, FAILED, CANCELLED }
 
-enum class TaskExecution { PERFORMED, STALE, FAILED }
+enum class TaskExecution { PERFORMED, STALE, FAILED, AMBIGUOUS }
 
 interface TaskHost {
   fun observe(done: (Result<TaskScreen>) -> Unit)
@@ -10,11 +10,18 @@ interface TaskHost {
     TaskProtocol.prompt(goal, screen, apps, history)
   fun plan(prompt: String, done: (Result<String>) -> Unit)
   fun execute(screen: TaskScreen, step: TaskStep, done: (TaskExecution) -> Unit)
+  fun ask(question: String, done: (String?) -> Unit) { done(null) }
+  fun confirm(question: String, done: (Boolean) -> Unit) { done(false) }
+  fun monotonicMillis(): Long = System.nanoTime() / 1_000_000L
   fun changed(state: TaskState, message: String)
   fun cancelOperations()
 }
 
-class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
+class TaskEngine(
+  private val host: TaskHost,
+  private val apps: List<TaskApp>,
+  private val conversation: List<String> = emptyList(),
+) {
   var state = TaskState.IDLE
     private set
   var goal = ""
@@ -30,18 +37,23 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
   private var pendingSteps: ArrayDeque<TaskStep>? = null
   private val history = ArrayDeque<String>()
   private val repeated = HashMap<String, Int>()
+  private var verification: TaskStep? = null
+  private var verificationChecks = 0
+  private var elapsedActive = 0L
+  private var activeSince: Long? = null
 
   val busy: Boolean
     get() = state in setOf(TaskState.OBSERVING, TaskState.PLANNING, TaskState.EXECUTING)
 
   val active: Boolean
-    get() = busy || state == TaskState.PAUSED
+    get() = busy || state in setOf(TaskState.PAUSED, TaskState.ASKING, TaskState.CONFIRMING)
 
   fun start(request: String) {
     require(request.isNotBlank() && request.length <= 4000)
     invalidate()
     goal = request.trim()
     history.clear()
+    conversation.takeLast(6).forEach(::addHistory)
     repeated.clear()
     steps = 0
     failures = 0
@@ -49,6 +61,10 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
     unchanged = 0
     pendingChange = null
     pendingSteps = null
+    verification = null
+    verificationChecks = 0
+    elapsedActive = 0L
+    activeSince = null
     observe()
   }
 
@@ -56,6 +72,7 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
     if (!active) return
     invalidate()
     pendingSteps = null
+    verification = null
     setState(TaskState.PAUSED, "Đã tạm dừng")
   }
 
@@ -80,6 +97,9 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
   }
 
   private fun setState(next: TaskState, text: String) {
+    val now = host.monotonicMillis()
+    activeSince?.let { elapsedActive += (now - it).coerceAtLeast(0) }
+    activeSince = if (next in setOf(TaskState.OBSERVING, TaskState.PLANNING, TaskState.EXECUTING)) now else null
     state = next
     message = text
     host.changed(next, text)
@@ -92,17 +112,48 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
   }
 
   private fun observe() {
+    if (!withinBudget()) return
     setState(TaskState.OBSERVING, "Đang đọc màn hình")
     val token = ++generation
     host.observe { result ->
       if (generation != token || state != TaskState.OBSERVING) return@observe
+      if (!withinBudget()) return@observe
       val screen = result.getOrElse { fail("Không đọc được màn hình. ${it.message.orEmpty()}"); return@observe }
+      val pendingVerification = verification
+      if (pendingVerification != null) {
+        val verified = when (pendingVerification.operation) {
+          TaskOperation.OPEN_APP -> screen.packageName == pendingVerification.packageName
+          TaskOperation.SET_TEXT -> screen.packageName == pendingVerification.packageName && screen.nodes.any {
+            "set_text" in it.actions && it.text == pendingVerification.text &&
+              (pendingVerification.viewId.isBlank() || it.viewId == pendingVerification.viewId) &&
+              (pendingVerification.viewId.isNotBlank() || pendingVerification.label.isBlank() ||
+                screen.nodes.count { node -> "set_text" in node.actions } == 1 ||
+                TaskProtocol.labelScore(pendingVerification.label, it.label) > 0)
+          }
+          else -> true
+        }
+        if (!verified) {
+          verificationChecks++
+          if (verificationChecks < 3) { observe(); return@observe }
+          verification = null
+          pendingSteps = null
+          pendingChange = null
+          failures++
+          if (failures >= 3) { fail("Đã dừng vì chưa xác minh được kết quả thao tác"); return@observe }
+          addHistory("The last ${pendingVerification.operation.wire} was not verified. Do not send, call or continue the old sequence. Recheck the intended app and input.")
+          plan(screen)
+          return@observe
+        }
+        verification = null
+        verificationChecks = 0
+        pendingChange = null
+      }
       if (pendingChange == screen.fingerprint) {
         unchanged++
         if (unchanged < 3) { observe(); return@observe }
         pendingChange = null
         unchanged = 0
-        if (pendingSteps != null) { executeNextSequence(screen); return@observe }
+        pendingSteps = null
         addHistory("The last action did not change the screen. Try another way: a different node, wait for loading, scroll, or try a different target.")
         plan(screen)
         return@observe
@@ -115,6 +166,7 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
   }
 
   private fun plan(screen: TaskScreen) {
+    if (!withinBudget()) return
     setState(TaskState.PLANNING, "Đang chọn bước tiếp theo")
     val token = generation
     val prompt = runCatching { host.createPrompt(goal, screen, apps, history.toList()) }.getOrElse {
@@ -123,16 +175,32 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
     }
     host.plan(prompt) { result ->
       if (token != generation || state != TaskState.PLANNING) return@plan
+      if (!withinBudget()) return@plan
       val answer = result.getOrElse { fail("AI không trả lời được. ${it.message.orEmpty()}"); return@plan }
       val plan = try {
-        TaskProtocol.parsePlan(answer, screen, apps).also { parseFailures = 0 }
+        TaskProtocol.parsePlan(answer, screen, apps).also { parsed ->
+          val step = (parsed as? TaskProtocol.TaskPlan.Single)?.step
+          if (step?.operation == TaskOperation.ANSWER) {
+            require(TaskProtocol.isInformationGoal(goal)) { "Cần kiểm chứng thao tác trước khi báo hoàn tất" }
+            val correction = Regex("^(khong|con|y toi la|toi muon biet)\\b").containsMatchIn(TaskProtocol.normalize(goal))
+            val needsEvidence = TaskProtocol.needsCurrentEvidence(goal) ||
+              correction && conversation.takeLast(2).any(TaskProtocol::needsCurrentEvidence)
+            require(!needsEvidence || step.evidence.isNotBlank()) {
+              "Cần đọc nguồn dữ liệu hiện tại trước khi trả lời. Hãy hỏi lại nếu thiếu địa điểm hoặc thông tin cần thiết"
+            }
+          }
+          parseFailures = 0
+        }
+      } catch (e: TaskProtocol.CredentialRejectedException) {
+        fail(e.message ?: "Hãy tự nhập thông tin đăng nhập trong ứng dụng")
+        return@plan
       } catch (e: Exception) {
         if (parseFailures < 1) {
           parseFailures++
-          addHistory("AI trả lời sai định dạng: ${e.message.orEmpty()}. Hãy trả lại đúng định dạng: mỗi bước trong chuỗi phải có nhãn hiển thị, bước set_text phải có cả nhãn và nội dung.")
+          addHistory("Phản hồi bị từ chối: ${e.message.orEmpty().take(300)}. Sửa đúng nguyên nhân này. Mỗi bước thao tác cần nhãn hiển thị, set_text cần nhãn và nội dung. Có thể trả ask hoặc answer cho câu hỏi.")
           plan(screen)
         } else {
-          fail("AI trả lời thiếu tên mục cần ấn nên không thực hiện được. Hãy giao lại việc.")
+          fail("Không thực hiện được phản hồi AI. ${e.message?.take(300) ?: "Phản hồi sai định dạng"}")
         }
         return@plan
       }
@@ -143,6 +211,7 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
             TaskOperation.DONE -> {
               host.observe verified@ { latest ->
                 if (generation != token || state != TaskState.PLANNING) return@verified
+                if (!withinBudget()) return@verified
                 val current = latest.getOrElse { fail("Không kiểm chứng được kết quả tác vụ"); return@verified }
                 if (current.fingerprint != screen.fingerprint) {
                   addHistory("Screen changed before completion was verified. Re-evaluate the goal.")
@@ -153,7 +222,11 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
                 }
               }
             }
-            TaskOperation.ASK -> fail(step.message)
+            TaskOperation.ANSWER -> {
+              invalidate()
+              setState(TaskState.FINISHED, step.message)
+            }
+            TaskOperation.ASK -> askForDetails(step.message)
             else -> execute(screen, step)
           }
         }
@@ -178,6 +251,17 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
   }
 
   private fun execute(screen: TaskScreen, step: TaskStep) {
+    if (!withinBudget()) return
+    val question = TaskProtocol.confirmationMessage(screen, step)
+    if (question != null && !step.confirmed) {
+      setState(TaskState.CONFIRMING, question)
+      val token = generation
+      host.confirm(question) { approved ->
+        if (generation != token || state != TaskState.CONFIRMING) return@confirm
+        if (approved) execute(screen, step.copy(confirmed = true)) else cancel()
+      }
+      return
+    }
     val target = if (step.node.isNotBlank()) step.node else step.label
     val signature = "${screen.fingerprint}:${step.operation}:$target:${step.packageName}"
     val attempts = (repeated[signature] ?: 0) + 1
@@ -191,7 +275,13 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
       when (outcome) {
         TaskExecution.PERFORMED -> {
           failures = 0
-          pendingChange = if (step.operation == TaskOperation.WAIT) null else screen.fingerprint
+          pendingChange = if (step.operation in setOf(TaskOperation.WAIT, TaskOperation.FOCUS)) null else screen.fingerprint
+          verification = if (step.operation in setOf(TaskOperation.OPEN_APP, TaskOperation.SET_TEXT)) {
+            val targetNode = screen.nodes.firstOrNull { it.id == step.node }
+            step.copy(viewId = step.viewId.ifBlank { targetNode?.viewId.orEmpty() },
+              packageName = if (step.operation == TaskOperation.SET_TEXT) screen.packageName else step.packageName)
+          } else null
+          verificationChecks = 0
           addHistory("Action ${step.operation.wire} on ${screen.packageName}: ${screen.nodes.firstOrNull { it.id == step.node }?.label.orEmpty().take(160)}${step.label.take(160)}. Await observable result.")
         }
         TaskExecution.STALE -> {
@@ -204,6 +294,11 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
           pendingSteps = null
           addHistory("Action failed. Do not repeat the same action blindly.")
         }
+        TaskExecution.AMBIGUOUS -> {
+          pendingSteps = null
+          askForDetails("Có nhiều mục trùng tên. Bạn muốn chọn mục nào?")
+          return@execute
+        }
       }
       if (failures >= 3) fail("Đã dừng vì không thể thực hiện đúng thao tác") else observe()
     }
@@ -212,5 +307,28 @@ class TaskEngine(private val host: TaskHost, private val apps: List<TaskApp>) {
   private fun addHistory(text: String) {
     history.addLast(text)
     while (history.size > 12) history.removeFirst()
+  }
+
+  private fun askForDetails(question: String) {
+    setState(TaskState.ASKING, question)
+    val token = generation
+    host.ask(question) { response ->
+      if (generation != token || state != TaskState.ASKING) return@ask
+      val text = response?.trim().orEmpty()
+      if (text.isEmpty()) { cancel(); return@ask }
+      if (goal.length + text.length + "\nThông tin bổ sung: ".length > 4000) { fail("Thông tin bổ sung quá dài"); return@ask }
+      addHistory("Assistant asked: $question")
+      addHistory("User clarified: $text")
+      goal += "\nThông tin bổ sung: $text"
+      pendingSteps = null
+      observe()
+    }
+  }
+
+  private fun withinBudget(): Boolean {
+    val elapsed = elapsedActive + (activeSince?.let { (host.monotonicMillis() - it).coerceAtLeast(0) } ?: 0)
+    if (steps < 40 && elapsed < 10 * 60_000L) return true
+    fail(if (steps >= 40) "Đã dừng sau 40 bước" else "Đã dừng sau 10 phút thực hiện")
+    return false
   }
 }

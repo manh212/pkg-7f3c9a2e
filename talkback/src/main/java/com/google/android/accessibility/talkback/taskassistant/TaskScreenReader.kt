@@ -52,7 +52,7 @@ class TaskScreenReader(private val service: AccessibilityService) {
         val item = TaskNode(id, label, node.viewIdResourceName.orEmpty(),
           node.className?.toString()?.substringAfterLast('.').orEmpty(),
           actions, if (node.isCheckable) node.isChecked else null)
-        nodes += if (includeStructure) withStructure(item, node, parent) else item
+        nodes += withStructure(item, node, parent)
         handles[id] = node
         childParent = id
       }

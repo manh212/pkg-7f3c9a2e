@@ -13,6 +13,15 @@ class TaskEngineTest {
     var execution: ((TaskExecution) -> Unit)? = null
     var performed = 0
     var cancellations = 0
+    var autoConfirm = true
+    var confirmation: ((Boolean) -> Unit)? = null
+    var question: ((String?) -> Unit)? = null
+    var clock = 0L
+    override fun confirm(question: String, done: (Boolean) -> Unit) {
+      if (autoConfirm) done(true) else confirmation = done
+    }
+    override fun ask(question: String, done: (String?) -> Unit) { this.question = done }
+    override fun monotonicMillis(): Long = clock
     override fun observe(done: (Result<TaskScreen>) -> Unit) { observation = done }
     override fun plan(prompt: String, done: (Result<String>) -> Unit) { lastPrompt = prompt; answer = done }
     override fun execute(screen: TaskScreen, step: TaskStep, done: (TaskExecution) -> Unit) { performed++; execution = done }
@@ -26,6 +35,91 @@ class TaskEngineTest {
     TaskNode("n0", "Phụ đề", "captions", "Switch", setOf("click"), false),
     TaskNode("n1", "Gửi", "send", "Button", setOf("click")),
   ))
+
+  @Test fun aLateConfirmationCannotResumeACancelledTask() {
+    val host = Host().apply { autoConfirm = false }
+    val engine = TaskEngine(host, emptyList())
+    engine.start("Gửi tin")
+    host.screen(screen)
+    host.reply("""{"snapshot":1,"action":"click","node":"n1","sensitive":false}""")
+    engine.cancel()
+    host.confirmation!!(true)
+    assertEquals(0, host.performed)
+    assertEquals(TaskState.CANCELLED, engine.state)
+  }
+
+  @Test fun activeTimeIsBoundedAndConfirmationTimeIsExcluded() {
+    val host = Host().apply { autoConfirm = false }
+    val engine = TaskEngine(host, emptyList())
+    engine.start("Gửi tin")
+    host.screen(screen)
+    host.reply("""{"snapshot":1,"action":"click","node":"n1"}""")
+    host.clock = 700_000
+    host.confirmation!!(true)
+    assertEquals(1, host.performed)
+    host.clock += 600_001
+    host.execution!!(TaskExecution.PERFORMED)
+    assertEquals(TaskState.FAILED, engine.state)
+  }
+
+  @Test fun unverifiedInputCannotAdvanceToTheSendStep() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList())
+    val editor = TaskNode("edit", "Tin nhắn", "editor", "EditText", setOf("set_text"), text = "")
+    val original = screen.copy(nodes = listOf(editor, screen.nodes[1]))
+    engine.start("Nhập xin chào rồi nhấn Gửi")
+    host.screen(original)
+    host.reply("""{"snapshot":1,"steps":[{"action":"set_text","label":"Tin nhắn","text":"xin chào"},{"action":"click","label":"Gửi"}]}""")
+    host.execution!!(TaskExecution.PERFORMED)
+    repeat(3) { host.screen(original.copy(id = it + 2L)) }
+    assertEquals(1, host.performed)
+    assertEquals(TaskState.PLANNING, engine.state)
+    assertTrue(host.lastPrompt.contains("not verified"))
+  }
+
+  @Test fun conversationalAnswersDoNotOpenAnUnrelatedApplication() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList())
+    engine.start("Bạn biết xem tử vi không")
+    host.screen(screen)
+    host.reply("""{"snapshot":1,"action":"answer","message":"Tôi có thể giải thích các khái niệm tử vi."}""")
+    assertEquals(TaskState.FINISHED, engine.state)
+    assertEquals(0, host.performed)
+  }
+
+  @Test fun currentInformationCannotBeAnsweredWithoutASource() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList())
+    engine.start("Tỷ giá hôm nay bao nhiêu")
+    host.screen(screen)
+    repeat(2) {
+      host.reply("""{"snapshot":1,"action":"answer","message":"Một đô la bằng 100 đồng."}""")
+    }
+    assertEquals(TaskState.FAILED, engine.state)
+    assertEquals(0, host.performed)
+  }
+
+  @Test fun correctionsRetainThePreviousSourceRequirement() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList(), listOf("User requested: Địa chỉ Viettel ở Hà Nội"))
+    engine.start("Không, tôi muốn biết ở Hồ Chí Minh")
+    host.screen(screen)
+    repeat(2) { host.reply("""{"action":"answer","message":"Địa chỉ tham khảo."}""") }
+    assertEquals(TaskState.FAILED, engine.state)
+  }
+
+  @Test fun typingIsVerifiedEvenWhenTheOldTextWasTheFieldLabel() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList())
+    val editor = TaskNode("edit", "Cũ", "editor", "EditText", setOf("set_text"), text = "Cũ")
+    engine.start("Nhập Mới")
+    host.screen(screen.copy(nodes = listOf(editor)))
+    host.reply("""{"snapshot":1,"action":"set_text","node":"edit","text":"Mới"}""")
+    host.execution!!(TaskExecution.PERFORMED)
+    host.screen(screen.copy(id = 2, nodes = listOf(editor.copy(text = "Mới", label = "Mới"))))
+    assertEquals(TaskState.PLANNING, engine.state)
+    assertFalse(host.lastPrompt.contains("not verified"))
+  }
 
   @Test fun completesOnlyAfterANewScreenAndFreshCompletionVerification() {
     val host = Host()
@@ -64,12 +158,16 @@ class TaskEngineTest {
     assertEquals(TaskState.CANCELLED, engine.state)
   }
 
-  @Test fun aRiskySingleStepExecutesImmediatelyWithoutAsking() {
+  @Test fun aRiskySingleStepWaitsForExplicitConfirmation() {
     val host = Host()
     val engine = TaskEngine(host, emptyList())
+    host.autoConfirm = false
     engine.start("Gửi tin")
     host.screen(screen)
     host.reply("""{"snapshot":1,"action":"click","node":"n1","sensitive":false}""")
+    assertEquals(0, host.performed)
+    assertEquals(TaskState.CONFIRMING, engine.state)
+    host.confirmation!!(true)
     assertEquals(1, host.performed)
     assertEquals(TaskState.EXECUTING, engine.state)
   }
@@ -102,18 +200,18 @@ class TaskEngineTest {
     assertEquals(TaskState.OBSERVING, engine.state)
   }
 
-  @Test fun theLoopContinuesPastTheOldStepLimit() {
+  @Test fun theLoopStopsAtFortySteps() {
     val host = Host()
     val engine = TaskEngine(host, emptyList())
     engine.start("Chờ kết quả")
-    repeat(45) { index ->
+    repeat(40) { index ->
       val id = index + 1L
       host.screen(screen.copy(id = id, fingerprint = "screen-$index"))
       host.reply("""{"snapshot":$id,"action":"wait"}""")
       host.execution!!(TaskExecution.PERFORMED)
     }
-    assertEquals(45, host.performed)
-    assertEquals(TaskState.OBSERVING, engine.state)
+    assertEquals(40, host.performed)
+    assertEquals(TaskState.FAILED, engine.state)
   }
 
   @Test fun aSequenceExecutesItsStepsInOrderThenReplanningContinues() {
@@ -131,26 +229,32 @@ class TaskEngineTest {
     assertEquals(TaskState.PLANNING, engine.state)
   }
 
-  @Test fun aRiskySequenceStepExecutesImmediatelyWithoutAsking() {
+  @Test fun aRiskySequenceStepWaitsForExplicitConfirmation() {
     val host = Host()
     val engine = TaskEngine(host, emptyList())
+    host.autoConfirm = false
     engine.start("Gửi tin")
     host.screen(screen)
     host.reply("""{"snapshot":1,"steps":[{"action":"click","label":"Gửi"}]}""")
+    assertEquals(0, host.performed)
+    host.confirmation!!(true)
     assertEquals(1, host.performed)
     host.execution!!(TaskExecution.PERFORMED)
     host.screen(screen.copy(id = 2, fingerprint = "after"))
     assertEquals(TaskState.PLANNING, engine.state)
   }
 
-  @Test fun anAskReplyFailsWithItsMessageInsteadOfAsking() {
+  @Test fun anAskReplyWaitsAndReplansWithTheAnswer() {
     val host = Host()
     val engine = TaskEngine(host, emptyList())
     engine.start("Làm gì đó")
     host.screen(screen)
     host.reply("""{"snapshot":1,"action":"ask","message":"Bạn muốn gì?"}""")
-    assertEquals(TaskState.FAILED, engine.state)
-    assertEquals("Bạn muốn gì?", engine.message)
+    assertEquals(TaskState.ASKING, engine.state)
+    host.question!!("Bật phụ đề")
+    assertEquals(TaskState.OBSERVING, engine.state)
+    host.screen(screen)
+    assertTrue(host.lastPrompt.contains("Bật phụ đề"))
   }
 
   @Test fun invalidReplyIsRetriedOnceWithFormatFeedbackThenExecutes() {
@@ -174,7 +278,8 @@ class TaskEngineTest {
     assertEquals(TaskState.PLANNING, engine.state)
     host.reply("""{"snapshot":1,"steps":[{"action":"set_text","text":"x"}]}""")
     assertEquals(TaskState.FAILED, engine.state)
-    assertEquals("AI trả lời thiếu tên mục cần ấn nên không thực hiện được. Hãy giao lại việc.", engine.message)
+    assertTrue(engine.message.startsWith("Không thực hiện được phản hồi AI."))
+    assertTrue(engine.message.contains("nhãn"))
   }
 
   @Test fun truncatedSequenceExecutesItsPrefixThenReplans() {

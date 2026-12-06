@@ -205,7 +205,12 @@ public final class SettingsSearchIndex {
 
     private int xmlFor(String fragment) {
       try {
-        Object screen = Class.forName(fragment).getDeclaredConstructor().newInstance();
+        String pluginId = com.google.android.accessibility.talkback.appstore.PluginManager.pluginIdForClass(fragment);
+        if (pluginId != null && !com.google.android.accessibility.talkback.appstore.PluginManager.isInstalled(context, pluginId)) return 0;
+        Class<?> type = pluginId == null ? Class.forName(fragment)
+            : com.google.android.accessibility.talkback.appstore.PluginManager.loadClassOrNull(context, pluginId, fragment);
+        if (type == null) return 0;
+        Object screen = type.getDeclaredConstructor().newInstance();
         return screen instanceof TalkbackBaseFragment base ? base.getXmlResId() : 0;
       } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
         LogUtils.w("SettingsSearch", "Cannot inspect %s: %s", fragment, error);

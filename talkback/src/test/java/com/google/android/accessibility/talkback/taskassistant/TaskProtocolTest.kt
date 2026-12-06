@@ -14,9 +14,33 @@ class TaskProtocolTest {
     TaskNode("n2", "Nội dung", "input", "EditText", setOf("set_text")),
   ))
 
+  @Test fun nativeConfirmationOverridesAnAiSafeLabel() {
+    val step = parse("""{"snapshot":7,"action":"click","node":"n1","sensitive":false}""")
+    assertTrue(TaskProtocol.confirmationMessage(screen, step) != null)
+    assertTrue(TaskProtocol.confirmationMessage(screen, step, explicitUserTarget = true) != null)
+    val switch = parse("""{"snapshot":7,"action":"click","node":"n0"}""")
+    assertEquals(null, TaskProtocol.confirmationMessage(screen, switch))
+  }
+
+  @Test fun questionsAndAnswersHaveSeparateValidatedReplies() {
+    assertEquals(TaskOperation.ASK, parse("""{"action":"ask","message":"Bạn muốn địa điểm nào?"}""").operation)
+    assertEquals(TaskOperation.ANSWER, parse("""{"action":"answer","message":"Tôi có thể giải thích."}""").operation)
+    reject("""{"action":"ask","message":"Mật khẩu của bạn là gì?"}""")
+    reject("""{"action":"answer","message":""}""")
+    reject("""{"action":"answer","node":"n0","evidence":"Hà Nội","message":"x"}""")
+    assertFalse(TaskProtocol.isInformationGoal("Gửi tin nhắn hỏi thời tiết"))
+    assertTrue(TaskProtocol.isInformationGoal("Tra cứu cửa hàng Viettel ở đâu"))
+  }
+
   @Test fun acceptsAnActionExposedByTheCurrentScreen() {
     val step = parse("""{"snapshot":7,"action":"click","node":"n0"}""")
     assertEquals(TaskOperation.CLICK, step.operation)
+  }
+
+  @Test fun missingInputContentCannotClearAField() {
+    reject("""{"action":"set_text","node":"n2"}""")
+    reject("""{"action":"set_text","node":"n2","text":null}""")
+    assertEquals("", parse("""{"action":"set_text","node":"n2","text":""}""").text)
   }
 
   @Test fun rejectsStaleOrInventedNodesAndUnsupportedActions() {

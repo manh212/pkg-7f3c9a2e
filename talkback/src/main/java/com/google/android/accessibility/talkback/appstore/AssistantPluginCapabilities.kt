@@ -121,7 +121,7 @@ internal object AssistantPluginCapabilities {
     val root = TalkBackService.getInstance()?.rootInActiveWindow ?: return false
     val wanted = label.trim()
     if (wanted.isEmpty()) return false
-    var bestNode: AccessibilityNodeInfo? = null
+    val bestNodes = LinkedHashSet<AccessibilityNodeInfo>()
     var bestScore = 0
     val action = if (longClick) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
 
@@ -143,7 +143,10 @@ internal object AssistantPluginCapabilities {
           .maxOfOrNull { TaskProtocol.labelScore(wanted, it) } ?: 0
         if (score > bestScore) {
           bestScore = score
-          bestNode = clickableAncestor(node)
+          bestNodes.clear()
+          clickableAncestor(node)?.let(bestNodes::add)
+        } else if (score > 0 && score == bestScore) {
+          clickableAncestor(node)?.let(bestNodes::add)
         }
       }
       for (i in 0 until node.childCount) {
@@ -151,7 +154,7 @@ internal object AssistantPluginCapabilities {
       }
     }
     walk(root, 0)
-    return bestNode?.performAction(action) == true
+    return bestNodes.singleOrNull()?.performAction(action) == true
   }
 
   @JvmStatic

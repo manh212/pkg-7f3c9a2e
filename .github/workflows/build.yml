@@ -393,6 +393,12 @@ jobs:
             build/outputs/meridian-apks/meridian-host-stubs.jar
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: r8-mapping-${{ github.sha }}
+          path: build/outputs/mapping/phoneDebug/mapping.txt
+          if-no-files-found: error
+
       - name: Comment on the pull request with the failure summary
         if: failure() && github.event_name == 'pull_request'
         continue-on-error: true

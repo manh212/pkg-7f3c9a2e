@@ -59,11 +59,11 @@ class TaskAssistantEntryTest {
   @Test fun typedTextRunsThroughTheExecuteButton() {
     checkVoiceReview(offline = null)
   }
-  @Test fun offlineSpeechStartsTheTaskWithoutShowingTheForm() {
+  @Test fun offlineSpeechRequiresReviewBeforeExecution() {
     checkVoiceReview(offline = true)
   }
 
-  @Test fun onlineSpeechStartsTheTaskWithoutShowingTheForm() {
+  @Test fun onlineSpeechRequiresReviewBeforeExecution() {
     checkVoiceReview(offline = false)
   }
 
@@ -119,7 +119,7 @@ class TaskAssistantEntryTest {
     }
     (shadowOf(service) as ControlShadow).shown = listOf(window)
     val runner = OfflineTaskRunner(service, Handler(Looper.getMainLooper()), Executor { it.run() },
-      TaskScreenReader(service), { true }, {})
+      TaskScreenReader(service), { true }, {}, askConfirm = { _, yes -> yes(); true })
     try {
       assertTrue(runner.start("Nhập Mình tới rồi nhấn Gửi rồi nhấn Trang chủ"))
       shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
@@ -184,8 +184,6 @@ class TaskAssistantEntryTest {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         assertTrue(executed.await(5, TimeUnit.SECONDS))
       } else {
-        // Speech now starts the task directly: with the service active and the target
-        // on screen, the offline runner clicks it and no form is shown.
         serviceInstance.set(null, service)
         TalkBackService::class.java.getDeclaredField("serviceState").apply { isAccessible = true }
           .setInt(service, ServiceStateListener.SERVICE_STATE_ACTIVE)
@@ -218,6 +216,11 @@ class TaskAssistantEntryTest {
         TaskAssistant::class.java.getDeclaredMethod("voiceResult", java.lang.Long.TYPE, String::class.java)
           .apply { isAccessible = true }.invoke(assistant, 7L, "Nhấn Tin nhắn")
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
+        assertEquals(1L, executed.count)
+        val reviewed = field("dialog") as AlertDialog
+        val editor = views(reviewed.window!!.decorView).filterIsInstance<KeyboardSafeEditText>().single()
+        assertEquals("Nhấn Tin nhắn", editor.text.toString())
+        reviewed.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         assertTrue(executed.await(5, TimeUnit.SECONDS))
         // The runner finishes on the main looper after the worker thread posts the
         // click result: wait for it to settle instead of asserting at once.

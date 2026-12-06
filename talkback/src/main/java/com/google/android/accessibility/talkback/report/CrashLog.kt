@@ -57,8 +57,12 @@ object CrashLog {
     runCatching {
       val time = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT).format(Date())
       val text =
-        "$time process $process pid ${Process.myPid()} thread ${thread.name}\n" + throwable.stackTraceToString()
-      file(context, filename).writeText(text.take(MAX_CHARS))
+        "$time process $process pid ${Process.myPid()} thread ${thread.name}\n" +
+          "Meridian ${com.google.android.accessibility.talkback.BuildConfig.MERIDIAN_VERSION} build ${com.google.android.accessibility.talkback.BuildConfig.COMMIT_COUNT}\n" +
+          throwable.stackTraceToString()
+      val retained = if (text.length <= MAX_CHARS) text else
+        text.take(MAX_CHARS / 2 - 40) + "\n... middle of stack omitted ...\n" + text.takeLast(MAX_CHARS / 2)
+      file(context, filename).writeText(retained)
     }
   }
 

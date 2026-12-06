@@ -662,6 +662,13 @@ object PluginManager {
   @JvmStatic
   fun collectDiagnostics(context: Context): String {
     val sb = StringBuilder()
+    sb.append("== Installed plugins ==\n")
+    for (pluginId in installedPluginIds(context)) {
+      val manifest = readManifest(context, pluginId) ?: continue
+      sb.append(pluginId).append(" version=").append(manifest.versionCode)
+        .append(" minHostApi=").append(manifest.minHostApi).append('\n')
+    }
+    sb.append('\n')
     for (pluginId in installedPluginIds(context)) {
       val diagClass = readManifest(context, pluginId)?.diagnosticsClass ?: continue
       val cls = loadClassOrNull(context, pluginId, diagClass) ?: continue

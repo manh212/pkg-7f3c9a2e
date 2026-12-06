@@ -32,9 +32,8 @@ class OfflineTaskTest {
     assertEquals("com.zalo", decision.step.packageName)
     assertEquals("", decision.step.node)
     assertEquals(OfflineTaskScreen.Decision.Wait, screenWithApps(emptyList()).decide(request))
-    val firstApp = screenWithApps(listOf(zalo, TaskApp("com.zalo2", "Zalo")))
-      .decide(request) as OfflineTaskScreen.Decision.Act
-    assertEquals("com.zalo", firstApp.step.packageName)
+    assertEquals(OfflineTaskScreen.Decision.Ambiguous,
+      screenWithApps(listOf(zalo, TaskApp("com.zalo2", "Zalo"))).decide(request))
     val visible = screenWithApps(listOf(zalo), node("icon", "Zalo", "click"))
       .decide(request) as OfflineTaskScreen.Decision.Act
     assertEquals(TaskOperation.CLICK, visible.step.operation)
@@ -166,9 +165,8 @@ class OfflineTaskTest {
       .decide(OfflineScreenStep.VerifyInput("Xin chào Lan!", "Tin nhắn")))
     assertEquals(OfflineTaskScreen.Decision.Wait, screen(second)
       .decide(OfflineScreenStep.VerifyInput("Xin chào Lan!", "Tin nhắn")))
-    val firstUnfocused = screen(first.copy(focused = false), second)
-      .decide(OfflineScreenStep.Input("Mai", "", false)) as OfflineTaskScreen.Decision.Act
-    assertEquals("one", firstUnfocused.step.node)
+    assertEquals(OfflineTaskScreen.Decision.Ambiguous, screen(first.copy(focused = false), second)
+      .decide(OfflineScreenStep.Input("Mai", "", false)))
   }
 
   @Test fun switchesAreCheckedBeforeAndAfterClicking() {
@@ -197,9 +195,8 @@ class OfflineTaskTest {
 
   @Test fun sendRequiresAUniqueVisibleTargetAndCanBeRequestedExplicitly() {
     val request = OfflineScreenStep.ClickLabel("Gửi")
-    val firstSend = screen(node("one", "Gửi", "click"), node("two", "Gửi", "click"))
-      .decide(request) as OfflineTaskScreen.Decision.Act
-    assertEquals("one", firstSend.step.node)
+    assertEquals(OfflineTaskScreen.Decision.Ambiguous,
+      screen(node("one", "Gửi", "click"), node("two", "Gửi", "click")).decide(request))
     assertEquals(OfflineTaskScreen.Decision.Wait, screen(node("message", "Tin nhắn", "set_text")).decide(request))
     val decision = screen(node("send", "Gửi", "click")).decide(request) as OfflineTaskScreen.Decision.Act
     assertEquals("send", decision.step.node)

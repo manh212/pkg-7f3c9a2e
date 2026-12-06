@@ -89,7 +89,8 @@ object MeridianAssistantIntegration {
       cachedVersion = -1
       return null
     }
-    if (cachedPlugin == null) {
+    if (cachedPlugin == null || cachedVersion != PluginManager.installedVersion(context, PLUGIN_ID)) {
+      runCatching { cachedPlugin?.stop(context) }
       syncAssistant(context)
     }
     return cachedPlugin
@@ -106,13 +107,20 @@ object MeridianAssistantIntegration {
     val plugin = getPlugin(context) ?: return false
     inPluginDispatch.set(true)
     return try {
-      plugin.handleVoiceCommand(context, text, hostCallbacks)
+      plugin.handleVoiceCommand(context, text, hostCallbacks).also {
+        LogUtils.i(TAG, "voice length=%d handled=%b pluginVersion=%d", text.length, it, cachedVersion)
+      }
     } catch (t: Throwable) {
       LogUtils.e(TAG, t, "meridian_assistant.handleVoiceCommand failed")
       false
     } finally {
       inPluginDispatch.set(false)
     }
+  }
+
+  @JvmStatic
+  fun cancelPending(context: Context) {
+    runCatching { cachedPlugin?.stop(context) }
   }
 
   @JvmStatic
@@ -137,6 +145,9 @@ object MeridianAssistantIntegration {
         SharedPreferencesUtils.getSharedPreferences(context)
 
       override fun speak(context: Context, text: String) {
+        if (com.google.android.accessibility.talkback.pause.PauseController.isPaused()) return
+        if (context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return
+        LogUtils.i(TAG, "reply=%s", text.take(1500))
         if (TalkBackService.getInstance() != null) {
           AssistantVoiceSpeaker.get(context)
             .speak(

@@ -52,6 +52,19 @@ class VoiceCommandMessagesTest {
   private fun parse(command: String): VoiceCommandMessages.Request? =
     VoiceCommandMessages.parseCommand(command, keywords)
 
+  @Test fun barePlatformNamesRemainSeparateFromTheRecipient() {
+    val telegram = parse("Nhắn telegram cho Mạnh Mạnh")!!
+    assertEquals(VoiceCommandMessages.App.TELEGRAM, telegram.app)
+    assertEquals("Mạnh Mạnh", telegram.whoAndText)
+    val messenger = parse("Nhắn tin Messenger cho Ngọc Nhi")!!
+    assertEquals(VoiceCommandMessages.App.MESSENGER, messenger.app)
+    assertEquals("Ngọc Nhi", messenger.whoAndText)
+    val call = VoiceCommandPhoneNumbers.parseCommand("Gọi Zalo cho Kiên Hiếu",
+      VoiceCommandPhoneNumbers.Keywords(listOf("gọi")), keywords) as VoiceCommandPhoneNumbers.Request.Contact
+    assertEquals(VoiceCommandMessages.App.ZALO, call.app)
+    assertEquals("Kiên Hiếu", call.name)
+  }
+
   @Test
   fun messageKeepsTextAsSaid() {
     val request = parse("nhắn cho An rằng mai đi học nhé")

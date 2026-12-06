@@ -8,6 +8,7 @@ import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.LruCache
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -17,6 +18,8 @@ import java.nio.ByteOrder
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicBoolean
+import com.google.android.libraries.accessibility.utils.log.LogUtils
 
 class AssistantVoiceSpeaker private constructor(context: Context) {
   private val appContext = context.applicationContext
@@ -137,10 +140,17 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
 
     val audioQueue = LinkedBlockingQueue<ShortArray>(PREFETCH_CAPACITY)
     val sentinel = ShortArray(0)
+    val fallbackStarted = AtomicBoolean()
+    val failover: () -> Unit = {
+      if (fallback != null && fallbackStarted.compareAndSet(false, true)) {
+        main.post { if (generation.get() == token) fallback() }
+      }
+    }
 
     synthExecutor.execute {
       var loaded = false
       var synthesizedAny = false
+      var synthesisFailed = false
       try {
         if (generation.get() != token) return@execute
         loaded = synthesizer.ensureLoaded(models)
@@ -160,11 +170,12 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
             audioQueue.put(pcm)
           }
         }
+      } catch (error: Exception) {
+        synthesisFailed = true
+        LogUtils.e("AssistantVoice", error, "Synthesis failed")
       } finally {
         audioQueue.put(sentinel)
-        if ((!loaded || !synthesizedAny) && generation.get() == token && fallback != null) {
-          main.post(fallback)
-        }
+        if ((!loaded || !synthesizedAny || synthesisFailed) && generation.get() == token) failover()
       }
     }
 
@@ -174,13 +185,16 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         while (true) {
           val pcm = audioQueue.take()
           if (pcm === sentinel) break
-          if (generation.get() != token || isInActiveCall()) continue
+          if (generation.get() != token || isInActiveCall() || fallbackStarted.get()) continue
           if (writeNonBlocking(pcm, token)) {
             playedAny = true
+          } else if (generation.get() == token && !isInActiveCall()) {
+            releaseTrack()
+            failover()
           }
         }
       } finally {
-        if (playedAny && generation.get() == token && onDone != null) {
+        if (playedAny && !fallbackStarted.get() && generation.get() == token && onDone != null) {
           main.post(onDone)
         }
         scheduleIdleUnload()
@@ -199,6 +213,14 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     wavFile: File,
     interrupt: Boolean = true,
     onDone: (() -> Unit)? = null,
+  ): Boolean = playWav(ownerToken, wavFile, interrupt, onDone, null)
+
+  private fun playWav(
+    ownerToken: String,
+    wavFile: File,
+    interrupt: Boolean,
+    onDone: (() -> Unit)?,
+    fallback: (() -> Unit)?,
   ): Boolean {
     if (!isAvailable() || isInActiveCall() || !wavFile.isFile || wavFile.length() <= 44L) {
       return false
@@ -219,8 +241,10 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           played = writeNonBlocking(pcm, token)
         }
       } finally {
-        if (generation.get() == token && onDone != null) {
-          main.post(onDone)
+        if (generation.get() == token && !isInActiveCall()) {
+          if (!played) releaseTrack()
+          val callback = if (played) onDone else fallback
+          if (callback != null) main.post { if (generation.get() == token) callback() }
         }
       }
     }
@@ -240,7 +264,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     fallback: (() -> Unit)? = null,
   ): Boolean {
     if (wavFile.isFile && wavFile.length() > 44L) {
-      if (playPrebakedWav(ownerToken, wavFile, interrupt, onDone)) return true
+      if (playWav(ownerToken, wavFile, interrupt, onDone, fallback)) return true
     }
     val trimmed = text.trim()
     if (trimmed.isEmpty()) {
@@ -267,10 +291,17 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
 
     val audioQueue = LinkedBlockingQueue<ShortArray>(PREFETCH_CAPACITY)
     val sentinel = ShortArray(0)
+    val fallbackStarted = AtomicBoolean()
+    val failover: () -> Unit = {
+      if (fallback != null && fallbackStarted.compareAndSet(false, true)) {
+        main.post { if (generation.get() == token) fallback() }
+      }
+    }
 
     synthExecutor.execute {
       var loaded = false
       var synthesizedAny = false
+      var synthesisFailed = false
       val allChunks = mutableListOf<ShortArray>()
       try {
         if (generation.get() != token) return@execute
@@ -295,11 +326,12 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         if (synthesizedAny && allChunks.isNotEmpty() && !wavFile.isFile) {
           writeWavAtomic(wavFile, concatPcm(allChunks))
         }
+      } catch (error: Exception) {
+        synthesisFailed = true
+        LogUtils.e("AssistantVoice", error, "Synthesis failed")
       } finally {
         audioQueue.put(sentinel)
-        if ((!loaded || !synthesizedAny) && generation.get() == token && fallback != null) {
-          main.post(fallback)
-        }
+        if ((!loaded || !synthesizedAny || synthesisFailed) && generation.get() == token) failover()
       }
     }
 
@@ -309,13 +341,16 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         while (true) {
           val pcm = audioQueue.take()
           if (pcm === sentinel) break
-          if (generation.get() != token || isInActiveCall()) continue
+          if (generation.get() != token || isInActiveCall() || fallbackStarted.get()) continue
           if (writeNonBlocking(pcm, token)) {
             playedAny = true
+          } else if (generation.get() == token && !isInActiveCall()) {
+            releaseTrack()
+            failover()
           }
         }
       } finally {
-        if (playedAny && generation.get() == token && onDone != null) {
+        if (playedAny && !fallbackStarted.get() && generation.get() == token && onDone != null) {
           main.post(onDone)
         }
         scheduleIdleUnload()
@@ -449,12 +484,17 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
   private fun writeNonBlocking(pcm: ShortArray, token: Long): Boolean {
     val track = obtainTrack() ?: return false
     var offset = 0
+    var progressAt = SystemClock.uptimeMillis()
     while (offset < pcm.size && generation.get() == token && !isInActiveCall()) {
       val count = minOf(WRITE_CHUNK_SAMPLES, pcm.size - offset)
       val written =
         runCatching { track.write(pcm, offset, count, AudioTrack.WRITE_NON_BLOCKING) }.getOrDefault(-1)
       if (written < 0) return false
       if (written == 0) {
+        if (SystemClock.uptimeMillis() - progressAt >= 1500L) {
+          LogUtils.w("AssistantVoice", "AudioTrack stopped accepting PCM")
+          return false
+        }
         try {
           Thread.sleep(POLL_SLEEP_MS)
         } catch (_: InterruptedException) {
@@ -462,6 +502,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         }
       } else {
         offset += written
+        progressAt = SystemClock.uptimeMillis()
       }
     }
     return generation.get() == token && !isInActiveCall()

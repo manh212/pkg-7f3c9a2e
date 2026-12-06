@@ -31,6 +31,8 @@ internal class OfflineTaskRunner(
     var autoScrollsForStep = 0
     var waitingChecksForStep = 0
     var lastScreen: TaskScreen? = null
+    var awaitingConfirmation = false
+    var approval: String? = null
   }
 
   @Volatile private var run: Run? = null
@@ -118,7 +120,7 @@ internal class OfflineTaskRunner(
   }
 
   private fun advance(current: Run) {
-    if (current.reading || run !== current) return
+    if (current.reading || current.awaitingConfirmation || run !== current) return
     if (!canOperate()) {
       finishText(service.getString(R.string.task_offline_interrupted))
       return
@@ -198,6 +200,18 @@ internal class OfflineTaskRunner(
           }
           OfflineTaskScreen.Decision.Ambiguous -> finishText(service.getString(R.string.task_offline_target_ambiguous))
           OfflineTaskScreen.Decision.Unavailable -> handleStepNotFound(current, step)
+          is OfflineTaskScreen.Decision.Confirm -> {
+            current.awaitingConfirmation = true
+            current.deadline = 0L
+            val accepted = askConfirm?.invoke(decision.question) {
+              if (run === current && canOperate()) {
+                current.approval = decision.key
+                current.awaitingConfirmation = false
+                schedule(0L)
+              }
+            } == true
+            if (!accepted) finishText("Cần xác nhận thao tác trước khi tiếp tục")
+          }
           is OfflineTaskScreen.Decision.Act -> error("Unresolved offline action")
         }
       }
@@ -286,6 +300,15 @@ internal class OfflineTaskRunner(
     if (decision.guard != null && !reader.matches(capture, decision.guard)) {
       return StepOutcome(OfflineTaskScreen.Decision.Wait)
     }
+    val question = TaskProtocol.confirmationMessage(capture.screen, decision.step, explicitUserTarget = true)
+    val target = capture.screen.nodes.firstOrNull { it.id == decision.step.node }
+    val contextLabels = capture.screen.nodes.filter { it.actions.isEmpty() }.take(20).map { it.label }
+    val approval = listOf(capture.screen.packageName, capture.screen.title, contextLabels,
+      decision.step.operation.wire, target?.label, target?.viewId, target?.role,
+      target?.checked, decision.step.text).joinToString("\u0000")
+    if (question != null && current.approval != approval) {
+      return StepOutcome(OfflineTaskScreen.Decision.Confirm(question, approval))
+    }
     val quietMicClick =
       decision.step.operation == TaskOperation.CLICK && isVoiceOrMicLabel(decision.spokenLabel)
     if (quietMicClick) {
@@ -296,6 +319,7 @@ internal class OfflineTaskRunner(
         decision.step.operation == TaskOperation.PRESS_ENTER &&
         run === current && canOperate() && reader.clickSearchKey(capture, decision.step.node))
     if (!performed) return StepOutcome(OfflineTaskScreen.Decision.Wait)
+    current.approval = null
     if (!quietMicClick) {
       AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.ACTION_EXEC)
     }

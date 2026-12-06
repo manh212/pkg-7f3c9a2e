@@ -14,11 +14,13 @@ object TaskPrompt {
       - Single step when next screen is unknown: {"snapshot":${screen.id},"action":"click","node":"n0","sensitive":false}
       - Finish when verified on CURRENT screen: {"snapshot":${screen.id},"action":"done","node":"n0","evidence":"exact substring","message":"Đã xong bằng tiếng Việt"}
       Rules:
-      1. Allowed actions: ${TaskProtocol.screenOperations.joinToString { it.wire }}.
+      1. Allowed actions: ${TaskProtocol.replyOperations.joinToString { it.wire }}.
       2. In steps[], use visible label (never node id). set_text needs both label and text; drag needs label and text (len|xuong|trai|phai); open_app uses package from APPS.
       3. Match Vietnamese/English labels by meaning (Cài đặt = Settings, Tìm kiếm = Search).
-      4. Never use coordinates, URLs, passwords, OTPs, or ask. Click Send only if requested.
+      4. Never use coordinates, URLs, passwords or OTPs. Click Send only if requested and confirmed by the host.
       5. Scroll scrollable nodes if target is off-screen; wait if loading. Stop loops. All messages in Vietnamese.
+      6. For general questions use answer with message. Current prices, addresses and distances need visible node/evidence. Never invent current information.
+      7. For missing essential information use ask with one short question. Corrections preserve the recent topic and replace the corrected detail.
       USER GOAL: ${JSONObject.quote(goal)}
       HISTORY: ${JSONArray(history.takeLast(4).map { it.take(160) })}
     """.trimIndent()

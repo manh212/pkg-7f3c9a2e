@@ -905,6 +905,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       }
       val stuckFor = now - lastWrite
       val extra = if (waking) WAKE_STUCK_MS else 0L
+      if (clips.isEmpty() && (streams.isEmpty() || held)) {
+        if (stuckFor > WRITE_STUCK_MS + extra && !remakeTrack) {
+          remakeTrack = true
+          interrupt(nativeOutput, track)
+        }
+        return
+      }
       if (microphoneInUse && nativeOutput != null && stuckFor > WRITE_STUCK_MS + extra) {
         LogUtils.w(TAG, "AAudio took no audio for %d ms during recording", stuckFor)
         giveUp()
@@ -1283,6 +1290,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         nativeOutput = null
         track = null
         primed = false
+        lastWrite = SystemClock.uptimeMillis()
+        waking = true
       }
       currentNative?.close()
       output?.release()
@@ -1663,15 +1672,32 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
    * taking audio is paused by the watchdog, which ends the wait.
    */
   private fun write(output: AudioTrack, buffer: FloatArray): Boolean {
-    val count =
-      try {
-        output.write(buffer, 0, buffer.size, AudioTrack.WRITE_BLOCKING)
-      } catch (e: IllegalStateException) {
+    var offset = 0
+    var progressAt = SystemClock.uptimeMillis()
+    while (offset < buffer.size) {
+      if (released || broken || remakeTrack || Thread.currentThread().isInterrupted) return false
+      val count = try {
+        output.write(buffer, offset, buffer.size - offset, AudioTrack.WRITE_NON_BLOCKING)
+      } catch (_: IllegalStateException) {
         return false
       }
-    if (count != buffer.size) return false
-    trackFramesWritten += count / 2
-    lastWrite = SystemClock.uptimeMillis()
+      if (count < 0) return false
+      if (count == 0) {
+        val limit = WRITE_STUCK_MS + if (waking) WAKE_STUCK_MS else 0L
+        if (SystemClock.uptimeMillis() - progressAt >= limit) return false
+        try {
+          Thread.sleep(2)
+        } catch (_: InterruptedException) {
+          Thread.currentThread().interrupt()
+          return false
+        }
+      } else {
+        offset += count
+        trackFramesWritten += count / 2
+        progressAt = SystemClock.uptimeMillis()
+        lastWrite = progressAt
+      }
+    }
     waking = false
     try {
       keepUp(output)

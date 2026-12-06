@@ -37,6 +37,7 @@ object VoiceCommandMessages {
     WHATSAPP,
     ZALO,
     MESSENGER,
+    TELEGRAM,
   }
 
   /** The keyword phrases of every language listened for, normalized without diacritics. */
@@ -52,6 +53,7 @@ object VoiceCommandMessages {
     smsNames: List<String>,
     textSeparators: List<String>,
     messengerNames: List<String> = listOf("messenger"),
+    telegramNames: List<String> = listOf("telegram", "te le gram"),
   ) {
     val messagePrefixTokens: List<List<String>> = tokenSets(messagePrefixes)
     val messagePrefixAccentedTokens: List<List<String>> = accentedTokenSets(messagePrefixes)
@@ -65,6 +67,7 @@ object VoiceCommandMessages {
     val whatsappTokens: List<List<String>> = tokenSets(whatsappNames)
     val smsTokens: List<List<String>> = tokenSets(smsNames)
     val messengerTokens: List<List<String>> = tokenSets(messengerNames)
+    val telegramTokens: List<List<String>> = tokenSets(telegramNames)
     val separatorTokens: Set<String> =
       textSeparators.map { plain(it) }.filter { it.isNotEmpty() }.toSet()
 
@@ -102,6 +105,8 @@ object VoiceCommandMessages {
   private const val ZALO = "com.zing.zalo"
   private const val MESSENGER = "com.facebook.orca"
   private const val MESSENGER_LITE = "com.facebook.mlite"
+  private const val TELEGRAM = "org.telegram.messenger"
+  private const val TELEGRAM_X = "org.thunderdog.challegram"
 
   private const val CHO_TOKEN = "cho"
 
@@ -185,6 +190,7 @@ object VoiceCommandMessages {
       App.ZALO -> installed(context, ZALO) != null
       App.MESSENGER -> installed(context, MESSENGER) != null || installed(context, MESSENGER_LITE) != null
       App.WHATSAPP -> installed(context, WHATSAPP) != null || installed(context, WHATSAPP_BUSINESS) != null
+      App.TELEGRAM -> installed(context, TELEGRAM) != null || installed(context, TELEGRAM_X) != null
     }
 
   /** All messaging platforms installed on this device, in preferred user-facing order. */
@@ -194,6 +200,7 @@ object VoiceCommandMessages {
     if (isAppInstalled(context, App.ZALO)) add(App.ZALO)
     if (isAppInstalled(context, App.MESSENGER)) add(App.MESSENGER)
     if (isAppInstalled(context, App.WHATSAPP)) add(App.WHATSAPP)
+    if (isAppInstalled(context, App.TELEGRAM)) add(App.TELEGRAM)
   }
 
   /** User-facing display name for [app]. */
@@ -204,6 +211,7 @@ object VoiceCommandMessages {
       App.ZALO -> "Zalo"
       App.MESSENGER -> "Messenger"
       App.WHATSAPP -> "WhatsApp"
+      App.TELEGRAM -> "Telegram"
     }
 
   /**
@@ -240,6 +248,7 @@ object VoiceCommandMessages {
         else listOfNotNull(context.packageManager.getLaunchIntentForPackage(pkg))
       }
       App.SMS -> emptyList()
+      App.TELEGRAM -> telegramIntents(context, number, "")
     }
 
   /**
@@ -290,7 +299,15 @@ object VoiceCommandMessages {
           listOfNotNull(context.packageManager.getLaunchIntentForPackage(pkg))
         }
       }
+      App.TELEGRAM -> telegramIntents(context, number, text)
     }
+
+  private fun telegramIntents(context: Context, number: String, text: String): List<Intent> {
+    val pkg = installed(context, TELEGRAM) ?: installed(context, TELEGRAM_X) ?: return emptyList()
+    val phone = internationalDigits(number)
+    return listOf(Intent(Intent.ACTION_VIEW,
+      Uri.parse("tg://resolve?phone=$phone&text=${Uri.encode(text)}")).setPackage(pkg))
+  }
 
   /** Whether the text has to be typed into the app's message box after it opens: Zalo only. */
   @JvmStatic fun needsTyping(app: App): Boolean = app == App.ZALO
@@ -321,19 +338,19 @@ object VoiceCommandMessages {
     index: Int,
     keywords: Keywords,
   ): Pair<App?, Int> {
-    if (index >= words.size || words[index] !in keywords.appConnectorTokens) {
-      return null to index
-    }
-    val rest = words.subList(index + 1, words.size)
+    if (index >= words.size) return null to index
+    val start = if (words[index] in keywords.appConnectorTokens) index + 1 else index
+    val rest = words.subList(start, words.size)
     for ((tokens, app) in
       listOf(
         keywords.zaloTokens to App.ZALO,
         keywords.messengerTokens to App.MESSENGER,
+        keywords.telegramTokens to App.TELEGRAM,
         keywords.whatsappTokens to App.WHATSAPP,
         keywords.smsTokens to App.SMS,
       )) {
       val used = matchPrefix(rest, tokens)
-      if (used != null) return app to index + 1 + used
+      if (used != null) return app to start + used
     }
     return null to index
   }
@@ -353,6 +370,7 @@ object VoiceCommandMessages {
       listOf(
         keywords.zaloTokens to App.ZALO,
         keywords.messengerTokens to App.MESSENGER,
+        keywords.telegramTokens to App.TELEGRAM,
         keywords.whatsappTokens to App.WHATSAPP,
         keywords.smsTokens to App.SMS,
       )) {

@@ -109,6 +109,12 @@ object VoiceCommandContacts {
   /** Finds the contact named [who] in [numbers]. */
   @JvmStatic
   fun find(numbers: List<Number>, who: String): Found {
+    val selection = who.split(" · ", limit = 2)
+    if (selection.size == 2 && isNumber(selection[1])) {
+      val selected = numbers.filter { plain(it.name) == plain(selection[0]) &&
+        it.number.filter(Char::isDigit) == selection[1].filter(Char::isDigit) }
+      return Found(preferred(selected), emptyList())
+    }
     val query = plain(who)
     if (query.isEmpty()) return Found(null, emptyList())
     val scored =
@@ -118,10 +124,13 @@ object VoiceCommandContacts {
       }
     val best = scored.maxOfOrNull { it.first } ?: return Found(null, emptyList())
     val contacts = scored.filter { it.first == best }.map { it.second }
-    // Two contacts of one name, as when an account and the phone each keep one, are one person.
-    val distinct = contacts.distinctBy { plain(it.first().name) }
+    val distinct = contacts.distinctBy { preferred(it)?.number?.filter(Char::isDigit) }
     if (distinct.size > 1) {
-      return Found(null, distinct.map { it.first().name }.sorted())
+      val repeatedNames = distinct.groupingBy { plain(it.first().name) }.eachCount()
+      return Found(null, distinct.map {
+        val name = it.first().name
+        if ((repeatedNames[plain(name)] ?: 0) > 1) "$name · ${preferred(it)?.number.orEmpty()}" else name
+      }.sorted())
     }
     return Found(preferred(contacts.flatten()), emptyList())
   }
@@ -135,12 +144,7 @@ object VoiceCommandContacts {
     val words = text.trim().split(Regex("\\s+"))
     for (count in minOf(words.size, MAX_NAME_WORDS) downTo 1) {
       val name = words.take(count).joinToString(" ")
-      val query = plain(name)
-      val exact =
-        numbers.filter { plain(it.name) == query }.takeIf { it.isNotEmpty() }
-      val found =
-        if (exact != null) Found(preferred(exact), emptyList())
-        else find(numbers, name).takeIf { it.number != null || it.names.isNotEmpty() }
+      val found = find(numbers, name).takeIf { it.number != null || it.names.isNotEmpty() }
       if (found != null) {
         return found to words.drop(count).joinToString(" ")
       }

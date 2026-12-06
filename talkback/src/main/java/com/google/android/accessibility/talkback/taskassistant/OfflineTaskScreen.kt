@@ -34,6 +34,7 @@ internal sealed interface OfflineScreenStep {
 internal class OfflineTaskScreen(private val screen: TaskScreen, private val apps: List<TaskApp> = emptyList()) {
   sealed interface Decision {
     data class Act(val step: TaskStep, val guard: String? = null, val spokenLabel: String = "") : Decision
+    data class Confirm(val question: String, val key: String) : Decision
     data object Ready : Decision
     data class Speak(val text: String) : Decision
     data object Wait : Decision
@@ -44,8 +45,11 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
   private val nodes = screen.nodes
   private val byId = nodes.associateBy { it.id }
   private val searchLabels = setOf("tim kiem", "search")
+  private var ambiguous = false
 
-  fun decide(step: OfflineScreenStep): Decision = when (step) {
+  fun decide(step: OfflineScreenStep): Decision {
+    ambiguous = false
+    val decision = when (step) {
     is OfflineScreenStep.ClickLabel -> clickLabel(step.label, CLICK, allowOpenApp = false)
     is OfflineScreenStep.OpenLabel -> clickLabel(step.label, CLICK, allowOpenApp = true)
     is OfflineScreenStep.LongClickLabel -> clickLabel(step.label, TaskOperation.LONG_CLICK, allowOpenApp = false)
@@ -63,6 +67,8 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     is OfflineScreenStep.SystemNav -> Decision.Act(TaskStep(screen.id, step.operation, ""))
     OfflineScreenStep.Recents, is OfflineScreenStep.WaitStep, is OfflineScreenStep.QuickVoice -> Decision.Ready
     is OfflineScreenStep.ReadLabel -> readLabel(step.label)
+    }
+    return if (ambiguous) Decision.Ambiguous else decision
   }
 
   private fun readLabel(label: String): Decision {
@@ -79,11 +85,6 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     return act(FOCUS, best, spokenLabel = display)
   }
 
-  /**
-   * Accent-preserving, zero-ambiguity click selection:
-   * Ranks matching clickable nodes (accented exact > prefix > contains > unordered words > fuzzy),
-   * breaking ties by shorter label and top-to-bottom visual order, and immediately clicks the #1 target.
-   */
   private fun clickLabel(
     label: String,
     action: TaskOperation = CLICK,
@@ -109,14 +110,9 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
       }
     }
 
-    val chosen = bestByTarget.values
-      .sortedWith(
-        compareByDescending<Triple<TaskNode, Int, TaskNode>> { it.second }
-          .thenBy { it.third.label.length.takeIf { len -> len > 0 } ?: Int.MAX_VALUE }
-          .thenBy { it.first.top }
-          .thenBy { it.first.left }
-      )
-      .firstOrNull()
+    val top = TaskProtocol.topScored(bestByTarget.values.toList()) { it.second }
+    if (top.size > 1) ambiguous = true
+    val chosen = top.singleOrNull()
 
     if (chosen != null) {
       val display = chosen.third.label.ifBlank { chosen.first.label }.take(60)
@@ -127,18 +123,12 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
 
   private fun openApp(wanted: String): Decision {
     if (wanted.isBlank()) return Decision.Wait
-    val chosen = apps
-      .map { it to TaskProtocol.labelScore(wanted, it.name) }
-      .filter { it.second >= 200 }
-      .sortedWith(
-        compareByDescending<Pair<TaskApp, Int>> { it.second }
-          .thenBy { it.first.name.length }
-      )
-      .firstOrNull()
-      ?: return Decision.Wait
+    val top = TaskProtocol.topScored(apps) { TaskProtocol.labelScore(wanted, it.name).takeIf { score -> score >= 200 } ?: 0 }
+    if (top.size > 1) ambiguous = true
+    val chosen = top.singleOrNull() ?: return Decision.Wait
     return Decision.Act(
-      TaskStep(screen.id, TaskOperation.OPEN_APP, "", chosen.first.packageName),
-      spokenLabel = chosen.first.name,
+      TaskStep(screen.id, TaskOperation.OPEN_APP, "", chosen.packageName),
+      spokenLabel = chosen.name,
     )
   }
 
@@ -150,17 +140,9 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
 
   private fun pickBestNode(wanted: String, candidates: List<TaskNode> = nodes): TaskNode? {
     if (wanted.isBlank()) return null
-    return candidates
-      .map { it to bestNodeScore(it, wanted) }
-      .filter { it.second > 0 }
-      .sortedWith(
-        compareByDescending<Pair<TaskNode, Int>> { it.second }
-          .thenBy { it.first.label.length.takeIf { len -> len > 0 } ?: Int.MAX_VALUE }
-          .thenBy { it.first.top }
-          .thenBy { it.first.left }
-      )
-      .firstOrNull()
-      ?.first
+    val top = TaskProtocol.topScored(candidates) { bestNodeScore(it, wanted) }
+    if (top.size > 1) ambiguous = true
+    return top.singleOrNull()
   }
 
   private fun bestNodeScore(node: TaskNode, wanted: String): Int {
@@ -181,8 +163,9 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     val editable = nodes.filter { SET_TEXT.wire in it.actions }
     if (editable.isEmpty()) return null
     if (label.isNotBlank()) return pickBestNode(label.trim(), editable)
-    return editable.firstOrNull { it.focused }
-      ?: editable.sortedWith(compareBy<TaskNode> { it.top }.thenBy { it.left }).firstOrNull()
+    val focused = editable.filter { it.focused }
+    if (focused.size > 1 || focused.isEmpty() && editable.size > 1) ambiguous = true
+    return focused.singleOrNull() ?: editable.singleOrNull()
   }
 
   private fun input(text: String, label: String, append: Boolean): Decision {

@@ -17,8 +17,6 @@
 package com.google.android.accessibility.talkback.actor.voicecommands
 
 import android.Manifest
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -27,6 +25,9 @@ import android.view.WindowManager
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.taskassistant.TaskAssistant
+import org.json.JSONObject
 
 /**
  * Accessibility overlay dialogs for Meridian Assistant's call, message, and contact-selection
@@ -50,10 +51,6 @@ object VoiceCommandCallDialog {
     showCallPlatforms(context, VoiceCommandPhoneNumbers.grouped(number), number, onDialFallback)
   }
 
-  /**
-   * Shows all available calling platforms for [displayName] ([number]): Phone is always included,
-   * followed by installed calling apps (Zalo, Messenger, WhatsApp).
-   */
   @JvmStatic
   fun showCallPlatforms(
     context: Context,
@@ -62,7 +59,7 @@ object VoiceCommandCallDialog {
     onDialFallback: () -> Unit,
   ) {
     val options = mutableListOf<PlatformOption>()
-    options.add(
+    if (number.isNotBlank()) options.add(
       PlatformOption(context.getString(R.string.voice_platform_phone)) {
         placeCall(context, number, onDialFallback)
       }
@@ -88,7 +85,16 @@ object VoiceCommandCallDialog {
         }
       )
     }
+    if (VoiceCommandMessages.isAppInstalled(context, VoiceCommandMessages.App.TELEGRAM)) {
+      options.add(PlatformOption("Telegram") {
+        launchCallApp(context, VoiceCommandMessages.App.TELEGRAM, displayName, number)
+      })
+    }
 
+    if (options.isEmpty()) {
+      com.google.android.accessibility.talkback.appstore.PluginHostBridge.speak("Chưa tìm được liên hệ hoặc ứng dụng gọi phù hợp", false)
+      return
+    }
     val labels = options.map { it.label }.toTypedArray()
     val dialog =
       AlertDialog.Builder(context)
@@ -99,10 +105,6 @@ object VoiceCommandCallDialog {
     showOverlay(dialog)
   }
 
-  /**
-   * Launches a call directly through [app] when the user explicitly named it (e.g. "gọi An qua
-   * Zalo"), returning true if an activity was started.
-   */
   @JvmStatic
   fun launchCallApp(
     context: Context,
@@ -110,17 +112,19 @@ object VoiceCommandCallDialog {
     displayName: String,
     number: String,
   ): Boolean {
-    if (app == VoiceCommandMessages.App.MESSENGER) {
-      copyToClipboard(context, displayName)
+    if (!VoiceCommandMessages.isAppInstalled(context, app)) return false
+    val service = TalkBackService.getInstance() ?: return false
+    val identity = if (number.isBlank()) displayName else "$displayName, số $number"
+    val goal = "Gọi ${JSONObject.quote(identity)} bằng ${VoiceCommandMessages.displayName(context, app)}. " +
+      "Tìm đúng người trong ứng dụng. Hỏi lại khi có nhiều người phù hợp. " +
+      "Xác nhận trước khi gọi và chỉ báo hoàn thành khi màn hình cho thấy đang bắt đầu cuộc gọi đúng người."
+    if (goal.length > 4000) {
+      com.google.android.accessibility.talkback.appstore.PluginHostBridge.speak("Yêu cầu quá dài", false)
+      return true
     }
-    val intents = VoiceCommandMessages.callIntentsFor(context, app, number)
-    for (intent in intents) {
-      val started = runCatching {
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-      }.isSuccess
-      if (started) return true
-    }
-    return false
+    val handled = TaskAssistant.runAiFromVoice(service, goal)
+    if (!handled) com.google.android.accessibility.talkback.appstore.PluginHostBridge.speak("Hãy chọn mô hình AI trong cài đặt trợ lý để tìm đúng người và thực hiện cuộc gọi", false)
+    return true
   }
 
   /**
@@ -171,6 +175,17 @@ object VoiceCommandCallDialog {
    */
   @JvmStatic
   fun placeCall(context: Context, number: String, onDialFallback: () -> Unit) {
+    if (VoiceCommandPhoneNumbers.parseNumber(number) == null) return
+    val dialog = AlertDialog.Builder(context)
+      .setTitle("Xác nhận cuộc gọi")
+      .setMessage("Gọi ${VoiceCommandPhoneNumbers.grouped(number)}?")
+      .setPositiveButton("Gọi") { _, _ -> placeConfirmedCall(context, number, onDialFallback) }
+      .setNegativeButton(R.string.voice_commands_nevermind, null)
+      .create()
+    showOverlay(dialog)
+  }
+
+  private fun placeConfirmedCall(context: Context, number: String, onDialFallback: () -> Unit) {
     val uri = Uri.parse("tel:" + Uri.encode(number))
     val granted =
       ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) ==
@@ -178,15 +193,14 @@ object VoiceCommandCallDialog {
     val intent =
       Intent(if (granted) Intent.ACTION_CALL else Intent.ACTION_DIAL, uri)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    context.startActivity(intent)
+    val started = runCatching { context.startActivity(intent) }.isSuccess
+    if (!started) {
+      com.google.android.accessibility.talkback.appstore.PluginHostBridge.speak("Chưa mở được ứng dụng Điện thoại", false)
+      return
+    }
     if (!granted) {
       onDialFallback()
     }
-  }
-
-  private fun copyToClipboard(context: Context, text: String) {
-    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText(null, text))
   }
 
   /**

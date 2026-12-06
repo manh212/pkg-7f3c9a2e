@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Button
@@ -26,10 +27,12 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.output.SpeechController
 import com.google.android.accessibility.utils.widget.DialogUtils
 import com.google.android.accessibility.utils.widget.KeyboardSafeEditText
+import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
 class TaskAssistant private constructor(private val service: TalkBackService) : TaskHost {
+  private class AmbiguousTarget : IllegalStateException()
   private val main = Handler(Looper.getMainLooper())
   private val worker = Executors.newSingleThreadExecutor()
   private val epoch = AtomicLong()
@@ -45,7 +48,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     ::canOperate,
     ::announce,
     ::apps,
-    askConfirm = { question, onYes -> service.requestVoiceConfirmation(question, onYes) },
+    askConfirm = ::askOfflineConfirmation,
     onTailHandoff = { tail -> runAiFromVoice(tail) },
   )
   private var engine: TaskEngine? = null
@@ -58,12 +61,19 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   private var voiceGeneration = 0L
   private val consumedKeys = mutableSetOf<Int>()
   private var lastState = TaskState.IDLE
+  private val conversation = ArrayDeque<String>()
+  private var conversationAt = 0L
+  private var pendingAnswer: ((String?) -> Unit)? = null
+  private var pendingQuestion = ""
+  private var requestId = 0L
 
   fun show() {
     if (closed || dialog?.isShowing == true) return
+    com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.cancelPending(service)
     AssistantVoiceSpeaker.get(service).warmUp()
     cancelVoice()
     offline.cancel()
+    pendingAnswer?.let { showAnswerForm(pendingQuestion, "", it); return }
     if (engine?.busy == true) engine?.cancel()
     if (engine?.state == TaskState.PAUSED) { showPaused(); return }
     if (!AssistantVoicePrefs.isPrompted(service) &&
@@ -127,6 +137,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   private fun speakGoal() {
+    com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.cancelPending(service)
     AssistantVoiceSpeaker.get(service).stop(AssistantVoiceSpeaker.OWNER_ASSISTANT)
     val local = TaskAiCatalog.isLocal(prefs)
     if (local) {
@@ -159,17 +170,15 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   private fun voiceResult(token: Long, text: String?) {
-    if (!voicePending || voiceGeneration != token || closed || engine?.active == true) return
+    if (!voicePending || voiceGeneration != token || closed || (engine?.active == true && pendingAnswer == null)) return
     voicePending = false
     val spoken = text?.trim().orEmpty()
-    if (spoken.isNotEmpty()) draft = spoken
+    if (spoken.isNotEmpty() && pendingAnswer == null) draft = spoken
     val review = Runnable {
-      if (closed || voiceGeneration != token || engine?.active == true) return@Runnable
-      if (spoken.isNotEmpty() && spoken.length <= 4000) {
-        val error = startGoal(spoken, TaskAiCatalog.isLocal(prefs))
-        if (error == null) return@Runnable
-        showEntry()
-        announce(error)
+      if (closed || voiceGeneration != token || (engine?.active == true && pendingAnswer == null)) return@Runnable
+      val answer = pendingAnswer
+      if (answer != null) {
+        showAnswerForm(pendingQuestion, spoken, answer)
         return@Runnable
       }
       showEntry()
@@ -185,13 +194,16 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     if (!canOperate()) return service.getString(R.string.task_offline_interrupted)
     if (local != TaskAiCatalog.isLocal(prefs)) return service.getString(R.string.task_voice_unavailable)
     draft = goal
+    requestId++
+    LogUtils.i("TaskAssistant", "request=%d entry=reviewed length=%d", requestId, goal.length)
     // Fast built-in Meridian Assistant commands (call, message, volume, timer, screen actions)
     // run directly without invoking AI or screen-automation steps.
+    val previousEngine = engine
     if (service.processVoiceCommandFromAssistant(goal)) {
       dismissDialog()
       cancelVoice()
       offline.cancel()
-      if (engine?.active == true) engine?.cancel()
+      if (engine === previousEngine && previousEngine?.active == true) previousEngine.cancel()
       return null
     }
     if (local) {
@@ -212,8 +224,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     cancelVoice()
     offline.cancel()
     if (engine?.active == true) engine?.cancel()
-    engine = TaskEngine(this, apps())
-    engine?.start(goal)
+    beginEngine(goal, choice)
     return null
   }
 
@@ -222,6 +233,89 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       .setPositiveButton(R.string.task_resume) { _, _ -> dismissDialog(); engine?.resume() }
       .setNeutralButton(R.string.task_new) { _, _ -> engine?.cancel(); dismissDialog(); showEntry() }
       .setNegativeButton(R.string.task_cancel) { _, _ -> engine?.cancel() })
+  }
+
+  override fun ask(question: String, done: (String?) -> Unit) {
+    showAnswerForm(question, "", done)
+  }
+
+  private fun askOfflineConfirmation(question: String, onYes: () -> Unit): Boolean {
+    if (service.requestVoiceConfirmation(question, onYes)) return true
+    confirm(question) { approved ->
+      if (approved && canOperate()) onYes() else offline.cancel()
+    }
+    return true
+  }
+
+  private fun showAnswerForm(question: String, initial: String, done: (String?) -> Unit) {
+    pendingQuestion = question
+    pendingAnswer = done
+    val content = column()
+    val field = KeyboardSafeEditText(service).apply {
+      hint = "Câu trả lời"
+      setText(initial)
+      minLines = 2
+      maxLines = 6
+    }
+    content.addView(field)
+    content.addView(Button(service).apply {
+      text = "Nói trả lời"
+      setOnClickListener { speakGoal() }
+    })
+    val shown = display(MaterialComponentUtils.alertDialogBuilder(service)
+      .setTitle(question)
+      .setView(ScrollView(service).apply { addView(content) })
+      .setPositiveButton("Tiếp tục", null)
+      .setNegativeButton(R.string.task_cancel, null)) {
+        val callback = pendingAnswer
+        pendingAnswer = null
+        callback?.invoke(null)
+      }
+    shown.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+      val text = field.text.toString().trim()
+      if (text.isEmpty() || text.length > 4000) {
+        field.error = "Hãy nhập câu trả lời tối đa 4.000 ký tự"
+        return@setOnClickListener
+      }
+      val callback = pendingAnswer
+      pendingAnswer = null
+      dismissDialog()
+      callback?.invoke(text)
+    }
+  }
+
+  override fun confirm(question: String, done: (Boolean) -> Unit) {
+    var resolved = false
+    val finish: (Boolean) -> Unit = { accepted ->
+      if (!resolved) {
+        resolved = true
+        dismissDialog()
+        done(accepted)
+      }
+    }
+    display(MaterialComponentUtils.alertDialogBuilder(service)
+      .setTitle("Xác nhận thao tác")
+      .setMessage(question)
+      .setPositiveButton("Tiếp tục") { _, _ -> finish(true) }
+      .setNegativeButton(R.string.task_cancel) { _, _ -> finish(false) }) { finish(false) }
+  }
+
+  override fun monotonicMillis(): Long = SystemClock.uptimeMillis()
+
+  private fun beginEngine(goal: String, choice: TaskAiChoice) {
+    val now = SystemClock.uptimeMillis()
+    if (now - conversationAt > 5 * 60_000L) conversation.clear()
+    lastState = TaskState.IDLE
+    ai = choice
+    engine = TaskEngine(this, apps(), conversation.toList())
+    remember("User requested: ${goal.take(1200)}")
+    engine?.start(goal)
+  }
+
+  private fun remember(text: String) {
+    conversationAt = SystemClock.uptimeMillis()
+    conversation.addLast(text.take(1500))
+    while (conversation.size > 6) conversation.removeFirst()
   }
 
   private fun display(builder: AlertDialog.Builder, onDismiss: () -> Unit = {}): AlertDialog {
@@ -304,6 +398,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       val outcome = runCatching {
         val fresh = reader.read(includeStructure = step.operation == TaskOperation.DRAG)
         if (closed || epoch.get() != token || !canOperate()) TaskExecution.STALE
+        else if (step.confirmed && fresh.screen.fingerprint != screen.fingerprint) TaskExecution.STALE
         else {
           val effective: TaskStep? = when {
             step.operation in setOf(TaskOperation.OPEN_APP, TaskOperation.BACK, TaskOperation.HOME,
@@ -324,7 +419,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
             if (performed) TaskExecution.PERFORMED else TaskExecution.FAILED
           }
         }
-      }.getOrDefault(TaskExecution.FAILED)
+      }.getOrElse { if (it is AmbiguousTarget) TaskExecution.AMBIGUOUS else TaskExecution.FAILED }
       main.post { if (!closed && epoch.get() == token) done(outcome) }
     }
   }
@@ -336,15 +431,9 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
         (!needsNodeAction(step.operation) || step.operation.wire in it.actions) &&
         (step.checked == null || it.checked == step.checked)
     }
-    return matches
-      .sortedWith(
-        compareByDescending<TaskNode> { TaskProtocol.labelScore(step.label, it.label) }
-          .thenBy { it.label.length }
-          .thenBy { it.top }
-          .thenBy { it.left }
-      )
-      .firstOrNull()
-      ?.id
+    val top = TaskProtocol.topScored(matches) { TaskProtocol.labelScore(step.label, it.label) }
+    if (top.size > 1) throw AmbiguousTarget()
+    return top.singleOrNull()?.id
   }
 
   private fun resolveTarget(planned: TaskScreen, step: TaskStep, fresh: CapturedTaskScreen): String? {
@@ -354,15 +443,9 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
         it.role == target.role && (!needsNodeAction(step.operation) || step.operation.wire in it.actions) &&
         (target.checked == null || it.checked == target.checked)
     }
-    return matches
-      .sortedWith(
-        compareByDescending<TaskNode> { TaskProtocol.labelScore(target.label, it.label) }
-          .thenBy { it.label.length }
-          .thenBy { it.top }
-          .thenBy { it.left }
-      )
-      .firstOrNull()
-      ?.id
+    val top = TaskProtocol.topScored(matches) { TaskProtocol.labelScore(target.label, it.label) }
+    if (top.size > 1) throw AmbiguousTarget()
+    return top.singleOrNull()?.id
   }
 
   private fun needsNodeAction(operation: TaskOperation): Boolean = operation in setOf(TaskOperation.CLICK,
@@ -385,6 +468,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     if (closed || state == lastState) return
     lastState = state
     val displayMessage = formatUserMessage(message)
+    LogUtils.i("TaskAssistant", "request=%d state=%s message=%s", requestId, state, displayMessage)
     when (state) {
       TaskState.PLANNING -> {
         AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.AI_WAKE)
@@ -405,18 +489,21 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
         AssistantSoundEffects.stopAiThinkingPulse()
         announce(displayMessage)
       }
+      TaskState.ASKING, TaskState.CONFIRMING -> AssistantSoundEffects.stopAiThinkingPulse()
       TaskState.FINISHED -> {
+        remember("Assistant result: $displayMessage")
         AssistantSoundEffects.stopAiThinkingPulse()
         AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.AI_DONE)
         display(MaterialComponentUtils.alertDialogBuilder(service).setTitle(R.string.task_result).setMessage(displayMessage)
-          .setPositiveButton(R.string.task_close, null).setNeutralButton(R.string.task_new) { _, _ -> showEntry() })
+          .setPositiveButton(R.string.task_close, null).setNeutralButton(R.string.task_new) { _, _ -> conversation.clear(); showEntry() })
         announce(displayMessage)
       }
       TaskState.FAILED -> {
+        remember("Task stopped: $displayMessage")
         AssistantSoundEffects.stopAiThinkingPulse()
         AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.AI_ERROR)
         display(MaterialComponentUtils.alertDialogBuilder(service).setTitle(R.string.task_result).setMessage(displayMessage)
-          .setPositiveButton(R.string.task_close, null).setNeutralButton(R.string.task_new) { _, _ -> showEntry() })
+          .setPositiveButton(R.string.task_close, null).setNeutralButton(R.string.task_new) { _, _ -> conversation.clear(); showEntry() })
         announce(displayMessage)
       }
       else -> Unit
@@ -453,6 +540,8 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   override fun cancelOperations() {
     AssistantSoundEffects.stopAiThinkingPulse()
     epoch.incrementAndGet()
+    pendingAnswer = null
+    pendingQuestion = ""
     if (plannerHandle.isInitialized()) planner.cancel()
     dismissDialog()
   }
@@ -493,8 +582,8 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     lastState = TaskState.IDLE
     TaskAiCatalog.select(service, choice)
     ai = choice
-    engine = TaskEngine(this, apps())
-    engine?.start(trimmed)
+    requestId++
+    beginEngine(trimmed, choice)
     return true
   }
 
@@ -549,6 +638,12 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
 
     @JvmStatic fun onVoiceResult(token: Long, text: String?) {
       instance?.voiceResult(token, text)
+    }
+
+    @JvmStatic fun diagnostics(): String {
+      val controller = instance ?: return "Assistant controller not initialized\n"
+      return "Request: ${controller.requestId}\nState: ${controller.engine?.state ?: TaskState.IDLE}\n" +
+        "Voice input pending: ${controller.voicePending}\nOffline sequence active: ${controller.offline.active}\n"
     }
   }
 }

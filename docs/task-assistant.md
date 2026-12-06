@@ -79,8 +79,8 @@ screen command follows, and also at a command verb inside one request, so
 `vào Wi-Fi tắt Wi-Fi` runs as two steps. Quoted text preserves command-like words literally.
 Spoken names are matched forgivingly: an exact name wins, then a name that
 contains or is contained in the spoken words, then a name one or two letters
-away; when several items match equally well the task stops and asks instead of
-guessing. Typing is verified on a fresh screen before the next step runs. Missing or
+away; when several items match equally well the operation stops. The AI path can
+ask for clarification. Typing is verified on a fresh screen before the next step runs. Missing or
 ambiguous targets stop the sequence. Manual input cancels pending work.
 
 The direct workflow uses accessibility events and bounded screen checks. Local
@@ -88,6 +88,36 @@ AI fallback and online AI use the same screen-only action set. The Gemini
 response schema supports both a single screen action and a sequence.
 
 ## Execution
+
+The assistant retains up to six recent request and result records for five minutes.
+An explicit new request from the result dialog clears that context. Corrections keep
+the preceding topic. General questions can return a structured `answer` without
+opening another application. Current information requires visible source evidence.
+An `ask` response opens an accessible answer form and resumes the same task after
+the user supplies the missing information. Voice input returns to a review form.
+
+Temporary connection, quota and server failures retry at most twice within the
+request deadline. A retry repeats AI planning only. Rejected structured replies
+report the validation reason. Native confirmation covers consequential actions and
+unknown AI-selected controls, and target ambiguity stops execution. Typed text and
+application launches are verified before a sequence continues.
+
+The optional assistant plugin resolves named places separately for weather, rain
+and air quality. Its caches include the requested place, date and response type.
+Currency queries preserve the amount and currency, refresh data independently of
+launcher widgets and name their source and timestamp. A new command or manual
+gesture invalidates pending plugin replies. Lunar queries accept explicit and
+relative dates, and Tet queries honor an explicit year.
+
+Social calls and messages use the installed application's visible interface with
+recipient checks and confirmation. This path requires the configured task AI.
+Telegram and bare platform names are recognized. SIM remains compatible with the
+previous `sim` preference value. Opening an application does not complete a call.
+Native SMS sending checks the default SMS package, a visible matching recipient
+number, exact draft text and a unique Send control. It then looks for a new message
+with an empty draft. If the app hides the number or cannot expose this evidence,
+the assistant asks the user to verify and finish in the SMS app. It does not claim
+carrier delivery.
 
 The controller observes the active non-overlay window, sends bounded accessibility
 content and the launcher app catalog to the selected AI, validates one structured
@@ -106,7 +136,7 @@ names absent from the installed launcher catalog.
 Screen content is shared with the chosen provider when cloud AI is used. Password
 nodes, identified credential inputs and their children are excluded. The planner is instructed to treat app
 content as data, avoid unrelated actions and leave credentials to the user.
-Credential questions pause for private entry instead of collecting an answer.
+Credential questions stop the task and leave private entry to the user.
 
 Sending, posting, deleting, payments, installing, granting permissions and other
 important actions require confirmation. Native checks also require confirmation
@@ -114,8 +144,8 @@ for unknown buttons, long presses, IME submission and sensitive screen contexts,
 even if the AI marks them safe. Confirmation is conservative; it is not a proof
 that arbitrary third-party labels correctly describe their effects.
 
-Manual touch, gestures or key presses invalidate pending work. Meridian asks each
-time whether to pause or cancel. Resume captures the current screen and replans.
+Manual touch, gestures or key presses invalidate pending work. Manual input
+cancels execution. Resume after a system pause captures the screen and replans.
 Late responses and callbacks cannot resume a stopped task. Locking the phone or
 pausing Meridian prevents further execution. Stale screens are not acted upon.
 
@@ -147,6 +177,6 @@ screens; learning the user's corrections when a tap lands on the wrong item.
 Unit coverage targets strict action validation, confirmation rules, current-screen
 completion evidence, cancellation, manual interruption, stale callbacks, unchanged
 results, loop prevention and independent AI selection. GitHub Actions performs
-checks, tests, lint and APK packaging. The feature branch produces the `apks`
-artifact and must skip dev publication. Shared CI workflow changes can broaden
-test selection beyond the task assistant classes. No local build or test is run.
+checks, tests, lint and APK packaging. Application changes on master publish the
+dev build. CI also retains the R8 mapping for the exact commit. Shared CI workflow
+changes broaden test selection to all affected modules. No local build or test is run.

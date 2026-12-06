@@ -14,12 +14,12 @@ object TaskApiProtocol {
 
   fun geminiRequest(prompt: String, model: String = "gemini"): JSONObject {
     val fields = JSONObject().put("snapshot", JSONObject().put("type", "INTEGER"))
-      .put("action", JSONObject().put("type", "STRING").put("enum", JSONArray(TaskProtocol.screenOperations.map { it.wire })))
-    listOf("node", "package", "text", "message", "evidence").forEach { fields.put(it, JSONObject().put("type", "STRING")) }
+      .put("action", JSONObject().put("type", "STRING").put("enum", JSONArray(TaskProtocol.replyOperations.map { it.wire })))
+    listOf("node", "label", "package", "text", "message", "evidence").forEach { fields.put(it, JSONObject().put("type", "STRING")) }
     fields.put("checked", JSONObject().put("type", "BOOLEAN")).put("sensitive", JSONObject().put("type", "BOOLEAN"))
     val stepFields = JSONObject().put("action", JSONObject().put("type", "STRING")
       .put("enum", JSONArray(TaskProtocol.screenOperations.filter { it != TaskOperation.DONE }.map { it.wire })))
-    listOf("label", "text", "view_id", "role").forEach {
+    listOf("label", "package", "text", "view_id", "role").forEach {
       stepFields.put(it, JSONObject().put("type", "STRING"))
     }
     fields.put("steps", JSONObject().put("type", "ARRAY").put("items",

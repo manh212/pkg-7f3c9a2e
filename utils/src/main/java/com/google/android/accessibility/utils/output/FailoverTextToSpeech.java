@@ -2897,6 +2897,8 @@ public class FailoverTextToSpeech {
     }
     if (engineAtFault) {
       stopUsingLowLatencyAudio(stream == null ? "no audio in time" : "engine error");
+    } else if (LowLatencyAudio.isMicrophoneInUse()) {
+      LogUtils.i(TAG, "Speech %s switched to the engine while the microphone is active", utteranceId);
     } else {
       LogUtils.e(TAG, "Low-latency player failed, so %s is said the usual way", utteranceId);
     }

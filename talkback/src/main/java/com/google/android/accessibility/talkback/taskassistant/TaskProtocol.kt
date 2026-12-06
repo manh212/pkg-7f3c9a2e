@@ -8,7 +8,7 @@ import org.json.JSONObject
 enum class TaskOperation(val wire: String) {
   OPEN_APP("open_app"), CLICK("click"), LONG_CLICK("long_click"), FOCUS("focus"), SET_TEXT("set_text"),
   PRESS_ENTER("press_enter"), SCROLL_FORWARD("scroll_forward"), SCROLL_BACKWARD("scroll_backward"),
-  DRAG("drag"), BACK("back"), HOME("home"), WAIT("wait"), ASK("ask"), DONE("done")
+  DRAG("drag"), BACK("back"), HOME("home"), WAIT("wait"), ASK("ask"), ANSWER("answer"), DONE("done")
 }
 
 data class TaskNode(
@@ -65,6 +65,7 @@ data class TaskStep(
   val label: String = "",
   val viewId: String = "",
   val role: String = "",
+  val confirmed: Boolean = false,
 )
 
 object TaskProtocol {
@@ -74,6 +75,45 @@ object TaskProtocol {
     TaskOperation.WAIT, TaskOperation.DONE)
 
   val dragDirections = setOf("len", "xuong", "trai", "phai")
+  val replyOperations = screenOperations + setOf(TaskOperation.ASK, TaskOperation.ANSWER)
+
+  fun isInformationGoal(goal: String): Boolean {
+    val text = normalize(goal)
+    if (Regex("^(hay )?(nhan|bam|cham|chon|mo|vao|nhap|viet|soan|gui|goi|bat|tat|cuon|keo|thuc hien)\\b")
+        .containsMatchIn(text)) return false
+    return Regex("^(hay )?(tra cuu |tim hieu |giai thich |ke chuyen |doi |quy doi |cho (toi|minh|toi biet) |toi muon biet |khong[, ]|con |y toi la |ban (biet|co)|tai sao|vi sao|the nao|bao nhieu|mot |[0-9])").containsMatchIn(text) ||
+      Regex("\\b(thoi tiet|ty gia|gia vang|am lich|lich am|bao nhieu|o dau|dia chi|khoang cach|tu vi|cung hoang dao|cho nao|la gi)\\b").containsMatchIn(text)
+  }
+
+  fun needsCurrentEvidence(goal: String): Boolean =
+    Regex("\\b(hom nay|hien tai|bay gio|moi nhat|ty gia|gia vang|dia chi|cua hang|khoang cach|bao nhieu cay so|bao nhieu km)\\b")
+      .containsMatchIn(normalize(goal))
+
+  fun confirmationMessage(screen: TaskScreen, step: TaskStep, explicitUserTarget: Boolean = false): String? {
+    if (step.operation !in setOf(TaskOperation.CLICK, TaskOperation.LONG_CLICK,
+        TaskOperation.PRESS_ENTER, TaskOperation.DRAG)) return null
+    val target = screen.nodes.firstOrNull { it.id == step.node }
+    val label = target?.label?.ifBlank { step.label } ?: step.label
+    val normalized = normalize(label)
+    val sensitive = step.sensitive || Regex("\\b(gui|send|dang|post|xoa|delete|mua|buy|thanh toan|pay|chuyen tien|transfer|cai dat ung dung|install|cho phep|allow|cap quyen|grant|goi|call)\\b")
+      .containsMatchIn(normalized)
+    val contextText = screen.title + " " + screen.nodes.filter { it.actions.isEmpty() }.take(12).joinToString(" ") { it.label }
+    val sensitiveContext = Regex("\\b(thanh toan|chuyen tien|payment|checkout|banking|quyen truy cap|permissions?)\\b")
+      .containsMatchIn(normalize(contextText))
+    val safeLabel = Regex("^(tim kiem|search|tro ve|back|trang chu|home|tiep theo|next|dong|close|huy|cancel|mo |open )($|\\b)")
+      .containsMatchIn(normalized)
+    val safeControl = target?.checked != null || target?.role in setOf("EditText", "SearchView")
+    if (!sensitive && !sensitiveContext && step.operation == TaskOperation.CLICK &&
+        (safeLabel || safeControl || explicitUserTarget && normalized.isNotBlank())) return null
+    val verb = when (step.operation) {
+      TaskOperation.LONG_CLICK -> "nhấn giữ"
+      TaskOperation.PRESS_ENTER -> "gửi nội dung trong ô"
+      TaskOperation.DRAG -> "kéo"
+      else -> "nhấn"
+    }
+    val context = screen.title.takeIf { it.isNotBlank() }?.let { " trong ${it.take(100)}" }.orEmpty()
+    return "Bạn có muốn $verb ${label.ifBlank { "mục này" }.take(160)}$context không?"
+  }
 
   private val wordRegex = Regex("[\\p{L}\\p{N}]+")
 
@@ -220,7 +260,7 @@ object TaskProtocol {
     val snapshot = json.opt("snapshot")
     require(snapshot == null || (snapshot is Number && snapshot.toDouble() == screen.id.toDouble())) { "AI trả lời cho màn hình đã cũ" }
     val steps = json.optJSONArray("steps") ?: return TaskPlan.Single(parse(raw, screen, apps))
-    require(steps.length() >= 1) { "Chuỗi bước đang trống" }
+    require(steps.length() in 1..40) { "Chuỗi bước phải có từ 1 đến 40 bước" }
     val parsed = mutableListOf<TaskStep>()
     for (index in 0 until steps.length()) {
       val item = steps.opt(index)
@@ -247,7 +287,7 @@ object TaskProtocol {
   private fun parseSequenceStep(json: JSONObject, screen: TaskScreen, apps: List<TaskApp>): TaskStep {
     val operation = TaskOperation.entries.firstOrNull { it.wire == json.optString("action") }
       ?: throw IllegalArgumentException("AI yêu cầu hành động không được hỗ trợ")
-    require(operation != TaskOperation.DONE && operation != TaskOperation.ASK) { "Chuỗi bước không chứa done hoặc ask" }
+    require(operation in screenOperations && operation != TaskOperation.DONE) { "Chuỗi chỉ chứa thao tác màn hình" }
     fun text(key: String, limit: Int = 1000): String {
       val value = json.opt(key)
       require(value == null || value == JSONObject.NULL || value is String) { "Trường $key không hợp lệ" }
@@ -268,6 +308,7 @@ object TaskProtocol {
       TaskOperation.CLICK, TaskOperation.LONG_CLICK, TaskOperation.FOCUS, TaskOperation.SET_TEXT,
       TaskOperation.PRESS_ENTER, TaskOperation.SCROLL_FORWARD, TaskOperation.SCROLL_BACKWARD -> {
         require(label.isNotBlank()) { "Bước trong chuỗi cần nhãn hiển thị để đối chiếu" }
+        if (operation == TaskOperation.SET_TEXT) require(json.opt("text") is String) { "Bước nhập thiếu nội dung" }
         if (operation == TaskOperation.SET_TEXT && isCredentialRequest(label)) {
           throw CredentialRejectedException("Hãy tự nhập thông tin đăng nhập hoặc mã xác thực trong ứng dụng")
         }
@@ -312,6 +353,7 @@ object TaskProtocol {
       TaskOperation.CLICK, TaskOperation.LONG_CLICK, TaskOperation.SET_TEXT,
       TaskOperation.PRESS_ENTER, TaskOperation.SCROLL_FORWARD, TaskOperation.SCROLL_BACKWARD -> {
         require(target != null && operation.wire in target.actions) { "Phần tử không hỗ trợ hành động này" }
+        if (operation == TaskOperation.SET_TEXT) require(json.opt("text") is String) { "Bước nhập thiếu nội dung" }
         if (operation == TaskOperation.SET_TEXT && isCredentialRequest(target.label + " " + target.viewId)) {
           throw CredentialRejectedException("Hãy tự nhập thông tin đăng nhập hoặc mã xác thực trong ứng dụng")
         }
@@ -323,7 +365,17 @@ object TaskProtocol {
         require(step.checked == null || target.checked == step.checked) { "Trạng thái chưa đạt yêu cầu" }
         require(step.message.isNotBlank()) { "Chưa có kết quả nhiệm vụ" }
       }
-      TaskOperation.ASK -> require(step.message.isNotBlank()) { "Câu hỏi đang trống" }
+      TaskOperation.ASK -> {
+        require(step.message.isNotBlank()) { "Câu hỏi đang trống" }
+        if (isCredentialRequest(step.message)) throw CredentialRejectedException("Hãy tự nhập thông tin đăng nhập trong ứng dụng rồi tiếp tục")
+      }
+      TaskOperation.ANSWER -> {
+        require(step.message.isNotBlank()) { "Câu trả lời đang trống" }
+        if (step.evidence.isNotBlank()) {
+          require(target != null && normalize(step.evidence).isNotBlank() &&
+            normalize(target.label).contains(normalize(step.evidence))) { "Nguồn trả lời chưa có trên màn hình" }
+        }
+      }
       else -> Unit
     }
     return step
@@ -361,11 +413,17 @@ object TaskProtocol {
     Never invent IDs, coordinates, URLs, scripts or packages.
     Names may appear in Vietnamese or English (Cài đặt = Settings); match by meaning, not exact wording.
     Do not change settings or perform actions unrelated to the goal.
-    Never ask the user anything. If the goal is unclear, act on the most reasonable interpretation and
-    keep going; never return ask. Every step is executed immediately, without confirmation, exactly as asked.
+    For a question, answer directly with action=answer and message in Vietnamese when reliable general
+    knowledge is enough. Do not open unrelated apps to answer a conversational question.
+    Current prices, local addresses and distances need fresh visible source evidence. Use node and
+    evidence from that source with answer. Never invent current data, a home address or a recipient.
+    When an essential place, person, account or choice is missing, return ask with one short question.
+    A correction refers to the recent conversation. Preserve its topic and replace only the corrected detail.
+    The host asks for confirmation before consequential or ambiguous actions. Mark sensitive actions honestly.
     Never enter passwords, OTPs or credentials.
     For set_text supply the complete desired text. Only click Send when the user explicitly requests sending.
-    Keep recipient lookup and direct phone calls in the separate voice-command feature.
+    For social calls and messages, find the exact recipient in the named installed app. Ask when
+    recipients are ambiguous. Opening the app is not completion of a call or message.
     In steps a set_text step also needs the label of the field to type into.
     Use press_enter only on a node exposing that action.
     Scroll only a listed scrollable node. Use wait for loading. Avoid loops and repeated clicks.
@@ -376,7 +434,7 @@ object TaskProtocol {
     {"snapshot":${screen.id},"steps":[{"action":"click","label":""},{"action":"click","label":""}]}.
     For a single step whose target cannot be known yet, reply with one action:
     {"snapshot":${screen.id},"action":"click","node":"n0","package":"","text":"","message":"","sensitive":false,"evidence":""}
-    Allowed action values: ${screenOperations.joinToString { it.wire }}.
+    Allowed action values: ${replyOperations.joinToString { it.wire }}.
     USER GOAL: ${JSONObject.quote(goal)}
     RECENT OBSERVATIONS: ${JSONArray(history)}
     APPS: ${JSONArray(apps.map { it.json() })}

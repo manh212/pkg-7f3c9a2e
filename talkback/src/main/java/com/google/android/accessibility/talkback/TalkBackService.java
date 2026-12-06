@@ -2639,6 +2639,7 @@ public class TalkBackService extends AccessibilityServiceCompat
         && SandflyDictation.stopTextRecording()) {
       return true;
     }
+    com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.cancelPending(this);
     if (com.google.android.accessibility.talkback.taskassistant.TaskAssistant.onGesture()) {
       return true;
     }

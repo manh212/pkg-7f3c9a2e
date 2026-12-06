@@ -211,7 +211,7 @@ public class VoiceCommandProcessor {
   private boolean describeForScreen;
   private String lastDescription;
   private long lastDescriptionAtMs;
-  private int messageGeneration;
+  private volatile int messageGeneration;
   private String phraseDraft;
   private final List<String> phraseDraftValues = new ArrayList<>();
   private final List<String> phraseDraftLabels = new ArrayList<>();
@@ -232,8 +232,6 @@ public class VoiceCommandProcessor {
 
   /* How long the messaging app has to open before the confirmation is asked. */
   private static final long MESSAGE_COMPOSE_GAP_MS = 1500;
-  /* How long the message box has to take the typed text before the confirmation is asked. */
-  private static final long MESSAGE_TYPE_GAP_MS = 500;
   /* How long a description for sending may take to arrive. */
   private static final long DESCRIBE_TIMEOUT_MS = 45000;
   /* How long a description just made stays fresh enough to send without describing again. */
@@ -519,6 +517,18 @@ public class VoiceCommandProcessor {
         handleMessageTextAnswer(command, eventId);
       }
       return true;
+    }
+
+    if (!isPartialResult) {
+      callGeneration++;
+      messageGeneration++;
+      describeRequestId++;
+      if (describeReceiver != null) {
+        GeminiActor.forgetDescription(describeReceiver);
+        describeReceiver = null;
+      }
+      mainHandler.removeCallbacks(describeTimeout);
+      com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.cancelPending(service);
     }
 
     // Taught phrases are managed, and a taught phrase said in full is used, before any
@@ -1545,6 +1555,8 @@ public class VoiceCommandProcessor {
     dialStage = DIAL_STAGE_NONE;
     dialApp = null;
     callGeneration++;
+    messageGeneration++;
+    describeRequestId++;
     mainHandler.removeCallbacks(dialStageTimeout);
     messageStage = MESSAGE_STAGE_NONE;
     messageName = null;
@@ -1705,6 +1717,18 @@ public class VoiceCommandProcessor {
 
   /* Resolves a spoken contact name for calling, then shows all available calling platforms. */
   private void resolveCallContact(String who, VoiceCommandMessages.App app) {
+    if (app == null) {
+      String platform = defaultCallPlatformPref();
+      if ("zalo".equals(platform) || "messenger".equals(platform) || "telegram".equals(platform) || "whatsapp".equals(platform)) {
+        VoiceCommandMessages.App selected = VoiceCommandMessages.App.valueOf(platform.toUpperCase(java.util.Locale.ROOT));
+        openCallForTarget(who, "", selected);
+        return;
+      }
+    }
+    if (app != null && app != VoiceCommandMessages.App.SMS) {
+      openCallForTarget(who, "", app);
+      return;
+    }
     if (!VoiceCommandContacts.canRead(service)) {
       PermissionUtils.requestPermissions(service, Manifest.permission.READ_CONTACTS);
       speakDelayed(service.getString(R.string.voice_call_contacts_permission));
@@ -1740,7 +1764,11 @@ public class VoiceCommandProcessor {
                       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_DIAL);
                       return;
                     }
-                    speakDelayed(service.getString(R.string.voice_message_no_contact, who));
+                    if ("ask".equals(defaultCallPlatformPref())) {
+                      VoiceCommandCallDialog.showCallPlatforms(service, who, "", () -> kotlin.Unit.INSTANCE);
+                    } else {
+                      speakDelayed(service.getString(R.string.voice_message_no_contact, who));
+                    }
                     noteCommandRan();
                   });
             })
@@ -1778,6 +1806,7 @@ public class VoiceCommandProcessor {
     if ("zalo".equals(pref)) return VoiceCommandMessages.App.ZALO;
     if ("messenger".equals(pref)) return VoiceCommandMessages.App.MESSENGER;
     if ("whatsapp".equals(pref)) return VoiceCommandMessages.App.WHATSAPP;
+    if ("telegram".equals(pref)) return VoiceCommandMessages.App.TELEGRAM;
     return null;
   }
 
@@ -1785,7 +1814,7 @@ public class VoiceCommandProcessor {
       String displayName, String number, VoiceCommandMessages.App app) {
     if (app == null) {
       String pref = defaultCallPlatformPref();
-      if ("phone".equals(pref)) {
+      if ("phone".equals(pref) || "sim".equals(pref)) {
         VoiceCommandCallDialog.placeCall(
             service,
             number,
@@ -1801,6 +1830,8 @@ public class VoiceCommandProcessor {
         app = VoiceCommandMessages.App.MESSENGER;
       } else if ("whatsapp".equals(pref)) {
         app = VoiceCommandMessages.App.WHATSAPP;
+      } else if ("telegram".equals(pref)) {
+        app = VoiceCommandMessages.App.TELEGRAM;
       }
     }
     if (app != null && app != VoiceCommandMessages.App.SMS) {
@@ -1843,11 +1874,34 @@ public class VoiceCommandProcessor {
     if (request == null) {
       return false;
     }
+    VoiceCommandMessages.App chosen = request.getApp() == null ? defaultMessagePlatformPref() : request.getApp();
+    if (chosen != null && chosen != VoiceCommandMessages.App.SMS && request.getDescribeScreen() == null) {
+      return startSocialMessage(command, chosen);
+    }
     resolveMessageRecipient(
         request.getWhoAndText(),
         request.getApp(),
         request.getDescribeScreen(),
         eventId);
+    return true;
+  }
+
+  private boolean startSocialMessage(String command, VoiceCommandMessages.App app) {
+    if (!VoiceCommandMessages.isAppInstalled(service, app)) {
+      speakDelayed(service.getString(R.string.voice_message_no_app, VoiceCommandMessages.displayName(service, app)));
+      return true;
+    }
+    String goal = "Nhắn tin bằng " + VoiceCommandMessages.displayName(service, app)
+        + " theo yêu cầu nguyên văn " + org.json.JSONObject.quote(command)
+        + ". Tìm đúng người nhận trong ứng dụng. Hỏi lại nếu có nhiều người phù hợp hoặc thiếu nội dung. "
+        + "Kiểm tra tên cuộc trò chuyện và nội dung trước khi gửi. Chỉ báo đã gửi khi có bằng chứng trên màn hình.";
+    if (goal.length() > 4000) {
+      speakDelayed(service.getString(R.string.task_goal_too_long));
+      return true;
+    }
+    boolean handled = com.google.android.accessibility.talkback.taskassistant.TaskAssistant.runAiFromVoice(service, goal);
+    if (!handled) speakDelayed("Chưa thể tìm cuộc trò chuyện. Hãy chọn mô hình AI trong cài đặt trợ lý");
+    noteCommandRan();
     return true;
   }
 
@@ -1903,18 +1957,29 @@ public class VoiceCommandProcessor {
                             service.getString(R.string.voice_message_choose_contact_title),
                             choices,
                             pickedName -> {
-                              String combined =
-                                  remainingText == null || remainingText.isEmpty()
-                                      ? pickedName
-                                      : pickedName + " " + remainingText;
-                              resolveMessageRecipient(combined, app, describeScreen, eventId);
+                              VoiceCommandContacts.Number selectedContact = VoiceCommandContacts.find(numbers, pickedName).getNumber();
+                              if (selectedContact != null) {
+                                continueMessage(selectedContact.getName(), selectedContact.getNumber(), app,
+                                    remainingText, describeScreen, eventId);
+                              }
                               return kotlin.Unit.INSTANCE;
                             });
                         noteCommandRan();
                         return;
                       }
-                      speakDelayed(
-                          service.getString(R.string.voice_message_no_contact, whoAndText));
+                      if (app == null && "ask".equals(SharedPreferencesUtils.getSharedPreferences(service)
+                          .getString(com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment.PREF_DEFAULT_MESSAGE_PLATFORM, "ask"))) {
+                        VoiceCommandCallDialog.showMessagePlatforms(service, whoAndText, selected -> {
+                          if (selected == VoiceCommandMessages.App.SMS) {
+                            speakDelayed(service.getString(R.string.voice_message_no_contact, whoAndText));
+                          } else {
+                            startSocialMessage("Nhắn tin cho " + whoAndText, selected);
+                          }
+                          return kotlin.Unit.INSTANCE;
+                        });
+                      } else {
+                        speakDelayed(service.getString(R.string.voice_message_no_contact, whoAndText));
+                      }
                       noteCommandRan();
                       return;
                     }
@@ -2065,12 +2130,6 @@ public class VoiceCommandProcessor {
     composeMessage(name, number, app, text, /* fromDescription= */ false, eventId);
   }
 
-  /*
-   * Opens the messaging app with [text] to [number], then asks whether to send it and presses
-   * Send when the answer is yes. The text is also put on the clipboard first, so it is not
-   * lost when the app cannot be opened with it. Zalo has no link that carries the text, so
-   * its chat is opened and the text is typed into its message box instead.
-   */
   private void composeMessage(
       String name,
       String number,
@@ -2080,6 +2139,11 @@ public class VoiceCommandProcessor {
       EventId eventId) {
     if (app == null) {
       app = defaultMessagePlatformPref();
+    }
+    if (app != null && app != VoiceCommandMessages.App.SMS) {
+      startSocialMessage("Gửi cho " + org.json.JSONObject.quote(name + ", số " + number)
+          + " nội dung " + org.json.JSONObject.quote(text), app);
+      return;
     }
     if (app == null) {
       List<VoiceCommandMessages.App> available = VoiceCommandMessages.availableMessageApps(service);
@@ -2120,69 +2184,17 @@ public class VoiceCommandProcessor {
       noteCommandRan();
       return;
     }
-    if (chosen == VoiceCommandMessages.App.MESSENGER) {
-      speakDelayed(service.getString(R.string.voice_message_messenger_opened, name));
-      noteCommandRan();
-      return;
-    }
-    if (VoiceCommandMessages.needsTyping(chosen)) {
-      // The chat opens first, then the text is typed into its message box, then the
-      // confirmation is asked.
-      mainHandler.postDelayed(
-          () -> typeIntoZaloChat(name, number, chosen, text, fromDescription, eventId),
-          MESSAGE_COMPOSE_GAP_MS);
-      return;
-    }
+    final int generation = messageGeneration;
     mainHandler.postDelayed(
         () -> {
+          if (generation != messageGeneration) return;
           if (isConfirmBeforeSendEnabled()) {
-            askSendConfirmation(name, text, fromDescription, () -> pressSend(name, eventId));
+            askSendConfirmation(name, text, fromDescription, generation, () -> pressSend(name, number, text, generation));
           } else {
-            pressSend(name, eventId);
+            pressSend(name, number, text, generation);
           }
         },
         MESSAGE_COMPOSE_GAP_MS);
-  }
-
-  /* Types [text] into the message box of the Zalo chat that just opened, then asks to send. */
-  private void typeIntoZaloChat(
-      String name,
-      String number,
-      VoiceCommandMessages.App app,
-      String text,
-      boolean fromDescription,
-      EventId eventId) {
-    boolean tapped =
-        TapTextActions.perform(
-            service,
-            TapTextActions.valueOf(
-                service.getString(R.string.voice_message_zalo_input_hint),
-                /* longPress= */ false));
-    if (!tapped) {
-      // TapTextActions already said the message box was not found; the text is on the
-      // clipboard, so say how to finish by hand.
-      speakDelayed(service.getString(R.string.voice_message_no_input));
-      noteCommandRan();
-      return;
-    }
-    mainHandler.postDelayed(
-        () -> {
-          AccessibilityNodeInfoCompat node =
-              accessibilityFocusMonitor.getAccessibilityFocus(
-                  /* useInputFocusIfEmpty= */ true);
-          if (node == null || Role.getRole(node) != Role.ROLE_EDIT_TEXT) {
-            speakDelayed(service.getString(R.string.voice_message_no_input));
-            noteCommandRan();
-            return;
-          }
-          sendInterpretation(VOICE_COMMAND_INSERT, node, text, eventId);
-          mainHandler.postDelayed(
-              () ->
-                  askSendConfirmation(
-                      name, text, fromDescription, () -> pressSend(name, eventId)),
-              MESSAGE_TYPE_GAP_MS);
-        },
-        MESSAGE_TYPE_GAP_MS);
   }
 
   /*
@@ -2190,35 +2202,30 @@ public class VoiceCommandProcessor {
    * what is about to be sent, and the question only comes once the reading has finished.
    */
   private void askSendConfirmation(
-      String name, String text, boolean fromDescription, Runnable sendAction) {
+      String name, String text, boolean fromDescription, int generation, Runnable sendAction) {
+    if (generation != messageGeneration) return;
     if (fromDescription) {
       speakDelayed(text);
       afterSpeech(
-          () ->
-              requestConfirmationText(
+          () -> {
+            if (generation == messageGeneration) requestConfirmationText(
                   service.getString(R.string.voice_message_confirm_description, name),
-                  sendAction));
+                  sendAction);
+          });
       return;
     }
     requestConfirmationText(
         service.getString(R.string.voice_message_confirm, name, text), sendAction);
   }
 
-  /* Presses the Send button of the messaging app in front, and says the message was sent. */
-  private void pressSend(String name, EventId eventId) {
-    boolean pressed =
-        TapTextActions.perform(
-            service,
-            TapTextActions.valueOf(
-                service.getString(R.string.voice_message_send_button),
-                /* longPress= */ false));
-    if (!pressed) {
-      // TapTextActions already said the button was not found.
-      noteCommandRan();
-      return;
-    }
-    speakDelayed(service.getString(R.string.voice_message_sent, name));
-    handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_ACTION);
+  private void pressSend(String name, String number, String text, int generation) {
+    String packageName = android.provider.Telephony.Sms.getDefaultSmsPackage(service);
+    VoiceCommandMessageSender.send(service, name, number, text, packageName == null ? "" : packageName,
+        () -> generation == messageGeneration,
+        result -> {
+          speakDelayed(result);
+          handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_ACTION);
+        });
   }
 
   /*

@@ -3,6 +3,7 @@ package com.google.android.accessibility.talkback.taskassistant
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.android.volley.DefaultRetryPolicy
 import com.android.volley.Request
 import com.android.volley.toolbox.JsonObjectRequest
@@ -19,6 +20,8 @@ import com.google.android.accessibility.talkback.actor.gemini.local.LocalModel
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicBoolean
+import com.google.android.libraries.accessibility.utils.log.LogUtils
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -37,8 +40,9 @@ class TaskPlanner(private val context: Context) {
   fun request(prompt: String, choice: TaskAiChoice, done: (Result<String>) -> Unit) {
     cancel()
     val token = generation.get()
+    val completed = AtomicBoolean()
     val timedOut = Runnable {
-      if (token == generation.get()) {
+      if (token == generation.get() && completed.compareAndSet(false, true)) {
         cancel()
         done(Result.failure(IllegalStateException("AI phản hồi quá lâu")))
       }
@@ -52,9 +56,12 @@ class TaskPlanner(private val context: Context) {
         60_000L
       }
     main.postDelayed(timedOut, timeoutMs)
+    val deadline = SystemClock.uptimeMillis() + timeoutMs
     val complete: (Result<String>) -> Unit = {
-      main.removeCallbacks(timedOut)
-      if (token == generation.get()) done(it)
+      if (token == generation.get() && completed.compareAndSet(false, true)) {
+        main.removeCallbacks(timedOut)
+        done(it)
+      }
     }
     if (choice.provider == null) {
       worker.execute {
@@ -105,20 +112,35 @@ class TaskPlanner(private val context: Context) {
     else JSONObject().put("model", choice.model)
       .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
     val apiKey = if (gemini) GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY) else provider.apiKey(prefs)
-    val request = object : JsonObjectRequest(Request.Method.POST, address, body, { response ->
-      if (generation.get() == token) complete(runCatching { TaskApiProtocol.response(response, gemini) })
-    }, { error ->
-      val reason = error.networkResponse?.statusCode?.let(TaskAiErrors::http)
-        ?: if (error is com.android.volley.TimeoutError) "AI phản hồi quá lâu. Vui lòng thử lại" else "Không kết nối được dịch vụ AI. Hãy kiểm tra kết nối mạng"
-      if (generation.get() == token) complete(Result.failure(IllegalStateException("${choice.model}: $reason")))
-    }) {
-      override fun getHeaders(): MutableMap<String, String> = mutableMapOf(
-        if (gemini) "x-goog-api-key" to apiKey else "Authorization" to "Bearer $apiKey"
-      )
+    fun send(attempt: Int) {
+      if (generation.get() != token || completed.get()) return
+      val remaining = deadline - SystemClock.uptimeMillis()
+      if (remaining <= 0) { timedOut.run(); return }
+      val request = object : JsonObjectRequest(Request.Method.POST, address, body, { response ->
+        complete(runCatching { TaskApiProtocol.response(response, gemini) })
+      }, { error ->
+        val status = error.networkResponse?.statusCode
+        val retryAfter = error.networkResponse?.headers?.entries
+          ?.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }?.value
+        val delay = TaskRetry.delay(status, attempt, retryAfter)
+        if (delay != null && deadline - SystemClock.uptimeMillis() > delay + 1000) {
+          LogUtils.w("TaskAssistant", "planner request=%d retry=%d status=%s", token, attempt + 1, status)
+          main.postDelayed({ send(attempt + 1) }, delay)
+        } else {
+          val reason = status?.let(TaskAiErrors::http)
+            ?: if (error is com.android.volley.TimeoutError) "AI phản hồi quá lâu. Vui lòng thử lại" else "Không kết nối được dịch vụ AI. Hãy kiểm tra kết nối mạng"
+          complete(Result.failure(IllegalStateException("${choice.model}: $reason")))
+        }
+      }) {
+        override fun getHeaders(): MutableMap<String, String> = mutableMapOf(
+          if (gemini) "x-goog-api-key" to apiKey else "Authorization" to "Bearer $apiKey"
+        )
+      }
+      request.tag = tag
+      request.retryPolicy = DefaultRetryPolicy(remaining.coerceAtMost(45_000).toInt(), 0, 1f)
+      queue.add(request)
     }
-    request.tag = tag
-    request.retryPolicy = DefaultRetryPolicy(45_000, 0, 1f)
-    queue.add(request)
+    send(0)
   }
 
   fun cancel() {

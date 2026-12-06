@@ -25,6 +25,11 @@ class TaskApiProtocolTest {
     assertTrue(schema.getJSONObject("properties").getJSONObject("action").getJSONArray("enum").toString().contains("open_app"))
     assertEquals("ARRAY", schema.getJSONObject("properties").getJSONObject("steps").getString("type"))
     assertFalse(schema.getJSONArray("required").toString().contains("action"))
+    val actions = schema.getJSONObject("properties").getJSONObject("action").getJSONArray("enum").toString()
+    assertTrue(actions.contains("ask"))
+    assertTrue(actions.contains("answer"))
+    val stepFields = schema.getJSONObject("properties").getJSONObject("steps").getJSONObject("items").getJSONObject("properties")
+    assertTrue(stepFields.has("package"))
   }
 
   @Test fun nonGeminiModelsDoNotReceiveGeminiOnlyOutputOptions() {
