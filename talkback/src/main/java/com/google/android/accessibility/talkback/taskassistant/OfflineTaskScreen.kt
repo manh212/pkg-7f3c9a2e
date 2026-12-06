@@ -129,7 +129,7 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
 
   private fun openApp(wanted: String): Decision {
     if (wanted.isBlank()) return Decision.Wait
-    val top = TaskProtocol.topScored(apps) { TaskProtocol.labelScore(wanted, it.name).takeIf { score -> score >= 400 } ?: 0 }
+    val top = TaskProtocol.topScored(apps) { TaskProtocol.labelScore(wanted, it.name).takeIf { score -> score >= 200 } ?: 0 }
     if (top.size > 1) ambiguous = true
     val chosen = top.singleOrNull() ?: return Decision.Wait
     return Decision.Act(
@@ -153,17 +153,17 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
 
   private fun bestNodeScore(node: TaskNode, wanted: String): Int {
     val own = nodeScore(node, wanted)
-    if (own > 0) return own * 2 + 1
+    if (own > 0) return own * 2 + 101
     return joinedLabelScore(node, wanted) * 2
   }
 
   private fun nodeScore(node: TaskNode, wanted: String): Int =
     listOf(node.text, node.hint, node.description)
-      .maxOfOrNull { TaskProtocol.labelScore(wanted, it).takeIf { score -> score >= 400 } ?: 0 } ?: 0
+      .maxOfOrNull { TaskProtocol.labelScore(wanted, it).takeIf { score -> score >= 200 } ?: 0 } ?: 0
 
   private fun joinedLabelScore(node: TaskNode, wanted: String): Int =
     node.label.splitToSequence("; ")
-      .maxOfOrNull { TaskProtocol.labelScore(wanted, it).takeIf { score -> score >= 400 } ?: 0 } ?: 0
+      .maxOfOrNull { TaskProtocol.labelScore(wanted, it).takeIf { score -> score >= 200 } ?: 0 } ?: 0
 
   private fun editor(label: String): TaskNode? {
     val editable = nodes.filter { SET_TEXT.wire in it.actions }

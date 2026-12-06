@@ -106,4 +106,13 @@ class VoiceCommandLifecycleTest {
     processor.cancelAllWork()
     assertEquals(listOf<String?>(null), answers)
   }
+
+  @Test fun cancellationCannotBecomeTheBodyOfAnAwaitedMessage() {
+    val (_, processor) = processor()
+    val stage = VoiceCommandProcessor::class.java.getDeclaredField("messageStage").apply { isAccessible = true }
+    stage.setInt(processor, 1)
+    assertTrue(processor.handleSpeechCommand("không làm nữa", false))
+    assertEquals(0, stage.getInt(processor))
+    assertFalse(processor.hasPendingWork())
+  }
 }

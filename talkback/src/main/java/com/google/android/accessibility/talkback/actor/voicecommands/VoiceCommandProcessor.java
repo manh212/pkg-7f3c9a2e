@@ -473,6 +473,11 @@ public class VoiceCommandProcessor {
     if (!TalkBackService.isServiceActive()
         || com.google.android.accessibility.talkback.pause.PauseController.isPaused()
         || com.google.android.accessibility.utils.monitor.ScreenMonitor.isDeviceLocked(service)) return false;
+    if (VoiceCommandScope.cancel(rawCommand)) {
+      cancelAllWork();
+      speakDelayed("Đã hủy yêu cầu");
+      return true;
+    }
     refreshSpeechConfiguration();
     String command = pendingConfirmationAction != null || phraseStage != PHRASE_STAGE_NONE
         || dialStage != DIAL_STAGE_NONE || messageStage != MESSAGE_STAGE_NONE

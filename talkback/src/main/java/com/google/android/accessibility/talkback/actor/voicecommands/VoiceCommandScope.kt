@@ -1,8 +1,12 @@
 package com.google.android.accessibility.talkback.actor.voicecommands
 
 object VoiceCommandScope {
-  @JvmStatic fun cancel(text: String): Boolean = Regex("^(huy|dung|thoi|xong)( (lai|yeu cau|tac vu|tro ly))?$|^khong lam nua$")
-    .matches(plain(text))
+  @JvmStatic fun cancel(text: String): Boolean {
+    val value = plain(text).replace(Regex("\\b(ban|hay|vui long|lam on|giup|ho|gium|toi|minh|nhe|voi)\\b"), " ")
+      .replace(Regex("\\s+"), " ").trim()
+    return Regex("^(huy|dung|thoi|xong)( (lai|yeu cau|tac vu|nhiem vu|tro ly|tin nhan|cuoc goi|nghe))?$|^khong lam nua$")
+      .matches(value)
+  }
 
   @JvmStatic fun negatedAction(text: String): Boolean =
     Regex("^(dung|khong|chua)(?: (?:hay|giup|ho|toi|minh))* (mo|goi|gui|xoa|bat|tat|tang|giam|chuyen|dat)\\b")

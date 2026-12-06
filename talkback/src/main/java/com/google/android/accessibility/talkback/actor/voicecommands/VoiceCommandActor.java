@@ -102,7 +102,8 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     awaitingAnswer = false;
     mainHandler.removeCallbacks(answerRelisten);
     relistenRequested = false;
-    if (continuousActive && !wasAwaitingAnswer && isContinuousStopWord(text)) {
+    if (VoiceCommandScope.cancel(text)
+        || continuousActive && !wasAwaitingAnswer && isContinuousStopWord(text)) {
       // A stop word ends continuous listening without reaching the processor, unless the
       // result is the answer to a question the processor asked.
       continuousActive = false;

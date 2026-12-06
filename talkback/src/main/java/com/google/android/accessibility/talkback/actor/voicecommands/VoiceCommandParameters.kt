@@ -323,15 +323,21 @@ object VoiceCommandParameters {
   @JvmStatic
   fun parseDurationMillis(command: String, keywords: Keywords): Long? {
     if (Regex("[-−]\\s*\\d").containsMatchIn(command)) return null
-    val tokens = tokens(VietnameseNumbers.convert(plain(command)))
+    val tokens = tokens(plain(command))
     val alarmSize = prefixLength(tokens, keywords.alarmTokenSets)
     val countdownSize = prefixLength(tokens, keywords.countdownTokenSets)
-    val rest =
+    var remainder =
       when {
         alarmSize > 0 -> tokens.drop(alarmSize)
         countdownSize > 0 -> tokens.drop(countdownSize)
         else -> return null
-      }.dropWhile { it == "sau" }
+      }
+    val prefixSize = tokens.size - remainder.size
+    val original = command.trim().split(Regex("\\s+"))
+    if (remainder.size >= 3 && original.getOrNull(prefixSize)?.lowercase(java.util.Locale.ROOT) == "sau") {
+      remainder = remainder.drop(1)
+    }
+    val rest = tokens(VietnameseNumbers.convert(remainder.joinToString(" ")))
     if (rest.isEmpty() || rest.size % 2 != 0) return null
     var totalSeconds = 0L
     val seenUnits = mutableSetOf<List<String>>()
