@@ -26,7 +26,7 @@ class VoiceControlIntentTest {
     assertEquals(VoiceCommandParameters.PercentKind.MEDIA_VOLUME, VoiceControlIntent.parse("chỉnh âm lượng video về 40%")!!.kind)
   }
 
-  @Test funPayloadsNegationAndAmbiguityCannotChangeSettings() {
+  @Test fun payloadsNegationAndAmbiguityCannotChangeSettings() {
     for (command in listOf("nhắn cho An tăng tốc độ lên 150%", "tìm video tăng tốc", "mở tốc độ đọc", "tăng tốc xe lên 50", "tăng tốc độ và xóa tin nhắn")) {
       assertNull(command, VoiceControlIntent.parse(command))
     }

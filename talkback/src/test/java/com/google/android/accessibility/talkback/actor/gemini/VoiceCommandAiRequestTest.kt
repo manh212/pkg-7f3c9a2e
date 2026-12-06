@@ -1,4 +1,6 @@
-package com.google.android.accessibility.talkback.actor.voicecommands
+package com.google.android.accessibility.talkback.actor.gemini
+
+import com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandAi
 
 import android.content.Context
 import com.google.android.accessibility.talkback.actor.gemini.AiTextRequestPerformer
