@@ -304,7 +304,7 @@ object SoundThemes {
   @JvmStatic
   fun soundFiles(theme: SoundTheme): Map<String, File> {
     val keys = SOUND_KEYS
-    val files = theme.defaults?.listFiles().orEmpty() + theme.directory.listFiles().orEmpty()
+    val files = theme.defaults?.listFiles().orEmpty().toList() + theme.directory.listFiles().orEmpty().toList()
     return files.mapNotNull { file ->
       keyOfFile(file.name)?.takeIf { it in keys }?.let { it to file }
     }.toMap()
@@ -556,7 +556,7 @@ object SoundThemes {
         zip.closeEntry()
         count++
       }
-      (theme.defaults?.listFiles().orEmpty() + theme.directory.listFiles().orEmpty())
+      (theme.defaults?.listFiles().orEmpty().toList() + theme.directory.listFiles().orEmpty().toList())
         .filter { isDocument(it.name) }.associateBy { it.name }.values.forEach { file ->
         zip.putNextEntry(ZipEntry(file.name))
         file.inputStream().use { it.copyTo(zip) }
