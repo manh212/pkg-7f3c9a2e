@@ -104,7 +104,7 @@ class AssistantRecognitionRoutingTest {
   }
 
   @Test fun permissionGrantResumesExactlyOnceWithoutStartingAnotherGreeting() {
-    val context = RuntimeEnvironment.getApplication<android.app.Application>()
+    val context = RuntimeEnvironment.getApplication()
     var starts = 0
     val events = mutableListOf<Int>()
     val performer = object : SpeechRecognizerPerformer(context, 10000, true) {
