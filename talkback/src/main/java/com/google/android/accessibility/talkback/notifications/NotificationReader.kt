@@ -312,7 +312,7 @@ object NotificationReader {
             else -> TimerSounds.Slot.STOPWATCH
           }
           if (!TimerSounds.play(app, slot)) {
-            (context as? TalkBackService)?.feedbackController?.playAuditoryWithoutHaptic(
+            (context as? TalkBackService)?.feedbackController?.playAuditory(
               sound, EVENT_ID_UNTRACKED)
           }
         }
@@ -320,7 +320,7 @@ object NotificationReader {
     countdown =
       CountdownAlarmEngine(app, { text, interrupt -> announceCountdown(text, interrupt) }) { sound ->
           if (!TimerSounds.play(app, TimerSounds.Slot.COUNTDOWN)) {
-            (context as? TalkBackService)?.feedbackController?.playAuditoryWithoutHaptic(
+            (context as? TalkBackService)?.feedbackController?.playAuditory(
               sound, EVENT_ID_UNTRACKED)
           }
         }

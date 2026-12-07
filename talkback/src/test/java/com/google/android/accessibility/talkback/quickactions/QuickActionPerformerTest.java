@@ -151,7 +151,7 @@ public class QuickActionPerformerTest {
   }
 
   @Test
-  public void cycle_singleEntryListSpeaksCurrentWithoutWriting() {
+  public void cycle_soundThemesAdvancesThroughBundledChoices() {
     QuickAction themeCycle =
         QuickAction.cycleSpecial(
             QuickActionSections.Section.SOUND,
@@ -161,12 +161,11 @@ public class QuickActionPerformerTest {
 
     assertTrue(QuickActionPerformer.perform(context, themeCycle, prefs, returner, null));
 
-    // Only Backtalk's theme is installed, so the cycle stays on it and writes nothing.
-    assertFalse(prefs.contains(SoundThemes.PREF_ACTIVE));
+    assertEquals("suong-mai-anh-sang", SoundThemes.activeId(prefs));
     assertEquals(
         context.getString(R.string.title_pref_sound_themes)
             + ", "
-            + context.getString(R.string.sound_theme_backtalk),
+            + "Sương Mai & Ánh Sáng",
         spokenText());
   }
 

@@ -242,7 +242,9 @@ object IndividualFeedbackSettings {
       FeedbackItem("control_menu_item_pattern", R.string.individual_sound_control_menu_item),
       FeedbackItem("control_list_item_pattern", R.string.individual_sound_control_list_item),
       FeedbackItem("control_tree_item_pattern", R.string.individual_sound_control_tree_item),
-    )
+    ) + SOUNDS.filter { it.key in SoundVibrations.WITHOUT_VIBRATION }.map {
+      FeedbackItem("${it.key}_pattern", it.title)
+    }
 
   /**
    * The Selection vibration switch from before every sound had its own vibration. Selection now

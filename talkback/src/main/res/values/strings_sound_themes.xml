@@ -117,15 +117,15 @@
     <!-- Theme sounds: title of the screen of the sounds of the theme in use, such as "Sounds of Unspoken". [CHAR LIMIT=NONE] -->
     <string name="title_pref_theme_sounds_of">Sounds of <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
     <!-- Theme sounds: entry that goes back to Meridian's own sounds in the theme in use. [CHAR LIMIT=50] -->
-    <string name="title_pref_theme_sounds_reset">Use Meridian\'s sounds for all</string>
+    <string name="title_pref_theme_sounds_reset">Khôi phục tất cả âm thanh gốc của bộ</string>
     <!-- Theme sounds: question before removing every sound of the theme in use. [CHAR LIMIT=NONE] -->
-    <string name="theme_sounds_reset_confirm">Remove all the sounds of this theme and use Meridian\'s own?</string>
+    <string name="theme_sounds_reset_confirm">Khôi phục âm thanh gốc của bộ đang chỉnh sửa và bỏ các âm tùy chỉnh?</string>
     <!-- Theme sounds: button that removes every sound of the theme in use. [CHAR LIMIT=30] -->
-    <string name="theme_sounds_reset_button">Remove</string>
+    <string name="theme_sounds_reset_button">Khôi phục</string>
     <!-- Theme sounds: heading above the list of sounds. [CHAR LIMIT=40] -->
     <string name="theme_sounds_category">Sounds</string>
     <!-- Theme sounds: summary of a sound that plays Meridian's own sound. [CHAR LIMIT=60] -->
-    <string name="theme_sound_summary_default">Meridian\'s sound</string>
+    <string name="theme_sound_summary_default">Âm thanh gốc của bộ</string>
     <!-- Theme sounds: summary of a sound the theme replaces. [CHAR LIMIT=60] -->
     <string name="theme_sound_summary_custom">Theme sound</string>
     <!-- Theme sounds: summary of a control sound, which Meridian has no sound for, that the theme has no file for. [CHAR LIMIT=NONE] -->
@@ -137,7 +137,7 @@
     <!-- Theme sounds: choice that opens the file picker to choose a sound file. [CHAR LIMIT=50] -->
     <string name="theme_sound_choose">Choose a sound file</string>
     <string name="theme_sound_choose_library">Chọn từ thư viện</string>
-    <string name="theme_sound_library_default">Âm thanh của Meridian</string>
+    <string name="theme_sound_library_default">Âm thanh gốc của bộ</string>
     <!-- Theme sounds: choice that plays the sound. [CHAR LIMIT=50] -->
     <string name="theme_sound_preview">Preview</string>
     <!-- Theme sounds: choice that sets an event to play no sound. [CHAR LIMIT=50] -->
@@ -147,7 +147,7 @@
     <!-- Theme sounds: accessibility action that sets an event to play no sound. [CHAR LIMIT=50] -->
     <string name="theme_sound_action_set_none">Set to no sound</string>
     <!-- Theme sounds: choice that goes back to Meridian's own sound. [CHAR LIMIT=50] -->
-    <string name="theme_sound_use_default">Use Meridian\'s sound</string>
+    <string name="theme_sound_use_default">Dùng âm thanh gốc của bộ</string>
     <!-- Theme sounds: choice that removes the file of a control sound, which Meridian has no sound for. [CHAR LIMIT=50] -->
     <string name="theme_sound_remove">Remove the sound</string>
     <!-- Theme sounds: message when the chosen file is too large. [CHAR LIMIT=NONE] -->

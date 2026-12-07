@@ -2,7 +2,16 @@
 
 A sound theme is a set of sounds and vibrations that replace Meridian's own, with its own settings
 for control sounds and 3D audio. Install as many as you like and switch between them. Meridian's
-own sounds are the **Meridian** theme, which is always there.
+own sounds are the **Meridian** theme. Five editable themes are bundled in the APK:
+**Titan Tinh Xảo**, **Sương Mai & Ánh Sáng**, **Ánh Mai Mộc**, **Ngọc Bích & Pha Lê** and
+**Meridian**. Each includes all 95 event sounds and its own matching haptic profile (95 events plus announcement
+and direct-touch on/off). Titan Tinh Xảo is the default. Frequent haptics use short gentle taps;
+confirmations and alerts use at most two taps with amplitude envelopes and an on/off fallback.
+Global and individual vibration switches still apply. Plugins with their own vibration controls
+keep those settings and do not gain a second vibration from the host sound bridge.
+Existing custom themes and event overrides are preserved; an untouched previous default migrates
+to Titan once. Edited Meridian themes remain selected. Built-in originals are separate from user
+edits, so resetting an event restores that theme's own sound and updates never overwrite edits.
 
 Sound themes are in Meridian settings, under **Sound and vibration** > **Sound themes**.
 
@@ -12,17 +21,12 @@ A theme comes as a theme file, which is a ZIP file. There are several ways to in
 
 *   **Open it with Meridian.** Open a theme file from your file manager or your browser's
     downloads, and choose **Install sound theme**.
-*   **Share it with Meridian.** Share a theme file, or a link to one, from another app, and choose
-    **Install sound theme**. Sharing a page from your browser works too, as long as it is a link
-    to a theme file or to a GitHub repository with a theme in it.
+*   **Share it with Meridian.** Share a ZIP theme file from another app and choose
+    **Install sound theme**.
 *   **From a file.** In **Sound themes**, under **Install a theme**, choose **From a file**.
-*   **From a link.** In **Sound themes**, under **Install a theme**, choose **From a link**, and
-    enter or paste a link. It can be a link to a theme file, or to a GitHub repository, such as
-    `https://github.com/someone/my-theme`. Links must start with https.
-*   **From a source.** In **Sound themes**, under **Install a theme**, choose **From a source**,
-    and add the address of a repository, or of a branch or folder in one, on GitHub, GitLab,
-    Codeberg, Gitea or Bitbucket. Its theme files are listed, and choosing one installs it.
-    **Remove source** removes a source from the list; themes installed from it stay installed.
+
+Theme links, shared page links and online theme sources are no longer accepted. Download a theme
+ZIP first, then import that file.
 
 Before installing, Meridian says who made the theme, what it has, and anything in it that it could
 not use. Choose **Install and use** to switch to it at once, or **Install** to keep using the theme
@@ -30,8 +34,10 @@ you have. Installing a theme with the same name as one you have replaces it.
 
 ## Using themes
 
-Each installed theme is listed in **Sound themes**, and the one in use says so. Select a theme to
-use it, to read about it, to save it as a theme file, or to remove it.
+The main page shows one **Chọn bộ âm thanh** entry with the active theme as its summary.
+Opening it shows a single-choice dialog with all installed themes; choosing one applies it and
+closes the dialog. The separate **Thông tin và quản lý bộ đang dùng** entry offers information,
+export, and removal for imported themes. Built-in themes cannot be removed.
 
 Under **Settings of** the theme in use:
 
@@ -81,8 +87,7 @@ changes. Every other sound stays Meridian's own.
         LICENSE.txt
 
 The folder can also be inside one folder of the ZIP file, as when GitHub makes a ZIP file of a
-repository. So a GitHub repository with `theme.json` and the sounds at the top is a theme too, and
-its link installs it.
+repository. Download that repository as a ZIP file before importing it.
 
 Files called `LICENSE`, `LICENCE`, `COPYING`, `README`, `NOTICE`, `AUTHORS` or `CREDITS`, with
 `.txt`, `.md` or no extension, are kept with the theme, and saved with it when someone shares it
@@ -315,9 +320,8 @@ vibration when you preview it.
 
 ### Sharing a theme
 
-*   Put the theme in a GitHub repository, with `theme.json` and the sounds at the top, and share
-    the repository's link. Anyone can paste it into **From a link**, or share it to Meridian from
-    their browser.
+*   Put the theme in a GitHub repository with `theme.json` and the sounds at the top.
+    Recipients download its ZIP archive and open that file with Meridian.
 *   Or share the theme file itself, for anyone to open with Meridian.
 *   To make a theme file from sounds on your phone, choose them in **Sounds** and use **Save as a
     theme file**. Its `theme.json` has the theme's settings.
@@ -333,7 +337,7 @@ sound of that event straight away.
 
 ## Limitations
 
-*   Watches have no file picker, so themes can only be installed from a link there, and single
-    sounds can't be chosen.
+*   Devices without a file picker can use the five bundled themes; importing files requires
+    a document provider.
 *   The circle menu's eight notes share one theme sound.
 *   Links on web pages and links in text share one vibration switch.

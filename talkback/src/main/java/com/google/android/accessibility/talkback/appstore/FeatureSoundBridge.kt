@@ -65,7 +65,11 @@ object FeatureSoundBridge {
     val controller = service.feedbackController ?: return false
     val playback = Runnable {
       if (TalkBackService.isServiceActive() && TalkBackService.getInstance() === service) {
-        controller.playAuditoryWithoutHaptic(id, EVENT_ID_UNTRACKED)
+        if (key.startsWith("recorder_") || key.startsWith("vietnamese_") || key.startsWith("braille_")) {
+          controller.playAuditoryWithoutHaptic(id, EVENT_ID_UNTRACKED)
+        } else {
+          controller.playAuditory(id, EVENT_ID_UNTRACKED)
+        }
       }
     }
     if (Looper.myLooper() == Looper.getMainLooper()) playback.run()

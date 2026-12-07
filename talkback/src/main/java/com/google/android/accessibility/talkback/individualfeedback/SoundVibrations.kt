@@ -37,7 +37,7 @@ object SoundVibrations {
    * vibration have them too.
    */
   val THEME_ONLY_SWITCHES: Map<String, String> =
-    emptyMap()
+    WITHOUT_VIBRATION.associateWith { if (it == "lib_new_clock") "clock_announcement_pattern" else "${it}_pattern" }
 
   /** The name of the switch that turns off the vibration of a sound, by its resource name. */
   @JvmStatic
@@ -62,7 +62,7 @@ object SoundVibrations {
   /** The names of every vibration a sound theme can replace, as theme.json names them. */
   @JvmStatic
   fun themeNames(soundKeys: Collection<String>): Set<String> =
-    soundKeys.filter { it !in WITHOUT_VIBRATION }.toSet() + VIBRATION_ONLY.keys
+    soundKeys.toSet() + VIBRATION_ONLY.keys
 
   /**
    * Turns a theme's vibrations, by their theme.json names, into the names they play under: the
@@ -79,9 +79,10 @@ object SoundVibrations {
     for ((name, pattern) in themeVibrations) {
       VIBRATION_ONLY[name]?.let { played[it] = pattern }
       soundResources[name]?.forEach { sound ->
-        if (sound in WITHOUT_VIBRATION) return@forEach
         played[sound] = pattern
-        if (sound != "control_link") PATTERNS[sound]?.let { played[it] = pattern }
+        if (sound != "control_link" && name !in SemanticSoundEvents.parents) {
+          PATTERNS[sound]?.let { played[it] = pattern }
+        }
       }
       ALSO_PLAYED_AS[name]?.forEach { played[it] = pattern }
     }
@@ -98,6 +99,7 @@ object SoundVibrations {
       ?: when (name) {
         in PATTERNS.values,
         "notification_pattern" -> name
+        in THEME_ONLY_SWITCHES.values -> name
         "view_focused_or_selected_pattern" -> "view_actionable_pattern"
         else -> null
       }

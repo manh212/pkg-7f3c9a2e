@@ -1,0 +1,58 @@
+package com.google.android.accessibility.talkback.soundthemes
+
+import android.content.Context
+import androidx.core.content.ContextCompat
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import java.util.zip.ZipInputStream
+
+object BuiltInSoundThemes {
+  const val DEFAULT = "titan-tinh-xao"
+  val ids = listOf(DEFAULT, "suong-mai-anh-sang", "anh-mai-moc", "ngoc-bich-pha-le", SoundThemes.BACKTALK)
+
+  fun contains(id: String): Boolean = id in ids
+
+  @Synchronized
+  fun directory(context: Context, id: String): File {
+    require(contains(id))
+    val storage = ContextCompat.createDeviceProtectedStorageContext(context) ?: context
+    val root = File(storage.filesDir, "sound_theme_defaults/1").apply { mkdirs() }
+    val target = File(root, id)
+    if (File(target, ".ready").isFile) return target
+    val staging = File(root, ".${id}-${UUID.randomUUID()}").apply { mkdirs() }
+    try {
+      ZipInputStream(context.assets.open("sound_themes/$id.zip")).use { zip ->
+        var total = 0L
+        var count = 0
+        while (true) {
+          val entry = zip.nextEntry ?: break
+          val name = entry.name
+          if (entry.isDirectory || name.contains('/') || name.contains('\\') || name.startsWith('.')) {
+            throw IOException("Invalid bundled theme entry")
+          }
+          if (++count > 110) throw IOException("Too many bundled theme entries")
+          val sound = SoundThemes.parseSoundName(name)
+          val storedName = sound?.let { SoundThemes.fileName(it.first, it.second, 0L) } ?: name
+          File(staging, storedName).outputStream().use { output ->
+            val buffer = ByteArray(8192)
+            while (true) {
+              val read = zip.read(buffer)
+              if (read < 0) break
+              total += read
+              if (total > SoundThemes.MAX_THEME_BYTES) throw IOException("Bundled theme too large")
+              output.write(buffer, 0, read)
+            }
+          }
+        }
+      }
+      check(File(staging, SoundThemeManifest.FILE_NAME).isFile)
+      File(staging, ".ready").writeText("1")
+      if (target.exists()) target.deleteRecursively()
+      if (!staging.renameTo(target)) throw IOException("Cannot install bundled theme $id")
+      return target
+    } finally {
+      staging.deleteRecursively()
+    }
+  }
+}

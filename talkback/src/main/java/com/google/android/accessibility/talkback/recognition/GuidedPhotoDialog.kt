@@ -609,8 +609,8 @@ internal class GuidedPhotoDialog(
     val destination = try { GuidedPhotoOutput.prepare(activity) }
       catch (_: Exception) { captureFailed(); return }
     output = destination
-    haptic(R.array.guided_photo_capture_pattern)
     sound(R.raw.photo_shutter)
+    haptic(R.array.guided_photo_capture_pattern)
     try {
       shutter.takePicture(destination.options(front), mainExecutor, object : ImageCapture.OnImageSavedCallback {
         override fun onImageSaved(results: ImageCapture.OutputFileResults) {
@@ -665,7 +665,7 @@ internal class GuidedPhotoDialog(
 
   /** Plays auditory cue strictly through Meridian's global FeedbackController settings. */
   private fun sound(resId: Int, rate: Float = 1.0f, volume: Float = 1.0f) {
-    TalkBackService.getInstance()?.feedbackController?.playAuditoryWithoutHaptic(
+    TalkBackService.getInstance()?.feedbackController?.playAuditory(
       resId, rate, volume, Performance.EVENT_ID_UNTRACKED)
   }
 

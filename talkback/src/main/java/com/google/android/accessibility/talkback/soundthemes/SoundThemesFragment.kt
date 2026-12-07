@@ -25,7 +25,6 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -42,8 +41,6 @@ import com.google.android.accessibility.material.preference.AccessibilitySuitePr
 import com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.controlsounds.ControlSoundsSettings
-import com.google.android.accessibility.talkback.preference.base.ActionablePreference
-import com.google.android.accessibility.talkback.preference.base.PreferenceCustomActions
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import java.io.IOException
@@ -128,55 +125,12 @@ class SoundThemesFragment : TalkbackBaseFragment() {
     screen.addPreference(com.google.android.accessibility.talkback.preference.base.CreateNewShortcut.mark(
       action(context, getString(R.string.theme_create), null) { createTheme() }))
 
-    val installed = category(context, getString(R.string.sound_themes_installed_category))
-    screen.addPreference(installed)
-    for (theme in SoundThemes.installed(context)) {
-      val isInUse = theme.id == active.id
-      installed.addPreference(
-        ActionablePreference(context) {
-          buildList {
-            if (!isInUse) {
-              add(
-                PreferenceCustomActions.Entry(getString(R.string.sound_theme_use)) {
-                  SoundThemes.activate(context, prefs, theme.id)
-                  rebuild()
-                }
-              )
-            }
-            add(
-              PreferenceCustomActions.Entry(getString(R.string.sound_theme_about)) {
-                showAbout(theme)
-              }
-            )
-            add(
-              PreferenceCustomActions.Entry(getString(R.string.sound_theme_export)) {
-                exporting = theme.id
-                launch { exportFile.launch("${nameOf(context, theme)}.zip") }
-              }
-            )
-            if (!theme.isBuiltIn) {
-              add(
-                PreferenceCustomActions.Entry(getString(R.string.sound_theme_remove)) {
-                  confirmRemove(theme)
-                }
-              )
-            }
-          }
-        }.apply {
-          title = nameOf(context, theme)
-          summary = summaryOf(context, theme, isInUse)
-          setOnPreferenceClickListener {
-            if (!isInUse) {
-              SoundThemes.activate(context, prefs, theme.id)
-              rebuild()
-            } else {
-              showAbout(theme)
-            }
-            true
-          }
-        }
-      )
-    }
+    screen.addPreference(action(context, "Chọn bộ âm thanh", nameOf(context, active)) {
+      chooseTheme()
+    }.apply { key = "pref_sound_theme_choose" })
+    screen.addPreference(action(context, "Thông tin và quản lý bộ đang dùng", null) {
+      showChoices(active)
+    }.apply { key = "pref_sound_theme_manage" })
 
     addSettings(context, screen, active)
 
@@ -191,26 +145,24 @@ class SoundThemesFragment : TalkbackBaseFragment() {
         launch { installFile.launch(PACK_TYPES) }
       }
     )
-    install.addPreference(
-      action(
-        context,
-        getString(R.string.title_pref_sound_theme_install_link),
-        getString(R.string.summary_pref_sound_theme_install_link),
-      ) {
-        askForLink()
+  }
+
+  private fun chooseTheme() {
+    val context = requireContext()
+    val themes = SoundThemes.installed(context)
+    val active = SoundThemes.activeId(prefs)
+    val dialog = AlertDialog.Builder(context)
+      .setTitle("Chọn bộ âm thanh")
+      .setSingleChoiceItems(themes.map { nameOf(context, it) }.toTypedArray(),
+        themes.indexOfFirst { it.id == active }) { picker, which ->
+          val theme = themes[which]
+          if (theme.id != active) SoundThemes.activate(context, prefs, theme.id)
+          picker.dismiss()
+          rebuild()
       }
-    )
-    SoundThemeSourcesScreen.screen?.let { sources ->
-      install.addPreference(
-        AccessibilitySuitePreference(context).apply {
-          title = getString(R.string.title_pref_sound_theme_install_source)
-          summary = getString(R.string.summary_pref_sound_theme_install_source)
-          fragment = sources.name
-          isPersistent = false
-          isIconSpaceReserved = false
-        }
-      )
-    }
+      .setNegativeButton(android.R.string.cancel, null)
+      .create()
+    dialog.show()
   }
 
   private fun createTheme() {
@@ -382,36 +334,6 @@ class SoundThemesFragment : TalkbackBaseFragment() {
       .show()
   }
 
-  private fun askForLink() {
-    val context = requireContext()
-    val field =
-      KeyboardSafeEditText(context).apply {
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-        setHint(R.string.sound_theme_link_hint)
-        isSingleLine = true
-      }
-    // Lines the field up with the dialog's message.
-    val padding = (24 * context.resources.displayMetrics.density).toInt()
-    val container =
-      FrameLayout(context).apply {
-        setPadding(padding, 0, padding, 0)
-        addView(field)
-      }
-    AlertDialog.Builder(context)
-      .setTitle(R.string.title_pref_sound_theme_install_link)
-      .setMessage(R.string.sound_theme_link_message)
-      .setView(container)
-      .setPositiveButton(R.string.sound_theme_install) { _, _ ->
-        val link = field.text.toString().trim()
-        if (link.isNotEmpty()) {
-          startActivity(SoundThemeInstallActivity.linkIntent(context, link))
-        }
-      }
-      .setNegativeButton(android.R.string.cancel, null)
-      .show()
-    field.requestFocus()
-  }
-
   private fun export(id: String, uri: Uri) {
     val context = requireContext().applicationContext
     val activity = requireActivity()
@@ -472,20 +394,7 @@ class SoundThemesFragment : TalkbackBaseFragment() {
     /** The name to show for [theme]: Backtalk's own is translated. */
     @JvmStatic
     fun nameOf(context: Context, theme: SoundTheme): String =
-      if (theme.isBuiltIn) context.getString(R.string.sound_theme_backtalk)
-      else theme.manifest.name
-
-    private fun summaryOf(context: Context, theme: SoundTheme, inUse: Boolean): String {
-      val parts = ArrayList<String>()
-      if (inUse) parts += context.getString(R.string.sound_theme_in_use)
-      if (theme.isBuiltIn) {
-        parts += context.getString(R.string.sound_theme_backtalk_description)
-      } else {
-        theme.manifest.author?.let { parts += context.getString(R.string.sound_theme_by, it) }
-        theme.manifest.description?.let { parts += it }
-      }
-      return parts.joinToString("\n")
-    }
+      theme.manifest.name
 
     /** Describes a theme for the person choosing or installing it. */
     @JvmStatic

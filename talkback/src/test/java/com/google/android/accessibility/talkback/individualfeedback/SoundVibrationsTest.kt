@@ -120,13 +120,13 @@ class SoundVibrationsTest {
   }
 
   @Test
-  fun themesCanReplaceEveryVibrationButNotSoundlessOnes() {
+  fun themesCanProvideHapticsForEverySoundIncludingPreviouslySoundOnlyEvents() {
     val names = SoundVibrations.themeNames(IndividualFeedbackSettings.SOUNDS.map { it.key })
     assertTrue("focus" in names)
     assertTrue("control_button" in names)
     assertTrue("announcement" in names)
     assertTrue("direct_touch_off" in names)
-    SoundVibrations.WITHOUT_VIBRATION.forEach { assertTrue(it, it !in names) }
+    IndividualFeedbackSettings.SOUNDS.forEach { assertTrue(it.key, it.key in names) }
   }
 
   @Test

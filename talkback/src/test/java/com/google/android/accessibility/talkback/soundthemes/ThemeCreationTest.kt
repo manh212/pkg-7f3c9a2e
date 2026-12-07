@@ -20,7 +20,7 @@ class ThemeCreationTest {
     val prefs = context.getSharedPreferences("creation-test", Context.MODE_PRIVATE)
     val draft = SoundThemes.createDraft(context, SoundThemeManifest("My sounds", author = "Tester"))
     assertFalse(SoundThemes.installed(context).any { it.id == draft.id })
-    assertEquals(SoundThemes.BACKTALK, SoundThemes.activeId(prefs))
+    assertEquals(BuiltInSoundThemes.DEFAULT, SoundThemes.activeId(prefs))
     val saved = SoundThemes.saveDraft(context, draft.id)
     assertTrue(SoundThemes.installed(context).any { it.id == saved.id })
     SoundThemes.activate(context, prefs, saved.id)
@@ -114,7 +114,7 @@ class ThemeCreationTest {
     val prefs = context.getSharedPreferences("missing-draft", Context.MODE_PRIVATE)
     prefs.edit().putString(SoundThemes.PREF_ACTIVE, draft.id).commit()
     draft.directory.deleteRecursively()
-    assertEquals(SoundThemes.BACKTALK, SoundThemes.active(context, prefs).id)
+    assertEquals(BuiltInSoundThemes.DEFAULT, SoundThemes.active(context, prefs).id)
     assertThrows(IOException::class.java) { SoundThemes.removeAllSounds(context, prefs) }
     assertThrows(IOException::class.java) { SoundThemes.saveSettings(context, prefs) }
   }

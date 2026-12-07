@@ -44,9 +44,14 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** An installed sound theme. */
-data class SoundTheme(val id: String, val manifest: SoundThemeManifest, val directory: File) {
+data class SoundTheme(
+  val id: String,
+  val manifest: SoundThemeManifest,
+  val directory: File,
+  val defaults: File? = null,
+) {
   val isBuiltIn: Boolean
-    get() = id == SoundThemes.BACKTALK
+    get() = BuiltInSoundThemes.contains(id)
 }
 
 /** A theme unpacked from a theme file, waiting for the person to install it or not. */
@@ -161,7 +166,7 @@ object SoundThemes {
       themesDirectory(context)
         .listFiles()
         .orEmpty()
-        .filter { it.isDirectory && it.name != BACKTALK }
+        .filter { it.isDirectory && !BuiltInSoundThemes.contains(it.name) }
         .mapNotNull { directory ->
           if (directory.name.startsWith(STAGING_PREFIX)) {
             // Left over from an install that never finished, or a draft no longer edited, unless one
@@ -177,10 +182,12 @@ object SoundThemes {
           }
         }
         .sortedBy { it.manifest.name.lowercase(Locale.getDefault()) }
-    return listOf(backtalk(context)) + themes
+    return BuiltInSoundThemes.ids.mapNotNull { theme(context, it) } + themes
   }
 
-  @JvmStatic fun activeId(prefs: SharedPreferences): String = prefs.getString(PREF_ACTIVE, BACKTALK)!!
+  @JvmStatic
+  fun activeId(prefs: SharedPreferences): String =
+    prefs.getString(PREF_ACTIVE, BuiltInSoundThemes.DEFAULT) ?: BuiltInSoundThemes.DEFAULT
 
   /**
    * The installed themes as the settings backup carries them: each theme's files, with
@@ -228,8 +235,31 @@ object SoundThemes {
 
   /** The theme in use, or Backtalk's if the one in use is gone. */
   @JvmStatic
-  fun active(context: Context, prefs: SharedPreferences): SoundTheme =
-    theme(context, activeId(prefs)) ?: backtalk(context)
+  fun active(context: Context, prefs: SharedPreferences): SoundTheme {
+    migrateDefault(context, prefs)
+    return theme(context, activeId(prefs)) ?: defaultTheme(context)
+  }
+
+  private fun migrateDefault(context: Context, prefs: SharedPreferences) {
+    if (prefs.getBoolean(PREF_BUILTIN_DEFAULT, false) || isDraft(activeId(prefs))) return
+    val previous = prefs.getString(PREF_ACTIVE, null)
+    val previousDirectory = File(themesDirectory(context), BACKTALK)
+    val previousManifest = read(previousDirectory)?.manifest
+    val hasCustomSounds = previousDirectory.listFiles().orEmpty().any { keyOfFile(it.name) != null } ||
+      previousManifest?.sounds?.isNotEmpty() == true || previousManifest?.vibrations?.isNotEmpty() == true
+    val edit = prefs.edit().putBoolean(PREF_BUILTIN_DEFAULT, true)
+    if (previous == null || (previous == BACKTALK && !hasCustomSounds)) {
+      edit.putString(PREF_ACTIVE, BuiltInSoundThemes.DEFAULT)
+      if (!prefs.contains(ControlSoundsSettings.PREF_ON)) {
+        edit.putBoolean(ControlSoundsSettings.PREF_ON, true)
+      }
+      edit.putLong(PREF_CHANGED, System.currentTimeMillis())
+    }
+    edit.apply()
+  }
+
+  private fun defaultTheme(context: Context): SoundTheme =
+    checkNotNull(theme(context, BuiltInSoundThemes.DEFAULT))
 
   /**
    * The theme whose sounds and settings [prefs] change: the theme in use, or a draft. A draft that
@@ -239,7 +269,7 @@ object SoundThemes {
   private fun edited(context: Context, prefs: SharedPreferences): SoundTheme {
     val id = activeId(prefs)
     return theme(context, id)
-      ?: if (isDraft(id)) throw IOException("Theme draft is missing") else backtalk(context)
+      ?: if (isDraft(id)) throw IOException("Theme draft is missing") else defaultTheme(context)
   }
 
   @JvmStatic fun isDraft(id: String): Boolean = id.startsWith(STAGING_PREFIX)
@@ -253,8 +283,14 @@ object SoundThemes {
   }
 
   @JvmStatic
-  fun theme(context: Context, id: String): SoundTheme? =
-    if (id == BACKTALK) backtalk(context) else read(File(themesDirectory(context), id))
+  fun theme(context: Context, id: String): SoundTheme? {
+    val directory = File(themesDirectory(context), id)
+    if (!BuiltInSoundThemes.contains(id)) return read(directory)
+    val defaults = BuiltInSoundThemes.directory(context, id)
+    val base = checkNotNull(read(defaults))
+    val manifest = (read(directory)?.manifest ?: base.manifest).copy(name = base.manifest.name)
+    return SoundTheme(id, manifest, directory, defaults)
+  }
 
   /**
    * Whether the sound [key] has a sound of Meridian's own: a raw file of its name. Sounds without
@@ -268,12 +304,17 @@ object SoundThemes {
   @JvmStatic
   fun soundFiles(theme: SoundTheme): Map<String, File> {
     val keys = SOUND_KEYS
-    return theme.directory
-      .listFiles()
-      .orEmpty()
-      .mapNotNull { file -> keyOfFile(file.name)?.takeIf { it in keys }?.let { it to file } }
-      .toMap()
+    val files = theme.defaults?.listFiles().orEmpty() + theme.directory.listFiles().orEmpty()
+    return files.mapNotNull { file ->
+      keyOfFile(file.name)?.takeIf { it in keys }?.let { it to file }
+    }.toMap()
   }
+
+  fun overrides(theme: SoundTheme): Map<String, File> =
+    soundFiles(theme).filterValues { it.parentFile == theme.directory }
+
+  fun defaultSoundFile(theme: SoundTheme, item: FeedbackItem): File? =
+    theme.defaults?.listFiles()?.firstOrNull { keyOfFile(it.name) == item.key }
 
   /** The custom sound of [item] in the theme in use, or null if it plays Backtalk's sound. */
   @JvmStatic
@@ -337,6 +378,7 @@ object SoundThemes {
     prefs
       .edit()
       .putString(PREF_ACTIVE, theme.id)
+      .putBoolean(PREF_BUILTIN_DEFAULT, true)
       .putBoolean(
         ControlSoundsSettings.PREF_ON,
         manifest.controlSounds
@@ -429,8 +471,8 @@ object SoundThemes {
   /** Removes the theme [id], and puts Backtalk's theme in use if it was in use. */
   @JvmStatic
   fun delete(context: Context, prefs: SharedPreferences, id: String) {
-    if (id == BACKTALK) return
-    if (activeId(prefs) == id) activate(context, prefs, BACKTALK, saveCurrent = false)
+    if (BuiltInSoundThemes.contains(id)) return
+    if (activeId(prefs) == id) activate(context, prefs, BuiltInSoundThemes.DEFAULT, saveCurrent = false)
     File(themesDirectory(context), id).deleteRecursively()
   }
 
@@ -451,7 +493,7 @@ object SoundThemes {
     val file = File(theme.directory, fileName(item.key, extension, System.currentTimeMillis()))
     val result = copySound(input, file, MAX_SOUND_BYTES)
     if (result != Result.OK) return result
-    old?.delete()
+    old?.takeIf { it.parentFile == theme.directory && it != file }?.delete()
     if (item.key in theme.manifest.sounds) {
       write(theme.copy(manifest = theme.manifest.copy(sounds = theme.manifest.sounds - item.key)))
     }
@@ -463,7 +505,7 @@ object SoundThemes {
   fun setNone(context: Context, prefs: SharedPreferences, item: FeedbackItem) {
     val theme = edited(context, prefs)
     theme.directory.mkdirs()
-    soundFiles(theme)[item.key]?.delete()
+    soundFiles(theme)[item.key]?.takeIf { it.parentFile == theme.directory }?.delete()
     val updated = theme.manifest.copy(sounds = theme.manifest.sounds + (item.key to SoundThemeManifest.NONE))
     write(theme.copy(manifest = updated))
     changed(prefs)
@@ -472,7 +514,7 @@ object SoundThemes {
   /** Makes [item] play Backtalk's sound again in the theme in use. */
   fun removeSound(context: Context, prefs: SharedPreferences, item: FeedbackItem) {
     val theme = edited(context, prefs)
-    soundFiles(theme)[item.key]?.delete()
+    soundFiles(theme)[item.key]?.takeIf { it.parentFile == theme.directory }?.delete()
     if (item.key in theme.manifest.sounds) {
       write(theme.copy(manifest = theme.manifest.copy(sounds = theme.manifest.sounds - item.key)))
     }
@@ -482,7 +524,7 @@ object SoundThemes {
   /** Makes every item play Backtalk's sound again in the theme in use. */
   fun removeAllSounds(context: Context, prefs: SharedPreferences) {
     val theme = edited(context, prefs)
-    soundFiles(theme).values.forEach { it.delete() }
+    soundFiles(theme).values.filter { it.parentFile == theme.directory }.forEach { it.delete() }
     if (theme.manifest.sounds.isNotEmpty()) {
       write(theme.copy(manifest = theme.manifest.copy(sounds = emptyMap())))
     }
@@ -514,7 +556,8 @@ object SoundThemes {
         zip.closeEntry()
         count++
       }
-      theme.directory.listFiles().orEmpty().filter { isDocument(it.name) }.forEach { file ->
+      (theme.defaults?.listFiles().orEmpty() + theme.directory.listFiles().orEmpty())
+        .filter { isDocument(it.name) }.associateBy { it.name }.values.forEach { file ->
         zip.putNextEntry(ZipEntry(file.name))
         file.inputStream().use { it.copyTo(zip) }
         zip.closeEntry()
@@ -691,22 +734,11 @@ object SoundThemes {
       name.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-').take(60).ifEmpty {
         "theme"
       }
-    return if (slug == BACKTALK) "$slug-theme" else slug
+    return if (BuiltInSoundThemes.contains(slug)) "$slug-theme" else slug
   }
 
   // ---------------------------------------------------------------------------------------------
   // Storage
-
-  private fun backtalk(context: Context): SoundTheme {
-    val directory = File(themesDirectory(context), BACKTALK)
-    val stored = read(directory)
-    val manifest = stored?.manifest ?: SoundThemeManifest(name = BACKTALK_NAME)
-    return SoundTheme(
-      BACKTALK,
-      manifest.copy(name = BACKTALK_NAME),
-      directory,
-    )
-  }
 
   private fun read(directory: File): SoundTheme? {
     val file = File(directory, SoundThemeManifest.FILE_NAME)
@@ -808,8 +840,7 @@ object SoundThemes {
     return File(storage.filesDir, DIRECTORY).apply { mkdirs() }
   }
 
-  /** The name of Backtalk's theme in theme files, which the settings show translated. */
-  private const val BACKTALK_NAME = "Meridian"
+  private const val PREF_BUILTIN_DEFAULT = "pref_sound_builtin_default_v1"
 }
 
 /**

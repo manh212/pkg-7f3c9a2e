@@ -602,16 +602,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/x-zip-compressed" />
-                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-
-        <!-- Downloads a sound theme from a link typed into Backtalk. Not exported, so that only
-             Backtalk can start a download this way. -->
-        <activity-alias
-            android:name="com.google.android.accessibility.talkback.soundthemes.SoundThemeLinkInstall"
-            android:targetActivity="com.google.android.accessibility.talkback.soundthemes.SoundThemeInstallActivity"
-            android:exported="false" />
 
         <!-- Backtalk's own list of notifications, opened instead of the system's shade. -->
         <activity

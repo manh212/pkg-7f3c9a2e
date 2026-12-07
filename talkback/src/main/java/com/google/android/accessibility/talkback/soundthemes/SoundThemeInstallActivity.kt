@@ -34,11 +34,6 @@ import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.Executors
 
-/**
- * Installs a sound theme from a theme file or a link. Other apps open theme files with it, such as
- * a file manager or a browser's downloads, and share theme files or links to it. The settings open
- * it with a file or link the person chose. It says what the theme is and asks before installing.
- */
 class SoundThemeInstallActivity : AppCompatActivity() {
   private val executor = Executors.newSingleThreadExecutor()
   private var staged: StagedTheme? = null
@@ -48,18 +43,6 @@ class SoundThemeInstallActivity : AppCompatActivity() {
     val source = sourceOf(intent)
     if (source == null) {
       fail(getString(R.string.sound_theme_install_nothing))
-      return
-    }
-    // A link another app sent is downloaded only once the user agrees: any app can send one,
-    // without the user choosing SandFly to share it with.
-    if (source is Source.FromLink && intent.component?.className != LINK_ALIAS) {
-      AlertDialog.Builder(this)
-        .setTitle(R.string.sound_theme_install_label)
-        .setMessage(source.link)
-        .setPositiveButton(R.string.confirm_download_positive_button_text) { _, _ -> read(source) }
-        .setNegativeButton(android.R.string.cancel) { _, _ -> finish() }
-        .setOnCancelListener { finish() }
-        .show()
       return
     }
     read(source)
@@ -155,26 +138,16 @@ class SoundThemeInstallActivity : AppCompatActivity() {
       .show()
   }
 
-  /** Where the theme comes from: a file or a link. */
-  private sealed class Source {
+  internal sealed class Source {
     data class FromFile(val uri: Uri) : Source()
-
-    data class FromLink(val link: String) : Source()
   }
 
-  private fun sourceOf(intent: Intent): Source? {
-    // A link to download is only taken from Backtalk itself, through the activity alias that other
-    // apps cannot start, so that no app can make Backtalk download without the user sharing a link.
-    if (intent.component?.className == LINK_ALIAS) {
-      return intent.getStringExtra(EXTRA_LINK)?.let { Source.FromLink(it) }
-    }
+  internal fun sourceOf(intent: Intent): Source? {
     return when (intent.action) {
       Intent.ACTION_VIEW -> fileSource(intent.data)
       Intent.ACTION_SEND ->
         IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let {
           fileSource(it)
-        } ?: ThemeLinks.findLink(intent.getStringExtra(Intent.EXTRA_TEXT))?.let {
-          Source.FromLink(it)
         }
       else -> null
     }
@@ -187,17 +160,9 @@ class SoundThemeInstallActivity : AppCompatActivity() {
   private fun fileSource(uri: Uri?): Source? =
     uri?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT }?.let { Source.FromFile(it) }
 
-  /** Copies or downloads the theme file into [file], and returns a name for the theme. */
   @Throws(IOException::class)
   private fun fetch(context: Context, source: Source, file: File): String =
     when (source) {
-      is Source.FromLink -> {
-        val download =
-          ThemeLinks.download(source.link)
-            ?: throw IOException(context.getString(R.string.sound_theme_install_https_only))
-        ThemeLinks.fetch(download.url, file)
-        download.name
-      }
       is Source.FromFile -> {
         val input =
           context.contentResolver.openInputStream(source.uri)
@@ -218,12 +183,6 @@ class SoundThemeInstallActivity : AppCompatActivity() {
 
   companion object {
     private const val TAG = "SoundThemeInstall"
-    private const val EXTRA_LINK = "sound_theme_link"
-
-    /** The activity alias, not exported, that starts a download of a link. */
-    private const val LINK_ALIAS =
-      "com.google.android.accessibility.talkback.soundthemes.SoundThemeLinkInstall"
-
     @JvmStatic
     fun fileIntent(context: Context, uri: Uri): Intent =
       Intent(context, SoundThemeInstallActivity::class.java)
@@ -231,8 +190,5 @@ class SoundThemeInstallActivity : AppCompatActivity() {
         .setData(uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
-    @JvmStatic
-    fun linkIntent(context: Context, link: String): Intent =
-      Intent().setClassName(context, LINK_ALIAS).putExtra(EXTRA_LINK, link)
   }
 }

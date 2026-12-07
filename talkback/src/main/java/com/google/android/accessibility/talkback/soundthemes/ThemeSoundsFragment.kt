@@ -209,8 +209,7 @@ class ThemeSoundsFragment : TalkbackBaseFragment() {
           canReset = {
             val theme = currentTheme()
             theme != null &&
-              (SoundThemes.soundFiles(theme)[item.key] != null ||
-                (SoundThemes.isNone(context, theme, item) && SoundThemes.hasOwnSound(context, item.key)))
+              (item.key in SoundThemes.overrides(theme) || item.key in theme.manifest.sounds)
           },
         )
       row.setOnPreferenceClickListener {
@@ -385,13 +384,14 @@ class ThemeSoundsFragment : TalkbackBaseFragment() {
   private fun refresh() {
     val context = context ?: return
     val theme = resolveTheme() ?: return
-    val custom = SoundThemes.soundFiles(theme)
+    val custom = SoundThemes.overrides(theme)
     for (row in rows) {
       row.summary =
         context.getString(
           when {
             SoundThemes.isNone(context, theme, row.item) -> R.string.theme_sound_summary_no_sound
             row.item.key in custom -> R.string.theme_sound_summary_custom
+            SoundThemes.defaultSoundFile(theme, row.item) != null -> R.string.theme_sound_summary_default
             isControlSound(row.item) &&
               !SoundThemes.hasOwnSound(context, row.item.key) -> R.string.theme_sound_summary_none
             !SoundThemes.hasOwnSound(context, row.item.key) -> R.string.theme_sound_summary_no_sound
@@ -408,7 +408,8 @@ class ThemeSoundsFragment : TalkbackBaseFragment() {
     if (closing || !available()) return
     val theme = resolveTheme() ?: return
     val isNone = SoundThemes.isNone(context, theme, item)
-    val hasCustom = SoundThemes.soundFiles(theme)[item.key] != null
+    val hasCustom = item.key in SoundThemes.overrides(theme)
+    val hasSound = SoundThemes.soundFiles(theme)[item.key] != null
     val choices = ArrayList<Pair<Int, () -> Unit>>()
     choices +=
       R.string.theme_sound_choose to
@@ -420,7 +421,7 @@ class ThemeSoundsFragment : TalkbackBaseFragment() {
         {
           showLibrary(item)
         }
-    if (!isNone && (hasCustom || SoundThemes.hasOwnSound(context, item.key))) {
+    if (!isNone && (hasSound || SoundThemes.hasOwnSound(context, item.key))) {
       choices += R.string.theme_sound_preview to { preview(item) }
     }
     if (!isNone) {
@@ -433,10 +434,10 @@ class ThemeSoundsFragment : TalkbackBaseFragment() {
             }
           }
     }
-    if (hasCustom || (isNone && SoundThemes.hasOwnSound(context, item.key))) {
+    if (hasCustom || item.key in theme.manifest.sounds) {
       val label =
         when {
-          isControlSound(item) &&
+          !theme.isBuiltIn && isControlSound(item) &&
             !SoundThemes.hasOwnSound(context, item.key) -> R.string.theme_sound_remove
           else -> R.string.theme_sound_use_default
         }
@@ -578,9 +579,32 @@ class ThemeSoundsFragment : TalkbackBaseFragment() {
     stopLibrarySound()
     soundPreview.stop()
     val context = requireContext()
-    val resId =
-      context.resources.getIdentifier(item.resourceNames.first(), "raw", context.packageName)
-    if (resId != 0) playLibrarySound(resId)
+    val theme = currentTheme() ?: return
+    val file = SoundThemes.defaultSoundFile(theme, item)
+    if (file != null) {
+      val attributes = AudioAttributes.Builder()
+        .setUsage(FailoverTextToSpeech.speechUsage(context))
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+      val created = MediaPlayer()
+      try {
+        created.setAudioAttributes(attributes)
+        created.setDataSource(file.path)
+        created.prepare()
+        libraryPlayer = created
+        created.setOnCompletionListener {
+          if (libraryPlayer === it) libraryPlayer = null
+          it.release()
+        }
+        created.start()
+      } catch (e: Exception) {
+        if (libraryPlayer === created) libraryPlayer = null
+        created.release()
+      }
+    } else {
+      val resId = context.resources.getIdentifier(item.resourceNames.first(), "raw", context.packageName)
+      if (resId != 0) playLibrarySound(resId)
+    }
   }
 
   private fun stopLibrarySound() {
@@ -721,14 +745,7 @@ class ThemeSoundsFragment : TalkbackBaseFragment() {
       }
 
       if (canReset()) {
-        val resetLabel =
-          context.getString(
-            when {
-              isControlSound(item) &&
-                !SoundThemes.hasOwnSound(context, item.key) -> R.string.theme_sound_remove
-                  else -> R.string.theme_sound_use_default
-            }
-          )
+        val resetLabel = context.getString(R.string.theme_sound_use_default)
         ViewCompat.replaceAccessibilityAction(
           holder.itemView,
           AccessibilityActionCompat(ACTION_RESET, resetLabel),
