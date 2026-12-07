@@ -4,6 +4,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import androidx.core.os.UserManagerCompat
 
 /**
@@ -13,7 +15,9 @@ import androidx.core.os.UserManagerCompat
 internal object RecorderIntegration {
   const val PLUGIN_ID = "meridian_recorder"
   const val ENTRY_ACTIVITY = "vn.ghiam.cuocgoi.MainActivity"
-  const val RUNTIME_API = 14
+  const val RUNTIME_API = 15
+  private val main = Handler(Looper.getMainLooper())
+  private var refresh: RecorderRuntimeRefresh? = null
 
   private val componentClasses =
     listOf(
@@ -38,9 +42,25 @@ internal object RecorderIntegration {
       return
     }
     val available = isAvailable(context)
-    RecorderHostBridge.invalidateMonitor()
-    if (available) {
-      RecorderHostBridge.preloadMonitorAsync(context)
+    val app = context.applicationContext
+    val version = if (available) PluginManager.installedVersion(app, PLUGIN_ID) else 0
+    main.post {
+      val runtime = refresh ?: RecorderRuntimeRefresh(
+        busy = { RecorderHostBridge.isRecordingOrStarting() },
+        suspendMonitor = { RecorderHostBridge.setMonitorSuspended(true) },
+        stopService = {
+          runCatching {
+            app.stopService(Intent().setClassName(app, "vn.ghiam.cuocgoi.RecordService"))
+          }
+        },
+        resumeMonitor = {
+          RecorderHostBridge.invalidateMonitor()
+          RecorderHostBridge.setMonitorSuspended(false)
+        },
+        preload = { RecorderHostBridge.preloadMonitorAsync(app) },
+        schedule = { delay, task -> main.postDelayed({ task() }, delay); Unit },
+      ).also { refresh = it }
+      runtime.sync(version)
     }
     val manager = context.packageManager
     val next =

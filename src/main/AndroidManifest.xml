@@ -94,7 +94,7 @@
         android:exported="true"
         android:theme="@style/QuickRecordTheme"
         android:taskAffinity=""
-        android:launchMode="singleInstance"
+        android:launchMode="singleTop"
         android:excludeFromRecents="true"
         tools:ignore="MissingClass" />
     <activity

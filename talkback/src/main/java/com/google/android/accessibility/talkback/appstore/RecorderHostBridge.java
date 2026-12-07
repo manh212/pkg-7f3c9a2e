@@ -65,9 +65,11 @@ public final class RecorderHostBridge {
   private static volatile RecorderController controller;
   private static volatile boolean monitorLoadScheduled;
   private static volatile int audioRouteIndex;
+  private static volatile boolean monitorSuspended;
+  private static long monitorGeneration;
 
   public static boolean isScreenReaderActive() {
-    return TalkBackService.isServiceActive() && !PauseController.isPaused();
+    return !monitorSuspended && TalkBackService.isServiceActive() && !PauseController.isPaused();
   }
 
   public static boolean isScreenReaderPaused() {
@@ -110,7 +112,9 @@ public final class RecorderHostBridge {
         () -> {
           try {
             target.startActivity(intent);
-          } catch (RuntimeException ignored) {
+          } catch (RuntimeException error) {
+            com.google.android.libraries.accessibility.utils.log.LogUtils.w(
+                "RecorderHostBridge", "Recorder activity launch failed (%s)", error.getClass().getSimpleName());
           }
         });
   }
@@ -119,19 +123,26 @@ public final class RecorderHostBridge {
     controller = recorderController;
   }
 
-  public static void invalidateMonitor() {
+  public static synchronized void invalidateMonitor() {
+    monitorGeneration++;
     monitorLoadScheduled = false;
     callMonitor = null;
     controller = null;
   }
 
+  static synchronized void setMonitorSuspended(boolean suspended) {
+    monitorSuspended = suspended;
+    if (suspended) monitorGeneration++;
+  }
+
   /** Resolves {@code MeridianCallMonitor} off the main thread so AccessibilityService never stalls. */
-  public static void preloadMonitorAsync(Context context) {
-    if (context == null || callMonitor != null || monitorLoadScheduled) {
+  public static synchronized void preloadMonitorAsync(Context context) {
+    if (context == null || monitorSuspended || callMonitor != null || monitorLoadScheduled) {
       return;
     }
     final Context appContext = context.getApplicationContext();
     monitorLoadScheduled = true;
+    final long generation = monitorGeneration;
     MONITOR_LOADER.execute(
         () -> {
           CallMonitor loadedMonitor = null;
@@ -150,7 +161,12 @@ public final class RecorderHostBridge {
           } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
             loadedMonitor = null;
           }
-          callMonitor = loadedMonitor;
+          synchronized (RecorderHostBridge.class) {
+            if (generation == monitorGeneration && !monitorSuspended) {
+              callMonitor = loadedMonitor;
+              monitorLoadScheduled = false;
+            }
+          }
         });
   }
 
