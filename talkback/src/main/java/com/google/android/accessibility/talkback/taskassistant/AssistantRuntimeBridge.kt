@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import android.content.Context
 import android.os.Handler
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins
@@ -26,14 +27,14 @@ object AssistantRuntimeBridge {
     cached = load()
   }
 
-  private fun load(): AssistantRuntimeContract? = runCatching {
-    val entry = runCatching { Class.forName(ENTRY) }.onFailure { loadFailure = it }.getOrNull() ?: TalkBackService.getInstance()?.let {
+  private fun load(context: Context? = null): AssistantRuntimeContract? = runCatching {
+    val entry = runCatching { Class.forName(ENTRY) }.onFailure { loadFailure = it }.getOrNull() ?: (context ?: TalkBackService.getInstance())?.let {
       FeaturePlugins.load(it, FeaturePlugins.ASSISTANT, ENTRY)
     } ?: return null
     entry.getConstructor().newInstance() as AssistantRuntimeContract
   }.onFailure { loadFailure = it }.getOrNull()
 
-  fun available(): AssistantRuntimeContract? = cached ?: load()?.also { cached = it }
+  fun available(context: Context? = null): AssistantRuntimeContract? = cached ?: load(context)?.also { cached = it }
   fun runtime(): AssistantRuntimeContract = available()
     ?: throw IllegalStateException("Hãy cập nhật tiện ích Trợ lý Meridian trong Kho để tiếp tục", loadFailure)
 

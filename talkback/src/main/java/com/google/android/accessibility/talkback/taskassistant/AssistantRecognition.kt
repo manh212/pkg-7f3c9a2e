@@ -14,7 +14,8 @@ internal object AssistantRecognition {
   fun directory(context: Context): File? = modelDirectory(
     FeaturePlugins.bundledAsset(context, FeaturePlugins.ASSISTANT, "zipformer-vi-v1"))
 
-  fun ready(context: Context): Boolean = FeaturePlugins.isInstalled(context, FeaturePlugins.ASSISTANT) && directory(context) != null
+  fun ready(context: Context): Boolean = FeaturePlugins.isInstalled(context, FeaturePlugins.ASSISTANT) && directory(context) != null &&
+    AssistantRuntimeBridge.available(context) != null
 
   fun newEngine(context: Context): SpeechTranscriber? {
     val directory = directory(context) ?: return null
