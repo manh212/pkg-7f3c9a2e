@@ -223,7 +223,7 @@ object TaskProtocol {
     if (accA.isEmpty() || accB.isEmpty()) return 0
 
     // 1. Accented exact / prefix / contains tiers (preserving Vietnamese diacritics)
-    if (accA == accB) return 1000
+    if (accA == accB || AssistantLanguage.key(candidate) in AssistantLanguage.aliases(wanted)) return 1000
     if (startsWithWordBoundary(accB, accA)) return 900
     if (accB.startsWith(accA)) return 850
     if (containsWordBoundary(accB, accA)) return 800
@@ -339,7 +339,7 @@ object TaskProtocol {
 
   sealed interface TaskPlan {
     data class Single(val step: TaskStep) : TaskPlan
-    data class Sequence(val steps: List<TaskStep>) : TaskPlan
+    data class Sequence(val steps: List<TaskStep>, val complete: Boolean = false) : TaskPlan
   }
 
   class CredentialRejectedException(message: String) : IllegalArgumentException(message)
@@ -365,7 +365,7 @@ object TaskProtocol {
         break
       }
     }
-    return TaskPlan.Sequence(parsed)
+    return TaskPlan.Sequence(parsed, json.optBoolean("complete") && parsed.size == steps.length())
   }
 
   private fun extractJsonObject(raw: String): String {
@@ -487,10 +487,14 @@ object TaskProtocol {
     and wait for the next snapshot when the following steps are already clear (for example click
     the visible Messages icon, type text, then click Send). A single action is only for a step whose target cannot be known yet.
     The host validates and executes the reply, then supplies a NEW snapshot.
+    Add complete=true to a sequence only when it covers the entire user goal. The host will still verify completion.
+    Do not set complete=true when a result still needs reading, choosing or explanation.
     A multi-step reply looks like {"snapshot":${screen.id},"steps":[{"action":"click","label":""},{"action":"set_text","label":"","text":""},{"action":"click","label":""}]}.
-    Every step in steps MUST have a label: the exact visible text of its target. A step without a label
-    is rejected and the whole reply fails. A set_text step needs BOTH label (the field to type into)
-    and text (what to type). Never use node inside steps.
+    Targeted screen actions need label: the visible text or semantic name of the target.
+    open_app needs package from APPS; home, back and wait do not need a label.
+    A set_text step needs BOTH label (the field to type into) and text (what to type). Never use node inside steps.
+    Include predictable navigation and typing steps using their semantic visible labels even on the next screen.
+    Prefer a short executable sequence of 3 to 6 steps with known app packages and target labels.
     Only include steps whose label you can already state. If a later target cannot be known yet
     (for example the first search result, whose title appears only after searching), END the sequence
     before that step; the host will plan the remaining steps on the new screen by itself.
@@ -498,7 +502,8 @@ object TaskProtocol {
     on screens not in this snapshot; add "view_id" or "role" only when the label alone is ambiguous.
     The host matches each label on the fresh screen and taps it; a missing label stops
     the sequence and the host makes a new plan by itself.
-    Use only listed screen nodes and their supported actions. To open an app, use open_app with
+    For a single node action use only listed screen nodes and their supported actions.
+    Future sequence labels are resolved and verified on fresh screens by the host; never invent node IDs for them. To open an app, use open_app with
     its package from APPS. Use home to return to the home page and back to go back.
     Use focus to move accessibility focus to a node without clicking it.
     A drag step needs label (the item to drag) and text (len, xuong, trai or phai).
@@ -530,6 +535,7 @@ object TaskProtocol {
     done requires message in Vietnamese (and node/evidence when verifying a specific screen item).
     For requested details or lists, include the requested fields and items, not just a widget summary.
     Answer messages may contain up to 6000 characters. If a requested list cannot fit, say it is incomplete and offer to continue.
+    Preserve all Vietnamese accents in user text, labels, names, search queries and messages.
     All user-facing messages must be Vietnamese.
     Reply with one JSON object only. For a multi-step task, reply with a sequence:
     {"snapshot":${screen.id},"steps":[{"action":"click","label":""},{"action":"click","label":""}]}.

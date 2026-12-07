@@ -18,8 +18,6 @@ class AssistantSpeechInput(private val context: Context) {
   private var captureStateListener: Consumer<Boolean>? = null
   @Volatile private var transcriber: SpeechTranscriber? = null
   @Volatile private var generation = 0L
-  private var lastSpeech = 0L
-  private var heardSpeech = false
   private var finish: (() -> Unit)? = null
 
   private class CaptureSession(val listener: Consumer<Boolean>?) {
@@ -41,8 +39,7 @@ class AssistantSpeechInput(private val context: Context) {
     val token = generation
     val session = CaptureSession(captureStateListener)
     AssistantInteraction.setBusy("speech-input", true)
-    lastSpeech = SystemClock.uptimeMillis()
-    heardSpeech = false
+    val endpoint = AssistantSpeechEndpoint(SystemClock.uptimeMillis())
 
     fun stop() {
       if (token != generation || capture !== session) return
@@ -71,7 +68,7 @@ class AssistantSpeechInput(private val context: Context) {
                   error("Đã hủy")
                 }
                 engine.transcribe(AudioCapture.toFloats(pcm), "vi")?.trim()
-                  ?.takeIf { it.isNotEmpty() } ?: error("Chưa nghe rõ, hãy nói lại.")
+                  ?.takeIf(AssistantLanguage::usable) ?: error("Chưa nghe rõ, hãy nói lại.")
               } finally {
                 if (transcriber === engine) transcriber = null
               }
@@ -92,14 +89,10 @@ class AssistantSpeechInput(private val context: Context) {
     session.recorder = AudioCapture(
       onLimit = { main.post { stop() } },
       onSpeech = {
-        main.post {
-          if (token == generation) {
-            heardSpeech = true
-            lastSpeech = SystemClock.uptimeMillis()
-          }
-        }
+        if (token == generation) endpoint.speech(SystemClock.uptimeMillis())
       },
     )
+    session.recorder.keepSustainedSpeech()
     capture = session
     if (!session.recorder.start()) {
       capture = null
@@ -112,13 +105,11 @@ class AssistantSpeechInput(private val context: Context) {
     val silence = object : Runnable {
       override fun run() {
         if (capture !== session || token != generation) return
-        val elapsed = SystemClock.uptimeMillis() - lastSpeech
-        if (elapsed > if (heardSpeech) 1500L else 8000L) stop()
+        if (endpoint.shouldFinish(SystemClock.uptimeMillis())) stop()
         else timers.postDelayed(this, 200)
       }
     }
     timers.post(silence)
-    timers.postDelayed({ stop() }, 20_000)
     return true
   }
 

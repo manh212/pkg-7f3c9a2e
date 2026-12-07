@@ -277,6 +277,8 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
       scheduleContinuousRelisten(CONTINUOUS_ERROR_RELISTEN_DELAY_MS);
       return;
     }
+    if ((error == ERROR_NO_MATCH || error == ERROR_SPEECH_TIMEOUT)
+        && voiceCommandProcessor.retryAssistantDialogue()) return;
     // The error message below already tells the user; a command waiting for its confirmation
     // is dropped with the failed answer round.
     awaitingAnswer = false;
@@ -326,6 +328,11 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
             mainHandler.removeCallbacks(answerRelisten);
             answerSpeechDeadline = SystemClock.uptimeMillis() + 60000;
             mainHandler.postDelayed(answerRelisten, RECOGNITION_SPEECH_DELAY_MS + 150);
+          }
+
+          @Override
+          public boolean isListening() {
+            return speechRecognizerPerformer.isListeningToUser();
           }
 
           @Override

@@ -63,4 +63,15 @@ class TaskApiProtocolTest {
       catch (error: IllegalStateException) { assertTrue(error.message!!.contains(if (reason == "MAX_TOKENS") "giới hạn" else "chặn")) }
     }
   }
+  @Test fun taskPlanningUsesLowLatencyThinkingOnlyForCompatibleModels() {
+    val flash = TaskApiProtocol.geminiRequest("request", "gemini-3.5-flash-lite")
+      .getJSONObject("generationConfig")
+    assertEquals("minimal", flash.getJSONObject("thinkingConfig").getString("thinkingLevel"))
+    val legacy = TaskApiProtocol.geminiRequest("request", "gemini-2.5-flash")
+      .getJSONObject("generationConfig")
+    assertEquals(0, legacy.getJSONObject("thinkingConfig").getInt("thinkingBudget"))
+    assertFalse(TaskApiProtocol.geminiRequest("request", "custom-model")
+      .getJSONObject("generationConfig").has("thinkingConfig"))
+  }
+
 }

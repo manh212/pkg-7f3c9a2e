@@ -37,6 +37,7 @@ internal class OfflineTaskRunner(
     var lastScreen: TaskScreen? = null
     var awaitingConfirmation = false
     var approval: String? = null
+    var approvedTarget: Pair<TaskScreen, OfflineTaskScreen.Decision.Act>? = null
     var mediaPackage: String? = null
     var unchangedSearch: Boolean? = null
     var previousSearchResults: Set<String> = emptySet()
@@ -146,6 +147,18 @@ internal class OfflineTaskRunner(
       previous.awaitingQuickVoice = false
       cancelQuickVoice()
     }
+  }
+
+  fun revise(text: String): Boolean {
+    val current = run ?: return false
+    val command = OfflineTaskCommand.parse(text) ?: return false
+    if (current.steps.isNotEmpty()) current.steps.removeFirst()
+    screenSteps(command).asReversed().forEach(current.steps::addFirst)
+    current.awaitingConfirmation = false
+    current.approvedTarget = null
+    resetStepCounters(current)
+    schedule(0L)
+    return true
   }
 
   private fun schedule(delay: Long) {
@@ -270,7 +283,7 @@ internal class OfflineTaskRunner(
             current.awaitingScreen = true
             schedule(SCREEN_RECHECK_MS)
           }
-          OfflineTaskScreen.Decision.Ambiguous -> finishText(service.getString(R.string.task_offline_target_ambiguous))
+          OfflineTaskScreen.Decision.Ambiguous -> handleStepNotFound(current, step)
           OfflineTaskScreen.Decision.Unavailable -> handleStepNotFound(current, step)
           is OfflineTaskScreen.Decision.Confirm -> {
             current.awaitingConfirmation = true
@@ -292,31 +305,36 @@ internal class OfflineTaskRunner(
 
   private fun handleStepNotFound(current: Run, step: OfflineScreenStep) {
     val snapshot = current.lastScreen
-    val near = snapshot?.let { OfflineTaskScreen(it, current.apps).findNearMatch(step) }
-    val confirmer = askConfirm
-    if (near != null && confirmer != null) {
-      val remaining = ArrayDeque<OfflineScreenStep>()
-      remaining.add(near.replacementStep)
-      var skippedFirst = false
-      for (s in current.steps) {
-        if (!skippedFirst) {
-          skippedFirst = true
-        } else {
-          remaining.add(s)
+    val operation = when (step) {
+      is OfflineScreenStep.ClickLabel, is OfflineScreenStep.OpenLabel -> TaskOperation.CLICK
+      is OfflineScreenStep.LongClickLabel -> TaskOperation.LONG_CLICK
+      is OfflineScreenStep.FocusLabel -> TaskOperation.FOCUS
+      else -> null
+    }
+    val wanted = stepTargetLabel(step)
+    val match = if (snapshot != null && operation != null) {
+      AssistantTargets.find(snapshot, TaskStep(snapshot.id, operation, label = wanted))
+        ?: OfflineTaskScreen(snapshot, current.apps).findNearMatch(step)?.let { near ->
+          AssistantTargets.find(snapshot, TaskStep(snapshot.id, operation, label = near.displayLabel))
         }
-      }
-      val savedApps = current.apps
-      val savedTail = current.tailHandoff
-      val wanted = stepTargetLabel(step).trim()
-      val question = if (wanted.isNotEmpty()) {
-        "Không thấy chính xác $wanted, trên màn hình có ${near.displayLabel}. Có phải bạn muốn ${near.verbText} ${near.displayLabel} không?"
-      } else {
-        "Trên màn hình có ${near.displayLabel}. Có phải bạn muốn ${near.verbText} ${near.displayLabel} không?"
-      }
-      cancel()
-      if (confirmer.invoke(question) { resumeSteps(remaining, savedApps, savedTail) }) {
-        return
-      }
+    } else null
+    if (match != null && snapshot != null && operation != null) {
+      current.awaitingConfirmation = true
+      current.deadline = 0L
+      val verb = if (operation == TaskOperation.LONG_CLICK) "nhấn giữ" else if (operation == TaskOperation.FOCUS) "chuyển đến" else "nhấn"
+      val question = "Mục phù hợp nhất là ${match.node.label.take(160)}. Bạn có muốn $verb mục này không?"
+      val accepted = askConfirm?.invoke(question) {
+        if (run === current && canOperate()) {
+          current.approvedTarget = snapshot to OfflineTaskScreen.Decision.Act(
+            TaskStep(snapshot.id, operation, match.node.id, snapshot.packageName,
+              label = match.node.label, confirmed = true), spokenLabel = match.node.label)
+          current.awaitingConfirmation = false
+          resetStepCounters(current)
+          schedule(0L)
+        }
+      } == true
+      if (accepted) return
+      current.awaitingConfirmation = false
     }
     finishText(notFoundMessage(step))
   }
@@ -361,7 +379,19 @@ internal class OfflineTaskRunner(
     if (step is OfflineScreenStep.EnterCurrentQuery && current.unchangedSearch == null) {
       current.unchangedSearch = screen.queryMatches(step.query)
     }
-    val decision = screen.decide(step)
+    val approved = current.approvedTarget
+    val decision = if (approved != null) {
+      current.approvedTarget = null
+      val previous = approved.first.nodes.firstOrNull { it.id == approved.second.step.node }
+      val matches = capture.screen.nodes.filter {
+        previous != null && it.label == previous.label && it.viewId == previous.viewId &&
+          it.role == previous.role && it.top == previous.top && it.left == previous.left &&
+          approved.second.step.operation.wire in it.actions
+      }
+      if (approved.first.hasSameSource(capture.screen) && matches.size == 1) {
+        approved.second.copy(step = approved.second.step.copy(snapshot = capture.screen.id, node = matches.single().id))
+      } else OfflineTaskScreen.Decision.Unavailable
+    } else screen.decide(step)
     if (decision == OfflineTaskScreen.Decision.Wait &&
         canAutoScrollFind(step) &&
         current.waitingChecksForStep >= AUTO_SCROLL_AFTER_CHECKS &&
@@ -395,7 +425,7 @@ internal class OfflineTaskRunner(
     val approval = listOf(capture.screen.packageName, capture.screen.title, contextLabels,
       decision.step.operation.wire, target?.label, target?.viewId, target?.role,
       target?.checked, decision.step.text).joinToString("\u0000")
-    if (question != null && current.approval != approval) {
+    if (question != null && !decision.step.confirmed && current.approval != approval) {
       return StepOutcome(OfflineTaskScreen.Decision.Confirm(question, approval))
     }
     val quietMicClick =
@@ -491,6 +521,22 @@ internal class OfflineTaskRunner(
       step is OfflineScreenStep.ReadLabel || step is OfflineScreenStep.ReadScreen
 
   private fun finishText(message: String?) {
+    val current = run
+    if (!message.isNullOrBlank() && current != null && !current.awaitingConfirmation) {
+      current.awaitingConfirmation = true
+      current.awaitingQuickVoice = false
+      current.quickVoiceToken++
+      val accepted = askConfirm?.invoke("$message. Bạn có muốn thử tiếp không?") {
+        if (run === current && canOperate()) {
+          current.awaitingConfirmation = false
+          current.approvedTarget = null
+          resetStepCounters(current)
+          schedule(0L)
+        }
+      } == true
+      if (accepted) return
+      current.awaitingConfirmation = false
+    }
     AssistantRequestTrace.note(if (message == null) "offline_finished" else "offline_failed")
     trace(if (message == null) "finished" else "failed")
     cancel()

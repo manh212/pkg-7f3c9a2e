@@ -364,6 +364,12 @@ public class DirectionNavigationActor implements UserInputEventListener, EventFi
       @InputMode final int inputMode,
       final boolean skipEdgeCheck,
       final EventId eventId) {
+    if (direction != TraversalStrategy.SEARCH_FOCUS_FORWARD
+        && direction != TraversalStrategy.SEARCH_FOCUS_BACKWARD
+        && direction != TraversalStrategy.SEARCH_FOCUS_UP
+        && direction != TraversalStrategy.SEARCH_FOCUS_DOWN
+        && direction != TraversalStrategy.SEARCH_FOCUS_LEFT
+        && direction != TraversalStrategy.SEARCH_FOCUS_RIGHT) return false;
     CursorGranularity granularity = cursorGranularityManager.getSavedGranularity();
     accessibilityFocusMonitor.beginFocusFetchReuse();
     try {

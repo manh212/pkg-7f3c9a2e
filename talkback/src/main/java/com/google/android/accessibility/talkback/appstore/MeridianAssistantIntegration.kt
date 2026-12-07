@@ -114,11 +114,11 @@ object MeridianAssistantIntegration {
    */
   @JvmStatic
   fun handleVoiceCommand(context: Context, text: String): Boolean {
-    if (inPluginDispatch.get() == true) return false
+    if (inPluginDispatch.get() == true || !com.google.android.accessibility.talkback.taskassistant.AssistantLanguage.usable(text)) return false
     val plugin = getPlugin(context) ?: return false
     inPluginDispatch.set(true)
     return try {
-      plugin.handleVoiceCommand(context, text, hostCallbacks).also {
+      plugin.handleVoiceCommand(context, com.google.android.accessibility.talkback.taskassistant.AssistantLanguage.pluginCommand(text), hostCallbacks).also {
         LogUtils.i(TAG, "voice length=%d handled=%b pluginVersion=%d", text.length, it, cachedVersion)
       }
     } catch (t: Throwable) {

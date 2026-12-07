@@ -68,6 +68,7 @@ internal sealed interface OfflineTaskCommand {
       val raw = Normalizer.normalize(goal.trim(), Normalizer.Form.NFC)
       val folded = fold(raw)
       if (raw.length != folded.length) return null
+      googleGoal(raw)?.let { return it }
       youtubeGoal(raw)?.let { return it }
       val protected = quoted.findAll(raw).map { it.range }.toList()
       val parts = mutableListOf<OfflineTaskCommand>()
@@ -91,6 +92,15 @@ internal sealed interface OfflineTaskCommand {
       parts += segment(raw.substring(start)) ?: return null
       if (parts.size > 20) return null
       return parts.singleOrNull() ?: Sequence(parts)
+    }
+
+    private fun googleGoal(raw: String): OfflineTaskCommand? {
+      val request = Regex("^(?:mở|vào)(?: ứng dụng)? google[, ]+(?:(?:rồi|sau đó) )?(?:(?:nhấn|bấm|chọn)(?: vào)?(?: nút| ô)? tìm kiếm[, ]+(?:(?:rồi|sau đó) )?)?(gõ|nhập|tìm(?: kiếm)?)\\s+(.+)$",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).matchEntire(raw) ?: return null
+      val value = request.groupValues[2].trim()
+      if (value.isBlank() || connector.containsMatchIn(fold(value))) return null
+      return if (request.groupValues[1].startsWith("tìm", ignoreCase = true)) Sequence(listOf(Open("Google"), Search(content(value))))
+        else Sequence(listOf(Open("Google"), Click("Tìm kiếm"), Input(content(value))))
     }
 
     private fun youtubeGoal(raw: String): OfflineTaskCommand? {

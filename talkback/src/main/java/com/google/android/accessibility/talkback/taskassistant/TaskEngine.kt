@@ -9,6 +9,7 @@ interface TaskHost {
   fun createPrompt(goal: String, screen: TaskScreen, apps: List<TaskApp>, history: List<String>): String =
     TaskProtocol.prompt(goal, screen, apps, history)
   fun plan(prompt: String, done: (Result<String>) -> Unit)
+  fun resolve(screen: TaskScreen, step: TaskStep): TaskStep? = step
   fun execute(screen: TaskScreen, step: TaskStep, done: (TaskExecution) -> Unit)
   fun ask(question: String, done: (String?) -> Unit) { done(null) }
   fun confirm(question: String, done: (Boolean) -> Unit) { done(false) }
@@ -32,9 +33,12 @@ class TaskEngine(
   private var steps = 0
   private var failures = 0
   private var parseFailures = 0
+  private var targetMisses = 0
   private var unchanged = 0
   private var pendingChange: String? = null
   private var pendingSteps: ArrayDeque<TaskStep>? = null
+  private var sequenceComplete = false
+  private var lastPerformed: TaskStep? = null
   private val history = ArrayDeque<String>()
   private val repeated = HashMap<String, Int>()
   private var verification: TaskStep? = null
@@ -64,9 +68,12 @@ class TaskEngine(
     steps = 0
     failures = 0
     parseFailures = 0
+    targetMisses = 0
     unchanged = 0
     pendingChange = null
     pendingSteps = null
+    sequenceComplete = false
+    lastPerformed = null
     verification = null
     verificationSource = null
     verificationChecks = 0
@@ -120,8 +127,32 @@ class TaskEngine(
 
   private fun fail(text: String) {
     invalidate()
-    pendingSteps = null
-    setState(TaskState.FAILED, text)
+    val question = "${text.removePrefix("Đã dừng vì ").removePrefix("Đã dừng ")}. Bạn có muốn thử tiếp không?"
+    setState(TaskState.ASKING, question)
+    val token = generation
+    host.ask(question) { response ->
+      if (token != generation || state != TaskState.ASKING) return@ask
+      if (response == null) { cancel(); return@ask }
+      if (AssistantLanguage.negative(response)) {
+        askForDetails("Bạn muốn đổi cách thực hiện như thế nào?")
+        return@ask
+      }
+      if (!AssistantLanguage.affirmative(response)) {
+        if (goal.length + response.length > 3800) { askForDetails("Bạn muốn tiếp tục như thế nào? Hãy nói ngắn gọn"); return@ask }
+        goal += "\nThông tin bổ sung: $response"
+      }
+      failures = 0
+      parseFailures = 0
+      targetMisses = 0
+      steps = 0
+      elapsedActive = 0L
+      repeated.clear()
+      pendingChange = null
+      verification = null
+      verificationSource = null
+      addHistory("User chose to continue the unfinished task. Preserve verified completed work and recheck the current screen.")
+      observe()
+    }
   }
 
   private fun observe() {
@@ -202,6 +233,11 @@ class TaskEngine(
       val plan = try {
         TaskProtocol.parsePlan(answer, screen, apps).also { parsed ->
           val step = (parsed as? TaskProtocol.TaskPlan.Single)?.step
+          if (AssistantLanguage.informationQuestion(goal) && !TaskProtocol.needsCurrentEvidence(goal)) {
+            require(step?.operation in setOf(TaskOperation.ANSWER, TaskOperation.ASK)) {
+              "Đây là câu hỏi thông tin. Hãy trả lời hoặc hỏi lại, không thao tác ứng dụng"
+            }
+          }
           if (step?.operation == TaskOperation.ANSWER) {
             if (!TaskProtocol.isInformationGoal(goal) || steps > 0) {
               require(step.evidence.isNotBlank() &&
@@ -278,6 +314,7 @@ class TaskEngine(
         }
         is TaskProtocol.TaskPlan.Sequence -> {
           pendingSteps = ArrayDeque(plan.steps)
+          sequenceComplete = plan.complete
           addHistory("Chuỗi ${plan.steps.size} bước đã nhận. Thực hiện lần lượt, đối chiếu từng mục trên màn hình mới.")
           executeNextSequence(screen)
         }
@@ -290,7 +327,15 @@ class TaskEngine(
     if (step == null) {
       pendingSteps = null
       addHistory("Đã thực hiện xong chuỗi.")
-      plan(screen)
+      val last = lastPerformed
+      val target = last?.let { performed -> targetNode(screen, performed) }
+      val evidence = target?.let { it.text.ifBlank { it.label } }.orEmpty()
+      val completion = last?.copy(operation = TaskOperation.DONE, evidence = evidence, checked = target?.checked)
+      val containsQuestion = Regex("\\b(cho toi biet|tra loi|giai thich|doc|xem ket qua)\\b").containsMatchIn(TaskProtocol.normalize(goal))
+      if (sequenceComplete && !containsQuestion && completion != null && completionVerified(screen, completion)) {
+        invalidate()
+        setState(TaskState.FINISHED, "Đã hoàn tất yêu cầu")
+      } else plan(screen)
       return
     }
     execute(screen, step)
@@ -298,13 +343,33 @@ class TaskEngine(
 
   private fun execute(screen: TaskScreen, step: TaskStep) {
     if (!withinBudget()) return
-    val question = TaskProtocol.confirmationMessage(screen, step)
+    val resolved = host.resolve(screen, step)
+    if (resolved == null) {
+      targetMisses++
+      if (targetMisses < 3) {
+        if (pendingSteps == null) pendingSteps = ArrayDeque()
+        pendingSteps?.addFirst(step)
+        observe()
+      } else {
+        targetMisses = 0
+        addHistory("Cannot find target ${step.label}. Remaining steps: ${pendingSteps?.joinToString { it.label + ":" + it.operation.wire }.orEmpty()}. Repair only the unfinished part; do not repeat completed steps.")
+        pendingSteps = null
+        plan(screen)
+      }
+      return
+    }
+    if (resolved != step) { execute(screen, resolved); return }
+    targetMisses = 0
+    val question = TaskProtocol.confirmationMessage(screen, step,
+      explicitUserTarget = !TaskProtocol.isInformationGoal(goal) && !step.sensitive &&
+        screen.nodes.any { it.id == step.node })
     if (question != null && !step.confirmed) {
       setState(TaskState.CONFIRMING, question)
       val token = generation
       host.confirm(question) { approved ->
         if (generation != token || state != TaskState.CONFIRMING) return@confirm
-        if (approved) execute(screen, step.copy(confirmed = true)) else cancel()
+        if (approved) execute(screen, step.copy(confirmed = true))
+        else askForDetails("Bạn muốn thực hiện bước này như thế nào?")
       }
       return
     }
@@ -321,6 +386,7 @@ class TaskEngine(
       when (outcome) {
         TaskExecution.PERFORMED -> {
           failures = 0
+          lastPerformed = step
           val targetNode = targetNode(screen, step)
           val draftNode = currentDraftNode(screen)
           if (TaskProtocol.isSendGoal(goal) && draftNode != null && targetNode != null &&
@@ -347,17 +413,18 @@ class TaskEngine(
         }
         TaskExecution.STALE -> {
           failures++
-          pendingSteps = null
-          addHistory("Screen changed before action. No action was executed. Reconsider using a fresh snapshot.")
+          if (pendingSteps == null) pendingSteps = ArrayDeque()
+          pendingSteps?.addFirst(step.copy(confirmed = false))
+          addHistory("Screen changed before action. Recheck this target on a fresh screen before continuing the remaining steps.")
         }
         TaskExecution.FAILED -> {
           failures++
+          addHistory("Action failed on ${step.label}. Remaining steps: ${pendingSteps?.joinToString { it.label + ":" + it.operation.wire }.orEmpty()}. Repair only the unfinished part.")
           pendingSteps = null
-          addHistory("Action failed. Do not repeat the same action blindly.")
         }
         TaskExecution.AMBIGUOUS -> {
           pendingSteps = null
-          askForDetails("Có nhiều mục trùng tên. Bạn muốn chọn mục nào?")
+          askForDetails("Chưa xác định được mục phù hợp. Bạn muốn thực hiện bước này như thế nào?")
           return@execute
         }
       }
@@ -400,8 +467,9 @@ class TaskEngine(
     val token = generation
     host.ask(question) { response ->
       if (generation != token || state != TaskState.ASKING) return@ask
-      val text = response?.trim().orEmpty()
-      if (text.isEmpty()) { cancel(); return@ask }
+      if (response == null) { cancel(); return@ask }
+      val text = response.trim()
+      if (text.isEmpty()) { askForDetails(question); return@ask }
       if (goal.length + text.length + "\nThông tin bổ sung: ".length > 4000) { fail("Thông tin bổ sung quá dài"); return@ask }
       addHistory("Assistant asked: $question")
       addHistory("User clarified: $text")

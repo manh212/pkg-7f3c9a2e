@@ -45,6 +45,8 @@ class TaskPlanner(private val context: Context) {
     conversationOnly: Boolean, image: android.graphics.Bitmap? = null) {
     cancel()
     val token = generation.get()
+    val startedAt = SystemClock.uptimeMillis()
+    AssistantRequestTrace.note("planner_start model=${choice.model} provider=${choice.provider?.id ?: "local"} bytes=${prompt.toByteArray().size}")
     val completed = AtomicBoolean()
     val timedOut = Runnable {
       if (token == generation.get() && completed.compareAndSet(false, true)) {
@@ -65,6 +67,7 @@ class TaskPlanner(private val context: Context) {
     val complete: (Result<String>) -> Unit = {
       if (token == generation.get() && completed.compareAndSet(false, true)) {
         main.removeCallbacks(timedOut)
+        AssistantRequestTrace.note("planner_end elapsed=${SystemClock.uptimeMillis() - startedAt} success=${it.isSuccess}")
         done(it)
       }
     }
@@ -142,6 +145,12 @@ class TaskPlanner(private val context: Context) {
         val retryAfter = error.networkResponse?.headers?.entries
           ?.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }?.value
         val delay = TaskRetry.delay(status, attempt, retryAfter)
+        if (status == 400 && body.optJSONObject("generationConfig")?.has("thinkingConfig") == true &&
+            error.networkResponse?.data?.toString(Charsets.UTF_8)?.contains("thinking", ignoreCase = true) == true) {
+          body.optJSONObject("generationConfig")?.remove("thinkingConfig")
+          send(attempt)
+          return@JsonObjectRequest
+        }
         if (delay != null && deadline - SystemClock.uptimeMillis() > delay + 1000) {
           LogUtils.w("TaskAssistant", "planner request=%d retry=%d status=%s", token, attempt + 1, status)
           main.postDelayed({ send(attempt + 1) }, delay)

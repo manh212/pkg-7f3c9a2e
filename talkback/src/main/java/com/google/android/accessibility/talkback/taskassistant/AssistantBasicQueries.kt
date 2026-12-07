@@ -23,12 +23,13 @@ internal object AssistantBasicQueries {
   data class Reply(val message: String, val needsUnlock: Boolean = false)
 
   fun parse(text: String): Query? {
-    var words = TaskProtocol.normalize(text).trim().trimEnd('?', '!', '.', ' ')
+    var words = TaskProtocol.normalize(AssistantLanguage.query(text)).trim().trimEnd('?', '!', '.', ' ')
     words = words.replace(Regex("^(?:tro ly oi[, ]+)?(?:(?:hay|vui long|lam on|cho toi biet|cho minh biet|cho toi hoi|cho minh hoi|noi cho toi biet|toi muon biet) )*"), "")
       .replace(Regex("(?:,? (?:giup|ho|gium)(?: (?:toi|minh))?| (?:nhe|nha|voi|a|vay))+$"), "").trim()
     if (Regex("(?:(?:doc|xem|noi) )?(?:(?:bay gio|hien tai) (?:la |da )?)?(?:may gio|bao nhieu gio|gio (?:la )?(?:may|bao nhieu)|thoi gian hien tai)(?: (?:roi|bay gio|hien tai))?").matches(words)) return Query(Kind.TIME)
     if (Regex("(?:doc|xem) (?:gio|thoi gian)(?: hien tai)?").matches(words)) return Query(Kind.TIME)
     if (Regex("(?:(?:doc|xem) )?(?:ngay gio|gio va ngay|ngay va gio|ngay thang va gio)(?: hien tai| bay gio| hom nay)?").matches(words)) return Query(Kind.DATE_TIME)
+    words = words.replace(Regex("^((?:hom nay|ngay mai|ngay kia|hom qua) la )the may$"), "$1thu may")
     val date = Regex("(?:(?:doc|xem) )?(?:(hom nay|ngay mai|ngay kia|hom qua) (?:la )?)?(?:thu may|ngay (?:may|bao nhieu|gi)|ngay thang(?: nam)?)(?: (hom nay|ngay mai|ngay kia|hom qua))?").matchEntire(words)
     if (date != null) {
       val day = listOf(date.groupValues[1], date.groupValues[2]).filter { it.isNotEmpty() }

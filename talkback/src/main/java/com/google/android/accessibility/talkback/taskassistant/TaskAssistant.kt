@@ -231,9 +231,20 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   private fun askOfflineConfirmation(question: String, onYes: () -> Unit): Boolean {
-    if (service.requestVoiceConfirmation(question, onYes, { offline.cancel() })) return true
+    val rejected = {
+      val followUp = "Bạn muốn thực hiện tiếp như thế nào?"
+      val answer: (String?) -> Unit = { text ->
+        if (text == null) offline.cancel()
+        else if (!offline.revise(text)) {
+          askOfflineConfirmation("Chưa hiểu cách thực hiện mới. Bạn có muốn thử lại bước đang chờ không?", onYes)
+        }
+      }
+      if (!service.requestVoiceAnswer(followUp, answer)) showAnswerForm(followUp, "", answer)
+      Unit
+    }
+    if (service.requestVoiceConfirmation(question, onYes, rejected)) return true
     confirm(question) { approved ->
-      if (approved && canOperate()) onYes() else offline.cancel()
+      if (approved && canOperate()) onYes() else rejected()
     }
     return true
   }
@@ -334,6 +345,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
 
   private fun userInput(): Boolean {
     if (dialog != null) return false
+    if (com.google.android.accessibility.talkback.gesture.SyntheticTouches.isDispatching()) return false
     if (offline.active) {
       offline.cancel()
       announce(service.getString(R.string.task_offline_interrupted), interrupt = true)
@@ -372,7 +384,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
         val result = runCatching { reader.read().screen }
         main.post { if (!closed && epoch.get() == token) done(result) }
       }
-    }, 700)
+    }, 180)
   }
 
   override fun createPrompt(goal: String, screen: TaskScreen, apps: List<TaskApp>, history: List<String>): String {
@@ -390,6 +402,19 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     planner.request(prompt, selected, { result ->
       if (canOperate()) done(result) else engine?.cancel()
     }, conversationOnly = false, image = picture)
+  }
+
+  override fun resolve(screen: TaskScreen, step: TaskStep): TaskStep? {
+    if (step.operation in setOf(TaskOperation.OPEN_APP, TaskOperation.BACK, TaskOperation.HOME,
+        TaskOperation.WAIT, TaskOperation.DIRECT_ACTION)) return step
+    if (step.node.isNotBlank() && step.snapshot == screen.id) {
+      val node = screen.nodes.firstOrNull { it.id == step.node } ?: return null
+      return step.copy(label = node.label, viewId = node.viewId, role = node.role)
+    }
+    if (step.label.isBlank()) return null
+    val match = AssistantTargets.find(screen, step) ?: return null
+    return step.copy(snapshot = screen.id, node = match.node.id, label = match.node.label,
+      viewId = match.node.viewId, role = match.node.role, sensitive = step.sensitive || match.uncertain)
   }
 
   override fun execute(screen: TaskScreen, step: TaskStep, done: (TaskExecution) -> Unit) {
@@ -722,6 +747,10 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     @JvmStatic fun diagnostics(): String {
       val controller = instance ?: return "Screen task controller not initialized\n" + AssistantRequestTrace.diagnostics()
       return "Request: ${controller.requestId}\nState: ${controller.engine?.state ?: TaskState.IDLE}\n" +
+        "AI: ${controller.ai?.id} model=${controller.ai?.model}\n" +
+        "Default assistant: ${MeridianVoiceInteractionService.isDefaultAssistant(controller.service)}\n" +
+        "Assistant setting: ${android.provider.Settings.Secure.getString(controller.service.contentResolver, "assistant")}\n" +
+        "Voice interaction setting: ${android.provider.Settings.Secure.getString(controller.service.contentResolver, "voice_interaction_service")}\n" +
         "Voice input pending: ${controller.voicePending}\nOffline sequence active: ${controller.offline.active}\n" + controller.offline.diagnostics() + AssistantRequestTrace.diagnostics()
     }
   }

@@ -258,5 +258,20 @@ class AssistantSystemIntegrationTest {
       assertTrue(runCatching { AssistantConversationProtocol.parse(raw) }.isFailure)
     }
   }
+  @Test fun aSelectedAssistActivityIsRecognizedAsTheDefaultAssistant() {
+    val app = org.robolectric.RuntimeEnvironment.getApplication()
+    val key = "assistant"
+    val previous = android.provider.Settings.Secure.getString(app.contentResolver, key)
+    try {
+      android.provider.Settings.Secure.putString(app.contentResolver, key,
+        android.content.ComponentName(app, MeridianAssistActivity::class.java).flattenToShortString())
+      assertTrue(MeridianVoiceInteractionService.isDefaultAssistant(app))
+      android.provider.Settings.Secure.putString(app.contentResolver, key, "other.app/.Assistant")
+      assertFalse(MeridianVoiceInteractionService.isDefaultAssistant(app))
+    } finally {
+      android.provider.Settings.Secure.putString(app.contentResolver, key, previous)
+    }
+  }
+
 }
 

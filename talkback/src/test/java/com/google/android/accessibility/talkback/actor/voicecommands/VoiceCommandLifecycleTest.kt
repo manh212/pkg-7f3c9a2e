@@ -98,7 +98,7 @@ class VoiceCommandLifecycleTest {
     return service to processor
   }
 
-  @Test fun rejectionAndTimeoutCompleteOnlyOnce() {
+  @Test fun rejectionCompletesOnceWhileSilenceKeepsTheConfirmationPending() {
     val (_, processor) = processor()
     var accepted = 0
     var rejected = 0
@@ -111,9 +111,11 @@ class VoiceCommandLifecycleTest {
     assertTrue(processor.requestConfirmationFromAssistant("Gửi?", { accepted++ }, { rejected++ }))
     processor.onAnswerListening()
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16))
-    assertEquals(2, rejected)
+    assertEquals(1, rejected)
+    assertTrue(processor.handleSpeechCommand("chính xác", false))
+    assertEquals(1, accepted)
     processor.cancelAllWork()
-    assertEquals(2, rejected)
+    assertEquals(1, rejected)
   }
 
   @Test fun partialCannotConsumeAConfirmationOrPerformALegacyCommand() {
@@ -279,5 +281,40 @@ class VoiceCommandLifecycleTest {
     actor.stopListening()
     assertEquals(listOf(Feedback.Speech.Action.SILENCE, Feedback.Speech.Action.UNSILENCE), actions)
   }
+  @Test fun explainingOrMisrecognizingAConfirmationDoesNotRejectThePendingAction() {
+    val (_, processor) = processor()
+    var accepted = 0
+    var rejected = 0
+    processor.requestConfirmationFromAssistant("Nhấn Tìm kiếm?", { accepted++ }, { rejected++ })
+    assertTrue(processor.handleSpeechCommand("Nhấn cái đấy để làm gì", false))
+    assertTrue(processor.handleSpeechCommand("<<unk>>", false))
+    assertEquals(0, accepted)
+    assertEquals(0, rejected)
+    assertTrue(processor.handleSpeechCommand("ok", false))
+    assertEquals(1, accepted)
+    assertEquals(0, rejected)
+    processor.cancelAllWork()
+  }
+
+  @Test fun dialogueTimeoutDoesNotInterruptALongSpokenAnswer() {
+    val (_, processor) = processor()
+    var accepted = 0
+    var rejected = 0
+    processor.setConfirmationSession(object : VoiceCommandProcessor.ConfirmationSession {
+      override fun requestListenAgain() {}
+      override fun enableContinuousListening() {}
+      override fun noteCommandRan() {}
+      override fun isListening(): Boolean = true
+    })
+    processor.requestConfirmationFromAssistant("Nhấn Tìm kiếm?", { accepted++ }, { rejected++ })
+    processor.onAnswerListening()
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(40))
+    assertEquals(0, accepted)
+    assertEquals(0, rejected)
+    assertTrue(processor.handleSpeechCommand("chính xác", false))
+    assertEquals(1, accepted)
+    processor.cancelAllWork()
+  }
+
 }
 

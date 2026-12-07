@@ -59,7 +59,7 @@ class TaskEngineTest {
     assertEquals(1, host.performed)
     host.clock += 600_001
     host.execution!!(TaskExecution.PERFORMED)
-    assertEquals(TaskState.FAILED, engine.state)
+    assertEquals(TaskState.ASKING, engine.state)
   }
 
   @Test fun unverifiedInputCannotAdvanceToTheSendStep() {
@@ -131,7 +131,7 @@ class TaskEngineTest {
     repeat(2) {
       host.reply("""{"action":"done","node":"body","evidence":"xin chào","message":"Đã gửi"}""")
     }
-    assertEquals(TaskState.FAILED, engine.state)
+    assertEquals(TaskState.ASKING, engine.state)
   }
 
   @Test fun aCombinedSendGoalCannotAnswerSuccessfullyAfterOnlyOpeningTheApp() {
@@ -144,7 +144,7 @@ class TaskEngineTest {
     repeat(2) {
       host.reply("""{"action":"answer","node":"send","evidence":"Gửi","message":"Đã gửi"}""")
     }
-    assertEquals(TaskState.FAILED, engine.state)
+    assertEquals(TaskState.ASKING, engine.state)
     assertEquals(0, host.performed)
   }
 
@@ -180,7 +180,7 @@ class TaskEngineTest {
     engine.start("Bật phụ đề rồi giải thích phụ đề là gì")
     host.screen(screen)
     repeat(2) { host.reply("""{"action":"answer","message":"Đã bật phụ đề."}""") }
-    assertEquals(TaskState.FAILED, engine.state)
+    assertEquals(TaskState.ASKING, engine.state)
     assertEquals(0, host.performed)
   }
 
@@ -215,7 +215,7 @@ class TaskEngineTest {
     repeat(2) {
       host.reply("""{"snapshot":1,"action":"answer","message":"Một đô la bằng 100 đồng."}""")
     }
-    assertEquals(TaskState.FAILED, engine.state)
+    assertEquals(TaskState.ASKING, engine.state)
     assertEquals(0, host.performed)
   }
 
@@ -225,7 +225,7 @@ class TaskEngineTest {
     engine.start("Không, tôi muốn biết ở Hồ Chí Minh")
     host.screen(screen)
     repeat(2) { host.reply("""{"action":"answer","message":"Địa chỉ tham khảo."}""") }
-    assertEquals(TaskState.FAILED, engine.state)
+    assertEquals(TaskState.ASKING, engine.state)
   }
 
   @Test fun typingIsVerifiedEvenWhenTheOldTextWasTheFieldLabel() {
@@ -320,7 +320,7 @@ class TaskEngineTest {
     assertEquals(TaskState.OBSERVING, engine.state)
   }
 
-  @Test fun theLoopStopsAtFortySteps() {
+  @Test fun theLoopAsksBeforeContinuingAfterFortySteps() {
     val host = Host()
     val engine = TaskEngine(host, emptyList())
     engine.start("Chờ kết quả")
@@ -331,7 +331,7 @@ class TaskEngineTest {
       host.execution!!(TaskExecution.PERFORMED)
     }
     assertEquals(40, host.performed)
-    assertEquals(TaskState.FAILED, engine.state)
+    assertEquals(TaskState.ASKING, engine.state)
   }
 
   @Test fun aSequenceExecutesItsStepsInOrderThenReplanningContinues() {
@@ -389,7 +389,7 @@ class TaskEngineTest {
     assertEquals(1, host.performed)
   }
 
-  @Test fun twoInvalidRepliesInARowFailTheTask() {
+  @Test fun twoInvalidRepliesAskForRecoveryWithoutClaimingSuccess() {
     val host = Host()
     val engine = TaskEngine(host, emptyList())
     engine.start("Mở YouTube tìm kiếm")
@@ -397,7 +397,7 @@ class TaskEngineTest {
     host.reply("""{"snapshot":1,"steps":[{"action":"set_text","text":"x"}]}""")
     assertEquals(TaskState.PLANNING, engine.state)
     host.reply("""{"snapshot":1,"steps":[{"action":"set_text","text":"x"}]}""")
-    assertEquals(TaskState.FAILED, engine.state)
+    assertEquals(TaskState.ASKING, engine.state)
     assertTrue(engine.message.startsWith("Không thực hiện được phản hồi AI."))
     assertTrue(engine.message.contains("nhãn"))
   }
@@ -423,8 +423,61 @@ class TaskEngineTest {
     host.execution!!(TaskExecution.STALE)
     assertEquals(TaskState.OBSERVING, engine.state)
     host.screen(screen.copy(id = 2, fingerprint = "new"))
-    assertEquals(TaskState.PLANNING, engine.state)
+    assertEquals(TaskState.EXECUTING, engine.state)
+    assertEquals(2, host.performed)
+    assertEquals(null, host.answer)
+  }
+  @Test fun recoveryResumesTheOriginalRequestAndIgnoresLateAnswersAfterCancel() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList())
+    engine.start("Mở phần phụ đề")
+    host.observation!!(Result.failure(IllegalStateException("Không đọc được")))
+    assertEquals(TaskState.ASKING, engine.state)
+    host.question!!("chính xác")
+    assertEquals(TaskState.OBSERVING, engine.state)
+    assertEquals("Mở phần phụ đề", engine.goal)
+    host.observation!!(Result.failure(IllegalStateException("Không đọc được")))
+    val late = host.question!!
+    engine.cancel()
+    late("có")
+    assertEquals(TaskState.CANCELLED, engine.state)
+  }
+
+  @Test fun aDateQuestionCannotBecomeAnAppNavigationPlan() {
+    val host = Host()
+    val engine = TaskEngine(host, listOf(TaskApp("settings", "Cài đặt")))
+    engine.start("Thế ngày kia là thế mấy")
+    host.screen(screen)
+    repeat(2) { host.reply("""{"action":"open_app","package":"settings"}""") }
+    assertEquals(0, host.performed)
+    assertEquals(TaskState.ASKING, engine.state)
+  }
+
+  @Test fun aCompleteTypingSequenceFinishesOnlyAfterTheFieldIsVerified() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList())
+    val editor = TaskNode("edit", "Nội dung", "editor", "EditText", setOf("set_text"), text = "")
+    val original = screen.copy(nodes = listOf(editor))
+    engine.start("Nhập xin chào")
+    host.screen(original)
+    host.reply("""{"snapshot":1,"complete":true,"steps":[{"action":"set_text","label":"Nội dung","text":"xin chào"}]}""")
+    host.execution!!(TaskExecution.PERFORMED)
+    host.screen(original.copy(id = 2, fingerprint = "typed", nodes = listOf(editor.copy(text = "xin chào"))))
+    assertEquals(TaskState.FINISHED, engine.state)
+    assertEquals(null, host.answer)
     assertEquals(1, host.performed)
   }
+
+  @Test fun anAiCompleteFlagCannotFinishWithoutTheRequestedInput() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList())
+    engine.start("Nhập xin chào")
+    host.screen(screen)
+    host.reply("""{"snapshot":1,"complete":true,"steps":[{"action":"wait"}]}""")
+    host.execution!!(TaskExecution.PERFORMED)
+    host.screen(screen.copy(id = 2))
+    assertEquals(TaskState.PLANNING, engine.state)
+  }
+
 }
 

@@ -18,11 +18,13 @@ object TaskPrompt {
       2. In steps[], use visible label (never node id). set_text needs both label and text; drag needs label and text (len|xuong|trai|phai); open_app uses package from APPS.
       3. Match Vietnamese/English labels by meaning (Cài đặt = Settings, Tìm kiếm = Search).
       4. Never use coordinates, URLs, passwords or OTPs. Click Send only if requested and confirmed by the host.
-      5. Scroll scrollable nodes if target is off-screen; wait if loading. Stop loops. All messages in Vietnamese.
+      5. Return 3 to 6 predictable steps together. Use semantic target labels on future screens; the host resolves them locally. Use a single action only when the next target depends on unknown screen content.
+      6. Scroll scrollable nodes if target is off-screen; wait if loading. Stop loops. Preserve Vietnamese accents in all labels, user content and messages.
       6. For general questions use answer with message. Current prices, addresses and distances need visible node/evidence. Never invent current information.
       7. For missing essential information use ask with one short question. Corrections preserve the recent topic and replace the corrected detail.
       8. A goal may combine actions and a question. Perform requested actions first, then answer the question. Include node/evidence and checked when applicable to verify completed actions. An answer alone never proves an action succeeded.
-      9. Read requested details and list items, not just the first item. Answers may have up to 6000 characters; explicitly say when a list is incomplete and offer to continue.
+      9. Add complete=true to a sequence only if it covers the whole user goal; the host verifies completion. Do not mark complete if results still need reading or explanation.
+      10. Read requested details and list items, not just the first item. Answers may have up to 6000 characters; explicitly say when a list is incomplete and offer to continue.
       USER GOAL: ${JSONObject.quote(goal)}
       HISTORY: ${JSONArray(history.takeLast(4).map { it.take(160) })}
     """.trimIndent()

@@ -130,6 +130,8 @@ class AudioCapture(
     }
   }
 
+  fun keepSustainedSpeech() { speechDetector.preserveSustainedSpeech = true }
+
   private fun isSpeech(buffer: ByteArray, read: Int): Boolean {
     var sum = 0.0
     var count = 0
@@ -211,6 +213,7 @@ class AudioCapture(
 }
 
 internal class AudioSpeechDetector(private val thresholdDbfs: Double = -48.0) {
+  var preserveSustainedSpeech = false
   private var noiseFloor = 0.0
   private var previousLevel = 0.0
   private var loudFrames = 0
@@ -223,18 +226,20 @@ internal class AudioSpeechDetector(private val thresholdDbfs: Double = -48.0) {
       return false
     }
     if (noiseFloor == 0.0) {
-      noiseFloor = maxOf(level, 1.0)
+      noiseFloor = if (preserveSustainedSpeech) minOf(maxOf(level, 1.0), 100.0) else maxOf(level, 1.0)
       previousLevel = level
-      return false
+      if (!preserveSustainedSpeech) return false
     }
     val dbfs = 20.0 * log10(level / 32768.0)
-    val loud = dbfs >= thresholdDbfs && level > maxOf(noiseFloor * 3.0, 300.0)
+    val minimumLevel = if (preserveSustainedSpeech) maxOf(noiseFloor * 2.0, 80.0) else maxOf(noiseFloor * 3.0, 300.0)
+    val loud = dbfs >= thresholdDbfs && level > minimumLevel
     val steady = abs(level - previousLevel) < maxOf(80.0, previousLevel * 0.12)
     loudFrames = if (loud) loudFrames + 1 else 0
     steadyFrames = if (loud && steady) steadyFrames + 1 else 0
-    val adaptation = if (!loud || steadyFrames >= 4) 0.2 else 0.01
+    val adaptation = if (preserveSustainedSpeech && loud) 0.0 else if (!loud || steadyFrames >= 4) 0.2 else 0.01
     noiseFloor += (level - noiseFloor) * adaptation
     previousLevel = level
-    return loudFrames >= 3 && steadyFrames < 4
+    val requiredFrames = if (preserveSustainedSpeech) 2 else 3
+    return loudFrames >= requiredFrames && (preserveSustainedSpeech || steadyFrames < 4)
   }
 }

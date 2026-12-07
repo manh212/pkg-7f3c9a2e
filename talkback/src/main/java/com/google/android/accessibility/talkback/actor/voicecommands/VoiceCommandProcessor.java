@@ -182,6 +182,7 @@ public class VoiceCommandProcessor {
   private boolean soundFailed;
   private boolean chainBusy;
   private boolean externalConfirmation;
+  private String pendingDialogueQuestion = "";
   private VoiceCommandCompletion deviceCompletion;
 
   ////////////////////////////////////////////////////////////////////////////////////////////////
@@ -269,6 +270,7 @@ public class VoiceCommandProcessor {
     void requestListenAgain();
 
     default void cancelAnswerListening() {}
+    default boolean isListening() { return false; }
 
     /** Switches this session to continuous listening, at the user's spoken request. */
     void enableContinuousListening();
@@ -552,6 +554,11 @@ public class VoiceCommandProcessor {
     if (!TalkBackService.isServiceActive()
         || com.google.android.accessibility.talkback.pause.PauseController.isPaused()
         || com.google.android.accessibility.utils.monitor.ScreenMonitor.isDeviceLocked(service)) return false;
+    if (!com.google.android.accessibility.talkback.taskassistant.AssistantLanguage.usable(rawCommand)) {
+      speakDelayed("Chưa nghe rõ, bạn nói lại nhé");
+      if (confirmationSession != null) confirmationSession.requestListenAgain();
+      return true;
+    }
     if (!chainedPart) {
       soundGeneration++;
       soundTerminal = false;
@@ -592,6 +599,19 @@ public class VoiceCommandProcessor {
       if (isPartialResult) {
         return false;
       }
+      boolean yes = com.google.android.accessibility.talkback.taskassistant.AssistantLanguage.affirmative(command)
+          || VoiceCommandParameters.isYesAnswer(command, parameterKeywords());
+      boolean no = com.google.android.accessibility.talkback.taskassistant.AssistantLanguage.negative(command);
+      if (!yes && !no) {
+        String explanation = com.google.android.accessibility.talkback.taskassistant.AssistantLanguage.key(command);
+        speakDelayed((explanation.contains("làm gì") || explanation.contains("tại sao")
+            ? "Thao tác này là bước tiếp theo để thực hiện yêu cầu của bạn. " : "Chưa rõ câu trả lời. ")
+            + pendingDialogueQuestion);
+        mainHandler.removeCallbacks(confirmationTimeout);
+        mainHandler.postDelayed(confirmationTimeout, SPEECH_MAX_MS + CONFIRMATION_TIMEOUT_MS);
+        if (confirmationSession != null) confirmationSession.requestListenAgain();
+        return true;
+      }
       Runnable action = pendingConfirmationAction;
       Runnable rejected = pendingConfirmationRejected;
       boolean external = externalConfirmation;
@@ -599,12 +619,13 @@ public class VoiceCommandProcessor {
       pendingConfirmationAction = null;
       pendingConfirmationRejected = null;
       mainHandler.removeCallbacks(confirmationTimeout);
-      if (VoiceCommandParameters.isYesAnswer(command, parameterKeywords())) {
-        action.run();
-      } else {
+      if (yes) action.run();
+      else {
         if (rejected != null) rejected.run();
-        if (!external) reportVoiceEvent("cancel");
-        speakDelayed(service.getString(R.string.voice_commands_confirm_cancelled));
+        if (!external) {
+          reportVoiceEvent("cancel");
+          speakDelayed(service.getString(R.string.voice_commands_confirm_cancelled));
+        }
       }
       return true;
     }
@@ -1479,6 +1500,7 @@ public class VoiceCommandProcessor {
     if (confirmationSession == null) return false;
     rejectConfirmation();
     pendingFreeAnswer = answer;
+    pendingDialogueQuestion = question;
     reportVoiceEvent("waiting");
     mainHandler.postDelayed(confirmationTimeout, SPEECH_MAX_MS + CONFIRMATION_TIMEOUT_MS);
     speakDelayed(question);
@@ -1495,6 +1517,7 @@ public class VoiceCommandProcessor {
     rejectConfirmation();
     externalConfirmation = false;
     pendingConfirmationAction = action;
+    pendingDialogueQuestion = question;
     pendingConfirmationRejected = rejected;
     reportVoiceEvent("waiting");
     mainHandler.removeCallbacks(confirmationTimeout);
@@ -1533,6 +1556,10 @@ public class VoiceCommandProcessor {
 
   /* Runs when a phrase dialogue answer never arrives: the teaching is abandoned. */
   private void onPhraseDialogueTimeout() {
+    if (confirmationSession != null && confirmationSession.isListening()) {
+      mainHandler.postDelayed(phraseDialogueTimeout, 250L);
+      return;
+    }
     if (phraseStage != PHRASE_STAGE_NONE) {
       clearPhraseDialogue();
       speakDelayed(service.getString(R.string.voice_commands_confirm_cancelled));
@@ -1747,7 +1774,17 @@ public class VoiceCommandProcessor {
 
   /* Runs when no answer arrives in time: the waiting command is cancelled, and says so. */
   private void onConfirmationTimeout() {
+    if (confirmationSession != null && confirmationSession.isListening()) {
+      mainHandler.postDelayed(confirmationTimeout, 250L);
+      return;
+    }
     if (pendingConfirmationAction != null || pendingFreeAnswer != null) {
+      if (externalConfirmation || pendingFreeAnswer != null) {
+        speakDelayed("Chưa nghe rõ. " + pendingDialogueQuestion);
+        mainHandler.postDelayed(confirmationTimeout, SPEECH_MAX_MS + CONFIRMATION_TIMEOUT_MS);
+        if (confirmationSession != null) confirmationSession.requestListenAgain();
+        return;
+      }
       boolean reportCancel = pendingConfirmationAction != null && !externalConfirmation;
       rejectConfirmation();
       if (reportCancel) reportVoiceEvent("cancel");
@@ -1766,6 +1803,15 @@ public class VoiceCommandProcessor {
     if (confirmationSession != null) confirmationSession.cancelAnswerListening();
     if (rejected != null) rejected.run();
     if (freeAnswer != null) freeAnswer.accept(null);
+  }
+
+  public boolean retryAssistantDialogue() {
+    if (!externalConfirmation && pendingFreeAnswer == null) return false;
+    mainHandler.removeCallbacks(confirmationTimeout);
+    mainHandler.postDelayed(confirmationTimeout, SPEECH_MAX_MS + CONFIRMATION_TIMEOUT_MS);
+    speakDelayed("Chưa nghe rõ. " + pendingDialogueQuestion);
+    if (confirmationSession != null) confirmationSession.requestListenAgain();
+    return true;
   }
 
   public void onAnswerListening() {
@@ -2054,6 +2100,10 @@ public class VoiceCommandProcessor {
 
   /* Runs when the asked-for recipient/number never arrives: the call is abandoned. */
   private void onDialStageTimeout() {
+    if (confirmationSession != null && confirmationSession.isListening()) {
+      mainHandler.postDelayed(dialStageTimeout, 250L);
+      return;
+    }
     if (dialStage != DIAL_STAGE_NONE) {
       dialStage = DIAL_STAGE_NONE;
       dialApp = null;
@@ -2484,6 +2534,10 @@ public class VoiceCommandProcessor {
 
   /* Runs when the asked-for text never arrives: the message is abandoned. */
   private void onMessageStageTimeout() {
+    if (confirmationSession != null && confirmationSession.isListening()) {
+      mainHandler.postDelayed(messageStageTimeout, 250L);
+      return;
+    }
     if (messageStage != MESSAGE_STAGE_NONE) {
       messageStage = MESSAGE_STAGE_NONE;
       messageName = null;

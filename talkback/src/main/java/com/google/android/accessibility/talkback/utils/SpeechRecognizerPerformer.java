@@ -579,6 +579,10 @@ public class SpeechRecognizerPerformer {
     reset();
   }
 
+  public boolean isListeningToUser() {
+    return isListening || assistantRecording || dictating;
+  }
+
   private void setListeningState(boolean isListening) {
     if (speechRecognizerRequester == null) {
       LogUtils.e(TAG, "setListeningState:Speech listener's not set.");

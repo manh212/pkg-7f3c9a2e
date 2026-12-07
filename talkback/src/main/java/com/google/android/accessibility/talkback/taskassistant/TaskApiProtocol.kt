@@ -23,12 +23,19 @@ object TaskApiProtocol {
     listOf("label", "package", "text", "view_id", "role").forEach {
       stepFields.put(it, JSONObject().put("type", "STRING"))
     }
+    fields.put("complete", JSONObject().put("type", "BOOLEAN"))
     fields.put("steps", JSONObject().put("type", "ARRAY").put("items",
       JSONObject().put("type", "OBJECT").put("properties", stepFields)
-        .put("required", JSONArray(listOf("action", "label")))))
+        .put("required", JSONArray(listOf("action")))))
     val schema = JSONObject().put("type", "OBJECT").put("properties", fields)
       .put("required", JSONArray(if (conversationOnly) listOf("action", "message") else listOf("snapshot")))
     val config = JSONObject().put("maxOutputTokens", 4096)
+    val modelId = model.removePrefix("models/")
+    if (!conversationOnly && modelId.startsWith("gemini-2.5") && !modelId.contains("pro")) {
+      config.put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+    } else if (!conversationOnly && modelId.startsWith("gemini-3") && modelId.contains("flash")) {
+      config.put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal"))
+    }
     if (model.removePrefix("models/").startsWith("gemini")) {
       config.put("responseMimeType", "application/json").put("responseSchema", schema)
     }

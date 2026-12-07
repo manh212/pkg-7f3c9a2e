@@ -64,12 +64,21 @@ class MeridianVoiceInteractionService : VoiceInteractionService() {
     }
 
     @JvmStatic
-    fun isDefaultAssistant(context: Context): Boolean =
-      runCatching {
-        isActiveService(
-          context.applicationContext,
-          ComponentName(context.applicationContext, MeridianVoiceInteractionService::class.java),
-        )
+    fun isDefaultAssistant(context: Context): Boolean {
+      if (android.os.Build.VERSION.SDK_INT >= 29 && runCatching {
+          context.getSystemService(android.app.role.RoleManager::class.java)
+            ?.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT) == true
+        }.getOrDefault(false)) return true
+      val selected = listOf("assistant", "voice_interaction_service").mapNotNull { key ->
+        runCatching { android.provider.Settings.Secure.getString(context.contentResolver, key) }
+          .getOrNull()?.let(ComponentName::unflattenFromString)
+      }
+      if (selected.any { it.packageName == context.packageName && it.className in setOf(
+          MeridianVoiceInteractionService::class.java.name, MeridianAssistActivity::class.java.name) }) return true
+      return runCatching {
+        isActiveService(context.applicationContext,
+          ComponentName(context.applicationContext, MeridianVoiceInteractionService::class.java))
       }.getOrDefault(false)
+    }
   }
 }
