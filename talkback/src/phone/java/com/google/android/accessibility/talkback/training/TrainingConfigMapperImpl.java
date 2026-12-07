@@ -49,7 +49,6 @@ public final class TrainingConfigMapperImpl implements TrainingConfigMapper {
       case TRAINING_ID_TUTORIAL_PRACTICE_KEYBOARD_GESTURE ->
           TutorialConfigUtils.TUTORIAL_PRACTICE_KEYBOARD_GESTURES;
       case TRAINING_ID_TUTORIAL_SPELL_CHECK -> TutorialConfigUtils.getSpellCheckTutorial(context);
-      case TRAINING_ID_VOICE_COMMAND_HELP -> VoiceCommandAndHelpConfigs.VOICE_COMMAND_HELP;
       case TRAINING_ID_TUTORIAL_FOR_TV ->
           TvTutorialInitiator.getTraining(context, VendorConfigReader.retrieveConfig(context));
       case TRAINING_ID_TUTORIAL_KEYBOARD -> TutorialConfigUtils.getKeyboardTutorial(context);

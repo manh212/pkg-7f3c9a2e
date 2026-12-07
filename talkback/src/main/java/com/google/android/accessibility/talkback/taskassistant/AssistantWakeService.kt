@@ -24,6 +24,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
+import com.google.android.accessibility.talkback.dictation.SandflyDictation
 import com.google.android.accessibility.talkback.dictation.SpeechTranscriber
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager
 import com.google.android.accessibility.utils.SharedPreferencesUtils

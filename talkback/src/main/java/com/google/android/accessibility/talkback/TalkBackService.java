@@ -1425,6 +1425,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       directTouchController.onRawAccessibilityEvent(event);
     }
     if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
+      if (voiceCommandActor != null) voiceCommandActor.onUserInteraction();
       recordingFocusGuard.onTouchStart();
     }
     if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
@@ -2637,6 +2638,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
     if (com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this)
         || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this)) return false;
+    if (voiceCommandActor != null) voiceCommandActor.onUserInteraction();
     LatencyExperiments.onInput();
     if (backgroundEventGate != null) {
       backgroundEventGate.onUserInput();
@@ -5732,6 +5734,9 @@ public class TalkBackService extends AccessibilityServiceCompat
   @Override
   public void onMotionEvent(@NonNull MotionEvent event) {
     super.onMotionEvent(event);
+    if (event.getActionMasked() == MotionEvent.ACTION_DOWN && voiceCommandActor != null) {
+      voiceCommandActor.onUserInteraction();
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       TouchInteractionMonitor.recordObservedMotionEvent(event);
     }

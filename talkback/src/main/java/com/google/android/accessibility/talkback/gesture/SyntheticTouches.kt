@@ -34,6 +34,21 @@ object SyntheticTouches {
   @Volatile private var expectedUntil = 0L
 
   private val handler = Handler(Looper.getMainLooper())
+  @Volatile private var dispatchUntil = 0L
+  private var dispatchGeneration = 0L
+
+  @JvmStatic @Synchronized fun beginDispatch(durationMs: Long): Long {
+    dispatchGeneration++
+    dispatchUntil = SystemClock.uptimeMillis() + durationMs.coerceAtLeast(0) + START_MARGIN_MS
+    return dispatchGeneration
+  }
+
+  @JvmStatic @Synchronized fun endDispatch(token: Long) {
+    if (token == dispatchGeneration) dispatchUntil = 0L
+  }
+
+  @JvmStatic fun isDispatching(): Boolean = dispatchUntil > 0 && SystemClock.uptimeMillis() <= dispatchUntil
+
 
   /**
    * Returns whether SandFly can send touches that reach the app as they are: only where it
@@ -53,21 +68,25 @@ object SyntheticTouches {
     onEnd: Runnable? = null,
   ): Boolean {
     if (!isAvailable()) return false
+    val dispatchToken = beginDispatch(durationMs)
     expectedUntil = SystemClock.uptimeMillis() + durationMs + START_MARGIN_MS
     val callback =
       object : AccessibilityService.GestureResultCallback() {
         override fun onCompleted(description: GestureDescription) {
           expectedUntil = 0L
+          endDispatch(dispatchToken)
           onEnd?.run()
         }
 
         override fun onCancelled(description: GestureDescription) {
           expectedUntil = 0L
+          endDispatch(dispatchToken)
           onEnd?.run()
         }
       }
     if (!service.dispatchGesture(gesture, callback, handler)) {
       expectedUntil = 0L
+      endDispatch(dispatchToken)
       return false
     }
     return true

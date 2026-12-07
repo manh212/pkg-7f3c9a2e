@@ -370,7 +370,13 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     }
   }
 
-  /** Stops speech recognition. */
+  public void onUserInteraction() {
+    if (continuousActive
+        && !com.google.android.accessibility.talkback.gesture.SyntheticTouches.isDispatching()) {
+      stopListening();
+    }
+  }
+
   public void stopListening() {
     continuousActive = false;
     awaitingAnswer = false;

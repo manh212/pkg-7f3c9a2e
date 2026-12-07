@@ -106,18 +106,6 @@ public final class PageConfigMapperImpl implements PageConfigMapper {
       case PAGE_ID_KEYBOARD_TUTORIAL_SCREEN_SEARCH:
       case PAGE_ID_KEYBOARD_TUTORIAL_NAVIGATE_BY_SCREEN_SEARCH:
         return TutorialConfigUtils.getInitialPageBuilder(pageId).build();
-      case PAGE_ID_VOICE_COMMAND_OVERVIEW:
-        return VoiceCommandAndHelpConfigs.VoiceCommandOverView.build();
-      case PAGE_ID_VOICE_COMMAND_READING_CONTROLS:
-        return VoiceCommandAndHelpConfigs.VoiceCommandReadingControls.build();
-      case PAGE_ID_VOICE_COMMAND_FIND_ITEMS:
-        return VoiceCommandAndHelpConfigs.VoiceCommandFindItems.build();
-      case PAGE_ID_VOICE_COMMAND_TEXT_EDITING:
-        return VoiceCommandAndHelpConfigs.VoiceCommandTextEditing.build();
-      case PAGE_ID_VOICE_COMMAND_DEVICE_NAVIGATION:
-        return VoiceCommandAndHelpConfigs.VoiceCommandDeviceNavigation.build();
-      case PAGE_ID_VOICE_COMMAND_OTHER_COMMANDS:
-        return VoiceCommandAndHelpConfigs.VoiceCommandOtherCommands.build();
       case PAGE_ID_UPDATE_WELCOME:
         return OnboardingConfigs.updateWelcome.build();
       case PAGE_ID_NEW_SETTINGS_LAYOUT:

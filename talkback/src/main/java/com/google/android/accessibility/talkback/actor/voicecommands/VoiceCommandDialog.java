@@ -21,8 +21,6 @@ import static com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRAC
 
 import android.content.Context;
 import android.content.DialogInterface;
-import android.view.LayoutInflater;
-import android.view.View;
 import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
@@ -41,9 +39,7 @@ public class VoiceCommandDialog extends FirstTimeUseDialog {
         /* dialogMainMessageResId= */ R.string.dialog_message_voice_commands,
         /* checkboxTextResId= */ R.string.always_show_this_message_label);
     this.pipeline = pipeline;
-    this.setMainMessage(
-        context.getString(
-            (R.string.dialog_message_voice_commands), context.getString(R.string.title_pref_help)));
+    this.setMainMessage("Chạm hoặc vuốt để dừng nghe liên tục.");
     this.setPositiveButtonStringRes(R.string.start_voice_command);
   }
 
@@ -56,11 +52,4 @@ public class VoiceCommandDialog extends FirstTimeUseDialog {
     }
   }
 
-  @Override
-  public View getCustomizedView(LayoutInflater inflater) {
-    setMainMessage(
-        context.getString(
-            (R.string.dialog_message_voice_commands), context.getString(R.string.title_pref_help)));
-    return super.getCustomizedView(inflater);
-  }
 }

@@ -138,6 +138,16 @@ class AssistantSystemIntegrationTest {
     }
   }
 
+  @Test fun legacyVoiceHelpPagesAreRemovedAndOldLinksOpenAssistantSettings() {
+    val context = org.robolectric.RuntimeEnvironment.getApplication()
+    val intent = com.google.android.accessibility.talkback.training.VoiceCommandHelpInitiator.createVoiceCommandHelpIntent(context)
+    assertEquals(AssistantSystemSettingsActivity::class.java.name, intent.component?.className)
+    val training = com.google.android.accessibility.talkback.training.TrainingConfigMapperImpl()
+    assertNull(training.getTraining(com.google.android.accessibility.talkback.trainingcommon.TrainingConfig.TrainingId.TRAINING_ID_VOICE_COMMAND_HELP, context))
+    val pages = com.google.android.accessibility.talkback.training.PageConfigMapperImpl()
+    assertNull(pages.getPage(com.google.android.accessibility.talkback.trainingcommon.PageConfig.PageId.PAGE_ID_VOICE_COMMAND_OVERVIEW, context, 0))
+  }
+
   @Test fun invokingAgainDropsOldLinksAndLateCallbacks() {
     val first = MeridianAssistContext.begin()
     val content = AssistContent().apply { webUri = Uri.parse("https://example.org/first") }

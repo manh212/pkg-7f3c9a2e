@@ -112,6 +112,57 @@ class VoiceCommandLifecycleTest {
     assertEquals(0, listens)
   }
 
+  @Test fun manualInputStopsContinuousListeningAndRemovesEveryQueuedRestart() {
+    val (service, processor) = processor()
+    var starts = 0
+    var cancels = 0
+    val performer = object : SpeechRecognizerPerformer(service, 10000, true) {
+      override fun doListening() { starts++ }
+      override fun cancelListening() { cancels++ }
+    }
+    val actor = VoiceCommandActor(service, processor, null, performer)
+    actor.setPipeline(Pipeline.FeedbackReturner { true })
+    fun field(name: String) = VoiceCommandActor::class.java.getDeclaredField(name).apply { isAccessible = true }
+    field("continuousActive").setBoolean(actor, true)
+    field("awaitingAnswer").setBoolean(actor, true)
+    field("relistenRequested").setBoolean(actor, true)
+    val main = field("mainHandler").get(actor) as android.os.Handler
+    main.postDelayed(field("continuousRelisten").get(actor) as Runnable, 200)
+    main.postDelayed(field("answerRelisten").get(actor) as Runnable, 200)
+    actor.onUserInteraction()
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    assertFalse(field("continuousActive").getBoolean(actor))
+    assertFalse(field("awaitingAnswer").getBoolean(actor))
+    assertFalse(field("relistenRequested").getBoolean(actor))
+    assertEquals(1, cancels)
+    assertEquals(0, starts)
+  }
+
+  @Test fun syntheticGesturesDoNotStopContinuousListeningButTheNextManualTouchDoes() {
+    val (service, processor) = processor()
+    var cancels = 0
+    val performer = object : SpeechRecognizerPerformer(service, 10000, true) {
+      override fun cancelListening() { cancels++ }
+    }
+    val actor = VoiceCommandActor(service, processor, null, performer)
+    actor.setPipeline(Pipeline.FeedbackReturner { true })
+    val continuous = VoiceCommandActor::class.java.getDeclaredField("continuousActive").apply { isAccessible = true }
+    continuous.setBoolean(actor, true)
+    val token = com.google.android.accessibility.talkback.gesture.SyntheticTouches.beginDispatch(400)
+    try {
+      actor.onUserInteraction()
+      assertTrue(continuous.getBoolean(actor))
+      assertEquals(0, cancels)
+    } finally {
+      com.google.android.accessibility.talkback.gesture.SyntheticTouches.endDispatch(token)
+    }
+    actor.onUserInteraction()
+    assertFalse(continuous.getBoolean(actor))
+    assertEquals(1, cancels)
+    actor.onUserInteraction()
+    assertEquals(1, cancels)
+  }
+
   @Test fun cancellingAFreeAnswerReportsNullOnce() {
     val (_, processor) = processor()
     val answers = mutableListOf<String?>()

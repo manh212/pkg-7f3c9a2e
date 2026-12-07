@@ -224,3 +224,20 @@ requests, so that reading and clicking target the user's underlying app. Capture
 can use the active root when the window inventory is unavailable. Secure or
 inaccessible app content is reported unavailable; the assistant cannot override
 Android's restrictions.
+
+
+## Continuous listening interruption and legacy help removal
+
+A physical touch, motion-down event or recognized gesture ends the active
+continuous-listening session. Stopping clears queued recognition restarts,
+pending answer listening and the microphone session. The preference remains the
+default for the next explicitly started session; it cannot restart the current
+session after manual interruption. Synthetic gestures sent by Meridian are
+tracked until completion or cancellation and do not count as user interruption.
+
+The old TalkBack voice-command training page and its page mappings are removed,
+as is the help row on the legacy command settings screen. Legacy help intents
+open the current assistant settings. The first-use prompt describes starting
+recognition and interrupting continuous listening without linking to the deleted
+page. Regression tests cover pending restart removal, synthetic-versus-manual
+input, removed training mappings and legacy intent handling.

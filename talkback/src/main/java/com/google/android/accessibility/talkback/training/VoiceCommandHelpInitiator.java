@@ -16,22 +16,14 @@
 
 package com.google.android.accessibility.talkback.training;
 
-import static com.google.android.accessibility.talkback.trainingcommon.TrainingConfig.TrainingId.TRAINING_ID_VOICE_COMMAND_HELP;
-import static com.google.android.accessibility.talkback.trainingcommon.TrainingConfig.TrainingId.TRAINING_ID_VOICE_COMMAND_HELP_FOR_WATCH;
-
 import android.content.Context;
 import android.content.Intent;
-import com.google.android.accessibility.talkback.trainingcommon.TrainingActivity;
-import com.google.android.accessibility.utils.FormFactorUtils;
+import com.google.android.accessibility.talkback.taskassistant.AssistantSystemSettingsActivity;
 
-/** Starts a {@link TrainingActivity} to show voice command help pages. */
 public class VoiceCommandHelpInitiator {
   public static Intent createVoiceCommandHelpIntent(Context context) {
-    return TrainingActivity.createTrainingIntent(
-        context,
-        FormFactorUtils.isAndroidWear()
-            ? TRAINING_ID_VOICE_COMMAND_HELP_FOR_WATCH
-            : TRAINING_ID_VOICE_COMMAND_HELP);
+    return new Intent(context, AssistantSystemSettingsActivity.class)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
   }
 
   private VoiceCommandHelpInitiator() {}

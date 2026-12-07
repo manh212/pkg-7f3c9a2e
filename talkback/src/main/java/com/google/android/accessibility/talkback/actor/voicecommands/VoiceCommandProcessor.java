@@ -38,7 +38,6 @@ import static com.google.android.accessibility.talkback.Interpretation.VoiceComm
 import static com.google.android.accessibility.talkback.Interpretation.VoiceCommand.Action.VOICE_COMMAND_RECENT;
 import static com.google.android.accessibility.talkback.Interpretation.VoiceCommand.Action.VOICE_COMMAND_REPEAT_SEARCH;
 import static com.google.android.accessibility.talkback.Interpretation.VoiceCommand.Action.VOICE_COMMAND_SELECT_ALL;
-import static com.google.android.accessibility.talkback.Interpretation.VoiceCommand.Action.VOICE_COMMAND_SHOW_COMMAND_LIST;
 import static com.google.android.accessibility.talkback.Interpretation.VoiceCommand.Action.VOICE_COMMAND_START_AT_CURSOR;
 import static com.google.android.accessibility.talkback.Interpretation.VoiceCommand.Action.VOICE_COMMAND_START_AT_TOP;
 import static com.google.android.accessibility.talkback.Interpretation.VoiceCommand.Action.VOICE_COMMAND_START_SELECT;
@@ -1355,14 +1354,6 @@ public class VoiceCommandProcessor {
       return true;
     }
 
-    // help voice command
-    // command format: * help *, * what * && * say *
-    if (containsAll(command, R.string.voice_commands_what, R.string.voice_commands_say)
-        || containsWord(command, R.string.title_pref_help)) {
-      sendInterpretation(VOICE_COMMAND_SHOW_COMMAND_LIST, eventId);
-      handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_HELP);
-      return true;
-    }
     return false;
   }
 

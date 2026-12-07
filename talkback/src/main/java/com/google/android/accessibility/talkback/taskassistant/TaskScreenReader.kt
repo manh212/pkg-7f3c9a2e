@@ -255,7 +255,19 @@ class TaskScreenReader(private val service: AccessibilityService) {
     val path = Path().apply { moveTo(centerX, centerY); lineTo(endX, endY) }
     val gesture = GestureDescription.Builder()
       .addStroke(GestureDescription.StrokeDescription(path, 0, DRAG_MS)).build()
-    if (!service.dispatchGesture(gesture, null, null)) return false
+    val token = com.google.android.accessibility.talkback.gesture.SyntheticTouches.beginDispatch(DRAG_MS)
+    val callback = object : AccessibilityService.GestureResultCallback() {
+      override fun onCompleted(description: GestureDescription) {
+        com.google.android.accessibility.talkback.gesture.SyntheticTouches.endDispatch(token)
+      }
+      override fun onCancelled(description: GestureDescription) {
+        com.google.android.accessibility.talkback.gesture.SyntheticTouches.endDispatch(token)
+      }
+    }
+    if (!service.dispatchGesture(gesture, callback, null)) {
+      com.google.android.accessibility.talkback.gesture.SyntheticTouches.endDispatch(token)
+      return false
+    }
     SystemClock.sleep(DRAG_MS + 100)
     return true
   }
