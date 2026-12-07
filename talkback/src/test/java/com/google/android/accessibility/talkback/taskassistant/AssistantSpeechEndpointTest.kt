@@ -9,8 +9,8 @@ class AssistantSpeechEndpointTest {
     val endpoint = AssistantSpeechEndpoint(0)
     endpoint.speech(100)
     endpoint.speech(200)
-    assertFalse(endpoint.shouldFinish(900))
-    assertTrue(endpoint.shouldFinish(950))
+    assertFalse(endpoint.shouldFinish(2199))
+    assertTrue(endpoint.shouldFinish(2200))
   }
 
   @Test fun ongoingSpeechIsNeverCutAtTheOldTwentySecondDeadline() {
@@ -19,8 +19,8 @@ class AssistantSpeechEndpointTest {
       endpoint.speech(now)
       assertFalse(endpoint.shouldFinish(now))
     }
-    assertFalse(endpoint.shouldFinish(91_500))
-    assertTrue(endpoint.shouldFinish(91_600))
+    assertFalse(endpoint.shouldFinish(91_999))
+    assertTrue(endpoint.shouldFinish(92_000))
   }
 
   @Test fun aPauseInsideALongRequestDoesNotFinishTheTurn() {
@@ -29,7 +29,7 @@ class AssistantSpeechEndpointTest {
     assertFalse(endpoint.shouldFinish(8400))
     endpoint.speech(8500)
     assertFalse(endpoint.shouldFinish(9900))
-    assertTrue(endpoint.shouldFinish(10_100))
+    assertTrue(endpoint.shouldFinish(10_500))
   }
 
   @Test fun silenceBeforeTheFirstWordHasItsOwnDeadline() {

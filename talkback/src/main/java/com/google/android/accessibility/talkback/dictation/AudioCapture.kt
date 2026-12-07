@@ -40,6 +40,7 @@ class AudioCapture(
 
   private val onSpeech: (() -> Unit)? = null,
   private val speechThresholdDbfs: Int = -48,
+  private val speechClassifier: ((ByteArray, Int) -> Boolean)? = null,
 ) {
 
   private val speechDetector = AudioSpeechDetector(speechThresholdDbfs.toDouble())
@@ -109,12 +110,16 @@ class AudioCapture(
         }
         synchronized(audio) { audio.write(buffer, 0, read) }
         onChunk?.invoke(buffer.copyOf(read))
-        if (onSpeech != null && isSpeech(buffer, read)) onSpeech.invoke()
+        if (onSpeech != null && (speechClassifier?.invoke(buffer, read) ?: isSpeech(buffer, read))) onSpeech.invoke()
         if (audio.size() >= MAX_BYTES) {
           recording = false
           onLimit()
         }
       }
+    } catch (error: Exception) {
+      LogUtils.e(TAG, "Capture processing failed (%s)", error.javaClass.simpleName)
+      recording = false
+      onLimit()
     } finally {
       try {
         record.stop()

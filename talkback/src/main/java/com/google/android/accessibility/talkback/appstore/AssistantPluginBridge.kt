@@ -28,6 +28,7 @@ import androidx.preference.PreferenceScreen
  */
 @Keep
 interface AssistantHostCallbacks {
+  companion object { const val SPEECH_INPUT_API = 16 }
   fun getPrefs(context: Context): SharedPreferences
   fun speak(context: Context, text: String)
   fun reportAssistantEvent(context: Context, event: String)

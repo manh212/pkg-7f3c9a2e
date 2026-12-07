@@ -71,5 +71,6 @@ internal object MeridianLauncherIntegration {
         manager.setComponentEnabledSetting(component, next, PackageManager.DONT_KILL_APP)
       }
     }
+    LauncherHomeRecovery.applicationStarted(context)
   }
 }

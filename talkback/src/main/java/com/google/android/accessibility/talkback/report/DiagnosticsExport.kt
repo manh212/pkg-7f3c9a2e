@@ -132,6 +132,7 @@ object DiagnosticsExport {
       com.google.android.accessibility.talkback.AccessibilityBindingDiagnostics
         .buildDiagnosticsSection(appContext)
     )
+    out.append(com.google.android.accessibility.talkback.appstore.LauncherHomeRecovery.diagnostics(appContext))
     out.append("== Braille keyboard visibility ==\n")
     out.append(KeyboardIntegration.brailleDiagnosticStatus(appContext)).append("\n")
     val recLogs = RecorderHostBridge.diagnosticLogs(appContext)
@@ -144,6 +145,7 @@ object DiagnosticsExport {
     }
     out.append("== Assistant ==\n")
       .append(com.google.android.accessibility.talkback.taskassistant.TaskAssistant.diagnostics()).append('\n')
+      .append(com.google.android.accessibility.talkback.taskassistant.AssistantSpeechInput.diagnostics()).append('\n')
       .append(com.google.android.accessibility.talkback.taskassistant.AssistantWakeService.diagnostics(appContext))
     audioSnapshot(appContext, out)
     out.append("== Last crash ==\n")

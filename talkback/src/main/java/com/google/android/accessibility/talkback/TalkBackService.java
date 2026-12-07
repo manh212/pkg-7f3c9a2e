@@ -1388,6 +1388,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       return;
     }
     com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.onEvent(this, event);
+    com.google.android.accessibility.talkback.appstore.LauncherHomeRecovery.onAccessibilityEvent(this, event);
     com.google.android.accessibility.talkback.appstore.RecorderHostBridge.onAccessibilityEvent(this, event);
     if ((event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
             || event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)

@@ -48,7 +48,7 @@ import org.json.JSONObject
  */
 @Keep
 object PluginManager {
-  const val HOST_API_VERSION = RecorderIntegration.RUNTIME_API
+  const val HOST_API_VERSION = 16
   const val TYPE_KEYBOARD = "keyboard"
   const val TYPE_APP = "app"
   const val TYPE_FEATURE = "feature"

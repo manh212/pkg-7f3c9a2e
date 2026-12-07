@@ -11,6 +11,10 @@ internal object AssistantRecognition {
     ZipformerModels.Part.entries.all { File(directory, it.fileName).length() == it.sizeBytes }
   }
 
+  fun voiceActivityModel(context: Context): File? =
+    FeaturePlugins.bundledAsset(context, FeaturePlugins.ASSISTANT, "silero-vad-v1/silero_vad.onnx")
+      ?.takeIf { it.isFile && it.length() > 0L }
+
   fun directory(context: Context): File? = modelDirectory(
     FeaturePlugins.bundledAsset(context, FeaturePlugins.ASSISTANT, "zipformer-vi-v1"))
 

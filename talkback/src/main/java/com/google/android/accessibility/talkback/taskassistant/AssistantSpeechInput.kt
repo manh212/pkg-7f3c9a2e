@@ -7,6 +7,7 @@ import android.os.SystemClock
 import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects
 import com.google.android.accessibility.talkback.dictation.AudioCapture
 import com.google.android.accessibility.talkback.dictation.SpeechTranscriber
+import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.util.concurrent.Executors
 import java.util.function.Consumer
 
@@ -21,16 +22,17 @@ class AssistantSpeechInput(private val context: Context) {
   private var finish: (() -> Unit)? = null
 
   private class CaptureSession(val listener: Consumer<Boolean>?) {
-    lateinit var recorder: AudioCapture
+    var recorder: AudioCapture? = null
+    var detector: AssistantVoiceActivity? = null
     var started = false
     var ended = false
     var feedbackToken = 0L
+    var startedAt = 0L
+    @Volatile var lastSpeechAt = 0L
+    var lastTraceAt = 0L
   }
 
-  fun setCaptureStateListener(listener: Consumer<Boolean>?) {
-    captureStateListener = listener
-  }
-
+  fun setCaptureStateListener(listener: Consumer<Boolean>?) { captureStateListener = listener }
   fun startText(done: Consumer<String?>): Boolean = start { done.accept(it.getOrNull()) }
 
   fun start(done: (Result<String>) -> Unit): Boolean {
@@ -38,21 +40,30 @@ class AssistantSpeechInput(private val context: Context) {
     if (!AssistantRecognition.ready(context)) return false
     val token = generation
     val session = CaptureSession(captureStateListener)
+    capture = session
     AssistantInteraction.setBusy("speech-input", true)
-    val endpoint = AssistantSpeechEndpoint(SystemClock.uptimeMillis())
+    trace("turn=$token; phase=preparing")
 
-    fun stop() {
+    fun stop(reason: String) {
       if (token != generation || capture !== session) return
+      val recorder = session.recorder
+      if (recorder == null) {
+        cancel()
+        done(Result.failure(IllegalStateException("Micro chưa sẵn sàng. Hãy thử lại")))
+        return
+      }
       capture = null
       finish = null
       timers.removeCallbacksAndMessages(null)
+      trace("turn=$token; stop=$reason; elapsed=${SystemClock.uptimeMillis() - session.startedAt}; silence=${SystemClock.uptimeMillis() - session.lastSpeechAt}")
       timers.postDelayed({
         if (token == generation) {
           cancel()
           done(Result.failure(IllegalStateException("Nhận giọng nói quá lâu. Hãy thử lại")))
         }
       }, 45_000)
-      session.recorder.stop { pcm ->
+      recorder.stop { pcm ->
+        runCatching { session.detector?.close() }
         main.post {
           captureEnded(session)
           if (token != generation) return@post
@@ -63,10 +74,7 @@ class AssistantSpeechInput(private val context: Context) {
                 ?: error("Hãy cập nhật Trợ lý Meridian trong Kho ứng dụng")
               transcriber = engine
               try {
-                if (token != generation) {
-                  engine.cancel()
-                  error("Đã hủy")
-                }
+                if (token != generation) { engine.cancel(); error("Đã hủy") }
                 engine.transcribe(AudioCapture.toFloats(pcm), "vi")?.trim()
                   ?.takeIf(AssistantLanguage::usable) ?: error("Chưa nghe rõ, hãy nói lại.")
               } finally {
@@ -77,6 +85,7 @@ class AssistantSpeechInput(private val context: Context) {
               if (token == generation) {
                 timers.removeCallbacksAndMessages(null)
                 AssistantInteraction.setBusy("speech-input", false)
+                trace("turn=$token; phase=result; success=${result.isSuccess}")
                 done(result)
               }
             }
@@ -85,31 +94,71 @@ class AssistantSpeechInput(private val context: Context) {
       }
     }
 
-    finish = ::stop
-    session.recorder = AudioCapture(
-      onLimit = { main.post { stop() } },
-      onSpeech = {
-        if (token == generation) endpoint.speech(SystemClock.uptimeMillis())
-      },
-    )
-    session.recorder.keepSustainedSpeech()
-    capture = session
-    if (!session.recorder.start()) {
-      capture = null
-      cancel()
-      return false
-    }
-    session.started = true
-    session.listener?.accept(true)
-    session.feedbackToken = AssistantSoundEffects.captureStarted(context)
-    val silence = object : Runnable {
-      override fun run() {
-        if (capture !== session || token != generation) return
-        if (endpoint.shouldFinish(SystemClock.uptimeMillis())) stop()
-        else timers.postDelayed(this, 200)
+    finish = { stop("manual") }
+    worker.execute {
+      val prepared = runCatching {
+        AssistantRuntimeBridge.refresh()
+        val file = AssistantRecognition.voiceActivityModel(context)
+          ?: error("Hãy cập nhật Trợ lý Meridian trong Kho để nhận biết khi ngừng nói")
+        AssistantVoiceActivity(SileroSpeechProbability(file))
+      }
+      main.post {
+        if (token != generation || capture !== session) { prepared.getOrNull()?.close(); return@post }
+        if (prepared.isFailure) {
+          capture = null
+          finish = null
+          AssistantInteraction.setBusy("speech-input", false)
+          trace("turn=$token; phase=prepare_failed; error=${prepared.exceptionOrNull()?.javaClass?.simpleName}")
+          done(Result.failure(prepared.exceptionOrNull()!!))
+          return@post
+        }
+        val detector = prepared.getOrThrow()
+        session.detector = detector
+        val endpoint = AssistantSpeechEndpoint(SystemClock.uptimeMillis())
+        val recorder = AudioCapture(
+          onLimit = { main.post { stop("capture_limit_or_failure") } },
+          onSpeech = {
+            if (token == generation) {
+              session.lastSpeechAt = SystemClock.uptimeMillis()
+              endpoint.speech(session.lastSpeechAt)
+            }
+          },
+          speechClassifier = { pcm, length ->
+            val speech = detector.accept(pcm, length)
+            val now = SystemClock.uptimeMillis()
+            if (now - session.lastTraceAt >= 1000L) {
+              session.lastTraceAt = now
+              trace("turn=$token; vad=$speech; probability=${detector.probability}; levelDb=${detector.levelDb.toInt()}; noiseDb=${detector.noiseDb.toInt()}")
+            }
+            speech
+          },
+        )
+        session.recorder = recorder
+        if (!recorder.start()) {
+          capture = null
+          finish = null
+          detector.close()
+          AssistantInteraction.setBusy("speech-input", false)
+          trace("turn=$token; phase=microphone_failed")
+          done(Result.failure(IllegalStateException("Không mở được micro. Hãy thử lại")))
+          return@post
+        }
+        session.startedAt = SystemClock.uptimeMillis()
+        session.lastSpeechAt = session.startedAt
+        session.started = true
+        session.listener?.accept(true)
+        session.feedbackToken = AssistantSoundEffects.captureStarted(context)
+        trace("turn=$token; phase=listening; detector=silero")
+        val silence = object : Runnable {
+          override fun run() {
+            if (capture !== session || token != generation) return
+            if (endpoint.shouldFinish(SystemClock.uptimeMillis())) stop("speech_ended")
+            else timers.postDelayed(this, 100)
+          }
+        }
+        timers.post(silence)
       }
     }
-    timers.post(silence)
     return true
   }
 
@@ -128,13 +177,26 @@ class AssistantSpeechInput(private val context: Context) {
     val session = capture
     capture = null
     finish = null
-    session?.recorder?.stop { main.post { captureEnded(session) } }
+    session?.recorder?.stop {
+      runCatching { session.detector?.close() }
+      main.post { captureEnded(session) }
+    }
+    if (session != null) trace("turn=${generation - 1}; stop=cancelled; started=${session.started}")
     transcriber?.cancel()
     AssistantInteraction.setBusy("speech-input", false)
   }
 
-  fun close() {
-    cancel()
-    worker.shutdown()
+  fun close() { cancel(); worker.shutdown() }
+
+  companion object {
+    private val history = ArrayDeque<String>()
+    private fun trace(value: String) {
+      synchronized(history) {
+        history.addLast("${System.currentTimeMillis()} $value")
+        while (history.size > 48) history.removeFirst()
+      }
+      LogUtils.d("AssistantSpeechInput", "%s", value)
+    }
+    @JvmStatic fun diagnostics(): String = synchronized(history) { history.joinToString("\n") }
   }
 }

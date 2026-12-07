@@ -9,6 +9,14 @@ public final class DialPadLabelFilter {
   private static final Pattern LEADING_TOKEN_PATTERN =
       Pattern.compile("^([^\\s,.;:()\\-]+)[\\s,.;:()\\-]*(.+)$");
 
+  private static final Pattern[] SECONDARY_KEY_LABELS = {
+    Pattern.compile("^(?:1|một|one)[\\s,;:()\\-]+(?:thư thoại|voice\\s?mail)$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE),
+    Pattern.compile("^(?:0|không|zero)[\\s,;:()\\-]*\\+$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE),
+    Pattern.compile("^(?:\\*|dấu sao|sao|asterisk|star)[\\s,;:()\\-]+(?:dấu phẩy|comma)[\\s,]*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE),
+    Pattern.compile("^(?:#|dấu thăng|thăng|hash|pound)[\\s,;:()\\-]+(?:dấu chấm phẩy|semicolon)[\\s;]*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+  };
+  private static final String[] SECONDARY_KEYS = {"1", "0", "*", "#"};
+
   private DialPadLabelFilter() {}
 
   public static CharSequence filter(
@@ -23,7 +31,10 @@ public final class DialPadLabelFilter {
     if (label == null || !isDialerPackage(packageName)) {
       return label;
     }
-    String trimmed = label.toString().trim();
+    String trimmed = label.toString().trim().replaceAll("\\s+", " ");
+    for (int i = 0; i < SECONDARY_KEY_LABELS.length; i++) {
+      if (SECONDARY_KEY_LABELS[i].matcher(trimmed).matches()) return SECONDARY_KEYS[i];
+    }
     if (trimmed.length() < 2) {
       return label;
     }
