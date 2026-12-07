@@ -20,21 +20,22 @@ interface AssistantRuntimeContract {
 object AssistantRuntimeBridge {
   private const val ENTRY = "com.google.android.accessibility.talkback.plugins.runtime.AssistantRuntime"
   @Volatile private var cached: AssistantRuntimeContract? = null
+  @Volatile private var loadFailure: Throwable? = null
 
   @Synchronized fun refresh() {
     cached = load()
   }
 
   private fun load(): AssistantRuntimeContract? = runCatching {
-    val entry = runCatching { Class.forName(ENTRY) }.getOrNull() ?: TalkBackService.getInstance()?.let {
+    val entry = runCatching { Class.forName(ENTRY) }.onFailure { loadFailure = it }.getOrNull() ?: TalkBackService.getInstance()?.let {
       FeaturePlugins.load(it, FeaturePlugins.ASSISTANT, ENTRY)
     } ?: return null
     entry.getConstructor().newInstance() as AssistantRuntimeContract
-  }.getOrNull()
+  }.onFailure { loadFailure = it }.getOrNull()
 
   fun available(): AssistantRuntimeContract? = cached ?: load()?.also { cached = it }
   fun runtime(): AssistantRuntimeContract = available()
-    ?: throw IllegalStateException("Hãy cập nhật tiện ích Trợ lý Meridian trong Kho để tiếp tục")
+    ?: throw IllegalStateException("Hãy cập nhật tiện ích Trợ lý Meridian trong Kho để tiếp tục", loadFailure)
 
   @Suppress("UNCHECKED_CAST")
   fun <T> call(owner: String, method: String, vararg arguments: Any?): T =

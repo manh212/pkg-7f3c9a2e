@@ -82,7 +82,7 @@ android {
         aidl = true
     }
     sourceSets.main.java.srcDir('../activation/src/main/java')
-    sourceSets.test.java.srcDir(System.getenv('MERIDIAN_ASSISTANT_RUNTIME_SOURCES') ?: '../assistant-runtime/feature-modules/meridian_assistant/src/main/java/com/google/android/accessibility/talkback/plugins/runtime')
+    sourceSets.test.kotlin.directories.add(file(System.getenv('MERIDIAN_ASSISTANT_RUNTIME_SOURCES') ?: '../assistant-runtime/feature-modules/meridian_assistant/src/main/java/com/google/android/accessibility/talkback/plugins/runtime').path)
 }
 
 ext.activationDirectory = file('../activation')

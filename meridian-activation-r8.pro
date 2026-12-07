@@ -394,3 +394,6 @@
 -keep class vn.nghetruyen.app.audio.localtts.SeaPhonemizer { *; }
 
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.taskassistant.** { *; }
+
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker$* { *; }
