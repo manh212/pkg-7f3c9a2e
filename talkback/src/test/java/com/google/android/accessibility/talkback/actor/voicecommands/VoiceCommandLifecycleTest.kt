@@ -41,6 +41,20 @@ class VoiceCommandLifecycleTest {
     assertFalse(processor.hasPendingWork())
   }
 
+  @Test fun basicQuestionsRunDirectlyWithoutAnAssistantPluginOrAiConfiguration() {
+    val (_, processor) = processor()
+    try {
+      assertTrue(processor.handleDirectFromAssistant("Bây giờ là mấy giờ?"))
+      assertTrue(processor.handleDirectFromAssistant("Ngày mai là thứ mấy?"))
+      assertTrue(processor.handleDirectFromAssistant("hai cộng ba bằng bao nhiêu"))
+      assertFalse(processor.hasPendingWork())
+      val ai = VoiceCommandProcessor::class.java.getDeclaredField("aiCommand").apply { isAccessible = true }
+      assertNull(ai.get(processor))
+    } finally {
+      processor.cancelAllWork()
+    }
+  }
+
   private fun processor(): Pair<TalkBackService, VoiceCommandProcessor> {
     val service = Robolectric.buildService(TalkBackService::class.java).get()
     service.setTheme(R.style.TalkBackSettings)

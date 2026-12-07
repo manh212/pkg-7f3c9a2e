@@ -221,48 +221,15 @@ object MeridianAssistantIntegration {
       }
 
       override fun handleOfflineVoiceClick(context: Context, onStateChanged: Runnable) {
-        val models = ZipformerModels.get(context)
-        when {
-          models.state is ZipformerModels.State.Downloading -> {
-            models.cancelDownload()
-            onStateChanged.run()
-          }
-          models.isInstalled() -> onStateChanged.run()
-          else -> {
-            AlertDialog.Builder(context)
-              .setTitle(R.string.task_offline_voice_download)
-              .setMessage(R.string.task_offline_voice_download_message)
-              .setPositiveButton(R.string.task_download_model) { _, _ ->
-                models.startDownload()
-                onStateChanged.run()
-              }
-              .setNegativeButton(R.string.task_close, null)
-              .show()
-          }
-        }
+        context.startActivity(Intent(context, com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity::class.java)
+          .putExtra(com.google.android.accessibility.utils.preference.BasePreferencesActivity.FRAGMENT_NAME, KeyboardStoreFragment::class.java.name)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        onStateChanged.run()
       }
 
-      override fun getOfflineVoiceSummary(context: Context): String {
-        val models = ZipformerModels.get(context)
-        val state = models.state
-        return when {
-          models.isInstalled() -> context.getString(R.string.task_offline_voice_ready)
-          state is ZipformerModels.State.Downloading -> {
-            val total = ZipformerModels.TOTAL_BYTES.coerceAtLeast(1L)
-            val percent = ((state.bytes * 100L) / total).toInt().coerceIn(0, 100)
-            context.getString(
-              R.string.task_download_progress,
-              context.getString(R.string.task_offline_voice_model),
-              percent,
-              "${state.bytes / (1024 * 1024)} MB",
-              "${total / (1024 * 1024)} MB",
-            )
-          }
-          state is ZipformerModels.State.Failed ->
-            context.getString(R.string.task_download_failed, state.failure.name)
-          else -> context.getString(R.string.task_offline_voice_not_downloaded)
-        }
-      }
+      override fun getOfflineVoiceSummary(context: Context): String =
+        if (FeaturePlugins.isOfflineDictationInstalled(context) && ZipformerModels.get(context).isInstalled()) "Sẵn sàng"
+        else "Cài hoặc cập nhật trong Kho ứng dụng"
 
       override fun handleAssistantVoiceClick(context: Context, onStateChanged: Runnable) {
         val models = AssistantVoiceModels.get(context)
@@ -273,12 +240,23 @@ object MeridianAssistantIntegration {
           }
           models.isInstalled() -> {
             AlertDialog.Builder(context)
-              .setTitle(R.string.assistant_voice_delete_title)
-              .setMessage(R.string.assistant_voice_delete_message)
-              .setPositiveButton(R.string.assistant_voice_delete_confirm) { _, _ ->
-                AssistantVoiceSpeaker.get(context).release()
-                AssistantVoicePrefs.setEnabled(context, false)
-                models.delete { onStateChanged.run() }
+              .setTitle("Giọng nói trợ lý")
+              .setSingleChoiceItems(arrayOf("Giọng trợ lý", "Giọng trình đọc màn hình"),
+                if (AssistantVoicePrefs.isEnabled(context)) 0 else 1) { dialog, index ->
+                AssistantVoiceSpeaker.get(context).stop(AssistantVoiceSpeaker.OWNER_ASSISTANT)
+                AssistantVoicePrefs.setEnabled(context, index == 0)
+                onStateChanged.run()
+                dialog.dismiss()
+              }
+              .setNeutralButton("Xóa giọng trợ lý") { _, _ ->
+                AlertDialog.Builder(context)
+                  .setTitle(R.string.assistant_voice_delete_title)
+                  .setPositiveButton(R.string.assistant_voice_delete_confirm) { _, _ ->
+                    AssistantVoiceSpeaker.get(context).release()
+                    AssistantVoicePrefs.setEnabled(context, false)
+                    models.delete { onStateChanged.run() }
+                  }
+                  .setNegativeButton(R.string.task_close, null).show()
               }
               .setNegativeButton(R.string.task_close, null)
               .show()
@@ -302,17 +280,15 @@ object MeridianAssistantIntegration {
         val models = AssistantVoiceModels.get(context)
         val state = models.state
         return when {
-          models.isInstalled() -> context.getString(R.string.assistant_voice_ready_delete_summary)
+          models.isInstalled() -> if (AssistantVoicePrefs.isEnabled(context)) "Giọng trợ lý" else "Giọng trình đọc màn hình"
           state is AssistantVoiceModels.State.Downloading ->
             context.getString(R.string.assistant_voice_downloading_summary, models.percent(state))
-          else -> context.getString(R.string.assistant_voice_not_downloaded_summary)
+          else -> "Giọng trình đọc màn hình"
         }
       }
 
       override fun openSystemAssistantSettings(context: Context) {
-        context.startActivity(Intent(context,
-          com.google.android.accessibility.talkback.taskassistant.AssistantSystemSettingsActivity::class.java)
-          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        com.google.android.accessibility.talkback.taskassistant.AssistantSystemSettings.open(context)
       }
 
       override fun openPhraseList(fragment: PreferenceFragmentCompat) {

@@ -1,88 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
-        android:key="assistant_category_behavior"
-        android:title="@string/assistant_category_behavior_title">
-        <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-            android:key="task_assistant_open"
-            android:persistent="false"
-            android:title="@string/assistant_open_title" />
-        <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-            android:key="assistant_default_system"
-            android:persistent="false"
-            android:title="@string/assistant_default_system_title" />
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-            android:defaultValue="false"
-            android:key="pref_voice_commands_continuous"
-            android:summary="@string/summary_voice_commands_continuous"
-            android:title="@string/title_voice_commands_continuous" />
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-            android:defaultValue="false"
-            android:key="@string/pref_echo_recognized_text_speech_key"
-            android:summary="@string/summary_assistant_echo_recognized"
-            android:title="@string/title_assistant_echo_recognized" />
-    </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
-
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
-        android:key="assistant_category_communication"
-        android:title="@string/assistant_category_communication_title">
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
-            android:defaultValue="ask"
-            android:entries="@array/assistant_call_platform_entries"
-            android:entryValues="@array/assistant_call_platform_values"
-            android:key="pref_assistant_default_call_platform"
-            android:summary="%s"
-            android:title="@string/title_assistant_default_call_platform" />
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
-            android:defaultValue="ask"
-            android:entries="@array/assistant_message_platform_entries"
-            android:entryValues="@array/assistant_message_platform_values"
-            android:key="pref_assistant_default_message_platform"
-            android:summary="%s"
-            android:title="@string/title_assistant_default_message_platform" />
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-            android:defaultValue="true"
-            android:key="pref_assistant_confirm_before_send"
-            android:summary="@string/summary_assistant_confirm_before_send"
-            android:title="@string/title_assistant_confirm_before_send" />
-    </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
-
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
-        android:key="assistant_category_ai"
-        android:title="@string/assistant_category_ai_title">
-        <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-            android:key="task_assistant_ai"
-            android:persistent="false"
-            android:title="@string/task_ai" />
-        <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-            android:key="assistant_offline_voice"
-            android:persistent="false"
-            android:title="@string/task_offline_voice_model" />
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-            android:defaultValue="false"
-            android:key="pref_voice_command_ai_fallback"
-            android:summary="@string/summary_voice_command_ai_fallback"
-            android:title="@string/title_voice_command_ai_fallback" />
-    </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
-
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
-        android:key="assistant_category_customize"
-        android:title="@string/assistant_category_customize_title">
-        <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-            android:key="assistant_voice_phrases"
-            android:persistent="false"
-            android:title="@string/title_voice_command_phrases" />
-        <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-            android:key="assistant_voice_keywords"
-            android:persistent="false"
-            android:title="@string/title_voice_command_keywords" />
-        <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-            android:key="assistant_voice_fixed_commands"
-            android:persistent="false"
-            android:title="@string/title_voice_command_fixed_commands" />
-        <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-            android:key="assistant_voice_help"
-            android:persistent="false"
-            android:title="@string/title_voice_command_help" />
-    </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+    <PreferenceCategory android:key="assistant_category_behavior" android:title="Giọng nói">
+        <Preference android:key="assistant_offline_voice" android:title="Nhận giọng tiếng Việt" />
+        <Preference android:key="assistant_voice" android:title="Giọng nói trợ lý" />
+        <SwitchPreferenceCompat android:key="pref_voice_commands_continuous" android:title="Nghe lệnh liên tục" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="pref_echo_recognized_text_speech_key" android:title="Đọc lại lời đã nhận" android:defaultValue="false" />
+    </PreferenceCategory>
+    <PreferenceCategory android:key="assistant_category_ai" android:title="AI">
+        <Preference android:key="task_assistant_ai" android:title="Mô hình và dịch vụ AI" />
+        <SwitchPreferenceCompat android:key="pref_voice_command_ai_fallback" android:title="Dùng AI khi chưa nhận ra lệnh" android:defaultValue="false" />
+    </PreferenceCategory>
+    <PreferenceCategory android:key="assistant_category_communication" android:title="Lệnh và liên lạc">
+        <ListPreference android:key="pref_assistant_default_call_platform" android:title="Ứng dụng gọi mặc định" android:entries="@array/assistant_call_platform_entries" android:entryValues="@array/assistant_call_platform_values" android:defaultValue="ask" android:summary="%s" />
+        <ListPreference android:key="pref_assistant_default_message_platform" android:title="Ứng dụng nhắn tin mặc định" android:entries="@array/assistant_message_platform_entries" android:entryValues="@array/assistant_message_platform_values" android:defaultValue="ask" android:summary="%s" />
+        <SwitchPreferenceCompat android:key="pref_assistant_confirm_before_send" android:title="Xác nhận trước khi gửi tin nhắn" android:defaultValue="true" />
+        <Preference android:key="assistant_voice_phrases" android:title="Cụm từ kích hoạt lệnh thoại" />
+        <Preference android:key="assistant_voice_fixed_commands" android:title="Danh sách câu nói cố định" />
+        <Preference android:key="assistant_voice_keywords" android:title="Từ khóa thay thế giọng nói" />
+    </PreferenceCategory>
+    <PreferenceCategory android:key="assistant_category_customize" android:title="Trợ lý hệ thống">
+        <Preference android:key="assistant_default_system" android:title="Chọn trợ lý mặc định" />
+        <SwitchPreferenceCompat android:key="pref_assistant_wake_enabled" android:title="Gọi bằng từ đánh thức" android:defaultValue="false" />
+        <EditTextPreference android:key="pref_assistant_wake_phrase" android:title="Từ đánh thức" />
+        <Preference android:key="task_assistant_open" android:title="Mở trợ lý" />
+    </PreferenceCategory>
 </PreferenceScreen>

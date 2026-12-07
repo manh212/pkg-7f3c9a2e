@@ -116,7 +116,7 @@ class AssistantConversationActivity : Activity() {
       result.fold({ input.setText(it); submit() }, { showMessage(it.message ?: "Không nhận được giọng nói") })
     }
     if (started) output.text = "Đang nghe"
-    else showMessage("Hãy tải mô hình giọng nói và cài Nhập giọng nói ngoại tuyến trong Kho ứng dụng")
+    else showMessage("Hãy cài hoặc cập nhật Nhập giọng nói ngoại tuyến trong Kho ứng dụng")
   }
 
   private fun submit() {
@@ -126,6 +126,21 @@ class AssistantConversationActivity : Activity() {
     if (goal.length > 4000) { showMessage("Yêu cầu quá dài. Hãy rút ngắn lại"); return }
     cancel()
     if (DeviceLicenseManager.restricted(this)) { showMessage("Meridian chưa sẵn sàng. Hãy kiểm tra giấy phép"); return }
+    AssistantBasicQueries.answer(this, goal, locked())?.let { reply ->
+      if (reply.needsUnlock) {
+        pendingGoal = goal
+        unlock.visibility = View.VISIBLE
+      }
+      showMessage(reply.message)
+      return
+    }
+    if (!locked()) {
+      val service = TalkBackService.getInstance()
+      if (service?.processVoiceCommandFromAssistant(goal) == true) {
+        output.text = "Đã chuyển yêu cầu đến trợ lý"
+        return
+      }
+    }
     val choice = TaskAiCatalog.selected(this)
     val problem = TaskAiCatalog.problem(this)
     if (choice == null || problem != null) { showMessage(problem ?: "Hãy chọn AI trong cài đặt trợ lý"); return }

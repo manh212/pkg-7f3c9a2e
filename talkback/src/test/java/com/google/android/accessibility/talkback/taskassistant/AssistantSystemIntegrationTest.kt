@@ -16,14 +16,25 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], instrumentedPackages = ["com.google.android.accessibility.talkback.licensing"],
-  shadows = [TaskAssistantEntryTest.LicenseShadow::class])
+@Config(sdk = [34], instrumentedPackages = ["com.google.android.accessibility.talkback.licensing", "com.google.android.accessibility.talkback.appstore"],
+  shadows = [TaskAssistantEntryTest.LicenseShadow::class, AssistantSystemIntegrationTest.SpeechShadow::class])
 class AssistantSystemIntegrationTest {
+  @org.robolectric.annotation.Implements(value = com.google.android.accessibility.talkback.appstore.RecorderHostBridge::class, isInAndroidSdk = false)
+  class SpeechShadow {
+    companion object {
+      val spoken = mutableListOf<String>()
+      @org.robolectric.annotation.Implementation @JvmStatic fun speak(text: String?, interrupt: Boolean): Boolean {
+        if (text != null) spoken.add(text)
+        return true
+      }
+    }
+  }
   private var previousService: Any? = null
   private fun serviceField() = com.google.android.accessibility.talkback.TalkBackService::class.java
     .getDeclaredField("instance").apply { isAccessible = true }
 
   @Before fun isolateService() {
+    SpeechShadow.spoken.clear()
     previousService = serviceField().get(null)
     serviceField().set(null, null)
   }
@@ -63,6 +74,56 @@ class AssistantSystemIntegrationTest {
       controller.pause().stop().destroy()
       instance.set(null, previous)
     }
+  }
+
+  @Test fun systemConversationAnswersClockWithoutAiEvenWhileLocked() {
+    val service = org.robolectric.Robolectric.buildService(com.google.android.accessibility.talkback.TalkBackService::class.java).get()
+    serviceField().set(null, service)
+    com.google.android.accessibility.talkback.TalkBackService::class.java.getDeclaredField("serviceState").apply { isAccessible = true }
+      .setInt(service, com.google.android.accessibility.utils.ServiceStateListener.SERVICE_STATE_ACTIVE)
+    TaskAssistant.closeService()
+    shadowOf(service.getSystemService(android.app.KeyguardManager::class.java)).setKeyguardLocked(false)
+    assertTrue(TaskAssistant.runAiFromVoice(service, "Bây giờ là mấy giờ?"))
+    assertFalse(TaskAssistant.hasPendingWork())
+    val controller = org.robolectric.Robolectric.buildActivity(AssistantConversationActivity::class.java).create().start().resume()
+    val activity = controller.get()
+    try {
+      shadowOf(activity.getSystemService(android.app.KeyguardManager::class.java)).setKeyguardLocked(true)
+      val input = AssistantConversationActivity::class.java.getDeclaredField("input").apply { isAccessible = true }.get(activity) as android.widget.EditText
+      input.setText("Bây giờ là mấy giờ?")
+      AssistantConversationActivity::class.java.getDeclaredMethod("submit").apply { isAccessible = true }.invoke(activity)
+      val output = AssistantConversationActivity::class.java.getDeclaredField("output").apply { isAccessible = true }.get(activity) as android.widget.TextView
+      assertTrue(output.text.toString().startsWith("Bây giờ là "))
+      assertTrue(SpeechShadow.spoken.any { it.startsWith("Bây giờ là ") })
+      val waiting = AssistantConversationActivity::class.java.getDeclaredField("waiting").apply { isAccessible = true }
+      assertFalse(waiting.getBoolean(activity))
+    } finally {
+      controller.pause().stop().destroy()
+      TaskAssistant.closeService()
+    }
+  }
+
+  @Test fun defaultAssistantSelectionOpensSystemSettingsInsteadOfARoleDialog() {
+    val activity = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+    try {
+      AssistantSystemSettings.open(activity)
+      assertEquals(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS, shadowOf(activity).nextStartedActivity.action)
+    } finally {
+      activity.finish()
+    }
+  }
+
+  @Test fun unavailableAssistantSettingsFallBackToTheGeneralSystemSettings() {
+    val attempts = mutableListOf<String>()
+    val context = object : android.content.ContextWrapper(org.robolectric.RuntimeEnvironment.getApplication()) {
+      override fun startActivity(intent: android.content.Intent) {
+        attempts.add(intent.action.orEmpty())
+        if (intent.action != android.provider.Settings.ACTION_SETTINGS) throw android.content.ActivityNotFoundException()
+      }
+    }
+    AssistantSystemSettings.open(context)
+    assertEquals(listOf(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS,
+      android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, android.provider.Settings.ACTION_SETTINGS), attempts)
   }
 
   @Test fun invokingAgainDropsOldLinksAndLateCallbacks() {

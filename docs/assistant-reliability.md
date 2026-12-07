@@ -135,3 +135,42 @@ WAV, and completion requires playback of every chunk. CI regressions cover compl
 weather fields, all 15 cached history events, stale data, long answers, missing
 middle audio, cancellation and wake-phrase preference migration. Physical device
 speech playback remains an owner validation step.
+
+## Basic questions, settings and packaged speech
+
+Clock, relative Gregorian calendar, battery and charging, current audio levels,
+speech rate, brightness, network connectivity and single-operation arithmetic
+are resolved before either AI tier. Matching uses bounded question grammars,
+accent folding and polite wrappers; message bodies, searches, app launches,
+alarms and compound requests are not reinterpreted as status questions. Clock
+and calendar answers use the phone's current time zone. Arithmetic uses decimal
+numbers and explicitly rejects division by zero. Missing system readings are
+reported instead of guessed.
+
+The system conversation resolves clock, calendar and arithmetic without any AI
+configuration, including on the lock screen. Device status queries require
+unlocking. Its unlocked command path uses the existing direct executor before
+conversational AI. A direct command probe cannot start the command-interpretation
+AI fallback. Basic queries are also guarded at the task AI entry point. Replies
+use AssistantVoiceSpeaker with the screen reader speech fallback.
+
+Assistant settings use four groups on one page: speech, AI, commands and
+communication, and system assistant. Rows contain names and current values;
+repeated help entries, model notices and the separate system configuration page
+are removed. System assistant selection opens Android's voice-input settings,
+then default-app settings or general settings if an activity is unavailable.
+Wake listening remains off by default, requires microphone permission and an
+active screen reader, and keeps the default phrase `Trợ lý ơi`.
+
+Offline Dictation packages contain the verified Vietnamese Zipformer files.
+Runtime selection prefers the complete installed package assets and falls back
+to a complete legacy download for compatibility. Package installation does not
+start a second model download. Removing a legacy model cannot delete package
+assets. The speech row opens the store for package installation or updates.
+Assistant speech synthesis voices and optional local AI models remain separate.
+
+CI regression coverage includes question routing without AI, time-zone and date
+boundaries, decimal arithmetic, lock-screen limits, fresh battery readings,
+packaged model selection, system-settings navigation and AI-picker contents.
+Device speech output, OEM settings screens and microphone behavior require the
+owner's phone checks.

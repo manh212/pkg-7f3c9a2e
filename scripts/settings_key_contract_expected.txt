@@ -21,7 +21,6 @@ assistant_category_customize
 assistant_default_system
 assistant_offline_voice
 assistant_voice_fixed_commands
-assistant_voice_help
 assistant_voice_keywords
 assistant_voice_phrases
 forum_open

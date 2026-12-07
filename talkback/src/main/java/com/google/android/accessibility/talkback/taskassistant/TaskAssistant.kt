@@ -592,6 +592,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     cancelVoice()
     offline.cancel()
     if (engine?.active == true) engine?.cancel()
+    AssistantBasicQueries.answer(service, trimmed, false)?.let { announce(it.message); return true }
     return offline.start(trimmed)
   }
 
@@ -599,6 +600,14 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   fun runAiFromVoice(goal: String): Boolean {
     val trimmed = goal.trim()
     if (trimmed.isEmpty() || trimmed.length > 4000 || !canOperate()) return false
+    AssistantBasicQueries.answer(service, trimmed, false)?.let {
+      dismissDialog()
+      cancelVoice()
+      offline.cancel()
+      if (engine?.active == true) engine?.cancel()
+      announce(it.message)
+      return true
+    }
     val choice = TaskAiCatalog.selected(service)
     val problem = TaskAiCatalog.problem(service)
     if (choice == null || problem != null) {

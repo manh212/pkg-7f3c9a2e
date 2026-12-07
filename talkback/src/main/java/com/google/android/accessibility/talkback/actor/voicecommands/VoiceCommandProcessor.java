@@ -587,6 +587,14 @@ public class VoiceCommandProcessor {
       speakDelayed("Đã giữ nguyên, không thực hiện thao tác");
       return true;
     }
+    com.google.android.accessibility.talkback.taskassistant.AssistantBasicQueries.Reply basicReply =
+        com.google.android.accessibility.talkback.taskassistant.AssistantBasicQueries.INSTANCE.answer(
+            service, command, false, java.time.ZonedDateTime.now());
+    if (basicReply != null) {
+      speakDelayed(basicReply.getMessage());
+      noteCommandRan();
+      return true;
+    }
     if (VoiceControlIntent.parse(command, lastControlKind) == null) lastControlKind = null;
     if (VoiceCommandMessages.parseCommand(command, messageKeywords()) != null) {
       return handleMessageCommand(command, eventId);
@@ -720,7 +728,7 @@ public class VoiceCommandProcessor {
         return true;
       }
       // Tier 3: Fall back to AI (VoiceCommandAi or configured TaskAssistant AI).
-      if (startAiFallback(command, eventId)) {
+      if (allowTaskFallback && startAiFallback(command, eventId)) {
         return true;
       }
       if (allowTaskFallback

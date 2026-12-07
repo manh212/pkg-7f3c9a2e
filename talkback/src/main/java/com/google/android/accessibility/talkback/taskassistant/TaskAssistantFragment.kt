@@ -1,6 +1,14 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.widget.Toast
+import androidx.preference.EditTextPreference
+import androidx.preference.PreferenceCategory
+import androidx.preference.SwitchPreferenceCompat
+import com.google.android.accessibility.utils.SharedPreferencesUtils
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
@@ -13,6 +21,8 @@ import com.google.android.accessibility.talkback.preference.base.TalkBackPrefere
  */
 class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_preferences) {
 
+  private var renderedPlugin: com.google.android.accessibility.talkback.appstore.AssistantPluginBridge? = null
+
   override fun getTitle(): CharSequence = getText(R.string.title_pref_task_assistant)
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -24,8 +34,11 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
     super.onResume()
     val ctx = context ?: return
     val plugin = MeridianAssistantIntegration.getPlugin(ctx)
-    if (plugin != null) {
+    if (plugin !== renderedPlugin) {
+      rebuildFromPlugin()
+    } else if (plugin != null) {
       plugin.onSettingsResume(this, MeridianAssistantIntegration.hostCallbacks)
+      refreshSystemControls()
     } else {
       rebuildFromPlugin()
     }
@@ -36,20 +49,122 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
     val screen = preferenceScreen ?: return
     screen.removeAll()
     val plugin = MeridianAssistantIntegration.getPlugin(ctx)
+    renderedPlugin = plugin
     if (plugin != null) {
       plugin.buildSettingsScreen(this, screen, MeridianAssistantIntegration.hostCallbacks)
+      addSystemControls()
     } else {
       screen.addPreference(
         Preference(ctx).apply {
           key = "meridian_assistant_install_prompt"
           title = "Cài đặt Trợ lý Meridian"
-          summary = "Trợ lý Meridian đã được tách sang Kho ứng dụng để cập nhật nhanh. Nhấn để mở Kho ứng dụng và cài đặt."
           setOnPreferenceClickListener {
             MeridianAssistantIntegration.hostCallbacks.openAppStore(this@TaskAssistantFragment)
             true
           }
         }
       )
+    }
+  }
+
+  private val speechChanged: () -> Unit = {
+    if (isAdded) renderedPlugin?.onSettingsResume(this, MeridianAssistantIntegration.hostCallbacks)
+  }
+
+  override fun onStart() {
+    super.onStart()
+    val ctx = context ?: return
+    com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceModels.get(ctx).addListener(speechChanged)
+    com.google.android.accessibility.talkback.dictation.ZipformerModels.get(ctx).addListener(speechChanged)
+  }
+
+  override fun onStop() {
+    context?.let { ctx ->
+      com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceModels.get(ctx).removeListener(speechChanged)
+      com.google.android.accessibility.talkback.dictation.ZipformerModels.get(ctx).removeListener(speechChanged)
+    }
+    super.onStop()
+  }
+
+  private var pendingWake = false
+
+  private fun addSystemControls() {
+    val ctx = context ?: return
+    val category = findPreference<PreferenceCategory>("assistant_category_customize") ?: return
+    findPreference<Preference>("assistant_default_system")?.order = 0
+    findPreference<Preference>("task_assistant_open")?.order = 3
+    category.addPreference(SwitchPreferenceCompat(ctx).apply {
+      key = AssistantWakeSettings.ENABLED
+      title = "Gọi bằng từ đánh thức"
+      order = 1
+      isPersistent = false
+      setOnPreferenceChangeListener { _, value ->
+        if (value == false) { setWake(false); true }
+        else if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+          pendingWake = true
+          requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
+          false
+        } else setWake(true)
+      }
+    })
+    category.addPreference(EditTextPreference(ctx).apply {
+      key = AssistantWakeSettings.PHRASE
+      title = "Từ đánh thức"
+      order = 2
+      dialogTitle = title
+      isPersistent = false
+      setOnPreferenceChangeListener { _, value ->
+        val phrase = value.toString().trim()
+        if (!AssistantWakeSettings.validPhrase(phrase)) {
+          Toast.makeText(ctx, "Hãy nhập từ đánh thức từ 2 đến 5 từ, tối đa 60 ký tự", Toast.LENGTH_SHORT).show()
+          false
+        } else {
+          SharedPreferencesUtils.getSharedPreferences(ctx).edit().putString(key, phrase).apply()
+          summary = phrase
+          true
+        }
+      }
+    })
+    refreshSystemControls()
+  }
+
+  private fun setWake(enabled: Boolean): Boolean {
+    val ctx = context ?: return false
+    val problem = if (enabled) AssistantWakeSettings.problem(ctx) else null
+    if (problem != null) {
+      Toast.makeText(ctx, problem, Toast.LENGTH_SHORT).show()
+      refreshSystemControls()
+      return false
+    }
+    val prefs = SharedPreferencesUtils.getSharedPreferences(ctx)
+    prefs.edit().putBoolean(AssistantWakeSettings.ENABLED, enabled).apply()
+    if (enabled && !AssistantWakeService.start(ctx)) {
+      prefs.edit().putBoolean(AssistantWakeSettings.ENABLED, false).apply()
+      Toast.makeText(ctx, "Chưa khởi động được nghe nền. Hãy thử lại", Toast.LENGTH_SHORT).show()
+      refreshSystemControls()
+      return false
+    }
+    if (!enabled) ctx.stopService(Intent(ctx, AssistantWakeService::class.java))
+    refreshSystemControls()
+    return true
+  }
+
+  private fun refreshSystemControls() {
+    val ctx = context ?: return
+    findPreference<Preference>("assistant_default_system")?.summary =
+      if (MeridianVoiceInteractionService.isDefaultAssistant(ctx)) "Meridian" else "Chưa chọn Meridian"
+    findPreference<SwitchPreferenceCompat>(AssistantWakeSettings.ENABLED)?.isChecked = AssistantWakeSettings.enabled(ctx)
+    findPreference<EditTextPreference>(AssistantWakeSettings.PHRASE)?.apply {
+      text = AssistantWakeSettings.phrase(ctx)
+      summary = text
+    }
+  }
+
+  override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    if (requestCode == 2 && pendingWake) {
+      pendingWake = false
+      if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) setWake(true)
     }
   }
 

@@ -14,13 +14,10 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
-import com.google.android.accessibility.talkback.actor.gemini.local.ModelFiles
-import com.google.android.accessibility.talkback.dictation.ZipformerModels
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager
 import com.google.android.accessibility.utils.ServiceStateListener
 import com.google.android.accessibility.utils.widget.KeyboardSafeEditText
 import com.google.android.accessibility.utils.SharedPreferencesUtils
-import java.io.RandomAccessFile
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -274,42 +271,20 @@ class TaskAssistantEntryTest {
     }
   }
 
-  @Test fun speechDownloadShowsProgressFailureAndInstalledState() {
+  @Test fun aiPickerContainsOnlyAiControlsWithoutDuplicateSpeechOrHelpRows() {
     val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     activity.setTheme(R.style.TalkBackSettings)
-    TaskAiCatalog.setLocal(SharedPreferencesUtils.getSharedPreferences(activity), true)
-    val models = ZipformerModels.get(activity)
-    models.directory.deleteRecursively()
-    val setState = ZipformerModels::class.java.getDeclaredMethod("setState", ZipformerModels.State::class.java)
-      .apply { isAccessible = true }
-    val picker = TaskAiPicker(activity)
-    activity.setContentView(picker)
-    fun status(): String = (TaskAiPicker::class.java.getDeclaredField("speechStatus")
-      .apply { isAccessible = true }.get(picker) as TextView).text.toString()
-    fun update(state: ZipformerModels.State) {
-      setState.invoke(models, state)
-      shadowOf(Looper.getMainLooper()).idle()
-    }
     try {
-      update(ZipformerModels.State.Idle)
-      assertEquals(activity.getString(R.string.task_offline_voice_not_downloaded), status())
-      update(ZipformerModels.State.Downloading(ZipformerModels.TOTAL_BYTES / 2))
-      assertTrue(status().contains("50%"))
-      update(ZipformerModels.State.Failed(ModelFiles.Failure.HASH_MISMATCH))
-      assertTrue(status().contains("chưa hoàn tất"))
-      models.directory.mkdirs()
-      ZipformerModels.Part.entries.forEach { part ->
-        RandomAccessFile(models.file(part), "rw").use { it.setLength(part.sizeBytes) }
-      }
-      update(ZipformerModels.State.Idle)
-      assertEquals(activity.getString(R.string.task_offline_voice_ready), status())
-      val button = views(picker).filterIsInstance<TextView>()
-        .single { it.text.toString() == activity.getString(R.string.task_offline_voice_model) }
-      assertFalse(button.isEnabled)
+      TaskAiCatalog.setLocal(SharedPreferencesUtils.getSharedPreferences(activity), true)
+      val picker = TaskAiPicker(activity)
+      activity.setContentView(picker)
+      val labels = views(picker).filterIsInstance<TextView>().map { it.text.toString() }
+      assertFalse(labels.contains(activity.getString(R.string.task_control_commands)))
+      assertFalse(labels.contains(activity.getString(R.string.task_offline_voice_download)))
+      assertFalse(labels.contains(activity.getString(R.string.task_offline_voice_model)))
+      assertTrue(labels.any { it.contains(TaskAiCatalog.localModel(SharedPreferencesUtils.getSharedPreferences(activity)).name) })
     } finally {
       activity.setContentView(View(activity))
-      models.directory.deleteRecursively()
-      setState.invoke(models, ZipformerModels.State.Idle)
       activity.finish()
     }
   }

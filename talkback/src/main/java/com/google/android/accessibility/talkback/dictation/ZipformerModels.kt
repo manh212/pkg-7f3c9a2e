@@ -74,7 +74,14 @@ class ZipformerModels private constructor(context: Context) {
     data class Failed(val failure: ModelFiles.Failure) : State
   }
 
-  val directory = File(context.applicationContext.filesDir, "zipformer")
+  private val app = context.applicationContext
+  private val legacyDirectory = File(app.filesDir, "zipformer")
+  val directory: File
+    get() = selectDirectory(
+      com.google.android.accessibility.talkback.appstore.FeaturePlugins.bundledAsset(
+        app, com.google.android.accessibility.talkback.appstore.FeaturePlugins.DICTATION, "zipformer-vi-v1"),
+      legacyDirectory,
+    )
   private val main = Handler(Looper.getMainLooper())
   private val worker =
     Executors.newSingleThreadExecutor { Thread(it, "zipformer-model").apply { isDaemon = true } }
@@ -98,20 +105,16 @@ class ZipformerModels private constructor(context: Context) {
   /** The model is usable only when every file is present at its published size. */
   fun isInstalled(): Boolean = Part.entries.all { file(it).length() == it.sizeBytes }
 
-  fun prepareForInstallation(): Boolean {
-    if (isInstalled()) return true
-    startDownload()
-    return worker.submit<Boolean> { isInstalled() }.get()
-  }
-
   @Synchronized
   fun startDownload() {
+    if (isInstalled()) { setState(State.Idle); return }
     if (state is State.Downloading) return
-    directory.mkdirs()
+    legacyDirectory.mkdirs()
+    fun file(part: Part) = File(legacyDirectory, part.fileName)
     val remaining =
       Part.entries.filter { file(it).length() != it.sizeBytes }
         .sumOf { it.sizeBytes - ModelFiles.partFile(file(it)).length() }
-    if (StatFs(directory.path).availableBytes < remaining + remaining / 10) {
+    if (StatFs(legacyDirectory.path).availableBytes < remaining + remaining / 10) {
       setState(State.Failed(ModelFiles.Failure.LOW_SPACE))
       return
     }
@@ -163,8 +166,8 @@ class ZipformerModels private constructor(context: Context) {
   fun delete() {
     worker.execute {
       Part.entries.forEach {
-        file(it).delete()
-        ModelFiles.partFile(file(it)).delete()
+        File(legacyDirectory, it.fileName).delete()
+        ModelFiles.partFile(File(legacyDirectory, it.fileName)).delete()
       }
       setState(State.Idle)
     }
@@ -191,6 +194,9 @@ class ZipformerModels private constructor(context: Context) {
   }
 
   companion object {
+    internal fun selectDirectory(bundled: File?, legacy: File): File =
+      bundled?.takeIf { root -> Part.entries.all { File(root, it.fileName).length() == it.sizeBytes } } ?: legacy
+
     const val LABEL = "Zipformer 30M"
     val TOTAL_BYTES: Long = Part.entries.sumOf { it.sizeBytes }
 
