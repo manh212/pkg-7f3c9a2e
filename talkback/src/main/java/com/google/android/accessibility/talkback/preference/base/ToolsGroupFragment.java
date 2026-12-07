@@ -37,6 +37,8 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   private static final String LAUNCHER_PLUGIN_ID = "meridian_launcher";
   private static final String KEY_RECORDER = "pref_recorder_tool";
   private static final String RECORDER_PLUGIN_ID = "meridian_recorder";
+  private static final String KEY_CALCULATOR = "pref_calculator_tool";
+  private static final String CALCULATOR_PLUGIN_ID = "casio_calculator";
 
   public ToolsGroupFragment() {
     super(R.xml.settings_group_tools);
@@ -50,11 +52,9 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   @Override
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
     super.onCreatePreferences(savedInstanceState, rootKey);
-    Preference recorderPref = findPreference(KEY_RECORDER);
-    if (recorderPref != null) {
-      recorderPref.setOnPreferenceClickListener(preference -> openRecorder());
-    }
-    refreshRecorder();
+    bindTool(KEY_RECORDER, RECORDER_PLUGIN_ID);
+    bindTool(KEY_CALCULATOR, CALCULATOR_PLUGIN_ID);
+    refreshTools();
     Preference launcherPref = findPreference(KEY_LAUNCHER_SETTINGS);
     if (launcherPref != null) {
       Context context = getContext();
@@ -73,29 +73,41 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   @Override
   public void onResume() {
     super.onResume();
-    refreshRecorder();
+    refreshTools();
   }
 
-  private void refreshRecorder() {
-    Preference preference = findPreference(KEY_RECORDER);
+  private void bindTool(String key, String pluginId) {
+    Preference preference = findPreference(key);
+    if (preference != null) {
+      preference.setOnPreferenceClickListener(row -> openTool(pluginId));
+    }
+  }
+
+  private void refreshTools() {
+    refreshTool(KEY_RECORDER, RECORDER_PLUGIN_ID);
+    refreshTool(KEY_CALCULATOR, CALCULATOR_PLUGIN_ID);
+  }
+
+  private void refreshTool(String key, String pluginId) {
+    Preference preference = findPreference(key);
     Context context = getContext();
     if (preference != null) {
       preference.setVisible(
-          context != null && PluginManager.isInstalled(context, RECORDER_PLUGIN_ID));
+          context != null && PluginManager.isInstalled(context, pluginId));
     }
   }
 
-  private boolean openRecorder() {
+  private boolean openTool(String pluginId) {
     Context context = getContext();
     if (context == null) return true;
-    if (!PluginManager.isInstalled(context, RECORDER_PLUGIN_ID)) {
-      refreshRecorder();
+    if (!PluginManager.isInstalled(context, pluginId)) {
+      refreshTools();
       return true;
     }
     try {
-      startActivity(PluginAppActivity.createIntent(context, RECORDER_PLUGIN_ID));
+      startActivity(PluginAppActivity.createIntent(context, pluginId));
     } catch (RuntimeException error) {
-      Toast.makeText(context, R.string.recorder_tool_open_failed, Toast.LENGTH_SHORT).show();
+      Toast.makeText(context, R.string.store_tool_open_failed, Toast.LENGTH_SHORT).show();
     }
     return true;
   }

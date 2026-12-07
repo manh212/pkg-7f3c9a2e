@@ -3,6 +3,7 @@ package com.google.android.accessibility.talkback.preference.base
 import androidx.fragment.app.FragmentActivity
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.PluginAppActivity
 import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.talkback.preference.TalkBackPreferenceFilter
 import com.google.android.accessibility.utils.FormFactorUtils
@@ -27,33 +28,43 @@ import org.robolectric.annotation.Config
 class ToolsGroupFragmentTest {
   private lateinit var controller: ActivityController<FragmentActivity>
   private lateinit var activity: FragmentActivity
-  private lateinit var root: File
+  private data class Tool(val id: String, val key: String, val title: String)
+  private val tools = listOf(
+    Tool("meridian_recorder", "pref_recorder_tool", "Ghi âm và quay video"),
+    Tool("casio_calculator", "pref_calculator_tool", "Máy tính"),
+  )
 
   @Before fun setUp() {
     controller = Robolectric.buildActivity(FragmentActivity::class.java)
     activity = controller.get()
     activity.setTheme(R.style.TalkBackSettings)
     FormFactorUtils.initialize(activity)
-    root = File(activity.noBackupFilesDir, "meridian-plugins/meridian_recorder")
-    root.deleteRecursively()
+    tools.forEach { root(it).deleteRecursively() }
     controller.setup()
   }
 
   @After fun tearDown() {
     controller.pause().stop().destroy()
-    root.deleteRecursively()
+    tools.forEach { root(it).deleteRecursively() }
   }
 
-  private fun installRecorder() {
+  private fun root(tool: Tool): File = File(
+    if (tool.id == "meridian_recorder") activity.noBackupFilesDir else activity.filesDir,
+    "meridian-plugins/${tool.id}",
+  )
+
+  private fun install(tool: Tool) {
+    val root = root(tool)
     val version = File(root, "v14").apply { mkdirs() }
     File(version, "classes.dex").writeBytes(byteArrayOf(0))
     File(version, "manifest.json").writeText(JSONObject()
-      .put("schema", 1).put("id", "meridian_recorder").put("type", "app")
+      .put("schema", 1).put("id", tool.id).put("type", "app")
       .put("versionCode", 14).put("minHostApi", 15)
       .put("dex", "classes.dex").put("dexSha256", "0".repeat(64))
-      .put("entryClass", "vn.ghiam.cuocgoi.MainActivity").toString())
+      .put("entryClass", if (tool.id == "meridian_recorder") "vn.ghiam.cuocgoi.MainActivity" else "test.Calculator")
+      .toString())
     File(root, "state.json").writeText(JSONObject().put("active", 14).toString())
-    assertTrue(PluginManager.isInstalled(activity, "meridian_recorder"))
+    assertTrue(PluginManager.isInstalled(activity, tool.id))
   }
 
   private fun open(): ToolsGroupFragment {
@@ -63,47 +74,61 @@ class ToolsGroupFragmentTest {
     return fragment
   }
 
-  @Test fun recorderIsHiddenFromToolsAndSearchUntilInstalled() {
+  @Test fun missingToolsAreHiddenFromToolsAndSettingsSearch() {
     val fragment = open()
-    assertFalse(requireNotNull(fragment.findPreference<Preference>("pref_recorder_tool")).isVisible)
-    assertFalse(TalkBackPreferenceFilter(activity).isSearchable("pref_recorder_tool"))
+    tools.forEach { tool ->
+      assertFalse(requireNotNull(fragment.findPreference<Preference>(tool.key)).isVisible)
+      assertFalse(TalkBackPreferenceFilter(activity).isSearchable(tool.key))
+    }
   }
 
-  @Test fun installedRecorderOpensItsWorkspaceDirectlyFromTools() {
-    installRecorder()
+  @Test fun installedToolsOpenTheirOwnWorkspace() {
+    tools.forEach(::install)
     val fragment = open()
-    val row = requireNotNull(fragment.findPreference<Preference>("pref_recorder_tool"))
-    assertTrue(row.isVisible)
-    assertEquals("Ghi âm và quay video", row.title.toString())
-    assertTrue(TalkBackPreferenceFilter(activity).isSearchable("pref_recorder_tool"))
-    row.performClick()
-    val intent = requireNotNull(shadowOf(activity).nextStartedActivity)
-    assertEquals("vn.ghiam.cuocgoi.MainActivity", intent.component?.className)
-    assertNull(intent.action)
+    tools.forEach { tool ->
+      val row = requireNotNull(fragment.findPreference<Preference>(tool.key))
+      assertTrue(row.isVisible)
+      assertEquals(tool.title, row.title.toString())
+      assertTrue(TalkBackPreferenceFilter(activity).isSearchable(tool.key))
+      row.performClick()
+      val intent = requireNotNull(shadowOf(activity).nextStartedActivity)
+      assertEquals(
+        if (tool.id == "meridian_recorder") "vn.ghiam.cuocgoi.MainActivity" else PluginAppActivity::class.java.name,
+        intent.component?.className,
+      )
+      if (tool.id == "casio_calculator") assertEquals(tool.id, intent.getStringExtra(PluginAppActivity.EXTRA_PLUGIN_ID))
+      assertNull(intent.action)
+    }
   }
 
-  @Test fun toolsRefreshesAfterRecorderIsInstalledOrRemovedWhileAway() {
+  @Test fun installationAndRemovalRefreshEachToolIndependently() {
     val fragment = open()
-    val row = requireNotNull(fragment.findPreference<Preference>("pref_recorder_tool"))
-    assertFalse(row.isVisible)
-    controller.pause()
-    installRecorder()
-    controller.resume()
-    assertTrue(row.isVisible)
-    controller.pause()
-    root.deleteRecursively()
-    controller.resume()
-    assertFalse(row.isVisible)
-    assertFalse(TalkBackPreferenceFilter(activity).isSearchable("pref_recorder_tool"))
+    tools.forEach { tool ->
+      val row = requireNotNull(fragment.findPreference<Preference>(tool.key))
+      assertFalse(row.isVisible)
+      controller.pause()
+      install(tool)
+      controller.resume()
+      assertTrue(row.isVisible)
+      val other = tools.single { it != tool }
+      assertFalse(requireNotNull(fragment.findPreference<Preference>(other.key)).isVisible)
+      controller.pause()
+      root(tool).deleteRecursively()
+      controller.resume()
+      assertFalse(row.isVisible)
+      assertFalse(TalkBackPreferenceFilter(activity).isSearchable(tool.key))
+    }
   }
 
-  @Test fun removingRecorderBeforeActivationDoesNotLaunchAStaleComponent() {
-    installRecorder()
+  @Test fun removingToolsBeforeActivationDoesNotOpenStaleComponents() {
+    tools.forEach(::install)
     val fragment = open()
-    val row = requireNotNull(fragment.findPreference<Preference>("pref_recorder_tool"))
-    root.deleteRecursively()
-    row.performClick()
-    assertFalse(row.isVisible)
-    assertNull(shadowOf(activity).nextStartedActivity)
+    tools.forEach { tool ->
+      val row = requireNotNull(fragment.findPreference<Preference>(tool.key))
+      root(tool).deleteRecursively()
+      row.performClick()
+      assertFalse(row.isVisible)
+      assertNull(shadowOf(activity).nextStartedActivity)
+    }
   }
 }
