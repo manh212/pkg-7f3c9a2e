@@ -17,8 +17,6 @@ import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceMo
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs
 import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
-import com.google.android.accessibility.talkback.dictation.SandflyDictation
-import com.google.android.accessibility.talkback.dictation.ZipformerModels
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager
 import com.google.android.accessibility.talkback.pause.PauseController
 import com.google.android.accessibility.utils.material.MaterialComponentUtils
@@ -57,7 +55,6 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   private var draft = ""
   private var closed = false
   private var voicePending = false
-  private var voiceOffline = false
   private var voiceGeneration = 0L
   private val consumedKeys = mutableSetOf<Int>()
   private var lastState = TaskState.IDLE
@@ -142,34 +139,24 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   private fun speakGoal() {
     com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.cancelPending(service)
     AssistantVoiceSpeaker.get(service).stop(AssistantVoiceSpeaker.OWNER_ASSISTANT)
-    val local = TaskAiCatalog.isLocal(prefs)
-    if (local) {
-      val models = ZipformerModels.get(service)
-      if (!models.isInstalled()) {
-        announce(service.getString(if (models.state is ZipformerModels.State.Downloading)
-          R.string.task_offline_voice_downloading else R.string.task_offline_voice_settings))
-        return
-      }
+    if (!AssistantRecognition.ready(service)) {
+      announce("Hãy cài hoặc cập nhật Trợ lý Meridian trong Kho ứng dụng")
+      return
     }
     dismissDialog()
     voicePending = true
-    voiceOffline = local
     val token = ++voiceGeneration
-    if (local) {
-      SandflyDictation.listenOfflineTask { text -> main.post { voiceResult(token, text) } }
-    } else {
-      runCatching {
-        service.startActivity(Intent(service, TaskVoiceInputActivity::class.java)
-          .putExtra(TaskVoiceInputActivity.REQUEST_TOKEN, token).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-      }.onFailure { voiceResult(token, null) }
-    }
+    runCatching {
+      service.startActivity(Intent(service, TaskVoiceInputActivity::class.java)
+        .putExtra(TaskVoiceInputActivity.REQUEST_TOKEN, token).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure { voiceResult(token, null) }
   }
 
   private fun cancelVoice() {
-    val cancelRecording = voicePending && voiceOffline
+    val token = voiceGeneration
     voicePending = false
     voiceGeneration++
-    if (cancelRecording) SandflyDictation.cancelOfflineTask()
+    TaskVoiceInputActivity.cancel(token)
   }
 
   private fun voiceResult(token: Long, text: String?) {
@@ -190,7 +177,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
         spoken.isEmpty() -> announce(service.getString(R.string.task_voice_unavailable))
       }
     }
-    if (voiceOffline) main.post(review) else main.postDelayed(review, 350)
+    main.postDelayed(review, 350)
   }
 
   private fun startGoal(goal: String, local: Boolean): String? {
@@ -665,6 +652,12 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       controller.show()
     }
 
+    @JvmStatic fun runScreenFromVoice(service: TalkBackService, goal: String): Boolean {
+      val command = OfflineTaskCommand.parse(goal)
+      if (command !is OfflineTaskCommand.ReadScreen && command !is OfflineTaskCommand.ScreenItem) return false
+      return runOfflineFromVoice(service, goal)
+    }
+
     @JvmStatic fun runStructuredFromVoice(service: TalkBackService, goal: String): Boolean {
       val command = OfflineTaskCommand.parse(goal)
       if (command !is OfflineTaskCommand.Sequence && command !is OfflineTaskCommand.Media) return false
@@ -705,6 +698,10 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandCallDialog.dismissAll()
       com.google.android.accessibility.talkback.appstore.LauncherVoiceLayout.cancel()
     }
+
+    @JvmStatic fun isVoiceRequestPending(token: Long): Boolean = instance?.let {
+      it.voicePending && it.voiceGeneration == token && !it.closed
+    } == true
 
     @JvmStatic fun onVoiceResult(token: Long, text: String?) {
       instance?.voiceResult(token, text)

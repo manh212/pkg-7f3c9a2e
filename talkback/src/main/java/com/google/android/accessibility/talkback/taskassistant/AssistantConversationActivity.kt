@@ -116,7 +116,7 @@ class AssistantConversationActivity : Activity() {
       result.fold({ input.setText(it); submit() }, { showMessage(it.message ?: "Không nhận được giọng nói") })
     }
     if (started) output.text = "Đang nghe"
-    else showMessage("Hãy cài hoặc cập nhật Nhập giọng nói ngoại tuyến trong Kho ứng dụng")
+    else showMessage("Hãy cài hoặc cập nhật Trợ lý Meridian trong Kho ứng dụng")
   }
 
   private fun submit() {
@@ -132,6 +132,14 @@ class AssistantConversationActivity : Activity() {
         unlock.visibility = View.VISIBLE
       }
       showMessage(reply.message)
+      return
+    }
+    if (OfflineTaskCommand.parse(goal) != null) {
+      pendingGoal = goal
+      if (locked()) {
+        unlock.visibility = View.VISIBLE
+        showMessage("Hãy mở khóa điện thoại để đọc hoặc thao tác trên màn hình")
+      } else continueTask()
       return
     }
     if (!locked()) {

@@ -595,6 +595,10 @@ public class VoiceCommandProcessor {
       noteCommandRan();
       return true;
     }
+    if (com.google.android.accessibility.talkback.taskassistant.TaskAssistant.runScreenFromVoice(service, command)) {
+      noteCommandRan();
+      return true;
+    }
     if (VoiceControlIntent.parse(command, lastControlKind) == null) lastControlKind = null;
     if (VoiceCommandMessages.parseCommand(command, messageKeywords()) != null) {
       return handleMessageCommand(command, eventId);

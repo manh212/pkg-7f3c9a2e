@@ -4,11 +4,8 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.dictation.AudioCapture
 import com.google.android.accessibility.talkback.dictation.SpeechTranscriber
-import com.google.android.accessibility.talkback.dictation.ZipformerModels
-import java.io.File
 import java.util.concurrent.Executors
 
 class AssistantSpeechInput(private val context: Context) {
@@ -23,7 +20,7 @@ class AssistantSpeechInput(private val context: Context) {
 
   fun start(done: (Result<String>) -> Unit): Boolean {
     cancel()
-    if (!ZipformerModels.get(context).isInstalled() || !FeaturePlugins.isOfflineDictationInstalled(context)) return false
+    if (!AssistantRecognition.ready(context)) return false
     val token = generation
     AssistantInteraction.setBusy("speech-input", true)
     lastSpeech = SystemClock.uptimeMillis()
@@ -41,9 +38,8 @@ class AssistantSpeechInput(private val context: Context) {
         worker.execute {
           val result = runCatching {
             check(token == generation) { "Đã hủy" }
-            val engine = FeaturePlugins.newEngine(context, FeaturePlugins.DICTATION, FeaturePlugins.ZIPFORMER_CLASS,
-              SpeechTranscriber::class.java, arrayOf(File::class.java), ZipformerModels.get(context).directory)
-              ?: error("Chưa cài Nhập giọng nói ngoại tuyến trong Kho ứng dụng")
+            val engine = AssistantRecognition.newEngine(context)
+              ?: error("Hãy cập nhật Trợ lý Meridian trong Kho ứng dụng")
             transcriber = engine
             try { engine.transcribe(AudioCapture.toFloats(pcm), "vi")?.trim()?.takeIf { it.isNotEmpty() }
               ?: error("Chưa nghe rõ. Hãy nói lại") } finally { transcriber = null }

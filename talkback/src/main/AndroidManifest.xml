@@ -216,7 +216,7 @@
             android:name="com.google.android.accessibility.talkback.taskassistant.TaskVoiceInputActivity"
             android:exported="false"
             android:excludeFromRecents="true"
-            android:theme="@style/BlankActivityTheme" />
+            android:theme="@style/TalkBackSettings" />
 
         <activity
             android:name="com.google.android.accessibility.talkback.appstore.PluginAppActivity"

@@ -183,7 +183,7 @@ class OfflineTaskTest {
     assertEquals(OfflineTaskCommand.Input("mình đến muộn", append = true),
       OfflineTaskCommand.parse("Thêm mình đến muộn"))
     assertEquals(OfflineTaskCommand.Item(2, true), OfflineTaskCommand.parse("Mở video thứ hai"))
-    assertEquals(OfflineTaskCommand.Item(3), OfflineTaskCommand.parse("Chọn mục thứ ba"))
+    assertEquals(OfflineTaskCommand.ScreenItem(3), OfflineTaskCommand.parse("Chọn mục thứ ba"))
     assertEquals(OfflineTaskCommand.Toggle("Phụ đề", true), OfflineTaskCommand.parse("Bật Phụ đề"))
   }
 

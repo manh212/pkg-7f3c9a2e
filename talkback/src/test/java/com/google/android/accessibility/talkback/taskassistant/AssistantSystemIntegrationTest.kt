@@ -126,6 +126,18 @@ class AssistantSystemIntegrationTest {
       android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, android.provider.Settings.ACTION_SETTINGS), attempts)
   }
 
+  @Test fun staleTaskRecordingDoesNotOpenExternalRecognitionOrStartAMicrophone() {
+    val intent = android.content.Intent(org.robolectric.RuntimeEnvironment.getApplication(), TaskVoiceInputActivity::class.java)
+      .putExtra(TaskVoiceInputActivity.REQUEST_TOKEN, Long.MAX_VALUE)
+    val controller = org.robolectric.Robolectric.buildActivity(TaskVoiceInputActivity::class.java, intent).create()
+    try {
+      assertTrue(controller.get().isFinishing)
+      assertNull(shadowOf(controller.get()).nextStartedActivity)
+    } finally {
+      controller.destroy()
+    }
+  }
+
   @Test fun invokingAgainDropsOldLinksAndLateCallbacks() {
     val first = MeridianAssistContext.begin()
     val content = AssistContent().apply { webUri = Uri.parse("https://example.org/first") }

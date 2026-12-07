@@ -32,7 +32,6 @@ import com.google.android.accessibility.talkback.actor.voicecommands.VoiceComman
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceModels
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
-import com.google.android.accessibility.talkback.dictation.ZipformerModels
 import com.google.android.accessibility.talkback.taskassistant.TaskAiCatalog
 import com.google.android.accessibility.talkback.taskassistant.TaskAiPicker
 import com.google.android.accessibility.talkback.taskassistant.TaskAssistant
@@ -229,8 +228,8 @@ object MeridianAssistantIntegration {
       }
 
       override fun getOfflineVoiceSummary(context: Context): String =
-        if (FeaturePlugins.isOfflineDictationInstalled(context) && ZipformerModels.get(context).isInstalled()) "Sẵn sàng"
-        else "Cài hoặc cập nhật trong Kho ứng dụng"
+        if (com.google.android.accessibility.talkback.taskassistant.AssistantRecognition.ready(context)) "Sẵn sàng"
+        else "Cài hoặc cập nhật Trợ lý Meridian"
 
       override fun handleAssistantVoiceClick(context: Context, onStateChanged: Runnable) {
         val models = AssistantVoiceModels.get(context)

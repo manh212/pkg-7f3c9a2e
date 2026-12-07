@@ -53,6 +53,62 @@ class TaskAssistantEntryTest {
     @Implementation override fun getWindows(): List<AccessibilityWindowInfo> = shown
   }
 
+  @Test fun screenCommandsUseLiveNodesWithoutAListAndRejectAChangedForegroundWindow() {
+    val service = Robolectric.buildService(TalkBackService::class.java).get()
+    val clicked = mutableListOf<String>()
+    val root = AccessibilityNodeInfo.obtain().apply {
+      packageName = "example.app"
+      isVisibleToUser = true
+      isEnabled = true
+    }
+    for ((index, label) in listOf("Một", "Hai", "Ba").withIndex()) {
+      val target = AccessibilityNodeInfo.obtain().apply {
+        packageName = "example.app"
+        text = label
+        isVisibleToUser = true
+        isEnabled = true
+        isClickable = true
+        setBoundsInScreen(android.graphics.Rect(0, index * 50, 100, index * 50 + 40))
+        addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+      }
+      shadowOf(target).setRefreshReturnValue(true)
+      shadowOf(target).setOnPerformActionListener { action, _ ->
+        if (action == AccessibilityNodeInfo.ACTION_CLICK) clicked.add(label)
+        true
+      }
+      shadowOf(root).addChild(target)
+    }
+    val password = AccessibilityNodeInfo.obtain().apply {
+      packageName = "example.app"
+      text = "SECRET"
+      isVisibleToUser = true
+      isPassword = true
+    }
+    shadowOf(root).addChild(password)
+    val window = AccessibilityWindowInfo.obtain()
+    shadowOf(window).apply { setId(root.windowId); setType(AccessibilityWindowInfo.TYPE_APPLICATION); setRoot(root); setFocused(true) }
+    val control = shadowOf(service) as ControlShadow
+    control.shown = listOf(window)
+    val reader = TaskScreenReader(service)
+    val capture = reader.read(includeStructure = true)
+    assertFalse(AssistantScreenIndex.describe(capture.screen).contains("SECRET"))
+    for (index in 1..3) {
+      val action = OfflineTaskScreen(capture.screen).decide(OfflineScreenStep.ScreenItem(index)) as OfflineTaskScreen.Decision.Act
+      assertTrue(reader.perform(capture, action.step))
+    }
+    assertEquals(listOf("Một", "Hai", "Ba"), clicked)
+    val otherRoot = AccessibilityNodeInfo.obtain().apply { packageName = "other.app"; isVisibleToUser = true }
+    val other = AccessibilityWindowInfo.obtain()
+    shadowOf(other).apply { setId(otherRoot.windowId); setType(AccessibilityWindowInfo.TYPE_APPLICATION); setRoot(otherRoot); setFocused(true) }
+    control.shown = listOf(other)
+    val action = OfflineTaskScreen(capture.screen).decide(OfflineScreenStep.ScreenItem(1)) as OfflineTaskScreen.Decision.Act
+    assertFalse(reader.perform(capture, action.step))
+    assertEquals(3, clicked.size)
+    control.shown = emptyList()
+    shadowOf(service).setRootInActiveWindow(root)
+    assertEquals("example.app", reader.read().screen.packageName)
+  }
+
   @Test fun typedTextRunsThroughTheExecuteButton() {
     checkVoiceReview(offline = null)
   }
@@ -239,7 +295,6 @@ class TaskAssistantEntryTest {
         }
         (shadowOf(service) as ControlShadow).shown = listOf(window)
         set("voicePending", true)
-        set("voiceOffline", offline)
         set("voiceGeneration", 7L)
         TaskAssistant::class.java.getDeclaredMethod("voiceResult", java.lang.Long.TYPE, String::class.java)
           .apply { isAccessible = true }.invoke(assistant, 7L, "Nhấn Tin nhắn")

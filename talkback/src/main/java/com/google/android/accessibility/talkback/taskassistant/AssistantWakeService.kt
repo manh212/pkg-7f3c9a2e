@@ -23,14 +23,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.TalkBackService
-import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
-import com.google.android.accessibility.talkback.dictation.SandflyDictation
 import com.google.android.accessibility.talkback.dictation.SpeechTranscriber
-import com.google.android.accessibility.talkback.dictation.ZipformerModels
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager
 import com.google.android.accessibility.utils.SharedPreferencesUtils
-import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
@@ -131,8 +127,7 @@ class AssistantWakeService : Service() {
         worker.execute {
           val text = runCatching {
             if (token != generation || destroyed || AssistantInteraction.isBusy()) return@runCatching null
-            val engine = FeaturePlugins.newEngine(this, FeaturePlugins.DICTATION, FeaturePlugins.ZIPFORMER_CLASS,
-              SpeechTranscriber::class.java, arrayOf(File::class.java), ZipformerModels.get(this).directory)
+            val engine = AssistantRecognition.newEngine(this)
             recognizer = engine
             try { engine?.transcribe(utterance, "vi") } finally { recognizer = null }
           }.getOrNull()

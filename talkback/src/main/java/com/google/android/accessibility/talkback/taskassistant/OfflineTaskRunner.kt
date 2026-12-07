@@ -97,6 +97,8 @@ internal class OfflineTaskRunner(
     is OfflineTaskCommand.Toggle -> listOf(OfflineScreenStep.Toggle(command.label, command.checked),
       OfflineScreenStep.VerifyToggle(command.label, command.checked))
     is OfflineTaskCommand.Item -> listOf(OfflineScreenStep.Item(command.index, command.video))
+    is OfflineTaskCommand.ScreenItem -> listOf(OfflineScreenStep.ScreenItem(command.index))
+    OfflineTaskCommand.ReadScreen -> listOf(OfflineScreenStep.ReadScreen)
     is OfflineTaskCommand.Media -> listOf(OfflineScreenStep.Media(command.playing), OfflineScreenStep.VerifyMediaState(command.playing))
     is OfflineTaskCommand.Search -> listOf(OfflineScreenStep.SearchCurrent,
       OfflineScreenStep.EnterCurrentQuery(command.query), OfflineScreenStep.SubmitSearch(command.query))
@@ -300,6 +302,7 @@ internal class OfflineTaskRunner(
       step is OfflineScreenStep.LongClickLabel ||
       step is OfflineScreenStep.SystemNav ||
       step is OfflineScreenStep.Item ||
+      step is OfflineScreenStep.ScreenItem ||
       step is OfflineScreenStep.SubmitSearch
 
   private data class StepOutcome(
@@ -442,7 +445,7 @@ internal class OfflineTaskRunner(
       step is OfflineScreenStep.LongClickLabel ||
       step is OfflineScreenStep.FocusLabel ||
       step is OfflineScreenStep.Toggle ||
-      step is OfflineScreenStep.ReadLabel
+      step is OfflineScreenStep.ReadLabel || step is OfflineScreenStep.ReadScreen
 
   private fun finishText(message: String?) {
     AssistantRequestTrace.note(if (message == null) "offline_finished" else "offline_failed")

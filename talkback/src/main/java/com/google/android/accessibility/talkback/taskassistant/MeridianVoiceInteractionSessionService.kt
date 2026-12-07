@@ -28,8 +28,6 @@ import android.os.Handler
 import android.os.Looper
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
-import com.google.android.accessibility.talkback.TalkBackService
-import com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
 
 class MeridianVoiceInteractionSessionService : VoiceInteractionSessionService() {
   override fun onNewSession(args: Bundle?): VoiceInteractionSession = MeridianVoiceInteractionSession(this)
@@ -86,11 +84,8 @@ class MeridianVoiceInteractionSession(context: Context) : VoiceInteractionSessio
     if (!AssistantAvailability.available(context)) { hide(); return }
     dispatched = true
     main.removeCallbacks(launch)
-    val service = TalkBackService.getInstance()
-    if (locked() || service == null || !TalkBackService.isServiceActive()) {
-      if (locked()) MeridianAssistContext.clear()
-      startAssistantActivity(Intent(context, AssistantConversationActivity::class.java).putExtra("listen", true))
-    } else if (!service.startAssistantVoiceListening()) MeridianAssistantIntegration.triggerAssistant(context, null)
+    if (locked()) MeridianAssistContext.clear()
+    startAssistantActivity(Intent(context, AssistantConversationActivity::class.java).putExtra("listen", true))
   }
 
   override fun onDirectActionsInvalidated(activityId: ActivityId) {

@@ -18,13 +18,10 @@ class TaskScreenReader(private val service: AccessibilityService) {
   private val sequence = AtomicLong()
 
   fun read(includeStructure: Boolean = false): CapturedTaskScreen {
-    val windows = service.windows.orEmpty().filter {
-      it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD
-    }
-    val window = windows.firstOrNull { it.isActive } ?: windows.firstOrNull { it.isFocused }
-      ?: windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-      ?: error("Không có cửa sổ ứng dụng")
-    val root = window.root?.let(AccessibilityNodeInfoCompat::wrap) ?: error("Ứng dụng chưa cung cấp nội dung màn hình")
+    val window = foregroundWindow()
+    val root = (window?.root ?: service.rootInActiveWindow)?.let(AccessibilityNodeInfoCompat::wrap)
+      ?: error("Ứng dụng chưa cung cấp nội dung màn hình")
+    val windowId = root.windowId
     val nodes = mutableListOf<TaskNode>()
     val handles = LinkedHashMap<String, AccessibilityNodeInfoCompat>()
     val pending = ArrayDeque<Pair<AccessibilityNodeInfoCompat, String?>>()
@@ -66,13 +63,13 @@ class TaskScreenReader(private val service: AccessibilityService) {
         nodes += TaskNode("assist_context", reference, "", "AssistContent", emptySet())
       }
     }
-    val title = window.title?.toString().orEmpty()
+    val title = window?.title?.toString().orEmpty()
     nodes += MeridianDirectActions.nodes(packageName)
     val fingerprint = run {
-      val signature = "$packageName:${window.id}:$title:${nodes.filter { it.label.isNotBlank() || it.actions.isNotEmpty() }.joinToString { it.json().apply { remove("id") }.toString() }}"
+      val signature = "$packageName:$windowId:$title:${nodes.filter { it.label.isNotBlank() || it.actions.isNotEmpty() }.joinToString { it.json().apply { remove("id") }.toString() }}"
       MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }
     }
-    return CapturedTaskScreen(TaskScreen(sequence.incrementAndGet(), packageName, title, fingerprint, nodes, pending.isNotEmpty()), window.id, handles)
+    return CapturedTaskScreen(TaskScreen(sequence.incrementAndGet(), packageName, title, fingerprint, nodes, pending.isNotEmpty()), windowId, handles)
   }
 
   fun mediaPlaying(packageName: String, expectedTitle: String? = null): Boolean? = runCatching {
@@ -154,7 +151,18 @@ class TaskScreenReader(private val service: AccessibilityService) {
     return parts.distinct().joinToString("; ").take(400)
   }
 
+  private fun foregroundWindow(): AccessibilityWindowInfo? {
+    val windows = service.windows.orEmpty().filter {
+      it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD
+    }
+    return windows.firstOrNull { it.isActive } ?: windows.firstOrNull { it.isFocused }
+      ?: windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+  }
+
   fun matches(capture: CapturedTaskScreen, id: String): Boolean {
+    val currentRoot = foregroundWindow()?.root ?: service.rootInActiveWindow
+    if (currentRoot != null && (currentRoot.windowId != capture.windowId ||
+      currentRoot.packageName?.toString() != capture.screen.packageName)) return false
     val node = capture.handles[id] ?: return false
     if (!node.refresh() || !node.isVisibleToUser || !node.isEnabled || isPrivateInput(node) || node.windowId != capture.windowId ||
       node.packageName?.toString() != capture.screen.packageName) return false

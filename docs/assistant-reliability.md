@@ -166,7 +166,7 @@ Offline Dictation packages contain the verified Vietnamese Zipformer files.
 Runtime selection prefers the complete installed package assets and falls back
 to a complete legacy download for compatibility. Package installation does not
 start a second model download. Removing a legacy model cannot delete package
-assets. The speech row opens the store for package installation or updates.
+assets. Assistant recognition is bundled independently in the Assistant package; it has no separate settings row or Offline Dictation dependency.
 Assistant speech synthesis voices and optional local AI models remain separate.
 
 CI regression coverage includes question routing without AI, time-zone and date
@@ -194,3 +194,33 @@ location data remains unavailable while the phone is locked or the reader is
 inactive. Position updates occur on demand, without continuous background
 tracking. Regression tests cover persistence, invalid fixes, movement, old-data
 disclosure and named-versus-current query routing.
+
+
+## Assistant recognition ownership and live screen commands
+
+Assistant recognition uses its own installed package assets and the shared
+Zipformer implementation compiled into that package. Both local and online task
+AI use the same Vietnamese recognizer. Task recording, the system conversation,
+app prompts and wake listening use this recognizer without falling back to the
+screen reader dictation settings or Android's external recognition activity.
+The normal screen reader voice reads responses when the assistant synthesis
+voice is unavailable. Speech output and recognition are independent concerns.
+
+The Assistant package's CI verifies the compiled recognizer descriptor and every
+bundled model file against the pinned length and SHA-256. The same feature and
+token tests run for the Assistant and Offline Dictation packages. The screen
+reader's standalone dictation feature keeps its separate package and settings.
+
+Read-screen requests run locally through the accessibility screen capture.
+Clickable items are numbered by their visible position; screen reading and
+ordinal clicking share the same index, including screens without collections.
+The accented click verb `nhấp` cannot become a typing command. Reading includes
+static text, excludes password fields, and explicitly reports missing or
+truncated content. Item clicks retain the existing confirmation and fresh-node
+guards. A changed foreground window invalidates the captured target.
+
+The system assistant closes its conversation activity before executing screen
+requests, so that reading and clicking target the user's underlying app. Capture
+can use the active root when the window inventory is unavailable. Secure or
+inaccessible app content is reported unavailable; the assistant cannot override
+Android's restrictions.

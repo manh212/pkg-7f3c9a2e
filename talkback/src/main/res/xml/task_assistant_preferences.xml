@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
     <PreferenceCategory android:key="assistant_category_behavior" android:title="Giọng nói">
-        <Preference android:key="assistant_offline_voice" android:title="Nhận giọng tiếng Việt" />
         <Preference android:key="assistant_voice" android:title="Giọng nói trợ lý" />
         <SwitchPreferenceCompat android:key="pref_voice_commands_continuous" android:title="Nghe lệnh liên tục" android:defaultValue="false" />
         <SwitchPreferenceCompat android:key="pref_echo_recognized_text_speech_key" android:title="Đọc lại lời đã nhận" android:defaultValue="false" />

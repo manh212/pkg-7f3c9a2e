@@ -12,6 +12,8 @@ internal sealed interface OfflineTaskCommand {
   data class ClearInput(val label: String = "") : OfflineTaskCommand
   data class Toggle(val label: String, val checked: Boolean) : OfflineTaskCommand
   data class Item(val index: Int, val video: Boolean = false) : OfflineTaskCommand
+  data class ScreenItem(val index: Int) : OfflineTaskCommand
+  data object ReadScreen : OfflineTaskCommand
   data class Search(val query: String) : OfflineTaskCommand
   data class Media(val playing: Boolean) : OfflineTaskCommand
   data class Sequence(val commands: List<OfflineTaskCommand>) : OfflineTaskCommand
@@ -27,7 +29,7 @@ internal sealed interface OfflineTaskCommand {
 
   companion object {
     private const val NUMBER = "(\\d{1,2}|mot|nhat|hai|ba|bon|nam|sau|bay|tam|chin|muoi|dau\\s+tien)"
-    private val leadingPoliteness = Regex("^(?:hay|vui\\s+long|ban|meridian|tro\\s+ly|giup\\s+(?:toi|minh)|gium\\s+(?:toi|minh)|cho\\s+(?:toi|minh))\\s+")
+    private val leadingPoliteness = Regex("^(?:hay|vui\\s+long|ban|(?:meridian|tro\\s+ly)(?:\\s+oi)?|giup\\s+(?:toi|minh)|gium\\s+(?:toi|minh)|cho\\s+(?:toi|minh))\\s+")
     private val trailingPoliteness = Regex("\\s+(?:giup\\s+(?:toi|minh)|gium\\s+(?:toi|minh)|cho\\s+(?:toi|minh)|giup|gium|di|nhe|nha|voi|nao)$")
 
     private val backCmd = Regex("^(?:quay\\s+lai|tro\\s+lai|tro\\s+ve|lui\\s+lai|quay\\s+ve|back)$")
@@ -48,7 +50,9 @@ internal sealed interface OfflineTaskCommand {
     private val namedInput = Regex("(?:nhap|dien|go)\\s+(?:vao\\s+)?o\\s+(.+?)(?:\\s*[:;,]\\s*|\\s+(?:voi\\s+)?noi\\s+dung\\s+)(.+)", RegexOption.DOT_MATCHES_ALL)
     private val append = Regex("(?:them|viet\\s+them|nhap\\s+them)\\s+(.+)", RegexOption.DOT_MATCHES_ALL)
     private val toggle = Regex("(bat|tat)(?:\\s+(?:nut|tuy\\s+chon|cong\\s+tac|cai))?\\s+(.+)")
-    private val item = Regex("(?:mo|chon|bam|nhan|phat)(?:\\s+vao)?\\s+(muc|ket\\s+qua(?:\\s+tim\\s+kiem)?|video)(?:\\s+thu)?\\s+$NUMBER")
+    private val item = Regex("(?:mo|chon|bam|nhan|cham|phat)(?:\\s+vao)?\\s+(muc|ket\\s+qua(?:\\s+tim\\s+kiem)?|video)(?:\\s+thu)?\\s+$NUMBER(?:\\s+tren\\s+man\\s+hinh(?:\\s+hien\\s+tai)?)?")
+    private val screenClick = Regex("nhap(?:\\s+vao)?\\s+(?:muc|nut)(?:\\s+thu)?\\s+$NUMBER(?:\\s+tren\\s+man\\s+hinh(?:\\s+hien\\s+tai)?)?")
+    private val readScreen = Regex("(?:(?:doc|xem|cho toi biet) )?(?:tren )?man hinh(?: hien tai)?(?: (?:co gi|co nhung gi|dang co gi))?|(?:doc|xem) (?:het |tat ca |toan bo )?(?:noi dung (?:tren |cua )?)?man hinh(?: hien tai)?")
     private val search = Regex("tim(?:\\s+kiem)?\\s+(.+)", RegexOption.DOT_MATCHES_ALL)
     private val connector = Regex("\\s*[,;]\\s*|\\s+(?:xong\\s+roi|sau\\s+do|tiep\\s+theo|roi|va)\\s+")
     private val quoted = Regex("\"[^\"]*\"|“[^”]*”", RegexOption.DOT_MATCHES_ALL)
@@ -238,12 +242,16 @@ internal sealed interface OfflineTaskCommand {
 
     private fun parseSingle(goal: String): OfflineTaskCommand? {
       val raw = stripPoliteness(goal.trim())
-      if (raw.isEmpty()) return null
+      if (raw.isEmpty() || raw.lowercase(Locale.ROOT).startsWith("nhắn ")) return null
       val folded = fold(raw)
       if (raw.length != folded.length) return null
       fun MatchResult.part(index: Int): String = groups[index]?.range?.let { raw.substring(it) }?.trim().orEmpty()
 
       val command = folded.trimEnd('.', '!', '?').trimEnd()
+      if (readScreen.matches(command)) return ReadScreen
+      if (raw.lowercase(Locale.ROOT).startsWith("nhấp ")) {
+        screenClick.matchEntire(command)?.let { return ScreenItem(ordinal(it.groupValues[1]) ?: return null) }
+      }
       if (backCmd.matches(command)) return Back
       homeWidgetRead.matchEntire(command)?.let {
         val label = it.part(1)
@@ -283,7 +291,7 @@ internal sealed interface OfflineTaskCommand {
 
       item.matchEntire(command)?.let {
         val index = ordinal(it.groupValues[2]) ?: return null
-        return Item(index, it.groupValues[1] == "video")
+        return if (it.groupValues[1] == "muc") ScreenItem(index) else Item(index, it.groupValues[1] == "video")
       }
       search.matchEntire(command)?.let {
         val query = it.part(1)

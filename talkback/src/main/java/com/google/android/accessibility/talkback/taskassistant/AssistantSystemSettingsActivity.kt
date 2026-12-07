@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
-import com.google.android.accessibility.talkback.dictation.ZipformerModels
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.preference.BasePreferencesActivity
 
@@ -54,8 +53,7 @@ object AssistantWakeSettings {
   fun problem(context: android.content.Context): String? = when {
     !AssistantAvailability.available(context) -> "Hãy bật trình đọc màn hình Meridian trước"
     !MeridianVoiceInteractionService.isDefaultAssistant(context) -> "Hãy chọn Meridian làm trợ lý mặc định trước"
-    !ZipformerModels.get(context).isInstalled() -> "Hãy cài hoặc cập nhật Nhập giọng nói ngoại tuyến trong Kho ứng dụng"
-    !com.google.android.accessibility.talkback.appstore.FeaturePlugins.isOfflineDictationInstalled(context) -> "Hãy cài Nhập giọng nói ngoại tuyến trong Kho ứng dụng"
+    !AssistantRecognition.ready(context) -> "Hãy cài hoặc cập nhật Trợ lý Meridian trong Kho ứng dụng"
     !validPhrase(phrase(context)) -> "Từ đánh thức chưa hợp lệ"
     else -> null
   }

@@ -20,12 +20,14 @@ internal object FeaturePlugins {
   const val COLOR = "live_color"
   const val LIGHT = "live_light"
   const val DICTATION = "offline_dictation"
+  const val ASSISTANT = "meridian_assistant"
   const val DOCUMENT_LABEL = "live_document_label"
   const val LOTTERY = "live_lottery"
   const val PEOPLE = "live_people"
   const val DOORS = "live_doors"
   const val STANDALONE_API = 7
   private const val PACKAGE = "com.google.android.accessibility.talkback.plugins"
+  const val ASSISTANT_CLASS = "$PACKAGE.MeridianAssistantPlugin"
   const val CURRENCY_CLASS = "$PACKAGE.CurrencyReaderPluginEngine"
   const val OBJECT_FINDER_CLASS = "$PACKAGE.ObjectFinderPluginEngine"
   const val COLOR_CLASS = "$PACKAGE.LiveColorPluginEngine"
@@ -129,11 +131,14 @@ internal object FeaturePlugins {
     return engine
   }
 
+  internal fun acceptsEngine(id: String, entryClass: String?, requestedClass: String): Boolean =
+    entryClass == requestedClass ||
+      id == DICTATION && entryClass == ZIPFORMER_CLASS && requestedClass == SODA_CLASS ||
+      id == ASSISTANT && entryClass == ASSISTANT_CLASS && requestedClass == ZIPFORMER_CLASS
+
   fun load(context: Context, id: String, className: String): Class<*>? {
     val manifest = PluginManager.readManifest(context, id) ?: return null
-    if (manifest.type != PluginManager.TYPE_FEATURE ||
-        (manifest.entryClass != className &&
-          !(id == DICTATION && manifest.entryClass == ZIPFORMER_CLASS && className == SODA_CLASS))) {
+    if (manifest.type != PluginManager.TYPE_FEATURE || !acceptsEngine(id, manifest.entryClass, className)) {
       return null
     }
     return PluginManager.loadClassOrNull(context, id, className)

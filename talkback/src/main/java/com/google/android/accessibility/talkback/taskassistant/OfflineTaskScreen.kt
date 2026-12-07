@@ -19,6 +19,8 @@ internal sealed interface OfflineScreenStep {
   data class Toggle(val label: String, val checked: Boolean) : OfflineScreenStep
   data class VerifyToggle(val label: String, val checked: Boolean) : OfflineScreenStep
   data class Item(val index: Int, val video: Boolean = false) : OfflineScreenStep
+  data class ScreenItem(val index: Int) : OfflineScreenStep
+  data object ReadScreen : OfflineScreenStep
   data class Drag(val label: String, val direction: String) : OfflineScreenStep
   data class Media(val playing: Boolean) : OfflineScreenStep
   data class VerifyMediaState(val playing: Boolean, val title: String? = null) : OfflineScreenStep
@@ -62,6 +64,15 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     is OfflineScreenStep.Toggle -> toggle(step.label, step.checked, verify = false)
     is OfflineScreenStep.VerifyToggle -> toggle(step.label, step.checked, verify = true)
     is OfflineScreenStep.Item -> if (step.video) firstMedia(null, step.index) else item(step.index)
+    is OfflineScreenStep.ScreenItem -> {
+      val target = AssistantScreenIndex.items(screen).getOrNull(step.index - 1)
+      when {
+        screen.truncated -> Decision.Speak("Chưa lấy được hết màn hình để xác định thứ tự mục. Hãy cuộn rồi thử lại")
+        target == null -> Decision.Speak("Không có mục thứ ${step.index} có thể nhấn trên màn hình")
+        else -> act(CLICK, target, spokenLabel = target.label)
+      }
+    }
+    OfflineScreenStep.ReadScreen -> Decision.Speak(AssistantScreenIndex.describe(screen))
     is OfflineScreenStep.Drag -> drag(step.label, step.direction)
     is OfflineScreenStep.Media -> mediaControl(step.playing)
     is OfflineScreenStep.VerifyMediaState -> verifyMediaState(step.playing, step.title)

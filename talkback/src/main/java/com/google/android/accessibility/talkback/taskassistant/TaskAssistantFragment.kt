@@ -75,13 +75,11 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
     super.onStart()
     val ctx = context ?: return
     com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceModels.get(ctx).addListener(speechChanged)
-    com.google.android.accessibility.talkback.dictation.ZipformerModels.get(ctx).addListener(speechChanged)
   }
 
   override fun onStop() {
     context?.let { ctx ->
       com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceModels.get(ctx).removeListener(speechChanged)
-      com.google.android.accessibility.talkback.dictation.ZipformerModels.get(ctx).removeListener(speechChanged)
     }
     super.onStop()
   }
