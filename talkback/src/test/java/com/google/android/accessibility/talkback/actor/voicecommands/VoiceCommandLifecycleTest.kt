@@ -198,6 +198,21 @@ class VoiceCommandLifecycleTest {
     assertEquals(1, cancels)
   }
 
+  @Test fun manualCancellationInvalidatesPluginRecoveryBeforeItsRejectionCallback() {
+    val (_, processor) = processor()
+    PluginShadow.pending = true
+    var resumed = false
+    assertTrue(processor.requestConfirmationFromAssistant("Thử lại?", {}, {
+      if (PluginShadow.pending) {
+        resumed = true
+        processor.requestAnswerFromAssistant("Bạn muốn đổi thế nào?") {}
+      }
+    }))
+    processor.cancelAllWork()
+    assertFalse(resumed)
+    assertFalse(processor.hasPendingWork())
+  }
+
   @Test fun cancellingAFreeAnswerReportsNullOnce() {
     val (_, processor) = processor()
     val answers = mutableListOf<String?>()

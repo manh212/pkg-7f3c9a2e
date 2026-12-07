@@ -1880,9 +1880,9 @@ public class VoiceCommandProcessor {
       AssistantSoundEffects.stopAiThinkingPulse();
     } else if (ownPending) reportVoiceEvent("cancel");
     com.google.android.accessibility.talkback.taskassistant.TaskAssistant.cancelFromUser();
+    com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.cancelPending(service);
     cancelPendingConfirmation();
     cancelRunningWork();
-    com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.cancelPending(service);
     com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.clearConversation(service);
     com.google.android.accessibility.talkback.taskassistant.AssistantRequestTrace.note("cancelled");
   }
