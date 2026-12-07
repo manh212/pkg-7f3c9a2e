@@ -4,7 +4,7 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
-import androidx.test.core.app.ApplicationProvider
+import org.robolectric.RuntimeEnvironment
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class)
 class RecorderConsentManifestTest {
   @Test fun consentParentCanKeepTheSystemDialogInItsTask() {
-    val app = ApplicationProvider.getApplicationContext<Application>()
+    val app = RuntimeEnvironment.getApplication()
     val info = app.packageManager.getActivityInfo(
       ComponentName(app, "vn.ghiam.cuocgoi.QuickRecordActivity"),
       PackageManager.MATCH_DISABLED_COMPONENTS,
