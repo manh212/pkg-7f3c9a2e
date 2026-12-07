@@ -88,6 +88,8 @@ class TimerSettingsStructureTest {
       listOf(
         "pref_stopwatch_sound",
         "pref_stopwatch_sound_choice",
+        "pref_stopwatch_start_sound_choice",
+        "pref_stopwatch_stop_sound_choice",
         "pref_stopwatch_vibration",
         "pref_stopwatch_speech",
         "pref_stopwatch_interval_minutes",

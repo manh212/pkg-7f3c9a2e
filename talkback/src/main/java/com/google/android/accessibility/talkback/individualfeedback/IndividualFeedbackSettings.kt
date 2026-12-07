@@ -286,7 +286,6 @@ object IndividualFeedbackSettings {
    * first names are renamed.
    */
   fun migrate(prefs: SharedPreferences) {
-    SemanticSoundEvents.migrateMuted(prefs)
     val muted = stringSet(prefs, PREF_MUTED_VIBRATIONS)
     if (OLD_SELECTION_VIBRATION in muted) {
       prefs
@@ -347,6 +346,7 @@ object IndividualFeedbackSettings {
         .putBoolean(PREF_EDGE_GESTURE_SPLIT, true)
         .apply()
     }
+    SemanticSoundEvents.migrateMuted(prefs)
   }
 
   private fun renameEdgeGestureSwitches(

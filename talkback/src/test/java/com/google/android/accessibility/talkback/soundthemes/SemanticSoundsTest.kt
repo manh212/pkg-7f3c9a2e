@@ -97,6 +97,12 @@ class SemanticSoundsTest {
       .containsAll(listOf("screen_on", "screen_off")))
   }
 
+  @Test fun aMutedClickDoesNotSilencePreviouslyIndependentModuleSounds() {
+    prefs.edit().putStringSet(IndividualFeedbackSettings.PREF_MUTED_SOUNDS, setOf("tick")).commit()
+    IndividualFeedbackSettings.migrate(prefs)
+    assertEquals(setOf("tick"), IndividualFeedbackSettings.mutedSoundResources(prefs))
+  }
+
   @Test fun everyNewEventHasItsOwnFileAndClockKeepsItsLegacyAlias() {
     SemanticSoundEvents.parents.keys.forEach { key ->
       assertTrue(key, SoundThemes.SOUND_KEYS.contains(key))

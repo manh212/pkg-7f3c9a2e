@@ -26,7 +26,9 @@ import com.google.android.accessibility.talkback.controlsounds.ControlSounds
  */
 object SoundVibrations {
   /** Sounds that play without a vibration: screen on. */
-  val WITHOUT_VIBRATION: Set<String> = setOf("lib_new_clock", "clock_announcement")
+  val WITHOUT_VIBRATION: Set<String> =
+    setOf("lib_new_clock", "clock_announcement", "countdown_finished") +
+      SemanticSoundEvents.parents.filterValues { it.isEmpty() }.keys
 
   /**
    * The switches of vibrations that only sound themes give, by sound resource name: each kind of

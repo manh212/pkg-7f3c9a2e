@@ -18,32 +18,32 @@ object SemanticSoundEvents {
     "keyboard_passthrough_on" to "chime_up",
     "keyboard_passthrough_off" to "chime_down",
     "navigation_boundary" to "complete",
-    "photo_ready" to "window_state",
+    "photo_ready" to "",
     "photo_found" to "chime_up",
-    "photo_alignment_outer" to "tick",
-    "photo_alignment_near" to "tick",
+    "photo_alignment_outer" to "",
+    "photo_alignment_near" to "",
     "photo_alignment_locked" to "chime_up",
-    "photo_countdown" to "tick",
-    "photo_shutter" to "tick",
+    "photo_countdown" to "",
+    "photo_shutter" to "",
     "photo_saved" to "complete",
     "photo_deleted" to "chime_down",
     "photo_cancelled" to "chime_down",
-    "photo_error" to "tick",
-    "call_limit_warning" to "tick",
-    "launcher_macro_wait" to "loading",
-    "recorder_started" to "tick",
-    "recorder_paused" to "tick",
-    "recorder_resumed" to "tick",
-    "recorder_stopped" to "tick",
-    "recorder_countdown" to "tick",
-    "vietnamese_key" to "tick",
-    "vietnamese_space" to "tick",
-    "vietnamese_delete" to "tick",
-    "vietnamese_enter" to "tick",
-    "braille_key" to "tick",
-    "braille_capital" to "tick",
-    "braille_space" to "tick",
-    "device_unlocked" to "volume_beep",
+    "photo_error" to "",
+    "call_limit_warning" to "",
+    "launcher_macro_wait" to "",
+    "recorder_started" to "",
+    "recorder_paused" to "",
+    "recorder_resumed" to "",
+    "recorder_stopped" to "",
+    "recorder_countdown" to "",
+    "vietnamese_key" to "",
+    "vietnamese_space" to "",
+    "vietnamese_delete" to "",
+    "vietnamese_enter" to "",
+    "braille_key" to "",
+    "braille_capital" to "",
+    "braille_space" to "",
+    "device_unlocked" to "",
     "action_failed" to "complete",
   )
 
@@ -54,7 +54,7 @@ object SemanticSoundEvents {
       return
     }
     val muted = prefs.getStringSet(IndividualFeedbackSettings.PREF_MUTED_SOUNDS, emptySet()).orEmpty().toMutableSet()
-    parents.forEach { (event, parent) -> if (parent in muted) muted.add(event) }
+    parents.forEach { (event, parent) -> if (parent.isNotEmpty() && parent in muted) muted.add(event) }
     prefs.edit().putStringSet(IndividualFeedbackSettings.PREF_MUTED_SOUNDS, muted)
       .putBoolean("pref_semantic_sound_mutes_migrated", true).apply()
   }

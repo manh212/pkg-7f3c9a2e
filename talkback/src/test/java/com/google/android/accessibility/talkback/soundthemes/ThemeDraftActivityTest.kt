@@ -17,7 +17,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import androidx.appcompat.app.AlertDialog
-import androidx.preference.PreferenceCategory
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -53,12 +52,9 @@ class ThemeDraftActivityTest {
     // "edits are refused after discard" check now taps a sound row instead:
     // no choices dialog may appear once the draft is discarded.
     val screen = fragment.preferenceScreen
-    val soundsCategory = (0 until screen.preferenceCount)
-      .map { screen.getPreference(it) }
-      .filterIsInstance<PreferenceCategory>()
-      .single()
+    val soundRow = screen.findPreference<androidx.preference.Preference>("pref_theme_sound_focus")!!
     val dialogBefore = ShadowDialog.getLatestDialog()
-    soundsCategory.getPreference(0).performClick()
+    soundRow.performClick()
     shadowOf(Looper.getMainLooper()).idle()
     assertSame(dialogBefore, ShadowDialog.getLatestDialog())
     fragment.executor.submit {}.get()
