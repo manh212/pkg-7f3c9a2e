@@ -12,7 +12,7 @@ object AssistantLanguage {
     !Regex("<<[^>]*>>|<\\|[^>]*\\|>|\\[(?:unk|noise|silence)]", RegexOption.IGNORE_CASE).containsMatchIn(text) &&
     text.any(Char::isLetterOrDigit)
 
-  @JvmStatic fun query(text: String): String = AssistantRuntimeBridge.optional<String>("AssistantLanguage", "query", text) ?: key(text)
+  @JvmStatic fun query(text: String): String = AssistantRuntimeBridge.optional<String>("AssistantLanguage", "query", text) ?: text
   @JvmStatic fun pluginCommand(text: String): String = AssistantRuntimeBridge.optional<String>("AssistantLanguage", "pluginCommand", text) ?: text
   @JvmStatic fun informationQuestion(text: String): Boolean = AssistantRuntimeBridge.optional<Boolean>("AssistantLanguage", "informationQuestion", text) ?: false
   @JvmStatic fun affirmative(text: String): Boolean = AssistantRuntimeBridge.optional<Boolean>("AssistantLanguage", "affirmative", text) ?: false

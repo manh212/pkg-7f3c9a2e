@@ -38,4 +38,9 @@ class AssistantLanguageTest {
     assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Open("Google"),
       OfflineTaskCommand.Click("Tìm kiếm"), OfflineTaskCommand.Input("thời tiết Hà Nội"))), plan)
   }
+  @Test fun queryNormalizationPreservesArithmeticAndPunctuationInsideUserContent() {
+    assertEquals("ngày mai là thứ mấy", AssistantLanguage.query("Vậy thì, ngày mai là thứ mấy?"))
+    assertEquals("tính 0,1 + 0,2", AssistantLanguage.query("Tính 0,1 + 0,2"))
+    assertEquals("2 * (3 - 1)", AssistantLanguage.query("2 * (3 - 1)?"))
+  }
 }

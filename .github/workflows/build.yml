@@ -104,7 +104,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: manh212/meridian-data
-          ref: 9337062f65839f24a9f9392cbfa1271e80d52891
+          ref: 7dbcda255dc5227ce79297a1469ece27d54f9285
           path: assistant-runtime
           sparse-checkout: feature-modules/meridian_assistant/src/main/java/com/google/android/accessibility/talkback/plugins/runtime
 
