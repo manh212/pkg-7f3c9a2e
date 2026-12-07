@@ -232,7 +232,8 @@ A physical touch, motion-down event or recognized gesture ends the active
 continuous-listening session. Stopping clears queued recognition restarts,
 pending answer listening and the microphone session. The preference remains the
 default for the next explicitly started session; it cannot restart the current
-session after manual interruption. Synthetic gestures sent by Meridian are
+session after manual interruption. Manual interruption preserves an open task
+form while settling any pending voice-only answer. Synthetic gestures sent by Meridian are
 tracked until completion or cancellation and do not count as user interruption.
 
 The old TalkBack voice-command training page and its page mappings are removed,

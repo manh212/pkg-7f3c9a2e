@@ -109,6 +109,29 @@ class TaskAssistantEntryTest {
     assertEquals("example.app", reader.read().screen.packageName)
   }
 
+  @Test fun stoppingContinuousListeningByTouchPreservesTheOpenTaskForm() {
+    val service = Robolectric.buildService(TalkBackService::class.java).get()
+    service.setTheme(R.style.TalkBackSettings)
+    com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs.markPrompted(service)
+    TaskAssistant.closeService()
+    try {
+      TaskAssistant.show(service)
+      val assistant = TaskAssistant::class.java.getDeclaredField("instance").apply { isAccessible = true }.get(null)
+      val dialog = TaskAssistant::class.java.getDeclaredField("dialog").apply { isAccessible = true }.get(assistant) as AlertDialog
+      val processor = com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandProcessor(service, null, null, null, null)
+      processor.setPipeline(com.google.android.accessibility.talkback.Pipeline.FeedbackReturner { true })
+      val actor = com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandActor(service, processor, null,
+        com.google.android.accessibility.talkback.utils.SpeechRecognizerPerformer(service, 10000, true))
+      actor.setPipeline(com.google.android.accessibility.talkback.Pipeline.FeedbackReturner { true })
+      com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandActor::class.java.getDeclaredField("continuousActive")
+        .apply { isAccessible = true }.setBoolean(actor, true)
+      actor.onUserInteraction()
+      assertTrue(dialog.isShowing)
+    } finally {
+      TaskAssistant.closeService()
+    }
+  }
+
   @Test fun typedTextRunsThroughTheExecuteButton() {
     checkVoiceReview(offline = null)
   }

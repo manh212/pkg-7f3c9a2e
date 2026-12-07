@@ -1721,6 +1721,13 @@ public class VoiceCommandProcessor {
   }
 
   /** Drops a command waiting for confirmation without a word, e.g. after a recognition error. */
+  public void cancelVoiceDialogue() {
+    cancelPendingConfirmation();
+    java.util.function.Consumer<String> answer = pendingFreeAnswer;
+    pendingFreeAnswer = null;
+    if (answer != null) answer.accept(null);
+  }
+
   public void cancelPendingConfirmation() {
     rejectConfirmation();
     mainHandler.removeCallbacks(confirmationTimeout);

@@ -129,7 +129,10 @@ class VoiceCommandLifecycleTest {
     val main = field("mainHandler").get(actor) as android.os.Handler
     main.postDelayed(field("continuousRelisten").get(actor) as Runnable, 200)
     main.postDelayed(field("answerRelisten").get(actor) as Runnable, 200)
+    val answers = mutableListOf<String?>()
+    assertTrue(processor.requestAnswerFromAssistant("Trả lời?", { answers.add(it) }))
     actor.onUserInteraction()
+    assertEquals(listOf<String?>(null), answers)
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
     assertFalse(field("continuousActive").getBoolean(actor))
     assertFalse(field("awaitingAnswer").getBoolean(actor))

@@ -369,11 +369,15 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
   public void onUserInteraction() {
     if (continuousActive
         && !com.google.android.accessibility.talkback.gesture.SyntheticTouches.isDispatching()) {
-      stopListening();
+      stopSession(false);
     }
   }
 
   public void stopListening() {
+    stopSession(true);
+  }
+
+  private void stopSession(boolean cancelWork) {
     continuousActive = false;
     awaitingAnswer = false;
     relistenRequested = false;
@@ -382,7 +386,8 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     AssistantGreetings.cancelPendingGreeting();
     AssistantSoundEffects.stopAiThinkingPulse();
     speechRecognizerPerformer.cancelListening();
-    voiceCommandProcessor.cancelAllWork();
+    if (cancelWork) voiceCommandProcessor.cancelAllWork();
+    else voiceCommandProcessor.cancelVoiceDialogue();
   }
 
   /** Returns first run tutorial dialog for voice commands */
