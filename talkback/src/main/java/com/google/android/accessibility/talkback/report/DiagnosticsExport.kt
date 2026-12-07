@@ -144,6 +144,7 @@ object DiagnosticsExport {
     }
     out.append("== Assistant ==\n")
       .append(com.google.android.accessibility.talkback.taskassistant.TaskAssistant.diagnostics()).append('\n')
+      .append(com.google.android.accessibility.talkback.taskassistant.AssistantWakeService.diagnostics(appContext))
     audioSnapshot(appContext, out)
     out.append("== Last crash ==\n")
     out.append(CrashLog.read(appContext) ?: "None recorded in the last 7 days.")

@@ -33,6 +33,8 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
   override fun onResume() {
     super.onResume()
     val ctx = context ?: return
+    if (AssistantWakeSettings.enabled(ctx) && AssistantWakeSettings.problem(ctx) == null &&
+      ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) AssistantWakeService.start(ctx)
     val plugin = MeridianAssistantIntegration.getPlugin(ctx)
     if (plugin !== renderedPlugin) {
       rebuildFromPlugin()
@@ -75,13 +77,19 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
     super.onStart()
     val ctx = context ?: return
     com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceModels.get(ctx).addListener(speechChanged)
+    SharedPreferencesUtils.getSharedPreferences(ctx).registerOnSharedPreferenceChangeListener(wakeStateChanged)
   }
 
   override fun onStop() {
     context?.let { ctx ->
       com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceModels.get(ctx).removeListener(speechChanged)
+      SharedPreferencesUtils.getSharedPreferences(ctx).unregisterOnSharedPreferenceChangeListener(wakeStateChanged)
     }
     super.onStop()
+  }
+
+  private val wakeStateChanged = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    if (key == AssistantWakeService.STATE && isAdded) refreshSystemControls()
   }
 
   private var pendingWake = false
@@ -151,7 +159,10 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
     val ctx = context ?: return
     findPreference<Preference>("assistant_default_system")?.summary =
       if (MeridianVoiceInteractionService.isDefaultAssistant(ctx)) "Meridian" else "Chưa chọn Meridian"
-    findPreference<SwitchPreferenceCompat>(AssistantWakeSettings.ENABLED)?.isChecked = AssistantWakeSettings.enabled(ctx)
+    findPreference<SwitchPreferenceCompat>(AssistantWakeSettings.ENABLED)?.apply {
+      isChecked = AssistantWakeSettings.enabled(ctx)
+      summary = AssistantWakeService.status(ctx)
+    }
     findPreference<EditTextPreference>(AssistantWakeSettings.PHRASE)?.apply {
       text = AssistantWakeSettings.phrase(ctx)
       summary = text

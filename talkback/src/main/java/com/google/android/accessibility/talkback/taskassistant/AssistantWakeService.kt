@@ -26,7 +26,6 @@ import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
 import com.google.android.accessibility.talkback.dictation.SandflyDictation
 import com.google.android.accessibility.talkback.dictation.SpeechTranscriber
-import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
@@ -39,21 +38,34 @@ class AssistantWakeService : Service() {
   @Volatile private var recognizer: SpeechTranscriber? = null
   private var decoding = false
   @Volatile private var destroyed = false
+  @Volatile private var foregroundReady = false
+  @Volatile private var phase = "starting"
+  @Volatile private var busyReason = ""
   private var wakeLock: PowerManager.WakeLock? = null
   private var lastLock = 0L
   private val monitor = object : Runnable {
     override fun run() {
       if (destroyed) return
-      if (!AssistantAvailability.available(this@AssistantWakeService) || !AssistantWakeSettings.enabled(this@AssistantWakeService) ||
-        AssistantWakeSettings.problem(this@AssistantWakeService) != null ||
-        checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
-        DeviceLicenseManager.restricted(this@AssistantWakeService)) { stopSelf(); return }
+      if (!AssistantWakeSettings.enabled(this@AssistantWakeService)) { stopSelf(); return }
+      val problem = if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+        "microphone_permission" else AssistantWakeSettings.problem(this@AssistantWakeService)
+      if (problem != null) { fail("unavailable:$problem"); return }
       val audio = getSystemService(AudioManager::class.java)
-      val busy = AssistantInteraction.isBusy() || SandflyDictation.isListening ||
-        TaskAssistant.hasPendingWork() || com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.hasPendingWork() || AssistantVoiceSpeaker.get(this@AssistantWakeService).isSpeaking() ||
-        TalkBackService.getInstance()?.speechController?.isSpeaking == true ||
-        audio?.mode != AudioManager.MODE_NORMAL || audio.isMicrophoneMute
-      if (busy) stopCapture() else if (!decoding && recording == null) startCapture()
+      val reasons = buildList {
+        if (AssistantInteraction.isBusy()) add("interaction")
+        if (SandflyDictation.isListening) add("dictation")
+        if (TaskAssistant.hasPendingWork()) add("task")
+        if (com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.hasPendingWork()) add("query")
+        if (AssistantVoiceSpeaker.get(this@AssistantWakeService).isSpeaking() ||
+          TalkBackService.getInstance()?.speechController?.isSpeaking == true) add("speech")
+        if (audio == null || audio.mode != AudioManager.MODE_NORMAL) add("audio_mode")
+        if (audio?.isMicrophoneMute == true) add("microphone_muted")
+      }
+      busyReason = reasons.joinToString(",")
+      if (reasons.isNotEmpty()) {
+        trace("paused:$busyReason")
+        stopCapture()
+      } else if (!decoding && recording == null) startCapture()
       val now = SystemClock.elapsedRealtime()
       if (recording != null && now - lastLock > 8 * 60_000) {
         wakeLock?.acquire(10 * 60_000L)
@@ -66,6 +78,7 @@ class AssistantWakeService : Service() {
   override fun onCreate() {
     super.onCreate()
     instance = this
+    recordState(this, "starting")
     val manager = getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "Đánh thức trợ lý", NotificationManager.IMPORTANCE_LOW))
     val stop = PendingIntent.getService(this, 0, Intent(this, AssistantWakeService::class.java).setAction(STOP),
@@ -77,7 +90,9 @@ class AssistantWakeService : Service() {
       .setContentText("Đang chờ từ đánh thức trên điện thoại").setContentIntent(settings)
       .setOngoing(true).setOnlyAlertOnce(true).addAction(0, "Dừng nghe nền", stop).build()
     runCatching { ServiceCompat.startForeground(this, ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) }
-      .onFailure { destroyed = true; stopSelf() }
+      .onFailure { fail("foreground", it); return }
+    foregroundReady = true
+    recordState(this, "running")
     wakeLock = getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:assistant-wake")
       ?.apply { setReferenceCounted(false) }
   }
@@ -90,17 +105,33 @@ class AssistantWakeService : Service() {
     return START_NOT_STICKY
   }
 
+  private fun trace(next: String) {
+    if (phase == next) return
+    phase = next
+    AssistantRequestTrace.note("wake=$next")
+  }
+
+  private fun fail(stage: String, error: Throwable? = null) {
+    destroyed = true
+    recordState(this, "failed", stage + (error?.javaClass?.simpleName?.let { ":$it" } ?: ""))
+    stopSelf()
+  }
+
   @SuppressLint("MissingPermission")
   private fun startCapture() {
     if (destroyed) return
     val token = generation
     val minimum = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-    if (minimum <= 0) { stopSelf(); return }
-    val recorder = runCatching { AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
-      AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, 6400)) }.getOrNull()
-    if (recorder == null || recorder.state != AudioRecord.STATE_INITIALIZED) { recorder?.release(); stopSelf(); return }
-    if (runCatching { recorder.startRecording() }.isFailure) { recorder.release(); stopSelf(); return }
+    if (minimum <= 0) { fail("audio_buffer:$minimum"); return }
+    val created = runCatching { AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
+      AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, 6400)) }
+    val recorder = created.getOrNull()
+    if (recorder == null || recorder.state != AudioRecord.STATE_INITIALIZED) { recorder?.release(); fail("audio_initialization", created.exceptionOrNull()); return }
+    val started = runCatching { recorder.startRecording() }
+    if (started.isFailure) { recorder.release(); fail("audio_start", started.exceptionOrNull()); return }
+    if (recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) { recorder.release(); fail("audio_not_recording"); return }
     recording = recorder
+    trace("listening")
     if (wakeLock?.isHeld != true) { wakeLock?.acquire(10 * 60_000L); lastLock = SystemClock.elapsedRealtime() }
     worker.execute {
       val segment = WakeAudioSegmenter()
@@ -114,6 +145,9 @@ class AssistantWakeService : Service() {
           samples = segment.accept(buffer, count)
           if (samples != null) break
         }
+      } catch (error: RuntimeException) {
+        failed = true
+        if (token == generation && !destroyed) AssistantRequestTrace.note("wake=audio_read_failed:${error.javaClass.simpleName}")
       } finally {
         runCatching { recorder.stop() }
         recorder.release()
@@ -122,23 +156,29 @@ class AssistantWakeService : Service() {
         if (token != generation || destroyed) return@post
         if (recording === recorder) recording = null
         wakeLock?.takeIf { it.isHeld }?.release()
-        if (failed) { stopSelf(); return@post }
+        if (failed) { fail("audio_read"); return@post }
         val utterance = samples ?: return@post
         decoding = true
+        trace("decoding samples=${utterance.size}")
         worker.execute {
           val text = runCatching {
             if (token != generation || destroyed || AssistantInteraction.isBusy()) return@runCatching null
             val engine = AssistantRecognition.newEngine(this)
+              ?: error("Assistant recognizer unavailable")
             recognizer = engine
-            try { engine?.transcribe(utterance, "vi") } finally { recognizer = null }
-          }.getOrNull()
+            try { engine.transcribe(utterance, "vi") } finally { recognizer = null }
+          }.onFailure { AssistantRequestTrace.note("wake=decode_failed:${it.javaClass.simpleName}") }.getOrNull()
           utterance.fill(0f)
           main.post {
             decoding = false
+            if (token == generation && !destroyed) {
+              AssistantRequestTrace.note("wake=decoded chars=${text?.length ?: 0} matched=${text != null && AssistantWakeSettings.matches(text, AssistantWakeSettings.phrase(this@AssistantWakeService))}")
+            }
             if (token == generation && !destroyed && !AssistantInteraction.isBusy() &&
               text != null && AssistantWakeSettings.matches(text, AssistantWakeSettings.phrase(this))) {
               generation++
-              MeridianVoiceInteractionService.wake()
+              val opened = MeridianVoiceInteractionService.wake(this@AssistantWakeService)
+              AssistantRequestTrace.note("wake=matched opened=$opened")
             }
           }
         }
@@ -159,7 +199,10 @@ class AssistantWakeService : Service() {
     destroyed = true
     main.removeCallbacksAndMessages(null)
     stopCapture()
-    if (instance === this) instance = null
+    if (instance === this) {
+      instance = null
+      if (SharedPreferencesUtils.getSharedPreferences(this).getString(STATE, "") != "failed") recordState(this, "stopped")
+    }
     worker.shutdown()
     super.onDestroy()
   }
@@ -173,10 +216,40 @@ class AssistantWakeService : Service() {
     @JvmStatic fun yieldMicrophone() { instance?.let { service ->
       if (Looper.myLooper() == Looper.getMainLooper()) service.stopCapture() else service.main.post { service.stopCapture() }
     } }
-    fun start(context: Context): Boolean = runCatching {
-      ContextCompat.startForegroundService(context, Intent(context, AssistantWakeService::class.java))
-      true
-    }.getOrDefault(false)
+    const val STATE = "pref_assistant_wake_service_state"
+    private const val FAILURE = "pref_assistant_wake_service_failure"
+
+    private fun recordState(context: Context, state: String, failure: String = "") {
+      SharedPreferencesUtils.getSharedPreferences(context).edit().putString(STATE, state).putString(FAILURE, failure).apply()
+      AssistantRequestTrace.note("wake=$state" + failure.takeIf { it.isNotBlank() }?.let { " reason=$it" }.orEmpty())
+    }
+
+    fun status(context: Context): String {
+      if (!AssistantWakeSettings.enabled(context)) return ""
+      if (instance?.let { !it.destroyed && it.foregroundReady } == true) return "Nghe nền đang chạy"
+      return when (SharedPreferencesUtils.getSharedPreferences(context).getString(STATE, "")) {
+        "starting" -> "Đang khởi động nghe nền"
+        "failed" -> "Chưa khởi động được nghe nền"
+        else -> "Nghe nền chưa chạy"
+      }
+    }
+
+    fun diagnostics(context: Context): String {
+      val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+      return "wake_enabled=${AssistantWakeSettings.enabled(context)} wake_running=${instance?.let { !it.destroyed && it.foregroundReady } == true}" +
+        " wake_default_assistant=${MeridianVoiceInteractionService.isDefaultAssistant(context)}" +
+        " wake_state=${prefs.getString(STATE, "stopped")} wake_failure=${prefs.getString(FAILURE, "")}" +
+        " wake_phase=${instance?.phase ?: "stopped"} wake_busy=${instance?.busyReason.orEmpty()}\n"
+    }
+
+    fun start(context: Context): Boolean {
+      if (instance?.destroyed != false) recordState(context, "starting")
+      return runCatching {
+        ContextCompat.startForegroundService(context, Intent(context, AssistantWakeService::class.java))
+        true
+      }.onFailure { recordState(context, "failed", "start:${it.javaClass.simpleName}") }.getOrDefault(false)
+    }
+
   }
 }
 

@@ -42,7 +42,6 @@ class MeridianVoiceInteractionService : VoiceInteractionService() {
 
   override fun onShutdown() {
     if (active === this) active = null
-    stopService(android.content.Intent(this, AssistantWakeService::class.java))
     MeridianAssistContext.clear()
     super.onShutdown()
   }
@@ -55,12 +54,35 @@ class MeridianVoiceInteractionService : VoiceInteractionService() {
   companion object {
     @Volatile private var active: MeridianVoiceInteractionService? = null
     fun wake() {
-      val service = active ?: return
-      if (!AssistantAvailability.available(service)) return
-      val locked = service.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
-      val flags = if (locked) 0 else android.service.voice.VoiceInteractionSession.SHOW_WITH_ASSIST or
-        android.service.voice.VoiceInteractionSession.SHOW_WITH_SCREENSHOT
-      runCatching { service.showSession(null, flags) }
+      val context = active ?: com.google.android.accessibility.talkback.TalkBackService.getInstance() ?: return
+      wake(context)
+    }
+
+    fun wake(context: Context): Boolean {
+      if (!AssistantAvailability.available(context) || !isDefaultAssistant(context)) return false
+      val locked = context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+      val service = active
+      if (service != null) {
+        val flags = if (locked) 0 else android.service.voice.VoiceInteractionSession.SHOW_WITH_ASSIST or
+          android.service.voice.VoiceInteractionSession.SHOW_WITH_SCREENSHOT
+        if (runCatching { service.showSession(null, flags) }.isSuccess) {
+          AssistantRequestTrace.note("wake_route=voice_session")
+          return true
+        }
+        AssistantRequestTrace.note("wake=session_failed")
+      }
+      val reader = com.google.android.accessibility.talkback.TalkBackService.getInstance() ?: return false
+      MeridianAssistContext.begin()
+      if (!locked && reader.startAssistantVoiceListening()) {
+        AssistantRequestTrace.note("wake_route=screen_reader")
+        return true
+      }
+      return runCatching {
+        reader.startActivity(android.content.Intent(reader, AssistantConversationActivity::class.java)
+          .putExtra("listen", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        AssistantRequestTrace.note("wake_route=conversation")
+        true
+      }.onFailure { AssistantRequestTrace.note("wake_route=failed:${it.javaClass.simpleName}") }.getOrDefault(false)
     }
 
     @JvmStatic
