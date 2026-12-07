@@ -1,25 +1,23 @@
 package com.google.android.accessibility.talkback.appstore
 
-import android.app.Application
-import android.content.ComponentName
-import android.content.pm.ActivityInfo
-import android.content.pm.PackageManager
-import org.robolectric.RuntimeEnvironment
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.w3c.dom.Element
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
 class RecorderConsentManifestTest {
   @Test fun consentParentCanKeepTheSystemDialogInItsTask() {
-    val app = RuntimeEnvironment.getApplication()
-    val info = app.packageManager.getActivityInfo(
-      ComponentName(app, "vn.ghiam.cuocgoi.QuickRecordActivity"),
-      PackageManager.MATCH_DISABLED_COMPONENTS,
-    )
-    assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, info.launchMode)
+    val activityName = "vn.ghiam.cuocgoi.QuickRecordActivity"
+    val manifest = generateSequence(File(".").absoluteFile) { it.parentFile }
+      .map { File(it, "src/main/AndroidManifest.xml") }
+      .first { it.isFile && it.readText().contains(activityName) }
+    val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+    val activities = factory.newDocumentBuilder().parse(manifest).getElementsByTagName("activity")
+    val android = "http://schemas.android.com/apk/res/android"
+    val consentParent = (0 until activities.length)
+      .map { activities.item(it) as Element }
+      .single { it.getAttributeNS(android, "name") == activityName }
+    assertEquals("singleTop", consentParent.getAttributeNS(android, "launchMode"))
   }
 }
