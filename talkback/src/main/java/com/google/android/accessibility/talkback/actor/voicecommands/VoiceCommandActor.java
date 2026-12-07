@@ -262,12 +262,8 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
           speakDelayed(talkbackContext, R.string.voice_commands_no_mic_permissions);
       case ERROR_RECOGNIZER_BUSY ->
           speakDelayed(talkbackContext, R.string.voice_commands_many_requests);
-      case ERROR_NO_MATCH -> speakDelayed("Chưa nghe rõ yêu cầu. Hãy nói lại");
-      case ERROR_SPEECH_TIMEOUT ->
-          speakDelayed(
-              talkbackContext.getString(
-                  R.string.voice_commands_timeout,
-                  talkbackContext.getString(R.string.title_pref_help)));
+      case ERROR_NO_MATCH -> speakDelayed("Chưa nghe rõ, hãy nói lại.");
+      case ERROR_SPEECH_TIMEOUT -> speakDelayed("Chưa nghe rõ, hãy nói lại.");
       default -> speakDelayed(talkbackContext, R.string.voice_commands_error);
     }
     analytics.onVoiceCommandEvent(
@@ -395,7 +391,6 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     return voiceCommandDialog;
   }
 
-  /** Starts the activity of voice command help pages. */
   public void showCommandsHelpPage() {
     talkbackContext.startActivity(
         VoiceCommandHelpInitiator.createVoiceCommandHelpIntent(talkbackContext));

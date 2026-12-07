@@ -3015,9 +3015,7 @@ public class VoiceCommandProcessor {
       speakDelayed(
           service.getString(R.string.voice_commands_echo_feedback_not_recognized, command));
     } else {
-      speakDelayed(
-          service.getString(
-              R.string.voice_commands_partial_result, service.getString(R.string.title_pref_help)));
+      speakDelayed("Chưa nghe rõ, hãy nói lại.");
     }
   }
 

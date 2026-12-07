@@ -18,6 +18,8 @@ class AssistantSpeechInput(private val context: Context) {
   private var heardSpeech = false
   private var finish: (() -> Unit)? = null
 
+  fun startText(done: java.util.function.Consumer<String?>): Boolean = start { done.accept(it.getOrNull()) }
+
   fun start(done: (Result<String>) -> Unit): Boolean {
     cancel()
     if (!AssistantRecognition.ready(context)) return false
@@ -42,7 +44,7 @@ class AssistantSpeechInput(private val context: Context) {
               ?: error("Hãy cập nhật Trợ lý Meridian trong Kho ứng dụng")
             transcriber = engine
             try { engine.transcribe(AudioCapture.toFloats(pcm), "vi")?.trim()?.takeIf { it.isNotEmpty() }
-              ?: error("Chưa nghe rõ. Hãy nói lại") } finally { transcriber = null }
+              ?: error("Chưa nghe rõ, hãy nói lại.") } finally { transcriber = null }
           }
           main.post { if (token == generation) {
             main.removeCallbacksAndMessages(null)

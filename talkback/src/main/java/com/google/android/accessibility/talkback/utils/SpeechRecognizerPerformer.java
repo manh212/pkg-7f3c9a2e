@@ -93,6 +93,10 @@ public class SpeechRecognizerPerformer {
   public @Nullable SpeechRecognizer speechRecognizer;
   private boolean isListening = false;
 
+  private boolean assistantRecording;
+  private long assistantGeneration;
+  private com.google.android.accessibility.talkback.taskassistant.AssistantSpeechInput assistantInput;
+
   private boolean dictating = false;
   private long dictationGeneration;
 
@@ -294,6 +298,20 @@ public class SpeechRecognizerPerformer {
       LogUtils.e(TAG, "doListening:Speech listener's not set.");
       return;
     }
+    if (com.google.android.accessibility.talkback.appstore.FeaturePlugins.INSTANCE.isInstalled(
+        context, com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT)) {
+      sessionActive = true;
+      if (!hasMicPermission()) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED) {
+          getMicPermission();
+          return;
+        }
+        hasMicPermission = true;
+      }
+      listenWithAssistant();
+      return;
+    }
     if (SandflyDictation.isAvailable()) {
       listenWithDictation();
       return;
@@ -325,6 +343,10 @@ public class SpeechRecognizerPerformer {
   }
 
   public void stopListening() {
+    if (assistantRecording && assistantInput != null) {
+      assistantInput.stop();
+      return;
+    }
     if (dictating) {
       SandflyDictation.stop();
       return;
@@ -343,6 +365,33 @@ public class SpeechRecognizerPerformer {
     executeCommandDelayHandler.removeCallbacksAndMessages(null);
     stopListeningDelayHandler.removeMessages();
     reset();
+  }
+
+  private void listenWithAssistant() {
+    if (assistantRecording) {
+      assistantInput.stop();
+      return;
+    }
+    if (assistantInput == null) {
+      assistantInput = new com.google.android.accessibility.talkback.taskassistant.AssistantSpeechInput(context);
+    }
+    assistantRecording = true;
+    long generation = ++assistantGeneration;
+    setListeningState(true);
+    boolean started = assistantInput.startText(text -> {
+      if (!assistantRecording || generation != assistantGeneration) return;
+      assistantRecording = false;
+      sessionActive = false;
+      setListeningState(false);
+      if (text == null || text.trim().isEmpty()) speechRecognizerRequester.onError(ERROR_NO_MATCH);
+      else speechRecognizerRequester.onResult(text, false);
+    });
+    if (!started) {
+      assistantRecording = false;
+      sessionActive = false;
+      setListeningState(false);
+      speechRecognizerRequester.onError(SpeechRecognizer.ERROR_CLIENT);
+    }
   }
 
   private void listenWithDictation() {
@@ -390,6 +439,12 @@ public class SpeechRecognizerPerformer {
   }
 
   public void reset() {
+    assistantGeneration++;
+    assistantRecording = false;
+    if (assistantInput != null) {
+      assistantInput.close();
+      assistantInput = null;
+    }
     com.google.android.accessibility.talkback.taskassistant.AssistantInteraction.setBusy("recognition", false);
     dictationGeneration++;
     if (dictating) {
@@ -612,7 +667,7 @@ public class SpeechRecognizerPerformer {
                 // after Mic permission's granted.
                 speechRecognizerRequester.onFeedbackEvent(
                     SpeechRecognizerRequester.EVENT_DIALOG_CONFIRM);
-                startListening();
+                doListening();
               }
               return;
             }

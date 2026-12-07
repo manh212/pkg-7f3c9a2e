@@ -84,6 +84,8 @@ class MeridianVoiceInteractionSession(context: Context) : VoiceInteractionSessio
     if (!AssistantAvailability.available(context)) { hide(); return }
     dispatched = true
     main.removeCallbacks(launch)
+    val service = com.google.android.accessibility.talkback.TalkBackService.getInstance()
+    if (!locked() && AssistantRecognition.ready(context) && service?.startAssistantVoiceListening() == true) return
     if (locked()) MeridianAssistContext.clear()
     startAssistantActivity(Intent(context, AssistantConversationActivity::class.java).putExtra("listen", true))
   }

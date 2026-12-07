@@ -185,7 +185,6 @@ public final class TutorialGestureUses {
           .put(R.string.making_calls_text, ImmutableList.of(MEDIA))
           .put(R.string.checking_notifications_step_one, ImmutableList.of(NEXT_WINDOW))
           .put(R.string.checking_notifications_step_two, ImmutableList.of(PREVIOUS, NEXT))
-          .put(R.string.voice_commands_help_description, ImmutableList.of(VOICE_COMMANDS))
           .put(R.string.container_item_subtext, ImmutableList.of(NEXT_CONTAINER))
           .put(R.string.container_item_exit_subtext, ImmutableList.of(NEXT_CONTAINER))
           .put(R.string.container_item_subtext_pre_r, ImmutableList.of(ADJUST_DOWN))

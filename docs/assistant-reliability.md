@@ -241,3 +241,12 @@ open the current assistant settings. The first-use prompt describes starting
 recognition and interrupting continuous listening without linking to the deleted
 page. Regression tests cover pending restart removal, synthetic-versus-manual
 input, removed training mappings and legacy intent handling.
+
+
+Continuous voice-command sessions prefer the Assistant package recognizer when
+that package is installed. A recognition failure never falls back to another
+recognizer. Stopping or cancelling invalidates outstanding results and closes
+the owned recorder; microphone permission completion returns through the same
+recognizer selection. System-assistant entry retains continuous-session behavior
+while using the Assistant package. Unmatched speech and recognition timeout
+feedback use the concise Vietnamese retry message without a help-page hint.

@@ -174,7 +174,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       showEntry()
       when {
         draft.length > 4000 -> announce(service.getString(R.string.task_goal_too_long))
-        spoken.isEmpty() -> announce(service.getString(R.string.task_voice_unavailable))
+        spoken.isEmpty() -> announce("Chưa nghe rõ, hãy nói lại.")
       }
     }
     main.postDelayed(review, 350)
