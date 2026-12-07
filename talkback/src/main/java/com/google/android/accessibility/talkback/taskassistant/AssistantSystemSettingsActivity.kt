@@ -117,7 +117,11 @@ object AssistantWakeSettings {
   const val ENABLED = "pref_assistant_wake_enabled"
   const val PHRASE = "pref_assistant_wake_phrase"
   fun enabled(context: android.content.Context): Boolean = SharedPreferencesUtils.getSharedPreferences(context).getBoolean(ENABLED, false)
-  fun phrase(context: android.content.Context): String = SharedPreferencesUtils.getSharedPreferences(context).getString(PHRASE, "Meridian ơi") ?: "Meridian ơi"
+  const val DEFAULT_PHRASE = "Trợ lý ơi"
+  fun phrase(context: android.content.Context): String = resolvePhrase(
+    SharedPreferencesUtils.getSharedPreferences(context).getString(PHRASE, null))
+  fun resolvePhrase(saved: String?): String =
+    if (saved == null || normalized(saved) == "meridian oi") DEFAULT_PHRASE else saved
   fun normalized(text: String): String = TaskProtocol.normalize(text).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
   fun validPhrase(text: String): Boolean = text.length <= 60 && normalized(text).split(" ").size in 2..5
   fun matches(text: String, phrase: String): Boolean {

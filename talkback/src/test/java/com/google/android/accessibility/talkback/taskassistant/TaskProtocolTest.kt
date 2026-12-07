@@ -33,6 +33,15 @@ class TaskProtocolTest {
     }.isFailure)
   }
 
+  @Test fun detailedAnswersKeepMoreThanOneThousandCharactersWithinABoundedReply() {
+    val message = (1..15).joinToString("\n") { "$it. Năm ${1900 + it}: một sự kiện lịch sử được mô tả đầy đủ, không chỉ đọc tên sự kiện đầu tiên." }
+    assertTrue(message.length > 1000)
+    val answer = org.json.JSONObject().put("action", "answer").put("message", message).toString()
+    assertEquals(message, TaskProtocol.parse(answer, screen, apps).message)
+    val tooLong = org.json.JSONObject().put("action", "answer").put("message", "a".repeat(6001)).toString()
+    assertTrue(runCatching { TaskProtocol.parse(tooLong, screen, apps) }.isFailure)
+  }
+
   private val apps = listOf(TaskApp("example.player", "Trình phát"))
   private val screen = TaskScreen(7, "example.player", "Cài đặt", "a", listOf(
     TaskNode("n0", "Phụ đề", "captions", "Switch", setOf("click"), false),

@@ -100,7 +100,7 @@ button/voice dialogs; unsupported custom commands are explicitly cancelled.
 
 Wake listening is opt-in, off by default, and requires the default assistant role,
 microphone permission, the existing offline dictation package and its Zipformer
-model. The default phrase is `Meridian ơi`; users can save a two-to-five-word phrase.
+model. The default phrase is `Trợ lý ơi`; users can save a two-to-five-word phrase.
 A microphone foreground service and persistent stop action identify background
 listening. Silence retains only a bounded pre-roll. Speech is segmented on-device;
 waiting audio is neither uploaded nor saved. Detection yields the microphone for
@@ -114,3 +114,24 @@ context expiry, bounded images, private input filtering, wake word boundaries,
 bounded speech segmentation and refusal to start without the screen reader.
 Device validation is still required for lock-screen behavior, microphone handoff,
 manufacturer background limits, phrase recognition and actual battery use.
+
+## Complete spoken data responses
+
+The default wake phrase is now `Trợ lý ơi`. Unset preferences and the previous
+`Meridian ơi` default resolve to this phrase; other saved phrases remain unchanged.
+Ordinary weather queries include today's minimum, maximum and rain probability
+alongside current conditions. Explicit detailed forecasts still add the following
+two days. A new cache key prevents reuse of the earlier compact response.
+
+History reads the launcher's complete current-day `w_otd_list`, rather than its
+single-event `w_otd_summary`. Missing or stale lists take the existing lookup path,
+which is instructed to read the list and disclose incomplete results. Structured
+AI answers allow up to 6000 characters while retaining the overall reply bound.
+
+The shared speech chunk producer rejects missing audio instead of silently
+skipping a sentence. Normal and cached playback use their existing speech fallback
+on synthesis failure. Incomplete or cancelled synthesis is never saved as a full
+WAV, and completion requires playback of every chunk. CI regressions cover complete
+weather fields, all 15 cached history events, stale data, long answers, missing
+middle audio, cancellation and wake-phrase preference migration. Physical device
+speech playback remains an owner validation step.

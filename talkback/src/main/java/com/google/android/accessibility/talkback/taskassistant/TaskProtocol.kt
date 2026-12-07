@@ -365,7 +365,7 @@ object TaskProtocol {
     val rawPkg = text("package", 256)
     val resolvedPkg = if (operation == TaskOperation.OPEN_APP) rawPkg.ifBlank { stepText } else rawPkg
     val step = TaskStep(screen.id, operation, text("node", 40), resolvedPkg,
-      stepText, text("message"), json.optBoolean("sensitive"), text("evidence"), checked as? Boolean,
+      stepText, text("message", if (operation in setOf(TaskOperation.ANSWER, TaskOperation.DONE)) 6000 else 1000), json.optBoolean("sensitive"), text("evidence"), checked as? Boolean,
       text("label"))
     val target = screen.nodes.firstOrNull { it.id == step.node }
     when (operation) {
@@ -464,6 +464,8 @@ object TaskProtocol {
     Scroll only a listed scrollable node. Use wait for loading. Avoid loops and repeated clicks.
     A truncated snapshot is incomplete: absence does not prove an element is not in the app.
     done requires message in Vietnamese (and node/evidence when verifying a specific screen item).
+    For requested details or lists, include the requested fields and items, not just a widget summary.
+    Answer messages may contain up to 6000 characters. If a requested list cannot fit, say it is incomplete and offer to continue.
     All user-facing messages must be Vietnamese.
     Reply with one JSON object only. For a multi-step task, reply with a sequence:
     {"snapshot":${screen.id},"steps":[{"action":"click","label":""},{"action":"click","label":""}]}.

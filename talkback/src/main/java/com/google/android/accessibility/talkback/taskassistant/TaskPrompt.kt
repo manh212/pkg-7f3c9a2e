@@ -22,6 +22,7 @@ object TaskPrompt {
       6. For general questions use answer with message. Current prices, addresses and distances need visible node/evidence. Never invent current information.
       7. For missing essential information use ask with one short question. Corrections preserve the recent topic and replace the corrected detail.
       8. A goal may combine actions and a question. Perform requested actions first, then answer the question. Include node/evidence and checked when applicable to verify completed actions. An answer alone never proves an action succeeded.
+      9. Read requested details and list items, not just the first item. Answers may have up to 6000 characters; explicitly say when a list is incomplete and offer to continue.
       USER GOAL: ${JSONObject.quote(goal)}
       HISTORY: ${JSONArray(history.takeLast(4).map { it.take(160) })}
     """.trimIndent()

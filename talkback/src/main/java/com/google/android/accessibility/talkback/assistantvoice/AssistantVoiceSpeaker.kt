@@ -158,21 +158,14 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         if (generation.get() != token) return@execute
         loaded = synthesizer.ensureLoaded(models)
         if (!loaded) return@execute
-        for (sentence in sentences) {
-          if (generation.get() != token || isInActiveCall()) break
-          val cached = if (sentence.length <= MAX_CACHE_CHARS) shortCache.get(sentence) else null
-          val pcm =
-            cached
-              ?: synthesizer.synthesizePcm16(sentence)?.also {
-                if (sentence.length <= MAX_CACHE_CHARS && it.isNotEmpty()) {
-                  shortCache.put(sentence, it)
-                }
-              }
-          if (pcm != null && pcm.isNotEmpty()) {
-            synthesizedAny = true
-            audioQueue.put(pcm)
-          }
-        }
+        AssistantSpeechChunks.produce(sentences,
+          current = { generation.get() == token && !isInActiveCall() },
+          synthesize = { sentence ->
+            val cached = if (sentence.length <= MAX_CACHE_CHARS) shortCache.get(sentence) else null
+            cached ?: synthesizer.synthesizePcm16(sentence)?.also {
+              if (sentence.length <= MAX_CACHE_CHARS && it.isNotEmpty()) shortCache.put(sentence, it)
+            }
+          }, emit = { pcm -> synthesizedAny = true; audioQueue.put(pcm) })
       } catch (error: Exception) {
         synthesisFailed = true
         LogUtils.e("AssistantVoice", error, "Synthesis failed")
@@ -185,6 +178,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     pendingPlayback.incrementAndGet()
     playExecutor.execute {
       var playedAny = false
+      var playedChunks = 0
       try {
         while (true) {
           val pcm = audioQueue.take()
@@ -192,6 +186,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           if (generation.get() != token || isInActiveCall() || fallbackStarted.get()) continue
           if (writeNonBlocking(pcm, token)) {
             playedAny = true
+            playedChunks++
           } else if (generation.get() == token && !isInActiveCall()) {
             releaseTrack()
             failover()
@@ -199,7 +194,8 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         }
       } finally {
         pendingPlayback.decrementAndGet()
-        if (playedAny && !fallbackStarted.get() && generation.get() == token && onDone != null) {
+        if (playedAny && playedChunks == sentences.size && !isInActiveCall() &&
+          !fallbackStarted.get() && generation.get() == token && onDone != null) {
           main.post(onDone)
         }
         scheduleIdleUnload()
@@ -314,23 +310,15 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         if (generation.get() != token) return@execute
         loaded = synthesizer.ensureLoaded(models)
         if (!loaded) return@execute
-        for (sentence in sentences) {
-          if (generation.get() != token || isInActiveCall()) break
-          val cached = if (sentence.length <= MAX_CACHE_CHARS) shortCache.get(sentence) else null
-          val pcm =
-            cached
-              ?: synthesizer.synthesizePcm16(sentence)?.also {
-                if (sentence.length <= MAX_CACHE_CHARS && it.isNotEmpty()) {
-                  shortCache.put(sentence, it)
-                }
-              }
-          if (pcm != null && pcm.isNotEmpty()) {
-            synthesizedAny = true
-            allChunks.add(pcm)
-            audioQueue.put(pcm)
-          }
-        }
-        if (synthesizedAny && allChunks.isNotEmpty() && !wavFile.isFile) {
+        val complete = AssistantSpeechChunks.produce(sentences,
+          current = { generation.get() == token && !isInActiveCall() },
+          synthesize = { sentence ->
+            val cached = if (sentence.length <= MAX_CACHE_CHARS) shortCache.get(sentence) else null
+            cached ?: synthesizer.synthesizePcm16(sentence)?.also {
+              if (sentence.length <= MAX_CACHE_CHARS && it.isNotEmpty()) shortCache.put(sentence, it)
+            }
+          }, emit = { pcm -> synthesizedAny = true; allChunks.add(pcm); audioQueue.put(pcm) })
+        if (complete && allChunks.size == sentences.size && generation.get() == token && !wavFile.isFile) {
           writeWavAtomic(wavFile, concatPcm(allChunks))
         }
       } catch (error: Exception) {
@@ -345,6 +333,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     pendingPlayback.incrementAndGet()
     playExecutor.execute {
       var playedAny = false
+      var playedChunks = 0
       try {
         while (true) {
           val pcm = audioQueue.take()
@@ -352,6 +341,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           if (generation.get() != token || isInActiveCall() || fallbackStarted.get()) continue
           if (writeNonBlocking(pcm, token)) {
             playedAny = true
+            playedChunks++
           } else if (generation.get() == token && !isInActiveCall()) {
             releaseTrack()
             failover()
@@ -359,7 +349,8 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         }
       } finally {
         pendingPlayback.decrementAndGet()
-        if (playedAny && !fallbackStarted.get() && generation.get() == token && onDone != null) {
+        if (playedAny && playedChunks == sentences.size && !isInActiveCall() &&
+          !fallbackStarted.get() && generation.get() == token && onDone != null) {
           main.post(onDone)
         }
         scheduleIdleUnload()
@@ -388,14 +379,12 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           val sentences = KokoroPhonemes.splitForFastPlayback(text.trim())
           if (sentences.isEmpty()) continue
           val chunks = mutableListOf<ShortArray>()
-          for (sentence in sentences) {
-            if (generation.get() != snapshotGen || isInActiveCall()) break
-            val pcm = synthesizer.synthesizePcm16(sentence)
-            if (pcm != null && pcm.isNotEmpty()) {
-              chunks.add(pcm)
-            }
-          }
-          if (chunks.isNotEmpty() && generation.get() == snapshotGen) {
+          val complete = runCatching {
+            AssistantSpeechChunks.produce(sentences,
+              current = { generation.get() == snapshotGen && !isInActiveCall() && isAvailable() },
+              synthesize = { synthesizer.synthesizePcm16(it) }, emit = { chunks.add(it) })
+          }.getOrDefault(false)
+          if (complete && chunks.size == sentences.size && generation.get() == snapshotGen) {
             writeWavAtomic(targetFile, concatPcm(chunks))
           }
         }

@@ -30,6 +30,45 @@ class AssistantVoiceTest {
     assertTrue(chunks.first().endsWith(","))
   }
 
+  @Test fun longWeatherAndHistoryResponsesKeepTheirLastItemsWhenChunked() {
+    val text = "Thời tiết Hà Nội, nhiệt độ 23 độ C, độ ẩm 75%, khả năng mưa 80%.\n" +
+      (1..15).joinToString("\n") { "$it. Năm ${1900 + it}, sự kiện thứ $it được ghi nhận trong lịch sử." }
+    val chunks = KokoroPhonemes.splitForFastPlayback(text)
+    assertEquals(text.replace(Regex("\\s+"), " ").trim(), chunks.joinToString(" "))
+    val attempted = mutableListOf<String>()
+    val delivered = mutableListOf<ShortArray>()
+    assertTrue(AssistantSpeechChunks.produce(chunks, { true }, {
+      attempted += it; shortArrayOf(1)
+    }, { delivered += it }))
+    assertEquals(chunks, attempted)
+    assertEquals(chunks.size, delivered.size)
+    assertTrue(attempted.last().contains("15"))
+  }
+
+  @Test fun anEmptyMiddleAudioChunkCannotSilentlyOmitContent() {
+    for (missing in listOf<ShortArray?>(null, shortArrayOf())) {
+      val attempted = mutableListOf<String>()
+      var delivered = 0
+      val result = runCatching { AssistantSpeechChunks.produce(listOf("đầu", "giữa", "cuối"), { true }, {
+        attempted += it
+        if (it == "giữa") missing else shortArrayOf(1)
+      }, { delivered++ }) }
+      assertTrue(result.isFailure)
+      assertEquals(listOf("đầu", "giữa"), attempted)
+      assertEquals(1, delivered)
+    }
+  }
+
+  @Test fun cancellationDuringSynthesisCannotDeliverOrCacheAPartialAnswer() {
+    var current = true
+    var delivered = 0
+    val complete = AssistantSpeechChunks.produce(listOf("đầu", "cuối"), { current }, {
+      current = false; shortArrayOf(1)
+    }, { delivered++ })
+    assertFalse(complete)
+    assertEquals(0, delivered)
+  }
+
   @Test
   fun adaptToKokoroVocab_mapsTonesAndConsonants() {
     val adapted = KokoroPhonemes.adaptToKokoroVocab("tʃe-1 ɗa2 ʐa3 ɓa4 ma5 ma6")

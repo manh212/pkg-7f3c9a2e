@@ -101,6 +101,15 @@ class AssistantSystemIntegrationTest {
     assertFalse(MeridianAssistContext.privateInput(InputType.TYPE_CLASS_TEXT))
   }
 
+  @Test fun theNewDefaultWakePhraseReplacesOnlyThePreviousDefault() {
+    val app = org.robolectric.RuntimeEnvironment.getApplication()
+    assertEquals("Trợ lý ơi", AssistantWakeSettings.phrase(app))
+    assertEquals("Trợ lý ơi", AssistantWakeSettings.resolvePhrase("Meridian ơi"))
+    assertEquals("Trợ lý ơi", AssistantWakeSettings.resolvePhrase("meridian oi"))
+    assertEquals("Bạn đồng hành ơi", AssistantWakeSettings.resolvePhrase("Bạn đồng hành ơi"))
+    assertTrue(AssistantWakeSettings.matches("Trợ lý ơi, đọc thời tiết", AssistantWakeSettings.DEFAULT_PHRASE))
+  }
+
   @Test fun wakePhraseUsesWordBoundariesAndNeverAcceptsAnEmptyPhrase() {
     assertTrue(AssistantWakeSettings.matches("Meridian ơi!", "Meridian ơi"))
     assertTrue(AssistantWakeSettings.matches("meridian oi, giúp tôi", "Meridian ơi"))
