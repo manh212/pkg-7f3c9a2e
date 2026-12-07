@@ -19,6 +19,10 @@ internal class OfflineTaskRunner(
   private val apps: () -> List<TaskApp> = { emptyList() },
   private val askConfirm: ((String, () -> Unit) -> Boolean)? = null,
   private val onTailHandoff: ((String) -> Unit)? = null,
+  private val quickVoice: (String, (Boolean) -> Unit) -> Boolean = { command, completion ->
+    service.processVoiceCommandFromAssistant(command) { completion(it) }
+  },
+  private val cancelQuickVoice: () -> Unit = { service.cancelVoiceCommandFromAssistant() },
 ) {
   private class Run(
     val steps: ArrayDeque<OfflineScreenStep>,
@@ -35,6 +39,9 @@ internal class OfflineTaskRunner(
     var approval: String? = null
     var mediaPackage: String? = null
     var unchangedSearch: Boolean? = null
+    var previousSearchResults: Set<String> = emptySet()
+    var awaitingQuickVoice = false
+    var quickVoiceToken = 0L
   }
 
   @Volatile private var run: Run? = null
@@ -133,7 +140,12 @@ internal class OfflineTaskRunner(
   fun cancel() {
     generation++
     main.removeCallbacks(next)
+    val previous = run
     run = null
+    if (previous?.awaitingQuickVoice == true) {
+      previous.awaitingQuickVoice = false
+      cancelQuickVoice()
+    }
   }
 
   private fun schedule(delay: Long) {
@@ -142,7 +154,7 @@ internal class OfflineTaskRunner(
   }
 
   private fun advance(current: Run) {
-    if (current.reading || current.awaitingConfirmation || run !== current) return
+    if (current.reading || current.awaitingConfirmation || current.awaitingQuickVoice || run !== current) return
     if (!canOperate()) {
       finishText(service.getString(R.string.task_offline_interrupted))
       return
@@ -188,13 +200,32 @@ internal class OfflineTaskRunner(
       }
     }
     if (step is OfflineScreenStep.QuickVoice) {
-      if (!service.processVoiceCommandFromAssistant(step.command)) {
+      current.awaitingQuickVoice = true
+      val token = ++current.quickVoiceToken
+      val accepted = runCatching {
+        quickVoice(step.command) { succeeded ->
+          main.post {
+            if (run !== current || !current.awaitingQuickVoice || current.quickVoiceToken != token) return@post
+            current.awaitingQuickVoice = false
+            if (!succeeded || !canOperate()) {
+              finishText("Chưa xác nhận được kết quả lệnh. Đã dừng các bước tiếp theo.")
+              return@post
+            }
+            current.steps.removeFirst()
+            resetStepCounters(current)
+            schedule(STEP_TRANSITION_DELAY_MS)
+          }
+        }
+      }.getOrDefault(false)
+      if (!accepted) {
         finishText("Chưa thực hiện được lệnh trong chuỗi")
         return
       }
-      current.steps.removeFirst()
-      resetStepCounters(current)
-      schedule(QUICK_VOICE_GAP_MS)
+      main.postDelayed({
+        if (run === current && current.awaitingQuickVoice && current.quickVoiceToken == token) {
+          finishText("Lệnh chưa hoàn tất trong thời gian chờ. Đã dừng các bước tiếp theo.")
+        }
+      }, QUICK_VOICE_TIMEOUT_MS)
       return
     }
 
@@ -313,6 +344,9 @@ internal class OfflineTaskRunner(
   private fun execute(current: Run, step: OfflineScreenStep): StepOutcome {
     val capture = runCatching { reader.read(includeStructure = true) }.getOrNull()
       ?: return StepOutcome(OfflineTaskScreen.Decision.Wait)
+    if (run !== current || !canOperate() || SystemClock.uptimeMillis() >= current.deadline) {
+      return StepOutcome(OfflineTaskScreen.Decision.Wait)
+    }
     current.lastScreen = capture.screen
     if (step is OfflineScreenStep.VerifyMediaState) {
       reader.mediaPlaying(current.mediaPackage ?: capture.screen.packageName, step.title)?.let { state ->
@@ -321,6 +355,9 @@ internal class OfflineTaskRunner(
       if (current.mediaPackage != null && current.mediaPackage != capture.screen.packageName) return StepOutcome(OfflineTaskScreen.Decision.Wait)
     }
     val screen = OfflineTaskScreen(capture.screen, current.apps)
+    if (step == OfflineScreenStep.SearchCurrent) {
+      current.previousSearchResults = current.previousSearchResults + screen.videoResultLabels()
+    }
     if (step is OfflineScreenStep.EnterCurrentQuery && current.unchangedSearch == null) {
       current.unchangedSearch = screen.queryMatches(step.query)
     }
@@ -331,6 +368,7 @@ internal class OfflineTaskRunner(
         current.autoScrollsForStep < MAX_AUTO_SCROLLS) {
       val scrollDecision = screen.decide(OfflineScreenStep.Scroll(forward = true))
       if (scrollDecision is OfflineTaskScreen.Decision.Act &&
+          run === current && canOperate() && SystemClock.uptimeMillis() < current.deadline &&
           reader.perform(capture, scrollDecision.step)) {
         val status = if (current.autoScrollsForStep == 0) {
           val targetLabel = stepTargetLabel(step)
@@ -374,8 +412,11 @@ internal class OfflineTaskRunner(
     if (!quietMicClick) {
       AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.ACTION_EXEC)
     }
+    decision.expectedPackage?.let { current.steps.add(1, OfflineScreenStep.VerifyApp(it)) }
     if (step is OfflineScreenStep.SubmitSearch && capture.screen.packageName == "com.google.android.youtube") {
-      current.steps.add(1, OfflineScreenStep.VerifySearch(step.query, screen.videoResultLabels(), current.unchangedSearch == true))
+      current.steps.add(1, OfflineScreenStep.VerifySearch(step.query,
+        current.previousSearchResults + screen.videoResultLabels(), current.unchangedSearch == true))
+      current.previousSearchResults = emptySet()
     }
     if (step is OfflineScreenStep.Input) {
       current.steps.add(1, OfflineScreenStep.VerifyInput(decision.step.text, step.label))
@@ -428,6 +469,8 @@ internal class OfflineTaskRunner(
     val label = stepTargetLabel(step).trim()
     return if (label.isNotEmpty()) {
       "Không tìm thấy $label trên màn hình."
+    } else if (step is OfflineScreenStep.VerifyApp) {
+      "Chưa xác nhận được ứng dụng đã mở. Đã dừng các bước tiếp theo."
     } else if (step is OfflineScreenStep.VerifySearch) {
       "Chưa xác nhận được kết quả tìm kiếm mới. Đã dừng các bước tiếp theo."
     } else if (step is OfflineScreenStep.VerifyMediaState) {
@@ -461,8 +504,9 @@ internal class OfflineTaskRunner(
     private const val STEP_TIMEOUT_MS = 8_000L
     private const val SCREEN_RECHECK_MS = 250L
     private const val STEP_TRANSITION_DELAY_MS = 350L
-    private const val QUICK_VOICE_GAP_MS = 450L
+    private const val QUICK_VOICE_TIMEOUT_MS = 60_000L
     private const val AUTO_SCROLL_AFTER_CHECKS = 2
     private const val MAX_AUTO_SCROLLS = 4
   }
 }
+

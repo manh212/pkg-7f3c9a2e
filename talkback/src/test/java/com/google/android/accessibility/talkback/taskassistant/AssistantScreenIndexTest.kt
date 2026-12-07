@@ -44,9 +44,15 @@ class AssistantScreenIndexTest {
     assertEquals(OfflineTaskCommand.ScreenItem(2), OfflineTaskCommand.parse("Nhấp mục thứ hai"))
     assertEquals(OfflineTaskCommand.ScreenItem(3), OfflineTaskCommand.parse("Nhấp mục thứ ba"))
     assertEquals(OfflineTaskCommand.Input("mục thứ nhất"), OfflineTaskCommand.parse("Nhập mục thứ nhất"))
+    for (command in listOf("Nhấp nút Gửi", "Nhấp vào Gửi", "Hãy nhấp vào nút Gửi")) {
+      assertEquals(command, OfflineTaskCommand.Click("Gửi"), OfflineTaskCommand.parse(command))
+    }
+    assertEquals(OfflineTaskCommand.Input("Gửi"), OfflineTaskCommand.parse("Nhập Gửi"))
+    assertNull(OfflineTaskCommand.parse("Nhấp nút"))
     val message = OfflineTaskCommand.parse("Nhắn An màn hình có gì")
     assertFalse(message is OfflineTaskCommand.ReadScreen)
     assertFalse(message is OfflineTaskCommand.ScreenItem)
     assertNull(OfflineTaskCommand.parse("Nhắn mục thứ hai"))
   }
 }
+

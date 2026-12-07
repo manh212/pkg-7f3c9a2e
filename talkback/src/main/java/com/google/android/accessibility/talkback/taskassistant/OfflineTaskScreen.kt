@@ -12,6 +12,7 @@ import java.util.Locale
 internal sealed interface OfflineScreenStep {
   data class ClickLabel(val label: String) : OfflineScreenStep
   data class OpenLabel(val label: String) : OfflineScreenStep
+  data class VerifyApp(val packageName: String) : OfflineScreenStep
   data class LongClickLabel(val label: String) : OfflineScreenStep
   data class FocusLabel(val label: String) : OfflineScreenStep
   data class Input(val text: String, val label: String, val append: Boolean) : OfflineScreenStep
@@ -38,7 +39,8 @@ internal sealed interface OfflineScreenStep {
 
 internal class OfflineTaskScreen(private val screen: TaskScreen, private val apps: List<TaskApp> = emptyList()) {
   sealed interface Decision {
-    data class Act(val step: TaskStep, val guard: String? = null, val spokenLabel: String = "") : Decision
+    data class Act(val step: TaskStep, val guard: String? = null, val spokenLabel: String = "",
+      val expectedPackage: String? = null) : Decision
     data class Confirm(val question: String, val key: String) : Decision
     data object Ready : Decision
     data class Speak(val text: String) : Decision
@@ -57,6 +59,7 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     val decision = when (step) {
     is OfflineScreenStep.ClickLabel -> clickLabel(step.label, CLICK, allowOpenApp = false)
     is OfflineScreenStep.OpenLabel -> clickLabel(step.label, CLICK, allowOpenApp = true)
+    is OfflineScreenStep.VerifyApp -> if (screen.packageName == step.packageName) Decision.Ready else Decision.Wait
     is OfflineScreenStep.LongClickLabel -> clickLabel(step.label, TaskOperation.LONG_CLICK, allowOpenApp = false)
     is OfflineScreenStep.FocusLabel -> focusLabel(step.label)
     is OfflineScreenStep.Input -> input(step.text, step.label, step.append)
@@ -133,7 +136,11 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
 
     if (chosen != null) {
       val display = chosen.third.label.ifBlank { chosen.first.label }.take(60)
-      return act(action, chosen.first, spokenLabel = display)
+      val expectedPackage = if (allowOpenApp) {
+        apps.filter { normalize(it.name) == normalize(wanted) }.singleOrNull()?.packageName
+      } else null
+      return Decision.Act(TaskStep(screen.id, action, chosen.first.id, screen.packageName),
+        spokenLabel = display, expectedPackage = expectedPackage)
     }
     return if (action == CLICK && allowOpenApp) openApp(wanted) else Decision.Wait
   }
@@ -146,6 +153,7 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     return Decision.Act(
       TaskStep(screen.id, TaskOperation.OPEN_APP, "", chosen.packageName),
       spokenLabel = chosen.name,
+      expectedPackage = chosen.packageName,
     )
   }
 
@@ -277,7 +285,8 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
   private fun verifySearch(query: String, previous: Set<String>, allowUnchanged: Boolean): Decision {
     val results = videoResultLabels()
     val queryVisible = nodes.any { node -> labeled(node) { equalNames(it, query) } }
-    if (!queryVisible || results.isEmpty() || !allowUnchanged && results == previous || nodes.any { it.role == "ProgressBar" }) return Decision.Wait
+    if (!queryVisible || results.isEmpty() || !allowUnchanged && results.all { it in previous } ||
+        nodes.any { it.role == "ProgressBar" }) return Decision.Wait
     return Decision.Ready
   }
 
@@ -538,3 +547,4 @@ internal class OfflineTaskScreen(private val screen: TaskScreen, private val app
     private fun normalize(text: String) = TaskProtocol.normalize(text)
   }
 }
+

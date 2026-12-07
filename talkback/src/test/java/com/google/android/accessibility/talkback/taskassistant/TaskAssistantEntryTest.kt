@@ -50,7 +50,207 @@ class TaskAssistantEntryTest {
   @Implements(AccessibilityService::class)
   class ControlShadow : ShadowAccessibilityService() {
     var shown: List<AccessibilityWindowInfo> = emptyList()
-    @Implementation override fun getWindows(): List<AccessibilityWindowInfo> = shown
+    var onRead: (() -> Unit)? = null
+    @Implementation override fun getWindows(): List<AccessibilityWindowInfo> {
+      onRead?.invoke()
+      return shown
+    }
+  }
+
+  @Test fun openingAnAppWaitsForItsForegroundBeforeClickingTheNextTarget() {
+    checkAppLaunch(appear = true)
+  }
+
+  @Test fun aFailedAppLaunchStopsBeforeTouchingATargetInThePreviousApp() {
+    checkAppLaunch(appear = false)
+  }
+
+  private fun checkAppLaunch(appear: Boolean) {
+    val service = Robolectric.buildService(TalkBackService::class.java).get()
+    val control = shadowOf(service) as ControlShadow
+    val clicks = mutableListOf<String>()
+    val launcher = liveNode("launcher", "")
+    val icon = liveNode("launcher", "Zalo", clickable = true)
+    val wrongTarget = liveNode("launcher", "Tiếp tục", clickable = true)
+    val correctTarget = liveNode("com.zalo", "Tiếp tục", clickable = true)
+    shadowOf(launcher).addChild(icon)
+    shadowOf(launcher).addChild(wrongTarget)
+    for ((node, label) in listOf(icon to "icon", wrongTarget to "wrong", correctTarget to "correct")) {
+      shadowOf(node).setOnPerformActionListener { action, _ ->
+        if (action == AccessibilityNodeInfo.ACTION_CLICK) clicks += label
+        true
+      }
+    }
+    control.shown = listOf(liveWindow(launcher))
+    val messages = mutableListOf<String>()
+    val runner = OfflineTaskRunner(service, Handler(Looper.getMainLooper()), Executor { it.run() },
+      TaskScreenReader(service), { true }, messages::add, apps = { listOf(TaskApp("com.zalo", "Zalo")) })
+    try {
+      assertTrue(runner.start("Mở Zalo rồi nhấn Tiếp tục"))
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+      assertEquals(listOf("icon"), clicks)
+      assertTrue(runner.active)
+      if (appear) {
+        control.shown = listOf(liveWindow(correctTarget))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals(listOf("icon", "correct"), clicks)
+      } else {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(9))
+        assertEquals(listOf("icon"), clicks)
+        assertTrue(messages.any { it.contains("Chưa xác nhận được ứng dụng đã mở") })
+      }
+      assertFalse(runner.active)
+    } finally {
+      runner.cancel()
+    }
+  }
+
+  @Test fun cancellationDuringASnapshotPreventsTheAutomaticScroll() {
+    val service = Robolectric.buildService(TalkBackService::class.java).get()
+    val control = shadowOf(service) as ControlShadow
+    val root = liveNode("example.app", "Danh sách").apply {
+      isScrollable = true
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+      setBoundsInScreen(android.graphics.Rect(0, 0, 500, 800))
+    }
+    var scrolls = 0
+    shadowOf(root).setOnPerformActionListener { action, _ ->
+      if (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) scrolls++
+      true
+    }
+    control.shown = listOf(liveWindow(root))
+    val runner = OfflineTaskRunner(service, Handler(Looper.getMainLooper()), Executor { it.run() },
+      TaskScreenReader(service), { true }, {})
+    var reads = 0
+    control.onRead = { if (++reads == 3) runner.cancel() }
+    try {
+      assertTrue(runner.start("Nhấn mục Không có"))
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+      assertTrue(reads >= 3)
+      assertEquals(0, scrolls)
+      assertFalse(runner.active)
+    } finally {
+      control.onRead = null
+      runner.cancel()
+    }
+  }
+
+  @Test fun quickVoiceStepsWaitForTerminalResultsAndStopOnFailure() {
+    val service = Robolectric.buildService(TalkBackService::class.java).get()
+    val commands = mutableListOf<String>()
+    val completions = mutableListOf<(Boolean) -> Unit>()
+    val messages = mutableListOf<String>()
+    val runner = OfflineTaskRunner(service, Handler(Looper.getMainLooper()), Executor { it.run() },
+      TaskScreenReader(service), { true }, messages::add,
+      quickVoice = { command, done -> commands += command; completions += done; true }, cancelQuickVoice = {})
+    try {
+      assertTrue(runner.start("Hẹn giờ rồi tăng độ sáng 10 phần trăm"))
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+      assertEquals(1, commands.size)
+      completions[0](true)
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+      assertEquals(2, commands.size)
+      completions[0](true)
+      shadowOf(Looper.getMainLooper()).idle()
+      assertTrue(runner.active)
+      completions[1](false)
+      shadowOf(Looper.getMainLooper()).idle()
+      assertFalse(runner.active)
+      assertTrue(messages.any { it.contains("Đã dừng các bước tiếp theo") })
+    } finally {
+      runner.cancel()
+    }
+  }
+
+  @Test fun lateQuickVoiceResultsCannotResumeACancelledOrTimedOutChain() {
+    for (timeout in listOf(false, true)) {
+      val service = Robolectric.buildService(TalkBackService::class.java).get()
+      val completions = mutableListOf<(Boolean) -> Unit>()
+      var cancellations = 0
+      val runner = OfflineTaskRunner(service, Handler(Looper.getMainLooper()), Executor { it.run() },
+        TaskScreenReader(service), { true }, {},
+        quickVoice = { _, done -> completions += done; true }, cancelQuickVoice = { cancellations++ })
+      try {
+        assertTrue(runner.start("Hẹn giờ rồi tăng độ sáng 10 phần trăm"))
+        if (timeout) shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(61)) else runner.cancel()
+        assertFalse(runner.active)
+        assertEquals(1, cancellations)
+        completions.single()(true)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals(1, completions.size)
+        assertFalse(runner.active)
+      } finally {
+        runner.cancel()
+      }
+    }
+  }
+
+  @Test fun rejectedQuickVoiceDoesNotAdvanceToTheNextCommand() {
+    val service = Robolectric.buildService(TalkBackService::class.java).get()
+    var attempts = 0
+    val runner = OfflineTaskRunner(service, Handler(Looper.getMainLooper()), Executor { it.run() },
+      TaskScreenReader(service), { true }, {},
+      quickVoice = { _, done -> attempts++; done(false); false }, cancelQuickVoice = {})
+    try {
+      assertTrue(runner.start("Hẹn giờ rồi tăng độ sáng 10 phần trăm"))
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+      assertEquals(1, attempts)
+      assertFalse(runner.active)
+    } finally {
+      runner.cancel()
+    }
+  }
+
+  @Test fun aiCannotRetargetAnOldNodeIntoAnotherApplicationWithTheSameLabel() {
+    val service = Robolectric.buildService(TalkBackService::class.java).get()
+    val serviceInstance = TalkBackService::class.java.getDeclaredField("instance").apply { isAccessible = true }
+    val previousService = serviceInstance.get(null)
+    val assistant = TaskAssistant::class.java.getDeclaredConstructor(TalkBackService::class.java)
+      .apply { isAccessible = true }.newInstance(service)
+    val worker = TaskAssistant::class.java.getDeclaredField("worker").apply { isAccessible = true }
+      .get(assistant) as java.util.concurrent.ExecutorService
+    try {
+      serviceInstance.set(null, service)
+      TalkBackService::class.java.getDeclaredField("serviceState").apply { isAccessible = true }
+        .setInt(service, ServiceStateListener.SERVICE_STATE_ACTIVE)
+      shadowOf(service.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
+      val target = liveNode("other.app", "Tiếp tục", clickable = true)
+      var clicks = 0
+      shadowOf(target).setOnPerformActionListener { _, _ -> clicks++; true }
+      (shadowOf(service) as ControlShadow).shown = listOf(liveWindow(target))
+      val current = TaskScreenReader(service).read().screen
+      val planned = current.copy(packageName = "original.app", fingerprint = "previous")
+      var outcome: TaskExecution? = null
+      assistant.execute(planned, TaskStep(planned.id, TaskOperation.CLICK,
+        current.nodes.first { "click" in it.actions }.id)) { outcome = it }
+      worker.submit {}.get(5, TimeUnit.SECONDS)
+      shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(TaskExecution.STALE, outcome)
+      assertEquals(0, clicks)
+    } finally {
+      TaskAssistant::class.java.getDeclaredMethod("close").apply { isAccessible = true }.invoke(assistant)
+      serviceInstance.set(null, previousService)
+    }
+  }
+
+  private fun liveNode(packageName: String, label: String, clickable: Boolean = false): AccessibilityNodeInfo =
+    AccessibilityNodeInfo.obtain().apply {
+      this.packageName = packageName
+      text = label
+      isVisibleToUser = true
+      isEnabled = true
+      isClickable = clickable
+      if (clickable) addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+      shadowOf(this).setRefreshReturnValue(true)
+    }
+
+  private fun liveWindow(root: AccessibilityNodeInfo): AccessibilityWindowInfo = AccessibilityWindowInfo.obtain().apply {
+    shadowOf(this).apply {
+      setId(root.windowId)
+      setType(AccessibilityWindowInfo.TYPE_APPLICATION)
+      setRoot(root)
+      setFocused(true)
+    }
   }
 
   @Test fun screenCommandsUseLiveNodesWithoutAListAndRejectAChangedForegroundWindow() {
@@ -372,3 +572,4 @@ class TaskAssistantEntryTest {
     if (view is ViewGroup) for (index in 0 until view.childCount) addAll(views(view.getChildAt(index)))
   }
 }
+

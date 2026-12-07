@@ -12,12 +12,6 @@ import java.util.Random
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
-/**
- * Context-aware, non-repetitive Vietnamese greeting engine for Meridian Assistant.
- * Adapts tone and length to usage rhythm (first time, rapid reuse within 5 minutes,
- * long absence >= 12 hours, time of day, and AI readiness), coordinates wake sound +
- * greeting speech + mic-open chime, and guarantees recording starts ONLY after speech finishes.
- */
 object AssistantGreetings {
 
   private const val PREF_LAST_OPEN_MS = "assistant_greeting_last_open_ms"
@@ -28,14 +22,12 @@ object AssistantGreetings {
   private const val RAPID_WINDOW_MS = 5 * 60 * 1000L // 5 minutes
   private const val LONG_ABSENCE_MS = 12 * 60 * 60 * 1000L // 12 hours
   private const val MAX_HISTORY = 14
-  private const val WAKE_TO_GREETING_DELAY_MS = 160L
-  private const val GREETING_TO_CHIME_DELAY_MS = 110L
-  private const val CHIME_TO_LISTEN_DELAY_MS = 175L
-  private const val SAFETY_TIMEOUT_MS = 5_500L
+  private const val GREETING_TO_LISTEN_DELAY_MS = 110L
 
   private val random = Random()
   private val mainHandler = Handler(Looper.getMainLooper())
   private val sessionToken = AtomicLong(0L)
+  private var greetingSpeaker: AssistantVoiceSpeaker? = null
 
   private enum class ContextBucket {
     FIRST_TIME,
@@ -180,65 +172,42 @@ object AssistantGreetings {
   fun cancelPendingGreeting() {
     sessionToken.incrementAndGet()
     mainHandler.removeCallbacksAndMessages(null)
+    greetingSpeaker?.stop(AssistantVoiceSpeaker.OWNER_GREETING)
+    greetingSpeaker = null
   }
 
-  /**
-   * Plays a contextual modern wake chime -> speaks a varied Vietnamese greeting ->
-   * waits until speech completely finishes -> plays the crisp mic-open chime ->
-   * invokes [onReadyToListen] to start recording.
-   */
   @JvmStatic
   fun playGreetingThenListen(context: Context, onReadyToListen: Runnable) {
+    cancelPendingGreeting()
     val appCtx = context.applicationContext
-    val token = sessionToken.incrementAndGet()
-    mainHandler.removeCallbacksAndMessages(null)
-
+    val token = sessionToken.get()
     val speaker = AssistantVoiceSpeaker.get(appCtx)
-    val hasAssistantVoice = speaker.isAvailable()
-    val (greeting, isRapid) = nextGreeting(appCtx)
-    val wakeSound = if (isRapid) AssistantSoundEffects.Sound.WAKE_QUICK else AssistantSoundEffects.Sound.WAKE_WARM
-    AssistantSoundEffects.play(appCtx, wakeSound)
-
-    // Only speak greetings when the dedicated Assistant Voice is installed and enabled.
-    // Otherwise play the modern wake sound only and start listening right after it finishes.
-    if (!hasAssistantVoice) {
-      val soundOnlyDelayMs = if (isRapid) 220L else 360L
-      mainHandler.postDelayed({
-        if (sessionToken.get() != token) return@postDelayed
-        onReadyToListen.run()
-      }, soundOnlyDelayMs)
+    if (!speaker.isAvailable()) {
+      mainHandler.post { if (sessionToken.get() == token) onReadyToListen.run() }
       return
     }
-
+    val greeting = nextGreeting(appCtx).first
+    greetingSpeaker = speaker
     val finished = AtomicBoolean(false)
     val proceedToListen = Runnable {
       if (sessionToken.get() != token) return@Runnable
       if (!finished.compareAndSet(false, true)) return@Runnable
       mainHandler.removeCallbacksAndMessages(null)
+      greetingSpeaker = null
       mainHandler.postDelayed({
-        if (sessionToken.get() != token) return@postDelayed
-        AssistantSoundEffects.play(appCtx, AssistantSoundEffects.Sound.LISTEN_START)
-        mainHandler.postDelayed({
-          if (sessionToken.get() != token) return@postDelayed
-          onReadyToListen.run()
-        }, CHIME_TO_LISTEN_DELAY_MS)
-      }, GREETING_TO_CHIME_DELAY_MS)
+        if (sessionToken.get() == token) onReadyToListen.run()
+      }, GREETING_TO_LISTEN_DELAY_MS)
     }
-
-    // Safety fallback so recording always starts even if Assistant Voice fails to play
-    mainHandler.postDelayed(proceedToListen, SAFETY_TIMEOUT_MS)
-
-    mainHandler.postDelayed({
-      if (sessionToken.get() != token) return@postDelayed
+    mainHandler.post {
+      if (sessionToken.get() != token) return@post
       val wavFile = wavFileFor(appCtx, greeting)
       speaker.speakAndCacheWav(
-        ownerToken = AssistantVoiceSpeaker.OWNER_ASSISTANT,
+        ownerToken = AssistantVoiceSpeaker.OWNER_GREETING,
         text = greeting,
         wavFile = wavFile,
         interrupt = true,
         onDone = {
           proceedToListen.run()
-          // Continue pre-synthesizing remaining unbaked greetings quietly in the background
           startBackgroundPrebake(appCtx)
         },
         fallback = {
@@ -247,7 +216,7 @@ object AssistantGreetings {
           }
         },
       )
-    }, WAKE_TO_GREETING_DELAY_MS)
+    }
   }
 
   private fun nextGreeting(context: Context): Pair<String, Boolean> {
@@ -351,3 +320,4 @@ object AssistantGreetings {
     return f.isFile && f.length() > 44L
   }
 }
+

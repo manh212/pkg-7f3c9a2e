@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="individual_sound_assistant_wake_warm">Âm chào trợ lý</string>
+  <string name="individual_sound_assistant_wake_quick">Âm gọi lại trợ lý</string>
+  <string name="individual_sound_assistant_listen_start">Trợ lý bắt đầu nghe</string>
+  <string name="individual_sound_assistant_listen_end">Trợ lý dừng nghe</string>
+  <string name="individual_sound_assistant_processing">Trợ lý bắt đầu xử lý</string>
+  <string name="individual_sound_assistant_success">Trợ lý hoàn tất</string>
+  <string name="individual_sound_assistant_error">Trợ lý gặp lỗi</string>
+  <string name="individual_sound_assistant_cancel">Hủy yêu cầu trợ lý</string>
+  <string name="individual_sound_assistant_ai_wake">Bắt đầu tác vụ AI</string>
+  <string name="individual_sound_assistant_ai_thinking">AI đang suy nghĩ</string>
+  <string name="individual_sound_assistant_ai_step">AI thực hiện bước tiếp theo</string>
+  <string name="individual_sound_assistant_ai_done">Tác vụ AI hoàn tất</string>
+  <string name="individual_sound_assistant_ai_error">Tác vụ AI gặp lỗi</string>
+</resources>

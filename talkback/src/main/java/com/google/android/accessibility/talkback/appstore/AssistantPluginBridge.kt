@@ -30,6 +30,7 @@ import androidx.preference.PreferenceScreen
 interface AssistantHostCallbacks {
   fun getPrefs(context: Context): SharedPreferences
   fun speak(context: Context, text: String)
+  fun reportAssistantEvent(context: Context, event: String)
   fun openAssistantDialog(context: Context)
   fun runTaskPrompt(context: Context, prompt: String)
   fun runHostVoiceCommand(context: Context, text: String): Boolean
@@ -77,3 +78,4 @@ interface AssistantPluginBridge {
 
   fun stop(context: Context)
 }
+

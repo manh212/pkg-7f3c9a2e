@@ -13,7 +13,7 @@ import androidx.core.os.UserManagerCompat
 internal object RecorderIntegration {
   const val PLUGIN_ID = "meridian_recorder"
   const val ENTRY_ACTIVITY = "vn.ghiam.cuocgoi.MainActivity"
-  const val RUNTIME_API = 12
+  const val RUNTIME_API = 13
 
   private val componentClasses =
     listOf(
@@ -59,3 +59,4 @@ internal object RecorderIntegration {
     }
   }
 }
+

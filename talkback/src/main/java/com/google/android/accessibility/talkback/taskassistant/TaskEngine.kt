@@ -38,11 +38,15 @@ class TaskEngine(
   private val history = ArrayDeque<String>()
   private val repeated = HashMap<String, Int>()
   private var verification: TaskStep? = null
+  private var verificationSource: TaskScreen? = null
   private var verificationChecks = 0
   private var elapsedActive = 0L
   private var activeSince: Long? = null
   private var verifiedDraft = ""
   private var submittedDraft = ""
+  private var verifiedDraftScreen: TaskScreen? = null
+  private var verifiedDraftNode: TaskNode? = null
+  private var submittedDraftScreen: TaskScreen? = null
 
   val busy: Boolean
     get() = state in setOf(TaskState.OBSERVING, TaskState.PLANNING, TaskState.EXECUTING)
@@ -64,9 +68,13 @@ class TaskEngine(
     pendingChange = null
     pendingSteps = null
     verification = null
+    verificationSource = null
     verificationChecks = 0
     verifiedDraft = ""
     submittedDraft = ""
+    verifiedDraftScreen = null
+    verifiedDraftNode = null
+    submittedDraftScreen = null
     elapsedActive = 0L
     activeSince = null
     observe()
@@ -77,6 +85,7 @@ class TaskEngine(
     invalidate()
     pendingSteps = null
     verification = null
+    verificationSource = null
     setState(TaskState.PAUSED, "Đã tạm dừng")
   }
 
@@ -125,21 +134,24 @@ class TaskEngine(
       val screen = result.getOrElse { fail("Không đọc được màn hình. ${it.message.orEmpty()}"); return@observe }
       val pendingVerification = verification
       if (pendingVerification != null) {
+        val verifiedField = if (pendingVerification.operation == TaskOperation.SET_TEXT &&
+            verificationSource?.hasSameSource(screen) == true) screen.nodes.filter {
+          "set_text" in it.actions && it.text == pendingVerification.text &&
+            (pendingVerification.viewId.isBlank() || it.viewId == pendingVerification.viewId) &&
+            (pendingVerification.viewId.isNotBlank() || pendingVerification.label.isBlank() ||
+              screen.nodes.count { node -> "set_text" in node.actions } == 1 ||
+              TaskProtocol.labelScore(pendingVerification.label, it.label) > 0)
+        }.singleOrNull() else null
         val verified = when (pendingVerification.operation) {
           TaskOperation.OPEN_APP -> screen.packageName == pendingVerification.packageName
-          TaskOperation.SET_TEXT -> screen.packageName == pendingVerification.packageName && screen.nodes.any {
-            "set_text" in it.actions && it.text == pendingVerification.text &&
-              (pendingVerification.viewId.isBlank() || it.viewId == pendingVerification.viewId) &&
-              (pendingVerification.viewId.isNotBlank() || pendingVerification.label.isBlank() ||
-                screen.nodes.count { node -> "set_text" in node.actions } == 1 ||
-                TaskProtocol.labelScore(pendingVerification.label, it.label) > 0)
-          }
+          TaskOperation.SET_TEXT -> verifiedField != null
           else -> true
         }
         if (!verified) {
           verificationChecks++
           if (verificationChecks < 3) { observe(); return@observe }
           verification = null
+          verificationSource = null
           pendingSteps = null
           pendingChange = null
           failures++
@@ -149,7 +161,12 @@ class TaskEngine(
           return@observe
         }
         verification = null
-        if (pendingVerification.operation == TaskOperation.SET_TEXT) verifiedDraft = pendingVerification.text
+        verificationSource = null
+        if (pendingVerification.operation == TaskOperation.SET_TEXT) {
+          verifiedDraft = pendingVerification.text
+          verifiedDraftScreen = screen
+          verifiedDraftNode = verifiedField
+        }
         verificationChecks = 0
         pendingChange = null
       }
@@ -188,7 +205,7 @@ class TaskEngine(
           if (step?.operation == TaskOperation.ANSWER) {
             if (!TaskProtocol.isInformationGoal(goal) || steps > 0) {
               require(step.evidence.isNotBlank() &&
-                TaskProtocol.completionVerified(goal, screen, step, submittedDraft)) {
+                completionVerified(screen, step)) {
                 "Cần kiểm chứng thao tác trước khi trả lời kết quả. Hãy dùng node, evidence và checked của kết quả hiện tại"
               }
             }
@@ -200,7 +217,7 @@ class TaskEngine(
             }
           }
           if (step?.operation == TaskOperation.DONE) {
-            require(TaskProtocol.completionVerified(goal, screen, step, submittedDraft)) {
+            require(completionVerified(screen, step)) {
               "Chưa có kết quả đúng với yêu cầu. Hãy kiểm tra trạng thái thực tế hoặc hỏi người dùng"
             }
           }
@@ -228,7 +245,8 @@ class TaskEngine(
                 if (generation != token || state != TaskState.PLANNING) return@verified
                 if (!withinBudget()) return@verified
                 val current = latest.getOrElse { fail("Không kiểm chứng được kết quả tác vụ"); return@verified }
-                if (current.fingerprint != screen.fingerprint) {
+                if (!screen.hasSameSource(current) || current.fingerprint != screen.fingerprint ||
+                    !completionVerified(current, step)) {
                   addHistory("Screen changed before completion was verified. Re-evaluate the goal.")
                   observe()
                 } else {
@@ -243,7 +261,8 @@ class TaskEngine(
                   if (generation != token || state != TaskState.PLANNING) return@verified
                   if (!withinBudget()) return@verified
                   val current = latest.getOrElse { fail("Không kiểm chứng được kết quả"); return@verified }
-                  if (current.fingerprint != screen.fingerprint) observe() else {
+                  if (!screen.hasSameSource(current) || current.fingerprint != screen.fingerprint ||
+                      !completionVerified(current, step)) observe() else {
                     invalidate()
                     setState(TaskState.FINISHED, step.message)
                   }
@@ -302,17 +321,27 @@ class TaskEngine(
       when (outcome) {
         TaskExecution.PERFORMED -> {
           failures = 0
-          val acted = screen.nodes.firstOrNull { it.id == step.node }?.label ?: step.label
-          if (step.operation in setOf(TaskOperation.CLICK, TaskOperation.PRESS_ENTER) &&
-              TaskProtocol.normalize(acted) in setOf("gui", "send", "gui tin nhan", "send message", "gui sms")) {
+          val targetNode = targetNode(screen, step)
+          val draftNode = currentDraftNode(screen)
+          if (TaskProtocol.isSendGoal(goal) && draftNode != null && targetNode != null &&
+              (step.operation == TaskOperation.PRESS_ENTER && targetNode.id == draftNode.id ||
+                step.operation == TaskOperation.CLICK && TaskProtocol.isSendControl(targetNode))) {
             submittedDraft = verifiedDraft
+            submittedDraftScreen = screen
+          }
+          if (step.operation == TaskOperation.SET_TEXT) {
+            verifiedDraft = ""
+            verifiedDraftScreen = null
+            verifiedDraftNode = null
+            submittedDraft = ""
+            submittedDraftScreen = null
           }
           pendingChange = if (step.operation in setOf(TaskOperation.WAIT, TaskOperation.FOCUS)) null else screen.fingerprint
           verification = if (step.operation in setOf(TaskOperation.OPEN_APP, TaskOperation.SET_TEXT)) {
-            val targetNode = screen.nodes.firstOrNull { it.id == step.node }
             step.copy(viewId = step.viewId.ifBlank { targetNode?.viewId.orEmpty() },
               packageName = if (step.operation == TaskOperation.SET_TEXT) screen.packageName else step.packageName)
           } else null
+          verificationSource = if (verification != null) screen else null
           verificationChecks = 0
           addHistory("Action ${step.operation.wire} on ${screen.packageName}: ${screen.nodes.firstOrNull { it.id == step.node }?.label.orEmpty().take(160)}${step.label.take(160)}. Await observable result.")
         }
@@ -335,6 +364,31 @@ class TaskEngine(
       if (failures >= 3) fail("Đã dừng vì không thể thực hiện đúng thao tác") else observe()
     }
   }
+
+  private fun targetNode(screen: TaskScreen, step: TaskStep): TaskNode? {
+    screen.nodes.firstOrNull { it.id == step.node }?.let { return it }
+    if (step.label.isBlank()) return null
+    val candidates = screen.nodes.filter {
+      step.operation.wire in it.actions && (step.viewId.isBlank() || it.viewId == step.viewId) &&
+        (step.role.isBlank() || it.role == step.role)
+    }
+    return TaskProtocol.topScored(candidates) { TaskProtocol.labelScore(step.label, it.label) }.singleOrNull()
+  }
+
+  private fun currentDraftNode(screen: TaskScreen): TaskNode? {
+    val verifiedNode = verifiedDraftNode ?: return null
+    if (verifiedDraft.isBlank() || verifiedDraftScreen?.hasSameSource(screen) != true) return null
+    return screen.nodes.filter {
+      "set_text" in it.actions && it.text == verifiedDraft &&
+        (if (verifiedNode.viewId.isNotBlank()) it.viewId == verifiedNode.viewId
+        else it.role == verifiedNode.role && (it.focused || it.label == verifiedNode.label))
+    }.singleOrNull()
+  }
+
+  private fun completionVerified(screen: TaskScreen, step: TaskStep): Boolean =
+    TaskProtocol.completionVerified(goal, screen, step,
+      submittedDraft.takeIf { submittedDraftScreen?.hasSameSource(screen) == true }.orEmpty(),
+      apps, verifiedDraft.takeIf { currentDraftNode(screen) != null }.orEmpty())
 
   private fun addHistory(text: String) {
     history.addLast(text)
@@ -364,3 +418,4 @@ class TaskEngine(
     return false
   }
 }
+

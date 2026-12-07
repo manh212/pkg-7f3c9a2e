@@ -103,6 +103,7 @@ public class SpeechRecognizerPerformer {
   private static final int MIN_DICTATION_MS = 60_000;
   private final Runnable stopDictation = SandflyDictation::stop;
   private boolean sessionActive = false;
+  private boolean permissionRequestPending;
   private final boolean partialResultFastFeedback;
   private String cachedResult = "";
 
@@ -377,7 +378,9 @@ public class SpeechRecognizerPerformer {
     }
     assistantRecording = true;
     long generation = ++assistantGeneration;
-    setListeningState(true);
+    assistantInput.setCaptureStateListener(listening -> {
+      if (generation == assistantGeneration) setListeningState(listening);
+    });
     boolean started = assistantInput.startText(text -> {
       if (!assistantRecording || generation != assistantGeneration) return;
       assistantRecording = false;
@@ -400,19 +403,19 @@ public class SpeechRecognizerPerformer {
       return;
     }
     dictating = true;
-    com.google.android.accessibility.talkback.taskassistant.AssistantInteraction.setBusy("recognition", true);
+    sessionActive = true;
     long generation = ++dictationGeneration;
     SpeechRecognizerRequester requester = speechRecognizerRequester;
-    requester.onFeedbackEvent(SpeechRecognizerRequester.EVENT_START_LISTENING);
+    setListeningState(true);
     executeCommandDelayHandler.postDelayed(
         stopDictation, Math.max(maxRecognitionDelayMs, MIN_DICTATION_MS));
     SandflyDictation.listen(
         text -> {
           if (!dictating || generation != dictationGeneration) return Unit.INSTANCE;
           dictating = false;
-          com.google.android.accessibility.talkback.taskassistant.AssistantInteraction.setBusy("recognition", false);
+          sessionActive = false;
           executeCommandDelayHandler.removeCallbacks(stopDictation);
-          requester.onFeedbackEvent(SpeechRecognizerRequester.EVENT_STOP_LISTENING);
+          setListeningState(false);
           if (text == null) {
             requester.onError(SpeechRecognizer.ERROR_NO_MATCH);
           } else {
@@ -439,6 +442,7 @@ public class SpeechRecognizerPerformer {
   }
 
   public void reset() {
+    sessionActive = false;
     assistantGeneration++;
     assistantRecording = false;
     if (assistantInput != null) {
@@ -633,6 +637,12 @@ public class SpeechRecognizerPerformer {
   /** Calls activity that asks user for mic access for talkback. */
   @VisibleForTesting
   protected void getMicPermission() {
+    if (permissionRequestPending) {
+      speechRecognizerRequester.onFeedbackEvent(
+          SpeechRecognizerRequester.EVENT_MIC_PERMISSION_REQUESTED);
+      return;
+    }
+    permissionRequestPending = true;
     // Creates an intent filter for broadcast receiver.
     IntentFilter filter = new IntentFilter();
     filter.addAction(ACTION_DONE);
@@ -648,6 +658,7 @@ public class SpeechRecognizerPerformer {
         @Override
         public void onReceive(Context context, Intent intent) {
           context.unregisterReceiver(receiver);
+          permissionRequestPending = false;
           if (speechRecognizerRequester == null) {
             LogUtils.e(TAG, "onReceive:Speech listener's not set.");
             return;
@@ -655,25 +666,26 @@ public class SpeechRecognizerPerformer {
           String[] permissions = intent.getStringArrayExtra(PERMISSIONS);
           int[] grantResults = intent.getIntArrayExtra(GRANT_RESULTS);
           if (permissions == null || grantResults == null) {
+            boolean active = sessionActive;
+            sessionActive = false;
+            if (active) speechRecognizerRequester.onFeedbackEvent(
+                SpeechRecognizerRequester.EVENT_MIC_PERMISSION_NOT_GRANTED);
             return;
           }
           // If the mic permission request is accepted by the user.
-          for (int i = 0; i < permissions.length; i++) {
+          for (int i = 0; i < Math.min(permissions.length, grantResults.length); i++) {
             if (TextUtils.equals(permissions[i], permission.RECORD_AUDIO)
                 && grantResults[i] == PackageManager.PERMISSION_GRANTED) {
               hasMicPermission = true;
               if (sessionActive) {
-                // If user hadn't abort the session, notify user & resume the speech recognition
-                // after Mic permission's granted.
-                speechRecognizerRequester.onFeedbackEvent(
-                    SpeechRecognizerRequester.EVENT_DIALOG_CONFIRM);
                 doListening();
               }
               return;
             }
           }
-          // If not accepted, show a toast for the user.
-          speechRecognizerRequester.onFeedbackEvent(
+          boolean active = sessionActive;
+          sessionActive = false;
+          if (active) speechRecognizerRequester.onFeedbackEvent(
               SpeechRecognizerRequester.EVENT_MIC_PERMISSION_NOT_GRANTED);
         }
       };
@@ -717,3 +729,4 @@ public class SpeechRecognizerPerformer {
     }
   }
 }
+

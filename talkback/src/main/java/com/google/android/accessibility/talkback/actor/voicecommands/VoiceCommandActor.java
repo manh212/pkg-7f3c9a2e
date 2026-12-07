@@ -78,6 +78,9 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
   private boolean continuousActive;
   private boolean awaitingAnswer;
   private boolean relistenRequested;
+  private boolean speechSilenced;
+  private boolean sessionPending;
+  private boolean requestingPermission;
   private long lastCommandRanAtMs;
   private final Runnable continuousRelisten = this::continueWhenIdle;
   private final Runnable answerRelisten = this::listenAfterQuestion;
@@ -98,6 +101,9 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     if (isPartialResult) {
       return voiceCommandProcessor.handleSpeechCommand(text, /* isPartialResult= */ true);
     }
+    sessionPending = false;
+    requestingPermission = false;
+    setSpeechSilenced(false);
     boolean wasAwaitingAnswer = awaitingAnswer;
     awaitingAnswer = false;
     mainHandler.removeCallbacks(answerRelisten);
@@ -107,7 +113,9 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
       // A stop word ends continuous listening without reaching the processor, unless the
       // result is the answer to a question the processor asked.
       continuousActive = false;
+      boolean workPending = voiceCommandProcessor.hasPendingWork();
       voiceCommandProcessor.cancelAllWork();
+      if (!workPending) AssistantSoundEffects.reportEvent(talkbackContext, "cancel");
       return true;
     }
     boolean handled = voiceCommandProcessor.handleSpeechCommand(text, /* isPartialResult= */ false);
@@ -159,6 +167,7 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
       return;
     }
     if (voiceCommandProcessor.hasPendingWork()
+        || com.google.android.accessibility.talkback.taskassistant.AssistantInteraction.INSTANCE.isBusy()
         || AssistantVoiceSpeaker.get(talkbackContext).isSpeaking()
         || service.getSpeechController().isSpeaking()) {
       lastCommandRanAtMs = SystemClock.uptimeMillis();
@@ -169,7 +178,7 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
       continuousActive = false;
       return;
     }
-    AssistantSoundEffects.play(talkbackContext, AssistantSoundEffects.Sound.LISTEN_START);
+    sessionPending = true;
     speechRecognizerPerformer.doListening();
   }
 
@@ -193,6 +202,7 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
       return;
     }
     voiceCommandProcessor.onAnswerListening();
+    sessionPending = true;
     speechRecognizerPerformer.doListening();
   }
 
@@ -205,36 +215,48 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
   public void onFeedbackEvent(@FeedbackEvent int eventId) {
     LogUtils.v(TAG, "eventToFeedback id = %d", eventId);
     switch (eventId) {
-      case EVENT_PLATFORM_NOT_SUPPORT ->
+      case EVENT_PLATFORM_NOT_SUPPORT -> {
+          recognitionUnavailable();
           speak(talkbackContext.getString(R.string.voice_commands_no_action));
-      case EVENT_OPERATION_FORBIDDEN_DURING_SUW ->
+      }
+      case EVENT_OPERATION_FORBIDDEN_DURING_SUW -> {
+          recognitionUnavailable();
           speak(talkbackContext.getString(R.string.voice_commands_during_setup_hint));
+      }
       case EVENT_DIALOG_CONFIRM ->
           pipeline.returnFeedback(
               EVENT_ID_UNTRACKED,
               Feedback.voiceRecognition(START_LISTENING, /* checkDialog= */ false));
-      case EVENT_MIC_PERMISSION_NOT_GRANTED ->
-          // If not accepted, show a toast for the user.
+      case EVENT_MIC_PERMISSION_REQUESTED -> {
+          requestingPermission = true;
+          setSpeechSilenced(false);
+      }
+      case EVENT_MIC_PERMISSION_NOT_GRANTED -> {
+          recognitionUnavailable();
           pipeline.returnFeedback(
               EVENT_ID_UNTRACKED,
               Feedback.showToast(
                   ShowToast.Action.SHOW,
                   talkbackContext.getString(R.string.voice_commands_no_mic_permissions),
                   true));
-      case EVENT_START_LISTENING -> {
-        AssistantVoiceSpeaker.get(talkbackContext).stop(AssistantVoiceSpeaker.OWNER_ASSISTANT);
-        pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(SILENCE));
-        analytics.onVoiceCommandEvent(VOICE_COMMAND_ATTEMPT);
       }
-      case EVENT_STOP_LISTENING ->
-          pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(UNSILENCE));
-      case EVENT_FEATURE_UNAVAILABLE ->
+      case EVENT_START_LISTENING -> {
+        requestingPermission = false;
+        sessionPending = true;
+        AssistantVoiceSpeaker.get(talkbackContext).stop(AssistantVoiceSpeaker.OWNER_ASSISTANT);
+        setSpeechSilenced(true);
+        if (analytics != null) analytics.onVoiceCommandEvent(VOICE_COMMAND_ATTEMPT);
+      }
+      case EVENT_STOP_LISTENING -> setSpeechSilenced(false);
+      case EVENT_FEATURE_UNAVAILABLE -> {
+          recognitionUnavailable();
           pipeline.returnFeedback(
               EVENT_ID_UNTRACKED,
               Feedback.showToast(
                   ShowToast.Action.SHOW,
                   talkbackContext.getString(R.string.voice_commands_no_voice_recognition_ability),
                   false));
+      }
       default -> LogUtils.e(TAG, "Unrecognized event caught.");
     }
   }
@@ -242,6 +264,10 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
   @Override
   public void onError(int error) {
     LogUtils.d(TAG, "errorCallback with error: %d", error);
+    sessionPending = false;
+    requestingPermission = false;
+    setSpeechSilenced(false);
+    AssistantSoundEffects.reportEvent(talkbackContext, "error");
     if (continuousActive
         && !awaitingAnswer
         && (error == ERROR_NO_MATCH || error == ERROR_SPEECH_TIMEOUT)) {
@@ -266,9 +292,11 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
       case ERROR_SPEECH_TIMEOUT -> speakDelayed("Chưa nghe rõ, hãy nói lại.");
       default -> speakDelayed(talkbackContext, R.string.voice_commands_error);
     }
-    analytics.onVoiceCommandEvent(
-        error == ERROR_SPEECH_TIMEOUT ? VOICE_COMMAND_TIMEOUT : VOICE_COMMAND_ENGINE_ERROR);
-    analytics.onVoiceCommandError(error);
+    if (analytics != null) {
+      analytics.onVoiceCommandEvent(
+          error == ERROR_SPEECH_TIMEOUT ? VOICE_COMMAND_TIMEOUT : VOICE_COMMAND_ENGINE_ERROR);
+      analytics.onVoiceCommandError(error);
+    }
     if (continuousActive && (error == ERROR_NO_MATCH || error == ERROR_SPEECH_TIMEOUT)) {
       scheduleContinuousRelisten(CONTINUOUS_RELISTEN_DELAY_MS);
     } else if (error != ERROR_NO_MATCH && error != ERROR_SPEECH_TIMEOUT) {
@@ -287,7 +315,6 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     this.analytics = analytics;
     this.speechRecognizerPerformer = speechRecognizerPerformer;
     speechRecognizerPerformer.setListener(this);
-    AssistantSoundEffects.preload(talkbackContext);
     mainHandler.postDelayed(() -> AssistantGreetings.startBackgroundPrebake(talkbackContext), 4000L);
     voiceCommandProcessor.setConfirmationSession(
         new VoiceCommandProcessor.ConfirmationSession() {
@@ -345,9 +372,8 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
       return;
     }
     LogUtils.v(TAG, "getSpeechPermissionAndListen with checkDialog: %b", checkDialog);
-    if (pipeline != null) {
-      pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(SILENCE));
-    }
+    sessionPending = true;
+    setSpeechSilenced(true);
     AssistantGreetings.playGreetingThenListen(
         talkbackContext, speechRecognizerPerformer::doListening);
   }
@@ -367,7 +393,7 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
   }
 
   public void onUserInteraction() {
-    if (continuousActive
+    if (!requestingPermission && (continuousActive || sessionPending)
         && !com.google.android.accessibility.talkback.gesture.SyntheticTouches.isDispatching()) {
       stopSession(false);
     }
@@ -378,6 +404,9 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
   }
 
   private void stopSession(boolean cancelWork) {
+    boolean reportCancel = sessionPending && !voiceCommandProcessor.hasPendingWork();
+    sessionPending = false;
+    requestingPermission = false;
     continuousActive = false;
     awaitingAnswer = false;
     relistenRequested = false;
@@ -386,8 +415,26 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
     AssistantGreetings.cancelPendingGreeting();
     AssistantSoundEffects.stopAiThinkingPulse();
     speechRecognizerPerformer.cancelListening();
+    setSpeechSilenced(false);
     if (cancelWork) voiceCommandProcessor.cancelAllWork();
     else voiceCommandProcessor.cancelVoiceDialogue();
+    if (reportCancel) AssistantSoundEffects.reportEvent(talkbackContext, "cancel");
+  }
+
+  private void setSpeechSilenced(boolean silenced) {
+    if (speechSilenced == silenced || pipeline == null) return;
+    speechSilenced = silenced;
+    pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(silenced ? SILENCE : UNSILENCE));
+  }
+
+  private void recognitionUnavailable() {
+    sessionPending = false;
+    requestingPermission = false;
+    continuousActive = false;
+    AssistantGreetings.cancelPendingGreeting();
+    speechRecognizerPerformer.cancelListening();
+    setSpeechSilenced(false);
+    AssistantSoundEffects.reportEvent(talkbackContext, "error");
   }
 
   /** Returns first run tutorial dialog for voice commands */
@@ -441,3 +488,4 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
             });
   }
 }
+

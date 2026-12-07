@@ -518,6 +518,12 @@ class QuickControls(private val context: Context) {
     }
   }
 
+  fun isSliderAt(control: QuickControl, value: Int): Boolean =
+    if (control == QuickControl.BRIGHTNESS) {
+      system(Settings.System.SCREEN_BRIGHTNESS) ==
+        brightnessCurve.toSetting(value.toDouble() / BRIGHTNESS_POSITIONS)
+    } else slider(control)?.value == value
+
   /**
    * Sets [control]'s slider to [value]. Returns [Change.OPENED] when a settings screen opened to
    * allow it instead, such as Modify system settings for brightness.
@@ -1054,3 +1060,4 @@ class QuickControls(private val context: Context) {
       )
   }
 }
+

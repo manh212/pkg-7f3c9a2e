@@ -183,6 +183,29 @@ changes broaden test selection to all affected modules. No local build or test i
 
 ## Intent routing and completion
 
+Accented named clicks such as `Nhấp nút Gửi` retain click semantics before accent
+folding can confuse them with text entry. Offline app launches insert a foreground
+package check before any following action. An AI decision is tied to its source
+package and window; a newly focused app cannot inherit an old click or draft.
+Cancellation is checked before automatic scrolling and other execution effects.
+
+Quick commands in a sequence report an explicit completion result. Device controls
+wait for observable state instead of advancing after a fixed delay. Explicit
+YouTube searches use the structured search path and verify the new results before
+selecting a video. Other web searches can open normally, but a sequence stops
+before its next action when it cannot verify the new results. Opening settings in
+place of applying a requested control, invalid alarm
+durations, cancellation and timeouts stop the sequence. A dispatched Android
+operation cannot be rolled back, but a late result cannot advance a cancelled
+sequence.
+
+Completion validation evaluates the obligations in compound goals, including
+sending, calling, text entry and the named switch with its requested state.
+Courtesy prefixes and an initial app-open clause cannot bypass later obligations.
+Native IME submission and multipart Send labels retain the verified draft and
+require fresh visible send evidence; an accepted button action alone is not proof
+that a message was sent.
+
 Courtesy words are removed from control commands without rewriting dictated text,
 message bodies or pending dialogue answers. Numeric controls distinguish a target
 percentage from a relative change. Short follow-up adjustments use the most recent
@@ -201,3 +224,4 @@ app, validates coordinates and preserves occupied items when swapping positions.
 An occupied target without an identifiable source is rejected without changing
 the layout. Offline diagnostics retain bounded step outcomes without message
 bodies or dictated content.
+

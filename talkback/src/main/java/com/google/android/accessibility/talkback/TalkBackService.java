@@ -6376,6 +6376,19 @@ public class TalkBackService extends AccessibilityServiceCompat
     return voiceCommandProcessor.handleDirectFromAssistant(spokenText);
   }
 
+  public boolean processVoiceCommandFromAssistant(
+      @Nullable String spokenText, java.util.function.Consumer<Boolean> completion) {
+    if (voiceCommandProcessor == null || spokenText == null || spokenText.trim().isEmpty()) {
+      completion.accept(false);
+      return false;
+    }
+    return voiceCommandProcessor.handleDirectFromAssistant(spokenText, completion);
+  }
+
+  public void cancelVoiceCommandFromAssistant() {
+    if (voiceCommandProcessor != null) voiceCommandProcessor.cancelDirectFromAssistant();
+  }
+
   public boolean requestVoiceConfirmation(@Nullable String question, @Nullable Runnable onYes) {
     return requestVoiceConfirmation(question, onYes, () -> {});
   }
@@ -6851,3 +6864,4 @@ public class TalkBackService extends AccessibilityServiceCompat
     PreparedFocusSpeech.clear();
   }
 }
+

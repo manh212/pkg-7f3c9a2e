@@ -1,9 +1,13 @@
 package com.google.android.accessibility.talkback.actor.voicecommands
 
 import android.os.Looper
+import android.content.Context
 import com.google.android.accessibility.talkback.Pipeline
+import com.google.android.accessibility.talkback.Feedback
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
+import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects
 import com.google.android.accessibility.talkback.utils.SpeechRecognizerPerformer
 import java.time.Duration
 import org.junit.Assert.*
@@ -17,12 +21,35 @@ import org.robolectric.annotation.Implements
 import org.robolectric.annotation.Implementation
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], shadows = [VoiceCommandLifecycleTest.ActiveServiceShadow::class])
+@Config(sdk = [34], instrumentedPackages = ["com.google.android.accessibility.talkback.appstore"],
+  shadows = [VoiceCommandLifecycleTest.ActiveServiceShadow::class, VoiceCommandLifecycleTest.PluginShadow::class])
 class VoiceCommandLifecycleTest {
+  @Implements(value = MeridianAssistantIntegration::class, isInAndroidSdk = false)
+  class PluginShadow {
+    companion object {
+      var pending = false
+      @Implementation @JvmStatic fun hasPendingWork(): Boolean = pending
+      @Implementation @JvmStatic fun cancelPending(context: Context) {
+        if (pending) {
+          pending = false
+          AssistantSoundEffects.reportEvent(context, "cancel")
+        }
+      }
+      @Implementation @JvmStatic fun clearConversation(context: Context) {}
+    }
+  }
+
   @Implements(value = TalkBackService::class, isInAndroidSdk = false)
   class ActiveServiceShadow {
+    @Implementation fun playEarcon(resourceId: Int): Boolean {
+      sounds.add(resourceId)
+      return true
+    }
     companion object {
+      var service: TalkBackService? = null
+      val sounds = mutableListOf<Int>()
       @Implementation @JvmStatic fun isServiceActive(): Boolean = true
+      @Implementation @JvmStatic fun getInstance(): TalkBackService? = service
     }
   }
 
@@ -56,7 +83,10 @@ class VoiceCommandLifecycleTest {
   }
 
   private fun processor(): Pair<TalkBackService, VoiceCommandProcessor> {
+    PluginShadow.pending = false
     val service = Robolectric.buildService(TalkBackService::class.java).get()
+    ActiveServiceShadow.service = service
+    ActiveServiceShadow.sounds.clear()
     service.setTheme(R.style.TalkBackSettings)
     val processor = VoiceCommandProcessor(service, null, null, null, null)
     processor.setPipeline(Pipeline.FeedbackReturner { true })
@@ -183,4 +213,63 @@ class VoiceCommandLifecycleTest {
     assertEquals(0, stage.getInt(processor))
     assertFalse(processor.hasPendingWork())
   }
+
+  @Test fun cancellingBeforeMicrophoneReadyRestoresSpeechAndRemovesGreetingStart() {
+    val (service, processor) = processor()
+    var starts = 0
+    val performer = object : SpeechRecognizerPerformer(service, 10000, true) {
+      override fun doListening() { starts++ }
+    }
+    val actions = mutableListOf<Feedback.Speech.Action>()
+    val actor = VoiceCommandActor(service, processor, null, performer)
+    actor.setPipeline(Pipeline.FeedbackReturner { feedback ->
+      feedback.failovers().mapNotNull { it.speech()?.action() }.forEach(actions::add)
+      true
+    })
+    actor.getSpeechPermissionAndListen(false)
+    actor.stopListening()
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    assertEquals(listOf(Feedback.Speech.Action.SILENCE, Feedback.Speech.Action.UNSILENCE), actions)
+    assertEquals(0, starts)
+  }
+
+  @Test fun aFailedLegacyNavigationReportsErrorInsteadOfSuccess() {
+    val (service, processor) = processor()
+    processor.setPipelineInterpretationReceiver(Pipeline.InterpretationReceiver { _, _, _, _ -> false })
+    val legacy = VoiceCommandProcessor::class.java.getDeclaredMethod("handleLegacyCommands",
+      String::class.java, com.google.android.accessibility.utils.Performance.EventId::class.java)
+      .apply { isAccessible = true }
+    assertEquals(true, legacy.invoke(processor, service.getString(R.string.voice_commands_notifications), null))
+    assertEquals(listOf(R.raw.asst_error), ActiveServiceShadow.sounds)
+  }
+
+  @Test fun anAnsweredBasicQueryReportsOneSuccessfulTurn() {
+    val (_, processor) = processor()
+    assertTrue(processor.handleDirectFromAssistant("mấy giờ rồi"))
+    assertEquals(listOf(R.raw.asst_success), ActiveServiceShadow.sounds)
+  }
+
+  @Test fun typedCancelLeavesTheTerminalCueWithThePendingPlugin() {
+    val (_, processor) = processor()
+    PluginShadow.pending = true
+    assertTrue(processor.handleSpeechCommand("hủy", false))
+    assertFalse(PluginShadow.pending)
+    assertEquals(listOf(R.raw.asst_cancel), ActiveServiceShadow.sounds)
+  }
+
+  @Test fun permissionPromptAndDenialCannotLeaveSpeechMuted() {
+    val (service, processor) = processor()
+    val actions = mutableListOf<Feedback.Speech.Action>()
+    val actor = VoiceCommandActor(service, processor, null, SpeechRecognizerPerformer(service, 10000, true))
+    actor.setPipeline(Pipeline.FeedbackReturner { feedback ->
+      feedback.failovers().mapNotNull { it.speech()?.action() }.forEach(actions::add)
+      true
+    })
+    actor.getSpeechPermissionAndListen(false)
+    actor.onFeedbackEvent(SpeechRecognizerPerformer.SpeechRecognizerRequester.EVENT_MIC_PERMISSION_REQUESTED)
+    actor.onFeedbackEvent(SpeechRecognizerPerformer.SpeechRecognizerRequester.EVENT_MIC_PERMISSION_NOT_GRANTED)
+    actor.stopListening()
+    assertEquals(listOf(Feedback.Speech.Action.SILENCE, Feedback.Speech.Action.UNSILENCE), actions)
+  }
 }
+

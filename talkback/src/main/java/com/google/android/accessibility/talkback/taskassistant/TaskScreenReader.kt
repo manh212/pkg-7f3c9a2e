@@ -69,7 +69,8 @@ class TaskScreenReader(private val service: AccessibilityService) {
       val signature = "$packageName:$windowId:$title:${nodes.filter { it.label.isNotBlank() || it.actions.isNotEmpty() }.joinToString { it.json().apply { remove("id") }.toString() }}"
       MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }
     }
-    return CapturedTaskScreen(TaskScreen(sequence.incrementAndGet(), packageName, title, fingerprint, nodes, pending.isNotEmpty()), windowId, handles)
+    return CapturedTaskScreen(TaskScreen(sequence.incrementAndGet(), packageName, title, fingerprint,
+      nodes, pending.isNotEmpty(), windowId), windowId, handles)
   }
 
   fun mediaPlaying(packageName: String, expectedTitle: String? = null): Boolean? = runCatching {
@@ -281,3 +282,4 @@ class TaskScreenReader(private val service: AccessibilityService) {
     }
   }
 }
+

@@ -8,6 +8,93 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class TaskProtocolTest {
+  @Test fun foregroundSourceMustKeepBothThePackageAndWindow() {
+    val original = TaskScreen(1, "example.app", "", "a", emptyList(), windowId = 10)
+    assertTrue(original.hasSameSource(original.copy(id = 2, fingerprint = "changed")))
+    assertFalse(original.hasSameSource(original.copy(packageName = "other.app")))
+    assertFalse(original.hasSameSource(original.copy(windowId = 11)))
+    assertFalse(original.hasSameSource(original.copy(windowId = -1)))
+  }
+
+  @Test fun combinedAndPoliteGoalsCannotFinishBeforeSendingOrCalling() {
+    val button = TaskNode("send", "Gửi; SMS", "send", "Button", setOf("click"))
+    val editor = TaskNode("edit", "Tin nhắn", "editor", "EditText", setOf("set_text"), text = "xin chào")
+    val current = TaskScreen(1, "com.zalo", "Lan", "a", listOf(button, editor))
+    val done = TaskStep(1, TaskOperation.DONE, "send", evidence = "Gửi", message = "Đã xong")
+    val apps = listOf(TaskApp("com.zalo", "Zalo"))
+    for (goal in listOf("Vui lòng gửi tin nhắn cho Lan", "Mở Zalo rồi gửi tin nhắn cho Lan",
+        "Bạn có thể mở Zalo để gửi tin nhắn cho Lan", "Nhập xin chào rồi nhấp nút Gửi",
+        "Làm ơn gửi tin nhắn cho Lan", "Tôi muốn gửi tin nhắn cho Lan", "Mình muốn gửi tin nhắn cho Lan",
+        "Tôi cần gửi tin nhắn cho Lan", "Hãy giúp tôi gửi tin nhắn cho Lan", "Làm ơn mở Zalo rồi gửi tin nhắn cho Lan",
+        "Mở Zalo và hãy giúp tôi gửi tin nhắn cho Lan")) {
+      assertFalse(goal, TaskProtocol.isInformationGoal(goal))
+      assertFalse(goal, TaskProtocol.completionVerified(goal, current, done, "", apps))
+    }
+    for (goal in listOf("Vui lòng gọi Lan", "Mở Zalo rồi gọi Lan")) {
+      assertFalse(goal, TaskProtocol.completionVerified(goal, current, done, "", apps))
+    }
+    val sent = current.copy(nodes = listOf(button, editor.copy(text = ""),
+      TaskNode("body", "xin chào", "body", "TextView", emptySet(), text = "xin chào")))
+    assertTrue(TaskProtocol.completionVerified("Mở Zalo rồi gửi tin nhắn cho Lan", sent, done, "xin chào", apps))
+    assertFalse(TaskProtocol.completionVerified("Mở Zalo rồi gửi tin nhắn cho Lan",
+      sent.copy(packageName = "other.app"), done, "xin chào", apps))
+    assertTrue(TaskProtocol.isSendControl(button))
+    assertFalse(TaskProtocol.isSendControl(button.copy(label = "Không gửi", text = "", description = "")))
+    assertFalse(TaskProtocol.isSendGoal("Nhập \"Mở Zalo rồi gửi tin cho Lan\""))
+    assertFalse(TaskProtocol.isSendGoal("Nhập Gửi"))
+    assertFalse(TaskProtocol.isSendGoal("Nhấn Tin nhắn"))
+    assertTrue(TaskProtocol.isSendGoal("Nhắn cho Lan xin chào"))
+    assertFalse(TaskProtocol.isSendGoal("Mở Google rồi nhập xin chào và nhấn Tìm kiếm"))
+    assertTrue(TaskProtocol.isInformationGoal("Làm sao bật Wi-Fi rồi gửi tin nhắn?"))
+    assertTrue(TaskProtocol.isInformationGoal("Tôi muốn biết cách gửi tin nhắn"))
+    assertTrue(TaskProtocol.isInformationGoal("Hãy giúp tôi giải thích âm thanh truyền như thế nào"))
+  }
+
+  @Test fun requestedSwitchesNeedTheirOwnObservedState() {
+    val bluetooth = TaskNode("bluetooth", "Bluetooth", "bluetooth", "Switch", setOf("click"), true)
+    val wifi = TaskNode("wifi", "Wi-Fi", "wifi", "Switch", setOf("click"), false)
+    val current = TaskScreen(1, "settings", "Kết nối", "a", listOf(bluetooth, wifi))
+    val done = TaskStep(1, TaskOperation.DONE, "bluetooth", evidence = "Bluetooth", checked = true)
+    assertFalse(TaskProtocol.completionVerified("Bật Wi-Fi", current, done, ""))
+    assertFalse(TaskProtocol.completionVerified("Vui lòng mở Cài đặt rồi bật Wi-Fi", current, done, ""))
+    val enabled = current.copy(nodes = listOf(bluetooth, wifi.copy(checked = true)))
+    assertTrue(TaskProtocol.completionVerified("Bật Wi-Fi", enabled, done, ""))
+    assertFalse(TaskProtocol.completionVerified("Bật Wi-Fi rồi tắt Bluetooth", enabled, done, ""))
+    assertTrue(TaskProtocol.completionVerified("Bật Wi-Fi rồi tắt Bluetooth",
+      enabled.copy(nodes = listOf(bluetooth.copy(checked = false), wifi.copy(checked = true))), done, ""))
+  }
+
+  @Test fun openingAnAppDoesNotProveThatTextWasEntered() {
+    val editor = TaskNode("edit", "Tin nhắn", "editor", "EditText", setOf("set_text"), text = "xin chào")
+    val current = TaskScreen(1, "com.zalo", "Zalo", "a", listOf(editor))
+    val done = TaskStep(1, TaskOperation.DONE, "edit", evidence = "Tin nhắn", message = "Đã nhập")
+    val apps = listOf(TaskApp("com.zalo", "Zalo"))
+    assertFalse(TaskProtocol.completionVerified("Mở Zalo rồi nhập xin chào", current, done, "", apps))
+    assertTrue(TaskProtocol.completionVerified("Mở Zalo rồi nhập xin chào", current, done, "", apps, "xin chào"))
+  }
+
+  @Test fun anOpenedAppDoesNotProveThatTheRestOfANavigationGoalIsComplete() {
+    val node = TaskNode("title", "Zalo", "title", "TextView", emptySet(), text = "Zalo")
+    val current = TaskScreen(1, "com.zalo", "Zalo", "a", listOf(node))
+    val done = TaskStep(1, TaskOperation.DONE, "title", evidence = "Zalo", message = "Đã mở")
+    val apps = listOf(TaskApp("com.zalo", "Zalo"))
+    assertTrue(TaskProtocol.completionVerified("Mở Zalo", current, done, "", apps))
+    assertFalse(TaskProtocol.completionVerified("Mở Zalo rồi nhấn Tiếp tục", current, done, "", apps))
+    assertFalse(TaskProtocol.completionVerified("Mở Zalo rồi mở cuộc trò chuyện với Lan", current, done, "", apps))
+    val contact = current.copy(nodes = listOf(node.copy(label = "Lan", text = "Lan")))
+    assertTrue(TaskProtocol.completionVerified("Mở Zalo rồi mở cuộc trò chuyện với Lan", contact,
+      done.copy(evidence = "Lan"), "", apps))
+  }
+
+  @Test fun accentedActionWordsInsideApplicationNamesKeepTheirMeaning() {
+    val title = TaskNode("title", "Tin nhắn", "title", "TextView", emptySet(), text = "Tin nhắn")
+    val current = TaskScreen(1, "messages", "Tin nhắn", "a", listOf(title))
+    val done = TaskStep(1, TaskOperation.DONE, "title", evidence = "Tin nhắn", message = "Đã mở")
+    val apps = listOf(TaskApp("messages", "Tin nhắn"))
+    assertTrue(TaskProtocol.completionVerified("Mở Tin nhắn", current, done, "", apps))
+    assertFalse(TaskProtocol.completionVerified("Mở Tin nhắn", current.copy(packageName = "other.app"), done, "", apps))
+  }
+
   @Test fun completionRequiresPostconditionsRatherThanASendButton() {
     val screen = TaskScreen(1, "messages", "Lan", "current", listOf(
       TaskNode("send", "Gửi", "send", "Button", setOf("click")),
@@ -247,3 +334,4 @@ class TaskProtocolTest {
     try { parse(json); fail("The response must not be executable") } catch (_: IllegalArgumentException) { }
   }
 }
+

@@ -399,7 +399,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       observe { result ->
         if (closed || epoch.get() != token) return@observe
         val fresh = result.getOrNull()
-        if (fresh == null || fresh.fingerprint != screen.fingerprint || !canOperate()) done(TaskExecution.STALE)
+        if (fresh == null || !screen.hasSameSource(fresh) || fresh.fingerprint != screen.fingerprint || !canOperate()) done(TaskExecution.STALE)
         else MeridianDirectActions.perform(screen.packageName, step.node) { performed ->
           if (!closed && epoch.get() == token) done(if (performed && canOperate()) TaskExecution.PERFORMED else TaskExecution.FAILED)
         }
@@ -410,6 +410,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       val outcome = runCatching {
         val fresh = reader.read(includeStructure = step.operation == TaskOperation.DRAG)
         if (closed || epoch.get() != token || !canOperate()) TaskExecution.STALE
+        else if (!screen.hasSameSource(fresh.screen)) TaskExecution.STALE
         else if (step.confirmed && fresh.screen.fingerprint != screen.fingerprint) TaskExecution.STALE
         else {
           val effective: TaskStep? = when {
@@ -498,7 +499,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       }
       TaskState.CANCELLED -> {
         AssistantSoundEffects.stopAiThinkingPulse()
-        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.CANCEL)
+        AssistantSoundEffects.reportEvent(service, "cancel")
         announce(displayMessage)
       }
       TaskState.PAUSED -> {
@@ -629,14 +630,20 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     dismissDialog()
   }
 
-  private fun cancelRequest() {
-    replacingRequest = true
+  private fun cancelRequest(reportCancellation: Boolean = false) {
+    val wasOffline = offline.active
+    val hadVoiceRequest = voicePending
+    val hadActiveEngine = engine?.active == true
+    replacingRequest = !reportCancellation
     try {
       cancelVoice()
       offline.cancel()
       engine?.takeIf { it.active }?.cancel()
       pendingAnswer = null
       dismissDialog()
+      if (reportCancellation && (wasOffline || hadVoiceRequest) && !hadActiveEngine) {
+        AssistantSoundEffects.reportEvent(service, "cancel")
+      }
     } finally {
       replacingRequest = false
     }
@@ -646,6 +653,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     private var instance: TaskAssistant? = null
 
     @JvmStatic fun cancelForNewRequest() { instance?.cancelRequest() }
+    @JvmStatic fun cancelFromUser() { instance?.cancelRequest(reportCancellation = true) }
 
     @JvmStatic fun show(service: TalkBackService) {
       val controller = instance ?: TaskAssistant(service).also { instance = it }
@@ -708,7 +716,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     }
 
     @JvmStatic fun hasPendingWork(): Boolean = instance?.let {
-      it.offline.active || it.engine?.busy == true || it.voicePending
+      it.offline.active || it.engine?.active == true || it.voicePending
     } == true
 
     @JvmStatic fun diagnostics(): String {
@@ -718,3 +726,4 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     }
   }
 }
+

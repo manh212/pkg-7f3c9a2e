@@ -1,31 +1,27 @@
 package com.google.android.accessibility.talkback.assistantvoice
 
 import android.content.Context
-import android.media.AudioAttributes
 import android.media.AudioManager
-import android.media.SoundPool
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import androidx.annotation.Keep
 import com.google.android.accessibility.talkback.R
-import com.google.android.accessibility.utils.SharedPreferencesUtils
-import com.google.android.libraries.accessibility.utils.log.LogUtils
-import java.util.EnumMap
-import java.util.concurrent.ConcurrentHashMap
+import com.google.android.accessibility.talkback.TalkBackService
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
-/**
- * Plays pre-rendered modern harmonic OGG earcons for Meridian Assistant and its AI states
- * via SoundPool (zero-latency, stereo, respects soundback setting and active phone calls).
- */
+@Keep
 object AssistantSoundEffects {
-
-  private const val TAG = "AssistantSoundEffects"
   private const val AI_PULSE_INTERVAL_MS = 3_600L
+  private const val CAPTURE_END_GAP_MS = 200L
 
+  @Keep
   enum class Sound(val rawResId: Int, val volume: Float) {
     WAKE_WARM(R.raw.asst_wake_warm, 0.88f),
     WAKE_QUICK(R.raw.asst_wake_quick, 0.84f),
     LISTEN_START(R.raw.asst_listen_start, 0.88f),
+    LISTEN_END(R.raw.asst_listen_end, 0.88f),
     ACTION_EXEC(R.raw.asst_action_exec, 0.78f),
     SUCCESS(R.raw.asst_success, 0.86f),
     ERROR(R.raw.asst_error, 0.84f),
@@ -38,43 +34,87 @@ object AssistantSoundEffects {
   }
 
   private val mainHandler = Handler(Looper.getMainLooper())
-  private val lock = Any()
-  @Volatile private var pool: SoundPool? = null
-  private val sampleIds = EnumMap<Sound, Int>(Sound::class.java)
-  private val loadedSamples = ConcurrentHashMap.newKeySet<Int>()
-  private val pendingPlay = ConcurrentHashMap<Int, Float>()
+  private val captureSequence = AtomicLong()
+  private val terminalSequence = AtomicLong()
+  private val captureLock = Any()
+  private val captures = mutableSetOf<Long>()
+  private var pendingTerminal: Pair<Context, String>? = null
+  private var lastCaptureEndedAt = -CAPTURE_END_GAP_MS
   private val thinkingPulseActive = AtomicBoolean(false)
   @Volatile private var pulseContext: Context? = null
 
-  private val pulseRunnable =
-    object : Runnable {
-      override fun run() {
-        if (!thinkingPulseActive.get()) return
-        val ctx = pulseContext ?: return
-        play(ctx, Sound.AI_THINKING_PULSE)
-        if (thinkingPulseActive.get()) {
-          mainHandler.postDelayed(this, AI_PULSE_INTERVAL_MS)
-        }
-      }
+  private val pulseRunnable = object : Runnable {
+    override fun run() {
+      if (!thinkingPulseActive.get()) return
+      val context = pulseContext ?: return
+      play(context, Sound.AI_THINKING_PULSE)
+      if (thinkingPulseActive.get()) mainHandler.postDelayed(this, AI_PULSE_INTERVAL_MS)
     }
-
-  @JvmStatic
-  fun preload(context: Context) {
-    ensurePool(context.applicationContext)
   }
 
+  @Keep
   @JvmStatic
   fun play(context: Context, sound: Sound) {
-    val appCtx = context.applicationContext
-    if (!isSoundEnabled(appCtx) || isInActiveCall(appCtx)) return
-    val soundPool = ensurePool(appCtx) ?: return
-    val sampleId =
-      synchronized(lock) { sampleIds[sound] } ?: return
-    if (sampleId == 0) return
-    if (loadedSamples.contains(sampleId)) {
-      soundPool.play(sampleId, sound.volume, sound.volume, /* priority= */ 1, /* loop= */ 0, 1.0f)
-    } else {
-      pendingPlay[sampleId] = sound.volume
+    if (isInActiveCall(context.applicationContext)) return
+    TalkBackService.getInstance()?.playEarcon(sound.rawResId)
+  }
+
+  fun captureStarted(context: Context): Long {
+    val token = captureSequence.incrementAndGet()
+    synchronized(captureLock) {
+      captures.add(token)
+      pendingTerminal = null
+      terminalSequence.incrementAndGet()
+    }
+    stopAiThinkingPulse()
+    play(context, Sound.LISTEN_START)
+    return token
+  }
+
+  fun captureEnded(context: Context, token: Long) {
+    val latest: Boolean
+    val terminal = synchronized(captureLock) {
+      if (!captures.remove(token)) return
+      latest = token == captureSequence.get()
+      if (latest) lastCaptureEndedAt = SystemClock.uptimeMillis()
+      if (captures.isEmpty()) pendingTerminal.also { pendingTerminal = null } else null
+    }
+    if (latest) play(context, Sound.LISTEN_END)
+    terminal?.let { reportEvent(it.first, it.second) }
+  }
+
+  @Keep
+  @JvmStatic
+  fun reportEvent(context: Context, event: String) {
+    when (event) {
+      "waiting" -> stopAiThinkingPulse()
+      "processing" -> {
+        play(context, Sound.ACTION_EXEC)
+        startAiThinkingPulse(context)
+      }
+      "success", "error", "cancel" -> {
+        stopAiThinkingPulse()
+        val token: Long
+        val delay: Long
+        synchronized(captureLock) {
+          if (captures.isNotEmpty()) {
+            pendingTerminal = context.applicationContext to event
+            return
+          }
+          token = terminalSequence.incrementAndGet()
+          delay = (lastCaptureEndedAt + CAPTURE_END_GAP_MS - SystemClock.uptimeMillis())
+            .coerceAtLeast(0L)
+        }
+        val sound = when (event) {
+          "success" -> Sound.SUCCESS
+          "error" -> Sound.ERROR
+          else -> Sound.CANCEL
+        }
+        if (delay == 0L) play(context, sound)
+        else mainHandler.postDelayed({
+          if (terminalSequence.get() == token) play(context, sound)
+        }, delay)
+      }
     }
   }
 
@@ -90,56 +130,14 @@ object AssistantSoundEffects {
   @JvmStatic
   fun stopAiThinkingPulse() {
     thinkingPulseActive.set(false)
+    pulseContext = null
     mainHandler.removeCallbacks(pulseRunnable)
   }
 
-  private fun ensurePool(appCtx: Context): SoundPool? {
-    pool?.let { return it }
-    synchronized(lock) {
-      pool?.let { return it }
-      return try {
-        val attrs =
-          AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        val created = SoundPool.Builder().setMaxStreams(6).setAudioAttributes(attrs).build()
-        created.setOnLoadCompleteListener { sp, sampleId, status ->
-          if (status == 0) {
-            loadedSamples.add(sampleId)
-            val vol = pendingPlay.remove(sampleId)
-            if (vol != null) {
-              sp.play(sampleId, vol, vol, /* priority= */ 1, /* loop= */ 0, 1.0f)
-            }
-          } else {
-            pendingPlay.remove(sampleId)
-            LogUtils.w(TAG, "Failed to load assistant sound sampleId=%d status=%d", sampleId, status)
-          }
-        }
-        for (sound in Sound.entries) {
-          val id = created.load(appCtx, sound.rawResId, /* priority= */ 1)
-          if (id != 0) {
-            sampleIds[sound] = id
-          }
-        }
-        pool = created
-        created
-      } catch (t: Throwable) {
-        LogUtils.e(TAG, "Failed to initialize AssistantSoundEffects SoundPool: %s", t)
-        null
-      }
-    }
-  }
-
-  private fun isSoundEnabled(context: Context): Boolean = runCatching {
-    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
-    prefs.getBoolean(context.getString(R.string.pref_soundback_key), true)
-  }.getOrDefault(true)
-
   private fun isInActiveCall(context: Context): Boolean = runCatching {
-    val am = context.getSystemService(AudioManager::class.java) ?: return false
-    am.mode == AudioManager.MODE_IN_CALL ||
-      am.mode == AudioManager.MODE_IN_COMMUNICATION ||
-      am.mode == AudioManager.MODE_RINGTONE
+    val manager = context.getSystemService(AudioManager::class.java) ?: return false
+    manager.mode == AudioManager.MODE_IN_CALL ||
+      manager.mode == AudioManager.MODE_IN_COMMUNICATION ||
+      manager.mode == AudioManager.MODE_RINGTONE
   }.getOrDefault(false)
 }

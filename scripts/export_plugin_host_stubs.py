@@ -70,6 +70,8 @@ ALLOWLIST_EXACT = {
     "com/google/android/accessibility/talkback/collapse/ItemScan",
     "com/google/android/accessibility/talkback/appstore/AssistantPluginBridge",
     "com/google/android/accessibility/talkback/appstore/AssistantHostCallbacks",
+    "com/google/android/accessibility/talkback/assistantvoice/AssistantSoundEffects",
+    "com/google/android/accessibility/talkback/assistantvoice/AssistantSoundEffects$Sound",
     "com/google/android/accessibility/talkback/R",
     "com/google/android/accessibility/talkback/R$string",
     "com/google/android/accessibility/talkback/R$raw",
@@ -348,3 +350,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

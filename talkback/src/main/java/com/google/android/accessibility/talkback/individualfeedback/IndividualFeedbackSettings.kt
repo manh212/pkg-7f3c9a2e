@@ -49,6 +49,19 @@ object IndividualFeedbackSettings {
       FeedbackItem("scroll_tone", R.string.individual_sound_scroll_tone),
       FeedbackItem("chime_up", R.string.individual_sound_chime_up, listOf("lib_new_focus4", "chime_up")),
       FeedbackItem("chime_down", R.string.individual_sound_chime_down, listOf("lib_new_focus0", "chime_down")),
+      FeedbackItem("asst_wake_warm", R.string.individual_sound_assistant_wake_warm),
+      FeedbackItem("asst_wake_quick", R.string.individual_sound_assistant_wake_quick),
+      FeedbackItem("asst_listen_start", R.string.individual_sound_assistant_listen_start),
+      FeedbackItem("asst_listen_end", R.string.individual_sound_assistant_listen_end),
+      FeedbackItem("asst_action_exec", R.string.individual_sound_assistant_processing),
+      FeedbackItem("asst_success", R.string.individual_sound_assistant_success),
+      FeedbackItem("asst_error", R.string.individual_sound_assistant_error),
+      FeedbackItem("asst_cancel", R.string.individual_sound_assistant_cancel),
+      FeedbackItem("asst_ai_wake", R.string.individual_sound_assistant_ai_wake),
+      FeedbackItem("asst_ai_thinking", R.string.individual_sound_assistant_ai_thinking),
+      FeedbackItem("asst_ai_step", R.string.individual_sound_assistant_ai_step),
+      FeedbackItem("asst_ai_done", R.string.individual_sound_assistant_ai_done),
+      FeedbackItem("asst_ai_error", R.string.individual_sound_assistant_ai_error),
       FeedbackItem("complete", R.string.individual_sound_complete),
       FeedbackItem("window_state", R.string.individual_sound_window_state),
       FeedbackItem("clock_announcement", R.string.individual_sound_clock_announcement, listOf("lib_new_clock")),
@@ -333,3 +346,4 @@ object IndividualFeedbackSettings {
     prefs.getStringSet(pref, null)?.toSet()
       ?: if (pref == PREF_MUTED_SOUNDS) setOf("screen_on", "screen_off") else emptySet()
 }
+

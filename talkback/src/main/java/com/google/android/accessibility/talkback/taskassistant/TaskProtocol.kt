@@ -43,7 +43,10 @@ data class TaskScreen(
   val fingerprint: String,
   val nodes: List<TaskNode>,
   val truncated: Boolean = false,
+  val windowId: Int = -1,
 ) {
+  fun hasSameSource(other: TaskScreen): Boolean = packageName == other.packageName && windowId == other.windowId
+
   fun json(): JSONObject = JSONObject().put("snapshot", id).put("package", packageName)
     .put("title", title).put("truncated", truncated)
     .put("nodes", JSONArray(nodes.map { it.json() }))
@@ -78,37 +81,98 @@ object TaskProtocol {
   val dragDirections = setOf("len", "xuong", "trai", "phai")
   val replyOperations = screenOperations + setOf(TaskOperation.ASK, TaskOperation.ANSWER)
 
-  fun isInformationGoal(goal: String): Boolean {
-    val text = normalize(goal)
-    if (Regex("^(hay )?(nhan|bam|cham|chon|mo|vao|nhap|viet|soan|gui|goi|bat|tat|cuon|keo|thuc hien)\\b")
-        .containsMatchIn(text)) return false
-    return true
+  private val actionStart = Regex("^(?:nhan|bam|cham|chon|click|press|message|mo|vao|nhap|dien|viet|soan|gui|send|goi|call|bat|tat|cuon|keo|thuc hien)\\b")
+  private const val POLITE_COMMAND_PREFIX = "(?:hay|vui long|lam on|(?:toi|minh) (?:muon|can)|ban co the|ban|(?:meridian|tro ly)(?: oi)?|giup (?:toi|minh)|gium (?:toi|minh)|cho (?:toi|minh))"
+  private val politeStart = Regex("^$POLITE_COMMAND_PREFIX\\s+")
+  private val politeEnd = Regex("\\s+(?:giup (?:toi|minh)|gium (?:toi|minh)|cho (?:toi|minh)|giup|gium|di|nhe|nha|voi|nao)$")
+  private val goalConnector = Regex("\\s*[,;\\n]\\s*|\\s+(?:xong roi|sau do|tiep theo|roi)\\s+|\\s+(?:va|de)\\s+(?=(?:$POLITE_COMMAND_PREFIX\\s+)*(?:nhan|bam|cham|chon|click|press|message|goalverbclick|goalverbpress|goalverbmessage|mo|vao|nhap|dien|viet|soan|gui|send|goi|call|bat|tat|cuon|keo|cho toi biet|tra loi|giai thich|noi)\\b)")
+  private val quotedGoalText = Regex("\"[^\"]*\"|“[^”]*”|‘[^’]*’|'[^']*'", RegexOption.DOT_MATCHES_ALL)
+  private val sendStart = Regex("^(?:nhan tin|message|gui|send)\\b|^(?:nhan|bam|cham|chon|click|press)(?:\\s+(?:vao|nut|muc))*\\s+(?:gui|send)\\b")
+  private val callStart = Regex("^(?:goi|call)\\b|^(?:nhan|bam|cham|chon|click|press)(?:\\s+(?:vao|nut|muc))*\\s+(?:goi|call)\\b")
+
+  private fun goalClauses(goal: String): List<String> {
+    val quoted = mutableListOf<String>()
+    val masked = quotedGoalText.replace(Normalizer.normalize(goal, Normalizer.Form.NFC)) {
+      quoted += normalize(it.value.drop(1).dropLast(1))
+      "quotedgoal${quoted.lastIndex}token"
+    }
+    val commands = masked.replace(Regex("\\bnhấp\\b", RegexOption.IGNORE_CASE), "goalverbclick")
+      .replace(Regex("\\bnhấn\\b", RegexOption.IGNORE_CASE), "goalverbpress")
+      .replace(Regex("\\bnhắn\\b", RegexOption.IGNORE_CASE), "goalverbmessage")
+    return goalConnector.split(normalize(commands.replace('\n', ';'))).map { clause ->
+      var text = clause.trim().trimEnd('.', '!', '?')
+      while (politeStart.containsMatchIn(text)) text = text.replaceFirst(politeStart, "")
+      while (politeEnd.containsMatchIn(text)) text = text.replaceFirst(politeEnd, "")
+      text = Regex("\\bgoalverb(click|press|message)\\b").replace(text) {
+        if (it.range.first == 0) it.groupValues[1]
+        else if (it.groupValues[1] == "click") "nhap" else "nhan"
+      }
+      quoted.forEachIndexed { index, value -> text = text.replace("quotedgoal${index}token", value) }
+      text.trim()
+    }.filter { it.isNotEmpty() }
   }
+
+  fun isInformationGoal(goal: String): Boolean {
+    val clauses = goalClauses(goal)
+    if (clauses.firstOrNull()?.let {
+      Regex("^(?:lam sao|lam the nao|huong dan|cach|tai sao|vi sao|giai thich)\\b").containsMatchIn(it)
+    } == true) return true
+    return clauses.none(actionStart::containsMatchIn)
+  }
+
+  fun isSendGoal(goal: String): Boolean = goalClauses(goal).any(sendStart::containsMatchIn)
+
+  fun isSendControl(node: TaskNode): Boolean =
+    (node.label.split(';') + listOf(node.text, node.description)).any {
+      normalize(it) in setOf("gui", "send", "gui tin nhan", "send message", "gui sms")
+    }
 
   fun needsCurrentEvidence(goal: String): Boolean =
     Regex("\\b(hom nay|hien tai|bay gio|moi nhat|ty gia|gia vang|dia chi|cua hang|khoang cach|bao nhieu cay so|bao nhieu km)\\b")
       .containsMatchIn(normalize(goal))
 
-  fun completionVerified(goal: String, screen: TaskScreen, step: TaskStep, submittedDraft: String): Boolean {
+  fun completionVerified(goal: String, screen: TaskScreen, step: TaskStep, submittedDraft: String,
+    apps: List<TaskApp> = emptyList(), verifiedInput: String = ""): Boolean {
     if (screen.truncated) return false
-    val request = normalize(goal)
-    if (Regex("^(nhan tin|gui|send)\\b").containsMatchIn(request)) {
-      return submittedDraft.isNotBlank() &&
+    val clauses = goalClauses(goal)
+    val send = clauses.any(sendStart::containsMatchIn)
+    val call = clauses.any(callStart::containsMatchIn)
+    val toggles = clauses.mapNotNull {
+      Regex("^(bat|tat)(?:\\s+(?:nut|tuy chon|cong tac|cai))?\\s+(.+)").matchEntire(it)?.let { match ->
+        match.groupValues[2].split(Regex("\\s+(?:trong|tren|bang)\\s+")).first() to (match.groupValues[1] == "bat")
+      }
+    }
+    fun requestedApp(clause: String): TaskApp? =
+      Regex("^(?:mo|vao)\\s+(?:ung dung\\s+)?(.+)").matchEntire(clause)?.groupValues?.get(1)?.let { label ->
+        topScored(apps) { app -> labelScore(label, app.name).takeIf { score -> score >= 400 } ?: 0 }
+          .singleOrNull()
+      }
+    val requestedApps = clauses.mapNotNull(::requestedApp)
+    if (requestedApps.isNotEmpty() && screen.packageName != requestedApps.last().packageName) return false
+    if (send && !(submittedDraft.isNotBlank() &&
         screen.nodes.filter { "set_text" in it.actions }.singleOrNull()?.text == "" &&
-        screen.nodes.any { "set_text" !in it.actions && it.text == submittedDraft }
+        screen.nodes.any { "set_text" !in it.actions && it.text == submittedDraft })) return false
+    if (call && screen.nodes.none { Regex("\\b(dang goi|dang ket noi|cuoc goi dang|calling|outgoing|connecting|in call)\\b")
+        .containsMatchIn(normalize(it.label)) }) return false
+    for ((label, checked) in toggles) {
+      val candidates = screen.nodes.filter { it.checked != null && it.role !in setOf("AssistContent", "DirectAction") }
+      val target = topScored(candidates) { node ->
+        labelScore(label, node.label).takeIf { score -> score >= 400 } ?: 0
+      }.singleOrNull() ?: return false
+      if (target.checked != checked) return false
     }
-    if (Regex("^goi\\b").containsMatchIn(request)) {
-      return screen.nodes.any { Regex("\\b(dang goi|dang ket noi|cuoc goi dang|calling|outgoing|connecting|in call)\\b")
-        .containsMatchIn(normalize(it.label)) }
-    }
+    val input = clauses.any { Regex("^(nhap|dien|viet|soan)\\b").containsMatchIn(it) }
+    if (input && !send && (verifiedInput.isBlank() ||
+        screen.nodes.none { "set_text" in it.actions && it.text == verifiedInput })) return false
+    if (send || call || toggles.isNotEmpty() || input) return true
     val target = screen.nodes.firstOrNull { it.id == step.node } ?: return false
     if (target.role in setOf("AssistContent", "DirectAction")) return false
-    if (Regex("^(bat|tat)\\b").containsMatchIn(request) && target.checked != null) {
-      return target.checked == request.startsWith("bat ") && step.checked == target.checked
-    }
-    return target.checked != null && step.checked == target.checked ||
-      target.actions.isEmpty() && normalize(step.evidence).length >= 3 ||
-      Regex("^(mo|vao|ve|quay)\\b").containsMatchIn(request)
+    val lastAction = clauses.lastOrNull(actionStart::containsMatchIn) ?: clauses.lastOrNull().orEmpty()
+    if (requestedApp(lastAction)?.packageName == screen.packageName) return true
+    val relevant = isInformationGoal(goal) || labelScore(step.evidence, lastAction) >= 400 ||
+      labelScore(target.label, lastAction) >= 400
+    return relevant && (target.checked != null && step.checked == target.checked ||
+      target.actions.isEmpty() && normalize(step.evidence).length >= 3)
   }
 
   fun confirmationMessage(screen: TaskScreen, step: TaskStep, explicitUserTarget: Boolean = false): String? {
@@ -478,3 +542,4 @@ object TaskProtocol {
     SCREEN: ${screen.json()}
   """.trimIndent()
 }
+

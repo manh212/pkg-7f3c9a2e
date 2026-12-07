@@ -42,6 +42,7 @@ internal sealed interface OfflineTaskCommand {
     private val waitCmd = Regex("^(?:cho|doi|tam\\s+dung)\\s+(\\d{1,2}|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\\s*(?:giay|s)$")
     private val clearInput = Regex("^(?:xoa\\s+(?:het|tat\\s+ca|trang)(?:\\s+(?:trong\\s+)?o\\s+(.+))?|xoa\\s+(?:o|van\\s+ban)(?:\\s+(.+))?)$")
     private val quickDeviceOrWeb = Regex("^(?:(?:bat|tat)\\s+(?:den\\s+pin|den\\s+flash|wifi|wi\\s*fi|bluetooth|du\\s+lieu\\s+di\\s+dong|4g|5g|diem\\s+phat\\s+song|phat\\s+wifi|khong\\s+lam\\s+phien|xoay\\s+man\\s+hinh|xoay\\s+tu\\s+dong|tiet\\s+kiem\\s+pin|che\\s+do\\s+may\\s+bay|giao\\s+dien\\s+toi|che\\s+do\\s+toi|dinh\\s+vi|gps|nfc)|(?:do\\s+sang(?:\\s+man\\s+hinh)?|tang\\s+do\\s+sang|giam\\s+do\\s+sang|am\\s+luong|toc\\s+do(?:\\s+(?:doc|noi))?|hen\\s+gio|dat\\s+hen\\s+gio|bao\\s+thuc|tim(?:\\s+kiem)?\\s+tren\\s+(?:google|youtube)|tra\\s+google|mo\\s+youtube\\s+tim)\\b.*)$")
+    private val explicitYouTubeSearch = Regex("tim(?:\\s+kiem)?\\s+tren\\s+youtube\\s+(.+)", RegexOption.DOT_MATCHES_ALL)
 
     private val open = Regex("(?:mo|vao)\\s+(?:ung\\s+dung\\s+)?(.+)")
     private val focus = Regex("(?:di\\s+chuyen\\s+tieu\\s+diem|chuyen\\s+tieu\\s+diem|dat\\s+tieu\\s+diem|tieu\\s+diem)(?:\\s+(?:den|toi|vao|o))?(?:\\s+(?:nut|muc|cai))*\\s+(.+)")
@@ -52,6 +53,7 @@ internal sealed interface OfflineTaskCommand {
     private val toggle = Regex("(bat|tat)(?:\\s+(?:nut|tuy\\s+chon|cong\\s+tac|cai))?\\s+(.+)")
     private val item = Regex("(?:mo|chon|bam|nhan|cham|phat)(?:\\s+vao)?\\s+(muc|ket\\s+qua(?:\\s+tim\\s+kiem)?|video)(?:\\s+thu)?\\s+$NUMBER(?:\\s+tren\\s+man\\s+hinh(?:\\s+hien\\s+tai)?)?")
     private val screenClick = Regex("nhap(?:\\s+vao)?\\s+(?:muc|nut)(?:\\s+thu)?\\s+$NUMBER(?:\\s+tren\\s+man\\s+hinh(?:\\s+hien\\s+tai)?)?")
+    private val namedScreenClick = Regex("nhap(?:\\s+(?:vao|nut|muc|cai))*\\s+(.+)")
     private val readScreen = Regex("(?:(?:doc|xem|cho toi biet) )?(?:tren )?man hinh(?: hien tai)?(?: (?:co gi|co nhung gi|dang co gi))?|(?:doc|xem) (?:het |tat ca |toan bo )?(?:noi dung (?:tren |cua )?)?man hinh(?: hien tai)?")
     private val search = Regex("tim(?:\\s+kiem)?\\s+(.+)", RegexOption.DOT_MATCHES_ALL)
     private val connector = Regex("\\s*[,;]\\s*|\\s+(?:xong\\s+roi|sau\\s+do|tiep\\s+theo|roi|va)\\s+")
@@ -105,6 +107,9 @@ internal sealed interface OfflineTaskCommand {
       if (tail != null && quoted.findAll(query).none { tail.range.first in it.range }) {
         val index = ordinal(tail.groupValues[1]) ?: return null
         query = query.substring(0, tail.range.first).trim()
+        Regex("\\s+(?:xong roi|sau do|tiep theo|roi|va)$").find(fold(query))?.let {
+          query = query.substring(0, it.range.first).trim()
+        }
         if (query.isBlank()) return null
         steps += Search(content(query))
         steps += Item(index, true)
@@ -201,6 +206,7 @@ internal sealed interface OfflineTaskCommand {
       val raw = stripPoliteness(text.trim())
       if (raw.isEmpty()) return null
       val single = parseSingle(raw)
+      if (single is Sequence) return single.commands
       if (single is Input || single is Search || single is QuickVoice) return listOf(single)
       if (single == Home || single == Back || single == Recents || single is Media ||
           single is Wait || single is Item || single is Scroll) return listOf(single)
@@ -251,6 +257,8 @@ internal sealed interface OfflineTaskCommand {
       if (readScreen.matches(command)) return ReadScreen
       if (raw.lowercase(Locale.ROOT).startsWith("nhấp ")) {
         screenClick.matchEntire(command)?.let { return ScreenItem(ordinal(it.groupValues[1]) ?: return null) }
+        val label = namedScreenClick.matchEntire(command)?.part(1) ?: return null
+        return if (fillerOnly(label)) null else Click(label)
       }
       if (backCmd.matches(command)) return Back
       homeWidgetRead.matchEntire(command)?.let {
@@ -280,6 +288,10 @@ internal sealed interface OfflineTaskCommand {
       clearInput.matchEntire(command)?.let {
         val label = it.part(1).ifBlank { it.part(2) }
         return ClearInput(label)
+      }
+      explicitYouTubeSearch.matchEntire(command)?.let {
+        val query = content(it.part(1))
+        if (query.isNotBlank()) return Sequence(listOf(Open("YouTube"), Search(query)))
       }
       if (quickDeviceOrWeb.matches(command)) {
         return QuickVoice(raw.trimEnd('.', '!', '?').trim())
@@ -359,3 +371,4 @@ internal sealed interface OfflineTaskCommand {
     }
   }
 }
+

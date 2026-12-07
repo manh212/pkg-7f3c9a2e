@@ -4,82 +4,146 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects
 import com.google.android.accessibility.talkback.dictation.AudioCapture
 import com.google.android.accessibility.talkback.dictation.SpeechTranscriber
 import java.util.concurrent.Executors
+import java.util.function.Consumer
 
 class AssistantSpeechInput(private val context: Context) {
   private val main = Handler(Looper.getMainLooper())
+  private val timers = Handler(Looper.getMainLooper())
   private val worker = Executors.newSingleThreadExecutor()
-  private var capture: AudioCapture? = null
+  private var capture: CaptureSession? = null
+  private var captureStateListener: Consumer<Boolean>? = null
   @Volatile private var transcriber: SpeechTranscriber? = null
   @Volatile private var generation = 0L
   private var lastSpeech = 0L
   private var heardSpeech = false
   private var finish: (() -> Unit)? = null
 
-  fun startText(done: java.util.function.Consumer<String?>): Boolean = start { done.accept(it.getOrNull()) }
+  private class CaptureSession(val listener: Consumer<Boolean>?) {
+    lateinit var recorder: AudioCapture
+    var started = false
+    var ended = false
+    var feedbackToken = 0L
+  }
+
+  fun setCaptureStateListener(listener: Consumer<Boolean>?) {
+    captureStateListener = listener
+  }
+
+  fun startText(done: Consumer<String?>): Boolean = start { done.accept(it.getOrNull()) }
 
   fun start(done: (Result<String>) -> Unit): Boolean {
     cancel()
     if (!AssistantRecognition.ready(context)) return false
     val token = generation
+    val session = CaptureSession(captureStateListener)
     AssistantInteraction.setBusy("speech-input", true)
     lastSpeech = SystemClock.uptimeMillis()
     heardSpeech = false
+
     fun stop() {
-      if (token != generation) return
-      val recording = capture ?: return
+      if (token != generation || capture !== session) return
       capture = null
-      main.removeCallbacksAndMessages(null)
-      main.postDelayed({
-        if (token == generation) { cancel(); done(Result.failure(IllegalStateException("Nhận giọng nói quá lâu. Hãy thử lại"))) }
+      finish = null
+      timers.removeCallbacksAndMessages(null)
+      timers.postDelayed({
+        if (token == generation) {
+          cancel()
+          done(Result.failure(IllegalStateException("Nhận giọng nói quá lâu. Hãy thử lại")))
+        }
       }, 45_000)
-      recording.stop stopped@ { pcm ->
-        if (token != generation) return@stopped
-        worker.execute {
-          val result = runCatching {
-            check(token == generation) { "Đã hủy" }
-            val engine = AssistantRecognition.newEngine(context)
-              ?: error("Hãy cập nhật Trợ lý Meridian trong Kho ứng dụng")
-            transcriber = engine
-            try { engine.transcribe(AudioCapture.toFloats(pcm), "vi")?.trim()?.takeIf { it.isNotEmpty() }
-              ?: error("Chưa nghe rõ, hãy nói lại.") } finally { transcriber = null }
+      session.recorder.stop { pcm ->
+        main.post {
+          captureEnded(session)
+          if (token != generation) return@post
+          worker.execute {
+            val result = runCatching {
+              check(token == generation) { "Đã hủy" }
+              val engine = AssistantRecognition.newEngine(context)
+                ?: error("Hãy cập nhật Trợ lý Meridian trong Kho ứng dụng")
+              transcriber = engine
+              try {
+                if (token != generation) {
+                  engine.cancel()
+                  error("Đã hủy")
+                }
+                engine.transcribe(AudioCapture.toFloats(pcm), "vi")?.trim()
+                  ?.takeIf { it.isNotEmpty() } ?: error("Chưa nghe rõ, hãy nói lại.")
+              } finally {
+                if (transcriber === engine) transcriber = null
+              }
+            }
+            main.post {
+              if (token == generation) {
+                timers.removeCallbacksAndMessages(null)
+                AssistantInteraction.setBusy("speech-input", false)
+                done(result)
+              }
+            }
           }
-          main.post { if (token == generation) {
-            main.removeCallbacksAndMessages(null)
-            AssistantInteraction.setBusy("speech-input", false)
-            done(result)
-          } }
         }
       }
     }
+
     finish = ::stop
-    capture = AudioCapture(onLimit = { main.post { stop() } }, onSpeech = {
-      main.post { if (token == generation) { heardSpeech = true; lastSpeech = SystemClock.uptimeMillis() } }
-    })
-    if (capture?.start() != true) { cancel(); return false }
+    session.recorder = AudioCapture(
+      onLimit = { main.post { stop() } },
+      onSpeech = {
+        main.post {
+          if (token == generation) {
+            heardSpeech = true
+            lastSpeech = SystemClock.uptimeMillis()
+          }
+        }
+      },
+    )
+    capture = session
+    if (!session.recorder.start()) {
+      capture = null
+      cancel()
+      return false
+    }
+    session.started = true
+    session.listener?.accept(true)
+    session.feedbackToken = AssistantSoundEffects.captureStarted(context)
     val silence = object : Runnable {
       override fun run() {
-        if (capture == null || token != generation) return
+        if (capture !== session || token != generation) return
         val elapsed = SystemClock.uptimeMillis() - lastSpeech
-        if (elapsed > if (heardSpeech) 1500L else 8000L) stop() else main.postDelayed(this, 200)
+        if (elapsed > if (heardSpeech) 1500L else 8000L) stop()
+        else timers.postDelayed(this, 200)
       }
     }
-    main.post(silence)
-    main.postDelayed({ stop() }, 20_000)
+    timers.post(silence)
+    timers.postDelayed({ stop() }, 20_000)
     return true
   }
 
+  private fun captureEnded(session: CaptureSession) {
+    if (!session.started || session.ended) return
+    session.ended = true
+    session.listener?.accept(false)
+    AssistantSoundEffects.captureEnded(context, session.feedbackToken)
+  }
+
   fun stop() { finish?.invoke() }
+
   fun cancel() {
     generation++
-    main.removeCallbacksAndMessages(null)
-    capture?.cancel()
+    timers.removeCallbacksAndMessages(null)
+    val session = capture
     capture = null
     finish = null
+    session?.recorder?.stop { main.post { captureEnded(session) } }
     transcriber?.cancel()
     AssistantInteraction.setBusy("speech-input", false)
   }
-  fun close() { cancel(); worker.shutdown() }
+
+  fun close() {
+    cancel()
+    worker.shutdown()
+  }
 }

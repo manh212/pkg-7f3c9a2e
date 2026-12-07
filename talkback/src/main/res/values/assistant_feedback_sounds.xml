@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item type="raw" name="asst_listen_end">@raw/chime_down</item>
+</resources>

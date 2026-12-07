@@ -77,6 +77,77 @@ class TaskEngineTest {
     assertTrue(host.lastPrompt.contains("not verified"))
   }
 
+  @Test fun imeSendCanFinishAfterTheVerifiedDraftAppearsInTheConversation() {
+    checkMessageSubmission(TaskOperation.PRESS_ENTER, "Tin nhắn")
+  }
+
+  @Test fun aSendButtonWithMultipleAccessibilityLabelsRecordsTheVerifiedDraft() {
+    checkMessageSubmission(TaskOperation.CLICK, "Gửi; SMS")
+  }
+
+  private fun checkMessageSubmission(operation: TaskOperation, sendLabel: String) {
+    val host = Host()
+    val engine = TaskEngine(host, listOf(TaskApp("messages", "Tin nhắn")))
+    val editor = TaskNode("edit", "Tin nhắn", "editor", "EditText", setOf("set_text", "press_enter"), text = "")
+    val button = TaskNode("send", sendLabel, "send", "Button", setOf("click"))
+    val original = TaskScreen(1, "messages", "Lan", "empty", listOf(editor, button), windowId = 9)
+    engine.start("Vui lòng mở Tin nhắn rồi gửi xin chào cho Lan")
+    host.screen(original)
+    host.reply("""{"action":"set_text","node":"edit","text":"xin chào"}""")
+    host.execution!!(TaskExecution.PERFORMED)
+    val typed = original.copy(id = 2, fingerprint = "typed", nodes = listOf(editor.copy(text = "xin chào"), button))
+    host.screen(typed)
+    val target = if (operation == TaskOperation.PRESS_ENTER) "edit" else "send"
+    host.reply("""{"action":"${operation.wire}","node":"$target"}""")
+    host.execution!!(TaskExecution.PERFORMED)
+    val sent = original.copy(id = 3, fingerprint = "sent", nodes = original.nodes +
+      TaskNode("body", "xin chào", "body", "TextView", emptySet(), text = "xin chào"))
+    host.screen(sent)
+    host.reply("""{"action":"done","node":"body","evidence":"xin chào","message":"Đã gửi tin nhắn cho Lan"}""")
+    host.screen(sent.copy(id = 4))
+    assertEquals(TaskState.FINISHED, engine.state)
+    assertEquals(2, host.performed)
+  }
+
+  @Test fun anImeActionInAnotherAppCannotSubmitAnOldVerifiedDraft() {
+    val host = Host()
+    val engine = TaskEngine(host, emptyList())
+    val editor = TaskNode("edit", "Tin nhắn", "editor", "EditText", setOf("set_text", "press_enter"), text = "")
+    val original = TaskScreen(1, "messages", "Lan", "empty", listOf(editor), windowId = 9)
+    engine.start("Gửi tin nhắn xin chào cho Lan")
+    host.screen(original)
+    host.reply("""{"action":"set_text","node":"edit","text":"xin chào"}""")
+    host.execution!!(TaskExecution.PERFORMED)
+    val typed = original.copy(id = 2, fingerprint = "typed", nodes = listOf(editor.copy(text = "xin chào")))
+    host.screen(typed)
+    host.reply("""{"action":"wait"}""")
+    host.execution!!(TaskExecution.PERFORMED)
+    val unrelated = typed.copy(id = 3, packageName = "other.app", windowId = 10)
+    host.screen(unrelated)
+    host.reply("""{"action":"press_enter","node":"edit"}""")
+    host.execution!!(TaskExecution.PERFORMED)
+    host.screen(unrelated.copy(id = 4, fingerprint = "results", nodes = listOf(editor,
+      TaskNode("body", "xin chào", "body", "TextView", emptySet(), text = "xin chào"))))
+    repeat(2) {
+      host.reply("""{"action":"done","node":"body","evidence":"xin chào","message":"Đã gửi"}""")
+    }
+    assertEquals(TaskState.FAILED, engine.state)
+  }
+
+  @Test fun aCombinedSendGoalCannotAnswerSuccessfullyAfterOnlyOpeningTheApp() {
+    val host = Host()
+    val engine = TaskEngine(host, listOf(TaskApp("messages", "Tin nhắn")))
+    val current = TaskScreen(1, "messages", "Lan", "empty", listOf(
+      TaskNode("send", "Gửi", "send", "Button", setOf("click"))))
+    engine.start("Vui lòng mở Tin nhắn rồi gửi xin chào cho Lan")
+    host.screen(current)
+    repeat(2) {
+      host.reply("""{"action":"answer","node":"send","evidence":"Gửi","message":"Đã gửi"}""")
+    }
+    assertEquals(TaskState.FAILED, engine.state)
+    assertEquals(0, host.performed)
+  }
+
   @Test fun aQuestionOutsideTheOldPhraseListCanBeAnswered() {
     val host = Host()
     val engine = TaskEngine(host, emptyList())
@@ -356,3 +427,4 @@ class TaskEngineTest {
     assertEquals(1, host.performed)
   }
 }
+

@@ -177,6 +177,12 @@ public class VoiceCommandProcessor {
   private final SpeechRateAndPitchActor speechRateAndPitchActor;
 
   private boolean echoNotRecognizedTextEnabled;
+  private long soundGeneration;
+  private boolean soundTerminal;
+  private boolean soundFailed;
+  private boolean chainBusy;
+  private boolean externalConfirmation;
+  private VoiceCommandCompletion deviceCompletion;
 
   ////////////////////////////////////////////////////////////////////////////////////////////////
   private List<String> verbosityCommandList;
@@ -226,6 +232,7 @@ public class VoiceCommandProcessor {
   private VoiceCommandParameters.PercentKind lastControlKind;
   private long lastControlAt;
   private final Runnable aiFallbackTimeout = this::onAiFallbackTimeout;
+  private VoiceCommandCompletion directCompletion;
 
   private static final int PHRASE_STAGE_NONE = 0;
   private static final int PHRASE_STAGE_PHRASE = 1;
@@ -417,7 +424,7 @@ public class VoiceCommandProcessor {
   private void dimScreenVoiceCommand(EventId eventId) {
     if (DimScreenActor.isSupported(service)) {
       sendInterpretation(VOICE_COMMAND_DIM_SCREEN, eventId);
-    }
+    } else reportVoiceResult(false);
   }
 
   private void performGeminiCommand(EventId eventId, String prompt) {
@@ -451,6 +458,79 @@ public class VoiceCommandProcessor {
         /* silentOnUnrecognized= */ true);
   }
 
+  public boolean handleDirectFromAssistant(
+      String command, java.util.function.Consumer<Boolean> completion) {
+    if (directCompletion != null) directCompletion.finish(false);
+    VoiceCommandCompletion result = new VoiceCommandCompletion(
+        completion,
+        () -> TalkBackService.isServiceActive()
+            && !com.google.android.accessibility.talkback.pause.PauseController.isPaused()
+            && !com.google.android.accessibility.utils.monitor.ScreenMonitor.isDeviceLocked(service),
+        mainHandler,
+        true);
+    directCompletion = result;
+    if (TextUtils.isEmpty(command) || !result.isPending()) {
+      result.finish(false);
+      return false;
+    }
+    String text = VoiceCommandPoliteness.clean(command);
+    try {
+      VoiceControlIntent.Adjustment control = VoiceControlIntent.parse(text, lastControlKind);
+      if (control != null) {
+        if (control.getProblem() != null) {
+          speakDelayed(control.getProblem());
+          result.finish(false);
+        } else {
+          if (control.getAbsolute() != null) {
+            applyPercent(new VoiceCommandParameters.Percent(control.getKind(), control.getAbsolute()));
+          } else {
+            applyRelativePercent(new VoiceCommandParameters.RelativePercent(control.getKind(), control.getDelta()));
+          }
+          result.finish(true);
+        }
+        return true;
+      }
+      VoiceCommandParameters.Keywords keywords = parameterKeywords();
+      VoiceCommandParameters.Percent percent = VoiceCommandParameters.parsePercent(text, keywords);
+      VoiceCommandParameters.RelativePercent relative = VoiceCommandParameters.parseRelativePercent(text, keywords);
+      if (percent != null || relative != null) {
+        if (percent != null) applyPercent(percent); else applyRelativePercent(relative);
+        result.finish(true);
+        return true;
+      }
+      Long duration = VoiceCommandParameters.parseDurationMillis(text, keywords);
+      Long clock = VoiceCommandParameters.parseClockAlarmMillis(text, keywords, System.currentTimeMillis());
+      if (duration != null || clock != null || VoiceCommandParameters.isAlarmRequest(text, keywords)) {
+        if ((duration == null) == (clock == null)) {
+          speakDelayed("Thời gian chưa rõ. Hãy nêu lúc mấy giờ hoặc sau bao lâu");
+          result.finish(false);
+        } else {
+          long millis = duration != null ? duration : clock;
+          VoiceCommandActions.startCountdownAlarm(service, millis);
+          speakDelayed(service.getString(R.string.countdown_alarm_added, Stopwatch.formatElapsed(service, millis)));
+          result.finish(true);
+        }
+        return true;
+      }
+      if (VoiceCommandDeviceActions.tryHandleWithCompletion(
+          service, text, spoken -> { speakDelayed(spoken); return kotlin.Unit.INSTANCE; }, result)) {
+        return true;
+      }
+    } catch (RuntimeException exception) {
+      LogUtils.e(LOG_TAG, exception, "Direct command failed");
+      result.finish(false);
+      return true;
+    }
+    result.finish(false);
+    return false;
+  }
+
+  public void cancelDirectFromAssistant() {
+    VoiceCommandCompletion previous = directCompletion;
+    directCompletion = null;
+    if (previous != null) previous.finish(false);
+  }
+
   private boolean handleSpeechCommand(
       String command, boolean isPartialResult, boolean chainedPart) {
     return handleSpeechCommand(
@@ -472,8 +552,14 @@ public class VoiceCommandProcessor {
     if (!TalkBackService.isServiceActive()
         || com.google.android.accessibility.talkback.pause.PauseController.isPaused()
         || com.google.android.accessibility.utils.monitor.ScreenMonitor.isDeviceLocked(service)) return false;
+    if (!chainedPart) {
+      soundGeneration++;
+      soundTerminal = false;
+      soundFailed = false;
+    }
     if (VoiceCommandScope.cancel(rawCommand)) {
       cancelAllWork();
+      reportVoiceEvent("cancel");
       speakDelayed("Đã hủy yêu cầu");
       return true;
     }
@@ -508,6 +594,8 @@ public class VoiceCommandProcessor {
       }
       Runnable action = pendingConfirmationAction;
       Runnable rejected = pendingConfirmationRejected;
+      boolean external = externalConfirmation;
+      externalConfirmation = false;
       pendingConfirmationAction = null;
       pendingConfirmationRejected = null;
       mainHandler.removeCallbacks(confirmationTimeout);
@@ -515,6 +603,7 @@ public class VoiceCommandProcessor {
         action.run();
       } else {
         if (rejected != null) rejected.run();
+        if (!external) reportVoiceEvent("cancel");
         speakDelayed(service.getString(R.string.voice_commands_confirm_cancelled));
       }
       return true;
@@ -579,10 +668,12 @@ public class VoiceCommandProcessor {
 
     if (VoiceCommandScope.cancel(command) || VoiceCommandPhrases.isCancel(command, phraseKeywords())) {
       cancelAllWork();
+      reportVoiceEvent("cancel");
       speakDelayed("Đã hủy yêu cầu");
       return true;
     }
     if (VoiceCommandScope.negatedAction(command)) {
+      reportVoiceEvent("cancel");
       speakDelayed("Đã giữ nguyên, không thực hiện thao tác");
       return true;
     }
@@ -590,6 +681,7 @@ public class VoiceCommandProcessor {
         com.google.android.accessibility.talkback.taskassistant.AssistantBasicQueries.INSTANCE.answer(
             service, command, false, java.time.ZonedDateTime.now());
     if (basicReply != null) {
+      reportVoiceResult(true);
       speakDelayed(basicReply.getMessage());
       noteCommandRan();
       return true;
@@ -607,7 +699,7 @@ public class VoiceCommandProcessor {
       return handleLegacyCommands(command, eventId);
     }
     if (protectedPrefix.matches("^(nhap|dien|viet|soan|go|tim|tim kiem)\\b.*")) {
-      if (VoiceCommandDeviceActions.tryHandle(service, command, spoken -> { speakDelayed(spoken); return kotlin.Unit.INSTANCE; })) return true;
+      if (handleDeviceCommand(command)) return true;
       if (allowTaskFallback && com.google.android.accessibility.talkback.taskassistant.TaskAssistant.runOfflineFromVoice(service, command)) return true;
       if (allowTaskFallback && com.google.android.accessibility.talkback.taskassistant.TaskAssistant.runAiFromVoice(service, command)) return true;
       if (!silentOnUnrecognized) speakUnrecognized(command);
@@ -628,6 +720,7 @@ public class VoiceCommandProcessor {
         confirmationSession.enableContinuousListening();
       }
       speakDelayed(service.getString(R.string.voice_continuous_on));
+      reportVoiceResult(true);
       return true;
     }
 
@@ -647,7 +740,7 @@ public class VoiceCommandProcessor {
         && startsWith(command, R.string.voice_commands_gemini)) {
       performGeminiCommand(
           eventId, command.substring(service.getString(R.string.voice_commands_gemini).length()));
-      AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
+      reportVoiceEvent("waiting");
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_GEMINI);
       return true;
     }
@@ -668,14 +761,7 @@ public class VoiceCommandProcessor {
       return true;
     }
 
-    if (!isPartialResult
-        && VoiceCommandDeviceActions.tryHandle(
-            service,
-            command,
-            spoken -> {
-              speakDelayed(spoken);
-              return kotlin.Unit.INSTANCE;
-            })) {
+    if (!isPartialResult && handleDeviceCommand(command)) {
       noteCommandRan();
       return true;
     }
@@ -713,7 +799,8 @@ public class VoiceCommandProcessor {
       return true;
     }
 
-    if (!isPartialResult && (handleRecorderVoiceCommand(command) || PluginManager.findAndExecuteVoiceCommand(service, command))) {
+    if (!isPartialResult && !chainBusy
+        && (handleRecorderVoiceCommand(command) || PluginManager.findAndExecuteVoiceCommand(service, command))) {
       return true;
     }
         if (!isPartialResult && !chainedPart) {
@@ -765,7 +852,7 @@ public class VoiceCommandProcessor {
       // commands, we don't log the unrecognized metrics for partial result. On the other hand, for
       // final result, we should return true even the command match failed so that the entire
       // session will be terminated.
-      analytics.onVoiceCommandEvent(VOICE_COMMAND_UNRECOGNIZED);
+      if (analytics != null) analytics.onVoiceCommandEvent(VOICE_COMMAND_UNRECOGNIZED);
       return true;
     }
 
@@ -843,7 +930,7 @@ public class VoiceCommandProcessor {
     // command format: Select all
     if (equals(command, android.R.string.selectAll)) {
       node = getEditTextFocus();
-      if (node == null) { speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
+      if (node == null) { reportVoiceResult(false); speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
       if (node != null) {
         sendInterpretation(VOICE_COMMAND_SELECT_ALL, node, eventId);
       }
@@ -864,7 +951,7 @@ public class VoiceCommandProcessor {
     int finishSelectCommand = equals(command, finishSelectCommandResArray);
     if (finishSelectCommand >= 0) {
       node = getEditTextFocus();
-      if (node == null) { speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
+      if (node == null) { reportVoiceResult(false); speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
       if (node != null) {
         // TODO Separate VoiceCommandProcessor as feedback mapper and
         // command-pattern-matching.
@@ -879,7 +966,7 @@ public class VoiceCommandProcessor {
     if (!FormFactorUtils.isAndroidWear()
         && (equals(command, R.string.voice_commands_screen_search)
             || equals(command, R.string.voice_commands_search_on_screen))) {
-      pipeline.returnFeedback(eventId, Feedback.universalSearch(TOGGLE_SEARCH));
+      reportVoiceResult(pipeline.returnFeedback(eventId, Feedback.universalSearch(TOGGLE_SEARCH)));
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_SCREEN_SEARCH);
       return true;
     }
@@ -889,7 +976,7 @@ public class VoiceCommandProcessor {
     int selectCommand = equals(command, selectCommandResArray);
     if (selectCommand >= 0) {
       node = getEditTextFocus();
-      if (node == null) { speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
+      if (node == null) { reportVoiceResult(false); speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
       if (node != null) {
         sendInterpretation(VOICE_COMMAND_START_SELECT, node, eventId);
       }
@@ -926,7 +1013,7 @@ public class VoiceCommandProcessor {
           sendInterpretation(VOICE_COMMAND_NEXT_GRANULARITY, CursorGranularity.HEADING, eventId);
 
       if (!result) {
-        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
+        reportVoiceResult(false);
         speakDelayed(service.getString(R.string.voice_commands_no_next_heading_feedback));
       }
 
@@ -940,7 +1027,7 @@ public class VoiceCommandProcessor {
       node = accessibilityFocusMonitor.getAccessibilityFocus(false);
 
       if (!sendInterpretation(VOICE_COMMAND_NEXT_GRANULARITY, CursorGranularity.CONTROL, eventId)) {
-        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
+        reportVoiceResult(false);
         speakDelayed(service.getString(R.string.voice_commands_no_next_control_feedback));
       }
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_NEXT_CONTROL);
@@ -953,7 +1040,7 @@ public class VoiceCommandProcessor {
       node = accessibilityFocusMonitor.getAccessibilityFocus(false);
 
       if (!sendInterpretation(VOICE_COMMAND_NEXT_GRANULARITY, CursorGranularity.LINK, eventId)) {
-        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
+        reportVoiceResult(false);
         speakDelayed(service.getString(R.string.voice_commands_no_next_link_feedback));
       }
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_NEXT_LINK);
@@ -1009,7 +1096,7 @@ public class VoiceCommandProcessor {
       if (!WebInterfaceUtils.supportsWebActions(node)
           || !sendInterpretation(
               VOICE_COMMAND_NEXT_GRANULARITY, CursorGranularity.WEB_LANDMARK, eventId)) {
-        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
+        reportVoiceResult(false);
         speakDelayed(service.getString(R.string.voice_commands_no_next_landmark_feedback));
       }
 
@@ -1041,6 +1128,7 @@ public class VoiceCommandProcessor {
     // command format: increase speech rate
     if (equals(command, R.string.voice_commands_increase_speech_rate)) {
       selectorController.changeSpeechRate(eventId, /* isIncrease= */ true);
+      reportVoiceResult(true);
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_SPEECH_RATE_INCREASE);
       return true;
     }
@@ -1048,6 +1136,7 @@ public class VoiceCommandProcessor {
     // command format: decrease speech rate
     if (equals(command, R.string.voice_commands_decrease_speech_rate)) {
       selectorController.changeSpeechRate(eventId, /* isIncrease= */ false);
+      reportVoiceResult(true);
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_SPEECH_RATE_DECREASE);
       return true;
     }
@@ -1077,7 +1166,7 @@ public class VoiceCommandProcessor {
     int inputCommand = startsWith(command, typeCommandResArray);
     if (inputCommand >= 0) {
       node = getEditTextFocus();
-      if (node == null) { speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
+      if (node == null) { reportVoiceResult(false); speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
       if (node != null) {
         CharSequence rawInput = remainder(command, inputCommand);
         String cleanedInput = rawInput == null ? "" : rawInput.toString().trim();
@@ -1179,7 +1268,7 @@ public class VoiceCommandProcessor {
     // command format: * copy *
     if (containsWord(command, R.string.voice_commands_copy)) {
       node = getEditTextFocus();
-      if (node == null) { speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
+      if (node == null) { reportVoiceResult(false); speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
       if (node != null) {
         sendInterpretation(VOICE_COMMAND_COPY, node, eventId);
       }
@@ -1191,7 +1280,7 @@ public class VoiceCommandProcessor {
     // command format: * paste *
     if (containsWord(command, R.string.voice_commands_paste)) {
       node = getEditTextFocus();
-      if (node == null) { speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
+      if (node == null) { reportVoiceResult(false); speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
       if (node != null) {
         sendInterpretation(VOICE_COMMAND_PASTE, node, eventId);
       }
@@ -1204,7 +1293,7 @@ public class VoiceCommandProcessor {
     // command format: * delete *
     if (containsWord(command, R.string.voice_commands_delete)) {
       node = getEditTextFocus();
-      if (node == null) { speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
+      if (node == null) { reportVoiceResult(false); speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
       if (node != null) {
         // Deleted text is gone for good, so the command runs only after a spoken confirmation.
         requestConfirmation(
@@ -1229,7 +1318,7 @@ public class VoiceCommandProcessor {
         || (containsWord(command, R.string.voice_commands_top))) {
       boolean result = sendInterpretation(VOICE_COMMAND_FIRST, eventId);
       if (!result) {
-        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
+        reportVoiceResult(false);
       }
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_FIRST);
       return true;
@@ -1241,7 +1330,7 @@ public class VoiceCommandProcessor {
         || containsWord(command, R.string.voice_commands_bottom)) {
       boolean result = sendInterpretation(VOICE_COMMAND_LAST, eventId);
       if (!result) {
-        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
+        reportVoiceResult(false);
       }
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_LAST);
       return true;
@@ -1252,6 +1341,7 @@ public class VoiceCommandProcessor {
     int languageCommand = contains(command, languageCommandResArray);
     if (languageCommand >= 0) {
       menuManager.showMenu(LANGUAGE, eventId);
+      reportVoiceResult(true);
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_LANGUAGE);
       return true;
     }
@@ -1262,7 +1352,7 @@ public class VoiceCommandProcessor {
     if (notificationCommand >= 0) {
       boolean result = sendInterpretation(VOICE_COMMAND_NOTIFICATIONS, eventId);
       if (!result) {
-        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
+        reportVoiceResult(false);
       }
 
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_NOTIFICATION);
@@ -1277,7 +1367,7 @@ public class VoiceCommandProcessor {
         && !containsWord(command, R.string.voice_commands_recents)) {
       boolean result = sendInterpretation(VOICE_COMMAND_ALL_APPS, eventId);
       if (!result) {
-        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
+        reportVoiceResult(false);
       }
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_ALL_APPS);
       return true;
@@ -1289,7 +1379,7 @@ public class VoiceCommandProcessor {
     if (overviewCommand >= 0) {
       boolean result = sendInterpretation(VOICE_COMMAND_RECENT, eventId);
       if (!result) {
-        AssistantSoundEffects.play(service, AssistantSoundEffects.Sound.SUCCESS);
+        reportVoiceResult(false);
       }
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_RECENT_APPS);
       return true;
@@ -1300,6 +1390,7 @@ public class VoiceCommandProcessor {
     if (containsWord(command, R.string.voice_commands_assistant)) {
       service.startActivity(
           new Intent(Intent.ACTION_VOICE_COMMAND).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      reportVoiceResult(true);
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_ASSISTANT);
       return true;
     }
@@ -1329,6 +1420,7 @@ public class VoiceCommandProcessor {
     // command format: * faster *, increase speech rate
     if (containsWord(command, R.string.voice_commands_faster)) {
       selectorController.changeSpeechRate(eventId, /* isIncrease= */ true);
+      reportVoiceResult(true);
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_SPEECH_RATE_INCREASE);
       return true;
     }
@@ -1337,6 +1429,7 @@ public class VoiceCommandProcessor {
     // command format: * slower *, decrease speech rate
     if (containsWord(command, R.string.voice_commands_slower)) {
       selectorController.changeSpeechRate(eventId, /* isIncrease= */ false);
+      reportVoiceResult(true);
       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_SPEECH_RATE_DECREASE);
       return true;
     }
@@ -1345,7 +1438,7 @@ public class VoiceCommandProcessor {
     // command format: * cut *
     if (containsWord(command, R.string.voice_commands_cut)) {
       node = getEditTextFocus();
-      if (node == null) { speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
+      if (node == null) { reportVoiceResult(false); speakDelayed("Chưa có ô nhập phù hợp để thực hiện thao tác"); return true; }
       if (node != null) {
         sendInterpretation(VOICE_COMMAND_CUT, node, eventId);
       }
@@ -1378,6 +1471,7 @@ public class VoiceCommandProcessor {
       return false;
     }
     requestConfirmationText(question, action, rejected);
+    externalConfirmation = true;
     return true;
   }
 
@@ -1385,6 +1479,7 @@ public class VoiceCommandProcessor {
     if (confirmationSession == null) return false;
     rejectConfirmation();
     pendingFreeAnswer = answer;
+    reportVoiceEvent("waiting");
     mainHandler.postDelayed(confirmationTimeout, SPEECH_MAX_MS + CONFIRMATION_TIMEOUT_MS);
     speakDelayed(question);
     confirmationSession.requestListenAgain();
@@ -1398,8 +1493,10 @@ public class VoiceCommandProcessor {
 
   private void requestConfirmationText(String question, Runnable action, Runnable rejected) {
     rejectConfirmation();
+    externalConfirmation = false;
     pendingConfirmationAction = action;
     pendingConfirmationRejected = rejected;
+    reportVoiceEvent("waiting");
     mainHandler.removeCallbacks(confirmationTimeout);
     mainHandler.postDelayed(confirmationTimeout, SPEECH_MAX_MS + CONFIRMATION_TIMEOUT_MS);
     speakDelayed(question);
@@ -1651,7 +1748,9 @@ public class VoiceCommandProcessor {
   /* Runs when no answer arrives in time: the waiting command is cancelled, and says so. */
   private void onConfirmationTimeout() {
     if (pendingConfirmationAction != null || pendingFreeAnswer != null) {
+      boolean reportCancel = pendingConfirmationAction != null && !externalConfirmation;
       rejectConfirmation();
+      if (reportCancel) reportVoiceEvent("cancel");
       speakDelayed(service.getString(R.string.voice_commands_confirm_cancelled));
     }
   }
@@ -1660,6 +1759,7 @@ public class VoiceCommandProcessor {
     Runnable rejected = pendingConfirmationRejected;
     pendingConfirmationAction = null;
     pendingConfirmationRejected = null;
+    externalConfirmation = false;
     java.util.function.Consumer<String> freeAnswer = pendingFreeAnswer;
     pendingFreeAnswer = null;
     mainHandler.removeCallbacks(confirmationTimeout);
@@ -1700,6 +1800,11 @@ public class VoiceCommandProcessor {
   }
 
   private void cancelRunningWork() {
+    VoiceCommandCompletion pendingDevice = deviceCompletion;
+    deviceCompletion = null;
+    if (pendingDevice != null) pendingDevice.finish(false);
+    chainBusy = false;
+    cancelDirectFromAssistant();
     catalogGeneration++;
     chainGeneration++;
     mainHandler.removeCallbacksAndMessages(catalogCallbacks);
@@ -1713,6 +1818,22 @@ public class VoiceCommandProcessor {
   }
 
   public void cancelAllWork() {
+    boolean delegated = com.google.android.accessibility.talkback.taskassistant.TaskAssistant.hasPendingWork()
+        || com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.hasPendingWork();
+    boolean ownPending = aiCommand != null || describeReceiver != null || contactPending
+        || messagePending || catalogBusy || chainBusy
+        || deviceCompletion != null && deviceCompletion.isPending()
+        || pendingFreeAnswer != null
+        || com.google.android.accessibility.talkback.appstore.LauncherVoiceLayout.hasPendingWork()
+        || pendingConfirmationAction != null && !externalConfirmation
+        || phraseStage != PHRASE_STAGE_NONE || dialStage != DIAL_STAGE_NONE
+        || messageStage != MESSAGE_STAGE_NONE;
+    if (delegated) {
+      soundTerminal = true;
+      soundFailed = true;
+      AssistantSoundEffects.stopAiThinkingPulse();
+    } else if (ownPending) reportVoiceEvent("cancel");
+    com.google.android.accessibility.talkback.taskassistant.TaskAssistant.cancelFromUser();
     cancelPendingConfirmation();
     cancelRunningWork();
     com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.cancelPending(service);
@@ -1722,10 +1843,14 @@ public class VoiceCommandProcessor {
 
   /** Drops a command waiting for confirmation without a word, e.g. after a recognition error. */
   public void cancelVoiceDialogue() {
+    boolean ownDialogue = pendingConfirmationAction != null && !externalConfirmation
+        || phraseStage != PHRASE_STAGE_NONE || dialStage != DIAL_STAGE_NONE
+        || messageStage != MESSAGE_STAGE_NONE;
     cancelPendingConfirmation();
     java.util.function.Consumer<String> answer = pendingFreeAnswer;
     pendingFreeAnswer = null;
     if (answer != null) answer.accept(null);
+    if (ownDialogue) reportVoiceEvent("cancel");
   }
 
   public void cancelPendingConfirmation() {
@@ -1762,12 +1887,14 @@ public class VoiceCommandProcessor {
     if (catalogEntries == null) catalogEntries = VoiceCommandCatalog.entries(service);
     VoiceCommandMatcher.Match action = VoiceCommandMatcher.INSTANCE.match(assignment.getAction(), catalogEntries);
     if (gesture == null || action == null) {
+      reportVoiceResult(false);
       speakDelayed("Chưa xác định rõ cử chỉ và thao tác cần gán");
       return true;
     }
     requestConfirmationText("Gán " + gesture.getPhrase() + " thành " + action.getPhrase() + "?",
         () -> {
           SharedPreferencesUtils.getSharedPreferences(service).edit().putString(gesture.getValue(), action.getValue()).apply();
+          reportVoiceResult(true);
           speakDelayed("Đã cập nhật cử chỉ");
         });
     return true;
@@ -1780,18 +1907,29 @@ public class VoiceCommandProcessor {
     if (adjustment == null) return false;
     com.google.android.accessibility.talkback.taskassistant.AssistantRequestTrace.note(
         "route=control kind=" + adjustment.getKind() + " absolute=" + adjustment.getAbsolute() + " delta=" + adjustment.getDelta());
-    if (adjustment.getProblem() != null) speakDelayed(adjustment.getProblem());
-    else if (adjustment.getAbsolute() != null) {
+    if (adjustment.getProblem() != null) {
+      reportVoiceResult(false);
+      speakDelayed(adjustment.getProblem());
+    } else if (adjustment.getAbsolute() != null) {
       applyPercent(new VoiceCommandParameters.Percent(adjustment.getKind(), adjustment.getAbsolute()));
+      reportVoiceResult(true);
     } else {
       applyRelativePercent(new VoiceCommandParameters.RelativePercent(adjustment.getKind(), adjustment.getDelta()));
+      reportVoiceResult(true);
     }
     noteCommandRan();
     return true;
   }
 
   public boolean hasPendingWork() {
+    return chainBusy || pendingConfirmationAction != null || pendingFreeAnswer != null
+        || phraseStage != PHRASE_STAGE_NONE || dialStage != DIAL_STAGE_NONE
+        || messageStage != MESSAGE_STAGE_NONE || hasPendingOperations();
+  }
+
+  private boolean hasPendingOperations() {
     return aiCommand != null || describeReceiver != null || contactPending || messagePending || catalogBusy
+        || deviceCompletion != null && deviceCompletion.isPending()
         || com.google.android.accessibility.talkback.appstore.LauncherVoiceLayout.hasPendingWork()
         || com.google.android.accessibility.talkback.taskassistant.TaskAssistant.hasPendingWork()
         || com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.hasPendingWork();
@@ -1802,6 +1940,7 @@ public class VoiceCommandProcessor {
       if (contactPending && generation == (call ? callGeneration : messageGeneration)) {
         contactPending = false;
         if (call) callGeneration++; else messageGeneration++;
+        reportVoiceResult(false);
         speakDelayed("Tra danh bạ quá lâu. Yêu cầu đã dừng, hãy thử lại");
       }
     }, 15000);
@@ -1884,12 +2023,14 @@ public class VoiceCommandProcessor {
               AccessibilityNodeInfoUtils.FILTER_SHOULD_FOCUS);
     }
     if (node == null) {
+      reportVoiceResult(false);
       speakDelayed(service.getString(R.string.voice_item_not_found, index));
       return true;
     }
-    pipeline.returnFeedback(
+    boolean moved = pipeline.returnFeedback(
         eventId,
         Feedback.nodeAction(node, AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS));
+    reportVoiceResult(moved);
     handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_ITEM_NUMBER);
     return true;
   }
@@ -2603,6 +2744,7 @@ public class VoiceCommandProcessor {
         VoiceCommandParameters.parsePercent(command, keywords);
     if (percent != null) {
       applyPercent(percent);
+      reportVoiceResult(true);
       noteCommandRan();
       return true;
     }
@@ -2610,6 +2752,7 @@ public class VoiceCommandProcessor {
         VoiceCommandParameters.parseRelativePercent(command, keywords);
     if (relative != null) {
       applyRelativePercent(relative);
+      reportVoiceResult(true);
       noteCommandRan();
       return true;
     }
@@ -2623,6 +2766,7 @@ public class VoiceCommandProcessor {
     }
     if (alarmMillis != null) {
       VoiceCommandActions.startCountdownAlarm(service, alarmMillis);
+      reportVoiceResult(true);
       speakDelayed(
           service.getString(
               R.string.countdown_alarm_added, Stopwatch.formatElapsed(service, alarmMillis)));
@@ -2631,6 +2775,7 @@ public class VoiceCommandProcessor {
     }
     if (clockMillis != null) {
       VoiceCommandActions.startCountdownAlarm(service, clockMillis);
+      reportVoiceResult(true);
       speakDelayed(
           service.getString(
               R.string.countdown_alarm_added, Stopwatch.formatElapsed(service, clockMillis)));
@@ -2638,6 +2783,7 @@ public class VoiceCommandProcessor {
       return true;
     }
     if (VoiceCommandParameters.isAlarmRequest(command, keywords)) {
+      reportVoiceResult(false);
       speakDelayed("Thời gian chưa hợp lệ. Hãy nêu lúc mấy giờ hoặc sau bao lâu");
       return true;
     }
@@ -2719,8 +2865,11 @@ public class VoiceCommandProcessor {
   }
 
   private void waitForCatalog(List<String> values, int index, int generation, EventId eventId, long deadline) {
-    if (!canRunCatalog(generation) || index >= values.size()) {
-      if (generation == catalogGeneration) catalogBusy = false;
+    if (!canRunCatalog(generation)) {
+      if (generation == catalogGeneration) {
+        catalogBusy = false;
+        reportVoiceEvent("cancel");
+      }
       return;
     }
     if (pendingFreeAnswer != null || pendingConfirmationAction != null) { catalogBusy = false; return; }
@@ -2729,8 +2878,14 @@ public class VoiceCommandProcessor {
         || com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.hasPendingWork()) {
       if (android.os.SystemClock.uptimeMillis() >= deadline) {
         catalogBusy = false;
+        reportVoiceResult(false);
         speakDelayed("Chuỗi đã dừng vì thao tác trước chưa hoàn tất");
       } else scheduleCatalog(() -> waitForCatalog(values, index, generation, eventId, deadline), 200);
+      return;
+    }
+    if (index >= values.size()) {
+      catalogBusy = false;
+      reportVoiceResult(true);
       return;
     }
     String value = values.get(index);
@@ -2738,6 +2893,7 @@ public class VoiceCommandProcessor {
       if (!canRunCatalog(generation)) { catalogBusy = false; return; }
       if (!service.tryPerformCatalogAction(value, eventId)) {
         catalogBusy = false;
+        reportVoiceResult(false);
         speakDelayed("Chưa thực hiện được thao tác. Chuỗi đã dừng");
         return;
       }
@@ -2766,8 +2922,10 @@ public class VoiceCommandProcessor {
   }
 
   private void handleVoiceCommandRecognized(@VoiceCommandTypeId int type) {
-    analytics.onVoiceCommandEvent(VOICE_COMMAND_RECOGNIZED);
-    analytics.onVoiceCommandType(type);
+    if (analytics != null) {
+      analytics.onVoiceCommandEvent(VOICE_COMMAND_RECOGNIZED);
+      analytics.onVoiceCommandType(type);
+    }
     noteCommandRan();
   }
 
@@ -2970,24 +3128,42 @@ public class VoiceCommandProcessor {
       return false;
     }
     final int chainId = ++chainGeneration;
+    chainBusy = true;
     runChainedSequence(parts, 0, chainId, eventId, android.os.SystemClock.uptimeMillis() + 15000);
     return true;
   }
 
   private void runChainedSequence(List<String> parts, int index, int generation, EventId eventId, long deadline) {
-    if (generation != chainGeneration || index >= parts.size()) return;
+    if (generation != chainGeneration) return;
+    if (soundFailed) {
+      chainBusy = false;
+      return;
+    }
     if (pendingConfirmationAction != null || pendingFreeAnswer != null || phraseStage != PHRASE_STAGE_NONE
-        || dialStage != DIAL_STAGE_NONE || messageStage != MESSAGE_STAGE_NONE) return;
-    if (hasPendingWork()) {
+        || dialStage != DIAL_STAGE_NONE || messageStage != MESSAGE_STAGE_NONE) {
+      chainBusy = false;
+      reportVoiceEvent("waiting");
+      return;
+    }
+    if (hasPendingOperations()) {
       if (android.os.SystemClock.uptimeMillis() >= deadline) {
         chainGeneration++;
+        chainBusy = false;
+        reportVoiceResult(false);
         speakDelayed("Chuỗi đã dừng vì thao tác trước chưa hoàn tất");
       } else scheduleCatalog(() -> runChainedSequence(parts, index, generation, eventId, deadline), 200);
       return;
     }
+    if (index >= parts.size()) {
+      chainBusy = false;
+      reportVoiceResult(true);
+      return;
+    }
     if (!handleChainedPart(generation, parts.get(index), eventId)) {
       chainGeneration++;
-      speakDelayed("Chưa thực hiện được một lệnh. Chuỗi đã dừng");
+      chainBusy = false;
+      reportVoiceResult(false);
+      speakDelayed("Chuỗi đã dừng vì chưa xác nhận được kết quả của lệnh");
       return;
     }
     scheduleCatalog(() -> runChainedSequence(parts, index + 1, generation, eventId,
@@ -3018,6 +3194,7 @@ public class VoiceCommandProcessor {
 
   /* Speaks the feedback for a command nothing recognized. */
   private void speakUnrecognized(String command) {
+    reportVoiceResult(false);
     if (echoNotRecognizedTextEnabled) {
       speakDelayed(
           service.getString(R.string.voice_commands_echo_feedback_not_recognized, command));
@@ -3050,6 +3227,7 @@ public class VoiceCommandProcessor {
     entries.addAll(catalogEntries);
     final int requestId = ++aiRequestId;
     aiCommand = command;
+    reportVoiceEvent("processing");
     mainHandler.postDelayed(aiFallbackTimeout, AI_FALLBACK_TIMEOUT_MS);
     VoiceCommandAi.interpret(
         service,
@@ -3074,6 +3252,7 @@ public class VoiceCommandProcessor {
     aiCommand = null;
     aiRequestId++;
     if (interpretation instanceof VoiceCommandAi.Interpretation.Failure) {
+      reportVoiceResult(false);
       speakDelayed(((VoiceCommandAi.Interpretation.Failure) interpretation).getFailure().userMessage(service));
     } else if (interpretation instanceof VoiceCommandAi.Interpretation.Action) {
       VoiceCommandAi.Interpretation.Action action =
@@ -3089,10 +3268,12 @@ public class VoiceCommandProcessor {
       runCatalogValue(entry.getValue(), entry.getPhrase(), repeat, eventId);
     } else if (interpretation instanceof VoiceCommandAi.Interpretation.Percent) {
       applyPercent(((VoiceCommandAi.Interpretation.Percent) interpretation).getPercent());
+      reportVoiceResult(true);
     } else if (interpretation instanceof VoiceCommandAi.Interpretation.Alarm) {
       long durationMillis =
           ((VoiceCommandAi.Interpretation.Alarm) interpretation).getDurationMillis();
       VoiceCommandActions.startCountdownAlarm(service, durationMillis);
+      reportVoiceResult(true);
       speakDelayed(
           service.getString(
               R.string.countdown_alarm_added, Stopwatch.formatElapsed(service, durationMillis)));
@@ -3102,7 +3283,7 @@ public class VoiceCommandProcessor {
               service, command)) {
         return;
       }
-      analytics.onVoiceCommandEvent(VOICE_COMMAND_UNRECOGNIZED);
+      if (analytics != null) analytics.onVoiceCommandEvent(VOICE_COMMAND_UNRECOGNIZED);
       speakUnrecognized(command);
     }
   }
@@ -3115,6 +3296,7 @@ public class VoiceCommandProcessor {
     aiCommand = null;
     aiRequestId++;
     VoiceCommandAi.cancel();
+    reportVoiceResult(false);
     speakDelayed("Dịch vụ AI chưa trả lời kịp. Yêu cầu đã dừng, hãy thử lại");
   }
 
@@ -3171,18 +3353,60 @@ public class VoiceCommandProcessor {
       AccessibilityNodeInfoCompat node,
       CharSequence text,
       EventId eventId) {
-    return interpretationReceiver.input(
+    boolean result = interpretationReceiver.input(
         eventId,
         /* event= */ null,
         Interpretation.VoiceCommand.create(action, node, /* granularity= */ null, text));
+    reportVoiceResult(result);
+    return result;
   }
 
   private boolean sendInterpretation(
       Interpretation.VoiceCommand.Action action, CursorGranularity granularity, EventId eventId) {
-    return interpretationReceiver.input(
+    boolean result = interpretationReceiver.input(
         eventId,
         /* event= */ null,
         Interpretation.VoiceCommand.create(
             action, /* targetNode= */ null, granularity, /* text= */ null));
+    reportVoiceResult(result);
+    return result;
+  }
+
+  private boolean handleDeviceCommand(String command) {
+    long generation = soundGeneration;
+    VoiceCommandCompletion result = new VoiceCommandCompletion(
+        success -> {
+          if (deviceCompletion != null && !deviceCompletion.isPending()) deviceCompletion = null;
+          if (generation == soundGeneration) reportVoiceResult(success);
+        },
+        () -> generation == soundGeneration && TalkBackService.isServiceActive()
+            && !com.google.android.accessibility.talkback.pause.PauseController.isPaused()
+            && !com.google.android.accessibility.utils.monitor.ScreenMonitor.isDeviceLocked(service));
+    if (VoiceCommandDeviceActions.tryHandleWithCompletion(
+        service, command, spoken -> { speakDelayed(spoken); return kotlin.Unit.INSTANCE; }, result)) {
+      if (result.isPending()) {
+        deviceCompletion = result;
+        reportVoiceEvent("processing");
+      }
+      return true;
+    }
+    if (chainBusy) return false;
+    return VoiceCommandDeviceActions.tryHandle(
+        service, command, spoken -> { speakDelayed(spoken); return kotlin.Unit.INSTANCE; });
+  }
+
+  private void reportVoiceResult(boolean success) {
+    reportVoiceEvent(success ? "success" : "error");
+  }
+
+  private void reportVoiceEvent(String event) {
+    if (event.equals("success") && (catalogBusy || chainBusy)) return;
+    if (event.equals("success") || event.equals("error") || event.equals("cancel")) {
+      if (soundTerminal) return;
+      soundTerminal = true;
+      soundFailed = !event.equals("success");
+    }
+    AssistantSoundEffects.reportEvent(service, event);
   }
 }
+

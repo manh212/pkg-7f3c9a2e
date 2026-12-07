@@ -113,6 +113,43 @@ class AssistantSystemIntegrationTest {
     }
   }
 
+  @Test fun lockedConversationKeepsFollowUpsUntilThePrivacyBoundaryChanges() {
+    val service = org.robolectric.Robolectric.buildService(com.google.android.accessibility.talkback.TalkBackService::class.java).get()
+    serviceField().set(null, service)
+    com.google.android.accessibility.talkback.TalkBackService::class.java.getDeclaredField("serviceState").apply { isAccessible = true }
+      .setInt(service, com.google.android.accessibility.utils.ServiceStateListener.SERVICE_STATE_ACTIVE)
+    val controller = org.robolectric.Robolectric.buildActivity(AssistantConversationActivity::class.java).create().start().resume()
+    val activity = controller.get()
+    try {
+      val keyguard = shadowOf(activity.getSystemService(android.app.KeyguardManager::class.java))
+      val refresh = AssistantConversationActivity::class.java.getDeclaredMethod("refreshPrivacyState").apply { isAccessible = true }
+      @Suppress("UNCHECKED_CAST")
+      val history = AssistantConversationActivity::class.java.getDeclaredField("history").apply { isAccessible = true }.get(activity) as ArrayDeque<String>
+      history.addLast("Private unlocked topic")
+      keyguard.setKeyguardLocked(true)
+      refresh.invoke(activity)
+      assertTrue(history.isEmpty())
+      history.addLast("User: Sao Hỏa là gì?")
+      history.addLast("Assistant: Sao Hỏa là một hành tinh.")
+      refresh.invoke(activity)
+      assertEquals(2, history.size)
+      keyguard.setKeyguardLocked(false)
+      refresh.invoke(activity)
+      assertTrue(history.isEmpty())
+    } finally {
+      controller.pause().stop().destroy()
+    }
+  }
+
+  @Test fun aClarificationKeepsTheOriginalRequestForTheReviewedUnlockHandoff() {
+    val original = "Gửi tin nhắn chào buổi sáng"
+    val clarified = AssistantConversationProtocol.followUpGoal(original, "Cho Lan")!!
+    assertTrue(clarified.startsWith(original))
+    assertTrue(clarified.endsWith("Cho Lan"))
+    assertEquals("Mở Zalo", AssistantConversationProtocol.followUpGoal("", "Mở Zalo"))
+    assertNull(AssistantConversationProtocol.followUpGoal("a".repeat(4000), "Cho Lan"))
+  }
+
   @Test fun unavailableAssistantSettingsFallBackToTheGeneralSystemSettings() {
     val attempts = mutableListOf<String>()
     val context = object : android.content.ContextWrapper(org.robolectric.RuntimeEnvironment.getApplication()) {
@@ -222,3 +259,4 @@ class AssistantSystemIntegrationTest {
     }
   }
 }
+

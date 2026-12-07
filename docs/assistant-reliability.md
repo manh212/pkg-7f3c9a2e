@@ -4,6 +4,46 @@ This change addresses the expanded audit from 7 December 2026. The audit describ
 21 concrete control-flow defects and 10 conditional risk groups, rather than 31
 independent failures observed on a phone.
 
+## Sound and request lifecycle
+
+The recorder owns the microphone-ready cue and the microphone-closed cue. A
+greeting, permission prompt or scheduled restart cannot report that the
+microphone is ready before capture starts. Closing capture precedes decoding;
+it is distinct from the success, error or cancellation of the requested task.
+Cancelling a greeting, denying microphone access and stopping an unopened
+recorder restore the screen reader speech suppression owned by that session.
+Permission approval has one capture-start owner.
+
+Assistant effects use the shared feedback controller, including sound themes,
+individual mute/volume settings and the global sound policy. The sound settings
+include the assistant states. Existing greeting sound resources remain compatible
+with installed packages but do not add another cue before microphone capture.
+
+Host API 13 exposes `AssistantHostCallbacks.reportAssistantEvent(Context, String)`.
+The Assistant package reports `processing`, `waiting`, `success`, `error` and
+`cancel`; waiting for an answer stops the processing pulse without an error cue.
+Terminal reports stop that pulse. Package request tokens reject stale callbacks.
+The host retains the legacy effect class, enum and play method for older installed
+packages, and the APK ABI gate verifies them after R8 processing. New Assistant
+packages require API 13 and verify the callback in the exported SDK before build.
+
+Speech playback completion waits for AudioTrack's playback head to drain all
+queued frames, with cancellation and a bounded stalled-device timeout. A finished
+write does not mean that the user has heard its final samples. Greetings hand over
+to recognition after speech completion; an arbitrary greeting timer cannot cut
+active speech short.
+
+The locked conversation retains general-knowledge follow-ups within the same
+privacy state. Lock-state transitions clear prior history and assist context.
+Clarification retains the original user request for a visible, explicit unlock
+handoff. A changed input invalidates that handoff, and delayed execution checks
+the active service, lock state and assistant availability again.
+
+Regression coverage belongs to the microphone lifecycle, permission/cancellation,
+speech playback progress, sound settings and conversation integration tests. CI
+runs these checks; actual acoustic output, microphone handoff and Android device
+behavior remain owner validation on the published dev build.
+
 ## Request and conversation lifetime
 
 Partial ASR hypotheses cannot execute commands. New external requests replace old
@@ -251,3 +291,4 @@ the owned recorder; microphone permission completion returns through the same
 recognizer selection. System-assistant entry retains continuous-session behavior
 while using the Assistant package. Unmatched speech and recognition timeout
 feedback use the concise Vietnamese retry message without a help-page hint.
+

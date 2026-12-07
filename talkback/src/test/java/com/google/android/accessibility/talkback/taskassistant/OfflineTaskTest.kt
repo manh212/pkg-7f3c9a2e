@@ -53,6 +53,7 @@ class OfflineTaskTest {
     val decision = screenWithApps(listOf(zalo)).decide(request) as OfflineTaskScreen.Decision.Act
     assertEquals(TaskOperation.OPEN_APP, decision.step.operation)
     assertEquals("com.zalo", decision.step.packageName)
+    assertEquals("com.zalo", decision.expectedPackage)
     assertEquals("", decision.step.node)
     assertEquals(OfflineTaskScreen.Decision.Wait, screenWithApps(emptyList()).decide(request))
     assertEquals(OfflineTaskScreen.Decision.Ambiguous,
@@ -61,6 +62,15 @@ class OfflineTaskTest {
       .decide(request) as OfflineTaskScreen.Decision.Act
     assertEquals(TaskOperation.CLICK, visible.step.operation)
     assertEquals("icon", visible.step.node)
+    assertEquals("com.zalo", visible.expectedPackage)
+  }
+
+  @Test fun appLaunchRequiresTheExpectedForegroundPackage() {
+    val verification = OfflineScreenStep.VerifyApp("com.zalo")
+    assertEquals(OfflineTaskScreen.Decision.Wait,
+      screen(node("send", "Gửi", "click")).decide(verification))
+    assertEquals(OfflineTaskScreen.Decision.Ready,
+      OfflineTaskScreen(TaskScreen(2, "com.zalo", "Zalo", "opened", emptyList())).decide(verification))
   }
 
   @Test fun jammedCommandsSplitAtVerbBoundaries() {
@@ -253,6 +263,17 @@ class OfflineTaskTest {
       OfflineTaskCommand.parse("Mở Messenger Tìm kiếm tài khoản Nguyễn Quốc Thắng"))
   }
 
+  @Test fun explicitYouTubeQueriesUseTheVerifiedScreenSearchBeforeSelectingAVideo() {
+    for (command in listOf("Tìm trên YouTube mèo", "Tìm kiếm trên YouTube mèo", "Mở YouTube tìm mèo")) {
+      assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Open("YouTube"),
+        OfflineTaskCommand.Search("mèo"), OfflineTaskCommand.Item(1, true))),
+        OfflineTaskCommand.parse("$command rồi chọn video đầu tiên"))
+    }
+    assertEquals(OfflineTaskCommand.Sequence(listOf(OfflineTaskCommand.Open("YouTube"),
+      OfflineTaskCommand.Search("mèo rồi chọn video đầu tiên"))),
+      OfflineTaskCommand.parse("Tìm trên YouTube \"mèo rồi chọn video đầu tiên\""))
+  }
+
   @Test fun completeHomeCommandsDoNotTurnPhoneIntoTextInput() {
     for (home in listOf("trở về trang chủ điện thoại", "về màn hình chính của điện thoại",
         "mở trang chủ điện thoại")) {
@@ -286,6 +307,8 @@ class OfflineTaskTest {
     val oldVideo = node("old", "Bài cũ 50 lượt xem", "click")
     val step = OfflineScreenStep.VerifySearch("nhạc Trịnh", setOf(oldVideo.label))
     assertEquals(OfflineTaskScreen.Decision.Wait, screen(query, oldVideo).decide(step))
+    assertEquals(OfflineTaskScreen.Decision.Wait,
+      screen(query, oldVideo).decide(step.copy(previousResults = setOf(oldVideo.label, "Bài cũ khác 100 lượt xem"))))
     assertEquals(OfflineTaskScreen.Decision.Ready, screen(query, node("new", "Bài mới 100 lượt xem", "click")).decide(step))
     assertEquals(OfflineTaskScreen.Decision.Wait, screen(node("new", "Bài mới 100 lượt xem", "click")).decide(step))
   }
@@ -312,3 +335,4 @@ class OfflineTaskTest {
     )
   }
 }
+

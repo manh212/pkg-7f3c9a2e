@@ -96,7 +96,17 @@ object VoiceCommandDeviceActions {
    * and returns true if handled.
    */
   @JvmStatic
-  fun tryHandle(context: Context, command: String, speak: (String) -> Unit): Boolean {
+  fun tryHandleWithCompletion(
+    context: Context,
+    command: String,
+    speak: (String) -> Unit,
+    completion: VoiceCommandCompletion,
+  ): Boolean = tryHandle(context, command, speak, completion)
+
+  @JvmStatic
+  @JvmOverloads
+  fun tryHandle(context: Context, command: String, speak: (String) -> Unit,
+    completion: VoiceCommandCompletion? = null): Boolean {
     val norm = plain(command)
     if (norm.isEmpty()) return false
 
@@ -111,24 +121,28 @@ object VoiceCommandDeviceActions {
         VoiceUtilityIntent.Target.CALL_RECORDER -> {
           if (!PluginManager.isInstalled(context, "meridian_recorder")) {
             speak("Hãy cài đặt plugin Ghi âm Meridian để mở phần ghi âm cuộc gọi")
+            completion?.finish(false)
             return true
           }
           PluginAppActivity.createIntent(context, "meridian_recorder")
         }
       }
-      if (runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure) speak("Chưa mở được chức năng này")
+      val started = runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+      if (!started) speak("Chưa mở được chức năng này")
+      completion?.finish(started)
       return true
     }
-    if (tryAssistContext(context, norm, speak)) return true
-    if (tryWebSearch(context, command, norm, speak)) return true
+    if (tryAssistContext(context, norm, speak, completion)) return true
+    if (tryWebSearch(context, command, norm, speak, completion)) return true
     try {
-      if (tryWidgetLaunch(context, command, norm, speak)) return true
+      if (tryWidgetLaunch(context, command, norm, speak, completion)) return true
     } catch (_: AmbiguousMatch) {
       speak("Có nhiều chức năng gần tên này. Hãy nói tên đầy đủ")
+      completion?.finish(false)
       return true
     }
-    if (tryBrightness(context, command, norm, speak)) return true
-    if (tryDeviceSwitch(context, norm, speak)) return true
+    if (tryBrightness(context, command, norm, speak, completion)) return true
+    if (tryDeviceSwitch(context, norm, speak, completion)) return true
     return false
   }
 
@@ -144,21 +158,35 @@ object VoiceCommandDeviceActions {
     "doc link trang nay", "doc duong dan trang nay", "link trang nay la gi", "read page link",
   )
 
-  private fun tryAssistContext(context: Context, norm: String, speak: (String) -> Unit): Boolean {
+  private fun freshPageUri(): Uri? {
+    val root = com.google.android.accessibility.talkback.TalkBackService.getInstance()?.rootInActiveWindow
+    return try { MeridianAssistContext.freshWebUri(root?.packageName?.toString().orEmpty()) }
+      finally { root?.recycle() }
+  }
+
+  private fun tryAssistContext(context: Context, norm: String, speak: (String) -> Unit,
+    completion: VoiceCommandCompletion? = null): Boolean {
     if (norm in copyLinkPhrases) {
-      val uri = MeridianAssistContext.freshWebUri(com.google.android.accessibility.talkback.TalkBackService.getInstance()?.rootInActiveWindow?.packageName?.toString().orEmpty())
+      val uri = freshPageUri()
       if (uri == null) {
         speak(context.getString(R.string.assistant_no_page_link))
+        completion?.finish(false)
         return true
       }
-      val clipboard = context.getSystemService(ClipboardManager::class.java)
-      clipboard?.setPrimaryClip(ClipData.newPlainText("URL", uri.toString()))
-      speak(context.getString(R.string.assistant_copied_page_link))
+      val copied = runCatching {
+        val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return@runCatching false
+        clipboard.setPrimaryClip(ClipData.newPlainText("URL", uri.toString()))
+        val clip = clipboard.primaryClip
+        clip != null && clip.itemCount > 0 && clip.getItemAt(0).text?.toString() == uri.toString()
+      }.getOrDefault(false)
+      speak(if (copied) context.getString(R.string.assistant_copied_page_link) else "Chưa sao chép được đường dẫn")
+      completion?.finish(copied)
       return true
     }
     if (norm in readLinkPhrases) {
-      val uri = MeridianAssistContext.freshWebUri(com.google.android.accessibility.talkback.TalkBackService.getInstance()?.rootInActiveWindow?.packageName?.toString().orEmpty())
+      val uri = freshPageUri()
       speak(uri?.toString() ?: context.getString(R.string.assistant_no_page_link))
+      completion?.finish(uri != null)
       return true
     }
     return false
@@ -169,6 +197,7 @@ object VoiceCommandDeviceActions {
     rawCommand: String,
     norm: String,
     speak: (String) -> Unit,
+    completion: VoiceCommandCompletion? = null,
   ): Boolean {
     val matchedPrefix = phrases(context, R.string.voice_open_widget_prefixes)
       .firstOrNull { norm.startsWith("$it ") } ?: return false
@@ -194,19 +223,25 @@ object VoiceCommandDeviceActions {
           }.isSuccess
           if (started) {
             speak(context.getString(R.string.voice_widget_opened, name))
-            return true
-          }
+          } else speak("Chưa mở được chức năng này")
+          completion?.finish(started)
+          return true
         }
+        completion?.finish(false)
+        speak("Chức năng này chưa có giao diện để mở")
+        return true
       }
       for (cmd in manifest.commands) {
         if (matchesName(query, cmd.title)) {
+          if (completion != null) return false
           val handled = PluginCommands.perform(
             context,
             PluginCommands.commandValue(manifest.id, cmd.id),
             null,
             { msg -> speak(msg) },
           )
-          if (handled) return true
+          if (!handled) speak("Chưa thực hiện được chức năng này")
+          return true
         }
       }
     }
@@ -214,8 +249,12 @@ object VoiceCommandDeviceActions {
     // 2. Saved Meridian Launcher macros.
     val macros = runCatching { LauncherMacroCommands.list(context) }.getOrDefault(emptyList())
     val matchedMacro = bestMatch(query, macros) { it.name }
-    if (matchedMacro != null && LauncherMacroCommands.perform(context, matchedMacro.commandValue)) {
-      speak(context.getString(R.string.voice_widget_opened, matchedMacro.name))
+    if (matchedMacro != null) {
+      if (completion != null && matchedMacro.kind != "voice") return false
+      val handled = LauncherMacroCommands.perform(context, matchedMacro.commandValue)
+      if (handled) speak(context.getString(R.string.voice_widget_opened, matchedMacro.name))
+      else speak("Chưa thực hiện được chức năng này")
+      completion?.finish(handled && matchedMacro.kind == "voice")
       return true
     }
 
@@ -260,8 +299,9 @@ object VoiceCommandDeviceActions {
         }.isSuccess)
       if (started) {
         speak(context.getString(R.string.voice_widget_opened, matchedWidget.label))
-        return true
-      }
+      } else speak("Chưa mở được chức năng này")
+      completion?.finish(started)
+      return true
     }
 
     // 4. Fallback: installed launcher app matching the utility name directly.
@@ -277,11 +317,13 @@ object VoiceCommandDeviceActions {
     if (matchedApp != null) {
       val pkg = matchedApp.activityInfo?.packageName
       val launch = pkg?.let { pm.getLaunchIntentForPackage(it)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-      if (launch != null && runCatching { context.startActivity(launch) }.isSuccess) {
+      val started = launch != null && runCatching { context.startActivity(launch) }.isSuccess
+      if (started) {
         val label = runCatching { matchedApp.loadLabel(pm).toString() }.getOrDefault(rawQuery)
         speak(context.getString(R.string.voice_widget_opened, label))
-        return true
-      }
+      } else speak("Chưa mở được chức năng này")
+      completion?.finish(started)
+      return true
     }
 
     return false
@@ -330,7 +372,8 @@ object VoiceCommandDeviceActions {
     return best
   }
 
-  private fun tryDeviceSwitch(context: Context, norm: String, speak: (String) -> Unit): Boolean {
+  private fun tryDeviceSwitch(context: Context, norm: String, speak: (String) -> Unit,
+    completion: VoiceCommandCompletion? = null): Boolean {
     val targetOn: Boolean
     val rest: String
     val onPrefix = onPrefixes.firstOrNull { norm.startsWith(it) }
@@ -359,9 +402,13 @@ object VoiceCommandDeviceActions {
           label,
         )
       )
+      completion?.finish(true)
       return true
     }
-    val change = controls.setSwitch(spec.control, targetOn) { speak("Chưa đổi được $label. Hãy kiểm tra trong cài đặt") }
+    val change = controls.setSwitch(spec.control, targetOn) {
+      if (completion == null || completion.isPending) speak("Chưa đổi được $label. Hãy kiểm tra trong cài đặt")
+      completion?.finish(false)
+    }
     when (change) {
       QuickControls.Change.STARTED -> speak("Đang thay đổi $label")
       QuickControls.Change.DONE ->
@@ -382,28 +429,32 @@ object VoiceCommandDeviceActions {
         }
       }
     }
+    if (change == QuickControls.Change.DONE || change == QuickControls.Change.STARTED) {
+      completion?.await { controls.isOn(spec.control) == targetOn }
+    } else completion?.finish(false)
     return true
   }
 
-  private fun tryBrightness(context: Context, raw: String, norm: String, speak: (String) -> Unit): Boolean {
+  private fun tryBrightness(context: Context, raw: String, norm: String, speak: (String) -> Unit,
+    completion: VoiceCommandCompletion? = null): Boolean {
     val controls = quickControls(context)
     val state = controls.slider(QuickControl.BRIGHTNESS)
     VoiceBrightnessIntent.parse(raw)?.let { adjustment ->
-      if (adjustment.problem != null) { speak(adjustment.problem); return true }
+      if (adjustment.problem != null) { speak(adjustment.problem); completion?.finish(false); return true }
       val target = adjustment.absolute ?: state?.let { (it.value + (adjustment.delta ?: 0)).coerceIn(it.min, it.max) }
-        ?: return openBrightnessFallback(context, controls, speak)
-      return applyBrightness(context, controls, target, speak)
+        ?: return openBrightnessFallback(context, controls, speak, completion)
+      return applyBrightness(context, controls, target, speak, completion)
     }
 
     if (increaseBrightness.any { norm == it || norm.startsWith("$it ") }) {
-      val s = state ?: return openBrightnessFallback(context, controls, speak)
+      val s = state ?: return openBrightnessFallback(context, controls, speak, completion)
       val target = (s.value + s.step.coerceAtLeast(10)).coerceAtMost(s.max)
-      return applyBrightness(context, controls, target, speak)
+      return applyBrightness(context, controls, target, speak, completion)
     }
     if (decreaseBrightness.any { norm == it || norm.startsWith("$it ") }) {
-      val s = state ?: return openBrightnessFallback(context, controls, speak)
+      val s = state ?: return openBrightnessFallback(context, controls, speak, completion)
       val target = (s.value - s.step.coerceAtLeast(10)).coerceAtLeast(s.min)
-      return applyBrightness(context, controls, target, speak)
+      return applyBrightness(context, controls, target, speak, completion)
     }
 
     val converted = VietnameseNumbers.convert(norm)
@@ -412,7 +463,7 @@ object VoiceCommandDeviceActions {
       val tail = converted.removePrefix("$kw ").replace("phan tram", "").replace("%", "").trim()
       val value = tail.toIntOrNull() ?: continue
       if (value in 0..100) {
-        return applyBrightness(context, controls, value, speak)
+        return applyBrightness(context, controls, value, speak, completion)
       }
     }
     return false
@@ -423,8 +474,12 @@ object VoiceCommandDeviceActions {
     controls: QuickControls,
     percent: Int,
     speak: (String) -> Unit,
+    completion: VoiceCommandCompletion? = null,
   ): Boolean {
-    val change = controls.setSlider(QuickControl.BRIGHTNESS, percent) { speak("Chưa đổi được độ sáng. Hãy kiểm tra quyền cài đặt") }
+    val change = controls.setSlider(QuickControl.BRIGHTNESS, percent) {
+      if (completion == null || completion.isPending) speak("Chưa đổi được độ sáng. Hãy kiểm tra quyền cài đặt")
+      completion?.finish(false)
+    }
     when (change) {
       QuickControls.Change.STARTED -> speak("Đang thay đổi độ sáng")
       QuickControls.Change.DONE ->
@@ -436,8 +491,11 @@ object VoiceCommandDeviceActions {
             context.getString(QuickControl.BRIGHTNESS.title),
           )
         )
-      QuickControls.Change.FAILED -> return openBrightnessFallback(context, controls, speak)
+      QuickControls.Change.FAILED -> return openBrightnessFallback(context, controls, speak, completion)
     }
+    if (change == QuickControls.Change.DONE || change == QuickControls.Change.STARTED) {
+      completion?.await { controls.isSliderAt(QuickControl.BRIGHTNESS, percent) }
+    } else completion?.finish(false)
     return true
   }
 
@@ -445,6 +503,7 @@ object VoiceCommandDeviceActions {
     context: Context,
     controls: QuickControls,
     speak: (String) -> Unit,
+    completion: VoiceCommandCompletion? = null,
   ): Boolean {
     val opened = controls.openSettings(QuickControl.BRIGHTNESS)
     val label = context.getString(QuickControl.BRIGHTNESS.title)
@@ -453,6 +512,7 @@ object VoiceCommandDeviceActions {
     } else {
       speak(context.getString(R.string.voice_device_unavailable, label))
     }
+    completion?.finish(false)
     return true
   }
 
@@ -461,6 +521,7 @@ object VoiceCommandDeviceActions {
     rawCommand: String,
     norm: String,
     speak: (String) -> Unit,
+    completion: VoiceCommandCompletion? = null,
   ): Boolean {
     for (prefix in phrases(context, R.string.voice_search_youtube_prefixes)) {
       if (norm.startsWith("$prefix ")) {
@@ -468,12 +529,13 @@ object VoiceCommandDeviceActions {
         if (query.isEmpty()) return false
         val uri = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(query))
         val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val started = runCatching { context.startActivity(intent) }.isSuccess
+        val started = launchSearch(context, listOf(intent), completion)
         if (started) {
           speak(context.getString(R.string.voice_search_youtube_opened, query))
           return true
         }
-        return false
+        speak("Chưa mở được kết quả tìm kiếm")
+        return true
       }
     }
     for (prefix in phrases(context, R.string.voice_search_google_prefixes)) {
@@ -483,21 +545,36 @@ object VoiceCommandDeviceActions {
         val searchIntent = Intent(Intent.ACTION_WEB_SEARCH)
           .putExtra(SearchManager.QUERY, query)
           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val started = runCatching { context.startActivity(searchIntent) }.isSuccess ||
-          runCatching {
-            val webIntent = Intent(
-              Intent.ACTION_VIEW,
-              Uri.parse("https://www.google.com/search?q=" + Uri.encode(query)),
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(webIntent)
-          }.isSuccess
+        val webIntent = Intent(
+          Intent.ACTION_VIEW,
+          Uri.parse("https://www.google.com/search?q=" + Uri.encode(query)),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val started = launchSearch(context, listOf(searchIntent, webIntent), completion)
         if (started) {
           speak(context.getString(R.string.voice_search_google_opened, query))
           return true
         }
-        return false
+        speak("Chưa mở được kết quả tìm kiếm")
+        return true
       }
     }
+    return false
+  }
+
+  private fun launchSearch(context: Context, intents: List<Intent>, completion: VoiceCommandCompletion?): Boolean {
+    for (intent in intents) {
+      val target = intent.resolveActivity(context.packageManager)?.packageName
+      if (runCatching { context.startActivity(intent) }.isFailure) continue
+      if (completion != null) {
+        if (completion.requireSearchResults || target.isNullOrBlank() || target == "android") completion.finish(false)
+        else completion.await {
+          val root = com.google.android.accessibility.talkback.TalkBackService.getInstance()?.rootInActiveWindow
+          try { root?.packageName?.toString() == target } finally { root?.recycle() }
+        }
+      }
+      return true
+    }
+    completion?.finish(false)
     return false
   }
 
@@ -509,3 +586,4 @@ object VoiceCommandDeviceActions {
     return rawWords.drop(prefixWords).joinToString(" ").trim()
   }
 }
+

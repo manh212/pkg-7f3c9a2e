@@ -32,6 +32,7 @@ import com.google.android.accessibility.talkback.actor.voicecommands.VoiceComman
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceModels
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
+import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects
 import com.google.android.accessibility.talkback.taskassistant.TaskAiCatalog
 import com.google.android.accessibility.talkback.taskassistant.TaskAiPicker
 import com.google.android.accessibility.talkback.taskassistant.TaskAssistant
@@ -164,6 +165,11 @@ object MeridianAssistantIntegration {
     object : AssistantHostCallbacks {
       override fun getPrefs(context: Context): SharedPreferences =
         SharedPreferencesUtils.getSharedPreferences(context)
+
+      override fun reportAssistantEvent(context: Context, event: String) {
+        if (event !in setOf("processing", "waiting", "success", "error", "cancel")) return
+        AssistantSoundEffects.reportEvent(context.applicationContext, event)
+      }
 
       override fun speak(context: Context, text: String) {
         if (com.google.android.accessibility.talkback.pause.PauseController.isPaused()) return
@@ -329,3 +335,4 @@ object MeridianAssistantIntegration {
       }
     }
 }
+
