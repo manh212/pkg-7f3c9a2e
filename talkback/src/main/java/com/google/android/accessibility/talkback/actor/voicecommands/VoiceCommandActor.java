@@ -41,6 +41,7 @@ import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.assistantvoice.AssistantGreetings;
 import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects;
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker;
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs;
 import com.google.android.accessibility.talkback.analytics.TalkBackAnalytics;
 import com.google.android.accessibility.talkback.gesture.GestureHints;
 import com.google.android.accessibility.talkback.training.VoiceCommandHelpInitiator;
@@ -469,7 +470,7 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
             false,
             () -> {
               SpeakOptions speakOptions =
-                  SpeakOptions.create()
+                  AssistantVoicePrefs.speechOptions(talkbackContext, SpeakOptions.create())
                       .setFlags(
                           FeedbackItem.FLAG_NO_HISTORY
                               | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL);
@@ -487,7 +488,7 @@ public class VoiceCommandActor implements SpeechRecognizerRequester {
             false,
             () -> {
               SpeakOptions speakOptions =
-                  SpeakOptions.create()
+                  AssistantVoicePrefs.speechOptions(talkbackContext, SpeakOptions.create())
                       .setFlags(
                           FeedbackItem.FLAG_NO_HISTORY
                               | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL);

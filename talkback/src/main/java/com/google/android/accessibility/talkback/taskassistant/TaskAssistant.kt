@@ -226,11 +226,21 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   override fun ask(question: String, done: (String?) -> Unit) {
+    if (!AssistantActionSettings.confirmationsEnabled(service) && question.endsWith("Bạn có muốn thử tiếp không?")) {
+      announce(question.substringBefore("Bạn có muốn thử tiếp không?").trim())
+      done(null)
+      return
+    }
     if (voiceTask && service.requestVoiceAnswer(question) { done(it) }) return
     showAnswerForm(question, "", done)
   }
 
   private fun askOfflineConfirmation(question: String, onYes: () -> Unit): Boolean {
+    if (!AssistantActionSettings.confirmationsEnabled(service)) {
+      if (question.endsWith("Bạn có muốn thử tiếp không?")) return false
+      if (canOperate()) onYes()
+      return true
+    }
     val rejected = {
       val followUp = "Bạn muốn thực hiện tiếp như thế nào?"
       val answer: (String?) -> Unit = { text ->
@@ -287,6 +297,10 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   override fun confirm(question: String, done: (Boolean) -> Unit) {
+    if (!AssistantActionSettings.confirmationsEnabled(service)) {
+      done(canOperate())
+      return
+    }
     if (voiceTask && service.requestVoiceConfirmation(question, { done(true) }, { done(false) })) return
     var resolved = false
     val finish: (Boolean) -> Unit = { accepted ->
@@ -393,7 +407,10 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
 
   override fun createPrompt(goal: String, screen: TaskScreen, apps: List<TaskApp>, history: List<String>): String {
     observedPackage = screen.packageName
-    return if (ai?.provider == null) TaskPrompt.local(goal, screen, apps, history) else TaskProtocol.prompt(goal, screen, apps, history)
+    val instructions = if (AssistantActionSettings.confirmationsEnabled(service)) history else
+      history + "User disabled action confirmations. Perform requested actions directly; ask only for missing essential information. Never invent missing recipients or content."
+    return if (ai?.provider == null) TaskPrompt.local(goal, screen, apps, instructions)
+      else TaskProtocol.prompt(goal, screen, apps, instructions)
   }
 
   override fun plan(prompt: String, done: (Result<String>) -> Unit) {
@@ -576,7 +593,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
           service.speechController?.speak(
             text,
             Performance.EVENT_ID_UNTRACKED,
-            SpeechController.SpeakOptions.create().setQueueMode(mode),
+            AssistantVoicePrefs.speechOptions(service, SpeechController.SpeakOptions.create().setQueueMode(mode)),
           )
         }
       },

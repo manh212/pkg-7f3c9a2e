@@ -68,6 +68,38 @@ class VoiceCommandLifecycleTest {
     assertFalse(processor.hasPendingWork())
   }
 
+  @Test fun disabledConfirmationsExecuteOnceWithoutOpeningVoiceConfirmation() {
+    val (service, processor) = processor()
+    val prefs = com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(service)
+    prefs.edit().putBoolean("pref_assistant_confirm_before_send", false).commit()
+    var accepted = 0
+    var rejected = 0
+    processor.setConfirmationSession(null)
+    assertTrue(processor.requestConfirmationFromAssistant("Gửi?", { accepted++ }, { rejected++ }))
+    assertEquals(1, accepted)
+    assertEquals(0, rejected)
+    assertFalse(processor.hasPendingWork())
+    val method = VoiceCommandProcessor::class.java.getDeclaredMethod("requestConfirmationText",
+      String::class.java, Runnable::class.java, Runnable::class.java).apply { isAccessible = true }
+    method.invoke(processor, "Xóa?", Runnable { accepted++ }, Runnable { rejected++ })
+    assertEquals(2, accepted)
+    processor.cancelAllWork()
+    assertEquals(0, rejected)
+    assertEquals(2, accepted)
+  }
+
+  @Test fun disablingActionConfirmationStillAllowsAskingForMissingInformation() {
+    val (service, processor) = processor()
+    com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(service)
+      .edit().putBoolean("pref_assistant_confirm_before_send", false).commit()
+    var answer: String? = null
+    assertTrue(processor.requestAnswerFromAssistant("Gửi cho ai?") { answer = it })
+    assertNull(answer)
+    assertTrue(processor.handleSpeechCommand("Lê Văn Giang", false))
+    assertEquals("Lê Văn Giang", answer)
+    processor.cancelAllWork()
+  }
+
   @Test fun basicQuestionsRunDirectlyWithoutAnAssistantPluginOrAiConfiguration() {
     val (_, processor) = processor()
     try {

@@ -12,7 +12,7 @@
     <PreferenceCategory android:key="assistant_category_communication" android:title="Lệnh và liên lạc">
         <ListPreference android:key="pref_assistant_default_call_platform" android:title="Ứng dụng gọi mặc định" android:entries="@array/assistant_call_platform_entries" android:entryValues="@array/assistant_call_platform_values" android:defaultValue="ask" android:summary="%s" />
         <ListPreference android:key="pref_assistant_default_message_platform" android:title="Ứng dụng nhắn tin mặc định" android:entries="@array/assistant_message_platform_entries" android:entryValues="@array/assistant_message_platform_values" android:defaultValue="ask" android:summary="%s" />
-        <SwitchPreferenceCompat android:key="pref_assistant_confirm_before_send" android:title="Xác nhận trước khi gửi tin nhắn" android:defaultValue="true" />
+        <SwitchPreferenceCompat android:key="pref_assistant_confirm_before_send" android:title="Xác nhận trước khi làm việc quan trọng" android:defaultValue="true" />
         <Preference android:key="assistant_voice_phrases" android:title="Cụm từ kích hoạt lệnh thoại" />
         <Preference android:key="assistant_voice_fixed_commands" android:title="Danh sách câu nói cố định" />
         <Preference android:key="assistant_voice_keywords" android:title="Từ khóa thay thế giọng nói" />

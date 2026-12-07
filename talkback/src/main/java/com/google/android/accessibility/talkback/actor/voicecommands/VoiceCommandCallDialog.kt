@@ -182,6 +182,10 @@ object VoiceCommandCallDialog {
   @JvmStatic
   fun placeCall(context: Context, number: String, onDialFallback: () -> Unit) {
     if (VoiceCommandPhoneNumbers.parseNumber(number) == null) return
+    if (!com.google.android.accessibility.talkback.taskassistant.AssistantActionSettings.confirmationsEnabled(context)) {
+      placeConfirmedCall(context, number, onDialFallback)
+      return
+    }
     val dialog = AlertDialog.Builder(context)
       .setTitle("Xác nhận cuộc gọi")
       .setMessage("Gọi ${VoiceCommandPhoneNumbers.grouped(number)}?")

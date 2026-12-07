@@ -5,7 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
+import androidx.preference.ListPreference
 import androidx.preference.EditTextPreference
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs
 import androidx.preference.PreferenceCategory
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.accessibility.utils.SharedPreferencesUtils
@@ -54,6 +56,7 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
     renderedPlugin = plugin
     if (plugin != null) {
       plugin.buildSettingsScreen(this, screen, MeridianAssistantIntegration.hostCallbacks)
+      addAudioControls()
       addSystemControls()
     } else {
       screen.addPreference(
@@ -132,6 +135,32 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
       }
     })
     refreshSystemControls()
+  }
+
+  private fun addAudioControls() {
+    val ctx = context ?: return
+    findPreference<PreferenceCategory>("assistant_category_behavior")?.addPreference(
+      ListPreference(ctx).apply {
+        key = AssistantVoicePrefs.PREF_STREAM
+        title = "Kênh phát âm thanh trợ lý"
+        entries = arrayOf("Trợ năng", "Nhạc", "Chuông", "Cuộc gọi")
+        entryValues = arrayOf("accessibility", "media", "ring", "call")
+        isPersistent = false
+        val selected = AssistantVoicePrefs.stream(ctx)
+        value = selected
+        setDefaultValue(selected)
+        setOnPreferenceChangeListener { _, value ->
+          SharedPreferencesUtils.getSharedPreferences(ctx).edit().putString(key, value.toString()).apply()
+          true
+        }
+        summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
+        order = 1
+      })
+    findPreference<Preference>("assistant_voice")?.order = 0
+    findPreference<Preference>(PREF_CONFIRM_BEFORE_SEND)?.apply {
+      title = "Xác nhận trước khi làm việc quan trọng"
+      summary = null
+    }
   }
 
   private fun setWake(enabled: Boolean): Boolean {

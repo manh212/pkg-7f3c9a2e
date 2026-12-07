@@ -181,7 +181,13 @@ object MeridianAssistantIntegration {
             .speak(
               AssistantVoiceSpeaker.OWNER_ASSISTANT,
               text,
-              fallback = { PluginHostBridge.speak(text, false) },
+              fallback = {
+                TalkBackService.getInstance()?.speechController?.speak(text, null,
+                  AssistantVoicePrefs.speechOptions(context,
+                    com.google.android.accessibility.utils.output.SpeechController.SpeakOptions.create()
+                      .setQueueMode(com.google.android.accessibility.utils.output.SpeechController.QUEUE_MODE_QUEUE)
+                      .setFlags(com.google.android.accessibility.utils.output.FeedbackItem.FLAG_FORCE_FEEDBACK_ALL)))
+              },
             )
         } else {
           Toast.makeText(context.applicationContext, text, Toast.LENGTH_SHORT).show()

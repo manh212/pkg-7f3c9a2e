@@ -112,6 +112,8 @@ import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.talkback.appstore.RecorderHostBridge;
 import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker;
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs;
+import com.google.android.accessibility.talkback.taskassistant.AssistantActionSettings;
 import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects;
 import com.google.android.accessibility.talkback.actor.DimScreenActor;
 import com.google.android.accessibility.talkback.actor.SpeechRateAndPitchActor;
@@ -1223,7 +1225,7 @@ public class VoiceCommandProcessor {
                   () ->
                       pipeline.returnFeedback(
                           eventId,
-                          Feedback.speech(successFeedback, SpeakOptions.create()).setDelayMs(500)));
+                          Feedback.speech(successFeedback, AssistantVoicePrefs.speechOptions(service, SpeakOptions.create())).setDelayMs(500)));
         } else {
           speakDelayed(service.getString(R.string.voice_commands_cannot_label_feedback));
         }
@@ -1488,6 +1490,11 @@ public class VoiceCommandProcessor {
   }
 
   public boolean requestConfirmationFromAssistant(String question, Runnable action, Runnable rejected) {
+    if (!AssistantActionSettings.confirmationsEnabled(service)) {
+      rejectConfirmation();
+      action.run();
+      return true;
+    }
     if (confirmationSession == null) {
       return false;
     }
@@ -1515,6 +1522,10 @@ public class VoiceCommandProcessor {
 
   private void requestConfirmationText(String question, Runnable action, Runnable rejected) {
     rejectConfirmation();
+    if (!AssistantActionSettings.confirmationsEnabled(service)) {
+      action.run();
+      return;
+    }
     externalConfirmation = false;
     pendingConfirmationAction = action;
     pendingDialogueQuestion = question;
@@ -2210,11 +2221,7 @@ public class VoiceCommandProcessor {
    * calling platform chooser (Phone, Zalo, Messenger, WhatsApp) when none was named.
    */
   private boolean isConfirmBeforeSendEnabled() {
-    return SharedPreferencesUtils.getSharedPreferences(service)
-        .getBoolean(
-            com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment
-                .PREF_CONFIRM_BEFORE_SEND,
-            true);
+    return AssistantActionSettings.confirmationsEnabled(service);
   }
 
   private String defaultCallPlatformPref() {
@@ -3363,7 +3370,7 @@ public class VoiceCommandProcessor {
             false,
             () -> {
               SpeakOptions speakOptions =
-                  SpeakOptions.create()
+                  AssistantVoicePrefs.speechOptions(service, SpeakOptions.create())
                       .setFlags(
                           FeedbackItem.FLAG_NO_HISTORY
                               | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL);
@@ -3382,7 +3389,7 @@ public class VoiceCommandProcessor {
             () ->
                 pipeline.returnFeedback(
                     EVENT_ID_UNTRACKED,
-                    Feedback.speech(text, VolumeFeedback.speakOptions())
+                    Feedback.speech(text, AssistantVoicePrefs.speechOptions(service, VolumeFeedback.speakOptions()))
                         .setDelayMs(RECOGNITION_SPEECH_DELAY_MS)));
   }
 

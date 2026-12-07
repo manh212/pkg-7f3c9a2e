@@ -42,6 +42,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
 
   @Volatile private var activeOwner: String? = null
   @Volatile private var activeTrack: AudioTrack? = null
+  private var activeUsage: Int? = null
 
   private val shortCache =
     object : LruCache<String, ShortArray>(MAX_CACHE_BYTES) {
@@ -191,7 +192,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           val pcm = audioQueue.take()
           if (pcm === sentinel) break
           if (generation.get() != token || isInActiveCall() || playbackFailed.get()) continue
-          if (writeNonBlocking(pcm, token)) {
+          if (writeNonBlocking(pcm, token, ownerToken)) {
             playedAny = true
             playedChunks++
           } else if (generation.get() == token && !isInActiveCall()) {
@@ -254,7 +255,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         if (generation.get() != token || isInActiveCall()) return@execute
         val pcm = readWavPcm16(wavFile) ?: return@execute
         if (pcm.isNotEmpty() && generation.get() == token && !isInActiveCall()) {
-          played = writeNonBlocking(pcm, token) && awaitPlaybackDrain(token)
+          played = writeNonBlocking(pcm, token, ownerToken) && awaitPlaybackDrain(token)
         }
       } finally {
         playbackFinished(token)
@@ -357,7 +358,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           val pcm = audioQueue.take()
           if (pcm === sentinel) break
           if (generation.get() != token || isInActiveCall() || playbackFailed.get()) continue
-          if (writeNonBlocking(pcm, token)) {
+          if (writeNonBlocking(pcm, token, ownerToken)) {
             playedAny = true
             playedChunks++
           } else if (generation.get() == token && !isInActiveCall()) {
@@ -543,8 +544,8 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     return false
   }
 
-  private fun writeNonBlocking(pcm: ShortArray, token: Long): Boolean {
-    val track = obtainTrack(token) ?: return false
+  private fun writeNonBlocking(pcm: ShortArray, token: Long, owner: String): Boolean {
+    val track = obtainTrack(token, owner) ?: return false
     var offset = 0
     var progressAt = SystemClock.uptimeMillis()
     while (offset < pcm.size && generation.get() == token && !isInActiveCall()) {
@@ -575,10 +576,11 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
   }
 
   @Synchronized
-  private fun obtainTrack(token: Long): AudioTrack? {
+  private fun obtainTrack(token: Long, owner: String): AudioTrack? {
     if (generation.get() != token) return null
+    val usage = AssistantVoicePrefs.usage(appContext, owner)
     val existing = activeTrack
-    if (existing != null && existing.state == AudioTrack.STATE_INITIALIZED) {
+    if (existing != null && existing.state == AudioTrack.STATE_INITIALIZED && activeUsage == usage) {
       if (existing.playState != AudioTrack.PLAYSTATE_PLAYING) {
         runCatching { existing.play() }
       }
@@ -594,7 +596,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     if (minBuffer <= 0) return null
     val attrs =
       AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+        .setUsage(usage)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
     val format =
@@ -623,6 +625,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     created.play()
     playbackProgress.reset()
     activeTrack = created
+    activeUsage = usage
     return created
   }
 
@@ -642,6 +645,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
   private fun releaseTrack() {
     val track = activeTrack ?: return
     activeTrack = null
+    activeUsage = null
     playbackProgress.reset()
     runCatching {
       track.stop()

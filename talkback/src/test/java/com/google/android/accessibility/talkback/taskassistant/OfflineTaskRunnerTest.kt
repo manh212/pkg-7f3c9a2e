@@ -58,6 +58,45 @@ class OfflineTaskRunnerTest {
     }
   }
 
+  @Test fun disabledConfirmationChoosesTheBestTargetAndCompletesTheRemainingSteps() {
+    val service = Robolectric.buildService(TalkBackService::class.java).get()
+    com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(service)
+      .edit().putBoolean("pref_assistant_confirm_before_send", false).commit()
+    val node = TaskNode("one", "Google", "one", "Button", setOf("click"), text = "Google", top = 10)
+    ReaderShadow.current = TaskScreen(1, "launcher", "Trang chủ", "before",
+      listOf(node, node.copy(id = "two", viewId = "two", top = 50)), windowId = 7)
+    ReaderShadow.performed.clear()
+    var confirmations = 0
+    val runner = OfflineTaskRunner(service, Handler(Looper.getMainLooper()), Executor { it.run() },
+      TaskScreenReader(service), { true }, {}, askConfirm = { _, _ -> confirmations++; true })
+    try {
+      assertTrue(runner.start("Nhấn Google rồi chờ một giây"))
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+      assertEquals(0, confirmations)
+      assertEquals("one", ReaderShadow.performed.single().node)
+      assertFalse(runner.active)
+    } finally { runner.cancel() }
+  }
+
+  @Test fun disabledConfirmationPerformsImportantClickWithoutAsking() {
+    val service = Robolectric.buildService(TalkBackService::class.java).get()
+    com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(service)
+      .edit().putBoolean("pref_assistant_confirm_before_send", false).commit()
+    ReaderShadow.current = TaskScreen(1, "messages", "Tin nhắn", "before",
+      listOf(TaskNode("send", "Gửi", "send", "Button", setOf("click"), text = "Gửi")), windowId = 7)
+    ReaderShadow.performed.clear()
+    var confirmations = 0
+    val runner = OfflineTaskRunner(service, Handler(Looper.getMainLooper()), Executor { it.run() },
+      TaskScreenReader(service), { true }, {}, askConfirm = { _, _ -> confirmations++; true })
+    try {
+      assertTrue(runner.start("Nhấn Gửi"))
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+      assertEquals(0, confirmations)
+      assertEquals("send", ReaderShadow.performed.single().node)
+      assertFalse(runner.active)
+    } finally { runner.cancel() }
+  }
+
   @Test fun cancellingWhileWaitingMakesALateApprovalHarmless() {
     val service = Robolectric.buildService(TalkBackService::class.java).get()
     val node = TaskNode("one", "Google", "one", "Button", setOf("click"), text = "Google")

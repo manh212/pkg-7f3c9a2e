@@ -76,8 +76,8 @@
     <string name="summary_assistant_echo_recognized">Đọc lại những gì mic thu được để biết có bị nghe nhầm hay không</string>
     <string name="title_assistant_default_call_platform">Nền tảng gọi điện mặc định</string>
     <string name="title_assistant_default_message_platform">Nền tảng nhắn tin mặc định</string>
-    <string name="title_assistant_confirm_before_send">Hỏi xác nhận trước khi gửi tin nhắn</string>
-    <string name="summary_assistant_confirm_before_send">Đọc lại người nhận và nội dung trước khi nhấn Gửi</string>
+    <string name="title_assistant_confirm_before_send">Xác nhận trước khi làm việc quan trọng</string>
+    <string name="summary_assistant_confirm_before_send">Hỏi trước khi thực hiện hành động quan trọng</string>
     <string-array name="assistant_call_platform_entries">
         <item>Luôn hỏi (mặc định)</item>
         <item>Điện thoại</item>
