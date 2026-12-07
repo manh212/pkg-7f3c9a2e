@@ -18,6 +18,8 @@ Assistant effects use the shared feedback controller, including sound themes,
 individual mute/volume settings and the global sound policy. The sound settings
 include the assistant states. Existing greeting sound resources remain compatible
 with installed packages but do not add another cue before microphone capture.
+Each assistant state also has its own vibration pattern and switch, including
+fallback timing, amplitude control and supported haptic primitives.
 
 Host API 13 exposes `AssistantHostCallbacks.reportAssistantEvent(Context, String)`.
 The Assistant package reports `processing`, `waiting`, `success`, `error` and

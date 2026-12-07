@@ -235,6 +235,7 @@ class VoiceCommandLifecycleTest {
 
   @Test fun aFailedLegacyNavigationReportsErrorInsteadOfSuccess() {
     val (service, processor) = processor()
+    com.google.android.accessibility.utils.FormFactorUtils.initialize(service)
     processor.setPipelineInterpretationReceiver(Pipeline.InterpretationReceiver { _, _, _, _ -> false })
     val legacy = VoiceCommandProcessor::class.java.getDeclaredMethod("handleLegacyCommands",
       String::class.java, com.google.android.accessibility.utils.Performance.EventId::class.java)

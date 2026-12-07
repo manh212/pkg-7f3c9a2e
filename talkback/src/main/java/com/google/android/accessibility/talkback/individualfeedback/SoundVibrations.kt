@@ -114,6 +114,19 @@ object SoundVibrations {
       "lib_new_focus4" to "list_entered_pattern",
       "chime_down" to "list_exited_pattern",
       "lib_new_focus0" to "list_exited_pattern",
+      "asst_wake_warm" to "asst_wake_warm_pattern",
+      "asst_wake_quick" to "asst_wake_quick_pattern",
+      "asst_listen_start" to "asst_listen_start_pattern",
+      "asst_listen_end" to "asst_listen_end_pattern",
+      "asst_action_exec" to "asst_action_exec_pattern",
+      "asst_success" to "asst_success_pattern",
+      "asst_error" to "asst_error_pattern",
+      "asst_cancel" to "asst_cancel_pattern",
+      "asst_ai_wake" to "asst_ai_wake_pattern",
+      "asst_ai_thinking" to "asst_ai_thinking_pattern",
+      "asst_ai_step" to "asst_ai_step_pattern",
+      "asst_ai_done" to "asst_ai_done_pattern",
+      "asst_ai_error" to "asst_ai_error_pattern",
       "complete" to "complete_pattern",
       "window_state" to "window_state_pattern",
       "typo" to "typo_pattern",
@@ -143,3 +156,4 @@ object SoundVibrations {
       }
       .filterValues { it != 0 }
 }
+
