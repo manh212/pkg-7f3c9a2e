@@ -4,6 +4,7 @@ import java.text.Normalizer
 import kotlin.math.ceil
 
 internal object TaskTextMatching {
+  private val wordRegex = Regex("[\\p{L}\\p{N}]+")
   fun normalizeAccented(text: String): String =
     Normalizer.normalize(text.lowercase(java.util.Locale.ROOT), Normalizer.Form.NFC)
       .replace(Regex("\\s+"), " ").trim()
