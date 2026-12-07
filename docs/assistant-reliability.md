@@ -174,3 +174,23 @@ boundaries, decimal arithmetic, lock-screen limits, fresh battery readings,
 packaged model selection, system-settings navigation and AI-picker contents.
 Device speech output, OEM settings screens and microphone behavior require the
 owner's phone checks.
+
+
+## Remembered user location
+
+Weather and air-quality questions without an explicit place resolve the user's
+current position through the existing location reader when permission and system
+location are available. The last valid coordinates remain usable after fifteen
+minutes and across restarts, with a timestamp disclosure when a fresh position
+cannot be obtained. No city is silently substituted. A named place applies to
+that request and never overwrites the user's remembered coordinates. A new
+explicit weather question returns to the user location; a conversational date
+follow-up retains its named topic.
+
+Current-position questions use the same resolver and address backend, while
+named-position questions geocode the requested place. New requests cancel
+pending location listeners, stale callbacks cannot answer a later question, and
+location data remains unavailable while the phone is locked or the reader is
+inactive. Position updates occur on demand, without continuous background
+tracking. Regression tests cover persistence, invalid fixes, movement, old-data
+disclosure and named-versus-current query routing.

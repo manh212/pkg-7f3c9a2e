@@ -30,7 +30,11 @@ import java.util.concurrent.Executors
 import java.util.function.Consumer
 import kotlin.math.roundToInt
 
-class CurrentLocationReader(private val context: Context, private val announce: Consumer<String>) {
+class CurrentLocationReader @JvmOverloads constructor(
+  private val context: Context,
+  private val announce: Consumer<String>,
+  private val coordinateResult: Consumer<Location>? = null,
+) {
   private val handler = Handler(Looper.getMainLooper())
   private val manager = context.getSystemService(LocationManager::class.java)
   private val worker = Executors.newFixedThreadPool(3) { task ->
@@ -254,6 +258,8 @@ class CurrentLocationReader(private val context: Context, private val announce: 
     handler.removeCallbacks(locationTimeout)
     handler.removeCallbacks(refineTimeout)
     stopUpdates()
+    RememberedLocation.remember(context, location)
+    coordinateResult?.let { it.accept(Location(location)); return }
     handler.postDelayed(geocodeTimeout, GEOCODE_TIMEOUT_MS)
 
     val accuracyMeters = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE

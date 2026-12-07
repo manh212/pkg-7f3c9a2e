@@ -137,6 +137,7 @@ object MeridianAssistantIntegration {
 
   @JvmStatic
   fun cancelPending(context: Context) {
+    com.google.android.accessibility.talkback.taskassistant.AssistantLocations.cancel()
     runCatching { cachedPlugin?.stop(context) }
   }
 

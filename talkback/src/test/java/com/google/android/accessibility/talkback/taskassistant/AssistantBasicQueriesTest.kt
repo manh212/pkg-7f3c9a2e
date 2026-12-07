@@ -8,8 +8,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class AssistantBasicQueriesTest {
   private val now = ZonedDateTime.parse("2026-12-31T23:07:00+07:00[Asia/Ho_Chi_Minh]")
   private fun answer(text: String): String = AssistantBasicQueries.generalAnswer(requireNotNull(AssistantBasicQueries.parse(text)), now)!!
