@@ -23,6 +23,7 @@ import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceScreen;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.appstore.KeyboardModule;
+import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.talkback.actor.ImageCaptioner;
 import com.google.android.accessibility.talkback.actor.gemini.GeminiConfiguration;
 import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
@@ -314,6 +315,9 @@ public class TalkBackPreferenceFilter {
   }
 
   public boolean isSearchable(String key) {
+    if ("pref_recorder_tool".equals(key)) {
+      return PluginManager.isInstalled(context, "meridian_recorder");
+    }
     return !hideKey(key);
   }
 

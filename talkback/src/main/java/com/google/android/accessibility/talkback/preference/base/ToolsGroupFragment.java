@@ -20,11 +20,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.widget.Toast;
 import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment;
 import com.google.android.accessibility.talkback.appstore.MeridianLauncherActivity;
 import com.google.android.accessibility.talkback.appstore.PluginManager;
+import com.google.android.accessibility.talkback.appstore.PluginAppActivity;
 
 /** Main settings group holding tools including clock, translation, text editor, and launcher settings. */
 public class ToolsGroupFragment extends TalkBackPreferenceFragment {
@@ -33,6 +35,8 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   private static final String ACTION_OPEN_LAUNCHER_SETTINGS =
       "com.ngocnhi.meridian.ACTION_OPEN_SETTINGS";
   private static final String LAUNCHER_PLUGIN_ID = "meridian_launcher";
+  private static final String KEY_RECORDER = "pref_recorder_tool";
+  private static final String RECORDER_PLUGIN_ID = "meridian_recorder";
 
   public ToolsGroupFragment() {
     super(R.xml.settings_group_tools);
@@ -46,6 +50,11 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   @Override
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
     super.onCreatePreferences(savedInstanceState, rootKey);
+    Preference recorderPref = findPreference(KEY_RECORDER);
+    if (recorderPref != null) {
+      recorderPref.setOnPreferenceClickListener(preference -> openRecorder());
+    }
+    refreshRecorder();
     Preference launcherPref = findPreference(KEY_LAUNCHER_SETTINGS);
     if (launcherPref != null) {
       Context context = getContext();
@@ -59,6 +68,36 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
             });
       }
     }
+  }
+
+  @Override
+  public void onResume() {
+    super.onResume();
+    refreshRecorder();
+  }
+
+  private void refreshRecorder() {
+    Preference preference = findPreference(KEY_RECORDER);
+    Context context = getContext();
+    if (preference != null) {
+      preference.setVisible(
+          context != null && PluginManager.isInstalled(context, RECORDER_PLUGIN_ID));
+    }
+  }
+
+  private boolean openRecorder() {
+    Context context = getContext();
+    if (context == null) return true;
+    if (!PluginManager.isInstalled(context, RECORDER_PLUGIN_ID)) {
+      refreshRecorder();
+      return true;
+    }
+    try {
+      startActivity(PluginAppActivity.createIntent(context, RECORDER_PLUGIN_ID));
+    } catch (RuntimeException error) {
+      Toast.makeText(context, R.string.recorder_tool_open_failed, Toast.LENGTH_SHORT).show();
+    }
+    return true;
   }
 
   private void openLauncherSettings() {

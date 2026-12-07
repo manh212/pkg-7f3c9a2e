@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="recorder_tool_title" tools:ignore="MissingTranslation">Ghi âm và quay video</string>
+    <string name="recorder_tool_open_failed" tools:ignore="MissingTranslation">Chưa mở được công cụ ghi âm và quay video</string>
+</resources>
