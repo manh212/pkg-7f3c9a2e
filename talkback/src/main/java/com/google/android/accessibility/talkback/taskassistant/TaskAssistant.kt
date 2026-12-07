@@ -306,6 +306,10 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   override fun monotonicMillis(): Long = SystemClock.uptimeMillis()
 
   private fun beginEngine(goal: String, choice: TaskAiChoice) {
+    if (AssistantRuntimeBridge.available() == null) {
+      announce("Hãy cập nhật tiện ích Trợ lý Meridian trong Kho để tiếp tục")
+      return
+    }
     val now = SystemClock.uptimeMillis()
     if (now - conversationAt > 5 * 60_000L) conversation.clear()
     lastState = TaskState.IDLE
@@ -598,6 +602,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
    */
   /** Tier 2: runs Meridian Assistant's offline screen/multi-step engine without invoking AI. */
   fun runOfflineFromVoice(goal: String): Boolean {
+    if (engine?.active != true && !offline.active) AssistantRuntimeBridge.refresh()
     val trimmed = goal.trim()
     if (trimmed.isEmpty() || trimmed.length > 4000 || !canOperate()) return false
     draft = trimmed
@@ -611,6 +616,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
 
   /** Tier 3: runs the configured local or cloud AI task engine after offline tiers did not match. */
   fun runAiFromVoice(goal: String): Boolean {
+    if (engine?.active != true && !offline.active) AssistantRuntimeBridge.refresh()
     val trimmed = goal.trim()
     if (trimmed.isEmpty() || trimmed.length > 4000 || !canOperate()) return false
     AssistantBasicQueries.answer(service, trimmed, false)?.let {

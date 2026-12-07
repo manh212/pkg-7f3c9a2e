@@ -392,3 +392,5 @@
 -keep class com.google.android.accessibility.talkback.dictation.ZipformerModels { *; }
 -keep class com.google.android.accessibility.talkback.dictation.ZipformerModels$* { *; }
 -keep class vn.nghetruyen.app.audio.localtts.SeaPhonemizer { *; }
+
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.taskassistant.** { *; }

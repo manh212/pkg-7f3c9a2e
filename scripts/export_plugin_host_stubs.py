@@ -17,6 +17,28 @@ import struct
 import zipfile
 
 ALLOWLIST_EXACT = {
+    "com/google/android/accessibility/talkback/assistantvoice/AssistantVoiceSpeaker",
+    "com/google/android/accessibility/talkback/taskassistant/AssistantRuntimeContract",
+    "com/google/android/accessibility/talkback/taskassistant/TaskHost",
+    "com/google/android/accessibility/talkback/taskassistant/AssistantTaskSession",
+    "com/google/android/accessibility/talkback/taskassistant/AssistantSpeechTurn",
+    "com/google/android/accessibility/talkback/taskassistant/AssistantOfflineSession",
+    "com/google/android/accessibility/talkback/taskassistant/TaskOperation",
+    "com/google/android/accessibility/talkback/taskassistant/TaskNode",
+    "com/google/android/accessibility/talkback/taskassistant/TaskScreen",
+    "com/google/android/accessibility/talkback/taskassistant/TaskApp",
+    "com/google/android/accessibility/talkback/taskassistant/TaskStep",
+    "com/google/android/accessibility/talkback/taskassistant/TaskState",
+    "com/google/android/accessibility/talkback/taskassistant/TaskExecution",
+    "com/google/android/accessibility/talkback/taskassistant/TaskProtocol",
+    "com/google/android/accessibility/talkback/taskassistant/AssistantTargets",
+    "com/google/android/accessibility/talkback/taskassistant/OfflineTaskCommand",
+    "com/google/android/accessibility/talkback/taskassistant/OfflineScreenStep",
+    "com/google/android/accessibility/talkback/taskassistant/OfflineTaskScreen",
+    "com/google/android/accessibility/talkback/taskassistant/TaskScreenReader",
+    "com/google/android/accessibility/talkback/taskassistant/CapturedTaskScreen",
+    "com/google/android/accessibility/talkback/taskassistant/AssistantRequestTrace",
+
     "com/google/android/accessibility/talkback/dictation/ZipformerModels",
     "com/google/android/accessibility/talkback/dictation/SpeechTranscriber",
     "com/google/android/accessibility/talkback/dictation/ZipformerModels$Part",

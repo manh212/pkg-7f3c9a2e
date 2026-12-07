@@ -134,7 +134,7 @@ internal object FeaturePlugins {
   internal fun acceptsEngine(id: String, entryClass: String?, requestedClass: String): Boolean =
     entryClass == requestedClass ||
       id == DICTATION && entryClass == ZIPFORMER_CLASS && requestedClass == SODA_CLASS ||
-      id == ASSISTANT && entryClass == ASSISTANT_CLASS && requestedClass == ZIPFORMER_CLASS
+      id == ASSISTANT && entryClass == ASSISTANT_CLASS && requestedClass in setOf(ZIPFORMER_CLASS, "com.google.android.accessibility.talkback.plugins.runtime.AssistantRuntime")
 
   fun load(context: Context, id: String, className: String): Class<*>? {
     val manifest = PluginManager.readManifest(context, id) ?: return null

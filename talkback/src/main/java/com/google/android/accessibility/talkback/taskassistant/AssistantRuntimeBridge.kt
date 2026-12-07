@@ -1,0 +1,46 @@
+package com.google.android.accessibility.talkback.taskassistant
+
+import android.os.Handler
+import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
+import java.util.concurrent.Executor
+
+interface AssistantRuntimeContract {
+  fun invoke(owner: String, method: String, arguments: Array<out Any?>): Any?
+  fun engine(host: TaskHost, apps: List<TaskApp>, conversation: List<String>): AssistantTaskSession
+  fun speechTurn(startedAt: Long): AssistantSpeechTurn
+  fun offline(
+    service: TalkBackService, main: Handler, worker: Executor, reader: TaskScreenReader,
+    canOperate: () -> Boolean, announce: (String) -> Unit, apps: () -> List<TaskApp>,
+    askConfirm: ((String, () -> Unit) -> Boolean)?, onTailHandoff: ((String) -> Unit)?,
+    quickVoice: (String, (Boolean) -> Unit) -> Boolean, cancelQuickVoice: () -> Unit,
+  ): AssistantOfflineSession
+}
+
+object AssistantRuntimeBridge {
+  private const val ENTRY = "com.google.android.accessibility.talkback.plugins.runtime.AssistantRuntime"
+  @Volatile private var cached: AssistantRuntimeContract? = null
+
+  @Synchronized fun refresh() {
+    cached = load()
+  }
+
+  private fun load(): AssistantRuntimeContract? = runCatching {
+    val entry = runCatching { Class.forName(ENTRY) }.getOrNull() ?: TalkBackService.getInstance()?.let {
+      FeaturePlugins.load(it, FeaturePlugins.ASSISTANT, ENTRY)
+    } ?: return null
+    entry.getConstructor().newInstance() as AssistantRuntimeContract
+  }.getOrNull()
+
+  fun available(): AssistantRuntimeContract? = cached ?: load()?.also { cached = it }
+  fun runtime(): AssistantRuntimeContract = available()
+    ?: throw IllegalStateException("Hãy cập nhật tiện ích Trợ lý Meridian trong Kho để tiếp tục")
+
+  @Suppress("UNCHECKED_CAST")
+  fun <T> call(owner: String, method: String, vararg arguments: Any?): T =
+    runtime().invoke(owner, method, arguments) as T
+
+  @Suppress("UNCHECKED_CAST")
+  fun <T> optional(owner: String, method: String, vararg arguments: Any?): T? =
+    available()?.invoke(owner, method, arguments) as T?
+}

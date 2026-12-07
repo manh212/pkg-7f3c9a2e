@@ -30,6 +30,7 @@ class AssistantRecognitionTest {
 
   @Test fun onlyTheAssistantPackageCanExposeItsSecondarySpeechEngine() {
     assertTrue(FeaturePlugins.acceptsEngine(FeaturePlugins.ASSISTANT, FeaturePlugins.ASSISTANT_CLASS, FeaturePlugins.ZIPFORMER_CLASS))
+    assertTrue(FeaturePlugins.acceptsEngine(FeaturePlugins.ASSISTANT, FeaturePlugins.ASSISTANT_CLASS, "com.google.android.accessibility.talkback.plugins.runtime.AssistantRuntime"))
     assertFalse(FeaturePlugins.acceptsEngine("other", FeaturePlugins.ASSISTANT_CLASS, FeaturePlugins.ZIPFORMER_CLASS))
     assertFalse(FeaturePlugins.acceptsEngine(FeaturePlugins.ASSISTANT, FeaturePlugins.ASSISTANT_CLASS, FeaturePlugins.SODA_CLASS))
     assertTrue(FeaturePlugins.acceptsEngine(FeaturePlugins.DICTATION, FeaturePlugins.ZIPFORMER_CLASS, FeaturePlugins.SODA_CLASS))

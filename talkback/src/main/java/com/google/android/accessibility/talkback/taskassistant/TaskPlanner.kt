@@ -140,7 +140,7 @@ class TaskPlanner(private val context: Context) {
       if (remaining <= 0) { timedOut.run(); return }
       val request = object : JsonObjectRequest(Request.Method.POST, address, body, { response ->
         complete(runCatching { TaskApiProtocol.response(response, gemini) })
-      }, { error ->
+      }, errorHandler@ { error ->
         val status = error.networkResponse?.statusCode
         val retryAfter = error.networkResponse?.headers?.entries
           ?.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }?.value
@@ -149,7 +149,7 @@ class TaskPlanner(private val context: Context) {
             error.networkResponse?.data?.toString(Charsets.UTF_8)?.contains("thinking", ignoreCase = true) == true) {
           body.optJSONObject("generationConfig")?.remove("thinkingConfig")
           send(attempt)
-          return@JsonObjectRequest
+          return@errorHandler
         }
         if (delay != null && deadline - SystemClock.uptimeMillis() > delay + 1000) {
           LogUtils.w("TaskAssistant", "planner request=%d retry=%d status=%s", token, attempt + 1, status)

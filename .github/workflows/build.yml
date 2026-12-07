@@ -100,6 +100,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Check out pinned assistant runtime test sources
+        uses: actions/checkout@v4
+        with:
+          repository: manh212/meridian-data
+          ref: 679b2a09242529dccd6d5f56025a4ae193e988af
+          path: assistant-runtime
+          sparse-checkout: feature-modules/meridian_assistant/src/main/java/com/google/android/accessibility/talkback/plugins/runtime
+
       - uses: actions/download-artifact@v8
         with:
           name: test-plan
