@@ -61,6 +61,7 @@ internal object RecorderIntegration {
         schedule = { delay, task -> main.postDelayed({ task() }, delay); Unit },
       ).also { refresh = it }
       runtime.sync(version)
+      RecorderHostBridge.startMonitorIfLoaded(app)
     }
     val manager = context.packageManager
     val next =

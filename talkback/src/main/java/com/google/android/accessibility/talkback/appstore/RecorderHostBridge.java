@@ -34,6 +34,8 @@ public final class RecorderHostBridge {
   @Keep
   public interface CallMonitor {
     void onAccessibilityEvent(Context context, AccessibilityEvent event);
+
+    default void start(Context context) {}
   }
 
   @Keep
@@ -135,6 +137,23 @@ public final class RecorderHostBridge {
     if (suspended) monitorGeneration++;
   }
 
+  static void startMonitorIfLoaded(Context context) {
+    final CallMonitor ready = callMonitor;
+    if (ready == null || context == null) return;
+    final Context app = context.getApplicationContext();
+    MAIN_HANDLER.post(
+        () -> {
+          if (callMonitor == ready && isScreenReaderActive()) {
+            try {
+              ready.start(app);
+            } catch (RuntimeException | LinkageError error) {
+              com.google.android.libraries.accessibility.utils.log.LogUtils.w(
+                  "RecorderHostBridge", "Recorder monitor start failed (%s)", error.getClass().getSimpleName());
+            }
+          }
+        });
+  }
+
   /** Resolves {@code MeridianCallMonitor} off the main thread so AccessibilityService never stalls. */
   public static synchronized void preloadMonitorAsync(Context context) {
     if (context == null || monitorSuspended || callMonitor != null || monitorLoadScheduled) {
@@ -167,6 +186,7 @@ public final class RecorderHostBridge {
               monitorLoadScheduled = false;
             }
           }
+          startMonitorIfLoaded(appContext);
         });
   }
 
