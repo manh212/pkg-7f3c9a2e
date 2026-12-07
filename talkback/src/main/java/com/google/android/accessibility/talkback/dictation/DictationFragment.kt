@@ -295,6 +295,8 @@ class DictationFragment : TalkbackBaseFragment(R.xml.dictation_preferences) {
 
   private fun onZipformerModelClicked() {
     when {
+      zipformerModels.isBundled() ->
+        com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.hostCallbacks.openAppStore(this)
       zipformerModels.state is ZipformerModels.State.Downloading -> zipformerModels.cancelDownload()
       zipformerModels.isInstalled() -> zipformerModelActions()
       isMetered() ->

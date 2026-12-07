@@ -100,6 +100,8 @@ class ZipformerModels private constructor(context: Context) {
     listeners.remove(listener)
   }
 
+  fun isBundled(): Boolean = directory != legacyDirectory
+
   fun file(part: Part) = File(directory, part.fileName)
 
   /** The model is usable only when every file is present at its published size. */

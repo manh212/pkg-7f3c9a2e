@@ -68,7 +68,9 @@ object AssistantLocations {
         if (token != generation) return@execute
         val value = runCatching { LocationAddressResolver(context.applicationContext, lookups)
           .resolve(fix.latitude, fix.longitude, Locale("vi", "VN")) }.getOrDefault("")
-        main.post { deliver(fix, saved, value) }
+        val spoken = if (value.isNotBlank() &&
+          context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) "Vị trí gần đúng: $value" else value
+        main.post { deliver(fix, saved, spoken) }
       }
       main.postDelayed({ deliver(fix, saved) }, 7_000L)
     }
