@@ -8,10 +8,21 @@ import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEf
 import com.google.android.accessibility.talkback.dictation.AudioCapture
 import com.google.android.accessibility.talkback.dictation.SpeechTranscriber
 import com.google.android.libraries.accessibility.utils.log.LogUtils
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.function.Consumer
 
-class AssistantSpeechInput(private val context: Context) {
+class AssistantSpeechInput internal constructor(
+  private val context: Context,
+  private val detectorFactory: (Context) -> AssistantVoiceActivity,
+  private val preparationExecutor: Executor?,
+) {
+  constructor(context: Context) : this(context, { app ->
+    val file = AssistantRecognition.voiceActivityModel(app)
+      ?: error("Hãy cập nhật Trợ lý Meridian trong Kho để nhận biết khi ngừng nói")
+    AssistantVoiceActivity(SileroSpeechProbability(file))
+  }, null)
+
   private val main = Handler(Looper.getMainLooper())
   private val timers = Handler(Looper.getMainLooper())
   private val worker = Executors.newSingleThreadExecutor()
@@ -95,12 +106,10 @@ class AssistantSpeechInput(private val context: Context) {
     }
 
     finish = { stop("manual") }
-    worker.execute {
+    (preparationExecutor ?: worker).execute {
       val prepared = runCatching {
         AssistantRuntimeBridge.refresh()
-        val file = AssistantRecognition.voiceActivityModel(context)
-          ?: error("Hãy cập nhật Trợ lý Meridian trong Kho để nhận biết khi ngừng nói")
-        AssistantVoiceActivity(SileroSpeechProbability(file))
+        detectorFactory(context)
       }
       main.post {
         if (token != generation || capture !== session) { prepared.getOrNull()?.close(); return@post }

@@ -44,6 +44,10 @@ object LauncherHomeRecovery {
   }
 
   @JvmStatic fun applicationStarted(context: Context) {
+    if (Looper.myLooper() != Looper.getMainLooper()) {
+      main.post { applicationStarted(context.applicationContext) }
+      return
+    }
     runCatching {
       val app = context.applicationContext
       val updated = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime

@@ -5,6 +5,7 @@ import android.os.Looper
 import com.google.android.accessibility.talkback.dictation.AudioCapture
 import com.google.android.accessibility.talkback.dictation.SpeechTranscriber
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
 import org.junit.After
@@ -63,12 +64,18 @@ class AssistantSpeechInputTest {
   }
 
   private lateinit var input: AssistantSpeechInput
+  private var detectorClosed = false
+  private fun detector(): AssistantVoiceActivity = AssistantVoiceActivity(object : SpeechProbability {
+    override fun predict(samples: FloatArray) = 0.9f
+    override fun close() { detectorClosed = true }
+  })
 
   @Before fun setUp() {
     CaptureShadow.acceptStart = true
     CaptureShadow.stops.clear()
     RecognitionShadow.engine = BlockingTranscriber()
-    input = AssistantSpeechInput(RuntimeEnvironment.getApplication())
+    detectorClosed = false
+    input = AssistantSpeechInput(RuntimeEnvironment.getApplication(), { detector() }, Executor { it.run() })
   }
 
   @After fun tearDown() {
@@ -84,6 +91,7 @@ class AssistantSpeechInputTest {
     val results = mutableListOf<String>()
     input.setCaptureStateListener(Consumer { states.add(it) })
     assertTrue(input.start { it.getOrNull()?.let(results::add) })
+    shadowOf(Looper.getMainLooper()).idle()
     assertEquals(listOf(true), states)
     input.stop()
     input.stop()
@@ -106,6 +114,7 @@ class AssistantSpeechInputTest {
     var results = 0
     input.setCaptureStateListener(Consumer { states.add(it) })
     assertTrue(input.start { results++ })
+    shadowOf(Looper.getMainLooper()).idle()
     input.cancel()
     input.cancel()
     assertEquals(1, CaptureShadow.stops.size)
@@ -120,8 +129,30 @@ class AssistantSpeechInputTest {
     CaptureShadow.acceptStart = false
     val states = mutableListOf<Boolean>()
     input.setCaptureStateListener(Consumer { states.add(it) })
-    assertFalse(input.start {})
+    var failures = 0
+    assertTrue(input.start { if (it.isFailure) failures++ })
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(1, failures)
+    assertTrue(detectorClosed)
     assertTrue(states.isEmpty())
     assertTrue(CaptureShadow.stops.isEmpty())
   }
+
+  @Test fun cancellingWhilePreparingNeverStartsCaptureOrSendsAResult() {
+    input.close()
+    val queued = mutableListOf<Runnable>()
+    input = AssistantSpeechInput(RuntimeEnvironment.getApplication(), { detector() }, Executor { queued.add(it) })
+    val states = mutableListOf<Boolean>()
+    var results = 0
+    input.setCaptureStateListener(Consumer { states.add(it) })
+    assertTrue(input.start { results++ })
+    input.cancel()
+    queued.single().run()
+    shadowOf(Looper.getMainLooper()).idle()
+    assertTrue(states.isEmpty())
+    assertTrue(CaptureShadow.stops.isEmpty())
+    assertTrue(detectorClosed)
+    assertEquals(0, results)
+  }
+
 }
