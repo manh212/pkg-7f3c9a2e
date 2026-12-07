@@ -119,7 +119,7 @@ class VerticalNavigator(
     if (target != null) {
       focus(eventId, target)
     } else {
-      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete))
+      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.navigation_boundary))
     }
   }
 
@@ -243,7 +243,7 @@ class VerticalNavigator(
     forward: Boolean,
   ) {
     if (!list.refresh()) {
-      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete))
+      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.navigation_boundary))
       return
     }
     // Lists reuse the views of items scrolled away for new ones, so the focused node may now show
@@ -256,7 +256,7 @@ class VerticalNavigator(
     if (target != null) {
       focus(eventId, target)
     } else {
-      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete))
+      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.navigation_boundary))
     }
   }
 
@@ -285,7 +285,7 @@ class VerticalNavigator(
         val now = SystemClock.uptimeMillis()
         when {
           shown && (!hasPartOffScreen(target) || now >= deadlineMs) -> focusNow(eventId, target)
-          now >= deadlineMs -> pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete))
+          now >= deadlineMs -> pipeline.returnFeedback(eventId, Feedback.sound(R.raw.navigation_boundary))
           else -> lookAtTarget(eventId, target, deadlineMs)
         }
       },

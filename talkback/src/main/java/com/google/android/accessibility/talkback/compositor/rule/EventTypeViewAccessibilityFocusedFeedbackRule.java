@@ -541,7 +541,7 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
     if (AccessibilityNodeInfoUtils.getWindowType(node)
             == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER
         && globalVariables.getLastWindowId() != node.getWindowId()) {
-      return R.raw.complete;
+      return R.raw.window_state;
     }
 
     if (globalVariables.lastFocusInScrollableNode()

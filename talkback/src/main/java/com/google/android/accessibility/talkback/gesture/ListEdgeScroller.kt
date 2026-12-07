@@ -102,7 +102,7 @@ class ListEdgeScroller(
       .setItems(choices) { _, which ->
         val target = automaticTarget(root, focus)
         if (target != null) startAutomaticScroll(target, which == 0, eventId)
-        else pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete))
+        else pipeline.returnFeedback(eventId, Feedback.sound(R.raw.navigation_boundary))
       }
       .setNegativeButton(android.R.string.cancel, null)
       .create()

@@ -64,7 +64,7 @@ object IndividualFeedbackSettings {
       FeedbackItem("asst_ai_error", R.string.individual_sound_assistant_ai_error),
       FeedbackItem("complete", R.string.individual_sound_complete),
       FeedbackItem("window_state", R.string.individual_sound_window_state),
-      FeedbackItem("clock_announcement", R.string.individual_sound_clock_announcement, listOf("lib_new_clock")),
+      FeedbackItem("clock_announcement", R.string.individual_sound_clock_announcement, listOf("clock_announcement", "lib_new_clock")),
       FeedbackItem("next_reading_control", R.string.individual_sound_next_reading_control),
       FeedbackItem(
         "previous_reading_control",
@@ -102,6 +102,47 @@ object IndividualFeedbackSettings {
       FeedbackItem("control_menu_item", R.string.individual_sound_control_menu_item),
       FeedbackItem("control_list_item", R.string.individual_sound_control_list_item),
       FeedbackItem("control_tree_item", R.string.individual_sound_control_tree_item),
+      FeedbackItem("dictation_start", R.string.individual_sound_dictation_start),
+      FeedbackItem("dictation_end", R.string.individual_sound_dictation_end),
+      FeedbackItem("notification_before", R.string.individual_sound_notification_before),
+      FeedbackItem("countdown_finished", R.string.individual_sound_countdown_finished),
+      FeedbackItem("stopwatch_started", R.string.individual_sound_stopwatch_started),
+      FeedbackItem("stopwatch_stopped", R.string.individual_sound_stopwatch_stopped),
+      FeedbackItem("stopwatch_milestone", R.string.individual_sound_stopwatch_milestone),
+      FeedbackItem("reader_paused", R.string.individual_sound_reader_paused),
+      FeedbackItem("reader_resumed", R.string.individual_sound_reader_resumed),
+      FeedbackItem("touch_passthrough_on", R.string.individual_sound_touch_passthrough_on),
+      FeedbackItem("touch_passthrough_off", R.string.individual_sound_touch_passthrough_off),
+      FeedbackItem("keyboard_passthrough_on", R.string.individual_sound_keyboard_passthrough_on),
+      FeedbackItem("keyboard_passthrough_off", R.string.individual_sound_keyboard_passthrough_off),
+      FeedbackItem("navigation_boundary", R.string.individual_sound_navigation_boundary),
+      FeedbackItem("photo_ready", R.string.individual_sound_photo_ready),
+      FeedbackItem("photo_found", R.string.individual_sound_photo_found),
+      FeedbackItem("photo_alignment_outer", R.string.individual_sound_photo_alignment_outer),
+      FeedbackItem("photo_alignment_near", R.string.individual_sound_photo_alignment_near),
+      FeedbackItem("photo_alignment_locked", R.string.individual_sound_photo_alignment_locked),
+      FeedbackItem("photo_countdown", R.string.individual_sound_photo_countdown),
+      FeedbackItem("photo_shutter", R.string.individual_sound_photo_shutter),
+      FeedbackItem("photo_saved", R.string.individual_sound_photo_saved),
+      FeedbackItem("photo_deleted", R.string.individual_sound_photo_deleted),
+      FeedbackItem("photo_cancelled", R.string.individual_sound_photo_cancelled),
+      FeedbackItem("photo_error", R.string.individual_sound_photo_error),
+      FeedbackItem("call_limit_warning", R.string.individual_sound_call_limit_warning),
+      FeedbackItem("launcher_macro_wait", R.string.individual_sound_launcher_macro_wait),
+      FeedbackItem("recorder_started", R.string.individual_sound_recorder_started),
+      FeedbackItem("recorder_paused", R.string.individual_sound_recorder_paused),
+      FeedbackItem("recorder_resumed", R.string.individual_sound_recorder_resumed),
+      FeedbackItem("recorder_stopped", R.string.individual_sound_recorder_stopped),
+      FeedbackItem("recorder_countdown", R.string.individual_sound_recorder_countdown),
+      FeedbackItem("vietnamese_key", R.string.individual_sound_vietnamese_key),
+      FeedbackItem("vietnamese_space", R.string.individual_sound_vietnamese_space),
+      FeedbackItem("vietnamese_delete", R.string.individual_sound_vietnamese_delete),
+      FeedbackItem("vietnamese_enter", R.string.individual_sound_vietnamese_enter),
+      FeedbackItem("braille_key", R.string.individual_sound_braille_key),
+      FeedbackItem("braille_capital", R.string.individual_sound_braille_capital),
+      FeedbackItem("braille_space", R.string.individual_sound_braille_space),
+      FeedbackItem("device_unlocked", R.string.individual_sound_device_unlocked),
+      FeedbackItem("action_failed", R.string.individual_sound_action_failed),
     )
 
   /**
@@ -245,6 +286,7 @@ object IndividualFeedbackSettings {
    * first names are renamed.
    */
   fun migrate(prefs: SharedPreferences) {
+    SemanticSoundEvents.migrateMuted(prefs)
     val muted = stringSet(prefs, PREF_MUTED_VIBRATIONS)
     if (OLD_SELECTION_VIBRATION in muted) {
       prefs

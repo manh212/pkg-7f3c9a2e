@@ -391,7 +391,7 @@ public class EditingAndSelectingMenu implements NodeMenu {
         }
 
         if (!result) {
-          pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+          pipeline.returnFeedback(eventId, Feedback.sound(R.raw.action_failed));
         }
         return true;
       } finally {

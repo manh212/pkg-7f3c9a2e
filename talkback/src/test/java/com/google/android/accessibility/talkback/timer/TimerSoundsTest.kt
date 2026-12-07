@@ -56,6 +56,21 @@ class TimerSoundsTest {
   }
 
   @Test
+  fun stopwatchStartStopAndMilestoneKeepIndependentCustomFiles() {
+    val slots = listOf(TimerSounds.Slot.STOPWATCH_START, TimerSounds.Slot.STOPWATCH_STOP, TimerSounds.Slot.STOPWATCH)
+    slots.forEachIndexed { index, slot ->
+      assertEquals(TimerSounds.Result.OK, TimerSounds.setSound(context, prefs, slot,
+        ByteArrayInputStream(byteArrayOf(index.toByte(), 7)), "ogg", "choice-$index"))
+    }
+    TimerSounds.useDefault(context, prefs, TimerSounds.Slot.STOPWATCH_START)
+    assertNull(TimerSounds.soundFile(context, TimerSounds.Slot.STOPWATCH_START))
+    assertEquals("choice-1", TimerSounds.label(context, prefs, TimerSounds.Slot.STOPWATCH_STOP))
+    assertEquals("choice-2", TimerSounds.label(context, prefs, TimerSounds.Slot.STOPWATCH))
+    assertTrue(TimerSounds.soundFile(context, TimerSounds.Slot.STOPWATCH_STOP)!!.readBytes().contentEquals(byteArrayOf(1, 7)))
+    assertTrue(TimerSounds.soundFile(context, TimerSounds.Slot.STOPWATCH)!!.readBytes().contentEquals(byteArrayOf(2, 7)))
+  }
+
+  @Test
   fun noChoice_usesTheTimersOwnSound() {
     for (slot in TimerSounds.Slot.entries) {
       assertNull(TimerSounds.soundFile(context, slot))

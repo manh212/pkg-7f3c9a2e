@@ -299,14 +299,19 @@ object NotificationReader {
         app,
         {
           if (!TimerSounds.play(app, TimerSounds.Slot.CLOCK)) {
-            this.feedback?.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.lib_new_clock))
+            this.feedback?.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.clock_announcement))
           }
         },
       ) { text, interrupt -> announceTimer(text, interrupt) }
         .also { it.start() }
     stopwatch =
       StopwatchEngine(app, { text, interrupt -> announceStopwatch(text, interrupt) }) { sound ->
-          if (!TimerSounds.play(app, TimerSounds.Slot.STOPWATCH)) {
+          val slot = when (sound) {
+            R.raw.stopwatch_started -> TimerSounds.Slot.STOPWATCH_START
+            R.raw.stopwatch_stopped -> TimerSounds.Slot.STOPWATCH_STOP
+            else -> TimerSounds.Slot.STOPWATCH
+          }
+          if (!TimerSounds.play(app, slot)) {
             (context as? TalkBackService)?.feedbackController?.playAuditoryWithoutHaptic(
               sound, EVENT_ID_UNTRACKED)
           }
@@ -997,7 +1002,7 @@ object NotificationReader {
     }
     watchSpeech()
     if (voice != null && !isSilenced(overMedia, duringCalls)) {
-      if (settings.soundBefore) feedback.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.chime_down))
+      if (settings.soundBefore) feedback.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.notification_before))
       whenSandFlyIsQuiet(SystemClock.uptimeMillis(), waitsForReading) {
         if (readout.cancelled || isSilenced(overMedia, duringCalls)) {
           if (!readout.cancelled) readout.silenced = true
@@ -1064,7 +1069,7 @@ object NotificationReader {
         )
     if (readout.translationChecked) options.setSpeechParams(AutomaticTranslation.untranslated())
     val speech = Feedback.speech(readout.text, options)
-    if (sound) speech.sound(R.raw.chime_down)
+    if (sound) speech.sound(R.raw.notification_before)
     // Nothing is said while SandFly is paused.
     if (!feedback.returnFeedback(EVENT_ID_UNTRACKED, speech)) {
       LogUtils.d(TAG, "Not reading a notification of %s: SandFly's speech didn't take it", readout.info.packageName)

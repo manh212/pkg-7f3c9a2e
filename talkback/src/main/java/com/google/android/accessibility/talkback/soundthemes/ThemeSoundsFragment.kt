@@ -159,7 +159,27 @@ class ThemeSoundsFragment : TalkbackBaseFragment() {
       }
     screen.addPreference(sounds)
     rows.clear()
+    val categories = linkedMapOf<Int, PreferenceCategory>()
     for (item in SoundThemes.SOUNDS) {
+      val categoryTitle = when {
+        item.key.startsWith("asst_") -> R.string.semantic_group_assistant
+        item.key.startsWith("dictation_") -> R.string.semantic_group_dictation
+        item.key.startsWith("photo_") -> R.string.semantic_group_photo
+        item.key.startsWith("recorder_") -> R.string.semantic_group_recorder
+        item.key.startsWith("control_") -> R.string.semantic_group_controls
+        item.key.startsWith("vietnamese_") || item.key.startsWith("braille_") -> R.string.semantic_group_keyboards
+        item.key.startsWith("stopwatch_") || item.key in setOf("clock_announcement", "countdown_finished") -> R.string.semantic_group_timers
+        item.key == "notification_before" -> R.string.semantic_group_notifications
+        else -> R.string.theme_sounds_category
+      }
+      val category = if (categoryTitle == R.string.theme_sounds_category) sounds else
+        categories.getOrPut(categoryTitle) {
+          PreferenceCategory(context).apply {
+            setTitle(categoryTitle)
+            isIconSpaceReserved = false
+            screen.addPreference(this)
+          }
+        }
       val row =
         SoundRow(
           context,
@@ -197,7 +217,7 @@ class ThemeSoundsFragment : TalkbackBaseFragment() {
         showChoices(item)
         true
       }
-      sounds.addPreference(row)
+      category.addPreference(row)
       rows += row
     }
     refresh()

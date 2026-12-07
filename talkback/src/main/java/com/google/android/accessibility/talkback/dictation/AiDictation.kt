@@ -217,7 +217,7 @@ class AiDictation(
     phase = Phase.RECORDING
     setDictationScreenLock(true)
     service.updateDoubleTapFlag()
-    pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.chime_up))
+    pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.dictation_start))
     // Speech would be recorded with the user's.
     speechSilenced = pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(SILENCE))
     return true
@@ -296,7 +296,7 @@ class AiDictation(
     phase = Phase.RECORDING
     setDictationScreenLock(true)
     if (keyboardDictation) service.updateDoubleTapFlag()
-    pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.chime_up))
+    pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.dictation_start))
     speechSilenced = pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(SILENCE))
     return true
   }
@@ -453,7 +453,7 @@ class AiDictation(
     phase = Phase.WORKING
     service.updateDoubleTapFlag()
     restoreSpeech()
-    pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.chime_down))
+    pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.dictation_end))
     continuous?.let {
       continuous = null
       it.stop()
@@ -737,7 +737,7 @@ class AiDictation(
       handler.removeCallbacks(autoStop)
       continuous = null
       pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(UNSILENCE))
-      pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.chime_down))
+      pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.dictation_end))
     }
     // For the next dictation: a language pack downloaded since the last one is used from then on.
     if (phase != Phase.IDLE && !offlineTask) GoogleSpeechLanguages.refresh(service)

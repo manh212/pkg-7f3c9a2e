@@ -212,7 +212,7 @@ class CountdownAlarmEngine(
   }
 
   private fun ringOnce(entry: CountdownAlarm.Entry) {
-    if (prefs.getBoolean(CountdownAlarm.KEY_SOUND, true)) playSound(R.raw.lib_new_clock)
+    if (prefs.getBoolean(CountdownAlarm.KEY_SOUND, true)) playSound(R.raw.countdown_finished)
     if (prefs.getBoolean(CountdownAlarm.KEY_VIBRATION, false)) vibrate()
     say(
       if (entry.name.isNotEmpty()) entry.name

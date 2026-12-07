@@ -140,7 +140,7 @@ public class ClipboardHistoryDialog {
     try {
       TalkBackService service = TalkBackService.getInstance();
       if (service != null) {
-        service.getFeedbackController().playAuditory(R.raw.complete, null);
+        service.getFeedbackController().playAuditory(R.raw.action_failed, null);
       }
     } catch (RuntimeException e) {
       // The service is gone; there is nothing to play the sound through.

@@ -1400,7 +1400,7 @@ public class GestureController {
 
     if (!result) {
       // Show failure hint if perform action fail.
-      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.action_failed));
     }
     return result;
   }

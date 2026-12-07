@@ -26,7 +26,7 @@ import com.google.android.accessibility.talkback.controlsounds.ControlSounds
  */
 object SoundVibrations {
   /** Sounds that play without a vibration: screen on. */
-  val WITHOUT_VIBRATION: Set<String> = setOf("lib_new_clock")
+  val WITHOUT_VIBRATION: Set<String> = setOf("lib_new_clock", "clock_announcement")
 
   /**
    * The switches of vibrations that only sound themes give, by sound resource name: each kind of
@@ -101,7 +101,7 @@ object SoundVibrations {
       }
 
   /** Vibration pattern resource names, by sound resource names. */
-  val PATTERNS: Map<String, String> =
+  private val BASE_PATTERNS: Map<String, String> =
     mapOf(
       "focus" to "view_hovered_pattern",
       "focus_actionable" to "view_actionable_pattern",
@@ -144,6 +144,10 @@ object SoundVibrations {
       NavigationSounds.PATTERNS + ControlSounds.SOUNDS.keys.associateWith {
         if (it == "control_link") "hyperlink_pattern" else "${it}_pattern"
       }
+
+  val PATTERNS: Map<String, String> = BASE_PATTERNS + SemanticSoundEvents.parents.mapNotNull { (event, parent) ->
+    BASE_PATTERNS[parent]?.let { event to it }
+  }.toMap()
 
   /**
    * Vibration pattern resource IDs, by sound resource names, for the feedback controller. By name,

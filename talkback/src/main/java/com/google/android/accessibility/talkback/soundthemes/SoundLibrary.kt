@@ -28,6 +28,20 @@ data class LibrarySound(val name: String, val resId: Int)
  */
 val SOUND_LIBRARY: List<LibrarySound> =
   listOf(
+    LibrarySound("Chạm gỗ nhẹ", R.raw.material_wood),
+    LibrarySound("Gõ thành ly", R.raw.material_glass),
+    LibrarySound("Gõ ly nhỏ", R.raw.material_glass_small),
+    LibrarySound("Chạm đồ sứ", R.raw.material_ceramic),
+    LibrarySound("Giọt nước", R.raw.material_water),
+    LibrarySound("Chuông nhỏ", R.raw.material_bell_single),
+    LibrarySound("Công tắc cơ", R.raw.material_switch),
+    LibrarySound("Gõ tre", R.raw.material_bamboo),
+    LibrarySound("Đàn kalimba", R.raw.material_kalimba),
+    LibrarySound("Lật giấy", R.raw.material_paper),
+    LibrarySound("Nút bần", R.raw.material_cork),
+    LibrarySound("Màn trập máy ảnh", R.raw.material_shutter),
+    LibrarySound("Lướt vải", R.raw.material_cloth),
+    LibrarySound("Chạm đá", R.raw.material_stone),
     LibrarySound("beep", R.raw.lib_new_beep),
     LibrarySound("camera_click", R.raw.lib_new_camera_click),
     LibrarySound("cancel", R.raw.lib_new_cancel),

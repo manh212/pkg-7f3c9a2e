@@ -123,9 +123,13 @@ class StopwatchSettingsFragment :
   NotificationXmlFragment(R.xml.stopwatch_preferences, R.string.stopwatch_title) {
 
   private val soundChooser = TimerSoundChooser(this, TimerSounds.Slot.STOPWATCH)
+  private val startSoundChooser = TimerSoundChooser(this, TimerSounds.Slot.STOPWATCH_START)
+  private val stopSoundChooser = TimerSoundChooser(this, TimerSounds.Slot.STOPWATCH_STOP)
 
   override fun onPause() {
     soundChooser.stopPreview()
+    startSoundChooser.stopPreview()
+    stopSoundChooser.stopPreview()
     super.onPause()
   }
 
@@ -149,6 +153,8 @@ class StopwatchSettingsFragment :
     super.onCreatePreferences(savedInstanceState, rootKey)
     val prefs = SharedPreferencesUtils.getSharedPreferences(requireContext())
     findPreference<Preference>(TimerSounds.Slot.STOPWATCH.key)?.let { soundChooser.bind(it) }
+    findPreference<Preference>(TimerSounds.Slot.STOPWATCH_START.key)?.let { startSoundChooser.bind(it) }
+    findPreference<Preference>(TimerSounds.Slot.STOPWATCH_STOP.key)?.let { stopSoundChooser.bind(it) }
     findPreference<ListPreference>(Stopwatch.KEY_INTERVAL_MINUTES)?.let {
       it.value = Stopwatch.intervalMinutes(requireContext()).toString()
     }

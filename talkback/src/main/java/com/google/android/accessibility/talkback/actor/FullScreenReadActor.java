@@ -306,7 +306,7 @@ public class FullScreenReadActor {
         eventId,
         Feedback.part()
             .setFocus(Feedback.focus(node, focusActionInfo).setForceRefocus(true).build()))) {
-      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.action_failed));
       interrupt(/* internal= */ true);
     }
   }
@@ -317,7 +317,7 @@ public class FullScreenReadActor {
     if (!pipeline.returnFeedback(
         eventId,
         Feedback.focusDirection(SEARCH_FOCUS_FORWARD).setGranularity(DEFAULT).setScroll(true))) {
-      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.navigation_boundary));
       interrupt(/* internal= */ true);
     }
   }
@@ -386,7 +386,7 @@ public class FullScreenReadActor {
     }
 
     if (!pipeline.returnFeedback(eventId, Feedback.edit(node, START_SELECT))) {
-      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.action_failed));
       interrupt(/* internal= */ true);
     }
   }
@@ -396,7 +396,7 @@ public class FullScreenReadActor {
     AccessibilityNodeInfoCompat node = getSelectTextFocus(eventId, /* speakIfNone= */ false);
 
     if (!pipeline.returnFeedback(eventId, Feedback.edit(node, END_SELECT)) && node != null) {
-      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.action_failed));
       interrupt(/* internal= */ true);
     }
   }

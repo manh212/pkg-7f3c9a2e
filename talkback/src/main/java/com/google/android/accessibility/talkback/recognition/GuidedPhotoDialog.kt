@@ -318,11 +318,11 @@ internal class GuidedPhotoDialog(
       lastSavedOutput = null
       deleteButton.isEnabled = false
       deleteButton.visibility = View.GONE
-      sound(R.raw.chime_down, 1.0f)
+      sound(R.raw.photo_deleted, 1.0f)
       haptic(R.array.guided_photo_saved_pattern)
       message(activity.getString(R.string.guided_photo_deleted))
     } else {
-      sound(R.raw.lib_new_cancel)
+      sound(R.raw.photo_error)
       haptic(R.array.guided_photo_error_pattern)
       message(activity.getString(R.string.guided_photo_delete_failed))
     }
@@ -471,7 +471,7 @@ internal class GuidedPhotoDialog(
         captureButton.isEnabled = true
         flashButton.isEnabled = camera?.cameraInfo?.hasFlashUnit() == true
         applyFlash()
-        sound(R.raw.lib_new_window_state)
+        sound(R.raw.photo_ready)
       } catch (error: Exception) {
         LogUtils.w(TAG, "Guided camera failed (%s)", error.javaClass.simpleName)
         fail(R.string.live_recognition_camera_error)
@@ -493,19 +493,19 @@ internal class GuidedPhotoDialog(
         is GuidedPhotoController.Signal.Say -> {
           when (signal.message) {
             R.string.guided_photo_found, R.string.guided_photo_found_faces -> {
-              sound(R.raw.chime_up, 1.0f)
+              sound(R.raw.photo_found, 1.0f)
               haptic(R.array.guided_photo_found_pattern)
             }
             R.string.guided_photo_three -> {
-              sound(R.raw.lib_new_tick, 0.95f)
+              sound(R.raw.photo_countdown, 1.0f)
               haptic(R.array.guided_photo_count_pattern)
             }
             R.string.guided_photo_two -> {
-              sound(R.raw.lib_new_tick, 1.08f)
+              sound(R.raw.photo_countdown, 1.0f)
               haptic(R.array.guided_photo_count_pattern)
             }
             R.string.guided_photo_one -> {
-              sound(R.raw.lib_new_tick, 1.22f)
+              sound(R.raw.photo_countdown, 1.0f)
               haptic(R.array.guided_photo_count_pattern)
             }
           }
@@ -528,15 +528,15 @@ internal class GuidedPhotoDialog(
         is GuidedPhotoController.Signal.Zone -> {
           when (signal.zone) {
             AlignmentZone.OUTER -> {
-              sound(R.raw.lib_new_tick, 0.85f)
+              sound(R.raw.photo_alignment_outer, 1.0f)
               haptic(R.array.guided_photo_zone_outer_pattern)
             }
             AlignmentZone.NEAR -> {
-              sound(R.raw.lib_new_tick, 1.12f)
+              sound(R.raw.photo_alignment_near, 1.0f)
               haptic(R.array.guided_photo_zone_near_pattern)
             }
             AlignmentZone.LOCKED -> {
-              sound(R.raw.chime_up, 1.18f)
+              sound(R.raw.photo_alignment_locked, 1.0f)
               haptic(R.array.guided_photo_zone_locked_pattern)
             }
             AlignmentZone.NONE -> Unit
@@ -551,7 +551,7 @@ internal class GuidedPhotoDialog(
         GuidedPhotoController.Signal.CancelCountdown -> {
           stopSpeech()
           cancelled = true
-          sound(R.raw.chime_down, 0.95f)
+          sound(R.raw.photo_cancelled, 1.0f)
           haptic(R.array.guided_photo_cancel_pattern)
           status.setText(R.string.guided_photo_cancelled)
         }
@@ -610,7 +610,7 @@ internal class GuidedPhotoDialog(
       catch (_: Exception) { captureFailed(); return }
     output = destination
     haptic(R.array.guided_photo_capture_pattern)
-    sound(R.raw.lib_new_camera_click)
+    sound(R.raw.photo_shutter)
     try {
       shutter.takePicture(destination.options(front), mainExecutor, object : ImageCapture.OnImageSavedCallback {
         override fun onImageSaved(results: ImageCapture.OutputFileResults) {
@@ -628,7 +628,7 @@ internal class GuidedPhotoDialog(
             againButton.isEnabled = true
             deleteButton.visibility = View.VISIBLE
             deleteButton.isEnabled = true
-            sound(R.raw.complete)
+            sound(R.raw.photo_saved)
             haptic(R.array.guided_photo_saved_pattern)
             message(activity.getString(R.string.guided_photo_saved))
           } catch (_: Exception) {
@@ -654,7 +654,7 @@ internal class GuidedPhotoDialog(
     finished = true
     cameraButton.isEnabled = true
     againButton.isEnabled = true
-    sound(R.raw.lib_new_cancel)
+    sound(R.raw.photo_error)
     haptic(R.array.guided_photo_error_pattern)
     message(activity.getString(R.string.guided_photo_save_failed))
   }
@@ -705,7 +705,7 @@ internal class GuidedPhotoDialog(
     againButton.isEnabled = true
     output?.discard()
     output = null
-    sound(R.raw.lib_new_cancel)
+    sound(R.raw.photo_error)
     haptic(R.array.guided_photo_error_pattern)
     message(activity.getString(resource))
   }

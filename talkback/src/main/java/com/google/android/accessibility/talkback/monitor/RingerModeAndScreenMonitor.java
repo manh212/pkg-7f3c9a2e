@@ -369,7 +369,7 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
       if (isWatch) {
         // REFERTO: Use chime instead of speech on watches, since it happens on every
         // screen wake whether or not the screen lock is enabled.
-        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.volume_beep));
+        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.device_unlocked));
       } else {
         SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(service);
         final SpannableStringBuilder ttsText = new SpannableStringBuilder();

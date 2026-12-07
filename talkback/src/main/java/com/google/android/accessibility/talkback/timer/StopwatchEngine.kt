@@ -174,7 +174,7 @@ class StopwatchEngine(
       .putLong(Stopwatch.KEY_PAUSED_TOTAL, 0)
       .putLong(Stopwatch.KEY_PAUSED_ELAPSED_TOTAL, 0)
       .apply()
-    signal(R.raw.chime_up)
+    signal(R.raw.stopwatch_started)
     say(context.getString(R.string.stopwatch_started), false)
     schedule()
   }
@@ -196,7 +196,7 @@ class StopwatchEngine(
     if (startedAt > 0 && duration >= MIN_HISTORY_MS) {
       Stopwatch.addHistory(context, Stopwatch.Entry(startedAt, duration))
     }
-    signal(R.raw.chime_down)
+    signal(R.raw.stopwatch_stopped)
     say(
       context.getString(R.string.stopwatch_stopped, Stopwatch.formatElapsed(context, duration)),
       false,
@@ -252,7 +252,7 @@ class StopwatchEngine(
     if (milestone <= 0) return
     if (milestone <= prefs.getLong(Stopwatch.KEY_LAST_ANNOUNCED, 0)) return
     prefs.edit().putLong(Stopwatch.KEY_LAST_ANNOUNCED, milestone).apply()
-    signal(R.raw.chime_up, Stopwatch.pulsesForMilestone(milestone / 60_000L, intervalMinutes))
+    signal(R.raw.stopwatch_milestone, Stopwatch.pulsesForMilestone(milestone / 60_000L, intervalMinutes))
     if (prefs.getBoolean(Stopwatch.KEY_SPEECH, true)) {
       say(Stopwatch.formatElapsed(context, milestone), false)
     }

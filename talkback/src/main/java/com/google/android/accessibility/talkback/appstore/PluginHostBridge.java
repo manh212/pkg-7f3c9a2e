@@ -40,6 +40,11 @@ import java.util.function.Consumer;
 public final class PluginHostBridge {
   private PluginHostBridge() {}
 
+  @androidx.annotation.Keep
+  public static boolean playSound(String event) {
+    return FeatureSoundBridge.play(event);
+  }
+
   public static int hostApiVersion() {
     return PluginManager.HOST_API_VERSION;
   }

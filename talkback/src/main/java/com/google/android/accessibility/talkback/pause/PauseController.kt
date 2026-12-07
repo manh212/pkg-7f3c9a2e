@@ -142,7 +142,7 @@ class PauseController(
       ?.performAction(AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS)
     // Said before the pause, which drops all later feedback. Speech already handed to the speech
     // engine finishes.
-    announce(R.raw.chime_down, R.string.backtalk_paused)
+    announce(R.raw.reader_paused, R.string.backtalk_paused)
     pausedNow = true
     keyUpsForKeyCombos.clear()
     keyUpsForKeyCombos.addAll(heldKeys)
@@ -168,7 +168,7 @@ class PauseController(
     // The screen changed without Backtalk seeing it.
     TraversalTreeCache.clear("resume")
     host.onPausedChanged(false)
-    announce(R.raw.chime_up, R.string.backtalk_resumed)
+    announce(R.raw.reader_resumed, R.string.backtalk_resumed)
   }
 
   /** Ends the pause without feedback when the service shuts down. */

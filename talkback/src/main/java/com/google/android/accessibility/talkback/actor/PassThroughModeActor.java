@@ -106,7 +106,7 @@ public class PassThroughModeActor {
             Display.DEFAULT_DISPLAY, getRegionOfFullScreen(service));
         startPassThroughGuardTimer();
         LogUtils.v(TAG, "Enter touch explore pass-through mode.");
-        pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.chime_up));
+        pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.touch_passthrough_on));
       } else {
         // An exit left pending would set the region again later, over whichever holds it by then,
         // such as the circle menu's.
@@ -117,7 +117,7 @@ public class PassThroughModeActor {
         }
         if (touchExplorePassThroughActive) {
           LogUtils.v(TAG, "Leave touch explore pass-through mode.");
-          pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.chime_down));
+          pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.touch_passthrough_off));
         }
       }
       touchExplorePassThroughActive = enable;

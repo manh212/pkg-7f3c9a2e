@@ -7,7 +7,15 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:key="pref_stopwatch_sound_choice"
       android:persistent="false"
-      android:title="@string/timer_sound_choice_title" />
+      android:title="@string/individual_sound_stopwatch_milestone" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_stopwatch_start_sound_choice"
+      android:persistent="false"
+      android:title="@string/individual_sound_stopwatch_started" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_stopwatch_stop_sound_choice"
+      android:persistent="false"
+      android:title="@string/individual_sound_stopwatch_stopped" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="true"
       android:key="pref_stopwatch_vibration"

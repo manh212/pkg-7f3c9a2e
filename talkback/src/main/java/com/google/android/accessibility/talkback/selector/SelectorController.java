@@ -3181,7 +3181,7 @@ public class SelectorController implements UserInputEventListener {
         context.getString(R.string.clipboard_history_hint));
     if (!wrap && before != null && before.equals(text)) {
       // With Wrap around off, the first or last text is said again, with the end sound.
-      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.navigation_boundary));
     }
   }
 
@@ -3217,7 +3217,7 @@ public class SelectorController implements UserInputEventListener {
                 .setScroll(true)
                 .setWrap(true));
     if (!result) {
-      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.complete));
+      pipeline.returnFeedback(eventId, Feedback.sound(R.raw.navigation_boundary));
     }
     selectorEventNotifier.onSelectorGranularityAdjusted();
   }

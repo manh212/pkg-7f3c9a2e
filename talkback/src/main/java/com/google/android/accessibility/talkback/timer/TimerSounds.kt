@@ -40,9 +40,11 @@ object TimerSounds : SoundChoiceStore {
     override val fileName: String,
     override val defaultResId: Int,
   ) : SoundSlot {
-    CLOCK("pref_timer_sound_choice", "clock", R.raw.lib_new_clock),
-    STOPWATCH("pref_stopwatch_sound_choice", "stopwatch", R.raw.chime_up),
-    COUNTDOWN("pref_countdown_alarm_sound_choice", "countdown", R.raw.lib_new_clock),
+    CLOCK("pref_timer_sound_choice", "clock", R.raw.clock_announcement),
+    STOPWATCH("pref_stopwatch_sound_choice", "stopwatch", R.raw.stopwatch_milestone),
+    COUNTDOWN("pref_countdown_alarm_sound_choice", "countdown", R.raw.countdown_finished),
+    STOPWATCH_START("pref_stopwatch_start_sound_choice", "stopwatch_start", R.raw.stopwatch_started),
+    STOPWATCH_STOP("pref_stopwatch_stop_sound_choice", "stopwatch_stop", R.raw.stopwatch_stopped),
   }
 
   typealias Result = SoundFileStore.Result

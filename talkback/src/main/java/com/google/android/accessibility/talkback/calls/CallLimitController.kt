@@ -251,12 +251,14 @@ object CallLimitController {
     if (vibrator?.hasVibrator() == true) {
       runCatching { vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180), -1)) }
     }
-    runCatching { ToneGenerator(AudioManager.STREAM_ACCESSIBILITY, 100) }.getOrNull()?.let { tone ->
-      tones += tone
-      runCatching { tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 300) }
-      main.postDelayed({
-        if (tones.remove(tone)) runCatching { tone.release() }
-      }, 600L)
+    if (!com.google.android.accessibility.talkback.appstore.FeatureSoundBridge.play("call_limit_warning")) {
+      runCatching { ToneGenerator(AudioManager.STREAM_ACCESSIBILITY, 100) }.getOrNull()?.let { tone ->
+        tones += tone
+        runCatching { tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 300) }
+        main.postDelayed({
+          if (tones.remove(tone)) runCatching { tone.release() }
+        }, 600L)
+      }
     }
     warningFeedback?.run()
   }

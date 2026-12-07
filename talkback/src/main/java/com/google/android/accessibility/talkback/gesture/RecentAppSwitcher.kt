@@ -37,7 +37,7 @@ class RecentAppSwitcher @JvmOverloads constructor(
   private val service: TalkBackService,
   private val backend: Backend = AndroidBackend(service),
   private val onFailure: () -> Unit = {
-    service.feedbackController?.playAuditory(R.raw.complete, null)
+    service.feedbackController?.playAuditory(R.raw.action_failed, null)
   },
 ) {
   data class Window(val packageName: String, val type: Int)

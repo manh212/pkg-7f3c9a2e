@@ -146,7 +146,7 @@ public class TypoNavigator {
   private void feedbackNoTypo(EventId eventId) {
     pipeline.returnFeedback(
         eventId,
-        getSpeechFeedbackBuilder(context.getString(R.string.hint_no_typo_found), R.raw.complete));
+        getSpeechFeedbackBuilder(context.getString(R.string.hint_no_typo_found), R.raw.navigation_boundary));
   }
 
   private void feedbackNoTypo(EventId eventId, @Nullable CharSequence currentTypo, boolean isNext) {
@@ -157,7 +157,7 @@ public class TypoNavigator {
         context.getString(
             isNext ? R.string.hint_no_next_typo_found : R.string.hint_no_previous_typo_found,
             currentTypo);
-    pipeline.returnFeedback(eventId, getSpeechFeedbackBuilder(announcement, R.raw.complete));
+    pipeline.returnFeedback(eventId, getSpeechFeedbackBuilder(announcement, R.raw.navigation_boundary));
   }
 
   /** Feedbacks for a typo and moves the cursor to the typo. */

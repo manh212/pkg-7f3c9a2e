@@ -1449,12 +1449,12 @@ public class KeyComboManager
       pipeline.returnFeedback(
           EVENT_ID_UNTRACKED,
           Feedback.part()
-              .sound(R.raw.chime_up)
+              .sound(R.raw.keyboard_passthrough_on)
               .speech(
                   context.getString(R.string.hint_pass_through_mode_on_for_keyboard_shortcuts),
                   INTERRUPTIVE_SPEAK_OPTIONS));
     } else if (deactivatingPassThrough) {
-      pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.chime_down));
+      pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.keyboard_passthrough_off));
     }
     keyComboPassThroughState = nextState;
   }

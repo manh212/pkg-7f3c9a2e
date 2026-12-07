@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <string name="individual_sound_dictation_start" tools:ignore="MissingTranslation">Nhập bằng giọng nói: bắt đầu nghe</string>
+  <string name="individual_sound_dictation_end" tools:ignore="MissingTranslation">Nhập bằng giọng nói: kết thúc nghe</string>
+  <string name="individual_sound_notification_before" tools:ignore="MissingTranslation">Báo trước khi đọc thông báo</string>
+  <string name="individual_sound_countdown_finished" tools:ignore="MissingTranslation">Hẹn giờ đã kết thúc</string>
+  <string name="individual_sound_stopwatch_started" tools:ignore="MissingTranslation">Bấm giờ: bắt đầu</string>
+  <string name="individual_sound_stopwatch_stopped" tools:ignore="MissingTranslation">Bấm giờ: kết thúc</string>
+  <string name="individual_sound_stopwatch_milestone" tools:ignore="MissingTranslation">Bấm giờ: báo mốc</string>
+  <string name="individual_sound_reader_paused" tools:ignore="MissingTranslation">Tạm dừng trình đọc</string>
+  <string name="individual_sound_reader_resumed" tools:ignore="MissingTranslation">Tiếp tục trình đọc</string>
+  <string name="individual_sound_touch_passthrough_on" tools:ignore="MissingTranslation">Bật chuyển tiếp thao tác chạm</string>
+  <string name="individual_sound_touch_passthrough_off" tools:ignore="MissingTranslation">Tắt chuyển tiếp thao tác chạm</string>
+  <string name="individual_sound_keyboard_passthrough_on" tools:ignore="MissingTranslation">Bật chuyển tiếp tổ hợp phím</string>
+  <string name="individual_sound_keyboard_passthrough_off" tools:ignore="MissingTranslation">Tắt chuyển tiếp tổ hợp phím</string>
+  <string name="individual_sound_navigation_boundary" tools:ignore="MissingTranslation">Đã đến giới hạn điều hướng</string>
+  <string name="individual_sound_photo_ready" tools:ignore="MissingTranslation">Máy ảnh sẵn sàng</string>
+  <string name="individual_sound_photo_found" tools:ignore="MissingTranslation">Máy ảnh tìm thấy đối tượng</string>
+  <string name="individual_sound_photo_alignment_outer" tools:ignore="MissingTranslation">Căn ảnh: còn xa tâm</string>
+  <string name="individual_sound_photo_alignment_near" tools:ignore="MissingTranslation">Căn ảnh: gần tâm</string>
+  <string name="individual_sound_photo_alignment_locked" tools:ignore="MissingTranslation">Căn ảnh: đã đúng tâm</string>
+  <string name="individual_sound_photo_countdown" tools:ignore="MissingTranslation">Máy ảnh: nhịp đếm ngược</string>
+  <string name="individual_sound_photo_shutter" tools:ignore="MissingTranslation">Chụp ảnh</string>
+  <string name="individual_sound_photo_saved" tools:ignore="MissingTranslation">Đã lưu ảnh</string>
+  <string name="individual_sound_photo_deleted" tools:ignore="MissingTranslation">Đã xóa ảnh</string>
+  <string name="individual_sound_photo_cancelled" tools:ignore="MissingTranslation">Đã hủy chụp ảnh</string>
+  <string name="individual_sound_photo_error" tools:ignore="MissingTranslation">Máy ảnh gặp lỗi</string>
+  <string name="individual_sound_call_limit_warning" tools:ignore="MissingTranslation">Cảnh báo trước khi ngắt cuộc gọi</string>
+  <string name="individual_sound_launcher_macro_wait" tools:ignore="MissingTranslation">Chuỗi thao tác đang chờ</string>
+  <string name="individual_sound_recorder_started" tools:ignore="MissingTranslation">Bắt đầu ghi âm hoặc quay video</string>
+  <string name="individual_sound_recorder_paused" tools:ignore="MissingTranslation">Tạm dừng ghi</string>
+  <string name="individual_sound_recorder_resumed" tools:ignore="MissingTranslation">Tiếp tục ghi</string>
+  <string name="individual_sound_recorder_stopped" tools:ignore="MissingTranslation">Kết thúc ghi</string>
+  <string name="individual_sound_recorder_countdown" tools:ignore="MissingTranslation">Ghi âm: nhịp đếm ngược</string>
+  <string name="individual_sound_vietnamese_key" tools:ignore="MissingTranslation">Bàn phím tiếng Việt: phím thường</string>
+  <string name="individual_sound_vietnamese_space" tools:ignore="MissingTranslation">Bàn phím tiếng Việt: dấu cách</string>
+  <string name="individual_sound_vietnamese_delete" tools:ignore="MissingTranslation">Bàn phím tiếng Việt: xóa</string>
+  <string name="individual_sound_vietnamese_enter" tools:ignore="MissingTranslation">Bàn phím tiếng Việt: Enter</string>
+  <string name="individual_sound_braille_key" tools:ignore="MissingTranslation">Bàn phím Braille: gõ</string>
+  <string name="individual_sound_braille_capital" tools:ignore="MissingTranslation">Bàn phím Braille: viết hoa</string>
+  <string name="individual_sound_braille_space" tools:ignore="MissingTranslation">Bàn phím Braille: dấu cách</string>
+  <string name="individual_sound_device_unlocked" tools:ignore="MissingTranslation">Mở khóa đồng hồ đeo tay</string>
+  <string name="individual_sound_action_failed" tools:ignore="MissingTranslation">Thao tác không thực hiện được</string>
+  <string name="semantic_group_assistant" tools:ignore="MissingTranslation">Trợ lý và tác vụ AI</string>
+  <string name="semantic_group_dictation" tools:ignore="MissingTranslation">Nhập bằng giọng nói</string>
+  <string name="semantic_group_photo" tools:ignore="MissingTranslation">Máy ảnh</string>
+  <string name="semantic_group_recorder" tools:ignore="MissingTranslation">Ghi âm và quay video</string>
+  <string name="semantic_group_controls" tools:ignore="MissingTranslation">Loại điều khiển</string>
+  <string name="semantic_group_keyboards" tools:ignore="MissingTranslation">Bàn phím</string>
+  <string name="semantic_group_timers" tools:ignore="MissingTranslation">Đồng hồ và hẹn giờ</string>
+  <string name="semantic_group_notifications" tools:ignore="MissingTranslation">Thông báo</string>
+</resources>
