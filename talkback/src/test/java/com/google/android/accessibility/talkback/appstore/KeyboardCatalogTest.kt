@@ -29,10 +29,14 @@ class KeyboardCatalogTest {
 
   @Test
   fun updateDiscoveryRetainsPackagesBlockedByTheCurrentHost() {
-    val releases = KeyboardCatalog.parseAll(json(vietnameseMinHostApi = 19), hostApiVersion = 18,
-      includeIncompatible = true)
+    val newerHostApi = PluginManager.HOST_API_VERSION + 1
+    val releases = KeyboardCatalog.parseAll(
+      json(vietnameseMinHostApi = newerHostApi),
+      hostApiVersion = PluginManager.HOST_API_VERSION,
+      includeIncompatible = true,
+    )
 
-    assertEquals(19, releases.getValue("vietnamese_keyboard").minHostApi)
+    assertEquals(newerHostApi, releases.getValue("vietnamese_keyboard").minHostApi)
     assertFalse(releases.getValue("vietnamese_keyboard").isCompatible)
     assertEquals(3, releases.getValue("braille_keyboard").revision)
   }
