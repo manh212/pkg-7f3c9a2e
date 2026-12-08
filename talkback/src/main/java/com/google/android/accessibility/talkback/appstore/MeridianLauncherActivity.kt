@@ -10,6 +10,8 @@ import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -362,8 +364,21 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
     importConnection = null
   }
 
+  private var backInvokedCallback: OnBackInvokedCallback? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      val cb = OnBackInvokedCallback {
+        val handled = runCatching { appHost?.onBackPressed() ?: false }.getOrDefault(false)
+        if (!handled) finish()
+      }
+      backInvokedCallback = cb
+      onBackInvokedDispatcher.registerOnBackInvokedCallback(
+        OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+        cb,
+      )
+    }
     if (!MeridianLauncherIntegration.isAvailable(this)) {
       finish()
       return
@@ -466,6 +481,10 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
     unbindRuntimeService()
     runCatching { appHost?.onDestroy() }
     appHost = null
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      backInvokedCallback?.let { runCatching { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) } }
+      backInvokedCallback = null
+    }
     super.onDestroy()
   }
 
