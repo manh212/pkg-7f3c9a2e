@@ -44,6 +44,7 @@ object CallAnnouncements {
   private var canSpeak: () -> Boolean = { false }
   private var isSpeaking: () -> Boolean = { false }
   private var voice: NotificationVoice? = null
+  private var voiceKey = ""
   private val voiceRequests = mutableMapOf<NotificationVoice.Listener, () -> Boolean>()
   private var phoneState = TelephonyManager.CALL_STATE_IDLE
   private var phoneStartedAt = 0L
@@ -135,6 +136,7 @@ object CallAnnouncements {
     stopSpeech()
     voice?.shutdown()
     voice = null
+    voiceKey = ""
     voiceRequests.clear()
     context = null
     prefs = null
@@ -338,7 +340,9 @@ object CallAnnouncements {
     cancelPendingVolumeRestore()
     if (speechVolumeRaised) return
     val audio = ctx.getSystemService(AudioManager::class.java) ?: return
-    val speechStream = FailoverTextToSpeech.getSpeechAudioStream(ctx)
+    val selected = settings()
+    val speechStream = FailoverTextToSpeech.audioStreamForValue(
+      FailoverTextToSpeech.profileSpeechStream(ctx, selected.voiceProfile, selected.audioStream))
     if (speechStream == AudioManager.STREAM_RING) return
     runCatching {
       val ringMin = safeMinVolume(audio, AudioManager.STREAM_RING)
@@ -489,7 +493,15 @@ object CallAnnouncements {
       speakFallback(text, valid, done)
       return
     }
-    val selectedVoice = voice ?: NotificationVoice(context).also { voice = it }
+    val stream = FailoverTextToSpeech.audioStreamForValue(
+      FailoverTextToSpeech.profileSpeechStream(context, profileId, settings().audioStream))
+    val key = "$profileId:$stream"
+    if (voiceKey != key) {
+      voice?.shutdown()
+      voice = NotificationVoice(context, stream)
+      voiceKey = key
+    }
+    val selectedVoice = voice ?: return
     val profile = VoiceProfiles.read(prefs, profileId)
     if (selectedVoice.currentProfile != profile) selectedVoice.use(profile)
     val listener = object : NotificationVoice.Listener {

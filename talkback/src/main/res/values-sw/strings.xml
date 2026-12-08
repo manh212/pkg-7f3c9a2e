@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Tuma maandishi marefu sentensi moja kwa wakati</string>
-    <string name="summary_pref_speak_in_phrases">Kwa injini za matamshi zinazochelewa kusimama, kama Gryphon, ili kutelezesha kidole kusimamishe maandishi marefu mara moja. Injini nyingi husita kwa muda mrefu zaidi kati ya sentensi zinazotumwa kando, kwa hivyo acha hii ikiwa imezimwa ikiwa injini yako husimama haraka.</string>
     <string name="battery_optimization_notification_title">Uboreshaji wa betri unaweza kusimamisha SandFly</string>
     <string name="battery_optimization_notification_text">Kwenye simu hii, kiokoa betri kinaweza kusimamisha SandFly baada ya skrini kuzima, kwa hivyo SandFly hunyamaza hadi iwashwe tena. Gusa ili ufungue uboreshaji wa betri, chagua Programu zote, tafuta SandFly kisha uchague Usiboreshe.</string>
     <string name="title_pref_mute_speech_while_recording">Kimya wakati wa kurekodi</string>

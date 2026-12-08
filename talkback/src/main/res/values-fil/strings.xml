@@ -1266,8 +1266,6 @@
     <string name="voice_profile_delete">I-delete</string>
     <string name="summary_pref_tts_engine_default">Default ng system</string>
     <string name="title_pref_speech_pitch">Pitch ng pagsasalita</string>
-    <string name="title_pref_speak_in_phrases">Ipadala ang mahabang text nang isang pangungusap sa bawat pagkakataon</string>
-    <string name="summary_pref_speak_in_phrases">Para sa mga speech engine na mabagal huminto, gaya ng Gryphon, para agad na huminto ang mahabang text kapag nag-swipe palayo. Mas matagal ang pause ng maraming engine sa pagitan ng mga pangungusap na ipinadala nang hiwalay, kaya iwanan itong naka-off kung mabilis huminto ang iyong engine.</string>
     <string name="battery_optimization_notification_title">Puwedeng ihinto ng pag-optimize ng baterya ang SandFly</string>
     <string name="battery_optimization_notification_text">Sa teleponong ito, puwedeng ihinto ng battery saver ang SandFly pagkatapos ma-off ang screen, kaya hindi ito magsasalita hanggang ma-restart ito. I-tap para buksan ang pag-optimize ng baterya, piliin ang Lahat ng app, hanapin ang SandFly at piliin ang Huwag i-optimize.</string>
     <string name="title_pref_mute_speech_while_recording">Tahimik habang nagre-record</string>

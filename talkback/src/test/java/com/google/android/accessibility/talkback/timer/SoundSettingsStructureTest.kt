@@ -62,7 +62,6 @@ class SoundSettingsStructureTest {
         "pref_soundback_volume_seekbar_int",
         "pref_mute_screen_reader_sounds_in_silent",
         "pref_mute_speech_while_recording",
-        "pref_speak_volume_changes",
       ),
       rowsOf(R.xml.sound_feedback_preferences).map { it.first },
     )

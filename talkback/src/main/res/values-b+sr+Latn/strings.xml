@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Šalji dugačak tekst rečenicu po rečenicu</string>
-    <string name="summary_pref_speak_in_phrases">Za govorne mehanizme koji se sporo zaustavljaju, kao što je Gryphon, da prevlačenje odmah zaustavi dug tekst. Mnogi mehanizmi prave dužu pauzu između rečenica poslatih zasebno, pa ovo ostavite isključeno ako se vaš mehanizam brzo zaustavlja.</string>
     <string name="battery_optimization_notification_title">Optimizacija baterije može da zaustavi SandFly</string>
     <string name="battery_optimization_notification_text">Na ovom telefonu ušteda baterije može da zaustavi SandFly kada se ekran isključi, pa SandFly ćuti dok se ponovo ne pokrene. Dodirnite da biste otvorili optimizaciju baterije, izaberite Sve aplikacije, pronađite SandFly i izaberite Ne optimizuj.</string>
     <string name="title_pref_mute_speech_while_recording">Tiho tokom snimanja</string>

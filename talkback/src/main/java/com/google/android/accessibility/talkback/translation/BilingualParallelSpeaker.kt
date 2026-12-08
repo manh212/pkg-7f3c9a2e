@@ -66,11 +66,8 @@ class BilingualParallelSpeaker(private val context: Context) :
           ),
           false,
         )
-    val stream =
-      audioStream
-        .takeIf { it.isNotEmpty() }
-        ?.let { FailoverTextToSpeech.audioStreamForValue(it) }
-        ?: FailoverTextToSpeech.getSpeechAudioStream(context)
+    val stream = FailoverTextToSpeech.audioStreamForValue(
+      FailoverTextToSpeech.profileSpeechStream(context, profileId, audioStream))
     val key = "${profile.id}:$stream"
     if (voice == null || voiceKey != key) {
       voice?.shutdown()

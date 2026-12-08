@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">நீண்ட உரையை ஒவ்வொரு வாக்கியமாக அனுப்பு</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon போன்ற மெதுவாக நிற்கும் பேச்சு இன்ஜின்களுக்கானது; ஸ்வைப் செய்யும்போது நீண்ட உரை உடனே நிற்கும். பல இன்ஜின்கள் தனித்தனியாக அனுப்பப்படும் வாக்கியங்களுக்கு இடையே நீண்ட இடைவெளி விடுவதால், உங்கள் இன்ஜின் விரைவாக நின்றால் இதை முடக்கியே வைக்கவும்.</string>
     <string name="battery_optimization_notification_title">பேட்டரி மேம்படுத்தல் SandFly-ஐ நிறுத்தக்கூடும்</string>
     <string name="battery_optimization_notification_text">இந்த மொபைலில், ஸ்கிரீன் ஆஃப் ஆன பிறகு பேட்டரி சேமிப்பானால் SandFlyஐ நிறுத்த முடியும், எனவே அது மறுதொடக்கம் செய்யப்படும் வரை அமைதியாக இருக்கும். பேட்டரி மேம்படுத்தலைத் திறக்க தட்டவும், எல்லா பயன்பாடுகளையும் தேர்வு செய்யவும், SandFlyஐக் கண்டறிந்து, மேம்படுத்த வேண்டாம் என்பதைத் தேர்ந்தெடுக்கவும்.</string>
     <string name="title_pref_mute_speech_while_recording">பதிவு செய்யும் போது அமைதி</string>

@@ -12,6 +12,7 @@ import com.google.android.accessibility.talkback.preference.base.VoiceProfileFra
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,7 +64,7 @@ class VoiceSettingsStructureTest {
   }
 
   @Test
-  fun profileScreen_holdsEngineAndPhraseSettings() {
+  fun profileScreen_holdsEngineWithoutSentenceSplitting() {
     com.google.android.accessibility.utils.FormFactorUtils.initialize(context)
     val activity =
       Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
@@ -79,9 +80,43 @@ class VoiceSettingsStructureTest {
     assertNotNull(
       fragment.findPreference<Preference>(activity.getString(R.string.pref_tts_engine_key)),
     )
-    assertNotNull(
+    assertEquals(
+      fragment.findPreference<Preference>("default_profile_voice_picker")!!.order + 1,
+      fragment.findPreference<Preference>(activity.getString(R.string.pref_speech_stream_key))!!.order,
+    )
+    assertNull(
       fragment.findPreference<Preference>(activity.getString(R.string.pref_speak_in_phrases_key)),
     )
+    assertFalse(
+      rowsOf(R.xml.voice_pronunciation_preferences).any { it.first == "pref_speak_in_phrases" },
+    )
+    val prefs = com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(context)
+    val id = com.google.android.accessibility.utils.output.VoiceProfiles.create(
+      prefs, "Giọng riêng", "", "100", "1", "1", true,
+    )
+    val custom = VoiceProfileFragment().apply {
+      arguments = Bundle().apply { putString(VoiceProfileFragment.ARG_PROFILE_ID, id) }
+    }
+    activity.supportFragmentManager.beginTransaction()
+      .replace(android.R.id.content, custom).commitNow()
+    assertNull(
+      custom.findPreference<Preference>(
+        com.google.android.accessibility.utils.output.VoiceProfiles.key(
+          id, com.google.android.accessibility.utils.output.VoiceProfiles.PHRASES,
+        ),
+      ),
+    )
+    val stream = custom.findPreference<androidx.preference.ListPreference>(
+      com.google.android.accessibility.utils.output.VoiceProfiles.key(
+        id, com.google.android.accessibility.utils.output.VoiceProfiles.STREAM,
+      ),
+    )!!
+    val voice = custom.findPreference<Preference>(
+      com.google.android.accessibility.utils.output.VoiceProfiles.key(
+        id, com.google.android.accessibility.utils.output.VoiceProfiles.VOICE,
+      ),
+    )!!
+    assertEquals(voice.order + 1, stream.order)
   }
 
   @Test

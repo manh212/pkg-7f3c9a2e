@@ -1277,8 +1277,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">長いテキストを 1 文ずつ送信</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon など停止に時間がかかる音声エンジン向けで、スワイプすると長いテキストがすぐに停止します。多くのエンジンは個別に送られた文の間で長めに間を置くため、使用中のエンジンがすぐに停止する場合はオフのままにしてください。</string>
     <string name="battery_optimization_notification_title">バッテリーの最適化によって SandFly が停止することがあります</string>
     <string name="battery_optimization_notification_text">このスマートフォンでは、画面がオフになった後にバッテリー セーバーが SandFly を停止することがあり、再起動するまで読み上げが行われません。タップして [電池の最適化] を開き、[すべてのアプリ] を選択して SandFly を探し、[最適化しない] を選択してください。</string>
     <string name="title_pref_mute_speech_while_recording">録音中は読み上げない</string>

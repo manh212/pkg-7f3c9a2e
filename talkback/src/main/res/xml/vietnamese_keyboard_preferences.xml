@@ -19,6 +19,14 @@
       android:summary="%s"
       android:title="@string/vietnamese_ime_voice_profile" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+      android:defaultValue="accessibility"
+      android:dependency="@string/pref_vietnamese_keyboard_own_voice_key"
+      android:key="pref_vietnamese_keyboard_audio_stream"
+      android:entries="@array/feature_speech_stream_entries"
+      android:entryValues="@array/feature_speech_stream_values"
+      android:title="@string/title_pref_speech_stream"
+      android:summary="%s" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="@string/pref_vietnamese_keyboard_layout_default"
       android:dialogTitle="@string/vietnamese_ime_layout"
       android:entries="@array/pref_vietnamese_keyboard_layout_entries"

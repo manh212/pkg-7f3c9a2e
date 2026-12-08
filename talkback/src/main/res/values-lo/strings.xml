@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">ສົ່ງຂໍ້ຄວາມຍາວໆເທື່ອລະປະໂຫຍກ</string>
-    <string name="summary_pref_speak_in_phrases">ສຳລັບເຄື່ອງຈັກສຽງເວົ້າທີ່ຢຸດຊ້າ ເຊັ່ນ Gryphon ເພື່ອໃຫ້ການປັດຢຸດຂໍ້ຄວາມຍາວທັນທີ. ເຄື່ອງຈັກຫຼາຍຕົວຢຸດດົນກວ່າລະຫວ່າງປະໂຫຍກທີ່ສົ່ງແຍກກັນ, ສະນັ້ນໃຫ້ປິດໄວ້ຖ້າເຄື່ອງຈັກຂອງທ່ານຢຸດໄວ.</string>
     <string name="battery_optimization_notification_title">ການປັບແຕ່ງແບັດເຕີຣີອາດຢຸດ SandFly ໄດ້</string>
     <string name="battery_optimization_notification_text">ໃນໂທລະສັບໜ່ວຍນີ້, ຕົວປະຢັດແບັດເຕີຣີສາມາດຢຸດ SandFly ຫຼັງຈາກໜ້າຈໍປິດລົງ, ສະນັ້ນ ມັນຈຶ່ງງຽບໄປຈົນກວ່າມັນຈະຣີສະຕາດ. ແຕະເພື່ອເປີດການປັບແບັດເຕີຣີໃຫ້ເໝາະສົມ, ເລືອກແອັບທັງໝົດ, ຊອກຫາ SandFly ແລະເລືອກ ຢ່າປັບແຕ່ງ.</string>
     <string name="title_pref_mute_speech_while_recording">ງຽບໃນຂະນະທີ່ບັນທຶກ</string>

@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">ਲੰਮਾ ਟੈਕਸਟ ਇੱਕ ਵਾਰ ਵਿੱਚ ਇੱਕ ਵਾਕ ਭੇਜੋ</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon ਵਰਗੇ ਹੌਲੀ ਰੁਕਣ ਵਾਲੇ ਸਪੀਚ ਇੰਜਣਾਂ ਲਈ, ਤਾਂ ਜੋ ਸਵਾਈਪ ਕਰਨ ’ਤੇ ਲੰਮਾ ਟੈਕਸਟ ਤੁਰੰਤ ਰੁਕ ਜਾਵੇ। ਕਈ ਇੰਜਣ ਵੱਖਰੇ ਭੇਜੇ ਵਾਕਾਂ ਵਿਚਕਾਰ ਲੰਮਾ ਵਿਰਾਮ ਲੈਂਦੇ ਹਨ, ਇਸ ਲਈ ਜੇ ਤੁਹਾਡਾ ਇੰਜਣ ਜਲਦੀ ਰੁਕਦਾ ਹੈ ਤਾਂ ਇਸਨੂੰ ਬੰਦ ਰੱਖੋ।</string>
     <string name="battery_optimization_notification_title">ਬੈਟਰੀ ਸੁਯੋਗਕਰਨ SandFly ਨੂੰ ਬੰਦ ਕਰ ਸਕਦਾ ਹੈ</string>
     <string name="battery_optimization_notification_text">ਇਸ ਫ਼ੋਨ \'ਤੇ, ਸਕ੍ਰੀਨ ਬੰਦ ਹੋਣ ਤੋਂ ਬਾਅਦ ਬੈਟਰੀ ਸੇਵਰ SandFly ਬੰਦ ਕਰ ਸਕਦਾ ਹੈ, ਇਸਲਈ ਇਹ ਉਦੋਂ ਤੱਕ ਸ਼ਾਂਤ ਰਹਿੰਦਾ ਹੈ ਜਦੋਂ ਤੱਕ ਇਹ ਮੁੜ ਚਾਲੂ ਨਹੀਂ ਹੁੰਦਾ। ਬੈਟਰੀ ਓਪਟੀਮਾਈਜੇਸ਼ਨ ਖੋਲ੍ਹਣ ਲਈ ਟੈਪ ਕਰੋ, ਸਾਰੀਆਂ ਐਪਾਂ ਚੁਣੋ, SandFly ਲੱਭੋ ਅਤੇ ਅਨੁਕੂਲਿਤ ਨਾ ਕਰੋ ਚੁਣੋ।</string>
     <string name="title_pref_mute_speech_while_recording">ਰਿਕਾਰਡਿੰਗ ਦੌਰਾਨ ਸ਼ਾਂਤ</string>

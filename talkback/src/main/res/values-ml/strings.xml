@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">നീളമുള്ള ടെക്സ്റ്റ് ഓരോ വാക്യമായി അയയ്ക്കുക</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon പോലെ നിർത്താൻ വൈകുന്ന സ്‌പീച്ച് എഞ്ചിനുകൾക്കായി, സ്വൈപ്പ് ചെയ്യുമ്പോൾ നീണ്ട ടെക്‌സ്‌റ്റ് ഉടൻ നിൽക്കാൻ. പല എഞ്ചിനുകളും വെവ്വേറെ അയച്ച വാക്യങ്ങൾക്കിടയിൽ കൂടുതൽ നേരം നിർത്തുന്നതിനാൽ, നിങ്ങളുടെ എഞ്ചിൻ പെട്ടെന്ന് നിൽക്കുന്നുണ്ടെങ്കിൽ ഇത് ഓഫായി വെക്കുക.</string>
     <string name="battery_optimization_notification_title">ബാറ്ററി ഒപ്റ്റിമൈസേഷൻ SandFly നിർത്തിയേക്കാം</string>
     <string name="battery_optimization_notification_text">ഈ ഫോണിൽ, സ്‌ക്രീൻ ഓഫായതിന് ശേഷം ബാറ്ററി സേവറിന് SandFly നിർത്താനാകും, അതിനാൽ അത് പുനരാരംഭിക്കുന്നത് വരെ നിശബ്ദമായിരിക്കും. ബാറ്ററി ഒപ്റ്റിമൈസേഷൻ തുറക്കാൻ ടാപ്പ് ചെയ്യുക, എല്ലാ ആപ്പുകളും തിരഞ്ഞെടുക്കുക, SandFly കണ്ടെത്തി ഒപ്റ്റിമൈസ് ചെയ്യരുത് തിരഞ്ഞെടുക്കുക.</string>
     <string name="title_pref_mute_speech_while_recording">റെക്കോർഡിംഗ് സമയത്ത് നിശബ്ദത</string>

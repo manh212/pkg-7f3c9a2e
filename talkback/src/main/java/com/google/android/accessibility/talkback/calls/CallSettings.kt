@@ -14,6 +14,7 @@ data class CallSettings(
   val quietEnd: Int = 6 * 60,
   val duringDnd: Boolean = false,
   val autoBoostVolume: Boolean = false,
+  val audioStream: String = "",
 ) {
   fun isQuiet(minutes: Int): Boolean = quietHours && when {
     quietStart == quietEnd -> true
@@ -31,6 +32,17 @@ data class CallSettings(
     const val INTERVAL = "pref_call_duration_interval"
     const val REPEATS = "pref_call_repeats"
     const val VOICE = "pref_call_voice_profile"
+    const val AUDIO_STREAM = "pref_call_audio_stream"
+
+    @JvmStatic
+    fun speechParams(context: android.content.Context): android.os.Bundle {
+      val settings = read(com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(context))
+      return android.os.Bundle().apply {
+        putString(com.google.android.accessibility.utils.output.SpeechControllerImpl.SPEECH_PARAM_AUDIO_STREAM,
+          com.google.android.accessibility.utils.output.FailoverTextToSpeech.profileSpeechStream(
+            context, settings.voiceProfile, settings.audioStream))
+      }
+    }
     const val QUIET = "pref_call_quiet_hours"
     const val START = "pref_call_quiet_start"
     const val END = "pref_call_quiet_end"
@@ -46,6 +58,9 @@ data class CallSettings(
         intervalSeconds = number(INTERVAL, 0).coerceIn(0, 3600),
         repeats = number(REPEATS, 3).coerceIn(0, 10),
         voiceProfile = prefs.getString(VOICE, "").orEmpty(),
+        audioStream = prefs.getString(AUDIO_STREAM, "").orEmpty().takeIf {
+          it in com.google.android.accessibility.utils.output.FailoverTextToSpeech.STREAM_VALUES
+        }.orEmpty(),
         quietHours = prefs.getBoolean(QUIET, false),
         quietStart = number(START, 23 * 60).coerceIn(0, 1439),
         quietEnd = number(END, 6 * 60).coerceIn(0, 1439),

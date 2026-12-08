@@ -85,10 +85,12 @@ class NavigationSettingsStructureTest {
   }
 
   @Test
-  fun speakVolumeChangesMovedToSoundAndVibration() {
+  fun speakVolumeChangesBelongsToInputVolumeKeys() {
     assertTrue(
-      rowsOf(R.xml.sound_feedback_preferences)
+      rowsOf(R.xml.input_volume_keys_preferences)
         .any { it.first == "pref_speak_volume_changes" && it.second == null })
+    assertFalse(
+      rowsOf(R.xml.sound_feedback_preferences).any { it.first == "pref_speak_volume_changes" })
     assertFalse(
       rowsOf(R.xml.volume_key_preferences).any { it.first == "pref_speak_volume_changes" })
   }

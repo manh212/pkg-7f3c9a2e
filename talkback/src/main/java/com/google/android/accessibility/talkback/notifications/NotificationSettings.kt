@@ -134,11 +134,12 @@ data class AppSettings(
   val voiceProfile: String? = null,
   /** When true, this app's notifications are still read while the screen is off or locked. */
   val readWhenScreenOff: Boolean = false,
+  val audioStream: String? = null,
 ) {
   val isEmpty: Boolean
     get() =
       mode == AppMode.DEFAULT && spokenName.isEmpty() && cooldownSeconds == null && format.isEmpty() &&
-        voiceProfile == null && !readWhenScreenOff
+        voiceProfile == null && audioStream == null && !readWhenScreenOff
 
   fun toJson(): JSONObject =
     JSONObject().apply {
@@ -147,6 +148,7 @@ data class AppSettings(
       cooldownSeconds?.let { put("cooldown", it) }
       if (format.isNotEmpty()) put("format", format)
       voiceProfile?.let { put("voice", it) }
+      audioStream?.let { put("audio_stream", it) }
       if (readWhenScreenOff) put("screen_off", true)
     }
 
@@ -159,6 +161,9 @@ data class AppSettings(
         format = json.optString("format"),
         voiceProfile = if (json.has("voice")) json.optString("voice") else null,
         readWhenScreenOff = json.optBoolean("screen_off", false),
+        audioStream = if (json.has("audio_stream")) json.optString("audio_stream").takeIf {
+          it.isEmpty() || it in com.google.android.accessibility.utils.output.FailoverTextToSpeech.STREAM_VALUES
+        } else null,
       )
   }
 }
@@ -260,6 +265,7 @@ data class NotificationSettings(
   val detectLanguage: Boolean = false,
   /** The voice profile notifications are read with, or empty for SandFly's own voice. */
   val voiceProfile: String = "",
+  val audioStream: String = "",
   val soundBefore: Boolean = true,
   val delaySeconds: Int = 0,
   val queueBehavior: QueueBehavior = QueueBehavior.QUEUE,
@@ -350,6 +356,7 @@ data class NotificationSettings(
       const val PRIVATE_FORMAT = "pref_notification_private_format"
       const val DETECT_LANGUAGE = "pref_notification_detect_language"
       const val VOICE_PROFILE = "pref_notification_voice_profile"
+      const val AUDIO_STREAM = "pref_notification_audio_stream"
       const val SOUND_BEFORE = "pref_notification_sound_before"
       const val DELAY = "pref_notification_delay"
       const val QUEUE = "pref_notification_queue"
@@ -427,6 +434,9 @@ data class NotificationSettings(
         privateFormat = s(Keys.PRIVATE_FORMAT, d.privateFormat).ifBlank { d.privateFormat },
         detectLanguage = b(Keys.DETECT_LANGUAGE, d.detectLanguage),
         voiceProfile = s(Keys.VOICE_PROFILE, ""),
+        audioStream = s(Keys.AUDIO_STREAM, "").takeIf {
+          it in com.google.android.accessibility.utils.output.FailoverTextToSpeech.STREAM_VALUES
+        }.orEmpty(),
         soundBefore = b(Keys.SOUND_BEFORE, d.soundBefore),
         delaySeconds = i(Keys.DELAY, d.delaySeconds).coerceIn(0, 60),
         queueBehavior = QueueBehavior.of(prefs.getString(Keys.QUEUE, null)),

@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Hosszú szöveg küldése mondatonként</string>
-    <string name="summary_pref_speak_in_phrases">Lassan leálló beszédmotorokhoz (például Gryphon), hogy egy elhúzással azonnal leálljon a hosszú szöveg. Sok motor hosszabb szünetet tart a külön küldött mondatok között, ezért hagyja kikapcsolva, ha az Ön motorja gyorsan leáll.</string>
     <string name="battery_optimization_notification_title">Az akkumulátor-optimalizálás leállíthatja a SandFly-t</string>
     <string name="battery_optimization_notification_text">Ezen a telefonon az akkumulátorkímélő leállíthatja a SandFly-t a képernyő kikapcsolása után, és az újraindításig nincs beszéd. Koppintson az akkumulátor-optimalizálás megnyitásához, válassza az Összes alkalmazás lehetőséget, keresse meg a SandFly-t, és válassza a Nincs optimalizálás lehetőséget.</string>
     <string name="title_pref_mute_speech_while_recording">Csend felvétel közben</string>

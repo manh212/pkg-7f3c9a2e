@@ -39,4 +39,8 @@
       android:defaultValue="false"
       android:key="pref_notification_volume_keys_stop"
       android:title="@string/input_settings_volume_stop_notifications_title" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="@bool/pref_speak_volume_changes_default"
+      android:key="@string/pref_speak_volume_changes_key"
+      android:title="@string/title_pref_speak_volume_changes" />
 </PreferenceScreen>

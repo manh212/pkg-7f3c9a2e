@@ -6224,7 +6224,8 @@ public class TalkBackService extends AccessibilityServiceCompat
                         .setFlags(
                             FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_PHONE_CALL_ACTIVE
                                 | FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_AUDIO_PLAYBACK_ACTIVE)
-                        .setCompletedAction(completion)));
+                        .setCompletedAction(completion)
+                        .setSpeechParams(com.google.android.accessibility.talkback.calls.CallSettings.speechParams(this))));
             if (!accepted) completion.run(SpeechController.STATUS_ERROR);
             return kotlin.Unit.INSTANCE;
           },

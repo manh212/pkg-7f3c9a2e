@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">ផ្ញើអត្ថបទវែងមួយប្រយោគម្ដងៗ</string>
-    <string name="summary_pref_speak_in_phrases">សម្រាប់ម៉ាស៊ីននិយាយដែលឈប់យឺត ដូចជា Gryphon ដើម្បីឱ្យការអូសបញ្ឈប់អត្ថបទវែងភ្លាមៗ។ ម៉ាស៊ីនជាច្រើនផ្អាកយូរជាងរវាងប្រយោគដែលផ្ញើដាច់ៗពីគ្នា ដូច្នេះទុកវាឱ្យបិទ ប្រសិនបើម៉ាស៊ីនរបស់អ្នកឈប់លឿន។</string>
     <string name="battery_optimization_notification_title">ការបង្កើនប្រសិទ្ធភាពថ្មអាចបញ្ឈប់ SandFly</string>
     <string name="battery_optimization_notification_text">នៅលើទូរសព្ទនេះ កម្មវិធីសន្សំសំចៃថ្មអាចបញ្ឈប់ SandFly បន្ទាប់ពីអេក្រង់បិទ ដូច្នេះវានៅស្ងៀមរហូតដល់វាចាប់ផ្តើមឡើងវិញ។ ចុចដើម្បីបើកការបង្កើនប្រសិទ្ធភាពថ្ម ជ្រើសរើសកម្មវិធីទាំងអស់ ស្វែងរក SandFly ហើយជ្រើសរើស កុំបង្កើនប្រសិទ្ធភាព។</string>
     <string name="title_pref_mute_speech_while_recording">ស្ងាត់ពេលថត</string>

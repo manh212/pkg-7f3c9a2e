@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Thumela umbhalo omude umusho owodwa ngesikhathi</string>
-    <string name="summary_pref_speak_in_phrases">Okwezinjini zenkulumo eziphuza ukuma, njenge-Gryphon, ukuze ukuswayipha kumise umbhalo omude ngokushesha. Izinjini eziningi zinekhefu elide phakathi kwemisho ethunyelwa ngokwehlukana, ngakho shiya lokhu kuvaliwe uma injini yakho ima ngokushesha.</string>
     <string name="battery_optimization_notification_title">Ukuthuthukisa ibhethri kungamisa SandFly</string>
     <string name="battery_optimization_notification_text">Kule foni, isilondolozi sebhethri singamisa i-SandFly ngemva kokuthi isikrini sivaliwe, ngakho i-SandFly ithula ize iqaliswe kabusha. Thepha ukuze uvule ukulungiselelwa kwebhethri, khetha Zonke izinhlelo zokusebenza, thola i-SandFly bese ukhetha okuthi Ungalungiseleli.</string>
     <string name="title_pref_mute_speech_while_recording">Kuthule ngenkathi uqopha</string>

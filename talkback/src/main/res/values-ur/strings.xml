@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">طویل متن ایک وقت میں ایک جملہ بھیجیں</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon جیسے دیر سے رکنے والے اسپیچ انجنز کے لیے، تاکہ سوائپ کرنے پر لمبا متن فوراً رک جائے۔ بہت سے انجن الگ الگ بھیجے گئے جملوں کے درمیان لمبا وقفہ کرتے ہیں، اس لیے اگر آپ کا انجن جلدی رکتا ہے تو اسے آف رہنے دیں۔</string>
     <string name="battery_optimization_notification_title">بیٹری کی اصلاح SandFly کو روک سکتی ہے</string>
     <string name="battery_optimization_notification_text">اس فون پر، اسکرین بند ہونے کے بعد بیٹری سیور SandFly بند کر سکتا ہے، اس لیے یہ دوبارہ شروع ہونے تک خاموش ہو جاتا ہے۔ بیٹری کی اصلاح کو کھولنے کے لیے تھپتھپائیں، تمام ایپس کو منتخب کریں، SandFly تلاش کریں اور بہتر نہ کریں کو منتخب کریں۔</string>
     <string name="title_pref_mute_speech_while_recording">ریکارڈنگ کے دوران خاموش</string>

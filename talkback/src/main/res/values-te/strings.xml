@@ -1271,8 +1271,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">పొడవైన వచనాన్ని ఒక్కో వాక్యంగా పంపు</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon వంటి ఆలస్యంగా ఆగే స్పీచ్ ఇంజిన్‌ల కోసం, స్వైప్ చేసినప్పుడు పొడవైన టెక్స్ట్ వెంటనే ఆగేలా. చాలా ఇంజిన్‌లు విడిగా పంపిన వాక్యాల మధ్య ఎక్కువ విరామం తీసుకుంటాయి, కాబట్టి మీ ఇంజిన్ త్వరగా ఆగితే దీన్ని ఆఫ్‌లోనే ఉంచండి.</string>
     <string name="battery_optimization_notification_title">బ్యాటరీ ఆప్టిమైజేషన్ SandFlyను ఆపవచ్చు</string>
     <string name="battery_optimization_notification_text">ఈ ఫోన్‌లో, స్క్రీన్ ఆఫ్ అయిన తర్వాత బ్యాటరీ సేవర్ SandFlyని ఆపివేయగలదు, కనుక ఇది రీస్టార్ట్ అయ్యే వరకు నిశ్శబ్దంగా ఉంటుంది. బ్యాటరీ ఆప్టిమైజేషన్‌ని తెరవడానికి నొక్కండి, అన్ని యాప్‌లను ఎంచుకోండి, SandFlyని కనుగొని, ఆప్టిమైజ్ చేయవద్దు ఎంచుకోండి.</string>
     <string name="title_pref_mute_speech_while_recording">రికార్డింగ్ సమయంలో నిశ్శబ్దం</string>

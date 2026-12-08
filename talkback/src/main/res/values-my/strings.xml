@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">စာသားရှည်ကို တစ်ကြိမ်လျှင် စာကြောင်းတစ်ကြောင်းစီ ပို့ရန်</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon ကဲ့သို့ ရပ်ရန်နှေးသော စကားသံအင်ဂျင်များအတွက်ဖြစ်ပြီး ပွတ်ဆွဲလိုက်သည့်အခါ စာသားရှည်ကို ချက်ချင်း ရပ်စေသည်။ အင်ဂျင်အများစုသည် သီးခြားပို့သော စာကြောင်းများကြားတွင် ပိုကြာကြာ ရပ်နားသဖြင့် သင့်အင်ဂျင် မြန်မြန်ရပ်ပါက ဤဆက်တင်ကို ပိတ်ထားပါ။</string>
     <string name="battery_optimization_notification_title">ဘက်ထရီ ပိုကောင်းအောင်ပြုလုပ်ခြင်းက SandFly ကို ရပ်စေနိုင်သည်</string>
     <string name="battery_optimization_notification_text">ဤဖုန်းတွင် မျက်နှာပြင်ပိတ်ပြီးနောက် ဘက်ထရီချွေတာစနစ်က SandFly ကို ရပ်တန့်နိုင်သဖြင့် ပြန်လည်စတင်သည်အထိ မည်သည့်အသံမျှ မထွက်ပါ။ ဘက်ထရီ ပိုမိုကောင်းမွန်အောင်ပြုလုပ်ခြင်းကို ဖွင့်ရန် တို့ပါ၊ အက်ပ်အားလုံး ကို ရွေးပါ၊ SandFly ကို ရှာပြီး ပိုကောင်းအောင် မလုပ်ပါနှင့် ကို ရွေးပါ။</string>
     <string name="title_pref_mute_speech_while_recording">အသံသွင်းနေစဉ် တိတ်ဆိတ်နေပါသည်</string>

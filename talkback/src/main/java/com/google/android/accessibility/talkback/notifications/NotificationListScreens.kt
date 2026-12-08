@@ -739,6 +739,16 @@ class NotificationAppFragment : NotificationCodeFragment(R.string.notification_a
         rebuild()
       }
     }
+    val streamValues = listOf<String?>(null) + resources.getStringArray(R.array.feature_speech_stream_values)
+    val streamLabels = listOf(getString(R.string.notification_app_mode_default)) +
+      resources.getStringArray(R.array.feature_speech_stream_entries)
+    val streamIndex = streamValues.indexOf(app.audioStream).coerceAtLeast(0)
+    screen.action(getString(R.string.title_pref_speech_stream), streamLabels[streamIndex]) {
+      choose(getString(R.string.title_pref_speech_stream), streamLabels, streamIndex) { index ->
+        setApp(packageName) { it.copy(audioStream = streamValues[index]) }
+        rebuild()
+      }
+    }
     if (!app.isEmpty) {
       screen.action(getString(R.string.notification_app_reset)) {
         val apps = settings.apps.toMutableMap()

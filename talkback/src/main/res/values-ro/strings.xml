@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Trimite textul lung câte o propoziție</string>
-    <string name="summary_pref_speak_in_phrases">Pentru motoarele de vorbire care se opresc greu, cum ar fi Gryphon, astfel încât o glisare să oprească imediat textul lung. Multe motoare fac pauze mai lungi între propozițiile trimise separat, așa că lăsați opțiunea dezactivată dacă motorul dvs. se oprește repede.</string>
     <string name="battery_optimization_notification_title">Optimizarea bateriei poate opri SandFly</string>
     <string name="battery_optimization_notification_text">Pe acest telefon, economisirea bateriei poate opri SandFly după ce se stinge ecranul, iar SandFly rămâne tăcut până la repornire. Atingeți pentru a deschide optimizarea bateriei, alegeți Toate aplicațiile, găsiți SandFly și alegeți Nu optimizați.</string>
     <string name="title_pref_mute_speech_while_recording">Silențios în timpul înregistrării</string>

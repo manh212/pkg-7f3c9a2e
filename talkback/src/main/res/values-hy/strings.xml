@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Երկար տեքստն ուղարկել նախադասություն առ նախադասություն</string>
-    <string name="summary_pref_speak_in_phrases">Խոսքի այն համակարգերի համար, որոնք դանդաղ են կանգնում, օրինակ՝ Gryphon-ը, որպեսզի մատը սահեցնելիս երկար տեքստն անմիջապես կանգնի։ Շատ համակարգեր ավելի երկար դադար են տալիս առանձին ուղարկված նախադասությունների միջև, ուստի թողեք սա անջատված, եթե ձեր համակարգն արագ է կանգնում։</string>
     <string name="battery_optimization_notification_title">Մարտկոցի օպտիմալացումը կարող է կանգնեցնել SandFly-ը</string>
     <string name="battery_optimization_notification_text">Այս հեռախոսում մարտկոցի տնտեսումը կարող է կանգնեցնել SandFly-ը էկրանն անջատվելուց հետո, և այն չի հնչեցնի ոչինչ մինչև վերագործարկումը։ Հպեք՝ մարտկոցի օպտիմալացումը բացելու համար, ընտրեք «Բոլոր հավելվածները», գտեք SandFly-ը և ընտրեք «Չօպտիմալացնել»։</string>
     <string name="title_pref_mute_speech_while_recording">Անձայն ձայնագրման ընթացքում</string>

@@ -1266,8 +1266,6 @@
     <string name="voice_profile_delete">Eliminar</string>
     <string name="summary_pref_tts_engine_default">Predeterminado do sistema</string>
     <string name="title_pref_speech_pitch">Ton da voz</string>
-    <string name="title_pref_speak_in_phrases">Enviar texto longo frase a frase</string>
-    <string name="summary_pref_speak_in_phrases">Para motores de voz que tardan en deterse, como Gryphon, de xeito que ao pasar o dedo se deteña o texto longo ao momento. Moitos motores fan pausas máis longas entre frases enviadas por separado, así que deixa isto desactivado se o teu se detén rapidamente.</string>
     <string name="battery_optimization_notification_title">A optimización da batería pode deter SandFly</string>
     <string name="battery_optimization_notification_text">Neste teléfono, o aforro de batería pode deter SandFly despois de que se apague a pantalla, e SandFly queda sen voz ata que se reinicia. Toca para abrir a optimización da batería, escolle Todas as aplicacións, busca SandFly e escolle Non optimizar.</string>
     <string name="title_pref_mute_speech_while_recording">Silencio durante a gravación</string>

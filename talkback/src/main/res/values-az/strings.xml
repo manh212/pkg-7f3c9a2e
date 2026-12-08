@@ -1266,8 +1266,6 @@
     <string name="voice_profile_delete">Silin</string>
     <string name="summary_pref_tts_engine_default">Sistem defoltu</string>
     <string name="title_pref_speech_pitch">Nitqin tonu</string>
-    <string name="title_pref_speak_in_phrases">Uzun mətni cümlə-cümlə göndər</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon kimi gec dayanan nitq mühərrikləri üçündür, beləliklə çəkmə uzun mətni dərhal dayandırır. Bir çox mühərrik ayrıca göndərilən cümlələr arasında daha uzun fasilə verir, ona görə mühərrikiniz tez dayanırsa, bunu deaktiv saxlayın.</string>
     <string name="battery_optimization_notification_title">Batareya optimallaşdırması SandFly-ı dayandıra bilər</string>
     <string name="battery_optimization_notification_text">Bu telefonda enerjiyə qənaət rejimi ekran deaktiv olduqdan sonra SandFly-ı dayandıra bilər və SandFly yenidən başladılanadək səssiz qalır. Batareya optimallaşdırmasını açmaq üçün toxunun, Bütün tətbiqlər seçin, SandFly-ı tapın və Optimallaşdırmayın seçin.</string>
     <string name="title_pref_mute_speech_while_recording">Qeydə alma zamanı səssiz</string>

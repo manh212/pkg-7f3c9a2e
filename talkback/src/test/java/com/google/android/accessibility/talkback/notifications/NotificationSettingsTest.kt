@@ -58,6 +58,19 @@ class NotificationSettingsTest {
   }
 
   @Test
+  fun appChannelsRoundTripAndCanInheritOrExplicitlyFollowProfile() {
+    for (stream in listOf(null, "", "accessibility", "media", "ring", "call")) {
+      val setting = AppSettings(audioStream = stream)
+      assertEquals(setting, AppSettings.fromJson(setting.toJson()))
+      assertEquals(stream == null, setting.isEmpty)
+    }
+    assertEquals(null, AppSettings.fromJson(org.json.JSONObject().put("audio_stream", "bad")).audioStream)
+    prefs.edit().putString(NotificationSettings.Companion.Keys.AUDIO_STREAM, "media").commit()
+    assertEquals("media", NotificationSettings.read(prefs).audioStream)
+    assertEquals("", NotificationSettings.read(prefs).voiceProfile)
+  }
+
+  @Test
   fun appSettingsReadWhenScreenOff_roundTripsAndDefaultsFalse() {
     val app = AppSettings(mode = AppMode.READ, voiceProfile = "v1", readWhenScreenOff = true)
     val restored = AppSettings.fromJson(app.toJson())

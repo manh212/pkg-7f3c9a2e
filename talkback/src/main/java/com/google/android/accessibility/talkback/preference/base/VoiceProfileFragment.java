@@ -33,7 +33,6 @@ import androidx.preference.SeekBarPreference;
 import com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference;
 import com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference;
 import com.google.android.accessibility.material.preference.AccessibilitySuitePreference;
-import com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.actor.SpeechRateAndPitchActor;
 import com.google.android.accessibility.talkback.speech.VoiceProfileNames;
@@ -183,6 +182,15 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
             return false;
           });
     }
+    ListPreference stream = addList(
+        context,
+        screen,
+        isDefault() ? getString(R.string.pref_speech_stream_key) : VoiceProfiles.key(id, VoiceProfiles.STREAM),
+        R.string.title_pref_speech_stream);
+    stream.setEntries(isDefault() ? R.array.pref_speech_stream_entries : R.array.feature_speech_stream_entries);
+    stream.setEntryValues(isDefault() ? R.array.pref_speech_stream_values : R.array.feature_speech_stream_values);
+    stream.setValue(isDefault() ? FailoverTextToSpeech.chosenSpeechStream(prefs) : VoiceProfiles.stream(prefs, id));
+
     addSeekBar(
         new AccessibilitySeekBarPreference(context),
         screen,
@@ -216,14 +224,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       SpeechAdjustmentFragment.setUp(adjustment, id);
       screen.addPreference(adjustment);
     }
-
-    AccessibilitySuiteSwitchPreference phrases = new AccessibilitySuiteSwitchPreference(context);
-    phrases.setKey(settingKey(VoiceProfiles.PHRASES));
-    phrases.setDefaultValue(false);
-    phrases.setTitle(R.string.title_pref_speak_in_phrases);
-    phrases.setSummary(R.string.summary_pref_speak_in_phrases);
-    phrases.setIconSpaceReserved(false);
-    screen.addPreference(phrases);
 
     if (!isDefault()) {
       if (FormFactorUtils.isAndroidWear()) {
@@ -270,8 +270,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
         return getString(R.string.pref_speech_rate_key);
       case VoiceProfiles.PITCH:
         return getString(R.string.pref_speech_pitch_key);
-      case VoiceProfiles.PHRASES:
-        return getString(R.string.pref_speak_in_phrases_key);
       case VoiceProfiles.ENGINE:
         return getString(R.string.pref_tts_engine_key);
       default:

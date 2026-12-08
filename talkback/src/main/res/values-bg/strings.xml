@@ -1266,8 +1266,6 @@
     <string name="voice_profile_delete">Изтриване</string>
     <string name="summary_pref_tts_engine_default">Системна стандартна</string>
     <string name="title_pref_speech_pitch">Височина на говора</string>
-    <string name="title_pref_speak_in_phrases">Изпращане на дълъг текст по едно изречение</string>
-    <string name="summary_pref_speak_in_phrases">За машини за говор, които спират бавно, като Gryphon, така че прекарването на пръст спира дългия текст веднага. Много машини правят по-дълга пауза между отделно изпратени изречения, затова оставете това изключено, ако вашата спира бързо.</string>
     <string name="battery_optimization_notification_title">Оптимизирането на батерията може да спре SandFly</string>
     <string name="battery_optimization_notification_text">На този телефон режимът за запазване на батерията може да спре SandFly след изключване на екрана и той няма да говори до рестартиране. Докоснете, за да отворите оптимизирането на батерията, изберете „Всички приложения“, намерете SandFly и изберете „Без оптимизиране“.</string>
     <string name="title_pref_mute_speech_while_recording">Без говор при записване</string>

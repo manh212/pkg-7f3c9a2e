@@ -75,6 +75,7 @@ data class Decision(
    * chosen for every notification.
    */
   val voiceProfile: String? = null,
+  val audioStream: String? = null,
 ) {
   val read: Boolean
     get() = outcome == Outcome.READ
@@ -235,6 +236,7 @@ class NotificationDecider(private val memory: RepeatMemory = RepeatMemory()) {
       rules = effects.ruleNames,
       fullText = text,
       voiceProfile = effects.voiceProfile ?: app.voiceProfile,
+      audioStream = effects.audioStream ?: app.audioStream,
     )
   }
 

@@ -1279,8 +1279,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">長文字逐句傳送</string>
-    <string name="summary_pref_speak_in_phrases">適用於停止較慢的語音引擎（例如 Gryphon），讓滑動手勢可立即停止長文字。許多引擎在分開傳送的句子之間停頓較長，因此如果你的引擎停止得很快，請保持關閉。</string>
     <string name="battery_optimization_notification_title">電池優化可能會停止 SandFly</string>
     <string name="battery_optimization_notification_text">在這部手機上，螢幕關閉後省電模式可能會停止 SandFly，令 SandFly 在重新啟動前不會發聲。輕按即可開啟電池優化，選擇「所有應用程式」，找到 SandFly 並選擇「不要優化」。</string>
     <string name="title_pref_mute_speech_while_recording">錄音時保持安靜</string>

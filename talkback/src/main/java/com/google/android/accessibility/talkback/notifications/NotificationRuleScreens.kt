@@ -187,6 +187,11 @@ class NotificationRulesFragment : NotificationCodeFragment(R.string.notification
 
     fun describeAction(context: Context, a: RuleAction): String =
       when (a.type) {
+        RuleAction.Type.AUDIO_STREAM -> {
+          val values = context.resources.getStringArray(R.array.feature_speech_stream_values)
+          val labels = context.resources.getStringArray(R.array.feature_speech_stream_entries)
+          context.getString(R.string.title_pref_speech_stream) + ": " + labels[values.indexOf(a.value).coerceAtLeast(0)]
+        }
         RuleAction.Type.SKIP -> context.getString(R.string.notification_action_skip)
         RuleAction.Type.PRIVATE -> context.getString(R.string.notification_action_private)
         RuleAction.Type.NOT_PRIVATE -> context.getString(R.string.notification_action_not_private)
@@ -454,6 +459,12 @@ class NotificationRuleFragment : NotificationCodeFragment(R.string.notification_
             update { rule -> rule.copy(actions = rule.actions + RuleAction(type, number = counts[it])) }
           }
         }
+        RuleAction.Type.AUDIO_STREAM -> {
+          val values = resources.getStringArray(R.array.feature_speech_stream_values)
+          choose(getString(R.string.title_pref_speech_stream), resources.getStringArray(R.array.feature_speech_stream_entries).toList()) { index ->
+            update { rule -> rule.copy(actions = rule.actions + RuleAction(type, value = values[index])) }
+          }
+        }
         RuleAction.Type.VOICE -> {
           val names = voiceProfileNames(context)
           val ids = listOf("") + names.keys
@@ -473,6 +484,7 @@ class NotificationRuleFragment : NotificationCodeFragment(R.string.notification_
       RuleAction.Type.FORMAT -> getString(R.string.notification_action_format)
       RuleAction.Type.MAX_WORDS -> getString(R.string.notification_action_max_words)
       RuleAction.Type.VOICE -> getString(R.string.notification_action_voice)
+      RuleAction.Type.AUDIO_STREAM -> getString(R.string.title_pref_speech_stream)
       else -> null
     }
 

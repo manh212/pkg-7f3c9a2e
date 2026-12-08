@@ -43,6 +43,23 @@ class NotificationDeciderTest {
     }
 
   @Test
+  fun appAndRuleChannelsAreIndependentOfVoiceSelection() {
+    val app = AppSettings(voiceProfile = "2", audioStream = "media")
+    val settings = NotificationSettings(audioStream = "accessibility", apps = mapOf(message.packageName to app))
+    assertEquals("media", decide(settings).audioStream)
+    val rule = NotificationRule(actions = listOf(RuleAction(RuleAction.Type.AUDIO_STREAM, "ring")))
+    val decision = decide(settings.copy(rules = listOf(rule)))
+    assertEquals("ring", decision.audioStream)
+    assertEquals("2", decision.voiceProfile)
+    assertEquals("", decide(settings.copy(rules = listOf(rule.copy(actions = listOf(
+      RuleAction(RuleAction.Type.AUDIO_STREAM, ""),
+    ))))).audioStream)
+    assertEquals("media", decide(settings.copy(rules = listOf(rule.copy(actions = listOf(
+      RuleAction(RuleAction.Type.AUDIO_STREAM, "unknown"),
+    ))))).audioStream)
+  }
+
+  @Test
   fun theDefaultReadsTheTypeTitleAndText() {
     val decision = decide()
     assertTrue(decision.read)

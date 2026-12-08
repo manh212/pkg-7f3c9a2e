@@ -1281,8 +1281,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">ส่งข้อความยาวทีละประโยค</string>
-    <string name="summary_pref_speak_in_phrases">สำหรับเอนจินเสียงพูดที่หยุดช้า เช่น Gryphon เพื่อให้การปัดหยุดข้อความยาวได้ทันที เอนจินจำนวนมากเว้นช่วงนานขึ้นระหว่างประโยคที่ส่งแยกกัน จึงควรปิดไว้หากเอนจินของคุณหยุดได้เร็ว</string>
     <string name="battery_optimization_notification_title">การเพิ่มประสิทธิภาพแบตเตอรี่อาจหยุด SandFly</string>
     <string name="battery_optimization_notification_text">ในโทรศัพท์เครื่องนี้ โหมดประหยัดแบตเตอรี่อาจหยุด SandFly หลังจากหน้าจอปิด ทำให้ไม่มีเสียงพูดจนกว่าจะรีสตาร์ท แตะเพื่อเปิดการเพิ่มประสิทธิภาพแบตเตอรี่ เลือกแอปทั้งหมด ค้นหา SandFly แล้วเลือกไม่ต้องเพิ่มประสิทธิภาพ</string>
     <string name="title_pref_mute_speech_while_recording">เงียบขณะบันทึก</string>

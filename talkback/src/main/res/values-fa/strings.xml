@@ -1267,8 +1267,6 @@
     <string name="voice_profile_delete">حذف</string>
     <string name="summary_pref_tts_engine_default">پیش‌فرض سیستم</string>
     <string name="title_pref_speech_pitch">زیروبمی گفتار</string>
-    <string name="title_pref_speak_in_phrases">ارسال نوشتار طولانی جمله‌به‌جمله</string>
-    <string name="summary_pref_speak_in_phrases">‏برای موتورهای گفتاری که دیر متوقف می‌شوند، مانند Gryphon، تا تند کشیدن نوشتار طولانی را فوراً متوقف کند. بسیاری از موتورها بین جمله‌هایی که جداگانه ارسال می‌شوند مکث طولانی‌تری دارند، پس اگر موتور شما سریع متوقف می‌شود، این را خاموش بگذارید.</string>
     <string name="battery_optimization_notification_title">‏بهینه‌سازی باتری ممکن است SandFly را متوقف کند</string>
     <string name="battery_optimization_notification_text">‏در این تلفن، «بهینه‌سازی باتری» ممکن است پس‌از خاموش شدن صفحه SandFly را متوقف کند و تا راه‌اندازی مجدد، گفتاری پخش نمی‌شود. برای باز کردن «بهینه‌سازی باتری» تک‌ضرب بزنید، «همه برنامه‌ها» را انتخاب کنید، SandFly را پیدا کنید و «بهینه‌سازی نشود» را انتخاب کنید.</string>
     <string name="title_pref_mute_speech_while_recording">بی‌صدا هنگام ضبط</string>

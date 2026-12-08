@@ -1266,8 +1266,6 @@
     <string name="voice_profile_delete">মুছে দিন</string>
     <string name="summary_pref_tts_engine_default">সিস্টেম ডিফল্ট</string>
     <string name="title_pref_speech_pitch">স্পিচ পিচ</string>
-    <string name="title_pref_speak_in_phrases">দীর্ঘ টেক্সট একবারে একটি বাক্য করে পাঠান</string>
-    <string name="summary_pref_speak_in_phrases">যেসব স্পিচ ইঞ্জিন বন্ধ হতে দেরি করে, যেমন Gryphon, তাদের জন্য, যাতে সোয়াইপ করে সরে গেলে দীর্ঘ টেক্সট সঙ্গে সঙ্গে বন্ধ হয়। অনেক ইঞ্জিন আলাদাভাবে পাঠানো বাক্যগুলির মধ্যে বেশি সময় থামে, তাই আপনার ইঞ্জিন দ্রুত বন্ধ হলে এটি বন্ধ রাখুন।</string>
     <string name="battery_optimization_notification_title">ব্যাটারি অপ্টিমাইজেশন SandFly বন্ধ করে দিতে পারে</string>
     <string name="battery_optimization_notification_text">এই ফোনে স্ক্রিন বন্ধ হওয়ার পরে ব্যাটারি সেভার SandFly বন্ধ করে দিতে পারে, ফলে আবার চালু না করা পর্যন্ত কোনও স্পিচ আউটপুট হয় না। ব্যাটারি অপ্টিমাইজেশন খুলতে ট্যাপ করুন, সব অ্যাপ বেছে নিন, SandFly খুঁজুন এবং অপ্টিমাইজ করবেন না বেছে নিন।</string>
     <string name="title_pref_mute_speech_while_recording">রেকর্ড করার সময় স্পিচ বন্ধ রাখুন</string>

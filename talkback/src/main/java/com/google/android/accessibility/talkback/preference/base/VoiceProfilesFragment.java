@@ -355,9 +355,7 @@ public class VoiceProfilesFragment extends TalkbackBaseFragment {
             prefs.getString(
                 getString(R.string.pref_speech_pitch_key),
                 getString(R.string.pref_speech_pitch_default)),
-            prefs.getBoolean(
-                getString(R.string.pref_speak_in_phrases_key),
-                getResources().getBoolean(R.bool.pref_speak_in_phrases_default)),
+            false,
             SpeechEqualizer.format(SpeechEqualizer.read(prefs, "")),
             SpeechEqualizer.isOn(prefs, ""),
             SpeechCompressor.format(SpeechCompressor.read(prefs, "")),

@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Send lang tekst en setning om gangen</string>
-    <string name="summary_pref_speak_in_phrases">For talemotorer som er trege til å stoppe, for eksempel Gryphon, slik at et sveip stopper lang tekst med en gang. Mange motorer tar lengre pause mellom setninger som sendes hver for seg, så la dette være av hvis motoren din stopper raskt.</string>
     <string name="battery_optimization_notification_title">Batterioptimalisering kan stoppe SandFly</string>
     <string name="battery_optimization_notification_text">På denne telefonen kan batterispareren stoppe SandFly etter at skjermen slår seg av, så den blir stille til den startes på nytt. Trykk for å åpne batterioptimalisering, velg Alle apper, finn SandFly og velg Ikke optimaliser.</string>
     <string name="title_pref_mute_speech_while_recording">Stille under opptak</string>

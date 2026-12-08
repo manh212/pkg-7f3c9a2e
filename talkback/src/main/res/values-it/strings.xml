@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Invia il testo lungo una frase alla volta</string>
-    <string name="summary_pref_speak_in_phrases">Per i motori di sintesi vocale lenti a fermarsi, come Gryphon, in modo che uno scorrimento interrompa subito il testo lungo. Molti motori fanno pause più lunghe tra frasi inviate separatamente, quindi lascia l\'opzione disattivata se il tuo motore si ferma rapidamente.</string>
     <string name="battery_optimization_notification_title">L\'ottimizzazione della batteria può interrompere SandFly</string>
     <string name="battery_optimization_notification_text">Su questo telefono il risparmio energetico può interrompere SandFly dopo lo spegnimento dello schermo; SandFly resta muto finché non viene riavviato. Tocca per aprire l\'ottimizzazione della batteria, scegli Tutte le app, trova SandFly e scegli Non ottimizzare.</string>
     <string name="title_pref_mute_speech_while_recording">Silenzioso durante la registrazione</string>

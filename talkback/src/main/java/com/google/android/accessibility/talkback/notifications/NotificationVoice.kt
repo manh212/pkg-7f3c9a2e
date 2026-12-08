@@ -32,7 +32,6 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech
-import com.google.android.accessibility.utils.output.SpeechChunker
 import com.google.android.accessibility.utils.output.VoiceProfiles.VoiceProfile
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.util.Locale
@@ -501,10 +500,7 @@ class NotificationVoice(
     unstarted[request.id] = request
     syncSpeechState()
     val text = request.text.let { if (it.length > MAX_LENGTH) it.subSequence(0, MAX_LENGTH) else it }
-    // With phrases on, long text is sent a sentence at a time, as SandFly's own speech sends it.
-    val starts =
-      if (profile.phrases) SpeechChunker.chunkStarts(text, request.locale ?: Locale.getDefault())
-      else listOf(0)
+    val starts = listOf(0)
     if (starts.size > 1) LogUtils.d(TAG, "speak: %s in %d pieces", request.id, starts.size)
     for (i in starts.indices) {
       val last = i == starts.lastIndex

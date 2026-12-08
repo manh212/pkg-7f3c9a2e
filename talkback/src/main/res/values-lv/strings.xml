@@ -1281,8 +1281,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Sūtīt garu tekstu pa vienam teikumam</string>
-    <string name="summary_pref_speak_in_phrases">Runas programmām, kas apstājas lēni, piemēram, Gryphon, lai vilkšana garu tekstu apturētu uzreiz. Daudzas programmas ietur garāku pauzi starp atsevišķi nosūtītiem teikumiem, tāpēc atstājiet izslēgtu, ja jūsu programma apstājas ātri.</string>
     <string name="battery_optimization_notification_title">Akumulatora optimizācija var apturēt SandFly</string>
     <string name="battery_optimization_notification_text">Šajā tālrunī akumulatora jaudas taupīšanas režīms var apturēt SandFly pēc ekrāna izslēgšanas, tāpēc tas apklust, līdz tiek restartēts. Pieskarieties, lai atvērtu akumulatora optimizāciju, izvēlieties Visas lietotnes, atrodiet SandFly un izvēlieties Neoptimizēt.</string>
     <string name="title_pref_mute_speech_while_recording">Kluss ierakstīšanas laikā</string>

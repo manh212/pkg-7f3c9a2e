@@ -63,6 +63,7 @@ public final class VoiceProfiles {
   public static final String RATE = "rate";
   public static final String PITCH = "pitch";
   public static final String PHRASES = "phrases";
+  public static final String STREAM = "stream";
 
   public static final String EQUALIZER = "equalizer";
 
@@ -207,6 +208,12 @@ public final class VoiceProfiles {
         clamp(
             parseFloat(getString(prefs, key(id, PITCH), DEFAULT_PITCH), 1f), MIN_PITCH, MAX_PITCH),
         getBoolean(prefs, key(id, PHRASES), false));
+  }
+
+  public static String stream(SharedPreferences prefs, String id) {
+    if (id == null || id.isEmpty() || !ids(prefs).contains(id)) return "";
+    String value = getString(prefs, key(id, STREAM), "");
+    return FailoverTextToSpeech.STREAM_VALUES.contains(value) ? value : "";
   }
 
   public static String create(
@@ -435,7 +442,7 @@ public final class VoiceProfiles {
     SharedPreferences.Editor editor = prefs.edit();
     for (String field :
         new String[] {
-          NAME, ENGINE, LANGUAGE, VOICE, VOLUME, RATE, PITCH, PHRASES, EQUALIZER, EQUALIZER_ON,
+          NAME, ENGINE, LANGUAGE, VOICE, VOLUME, RATE, PITCH, PHRASES, STREAM, EQUALIZER, EQUALIZER_ON,
           COMPRESSOR, COMPRESSOR_ON
         }) {
       editor.remove(key(id, field));

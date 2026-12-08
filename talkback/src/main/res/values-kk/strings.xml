@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Ұзын мәтінді сөйлем бойынша жіберу</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon сияқты баяу тоқтайтын сөйлеу жүйелеріне арналған: сырғыту ұзақ мәтінді бірден тоқтатады. Көп жүйе бөлек жіберілген сөйлемдер арасында ұзағырақ кідіреді, сондықтан жүйеңіз тез тоқтаса, мұны өшірулі қалдырыңыз.</string>
     <string name="battery_optimization_notification_title">Батареяны оңтайландыру SandFly-ды тоқтатуы мүмкін</string>
     <string name="battery_optimization_notification_text">Бұл телефонда экран өшкеннен кейін батарея үнемдегіш SandFly қызметін тоқтатуы мүмкін, сонда ол қайта іске қосылғанша ештеңе айтпайды. Батареяны оңтайландыруды ашу үшін түртіңіз, «Барлық қолданбалар» тармағын таңдап, SandFly-ды тауып, «Оңтайландырмау» опциясын таңдаңыз.</string>
     <string name="title_pref_mute_speech_while_recording">Жазу кезінде тыныш</string>

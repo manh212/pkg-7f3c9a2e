@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Stuur lange tekst zin voor zin</string>
-    <string name="summary_pref_speak_in_phrases">Voor spraakengines die traag stoppen, zoals Gryphon, zodat een veegbeweging lange tekst meteen stopt. Veel engines pauzeren langer tussen zinnen die apart worden verzonden, dus laat dit uit als je engine snel stopt.</string>
     <string name="battery_optimization_notification_title">Batterijoptimalisatie kan SandFly stoppen</string>
     <string name="battery_optimization_notification_text">Op deze telefoon kan de batterijbesparing SandFly stoppen nadat het scherm is uitgeschakeld, zodat het stil blijft totdat het opnieuw wordt opgestart. Tik om batterijoptimalisatie te openen, kies Alle apps, zoek SandFly en kies Niet optimaliseren.</string>
     <string name="title_pref_mute_speech_while_recording">Stil tijdens het opnemen</string>

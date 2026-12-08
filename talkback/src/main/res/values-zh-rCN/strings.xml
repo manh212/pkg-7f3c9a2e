@@ -1387,17 +1387,7 @@
       allowing independent volume control. [CHAR LIMIT=NONE]
     -->
 
-    <!--
-      Source: Title for the "speak long text in phrases" toggle.
-      Description: When on, SandFly sends long text to the speech engine as separate phrases. [CHAR LIMIT=NONE]
-    -->
-    <string name="title_pref_speak_in_phrases">长文本按句子逐句发送</string>
 
-    <!--
-      Source: Summary for the "speak long text in phrases" toggle.
-      Description: Explains what sending long text as phrases does, and why to turn it off. [CHAR LIMIT=NONE]
-    -->
-    <string name="summary_pref_speak_in_phrases">适用于停止较慢的语音引擎，例如 Gryphon，这样滑走时能立即停止长文本。许多引擎在分别发送的句子之间停顿更久，如果你的引擎能立即停止，请保持关闭。</string>
 
     <!-- Title of the notification shown once on phones whose battery saver can stop SandFly, when battery optimization is on for it. [CHAR LIMIT=NONE] -->
     <string name="battery_optimization_notification_title">电池优化可能会停止 SandFly</string>

@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">שליחת טקסט ארוך משפט אחר משפט</string>
-    <string name="summary_pref_speak_in_phrases">למנועי דיבור שעוצרים לאט, כמו Gryphon, כדי שהחלקה תעצור טקסט ארוך מיד. מנועים רבים משהים זמן רב יותר בין משפטים שנשלחים בנפרד, ולכן כדאי להשאיר את זה כבוי אם המנוע שלך עוצר מהר.</string>
     <string name="battery_optimization_notification_title">אופטימיזציה של הסוללה עלולה לעצור את SandFly</string>
     <string name="battery_optimization_notification_text">בטלפון הזה, החיסכון בסוללה עלול לעצור את SandFly אחרי כיבוי המסך, ואז אין דיבור עד שהוא מופעל מחדש. יש להקיש כדי לפתוח את אופטימיזציית הסוללה, לבחור \'כל האפליקציות\', למצוא את SandFly ולבחור \'ללא אופטימיזציה\'.</string>
     <string name="title_pref_mute_speech_while_recording">שקט בזמן ההקלטה</string>

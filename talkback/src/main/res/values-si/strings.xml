@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">දිගු පෙළ වරකට එක් වාක්‍යයක් ලෙස යවන්න</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon වැනි නැවතීමට ප්‍රමාද වන කථන එන්ජින් සඳහා, ස්වයිප් කළ විට දිගු පෙළ වහාම නතර වීමට. බොහෝ එන්ජින් වෙන වෙනම යවන වාක්‍ය අතර දිගු විරාම තබන බැවින්, ඔබේ එන්ජිම ඉක්මනින් නතර වේ නම් මෙය අක්‍රියව තබන්න.</string>
     <string name="battery_optimization_notification_title">බැටරි ප්‍රශස්තකරණය SandFly නැවැත්විය හැක</string>
     <string name="battery_optimization_notification_text">මෙම දුරකථනයේ, තිරය ක්‍රියා විරහිත වූ පසු බැටරි සුරැකුමට SandFly නැවැත්විය හැක, එබැවින් එය නැවත ආරම්භ වන තෙක් එය නිශ්ශබ්ද වේ. බැටරි ප්‍රශස්තිකරණය විවෘත කිරීමට තට්ටු කරන්න, සියලුම යෙදුම් තෝරන්න, SandFly සොයාගෙන ප්‍රශස්ත නොකරන්න තෝරන්න.</string>
     <string name="title_pref_mute_speech_while_recording">පටිගත කිරීමේදී නිහඬයි</string>

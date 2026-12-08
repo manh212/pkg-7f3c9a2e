@@ -714,7 +714,8 @@ object NotificationReader {
   @MainThread
   fun readSummary(): Boolean {
     val context = context ?: return false
-    summaryVoiceKey = settings(context).voiceProfile
+    val selected = settings(context)
+    summaryVoiceKey = voiceCacheKey(selected.voiceProfile, selected.audioStream)
     SpokenSchedules.readSummary(context) { text, interrupt -> announce(text, interrupt) }
     return true
   }
@@ -756,7 +757,8 @@ object NotificationReader {
     speak(
       Readout(
         entry.info,
-        Decision(Outcome.READ, entry.spoken, voiceProfile = voiceProfile),
+        Decision(Outcome.READ, entry.spoken, voiceProfile = voiceProfile,
+          audioStream = settings.app(entry.info.packageName).audioStream),
         entry.spoken,
         settings,
         recorded = false,
@@ -934,8 +936,10 @@ object NotificationReader {
     }
     val feedback = feedback ?: return
     val settings = readout.settings
-    val voice = voiceFor(readout.decision.voiceProfile ?: settings.voiceProfile)
-    readout.voiceKey = voice?.currentProfile?.id().orEmpty()
+    val profileId = readout.decision.voiceProfile ?: settings.voiceProfile
+    val stream = readout.decision.audioStream ?: settings.audioStream
+    val voice = voiceFor(profileId, stream)
+    readout.voiceKey = if (voice == null) "" else voiceCacheKey(profileId, stream)
     // SandFly is reading something that is not a notification. What happens then is a setting
     // of its own; a priority notification does not override it.
     val waitsForReading =
@@ -1068,6 +1072,11 @@ object NotificationReader {
             .also { readout.speechAction = it }
         )
     if (readout.translationChecked) options.setSpeechParams(AutomaticTranslation.untranslated())
+    options.setSpeechParams(speechParams(
+      options.mSpeechParams,
+      readout.decision.voiceProfile ?: settings.voiceProfile,
+      readout.decision.audioStream ?: settings.audioStream,
+    ))
     val speech = Feedback.speech(readout.text, options)
     if (sound) speech.sound(R.raw.notification_before)
     // Nothing is said while SandFly is paused.
@@ -1213,11 +1222,17 @@ object NotificationReader {
     if (!TalkBackService.isServiceActive()) return
     val ctx = context ?: return
     val prefs = SharedPreferencesUtils.getSharedPreferences(ctx)
-    if (profileId.isEmpty() && stream == AudioManager.STREAM_ACCESSIBILITY) {
+    if (profileId.isEmpty()) {
       timerVoice?.shutdown()
       timerVoice = null
       timerVoiceKey = ""
-      announce(text, interrupt)
+      val streamValue = when (stream) {
+        AudioManager.STREAM_MUSIC -> "media"
+        AudioManager.STREAM_RING -> "ring"
+        AudioManager.STREAM_VOICE_CALL -> "call"
+        else -> "accessibility"
+      }
+      announce(text, interrupt, "", streamValue)
       return
     }
     val profile = VoiceProfiles.read(prefs, profileId)
@@ -1239,13 +1254,15 @@ object NotificationReader {
     }
   }
 
-  private fun announce(text: CharSequence, interrupt: Boolean) {
+  private fun announce(text: CharSequence, interrupt: Boolean, profileId: String? = null, audioStream: String? = null) {
     if (!TalkBackService.isServiceActive()) return
     val context = context ?: return
     val settings = settings(context)
+    val selectedProfile = profileId ?: settings.voiceProfile
+    val selectedStream = audioStream ?: settings.audioStream
     val overMedia = settings.media != MediaBehavior.SKIP
     val duringCalls = settings.duringCalls
-    val voice = voiceFor(settings.voiceProfile)
+    val voice = voiceFor(selectedProfile, selectedStream)
     if (voice != null && !isSilenced(overMedia, duringCalls)) {
       whenSandFlyIsQuiet(SystemClock.uptimeMillis(), waitForever = false) {
         if (isSilenced(overMedia, duringCalls)) return@whenSandFlyIsQuiet
@@ -1262,16 +1279,41 @@ object NotificationReader {
             (if (duringCalls) FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_PHONE_CALL_ACTIVE else 0) or
             FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP
         )
+    options.setSpeechParams(speechParams(options.mSpeechParams, selectedProfile, selectedStream))
     feedback?.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(text, options))
+  }
+
+  private fun speechParams(original: android.os.Bundle?, profileId: String, stream: String): android.os.Bundle =
+    (original?.let { android.os.Bundle(it) } ?: android.os.Bundle()).apply {
+      val ctx = context ?: return@apply
+      putString(com.google.android.accessibility.utils.output.SpeechControllerImpl.SPEECH_PARAM_AUDIO_STREAM,
+        com.google.android.accessibility.utils.output.FailoverTextToSpeech.profileSpeechStream(ctx, profileId, stream))
+    }
+
+  private fun voiceCacheKey(id: String, stream: String): String {
+    val ctx = context ?: return ""
+    val value = com.google.android.accessibility.utils.output.FailoverTextToSpeech.profileSpeechStream(ctx, id, stream)
+    return "$id|$value"
   }
 
   /**
    * The voice of the voice profile [id], or null for SandFly's: when [id] is empty or the profile is
    * gone.
    */
-  private fun voiceFor(id: String): NotificationVoice? {
-    if (id.isEmpty()) return null
-    return voices[id]?.takeIf { it.currentProfile != null }
+  private fun voiceFor(id: String, stream: String): NotificationVoice? {
+    val ctx = context ?: return null
+    val prefs = SharedPreferencesUtils.getSharedPreferences(ctx)
+    if (id.isEmpty() || id !in VoiceProfiles.ids(prefs)) return null
+    val key = voiceCacheKey(id, stream)
+    if (key !in voices && voices.size >= MAX_VOICES) {
+      val idle = voices.entries.firstOrNull { !it.value.isBusy } ?: return null
+      voices.remove(idle.key)?.shutdown()
+    }
+    val audioStream = com.google.android.accessibility.utils.output.FailoverTextToSpeech.audioStreamForValue(key.substringAfter('|'))
+    val voice = voices.getOrPut(key) { NotificationVoice(ctx, audioStream) }
+    val profile = VoiceProfiles.read(prefs, id)
+    if (voice.currentProfile != profile) voice.use(profile)
+    return voice
   }
 
   /**
@@ -1291,11 +1333,15 @@ object NotificationReader {
         .filter { it.isNotEmpty() && it in ids }
         .distinct()
         .take(MAX_VOICES)
-    for (id in voices.keys - wanted.toSet()) voices.remove(id)?.shutdown()
-    for (id in wanted) {
-      val profile = VoiceProfiles.read(prefs, id)
-      val voice = voices.getOrPut(id) { NotificationVoice(context) }
-      if (voice.currentProfile != profile) voice.use(profile)
+    for (key in voices.keys.toList()) {
+      val id = key.substringBefore('|')
+      val voice = voices[key] ?: continue
+      if (id !in wanted) {
+        voices.remove(key)?.shutdown()
+      } else {
+        val profile = VoiceProfiles.read(prefs, id)
+        if (voice.currentProfile != profile) voice.use(profile)
+      }
     }
   }
 

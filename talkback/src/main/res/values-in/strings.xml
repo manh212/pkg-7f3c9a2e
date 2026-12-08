@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Kirim teks panjang per kalimat</string>
-    <string name="summary_pref_speak_in_phrases">Untuk mesin ucapan yang lambat berhenti, seperti Gryphon, agar menggeser langsung menghentikan teks panjang. Banyak mesin memberi jeda lebih lama di antara kalimat yang dikirim terpisah, jadi biarkan nonaktif jika mesin Anda berhenti dengan cepat.</string>
     <string name="battery_optimization_notification_title">Pengoptimalan baterai dapat menghentikan SandFly</string>
     <string name="battery_optimization_notification_text">Di ponsel ini, penghemat baterai dapat menghentikan SandFly setelah layar mati, sehingga tidak ada ucapan hingga SandFly dimulai ulang. Ketuk untuk membuka pengoptimalan baterai, pilih Semua aplikasi, cari SandFly, lalu pilih Jangan optimalkan.</string>
     <string name="title_pref_mute_speech_while_recording">Senyap saat merekam</string>

@@ -1266,8 +1266,6 @@
     <string name="voice_profile_delete">Διαγραφή</string>
     <string name="summary_pref_tts_engine_default">Προεπιλογή συστήματος</string>
     <string name="title_pref_speech_pitch">Τόνος ομιλίας</string>
-    <string name="title_pref_speak_in_phrases">Αποστολή μεγάλου κειμένου ανά πρόταση</string>
-    <string name="summary_pref_speak_in_phrases">Για μηχανές ομιλίας που σταματούν αργά, όπως το Gryphon, ώστε το μεγάλο κείμενο να σταματά αμέσως όταν σύρετε σε άλλο στοιχείο. Πολλές μηχανές κάνουν μεγαλύτερη παύση μεταξύ προτάσεων που αποστέλλονται χωριστά, οπότε αφήστε το ανενεργό αν η μηχανή σας σταματά γρήγορα.</string>
     <string name="battery_optimization_notification_title">Η βελτιστοποίηση μπαταρίας μπορεί να διακόψει το SandFly</string>
     <string name="battery_optimization_notification_text">Σε αυτό το τηλέφωνο, η εξοικονόμηση μπαταρίας μπορεί να διακόψει το SandFly μετά την απενεργοποίηση της οθόνης, οπότε δεν εκφωνεί τίποτα μέχρι να γίνει επανεκκίνηση. Πατήστε για να ανοίξετε τη βελτιστοποίηση μπαταρίας, επιλέξτε «Όλες οι εφαρμογές», βρείτε το SandFly και επιλέξτε «Χωρίς βελτιστοποίηση».</string>
     <string name="title_pref_mute_speech_while_recording">Σίγαση κατά την εγγραφή</string>

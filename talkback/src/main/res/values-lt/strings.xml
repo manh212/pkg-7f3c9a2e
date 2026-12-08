@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Siųsti ilgą tekstą po vieną sakinį</string>
-    <string name="summary_pref_speak_in_phrases">Lėtai sustojantiems kalbos varikliams, pvz., Gryphon, kad perbraukus ilgas tekstas sustotų iš karto. Daugelis variklių daro ilgesnę pauzę tarp atskirai siunčiamų sakinių, todėl palikite išjungtą, jei jūsų variklis sustoja greitai.</string>
     <string name="battery_optimization_notification_title">Akumuliatoriaus optimizavimas gali sustabdyti SandFly</string>
     <string name="battery_optimization_notification_text">Šiame telefone akumuliatoriaus tausojimo priemonė gali sustabdyti SandFly išsijungus ekranui, tada SandFly nekalba, kol nepaleidžiamas iš naujo. Palieskite, kad atidarytumėte akumuliatoriaus optimizavimą, pasirinkite „Visos programos“, raskite SandFly ir pasirinkite „Neoptimizuoti“.</string>
     <string name="title_pref_mute_speech_while_recording">Įrašymo metu tylu</string>

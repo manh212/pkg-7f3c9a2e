@@ -365,8 +365,6 @@ public class FailoverTextToSpeech {
   public static final String PREF_ROUTE_FORCED_KEY = "pref_audio_route_forced";
   private static final boolean USE_ACCESSIBILITY_STREAM_DEFAULT = true;
   public static final String PREF_SPEAK_IN_PHRASES_KEY = "pref_speak_in_phrases";
-  private static final boolean SPEAK_IN_PHRASES_DEFAULT = false;
-  private volatile boolean speakInPhrases = SPEAK_IN_PHRASES_DEFAULT;
 
   /** Plays speech through {@link LowLatencyAudio}, which reaches the speaker sooner. */
   public static final String PREF_LOW_LATENCY_AUDIO_KEY = "pref_low_latency_audio";
@@ -563,8 +561,6 @@ public class FailoverTextToSpeech {
             || PREF_SPEECH_STREAM_KEY.equals(key)
             || PREF_ROUTE_FORCED_KEY.equals(key)) {
           applyAudioAttributes();
-        } else if (PREF_SPEAK_IN_PHRASES_KEY.equals(key)) {
-          speakInPhrases = sharedPrefs.getBoolean(key, SPEAK_IN_PHRASES_DEFAULT);
         } else if (PREF_LOW_LATENCY_AUDIO_KEY.equals(key)) {
           boolean wasOn = lowLatencyAudio;
           lowLatencyAudio =
@@ -593,6 +589,7 @@ public class FailoverTextToSpeech {
         } else if (VoiceProfiles.isProfileKey(key)) {
           clearBilingualEngines();
           readVoiceProfile(sharedPrefs);
+          applyAudioAttributes();
           updateWarmEngines();
           equalizerGains = SpeechEqualizer.inUse(sharedPrefs);
           compressorSettings = SpeechCompressor.inUse(sharedPrefs);
@@ -725,7 +722,6 @@ public class FailoverTextToSpeech {
 
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
     preferredTtsEngine = readPreferredEngine(prefs);
-    speakInPhrases = prefs.getBoolean(PREF_SPEAK_IN_PHRASES_KEY, SPEAK_IN_PHRASES_DEFAULT);
     lowLatencyAudio = prefs.getBoolean(PREF_LOW_LATENCY_AUDIO_KEY, lowLatencyAudioDefault(context));
     alwaysInterruptSpeech = prefs.getBoolean(PREF_ALWAYS_INTERRUPT_SPEECH_KEY, true);
     readLanguageSwitches(prefs);
@@ -832,7 +828,15 @@ public class FailoverTextToSpeech {
     if (prefs.getBoolean(PREF_ROUTE_FORCED_KEY, false)) {
       return STREAM_VALUE_ACCESSIBILITY;
     }
-    return chosenSpeechStream(prefs);
+    String profileStream = VoiceProfiles.stream(prefs, VoiceProfiles.activeId(prefs));
+    return profileStream.isEmpty() ? chosenSpeechStream(prefs) : profileStream;
+  }
+
+  public static String profileSpeechStream(Context context, String profileId, String override) {
+    if (override != null && STREAM_VALUES.contains(override)) return override;
+    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
+    String selected = VoiceProfiles.stream(prefs, profileId);
+    return selected.isEmpty() ? speechStream(context) : selected;
   }
 
   /**
@@ -1743,12 +1747,6 @@ public class FailoverTextToSpeech {
     }
   }
 
-  /** Whether long text is sent a sentence at a time, by the voice profile in use if any. */
-  private boolean speaksInPhrases() {
-    VoiceProfile profile = VoiceProfiles.active();
-    return profile != null ? profile.phrases() : speakInPhrases;
-  }
-
   /**
    * Returns the speech cache, or null if there is none, a voice profile is in use or the speech
    * adjustment is set. The cache keeps speech by language, not by voice, so it could play speech
@@ -2082,11 +2080,6 @@ public class FailoverTextToSpeech {
     }
   }
 
-  /**
-   * Speaks long text as pieces of a sentence or phrase, so a later utterance can interrupt it
-   * quickly. See {@link SpeechChunker}. The pieces report progress as the one original utterance:
-   * see {@link #toOriginal}. The {@link #PREF_SPEAK_IN_PHRASES_KEY} setting turns this off.
-   */
   private int speakInChunks(
       CharSequence text,
       int queueMode,
@@ -2266,11 +2259,10 @@ public class FailoverTextToSpeech {
   private List<Integer> speechChunkStarts(
       CharSequence text, @Nullable Locale locale, int firstChunkEnd) {
     Locale chunkLocale = locale == null ? Locale.getDefault() : locale;
-    boolean phrases = speaksInPhrases();
     if (firstChunkEnd > 0) {
-      return SpeechChunker.chunkStartsFromFirstCut(text, chunkLocale, firstChunkEnd, phrases);
+      return SpeechChunker.chunkStartsFromFirstCut(text, chunkLocale, firstChunkEnd, false);
     }
-    return phrases ? SpeechChunker.chunkStarts(text, chunkLocale) : Collections.singletonList(0);
+    return Collections.singletonList(0);
   }
 
   /**

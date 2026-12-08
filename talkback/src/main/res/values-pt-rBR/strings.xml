@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Enviar texto longo uma frase de cada vez</string>
-    <string name="summary_pref_speak_in_phrases">Para mecanismos de fala que demoram a parar, como o Gryphon, para que um deslize interrompa o texto longo imediatamente. Muitos mecanismos fazem pausas mais longas entre frases enviadas separadamente, então deixe desativado se o seu mecanismo parar rápido.</string>
     <string name="battery_optimization_notification_title">A otimização da bateria pode parar SandFly</string>
     <string name="battery_optimization_notification_text">Neste telefone, a economia de bateria pode parar o SandFly depois que a tela é desligada, e ele fica em silêncio até ser reiniciado. Toque para abrir a otimização de bateria, escolha Todos os apps, encontre o SandFly e escolha Não otimizar.</string>
     <string name="title_pref_mute_speech_while_recording">Silencioso durante a gravação</string>

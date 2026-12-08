@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Posielať dlhý text po vetách</string>
-    <string name="summary_pref_speak_in_phrases">Pre rečové moduly, ktoré sa zastavujú pomaly, napríklad Gryphon, aby potiahnutie prstom hneď zastavilo dlhý text. Mnohé moduly robia dlhšie pauzy medzi samostatne odoslanými vetami, preto túto možnosť nechajte vypnutú, ak sa váš modul zastavuje rýchlo.</string>
     <string name="battery_optimization_notification_title">Optimalizácia batérie môže zastaviť SandFly</string>
     <string name="battery_optimization_notification_text">V tomto telefóne môže šetrič batérie po vypnutí obrazovky zastaviť SandFly a ten potom mlčí, kým sa znova nespustí. Klepnutím otvorte optimalizáciu batérie, vyberte Všetky aplikácie, nájdite SandFly a vyberte Neoptimalizovať.</string>
     <string name="title_pref_mute_speech_while_recording">Ticho pri nahrávaní</string>

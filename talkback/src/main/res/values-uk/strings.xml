@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Надсилати довгий текст по одному реченню</string>
-    <string name="summary_pref_speak_in_phrases">Для мовних механізмів, які повільно зупиняються, наприклад Gryphon, проведення пальцем убік зупиняє довгий текст одразу. Багато механізмів роблять довшу паузу між реченнями, надісланими окремо, тому вимкніть цю функцію, якщо ваша швидко зупиняється.</string>
     <string name="battery_optimization_notification_title">Оптимізація батареї може зупинити SandFly</string>
     <string name="battery_optimization_notification_text">На цьому телефоні режим економії заряду може зупинити SandFly після вимкнення екрана, і SandFly мовчатиме, доки його не буде перезапущено. Торкніться, щоб відкрити оптимізацію акумулятора, виберіть Усі програми, знайдіть SandFly і виберіть Не оптимізувати.</string>
     <string name="title_pref_mute_speech_while_recording">Тихо під час запису</string>

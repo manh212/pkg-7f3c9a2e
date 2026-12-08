@@ -1281,8 +1281,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">ದೀರ್ಘ ಪಠ್ಯವನ್ನು ಒಂದೊಂದೇ ವಾಕ್ಯವಾಗಿ ಕಳುಹಿಸಿ</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon ನಂತಹ ನಿಧಾನವಾಗಿ ನಿಲ್ಲುವ ಸ್ಪೀಚ್ ಎಂಜಿನ್‌ಗಳಿಗಾಗಿ, ಸ್ವೈಪ್ ಮಾಡಿದಾಗ ದೀರ್ಘ ಪಠ್ಯ ತಕ್ಷಣ ನಿಲ್ಲುತ್ತದೆ. ಅನೇಕ ಎಂಜಿನ್‌ಗಳು ಪ್ರತ್ಯೇಕವಾಗಿ ಕಳುಹಿಸಿದ ವಾಕ್ಯಗಳ ನಡುವೆ ಹೆಚ್ಚು ವಿರಾಮ ನೀಡುತ್ತವೆ, ಆದ್ದರಿಂದ ನಿಮ್ಮ ಎಂಜಿನ್ ಬೇಗ ನಿಲ್ಲುತ್ತಿದ್ದರೆ ಇದನ್ನು ಆಫ್ ಆಗಿಯೇ ಇರಿಸಿ.</string>
     <string name="battery_optimization_notification_title">ಬ್ಯಾಟರಿ ಆಪ್ಟಿಮೈಸೇಶನ್ SandFly ಅನ್ನು ನಿಲ್ಲಿಸಬಹುದು</string>
     <string name="battery_optimization_notification_text">ಈ ಫೋನ್‌ನಲ್ಲಿ, ಪರದೆಯು ಆಫ್ ಆದ ನಂತರ ಬ್ಯಾಟರಿ ಸೇವರ್ SandFly ಅನ್ನು ನಿಲ್ಲಿಸಬಹುದು, ಆದ್ದರಿಂದ ಅದನ್ನು ಮರುಪ್ರಾರಂಭಿಸುವವರೆಗೆ ಅದು ಮೌನವಾಗಿರುತ್ತದೆ. ಬ್ಯಾಟರಿ ಆಪ್ಟಿಮೈಸೇಶನ್ ತೆರೆಯಲು ಟ್ಯಾಪ್ ಮಾಡಿ, ಎಲ್ಲಾ ಅಪ್ಲಿಕೇಶನ್‌ಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ, SandFly ಅನ್ನು ಹುಡುಕಿ ಮತ್ತು ಆಪ್ಟಿಮೈಜ್ ಮಾಡಬೇಡಿ ಆಯ್ಕೆಮಾಡಿ.</string>
     <string name="title_pref_mute_speech_while_recording">ರೆಕಾರ್ಡಿಂಗ್ ಮಾಡುವಾಗ ನಿಶ್ಯಬ್ದ</string>

@@ -1266,8 +1266,6 @@
     <string name="voice_profile_delete">Vee uit</string>
     <string name="summary_pref_tts_engine_default">Stelselverstek</string>
     <string name="title_pref_speech_pitch">Spraaktoonhoogte</string>
-    <string name="title_pref_speak_in_phrases">Stuur lang teks een sin op ’n slag</string>
-    <string name="summary_pref_speak_in_phrases">Vir spraakenjins wat stadig stop, soos Gryphon, sodat ’n swiep lang teks dadelik stop. Baie enjins wag langer tussen sinne wat apart gestuur word, so laat dit af as joune vinnig stop.</string>
     <string name="battery_optimization_notification_title">Batteryoptimering kan SandFly stop</string>
     <string name="battery_optimization_notification_text">Op hierdie foon kan die batterybespaarder SandFly stop nadat die skerm afskakel, sodat dit stil bly totdat dit herbegin word. Tik om batteryoptimering oop te maak, kies Alle apps, soek SandFly en kies Moenie optimeer nie.</string>
     <string name="title_pref_mute_speech_while_recording">Stil tydens opname</string>

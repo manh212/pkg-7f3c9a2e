@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Senda langan texta eina setningu í einu</string>
-    <string name="summary_pref_speak_in_phrases">Fyrir talvélar sem eru lengi að stöðvast, til dæmis Gryphon, svo strokur stöðvi langan texta strax. Margar talvélar gera lengra hlé á milli setninga sem eru sendar sér, svo hafðu slökkt á þessu ef þín talvél stöðvast hratt.</string>
     <string name="battery_optimization_notification_title">Rafhlöðusparnaður getur stöðvað SandFly</string>
     <string name="battery_optimization_notification_text">Í þessum síma getur rafhlöðusparnaður stöðvað SandFly eftir að slokknar á skjánum, og þá er ekkert lesið upp fyrr en SandFly er endurræst. Ýttu til að opna rafhlöðusparnað, veldu „Öll forrit“, finndu SandFly og veldu „Ekki fínstilla“.</string>
     <string name="title_pref_mute_speech_while_recording">Hljóðlaust meðan tekið er upp</string>

@@ -1266,8 +1266,6 @@
     <string name="voice_profile_delete">Poista</string>
     <string name="summary_pref_tts_engine_default">Järjestelmän oletus</string>
     <string name="title_pref_speech_pitch">Puheen äänenkorkeus</string>
-    <string name="title_pref_speak_in_phrases">Lähetä pitkä teksti lause kerrallaan</string>
-    <string name="summary_pref_speak_in_phrases">Hitaasti pysähtyville puhemoottoreille, kuten Gryphonille, jotta pyyhkäisy pois pysäyttää pitkän tekstin heti. Monet moottorit pitävät pidemmän tauon erikseen lähetettyjen lauseiden välissä, joten pidä tämä pois päältä, jos käyttämäsi moottori pysähtyy nopeasti.</string>
     <string name="battery_optimization_notification_title">Akun optimointi voi pysäyttää SandFlyn</string>
     <string name="battery_optimization_notification_text">Tässä puhelimessa virransäästö voi pysäyttää SandFlyn, kun näyttö sammuu, jolloin puhe lakkaa, kunnes SandFly käynnistetään uudelleen. Avaa akun optimointi napauttamalla, valitse Kaikki sovellukset, etsi SandFly ja valitse Älä optimoi.</string>
     <string name="title_pref_mute_speech_while_recording">Hiljaa tallennuksen aikana</string>

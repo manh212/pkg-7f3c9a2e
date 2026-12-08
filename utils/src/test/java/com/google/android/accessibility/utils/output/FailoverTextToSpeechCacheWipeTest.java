@@ -24,6 +24,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.After;
 import org.junit.Before;
@@ -101,6 +103,28 @@ public class FailoverTextToSpeechCacheWipeTest {
         VoiceProfiles.create(prefs, "Reading", engineName, "80", "1.5", "0.9", true);
     prefs.edit().putString(VoiceProfiles.PREF_ACTIVE, id).apply();
     return id;
+  }
+
+  @Test
+  public void removedSentenceSettingCannotSplitDefaultOrProfileSpeech() {
+    prefs.edit().putBoolean(FailoverTextToSpeech.PREF_SPEAK_IN_PHRASES_KEY, true).commit();
+    engineWithCache();
+    String text = "A complete sentence that is deliberately long enough for splitting. ".repeat(8);
+    assertEquals(List.of(0), chunkStarts(text, 0));
+    String id = createActiveProfile("com.example.engine");
+    VoiceProfiles.setActive(VoiceProfiles.read(prefs, id));
+    assertTrue(VoiceProfiles.active().phrases());
+    assertEquals(List.of(0), chunkStarts(text, 0));
+    assertEquals(List.of(0, 66), chunkStarts(text, 66));
+  }
+
+  private List<Integer> chunkStarts(String text, int firstCut) {
+    return ReflectionHelpers.callInstanceMethod(
+        engine,
+        "speechChunkStarts",
+        ClassParameter.from(CharSequence.class, text),
+        ClassParameter.from(Locale.class, Locale.US),
+        ClassParameter.from(int.class, firstCut));
   }
 
   @Test

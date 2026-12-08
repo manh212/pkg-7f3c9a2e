@@ -1279,8 +1279,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">ଲମ୍ବା ପାଠ ଥରକେ ଗୋଟିଏ ବାକ୍ୟ କରି ପଠାନ୍ତୁ</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon ପରି ଧୀରେ ବନ୍ଦ ହେଉଥିବା ସ୍ପିଚ୍ ଇଞ୍ଜିନ୍ ପାଇଁ, ଯାହାଫଳରେ ସ୍ୱାଇପ୍ କଲେ ଲମ୍ବା ଟେକ୍ସଟ୍ ତୁରନ୍ତ ବନ୍ଦ ହୁଏ। ଅନେକ ଇଞ୍ଜିନ୍ ଅଲଗା ଭାବେ ପଠାଯାଇଥିବା ବାକ୍ୟ ମଧ୍ୟରେ ଅଧିକ ସମୟ ବିରତି ନିଅନ୍ତି, ତେଣୁ ଆପଣଙ୍କ ଇଞ୍ଜିନ୍ ଶୀଘ୍ର ବନ୍ଦ ହେଉଥିଲେ ଏହାକୁ ବନ୍ଦ ରଖନ୍ତୁ।</string>
     <string name="battery_optimization_notification_title">ବ୍ୟାଟେରୀ ଅପ୍ଟିମାଇଜେସନ୍ SandFlyକୁ ବନ୍ଦ କରିପାରେ</string>
     <string name="battery_optimization_notification_text">ଏହି ଫୋନରେ, ସ୍କ୍ରିନ୍ ବନ୍ଦ ହେବା ପରେ ବ୍ୟାଟେରୀ ସେଭର୍ SandFly କୁ ବନ୍ଦ କରିପାରେ, ତେଣୁ ପୁଣି ଆରମ୍ଭ ନହେବା ପର୍ଯ୍ୟନ୍ତ ଏହା କିଛି କହେ ନାହିଁ। ବ୍ୟାଟେରୀ ଅପ୍ଟିମାଇଜେସନ୍ ଖୋଲିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ, ସମସ୍ତ ଆପ୍ ବାଛନ୍ତୁ, SandFly ଖୋଜନ୍ତୁ ଏବଂ ଅପ୍ଟିମାଇଜ୍ କରନ୍ତୁ ନାହିଁ ବାଛନ୍ତୁ।</string>
     <string name="title_pref_mute_speech_while_recording">ରେକର୍ଡିଂ କରିବା ସମୟରେ ଶାନ୍ତ</string>

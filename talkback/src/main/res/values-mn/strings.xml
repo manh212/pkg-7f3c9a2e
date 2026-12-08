@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Урт текстийг өгүүлбэр өгүүлбэрээр илгээх</string>
-    <string name="summary_pref_speak_in_phrases">Gryphon зэрэг удаан зогсдог ярианы хөдөлгүүрт зориулсан бөгөөд шудрахад урт текст шууд зогсоно. Олон хөдөлгүүр тусад нь илгээсэн өгүүлбэрүүдийн хооронд удаан завсарладаг тул таны хөдөлгүүр хурдан зогсдог бол үүнийг унтраастай үлдээнэ үү.</string>
     <string name="battery_optimization_notification_title">Батерейг оновчлох нь SandFly-г зогсоох боломжтой</string>
     <string name="battery_optimization_notification_text">Энэ утсанд дэлгэц унтарсны дараа батарей хэмнэгч SandFly-г зогсоож болох бөгөөд дахин эхлүүлэх хүртэл юу ч хэлэхгүй. Батарейны оновчлолыг нээхийн тулд товшоод, «Бүх апп»-ыг сонгож, SandFly-г олоод «Оновчлохгүй»-г сонгоно уу.</string>
     <string name="title_pref_mute_speech_while_recording">Бичлэг хийж байхдаа чимээгүй</string>

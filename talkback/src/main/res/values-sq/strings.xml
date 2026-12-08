@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">Dërgo tekstin e gjatë fjali pas fjalie</string>
-    <string name="summary_pref_speak_in_phrases">Për motorët e të folurit që ndalen ngadalë, si Gryphon, që një rrëshqitje ta ndalë menjëherë tekstin e gjatë. Shumë motorë bëjnë pauza më të gjata mes fjalive të dërguara veçmas, prandaj lëreni të çaktivizuar nëse motori juaj ndalet shpejt.</string>
     <string name="battery_optimization_notification_title">Optimizimi i baterisë mund të ndalojë SandFly</string>
     <string name="battery_optimization_notification_text">Në këtë telefon, kursyesi i baterisë mund ta ndalojë SandFly pasi fiket ekrani, kështu që SandFly hesht derisa të riniset. Prekni për të hapur optimizimin e baterisë, zgjidhni Të gjitha aplikacionet, gjeni SandFly dhe zgjidhni Mos optimizo.</string>
     <string name="title_pref_mute_speech_while_recording">I qetë gjatë regjistrimit</string>

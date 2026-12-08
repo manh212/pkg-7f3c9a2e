@@ -171,6 +171,7 @@ data class RuleAction(val type: Type, val value: String = "", val number: Int = 
     ALWAYS_READ,
     /** It is read with the voice profile whose ID is [value], or SandFly's voice when empty. */
     VOICE,
+    AUDIO_STREAM,
   }
 
   fun toJson(): JSONObject =
@@ -260,6 +261,7 @@ data class RuleEffects(
   val alwaysRead: Boolean = false,
   /** The voice profile to read with, as in [AppSettings.voiceProfile], or null for no change. */
   val voiceProfile: String? = null,
+  val audioStream: String? = null,
   /** The names of the rules that applied, for the history. */
   val ruleNames: List<String> = emptyList(),
 ) {
@@ -283,6 +285,9 @@ data class RuleEffects(
               RuleAction.Type.PRIORITY -> effects.copy(priority = true)
               RuleAction.Type.ALWAYS_READ -> effects.copy(alwaysRead = true)
               RuleAction.Type.VOICE -> effects.copy(voiceProfile = action.value)
+              RuleAction.Type.AUDIO_STREAM -> if (action.value.isEmpty() ||
+                action.value in com.google.android.accessibility.utils.output.FailoverTextToSpeech.STREAM_VALUES
+              ) effects.copy(audioStream = action.value) else effects
             }
         }
         effects = effects.copy(ruleNames = effects.ruleNames + rule.name)

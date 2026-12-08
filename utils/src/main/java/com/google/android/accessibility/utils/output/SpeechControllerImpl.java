@@ -2905,10 +2905,9 @@ public class SpeechControllerImpl implements SpeechController {
     // Utterance ID, stream, and volume override item params. An utterance may name its own
     // stream, as bilingual speech does when the user picked one for it.
     String streamValue = params.get(SPEECH_PARAM_AUDIO_STREAM);
-    final int stream =
-        streamValue != null && FailoverTextToSpeech.STREAM_VALUES.contains(streamValue)
-            ? FailoverTextToSpeech.audioStreamForValue(streamValue)
-            : FailoverTextToSpeech.getSpeechAudioStream(mContext);
+    final int stream = FailoverTextToSpeech.audioStreamForValue(
+        FailoverTextToSpeech.profileSpeechStream(
+            mContext, params.getOrDefault(SPEECH_PARAM_VOICE_PROFILE, ""), streamValue));
     params.put(Engine.KEY_PARAM_UTTERANCE_ID, feedbackItem.getUtteranceId());
     params.put(Engine.KEY_PARAM_STREAM, String.valueOf(stream));
     params.put(Engine.KEY_PARAM_VOLUME, String.valueOf(volume));

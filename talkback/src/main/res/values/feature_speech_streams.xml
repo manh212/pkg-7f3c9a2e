@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <string name="feature_speech_stream_default" tools:ignore="MissingTranslation">Theo mặc định</string>
+  <string-array name="feature_speech_stream_entries">
+    <item>@string/feature_speech_stream_default</item>
+    <item>@string/timer_stream_accessibility</item>
+    <item>@string/timer_stream_media</item>
+    <item>@string/timer_stream_ring</item>
+    <item>@string/speech_stream_call</item>
+  </string-array>
+  <string-array name="feature_speech_stream_values" translatable="false">
+    <item></item>
+    <item>accessibility</item>
+    <item>media</item>
+    <item>ring</item>
+    <item>call</item>
+  </string-array>
+</resources>

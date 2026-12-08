@@ -216,16 +216,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <!--
-      Source: Title for the "speak long text in phrases" toggle.
-      Description: When on, Meridian sends long text to the speech engine as separate phrases. [CHAR LIMIT=NONE]
-    -->
-    <string name="title_pref_speak_in_phrases">Send long text a sentence at a time</string>
-    <!--
-      Source: Summary for the "speak long text in phrases" toggle.
-      Description: Explains what sending long text as phrases does, and why to turn it off. [CHAR LIMIT=NONE]
-    -->
-    <string name="summary_pref_speak_in_phrases">For speech engines that are slow to stop, such as Gryphon, so swiping away stops long text at once. Many engines pause longer between sentences sent separately, so leave this off if yours stops quickly.</string>
     <!-- Title of the notification shown once on phones whose battery saver can stop Meridian, when battery optimization is on for it. [CHAR LIMIT=NONE] -->
     <string name="battery_optimization_notification_title">Battery optimization can stop Meridian</string>
     <!-- Text of the notification shown once on phones whose battery saver can stop Meridian. Tapping it opens the system list of battery optimization. [CHAR LIMIT=NONE] -->

@@ -1266,8 +1266,6 @@
     <string name="voice_profile_delete">Izbriši</string>
     <string name="summary_pref_tts_engine_default">Zadano u sistemu</string>
     <string name="title_pref_speech_pitch">Visina glasa</string>
-    <string name="title_pref_speak_in_phrases">Slanje dugog teksta po jednu rečenicu</string>
-    <string name="summary_pref_speak_in_phrases">Za govorne mehanizme koji se sporo zaustavljaju, npr. Gryphon, kako bi prevlačenje odmah zaustavilo dugi tekst. Mnogi mehanizmi prave dužu pauzu između zasebno poslanih rečenica, pa ovo ostavite isključenim ako se vaš brzo zaustavlja.</string>
     <string name="battery_optimization_notification_title">Optimizacija baterije može zaustaviti SandFly</string>
     <string name="battery_optimization_notification_text">Na ovom telefonu ušteda baterije može zaustaviti SandFly nakon isključivanja ekrana, pa se ništa ne izgovara dok se ponovo ne pokrene. Dodirnite da otvorite optimizaciju baterije, odaberite Sve aplikacije, pronađite SandFly i odaberite Ne optimiziraj.</string>
     <string name="title_pref_mute_speech_while_recording">Bez govora tokom snimanja</string>

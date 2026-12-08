@@ -1280,8 +1280,6 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="title_pref_speak_in_phrases">გრძელი ტექსტის წინადადებებად გაგზავნა</string>
-    <string name="summary_pref_speak_in_phrases">მეტყველების ძრავებისთვის, რომლებიც ნელა ჩერდება, მაგალითად Gryphon, რომ გადაფურცვლამ გრძელი ტექსტი მაშინვე შეაჩეროს. ბევრი ძრავა ცალ-ცალკე გაგზავნილ წინადადებებს შორის უფრო დიდ პაუზას აკეთებს, ამიტომ დატოვეთ გამორთული, თუ თქვენი ძრავა სწრაფად ჩერდება.</string>
     <string name="battery_optimization_notification_title">ბატარეის ოპტიმიზაციამ შეიძლება SandFly შეაჩეროს</string>
     <string name="battery_optimization_notification_text">ამ ტელეფონზე ბატარეის დამზოგმა შეიძლება ეკრანის გამორთვის შემდეგ SandFly შეაჩეროს და ის ხელახლა გაშვებამდე აღარაფერს წაიკითხავს. შეეხეთ ბატარეის ოპტიმიზაციის გასახსნელად, აირჩიეთ „ყველა აპი“, იპოვეთ SandFly და აირჩიეთ „არ მოხდეს ოპტიმიზაცია“.</string>
     <string name="title_pref_mute_speech_while_recording">ჩუმად ჩაწერისას</string>

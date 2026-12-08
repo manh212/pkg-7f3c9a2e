@@ -1266,8 +1266,6 @@
     <string name="voice_profile_delete">Supprimer</string>
     <string name="summary_pref_tts_engine_default">Valeur par défaut du système</string>
     <string name="title_pref_speech_pitch">Hauteur de la voix</string>
-    <string name="title_pref_speak_in_phrases">Envoyer les longs textes une phrase à la fois</string>
-    <string name="summary_pref_speak_in_phrases">Pour les moteurs de synthèse vocale lents à s\'arrêter, comme Gryphon, afin qu\'un balayage arrête immédiatement les longs textes. De nombreux moteurs font une pause plus longue entre les phrases envoyées séparément; laissez donc cette option désactivée si votre moteur s\'arrête rapidement.</string>
     <string name="battery_optimization_notification_title">L\'optimisation de la pile peut arrêter SandFly</string>
     <string name="battery_optimization_notification_text">Sur ce téléphone, l\'économiseur de pile peut arrêter SandFly après l\'extinction de l\'écran, et SandFly reste alors muet jusqu\'à son redémarrage. Touchez pour ouvrir l\'optimisation de la pile, choisissez Toutes les applications, trouvez SandFly et choisissez Ne pas optimiser.</string>
     <string name="title_pref_mute_speech_while_recording">Silence pendant l\'enregistrement</string>
