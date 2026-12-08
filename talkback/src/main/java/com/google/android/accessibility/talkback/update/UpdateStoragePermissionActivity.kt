@@ -6,8 +6,16 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.KeyboardStore
+import com.google.android.accessibility.talkback.appstore.PendingPluginUpdates
+import com.google.android.accessibility.talkback.appstore.PluginManager
 
 class UpdateStoragePermissionActivity : Activity() {
+  companion object {
+    internal const val EXTRA_STORE_UPDATES = "selected_store_updates"
+    internal const val EXTRA_APP_BUILD = "selected_app_build"
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     if (savedInstanceState == null) requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
@@ -18,7 +26,20 @@ class UpdateStoragePermissionActivity : Activity() {
     if (requestCode != 1) return
     val url = intent.getStringExtra(UpdateReceiver.EXTRA_DOWNLOAD_URL)
     if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && url != null) {
-      Updater.install(applicationContext, url)
+      val selected = intent.getStringExtra(EXTRA_STORE_UPDATES)
+      if (selected == null) {
+        Updater.install(applicationContext, url)
+      } else {
+        val releases = runCatching { PendingPluginUpdates.decode(selected).values }.getOrNull()
+        if (releases != null) {
+          Updater.installBatch(applicationContext, releases.map { release ->
+            KeyboardStore.StoreUpdate(release, release.name ?: release.id,
+              PluginManager.installedVersion(this, release.id))
+          }, UpdateInfo(intent.getIntExtra(EXTRA_APP_BUILD, 0), url, emptyList()))
+        } else {
+          Toast.makeText(this, R.string.update_install_failed, Toast.LENGTH_LONG).show()
+        }
+      }
     } else {
       Toast.makeText(this, R.string.update_storage_permission, Toast.LENGTH_LONG).show()
     }

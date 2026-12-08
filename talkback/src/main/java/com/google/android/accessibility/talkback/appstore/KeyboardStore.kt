@@ -9,6 +9,8 @@ import androidx.lifecycle.MutableLiveData
 import com.google.android.accessibility.talkback.R
 import java.io.IOException
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import com.google.android.libraries.accessibility.utils.log.LogUtils
 
 internal object KeyboardStore {
   enum class Stage {
@@ -39,6 +41,30 @@ internal object KeyboardStore {
   val state = MutableLiveData(State())
   private val executor = Executors.newSingleThreadExecutor()
   private val mainHandler = Handler(Looper.getMainLooper())
+  private val resuming = AtomicBoolean()
+
+  @JvmStatic
+  fun resumePendingHostUpdates(context: Context) {
+    if (!resuming.compareAndSet(false, true)) return
+    val app = context.applicationContext
+    executor.execute {
+      try {
+        for (release in PendingPluginUpdates.ready(app)) {
+          try {
+            if (PluginManager.installedVersion(app, release.id) < release.revision) {
+              installPluginBlocking(app, release)
+            }
+            PendingPluginUpdates.completed(app, release.id, release.revision)
+          } catch (error: Exception) {
+            LogUtils.e("KeyboardStore", "Cannot resume selected update %s: %s", release.id, error)
+            state.postValue((state.value ?: State()).copy(failure = true))
+          }
+        }
+      } finally {
+        resuming.set(false)
+      }
+    }
+  }
 
   fun refresh(context: Context) {
     val current = state.value ?: State()
@@ -46,7 +72,7 @@ internal object KeyboardStore {
     val app = context.applicationContext
     state.value = current.copy(fetching = true, unavailable = false, failure = false)
     executor.execute {
-      val fetched = runCatching { KeyboardCatalog(app).fetchAll() }
+      val fetched = runCatching { KeyboardCatalog(app).fetchAll(includeIncompatible = true) }
       val allPlugins = fetched.getOrDefault(current.pluginReleases)
       val keyboardReleases =
         allPlugins.values.mapNotNull { pr -> pr.toKeyboardRelease()?.let { pr.module!! to it } }.toMap()
@@ -91,7 +117,7 @@ internal object KeyboardStore {
     if (!hasInstalledModule && installedPlugins.isEmpty()) {
       return emptyList()
     }
-    val allPlugins = KeyboardCatalog(app).fetchAll()
+    val allPlugins = KeyboardCatalog(app).fetchAll(includeIncompatible = true)
     val keyboardReleases =
       allPlugins.values.mapNotNull { pr -> pr.toKeyboardRelease()?.let { pr.module!! to it } }.toMap()
     val current = state.value ?: State()
@@ -138,6 +164,7 @@ internal object KeyboardStore {
     val cached = state.value?.pluginReleases ?: emptyMap()
     try {
       performInstallBlocking(app, release, cached, onStage)
+      PendingPluginUpdates.completed(app, release.id, release.revision)
     } finally {
       syncIntegrations(app)
     }
@@ -149,6 +176,7 @@ internal object KeyboardStore {
     cachedReleases: Map<String, KeyboardCatalog.PluginRelease>,
     onStage: (Stage, Int?) -> Unit,
   ) {
+    if (!release.isCompatible) throw IOException("The package requires a newer Meridian host")
     val catalog = KeyboardCatalog(app)
     val dependency = FeaturePlugins.packageDependency(release.id, release.minHostApi)
     if (dependency != null && !PluginManager.isInstalled(app, dependency)) {
@@ -200,6 +228,7 @@ internal object KeyboardStore {
       performInstallBlocking(app, release, pending.pluginReleases) { stage, pct ->
         state.postValue(pending.copy(stage = stage, progress = pct))
       }
+      PendingPluginUpdates.completed(app, release.id, release.revision)
     }
   }
 
@@ -223,6 +252,7 @@ internal object KeyboardStore {
         }
         PluginManager.remove(app, pluginId)
       }
+      PendingPluginUpdates.cancel(app, pluginId)
     }
   }
 

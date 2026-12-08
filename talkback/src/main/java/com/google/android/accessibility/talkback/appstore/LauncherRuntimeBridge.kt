@@ -132,13 +132,24 @@ object LauncherRuntimeBridge {
   }
 
   @JvmStatic
-  fun isRecording(): Boolean = runtime?.isRecording() == true
+  fun isRecording(): Boolean = recordingSafely(runtime)
+
+  private fun recordingSafely(active: MeridianLauncherRuntime?): Boolean =
+    try {
+      active?.isRecording() == true
+    } catch (error: RuntimeException) {
+      reportError(error)
+      false
+    } catch (error: LinkageError) {
+      reportError(error)
+      false
+    }
 
   @JvmStatic
   fun onUserClick(node: AccessibilityNodeInfo) {
     val active = runtime ?: return
-    if (!active.isRecording()) return
     try {
+      if (!active.isRecording()) return
       active.onUserClick(node)
     } catch (e: RuntimeException) {
       reportError(e)
@@ -150,9 +161,9 @@ object LauncherRuntimeBridge {
   @JvmStatic
   fun stop() {
     val old = runtime
-    val wasRecording = old?.isRecording() == true
     runtime = null
     version = 0
+    val wasRecording = recordingSafely(old)
     runCatching { old?.disconnect() }.onFailure { reportError(it) }
     setMacroFeedbackSuppressed(false)
     if (wasRecording) TalkBackService.getInstance()?.updateDoubleTapFlag()

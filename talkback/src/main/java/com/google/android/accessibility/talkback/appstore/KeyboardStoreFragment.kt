@@ -26,6 +26,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.update.Updater
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -343,7 +344,17 @@ class KeyboardStoreFragment : Fragment() {
     )
 
     if (!isWorking && supported && !busy) {
-      if (!installed && release != null) {
+      if (release != null && !release.isCompatible) {
+        ViewCompat.addAccessibilityAction(card, getString(R.string.plugin_update_requires_host)) { _, _ ->
+          activity?.let { Updater.checkManually(it) }
+          true
+        }
+      } else if (installed && release != null && release.revision > installedRev) {
+        ViewCompat.addAccessibilityAction(card, getString(R.string.keyboard_store_btn_update_short)) { _, _ ->
+          KeyboardStore.installPlugin(requireContext(), release)
+          true
+        }
+      } else if (!installed && release != null) {
         ViewCompat.addAccessibilityAction(card, getString(R.string.keyboard_store_btn_install_short)) { _, _ ->
           KeyboardStore.installPlugin(requireContext(), release)
           true

@@ -28,6 +28,16 @@ class KeyboardCatalogTest {
   }
 
   @Test
+  fun updateDiscoveryRetainsPackagesBlockedByTheCurrentHost() {
+    val releases = KeyboardCatalog.parseAll(json(vietnameseMinHostApi = 19), hostApiVersion = 18,
+      includeIncompatible = true)
+
+    assertEquals(19, releases.getValue("vietnamese_keyboard").minHostApi)
+    assertFalse(releases.getValue("vietnamese_keyboard").isCompatible)
+    assertEquals(3, releases.getValue("braille_keyboard").revision)
+  }
+
+  @Test
   fun rejectsUnsupportedSchemaOrInvalidMetadata() {
     assertThrows(IllegalArgumentException::class.java) {
       KeyboardCatalog.parse(json().replace("\"schema\": 2", "\"schema\": 1"), hostApiVersion = 1)

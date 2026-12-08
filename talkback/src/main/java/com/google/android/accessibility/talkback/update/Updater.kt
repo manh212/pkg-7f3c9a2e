@@ -37,6 +37,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.NotificationCompat
@@ -48,6 +49,7 @@ import androidx.preference.PreferenceFragmentCompat
 import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.KeyboardStore
+import com.google.android.accessibility.talkback.appstore.PendingPluginUpdates
 import com.google.android.accessibility.talkback.migration.AppIdMove
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
 import com.google.android.accessibility.utils.preference.BasePreferencesActivity
@@ -385,13 +387,16 @@ object Updater {
             R.string.update_store_dialog_summary,
             item.release.versionName,
             item.installedRevision,
-          )
+          ) + if (!item.release.isCompatible) "\n\n" + activity.getString(R.string.plugin_update_requires_host) else ""
         )
         .setPositiveButton(R.string.update_multi_dialog_update) { _, _ ->
           installBatch(activity, listOf(item), null)
         }
         .setNegativeButton(R.string.update_dialog_cancel) { dialog, _ -> dialog.dismiss() }
         .setCancelable(true)
+    if (!item.release.isCompatible) {
+      builder.setPositiveButton(R.string.update_dialog_close, null)
+    }
     val changelog = item.release.changelog
     if (!changelog.isNullOrBlank()) {
       builder.setNeutralButton(R.string.update_dialog_changelog) { _, _ ->
@@ -435,7 +440,7 @@ object Updater {
               R.string.update_item_store_app,
               item.displayName,
               item.release.versionName,
-            )
+            ) + if (!item.release.isCompatible) " — " + activity.getString(R.string.plugin_update_requires_host) else ""
           isChecked = true
           minHeight = minRowHeight
           setOnCheckedChangeListener { _, isChecked -> checked[index] = isChecked }
@@ -482,6 +487,12 @@ object Updater {
       )
     }
 
+    if (storeItems.any { !it.release.isCompatible }) {
+      container.addView(TextView(activity).apply {
+        setText(R.string.plugin_update_select_host)
+        setPadding(0, (12 * density).toInt(), 0, 0)
+      })
+    }
     val scroll = ScrollView(activity).apply { addView(container) }
     A11yAlertDialogWrapper.materialDialogBuilder(activity)
       .setTitle(activity.getString(R.string.update_multi_dialog_title, total))
@@ -555,6 +566,12 @@ object Updater {
     storeUpdates: List<KeyboardStore.StoreUpdate>,
     appUpdate: UpdateInfo?,
   ) {
+    val deferred = storeUpdates.filter { !it.release.isCompatible }
+    if (deferred.isNotEmpty() && appUpdate == null) {
+      toast(context, R.string.plugin_update_select_host, Toast.LENGTH_LONG)
+      return
+    }
+    val immediate = storeUpdates.filter { it.release.isCompatible }
     if (storeUpdates.isEmpty() && appUpdate != null) {
       install(context, appUpdate.downloadUrl)
       return
@@ -567,6 +584,9 @@ object Updater {
       appContext.startActivity(
         Intent(appContext, UpdateStoragePermissionActivity::class.java)
           .putExtra(UpdateReceiver.EXTRA_DOWNLOAD_URL, appUpdate.downloadUrl)
+          .putExtra(UpdateStoragePermissionActivity.EXTRA_STORE_UPDATES,
+            PendingPluginUpdates.encode(storeUpdates.map { it.release }))
+          .putExtra(UpdateStoragePermissionActivity.EXTRA_APP_BUILD, appUpdate.build)
           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       )
       return
@@ -583,7 +603,7 @@ object Updater {
       var succeeded = 0
       var failed = 0
       try {
-        storeUpdates.forEachIndexed { idx, item ->
+        immediate.forEachIndexed { idx, item ->
           val step = idx + 1
           val dlTitle =
             appContext.getString(R.string.update_batch_downloading, step, totalSteps, item.displayName)
@@ -646,7 +666,9 @@ object Updater {
             }
           var keepApk = false
           try {
-            keepApk = installApk(appContext, apk, saveDownload)
+            keepApk = installApk(appContext, apk, saveDownload) {
+              PendingPluginUpdates.remember(appContext, deferred.map { it.release })
+            }
             succeeded++
           } finally {
             if (!keepApk) {
@@ -872,7 +894,9 @@ object Updater {
 
   private class WrongPackageException(message: String) : Exception(message)
 
-  private fun installApk(context: Context, apk: File, saveDownload: Boolean): Boolean {
+  private fun installApk(
+    context: Context, apk: File, saveDownload: Boolean, beforeInstall: () -> Unit = {},
+  ): Boolean {
     val info = readArchive(context, apk)
     val apkPackage = info?.packageName
     val kind =
@@ -891,6 +915,7 @@ object Updater {
       }
       AppIdMove.InstallKind.UPDATE -> {}
     }
+    beforeInstall()
     if (UpdateDownloads.saveIfRequested(context, apk, saveDownload) != null) {
       mainHandler.post { toast(context, R.string.update_saved_downloads, Toast.LENGTH_LONG) }
     }

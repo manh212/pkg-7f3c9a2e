@@ -15,6 +15,7 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.update.Updater
 import com.google.android.material.button.MaterialButton
 
 class KeyboardStoreDetailFragment : Fragment() {
@@ -93,6 +94,7 @@ class KeyboardStoreDetailFragment : Fragment() {
   override fun onResume() {
     super.onResume()
     render(KeyboardStore.state.value ?: KeyboardStore.State())
+    KeyboardStore.refresh(requireContext())
   }
 
   private fun render(state: KeyboardStore.State) {
@@ -173,6 +175,16 @@ class KeyboardStoreDetailFragment : Fragment() {
       !supported -> {
         primaryButton.setText(R.string.keyboard_store_requires_android_11)
         primaryButton.isEnabled = false
+      }
+      release != null && !release.isCompatible -> {
+        primaryButton.setText(R.string.plugin_update_requires_host)
+        primaryButton.isEnabled = !busy
+        primaryButton.setOnClickListener { activity?.let { Updater.checkManually(it) } }
+      }
+      installed && release != null && release.revision > installedRev -> {
+        primaryButton.text = getString(R.string.keyboard_store_btn_update_to, release.versionName)
+        primaryButton.isEnabled = !busy
+        primaryButton.setOnClickListener { KeyboardStore.installPlugin(requireContext(), release) }
       }
       !installed && release != null -> {
         primaryButton.text =

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugin_update_requires_host">Cần cập nhật Meridian trước</string>
+    <string name="plugin_update_select_host">Hãy chọn cập nhật Meridian cùng các ứng dụng này. Sau khi Meridian được cập nhật, hệ thống sẽ tiếp tục cài các bản cập nhật đã chọn.</string>
+</resources>

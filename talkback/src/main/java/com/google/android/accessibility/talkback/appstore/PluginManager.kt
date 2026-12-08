@@ -324,6 +324,7 @@ object PluginManager {
   @JvmStatic
   fun classLoaderFor(context: Context, pluginId: String): ClassLoader? {
     init(context)
+    if (PendingPluginUpdates.isAwaiting(context, pluginId)) return null
     synchronized(lock) {
       val root = pluginDir(context, pluginId)
       var state = readState(root) ?: return null

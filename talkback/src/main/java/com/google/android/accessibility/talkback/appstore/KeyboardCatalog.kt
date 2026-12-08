@@ -25,7 +25,10 @@ internal class KeyboardCatalog(private val context: Context) {
     val description: String? = null,
     val highlights: String? = null,
     val changelog: String? = null,
-  )
+  ) {
+    val isCompatible: Boolean
+      get() = minHostApi <= PluginManager.HOST_API_VERSION
+  }
 
   data class PluginRelease(
     val id: String,
@@ -44,6 +47,9 @@ internal class KeyboardCatalog(private val context: Context) {
     val highlights: String? = null,
     val changelog: String? = null,
   ) {
+    val isCompatible: Boolean
+      get() = minHostApi <= PluginManager.HOST_API_VERSION
+
     fun toKeyboardRelease(): Release? {
       val mod = module ?: return null
       return Release(
@@ -73,7 +79,7 @@ internal class KeyboardCatalog(private val context: Context) {
   fun fetch(): Map<KeyboardModule, Release> =
     fetchAll().values.mapNotNull { pr -> pr.toKeyboardRelease()?.let { pr.module!! to it } }.toMap()
 
-  fun fetchAll(): Map<String, PluginRelease> {
+  fun fetchAll(includeIncompatible: Boolean = false): Map<String, PluginRelease> {
     val connection = URL("$root/catalog.json").openConnection() as HttpURLConnection
     try {
       connection.connectTimeout = 15_000
@@ -93,7 +99,7 @@ internal class KeyboardCatalog(private val context: Context) {
           }
           output.toByteArray()
         }
-      return parseAll(bytes.toString(Charsets.UTF_8), PluginManager.HOST_API_VERSION)
+      return parseAll(bytes.toString(Charsets.UTF_8), PluginManager.HOST_API_VERSION, includeIncompatible)
     } finally {
       connection.disconnect()
     }
@@ -150,6 +156,7 @@ internal class KeyboardCatalog(private val context: Context) {
     internal fun parseAll(
       json: String,
       hostApiVersion: Int = PluginManager.HOST_API_VERSION,
+      includeIncompatible: Boolean = false,
     ): Map<String, PluginRelease> {
       val catalog = JSONObject(json)
       require(catalog.getInt("schema") == 2) { "Unsupported plugin catalog schema" }
@@ -170,7 +177,7 @@ internal class KeyboardCatalog(private val context: Context) {
         val bytes = item.getLong("bytes")
         val sha256 = item.getString("sha256")
         val defaultType = if (module != null) PluginManager.TYPE_KEYBOARD else PluginManager.TYPE_APP
-        if (minHostApi > hostApiVersion) continue
+        if (!includeIncompatible && minHostApi > hostApiVersion) continue
         val type =
           if (item.optBoolean("feature") && minHostApi >= 3 && module == null) {
             PluginManager.TYPE_FEATURE

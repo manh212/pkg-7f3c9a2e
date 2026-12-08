@@ -56,6 +56,7 @@ public class TalkBackApplication extends Application {
     // Only Backtalk's main process imports them, not the notification reply's.
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P
         || getPackageName().equals(Application.getProcessName())) {
+      com.google.android.accessibility.talkback.appstore.KeyboardStore.resumePendingHostUpdates(this);
       AccessibilityBindingDiagnostics.onApplicationCreate(this);
       com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver.register(this);
       KeyboardModule.syncComponents(this);
