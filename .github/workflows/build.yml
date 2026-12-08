@@ -290,6 +290,30 @@ jobs:
             --apk build/outputs/meridian-apks/meridian-phone-debug.apk \
             --stubs build/outputs/meridian-apks/meridian-host-stubs.jar
 
+      - name: Verify every compatible Store package against the packaged APK
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/store-compatibility"
+          mkdir -p "$out"
+          gh release download plugins-v1 --repo manh212/meridian-data --pattern catalog.json --dir "$out" --clobber
+          host_api=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1))')
+          android_jar=$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -n 1)
+          python3 scripts/check_store_compatibility.py \
+            --apk build/outputs/meridian-apks/meridian-phone-debug.apk \
+            --android-jar "$android_jar" --host-api "$host_api" \
+            --catalog "$out/catalog.json" \
+            --package-base https://github.com/manh212/meridian-data/releases/download/plugins-v1 \
+            --report "$out/report.json" 2>&1 | tee "$out/check.log"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: store-compatibility
+          path: ${{ runner.temp }}/store-compatibility
+          if-no-files-found: ignore
+
       - name: Verify activation obfuscation in the APK
         run: |
           set -o pipefail
@@ -365,10 +389,24 @@ jobs:
           for type in PluginAppHost MeridianLauncherHost; do
             grep -Fxq "com/google/android/accessibility/talkback/appstore/$type.class" <<< "$entries"
           done
+          python3 - <<'PYTHON'
+          import hashlib, json, os, re
+          from pathlib import Path
+          from zipfile import ZipFile
+          apk = Path("build/outputs/meridian-apks/meridian-phone-debug.apk")
+          contract = {"source_commit": os.environ["GITHUB_SHA"],
+                      "host_api": int(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1)),
+                      "apk_sha256": hashlib.file_digest(apk.open("rb"), "sha256").hexdigest()}
+          with ZipFile("build/outputs/meridian-apks/meridian-plugin-compatibility.zip", "w") as archive:
+              archive.writestr("contract.json", json.dumps(contract))
+              for name in ("check_store_compatibility.py", "check_plugin_host_abi.py", "export_plugin_host_stubs.py"):
+                  archive.write(Path("scripts") / name, name)
+          PYTHON
+          compatibility=build/outputs/meridian-apks/meridian-plugin-compatibility.zip
           if gh release view host-sdk-v1 --repo "$repo" > /dev/null 2>&1; then
-            gh release upload host-sdk-v1 "$stubs" --repo "$repo" --clobber
+            gh release upload host-sdk-v1 "$stubs" "$compatibility" --repo "$repo" --clobber
           else
-            gh release create host-sdk-v1 "$stubs" --repo "$repo" --prerelease --latest=false \
+            gh release create host-sdk-v1 "$stubs" "$compatibility" --repo "$repo" --prerelease --latest=false \
               --title "Meridian Plugin Host ABI Stubs (v1)" --notes "Compile-only ABI stubs for independent plugin builds."
           fi
 

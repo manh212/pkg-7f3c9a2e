@@ -36,7 +36,7 @@ def read_uleb128(data: bytes, pos: int):
     return result, pos
 
 
-def parse_dex(data: bytes):
+def parse_dex(data: bytes, with_references=False):
     if len(data) < 112 or not data.startswith(b"dex\n"):
         raise ValueError("Invalid DEX header")
     (
@@ -132,6 +132,8 @@ def parse_dex(data: bytes):
                 idx += diff
                 declared_methods.add(methods[idx])
 
+    if with_references:
+        return defined_classes, declared_fields, declared_methods, set(types), set(fields), set(methods)
     return defined_classes, declared_fields, declared_methods
 
 

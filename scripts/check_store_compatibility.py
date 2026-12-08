@@ -1,0 +1,199 @@
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import struct
+import tempfile
+import urllib.request
+import zipfile
+
+import check_plugin_host_abi as abi
+
+
+HOST_PREFIXES = ("Lcom/google/android/accessibility/", "Lcom/google/android/libraries/accessibility/", "Lio/meridian/")
+
+
+def class_hierarchy(data):
+    count = struct.unpack_from(">H", data, 8)[0]
+    pos, index, strings, classes = 10, 1, {}, {}
+    sizes = {3: 4, 4: 4, 8: 2, 9: 4, 10: 4, 11: 4, 12: 4, 15: 3, 16: 2, 17: 4, 18: 4, 19: 2, 20: 2}
+    while index < count:
+        tag = data[pos]
+        pos += 1
+        if tag == 1:
+            length = struct.unpack_from(">H", data, pos)[0]
+            pos += 2
+            strings[index] = data[pos:pos + length].decode("utf-8", errors="replace")
+            pos += length
+        elif tag == 7:
+            classes[index] = struct.unpack_from(">H", data, pos)[0]
+            pos += 2
+        elif tag in (5, 6):
+            pos += 8
+            index += 1
+        else:
+            pos += sizes[tag]
+        index += 1
+    _, own, parent, number = struct.unpack_from(">HHHH", data, pos)
+    interfaces = struct.unpack_from(">" + "H" * number, data, pos + 8)
+    descriptor = lambda value: "L" + strings[classes[value]] + ";" if value else None
+    return descriptor(own), (descriptor(parent), [descriptor(value) for value in interfaces])
+
+
+def platform_index(path):
+    classes, fields, methods = {}, set(), set()
+    with zipfile.ZipFile(path) as archive:
+        for name in archive.namelist():
+            if not name.endswith(".class"):
+                continue
+            data = archive.read(name)
+            owner, hierarchy = class_hierarchy(data)
+            classes[owner] = hierarchy
+            _, declared_fields, declared_methods = abi.parse_class_public_members(data)
+            fields.update((owner, *item) for item in declared_fields)
+            methods.update((owner, *item) for item in declared_methods)
+    return classes, fields, methods
+
+
+def archive_index(path):
+    classes, fields, methods, types, field_refs, method_refs = {}, set(), set(), set(), set(), set()
+    with zipfile.ZipFile(path) as archive:
+        names = [name for name in archive.namelist() if re.fullmatch(r"classes(?:\d+)?\.dex", name)]
+        for name in names:
+            dc, df, dm, dt, dfr, dmr = abi.parse_dex(archive.read(name), with_references=True)
+            classes.update(dc)
+            fields.update(df)
+            methods.update(dm)
+            types.update(dt)
+            field_refs.update(dfr)
+            method_refs.update(dmr)
+    return (classes, fields, methods), (types, field_refs, method_refs), len(names)
+
+
+def resolves(member, classes, declared):
+    owner, name, signature = member
+    pending, visited = [owner], set()
+    while pending:
+        current = pending.pop()
+        if current in visited:
+            continue
+        visited.add(current)
+        if (current, name, signature) in declared:
+            return True
+        if current == "Ljava/lang/invoke/MethodHandle;" and name in ("invoke", "invokeExact"):
+            if (current, name, "([Ljava/lang/Object;)Ljava/lang/Object;") in declared:
+                return True
+        if name == "<init>":
+            continue
+        parent, interfaces = classes.get(current, (None, []))
+        if parent:
+            pending.append(parent)
+        pending.extend(interfaces)
+    return False
+
+
+def missing_references(host, platform, plugin, references):
+    classes = {**platform[0], **plugin[0], **host[0]}
+    shadowed = set(host[0]) | set(plugin[0])
+    fields = {item for item in platform[1] if item[0] not in shadowed} | {item for item in plugin[1] if item[0] not in host[0]} | host[1]
+    methods = {item for item in platform[2] if item[0] not in shadowed} | {item for item in plugin[2] if item[0] not in host[0]} | host[2]
+    types, field_refs, method_refs = references
+    required = {value.lstrip("[") for value in types if value.lstrip("[").startswith(HOST_PREFIXES)}
+    required.update(owner for owner, _, _ in field_refs | method_refs)
+    for parent, interfaces in plugin[0].values():
+        if parent:
+            required.add(parent)
+        required.update(interfaces)
+    missing = []
+    for owner in sorted(required):
+        if owner.startswith("["):
+            continue
+        if owner not in classes:
+            missing.append("class " + owner)
+    for kind, items, declared in (("field", field_refs, fields), ("method", method_refs, methods)):
+        for member in sorted(items):
+            owner, name, signature = member
+            if owner.startswith("["):
+                if name == "clone" and signature.startswith("()"):
+                    continue
+                member = ("Ljava/lang/Object;", name, signature)
+            if not resolves(member, classes, declared):
+                missing.append(f"{kind} {owner}->{name}{signature}")
+    return missing
+
+
+def verify_package(path, host, platform, host_api, checksum=None):
+    if checksum and hashlib.file_digest(open(path, "rb"), "sha256").hexdigest() != checksum:
+        raise ValueError(f"Package checksum mismatch: {path.name}")
+    with zipfile.ZipFile(path) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+    if int(manifest.get("minHostApi", 1)) > host_api:
+        raise ValueError(f"{manifest['id']} requires a newer host API")
+    plugin, references, dex_count = archive_index(path)
+    if manifest.get("dex") and dex_count == 0:
+        raise ValueError(f"{manifest['id']} has no declared DEX")
+    missing = missing_references(host, platform, plugin, references)
+    return {"id": manifest["id"], "version": manifest["versionCode"], "dex_files": dex_count,
+            "referenced_fields": len(references[1]), "referenced_methods": len(references[2]), "missing": missing}
+
+
+def fetch(url, path):
+    request = urllib.request.Request(url, headers={"User-Agent": "Meridian-Compatibility-CI"})
+    with urllib.request.urlopen(request, timeout=120) as response, path.open("wb") as output:
+        while chunk := response.read(1024 * 1024):
+            output.write(chunk)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--apk", type=Path, required=True)
+    parser.add_argument("--android-jar", type=Path, required=True)
+    parser.add_argument("--host-api", type=int, required=True)
+    parser.add_argument("--catalog", type=Path)
+    parser.add_argument("--package-base")
+    parser.add_argument("--packages", type=Path, nargs="*", default=[])
+    parser.add_argument("--report", type=Path, required=True)
+    args = parser.parse_args()
+    if not args.catalog and not args.packages:
+        parser.error("A catalog or built packages are required")
+    host, _, _ = archive_index(args.apk)
+    platform = platform_index(args.android_jar)
+    results, excluded, failures = [], [], []
+    try:
+        with tempfile.TemporaryDirectory(prefix="meridian-compat-") as temp:
+            if args.catalog:
+                catalog = json.loads(args.catalog.read_text())
+                if catalog.get("schema") != 2 or not args.package_base:
+                    raise ValueError("A schema-2 catalog and package base are required")
+                for identifier, release in catalog["plugins"].items():
+                    if int(release.get("minHostApi", 1)) > args.host_api:
+                        excluded.append({"id": identifier, "reason": "requires_newer_host"})
+                        continue
+                    name = release.get("fileName", f"{identifier}-{release['versionCode']}.mpk")
+                    if not re.fullmatch(r"[A-Za-z0-9._-]+\.mpk", name):
+                        raise ValueError("Invalid package filename")
+                    path = Path(temp) / name
+                    fetch(args.package_base.rstrip("/") + "/" + name, path)
+                    result = verify_package(path, host, platform, args.host_api, release["sha256"])
+                    if result["id"] != identifier or result["version"] != release["versionCode"]:
+                        raise ValueError("Catalog and package identity mismatch")
+                    results.append(result)
+                    path.unlink()
+                    print(f"{identifier}: {len(result['missing'])} incompatible references", flush=True)
+            for path in args.packages:
+                results.append(verify_package(path, host, platform, args.host_api))
+    except Exception as error:
+        failures.append(str(error))
+    args.report.write_text(json.dumps({"apk_sha256": hashlib.file_digest(open(args.apk, "rb"), "sha256").hexdigest(),
+                                      "packages": results, "excluded": excluded, "failures": failures}, indent=2))
+    broken = [result for result in results if result["missing"]]
+    if failures or broken:
+        for result in broken:
+            print(result["id"] + ":\n" + "\n".join(result["missing"][:80]))
+        raise SystemExit("Store compatibility check failed: " + "; ".join(failures))
+    print(f"Verified {len(results)} packages against the packaged APK")
+
+
+if __name__ == "__main__":
+    main()
