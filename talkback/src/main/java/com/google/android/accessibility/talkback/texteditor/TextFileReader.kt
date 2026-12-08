@@ -55,9 +55,9 @@ object TextFileReader {
       }
     }
     return when (fileName?.substringAfterLast('.', "")?.lowercase()) {
-      "txt", "text", "log", "json", "xml", "srt", "lrc", "ini", "cfg", "conf",
-      "yaml", "yml", "java", "kt", "py", "js", "css", "sh", "bat", "lua",
-      "properties", "sql" -> TextFileFormat.TXT
+      "txt", "text", "log", "json", "xml", "srt", "vtt", "lrc", "ini", "cfg", "conf",
+      "yaml", "yml", "toml", "gradle", "java", "kt", "py", "js", "css", "sh", "bat", "lua",
+      "c", "cpp", "h", "tsv", "prop", "properties", "sql" -> TextFileFormat.TXT
       "md", "markdown" -> TextFileFormat.MD
       "csv" -> TextFileFormat.CSV
       "html", "htm" -> TextFileFormat.HTML

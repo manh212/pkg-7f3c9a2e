@@ -322,15 +322,17 @@ public final class PluginHostBridge {
     }
     Bitmap bitmap = null;
     try {
-      BitmapFactory.Options bounds = new BitmapFactory.Options();
-      bounds.inJustDecodeBounds = true;
-      BitmapFactory.decodeFile(imageFile.getAbsolutePath(), bounds);
       int sample = 1;
-      int maxDim = Math.max(bounds.outWidth, bounds.outHeight);
-      while (maxDim / sample > 2048) sample *= 2;
-      BitmapFactory.Options opts = new BitmapFactory.Options();
-      opts.inSampleSize = sample;
-      bitmap = BitmapFactory.decodeFile(imageFile.getAbsolutePath(), opts);
+      for (int attempt = 0; attempt < 5 && bitmap == null; attempt++) {
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inSampleSize = sample;
+        try {
+          bitmap = BitmapFactory.decodeFile(imageFile.getAbsolutePath(), opts);
+          if (bitmap == null) break;
+        } catch (OutOfMemoryError oom) {
+          sample *= 2;
+        }
+      }
       if (bitmap == null) return null;
       return TesseractOcr.recognizeText(context, bitmap);
     } catch (Throwable ignored) {
