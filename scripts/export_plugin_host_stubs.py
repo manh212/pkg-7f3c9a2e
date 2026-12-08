@@ -174,6 +174,7 @@ ALLOWLIST_EXACT = {
     "com/google/android/accessibility/utils/input/TextCursorTracker",
     "com/google/android/accessibility/utils/input/TextEventFilter",
     "com/google/android/accessibility/utils/output/AudioTrackSpeechCachePlayer",
+    "com/google/android/accessibility/utils/output/FailoverTextToSpeech",
     "com/google/android/accessibility/utils/output/FeedbackController",
     "com/google/android/accessibility/utils/output/FeedbackItem",
     "com/google/android/accessibility/utils/output/SpeechCachePlayer",

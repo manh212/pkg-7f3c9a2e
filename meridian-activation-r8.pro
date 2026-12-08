@@ -291,6 +291,8 @@
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.input.TextEventFilter$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.output.AudioTrackSpeechCachePlayer { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.output.AudioTrackSpeechCachePlayer$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.FailoverTextToSpeech { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.output.FailoverTextToSpeech$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.output.FeedbackController { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.output.FeedbackController$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.output.FeedbackItem { *; }
