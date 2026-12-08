@@ -66,6 +66,7 @@ class AssistantToolsTest {
     assertFalse(TaskProtocol.completionVerified("Dịch rồi lưu", screen, step, ""))
     val success = failed.copy(label = """{"status":"success","tool":"tool:documents/save","message":"Đã lưu tài liệu mới","data":{"id":"doc-1"}}""")
     assertTrue(TaskProtocol.completionVerified("Dịch rồi lưu", screen.copy(nodes = listOf(success)), step.copy(evidence = "doc-1"), ""))
+    assertFalse(TaskProtocol.completionVerified("Dịch rồi lưu", screen.copy(nodes = listOf(success.copy(id = "n0"))), step.copy(node = "n0", evidence = "doc-1"), ""))
   }
 
   @Test fun customFileActionsAreValidatedAgainstTheCurrentNode() {
