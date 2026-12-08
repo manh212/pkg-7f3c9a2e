@@ -56,4 +56,13 @@ class LauncherBadgeReceiverTest {
     val time = snapshot.getBundle("launcher_badge_times")!!.getLong("org.telegram.messenger")
     assertFalse(LauncherBadgeReceiver.snapshot(context, time + 900001).getBundle("launcher_badge_counts")!!.containsKey("org.telegram.messenger"))
   }
+
+  @Test fun notificationChangedRecordsTimestampInSnapshot() {
+    val context = RuntimeEnvironment.getApplication()
+    context.getSharedPreferences("launcher_badge_state", Context.MODE_PRIVATE).edit().clear().commit()
+    LauncherBadgeReceiver.notificationChanged(context, "org.telegram.messenger")
+    val noticeTimes = LauncherBadgeReceiver.snapshot(context).getBundle("launcher_notification_times")!!
+    assertTrue(noticeTimes.containsKey("org.telegram.messenger"))
+    assertTrue(noticeTimes.getLong("org.telegram.messenger") > 0L)
+  }
 }

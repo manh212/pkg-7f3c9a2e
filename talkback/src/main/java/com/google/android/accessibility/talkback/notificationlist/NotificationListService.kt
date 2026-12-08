@@ -179,6 +179,7 @@ class NotificationListService : NotificationListenerService() {
       return
     }
     TalkBackService.getInstance()?.progressBarAnnouncer?.onNotificationRemoved(notification.key)
+    com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver.notificationChanged(this, notification.packageName)
     com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver.notifyLauncher(this)
     if (notification.notification.category == Notification.CATEGORY_CALL) {
       CallAnnouncements.onCallNotificationRemoved(notification.packageName)
