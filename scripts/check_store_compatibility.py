@@ -94,7 +94,7 @@ def resolves(member, classes, declared):
     return False
 
 
-def missing_references(host, platform, plugin, references, child_first=(), child_only=(), contract=None, statistics=None):
+def missing_references(host, platform, plugin, references, child_first=(), child_only=(), contract=None, statistics=None, roots=None):
     preferred = {owner for owner in plugin[0] if owner.startswith(child_first + child_only)}
     hidden = {owner for owner in host[0] if owner.startswith(child_only)} | preferred
     host = ({owner: hierarchy for owner, hierarchy in host[0].items() if owner not in hidden},
@@ -106,6 +106,28 @@ def missing_references(host, platform, plugin, references, child_first=(), child
     methods = platform[2] | {item for item in plugin[2] if item[0] not in shadowed} | {item for item in host[2] if item[0] not in platform[0]}
     types, field_refs, method_refs = references[:3]
     active = set(plugin[0]) - set(host[0]) - set(platform[0])
+    available = len(active)
+    if roots is not None and len(references) == 4:
+        loadable = active
+        pending = list(active.intersection(roots))
+        active = set()
+        while pending:
+            owner = pending.pop()
+            if owner in active:
+                continue
+            active.add(owner)
+            refs = references[3].get(owner, (set(), set(), set()))
+            related = set(refs[0]) | {item[0] for item in refs[1] | refs[2]}
+            for _, _, signature in refs[1] | refs[2]:
+                related.update(re.findall(r"L[^;]+;", signature))
+            parent, interfaces = plugin[0][owner]
+            related.update(interfaces)
+            if parent:
+                related.add(parent)
+            pending.extend(value.lstrip("[") for value in related
+                           if value.lstrip("[") in loadable and value.lstrip("[") not in active)
+    if statistics is not None:
+        statistics.update(loaded_plugin_classes=len(active), unreferenced_plugin_classes=available - len(active))
     if len(references) == 4:
         types, field_refs, method_refs = set(), set(), set()
         for owner, items in references[3].items():
@@ -180,8 +202,17 @@ def verify_package(path, host, platform, host_api, checksum=None, contract=None)
     child_first = ("Lcom/google/mlkit/", "Lcom/google/android/gms/", "Lcom/google/firebase/",
                    "Lcom/google/android/datatransport/") if isolated else ()
     child_only = ("Lcom/google/android/libraries/assistant/soda/",) if manifest["id"] == "offline_dictation" else ()
+    entries = [manifest.get(key) for key in ("entryClass", "menuProviderClass", "diagnosticsClass")]
+    entries.extend(item.get("actionClass") for item in manifest.get("commands", []))
+    prefixes = list(HOST_PREFIXES)
+    prefixes.extend("L" + value.rsplit(".", 1)[0].replace(".", "/") + "/" for value in entries if value and "." in value)
+    prefixes.extend("L" + value.replace(".", "/") for value in manifest.get("packagePrefixes", []) if value)
+    if manifest["id"] == "braille_keyboard":
+        prefixes.append("Lcom/Braille/")
+    roots = {owner for owner in plugin[0] if owner.startswith(tuple(prefixes))}
     statistics = {}
-    missing = missing_references(host, platform, plugin, references, child_first, child_only, contract, statistics)
+    missing = missing_references(host, platform, plugin, references, child_first, child_only, contract, statistics,
+                                 roots if roots else None)
     return {"id": manifest["id"], "version": manifest["versionCode"], "dex_files": dex_count,
             "dex_pool_fields": len(references[1]), "dex_pool_methods": len(references[2]),
             "scope": "host_contract_and_shared_apk_symbols", **statistics, "missing": missing}

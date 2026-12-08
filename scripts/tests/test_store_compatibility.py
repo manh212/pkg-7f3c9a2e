@@ -155,6 +155,29 @@ class StoreCompatibilityTests(unittest.TestCase):
         refs[3][CLIENT] = (set(), set(), {CALL})
         self.assertTrue(check.missing_references(host, platform, plugin, refs))
 
+    def test_stranded_library_lambda_is_ignored_until_a_module_can_load_it(self):
+        duplicate = "Lvendor/Library;"
+        helper = "Lvendor/Library$$ExternalSyntheticLambda1;"
+        host = ({HOST: (OBJECT, []), duplicate: (OBJECT, [])}, set(), set())
+        plugin = ({CLIENT: (OBJECT, []), duplicate: (OBJECT, []), helper: (OBJECT, [])}, set(), set())
+        refs = (set(), set(), {CALL}, {CLIENT: ({duplicate}, set(), set()),
+                                     duplicate: ({helper}, set(), set()), helper: (set(), set(), {CALL})})
+        platform = ({OBJECT: (None, [])}, set(), set())
+        self.assertEqual([], check.missing_references(host, platform, plugin, refs, roots={CLIENT}))
+        refs[3][CLIENT][0].add(helper)
+        self.assertTrue(check.missing_references(host, platform, plugin, refs, roots={CLIENT}))
+
+    def test_reachable_dependency_inheritance_and_descriptors_are_traversed(self):
+        dependency = "Lvendor/Dependency;"
+        parent = "Lvendor/Parent;"
+        plugin = ({CLIENT: (OBJECT, []), dependency: (parent, []), parent: (OBJECT, [])}, set(), set())
+        own_method = (CLIENT, "create", "()" + dependency)
+        refs = (set(), set(), set(), {CLIENT: (set(), set(), {own_method}),
+                                     parent: (set(), set(), {CALL})})
+        failures = check.missing_references(self.host(), ({OBJECT: (None, [])}, set(), set()),
+                                           plugin, refs, roots={CLIENT})
+        self.assertTrue(any("profileSpeechStream" in failure for failure in failures))
+
     def test_contract_class_outside_the_seed_namespace_is_still_required(self):
         owner = "Lexample/PublishedHostApi;"
         refs = ({owner}, set(), set())
@@ -187,7 +210,7 @@ class StoreCompatibilityTests(unittest.TestCase):
             plugin = directory / "test.mpk"
             with zipfile.ZipFile(plugin, "w") as archive:
                 archive.writestr("manifest.json", json.dumps({"id": "test_app", "versionCode": 1,
-                                  "minHostApi": 1, "dex": "classes.dex"}))
+                                  "minHostApi": 1, "dex": "classes.dex", "entryClass": "com.example.Client"}))
                 archive.writestr("classes.dex", tiny_dex(CLIENT, "profileSpeechStream", False))
             platform = ({OBJECT: (None, [])}, set(), set())
             for method, expected_errors in (("profileSpeechStream", 0), ("e2", 1)):
