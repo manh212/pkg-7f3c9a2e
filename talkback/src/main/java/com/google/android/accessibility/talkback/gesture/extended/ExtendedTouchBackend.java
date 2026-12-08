@@ -69,6 +69,14 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   private boolean completedInteraction;
   private boolean active;
   private boolean transitionPending;
+  private int transitionTargetState = -1;
+  private long transitionContactId;
+  private long contactId;
+  private int touchPointerCount;
+  private boolean singlePointerContact;
+  private int explorationRetries;
+  private @Nullable MotionEvent contactDown;
+  private @Nullable MotionEvent transitionDown;
   private boolean waitForTouchDown;
   private boolean gestureStarted;
   private boolean firstPointerOnly;
@@ -201,6 +209,17 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
     LatencyExperiments.resetTouchControllerContact();
     endVirtualOverlayExploration();
     firstPointerOnly = false;
+    touchPointerCount = 0;
+    singlePointerContact = false;
+    explorationRetries = 0;
+    if (contactDown != null) {
+      contactDown.recycle();
+      contactDown = null;
+    }
+    if (transitionDown != null) {
+      transitionDown.recycle();
+      transitionDown = null;
+    }
     completedInteraction = false;
     notificationShadeGesture = false;
     gestureStarted = false;
@@ -256,6 +275,33 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
 
   @Override public void onMotionEvent(MotionEvent event) {
     if (!active) return;
+    int action = event.getActionMasked();
+    if (action == MotionEvent.ACTION_DOWN) {
+      contactId++;
+      singlePointerContact = true;
+      explorationRetries = 0;
+      if (contactDown != null) {
+        contactDown.recycle();
+      }
+      contactDown = MotionEvent.obtainNoHistory(event);
+    }
+    if (event.getPointerCount() > 1
+        || action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+      singlePointerContact = false;
+    }
+    touchPointerCount = switch (action) {
+      case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> 0;
+      case MotionEvent.ACTION_POINTER_UP -> event.getPointerCount() - 1;
+      default -> event.getPointerCount();
+    };
+    handleMotionEvent(event);
+  }
+
+  private void handleMotionEvent(MotionEvent event) {
+    handleMotionEvent(event, false);
+  }
+
+  private void handleMotionEvent(MotionEvent event, boolean preserveExplorationGesture) {
     service.onVolumeTouchMotion(event);
     int action = event.getActionMasked();
     if (event.getPointerCount() == 1
@@ -381,7 +427,8 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         cancelStationaryTouchExploration();
         downY[event.getPointerId(index)] = event.getY(index);
         downX[event.getPointerId(index)] = event.getX(index);
-        if (state == TouchInteractionController.STATE_TOUCH_EXPLORING) detector.clear();
+        if (state == TouchInteractionController.STATE_TOUCH_EXPLORING
+            && !preserveExplorationGesture) detector.clear();
         if (event.getPointerCount() == 2) {
           beginTwoFingerTracking(event);
           if (KeyboardIntegration.takesVietnameseTwoFingerGestures()) {
@@ -548,6 +595,8 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
 
   @Override public void onStateChanged(int next) {
     if (!active) return;
+    if (next == TouchInteractionController.STATE_TOUCH_EXPLORING
+        && state == next && !transitionPending) return;
     if (state == TouchInteractionController.STATE_CLEAR && next != state) {
       detector.clear();
       gestureStarted = completedInteraction = false;
@@ -562,6 +611,9 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
     cancelStationaryTouchExploration();
     if (next == TouchInteractionController.STATE_TOUCH_EXPLORING) {
       resetEdge();
+      detector.clear();
+      replayQueuedExplorationPointers();
+      return;
     }
     if (next == TouchInteractionController.STATE_DELEGATING
         || next == TouchInteractionController.STATE_DRAGGING) {
@@ -575,7 +627,50 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
     }
     while (active && !transitionPending && !queued.isEmpty()) {
       MotionEvent event = queued.removeFirst();
-      try { onMotionEvent(event); } finally { event.recycle(); }
+      try { handleMotionEvent(event); } finally { event.recycle(); }
+    }
+  }
+
+  private void replayQueuedExplorationPointers() {
+    boolean multiplePointers = false;
+    MotionEvent sequenceDown = transitionDown;
+    transitionDown = null;
+    try {
+      while (active && !transitionPending && !queued.isEmpty()) {
+        MotionEvent event = queued.removeFirst();
+        int action = event.getActionMasked();
+        try {
+          if (action == MotionEvent.ACTION_DOWN) {
+            multiplePointers = false;
+            if (sequenceDown != null) sequenceDown.recycle();
+            sequenceDown = MotionEvent.obtainNoHistory(event);
+          }
+          if (action == MotionEvent.ACTION_POINTER_DOWN && !multiplePointers) {
+            detector.clear();
+            gestureStarted = false;
+            completedInteraction = false;
+            if (sequenceDown != null) {
+              int pointerId = sequenceDown.getPointerId(0);
+              downX[pointerId] = sequenceDown.getX();
+              downY[pointerId] = sequenceDown.getY();
+              detector.onMotionEvent(Performance.EVENT_ID_UNTRACKED, sequenceDown);
+            }
+            multiplePointers = true;
+          }
+          if (multiplePointers) {
+            handleMotionEvent(event, true);
+          }
+          if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            multiplePointers = false;
+            if (sequenceDown != null) sequenceDown.recycle();
+            sequenceDown = null;
+          }
+        } finally {
+          event.recycle();
+        }
+      }
+    } finally {
+      if (sequenceDown != null) sequenceDown.recycle();
     }
   }
 
@@ -736,7 +831,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   private void requestDrag(int pointerId) {
     if (!active || transitionPending
         || controllerState() != TouchInteractionController.STATE_TOUCH_INTERACTING) return;
-    beginTransition();
+    beginTransition(TouchInteractionController.STATE_DRAGGING);
     resetTwoFingerTracking();
     detector.clear();
     try { controller.requestDragging(pointerId); }
@@ -772,7 +867,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
       }
       return;
     }
-    beginTransition();
+    beginTransition(TouchInteractionController.STATE_TOUCH_EXPLORING);
     try { controller.requestTouchExploration(); }
     catch (RuntimeException error) { fail("requesting touch exploration", error); }
   }
@@ -786,29 +881,62 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
 
   private void delegate() {
     if (!active || transitionPending || controllerState() != TouchInteractionController.STATE_TOUCH_INTERACTING) return;
-    beginTransition();
+    beginTransition(TouchInteractionController.STATE_DELEGATING);
     resetTwoFingerTracking();
     try { controller.requestDelegating(); }
     catch (RuntimeException error) { fail("requesting delegation", error); }
   }
 
-  private void beginTransition() {
+  private void beginTransition(int targetState) {
     transitionPending = true;
+    transitionTargetState = targetState;
+    transitionContactId = contactId;
+    if (transitionDown != null) transitionDown.recycle();
+    transitionDown =
+        targetState == TouchInteractionController.STATE_TOUCH_EXPLORING && contactDown != null
+            ? MotionEvent.obtainNoHistory(contactDown)
+            : null;
     handler.postDelayed(transitionTimeout, ViewConfiguration.getDoubleTapTimeout());
   }
 
   private void finishTransition() {
     transitionPending = false;
+    transitionTargetState = -1;
     handler.removeCallbacks(transitionTimeout);
   }
 
   private void recoverTransition(String reason) {
     if (!active || !transitionPending) return;
     int reportedState = controllerState();
-    LogUtils.w(TAG, "Reset touch after %s, state=%d, controllerState=%d, queued=%d",
-        reason, state, reportedState, queued.size());
+    int targetState = transitionTargetState;
+    long requestedContactId = transitionContactId;
+    LogUtils.w(TAG,
+        "Recover touch after %s, state=%d, controllerState=%d, target=%d, pointers=%d, retry=%d, queued=%d",
+        reason, state, reportedState, targetState, touchPointerCount, explorationRetries, queued.size());
     finishTransition();
+    if (reportedState != TouchInteractionController.STATE_TOUCH_INTERACTING) {
+      onStateChanged(reportedState);
+      return;
+    }
     state = reportedState;
+    if (targetState == TouchInteractionController.STATE_TOUCH_EXPLORING
+        && touchPointerCount == 1 && singlePointerContact && firstPointerOnly
+        && contactId == requestedContactId
+        && explorationRetries == 0) {
+      explorationRetries++;
+      clearQueue();
+      resetEdge();
+      detector.clear();
+      gestureStarted = false;
+      beginTransition(TouchInteractionController.STATE_TOUCH_EXPLORING);
+      try {
+        controller.requestTouchExploration();
+      } catch (RuntimeException error) {
+        LogUtils.w(TAG, "Touch exploration retry failed: %s", error);
+        recoverTransition("touch exploration retry rejected");
+      }
+      return;
+    }
     waitForTouchDown = true;
     resetTouchInteraction(false);
   }

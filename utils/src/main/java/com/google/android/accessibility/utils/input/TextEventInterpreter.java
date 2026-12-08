@@ -927,6 +927,9 @@ public class TextEventInterpreter {
   }
 
   private static @Nullable CharSequence getRemovedText(AccessibilityEvent event) {
+    if (event.getRemovedCount() == 0) {
+      return "";
+    }
     final CharSequence beforeText = event.getBeforeText();
     if (beforeText == null) {
       return null;
@@ -935,7 +938,7 @@ public class TextEventInterpreter {
     final int beforeBegIndex = event.getFromIndex();
     final int beforeEndIndex = beforeBegIndex + event.getRemovedCount();
     if (areInvalidIndices(beforeText, beforeBegIndex, beforeEndIndex)) {
-      return "";
+      return null;
     }
 
     return getSubsequenceWithSpans(beforeText, beforeBegIndex, beforeEndIndex);
@@ -953,6 +956,9 @@ public class TextEventInterpreter {
    * @return the added text.
    */
   private static @Nullable CharSequence getAddedText(AccessibilityEvent event) {
+    if (event.getAddedCount() == 0) {
+      return "";
+    }
     final List<CharSequence> textList = event.getText();
     // noinspection ConstantConditions
     if (textList == null || textList.size() > 1) {
@@ -963,7 +969,7 @@ public class TextEventInterpreter {
     // If the text was empty, the list will be empty. See the
     // implementation for TextView.onPopulateAccessibilityEvent().
     if (textList.isEmpty()) {
-      return "";
+      return null;
     }
 
     final CharSequence text = textList.get(0);
@@ -977,11 +983,11 @@ public class TextEventInterpreter {
     if (areInvalidIndices(text, addedBegIndex, addedEndIndex)) {
       LogUtils.w(
           TAG,
-          "getAddedText: Invalid indices (%d,%d) for \"%s\"",
+          "getAddedText: Invalid indices (%d,%d), text length=%d",
           addedBegIndex,
           addedEndIndex,
-          text);
-      return "";
+          text.length());
+      return null;
     }
 
     return getSubsequenceWithSpans(text, addedBegIndex, addedEndIndex);

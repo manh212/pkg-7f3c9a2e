@@ -128,6 +128,7 @@ public final class FrameworkTextMoves {
     Speaker speaker = this.speaker;
     if (speaker == null
         || selectionMode
+        || records.isOff(node)
         || !FrameworkTextSegments.supports(granularity)
         || (node.getMovementGranularities() & granularity) == 0
         || node.isPassword()
@@ -486,6 +487,11 @@ public final class FrameworkTextMoves {
     int position(N node) {
       Place place = places.get(node);
       return (place == null || place.off || place.unconfirmed > 0) ? UNKNOWN : place.position;
+    }
+
+    boolean isOff(N node) {
+      Place place = places.get(node);
+      return place != null && place.off;
     }
 
     /** The app has no position in {@code node}, as after SandFly clears its selection. */

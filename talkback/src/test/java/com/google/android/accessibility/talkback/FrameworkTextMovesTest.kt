@@ -32,6 +32,7 @@ import com.google.android.accessibility.utils.input.TextEventInterpretation
 import com.google.android.accessibility.utils.output.EmojiSpeech
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -39,6 +40,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Moves through text the app moves through, spoken before the app makes them. */
@@ -54,10 +56,11 @@ class FrameworkTextMovesTest {
 
   private val spoken = mutableListOf<Spoken>()
   private var stops = 0
+  private var speechAllowed = true
 
   private val speaker =
     object : FrameworkTextMoves.Speaker {
-      override fun canSpeak() = true
+      override fun canSpeak() = speechAllowed
 
       override fun speak(
         event: AccessibilityEvent,
@@ -296,6 +299,50 @@ class FrameworkTextMovesTest {
   fun anEditTextShowingItsHintIsLeftToTheApp() {
     val field = editText("Search", 0).apply { isShowingHintText = true }
     assertNull(speak(field, MOVEMENT_GRANULARITY_WORD, forward = true, focus = field))
+  }
+
+  @Test
+  fun anEditTextResumesWordSpeechWhenRecognitionEnds() {
+    val field = editText("one two", 0)
+    speechAllowed = false
+    assertNull(speak(field, MOVEMENT_GRANULARITY_WORD, forward = true, focus = field))
+    assertTrue(spoken.isEmpty())
+
+    speechAllowed = true
+    assertNotNull(speak(field, MOVEMENT_GRANULARITY_WORD, forward = true, focus = field))
+    assertEquals("one", spoken.single().text)
+  }
+
+  @Test
+  fun aCorrectedEditTextMoveUsesActualEventsForFollowingMoves() {
+    val field = editText("one two three", 3)
+    assertNotNull(speak(field, MOVEMENT_GRANULARITY_WORD, forward = true, focus = field))
+    val selection = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED)
+    shadowOf(selection).setSourceNode(field.unwrap())
+    selection.fromIndex = 4
+    selection.toIndex = 4
+
+    assertFalse(moves.isSpokenFirst(selection))
+    field.setTextSelection(4, 4)
+    assertNull(speak(field, MOVEMENT_GRANULARITY_WORD, forward = true, focus = field))
+    assertEquals(1, spoken.size)
+
+    selection.fromIndex = 7
+    selection.toIndex = 7
+    assertFalse(moves.isSpokenFirst(selection))
+    moves.clear()
+    assertNotNull(speak(field, MOVEMENT_GRANULARITY_WORD, forward = true, focus = field))
+  }
+
+  @Test
+  fun aFailedEditTextMoveStopsSpeechAndLeavesTheNextMoveToTheApp() {
+    val field = editText("one two", 0)
+    val move = moves.speakFirst(field, field, MOVEMENT_GRANULARITY_WORD, true, false, null)
+    moves.onMoveDone(field, move, false)
+
+    assertEquals(1, stops)
+    assertNull(speak(field, MOVEMENT_GRANULARITY_WORD, forward = true, focus = field))
+    assertEquals(1, spoken.size)
   }
 
   @Test

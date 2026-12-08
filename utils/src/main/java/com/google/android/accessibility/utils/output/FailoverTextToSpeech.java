@@ -76,6 +76,7 @@ import com.google.android.accessibility.utils.WeakReferenceHandler;
 import com.google.android.accessibility.utils.broadcast.SameThreadBroadcastReceiver;
 import com.google.android.accessibility.utils.compat.provider.SettingsCompatUtils.SecureCompatUtils;
 import com.google.android.accessibility.utils.compat.speech.tts.TextToSpeechCompatUtils;
+import com.google.android.accessibility.utils.monitor.PassiveMicrophoneCapture;
 import com.google.android.accessibility.utils.output.SpeechCacheManager.LoadSpeechResultNotifier;
 import com.google.android.accessibility.utils.output.SpeechCachePlayer.PlaybackStateListener;
 import com.google.android.accessibility.utils.output.SpeechCachePlayer.SpeechInfo;
@@ -524,7 +525,9 @@ public class FailoverTextToSpeech {
   private volatile long audioModeChangedAt;
   private @Nullable SpeechOutput lastLoggedSpeechOutput;
 
-  private record SpeechOutput(int stream, float requestedGain, float appliedGain, boolean pcm) {}
+  private record SpeechOutput(
+      int stream, int level, float requestedGain, float appliedGain, boolean pcm, String reason,
+      boolean equalizer, boolean compressor) {}
 
   /** Utterances the engine has taken but not yet reported finishing, stopping or failing. */
   private final Set<String> unfinishedUtterances = ConcurrentHashMap.newKeySet();
@@ -980,6 +983,7 @@ public class FailoverTextToSpeech {
       mHandler.onUtteranceCompleted(params.get(Engine.KEY_PARAM_UTTERANCE_ID), /* success= */ true);
       return;
     }
+    PassiveMicrophoneCapture.pauseForSpeech();
     text = withSpanTextWritten(utteranceId, text);
 
     LogUtils.i(TAG, "Speak: %s", text);
@@ -2301,7 +2305,6 @@ public class FailoverTextToSpeech {
       }
       return speakWithDirectOutput(text, queueMode, bundle, utteranceId);
     }
-    logSpeechOutput(requestedStream, requestedGain, requestedGain, true);
     if (requestedStream == getSpeechAudioStream(context)
         && equalizerGains == null
         && compressorSettings == null
@@ -2337,6 +2340,7 @@ public class FailoverTextToSpeech {
           watchForEngineHang(queueMode, utteranceId);
           return speakWithDirectOutput(text, queueMode, bundle, utteranceId);
         }
+        logSpeechOutput(requestedStream, requestedGain, requestedGain, true);
         BatteryUsageTracker.onTtsCacheHitReclassify();
         lowLatencyStreams.put(utteranceId, stream);
         lowLatencyRequests.put(utteranceId, new LowLatencyRequest(text, bundle, generation));
@@ -2371,6 +2375,7 @@ public class FailoverTextToSpeech {
     if (stream == null) {
       return speakWithDirectOutput(text, queueMode, bundle, utteranceId);
     }
+    logSpeechOutput(requestedStream, requestedGain, requestedGain, true);
     lowLatencyStreams.put(utteranceId, stream);
     lowLatencyRequests.put(utteranceId, new LowLatencyRequest(text, bundle, generation));
     // A flush makes the engine drop queued pieces without a callback, so their finished streams
@@ -2413,16 +2418,21 @@ public class FailoverTextToSpeech {
 
   private void logSpeechOutput(int stream, float requested, float applied, boolean pcm) {
     if (!LogUtils.shouldLog(Log.DEBUG)) return;
-    SpeechOutput output = new SpeechOutput(stream, requested, applied, pcm);
-    if (output.equals(lastLoggedSpeechOutput)) return;
-    lastLoggedSpeechOutput = output;
     int level = -1;
     try {
       level = audioManager.getStreamVolume(stream);
     } catch (RuntimeException ignored) {
     }
-    LogUtils.d(TAG, "Speech output=%s stream=%d level=%d gain=%s applied=%s",
-        pcm ? "PCM" : "direct", stream, level, requested, applied);
+    String reason = pcm ? "pcm" : LowLatencyAudio.isMicrophoneInUse() ? "recording"
+        : inCall() ? "call" : "engine_or_pcm_unavailable";
+    SpeechOutput output = new SpeechOutput(stream, level, requested, applied, pcm, reason,
+        equalizerGains != null, compressorSettings != null);
+    if (output.equals(lastLoggedSpeechOutput)) return;
+    lastLoggedSpeechOutput = output;
+    LogUtils.d(TAG,
+        "Speech output=%s stream=%d level=%d gain=%s applied=%s reason=%s equalizer=%b compressor=%b",
+        pcm ? "PCM" : "direct", stream, level, requested, applied, reason,
+        pcm && equalizerGains != null, pcm && compressorSettings != null);
   }
 
   /** Whether a phone or voice call has the audio mode. */

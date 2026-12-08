@@ -23,6 +23,7 @@ import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityEventCompat;
@@ -318,20 +319,17 @@ public class TextEventFilter {
             return;
           }
           // Update text selection history.
-          textEventHistory.setLastKeptTextSelection(event);
           if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) {
             textEventHistory.setLastFromIndex(event.getFromIndex());
             textEventHistory.setLastToIndex(event.getToIndex());
           }
-          if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED
-              && ImeEditFeedback.ownsDictationFeedback(event)) {
+          if (ImeEditFeedback.ownsDictationFeedback(event)) {
+            textEventHistory.setLastKeptTextSelection(null);
             return;
           }
-          if ((event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED)
-              && (voiceActionDelegate != null)
-              && voiceActionDelegate.isVoiceRecognitionActive()) {
-            LogUtils.d(
-                TAG, "Drop TYPE_VIEW_TEXT_SELECTION_CHANGED event: Voice recognition is active.");
+          if (isVoiceRecognitionActive()) {
+            textEventHistory.setLastKeptTextSelection(null);
+            LogUtils.d(TAG, "Drop cursor event: Voice recognition is active.");
             return;
           }
         }
@@ -346,6 +344,12 @@ public class TextEventFilter {
         && getTypingInput(event.getEventTime()) != TypingInput.PHYSICAL_KEYBOARD
         && isBundledBrailleInputMethodSelected()) {
       return;
+    }
+
+    if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED
+        || event.getEventType()
+            == AccessibilityEvent.TYPE_VIEW_TEXT_TRAVERSED_AT_MOVEMENT_GRANULARITY) {
+      textEventHistory.setLastKeptTextSelection(event);
     }
 
     if (spokenFirst) {
@@ -531,8 +535,8 @@ public class TextEventFilter {
     }
 
     // If event is at least X later than previous event, then keep it.
-    if (event.getEventTime() - lastKeptTextSelection.getEventTime()
-        > CURSOR_MOVEMENT_EVENTS_DELAY) {
+    long elapsed = event.getEventTime() - lastKeptTextSelection.getEventTime();
+    if (elapsed < 0 || elapsed > CURSOR_MOVEMENT_EVENTS_DELAY) {
       textEventHistory.setLastKeptTextSelection(null);
       return false;
     }
@@ -546,7 +550,24 @@ public class TextEventFilter {
     if (lastKeptTextSelection.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED
         && event.getEventType()
             == AccessibilityEvent.TYPE_VIEW_TEXT_TRAVERSED_AT_MOVEMENT_GRANULARITY) {
-      return true;
+      int destination =
+          event.getAction() == AccessibilityNodeInfoCompat.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY
+              ? Math.min(event.getFromIndex(), event.getToIndex())
+              : Math.max(event.getFromIndex(), event.getToIndex());
+      if (destination < 0
+          || lastKeptTextSelection.getToIndex() != destination
+          || event.getWindowId() != lastKeptTextSelection.getWindowId()
+          || !TextUtils.equals(event.getPackageName(), lastKeptTextSelection.getPackageName())) {
+        return false;
+      }
+      AccessibilityNodeInfo source = event.getSource();
+      AccessibilityNodeInfo previousSource = lastKeptTextSelection.getSource();
+      try {
+        return source != null && source.equals(previousSource);
+      } finally {
+        if (source != null) source.recycle();
+        if (previousSource != null) previousSource.recycle();
+      }
     }
 
     return false;

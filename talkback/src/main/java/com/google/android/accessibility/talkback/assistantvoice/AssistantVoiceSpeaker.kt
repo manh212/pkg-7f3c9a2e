@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import com.google.android.libraries.accessibility.utils.log.LogUtils
+import com.google.android.accessibility.utils.monitor.PassiveMicrophoneCapture
 
 class AssistantVoiceSpeaker private constructor(context: Context) {
   private val appContext = context.applicationContext
@@ -506,6 +507,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
   }
 
   private fun playbackStarted(token: Long) {
+    PassiveMicrophoneCapture.pauseForSpeech()
     pendingPlayback.compute(token) { _, pending ->
       (pending ?: AtomicInteger()).also { it.incrementAndGet() }
     }

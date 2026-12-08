@@ -46,6 +46,12 @@ object GoogleSpeechLanguages {
 
   @Volatile private var downloadRequestedFor: String? = null
 
+  private val handler = Handler(Looper.getMainLooper())
+  private val languageQuery = GoogleSpeechLanguageQuery(handler) { languages ->
+    installed = languages
+    if (hasAppLanguage() == true) downloadRequestedFor = null
+  }
+
   fun appLocale(): Locale = LocaleListCompat.getAdjustedDefault()[0] ?: Locale.getDefault()
 
   /** Whether Meridian's language is downloaded, or null when that isn't known. */
@@ -57,53 +63,52 @@ object GoogleSpeechLanguages {
 
   /** Finds the downloaded languages again, then runs [onDone] on the main thread. */
   fun refresh(context: Context, onDone: () -> Unit = {}) {
+    if (Looper.myLooper() != Looper.getMainLooper()) {
+      handler.post { refresh(context.applicationContext ?: context, onDone) }
+      return
+    }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !DictationSettings.googleInstalled(context)) {
+      languageQuery.invalidate()
       onDone()
       return
     }
-    query(context.applicationContext, onDone)
+    query(context.applicationContext ?: context, onDone)
   }
 
   @RequiresApi(Build.VERSION_CODES.TIRAMISU)
   private fun query(context: Context, onDone: () -> Unit) {
-    val handler = Handler(Looper.getMainLooper())
-    val recognizer =
-      try {
-        SpeechRecognizer.createSpeechRecognizer(context, DictationSettings.GOOGLE_SERVICE)
-      } catch (e: RuntimeException) {
-        LogUtils.w(TAG, "No recognizer: %s", e)
-        onDone()
-        return
-      }
-    var finished = false
-    val finish = {
-      if (!finished) {
-        finished = true
-        handler.removeCallbacksAndMessages(null)
-        recognizer.destroy()
-        onDone()
-      }
+    val providerVersion = try {
+      context.packageManager
+        .getPackageInfo(DictationSettings.GOOGLE_SERVICE.packageName, 0).lastUpdateTime
+    } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+      0L
     }
-    handler.postDelayed(finish, QUERY_TIMEOUT_MS)
-    recognizer.checkRecognitionSupport(
-      Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true),
-      context.mainExecutor,
-      object : RecognitionSupportCallback {
-        override fun onSupportResult(support: RecognitionSupport) {
-          installed = support.installedOnDeviceLanguages
-          if (hasAppLanguage() == true) downloadRequestedFor = null
-          LogUtils.i(TAG, "Downloaded languages: %s", installed)
-          finish()
-        }
+    languageQuery.refresh(
+      "${appLocale().toLanguageTag()}:$providerVersion",
+      {
+        val recognizer =
+          SpeechRecognizer.createSpeechRecognizer(context, DictationSettings.GOOGLE_SERVICE)
+        object : GoogleSpeechLanguageQuery.Request {
+          override fun check(callback: GoogleSpeechLanguageQuery.Callback) {
+            recognizer.checkRecognitionSupport(
+              intent().putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true),
+              context.mainExecutor,
+              object : RecognitionSupportCallback {
+                override fun onSupportResult(support: RecognitionSupport) {
+                  callback.onResult(support.installedOnDeviceLanguages)
+                }
 
-        // Speech Recognition & Synthesis can report an error and then the result, so the
-        // timeout ends a query that gets only the error.
-        override fun onError(error: Int) {
-          LogUtils.w(TAG, "Language query error: %d", error)
+                override fun onError(error: Int) {
+                  callback.onError(error)
+                }
+              },
+            )
+          }
+
+          override fun close() = recognizer.destroy()
         }
       },
+      onDone,
     )
   }
 
@@ -112,6 +117,11 @@ object GoogleSpeechLanguages {
    * blocks that screen when the app opens it itself, from the background, so SandFly opens it.
    */
   fun download(context: Context) {
+    if (Looper.myLooper() != Looper.getMainLooper()) {
+      handler.post { download(context) }
+      return
+    }
+    languageQuery.invalidate()
     val screen =
       Intent(ACTION_DOWNLOAD_LANGUAGE)
         .setPackage(DictationSettings.GOOGLE_SERVICE.packageName)
@@ -137,13 +147,25 @@ object GoogleSpeechLanguages {
   }
 
   fun downloadInBackground(context: Context) {
+    if (Looper.myLooper() != Looper.getMainLooper()) {
+      handler.post { downloadInBackground(context.applicationContext ?: context) }
+      return
+    }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !DictationSettings.googleInstalled(context)) return
+    languageQuery.invalidate()
+    var pending: SpeechRecognizer? = null
     try {
       val recognizer = SpeechRecognizer.createSpeechRecognizer(context, DictationSettings.GOOGLE_SERVICE)
+      pending = recognizer
       recognizer.triggerModelDownload(intent())
-      Handler(Looper.getMainLooper()).postDelayed({ recognizer.destroy() }, QUERY_TIMEOUT_MS)
+      handler.postDelayed({
+        runCatching { recognizer.destroy() }
+          .onFailure { LogUtils.w(TAG, "Download cleanup failed: %s", it.javaClass.simpleName) }
+      }, QUERY_TIMEOUT_MS)
     } catch (e: RuntimeException) {
-      LogUtils.w(TAG, "Download not started: %s", e)
+      runCatching { pending?.destroy() }
+      downloadRequestedFor = null
+      LogUtils.w(TAG, "Download not started: %s", e.javaClass.simpleName)
     }
   }
 

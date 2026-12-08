@@ -23,9 +23,11 @@ import static android.view.textservice.SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIO
 import static android.view.textservice.SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO;
 
 import android.content.Context;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -34,6 +36,7 @@ import android.text.TextUtils;
 import android.text.style.SuggestionSpan;
 import android.util.Log;
 import android.view.textservice.SentenceSuggestionsInfo;
+import android.view.textservice.SpellCheckerInfo;
 import android.view.textservice.SpellCheckerSession;
 import android.view.textservice.SpellCheckerSession.SpellCheckerSessionListener;
 import android.view.textservice.SuggestionsInfo;
@@ -75,6 +78,7 @@ public class SpellChecker {
   private static final int FLAG_UNKNOWN_RESULT = 0;
   private static final long SPELL_CHECKING_MAX_WAITING_TIME_MS = 500;
   private static final long BACKGROUND_CHECK_MAX_WAITING_TIME_MS = 2000;
+  private static final long SESSION_RETRY_DELAY_MS = 30_000;
   private static final int MISSPELLED_WORD_SUGGESTIONS_MAX_NUM = 5;
   private static final int RESULT_ATTR_LOOKS_LIKE_GRAMMAR_ERROR =
       FeatureSupport.supportGrammarError()
@@ -93,6 +97,12 @@ public class SpellChecker {
   private @Nullable SpellCheckerSession session;
 
   private static volatile @Nullable CharSequence cachedResult;
+  private static final Object sessionAvailabilityLock = new Object();
+  private static @Nullable String availabilityConfiguration;
+  private static @Nullable String unavailableConfiguration;
+  private static long sessionRetryAt;
+  private static long availabilityGeneration;
+  private static long sessionProbeSequence;
   private static final ThreadLocal<Boolean> skipWait = new ThreadLocal<>();
   private static final Handler mainHandler = new Handler(Looper.getMainLooper());
   private static @Nullable SpellChecker backgroundCheck;
@@ -115,7 +125,22 @@ public class SpellChecker {
   }
 
   public static void setEnabled(boolean enabled) {
-    SpellChecker.enabled = enabled;
+    synchronized (sessionAvailabilityLock) {
+      if (SpellChecker.enabled != enabled) {
+        SpellChecker.enabled = enabled;
+        resetSessionAvailability();
+      }
+    }
+  }
+
+  @VisibleForTesting
+  static void resetSessionAvailability() {
+    synchronized (sessionAvailabilityLock) {
+      availabilityGeneration++;
+      availabilityConfiguration = null;
+      unavailableConfiguration = null;
+      sessionRetryAt = 0;
+    }
   }
 
   /**
@@ -218,7 +243,6 @@ public class SpellChecker {
               threadLooper.set(Looper.myLooper());
               try {
                 if (!spellChecker.perform()) {
-                  LogUtils.e(TAG, "Fail to perform spell checker.");
                   return;
                 }
                 Looper.loop();
@@ -232,10 +256,13 @@ public class SpellChecker {
       thread.join(SPELL_CHECKING_MAX_WAITING_TIME_MS);
     } catch (InterruptedException e) {
       LogUtils.e(TAG, "Fail to wait for the thread of spell checking.");
+      Thread.currentThread().interrupt();
     }
 
     if (!spellChecker.listener.isFinished()) {
-      LogUtils.e(TAG, "Spell checking timeout.");
+      if (thread.isAlive()) {
+        LogUtils.w(TAG, "Spell checking timeout.");
+      }
       // Ends the thread, which closes the session.
       Looper looper = threadLooper.get();
       if (looper != null) {
@@ -325,9 +352,14 @@ public class SpellChecker {
   }
 
   private void close() {
-    if (session != null) {
-      session.close();
-      session = null;
+    SpellCheckerSession closing = session;
+    session = null;
+    if (closing != null) {
+      try {
+        closing.close();
+      } catch (RuntimeException e) {
+        LogUtils.w(TAG, "Spell checker close failed: %s", e.getClass().getSimpleName());
+      }
     }
   }
 
@@ -337,32 +369,91 @@ public class SpellChecker {
    */
   @CanIgnoreReturnValue
   public boolean perform() {
-    LogUtils.v(TAG, "Start a session for [%s]", text);
-    if (TextUtils.isEmpty(text)) {
-      LogUtils.e(TAG, "Spell checking in an empty text.");
+    if (!enabled || TextUtils.isEmpty(text)) {
       return false;
     }
 
-    if (textServicesManager == null) {
-      LogUtils.e(TAG, "TextServicesManager is null.");
+    long observedGeneration;
+    synchronized (sessionAvailabilityLock) {
+      observedGeneration = availabilityGeneration;
+    }
+    String configuration = sessionConfiguration();
+    long probeGeneration;
+    long probeSequence;
+    synchronized (sessionAvailabilityLock) {
+      if (!enabled || (observedGeneration != availabilityGeneration
+          && !configuration.equals(availabilityConfiguration))) {
+        return false;
+      }
+      if (!configuration.equals(availabilityConfiguration)) {
+        availabilityGeneration++;
+        availabilityConfiguration = configuration;
+        unavailableConfiguration = null;
+        sessionRetryAt = 0;
+      }
+      if (configuration.equals(unavailableConfiguration)
+          && SystemClock.uptimeMillis() < sessionRetryAt) {
+        return false;
+      }
+      probeGeneration = availabilityGeneration;
+      probeSequence = ++sessionProbeSequence;
+    }
+    boolean available = false;
+    try {
+      session =
+          textServicesManager == null
+              ? null
+              : textServicesManager.newSpellCheckerSession(null, null, listener, true);
+      if (session != null) {
+        session.getSentenceSuggestions(
+            new TextInfo[] {new TextInfo(text.toString())}, MISSPELLED_WORD_SUGGESTIONS_MAX_NUM);
+        available = true;
+      }
+    } catch (RuntimeException e) {
+      close();
+      LogUtils.w(TAG, "Spell checker request failed: %s", e.getClass().getSimpleName());
+    }
+    boolean current;
+    boolean deferred = false;
+    synchronized (sessionAvailabilityLock) {
+      current = probeGeneration == availabilityGeneration
+          && configuration.equals(availabilityConfiguration);
+      if (current && probeSequence == sessionProbeSequence) {
+        if (available) {
+          unavailableConfiguration = null;
+          sessionRetryAt = 0;
+        } else {
+          unavailableConfiguration = configuration;
+          sessionRetryAt = SystemClock.uptimeMillis() + SESSION_RETRY_DELAY_MS;
+          deferred = true;
+        }
+      }
+    }
+    if (!current) {
+      close();
       return false;
     }
-
-    session =
-        textServicesManager.newSpellCheckerSession(
-            /* bundle= */ null,
-            /* locale= */ null, // Refers to the spell checker language settings page.
-            listener,
-            /* referToSpellCheckerLanguageSettings= */ true);
-    if (session == null) {
-      LogUtils.e(TAG, "Fail to create a SpellingCheckerSession.");
-      return false;
+    if (deferred) {
+      LogUtils.i(TAG, "Spell checker unavailable; retry deferred.");
     }
+    return available;
+  }
 
-    // Results are returned via SpellCheckingListener.onGetSentenceSuggestions() asynchronously.
-    session.getSentenceSuggestions(
-        new TextInfo[] {new TextInfo(text.toString())}, MISSPELLED_WORD_SUGGESTIONS_MAX_NUM);
-    return true;
+  private String sessionConfiguration() {
+    String locale = Locale.getDefault().toLanguageTag();
+    if (textServicesManager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+      return locale + ":" + (textServicesManager != null);
+    }
+    try {
+      SpellCheckerInfo info = textServicesManager.getCurrentSpellCheckerInfo();
+      return locale
+          + ":"
+          + textServicesManager.isSpellCheckerEnabled()
+          + ":"
+          + (info == null ? "" : info.getId());
+    } catch (RuntimeException e) {
+      return locale;
+    }
   }
 
   private static List<SpellingSuggestion> mergeSuggestions(

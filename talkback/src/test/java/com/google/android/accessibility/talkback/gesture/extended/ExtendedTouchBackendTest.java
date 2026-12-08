@@ -83,6 +83,7 @@ public class ExtendedTouchBackendTest {
     int clicks;
     int explorationRequests;
     boolean failClick;
+    boolean failExploration;
     @Implementation protected void performClick() {
       if (failClick) throw new IllegalStateException();
       clicks++;
@@ -98,7 +99,10 @@ public class ExtendedTouchBackendTest {
     }
     @Implementation protected int getState() { return state; }
     @Implementation protected void requestDragging(int pointerId) { draggedPointers.add(pointerId); }
-    @Implementation protected void requestTouchExploration() { explorationRequests++; }
+    @Implementation protected void requestTouchExploration() {
+      explorationRequests++;
+      if (failExploration) throw new IllegalStateException();
+    }
   }
 
   private TestService service;
@@ -144,6 +148,7 @@ public class ExtendedTouchBackendTest {
     assertEquals(0, touch.explorationRequests);
     Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MILLISECONDS);
     assertEquals(1, touch.explorationRequests);
+    changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
     Shadows.shadowOf(Looper.getMainLooper()).idleFor(300, TimeUnit.MILLISECONDS);
     assertEquals(1, touch.explorationRequests);
   }
@@ -166,17 +171,236 @@ public class ExtendedTouchBackendTest {
     for (int i = 0; i <= 128; i++) {
       motion(MotionEvent.ACTION_MOVE, 700);
     }
+    assertEquals(2, touch.explorationRequests);
+    motion(MotionEvent.ACTION_UP, 700);
+    waitForTransitionTimeout();
+    assertNextSwipeWorks();
+  }
+
+  @Test public void aMissingStateCallbackRetriesExplorationWithoutAnotherTouchDown() {
+    requestExplorationWithoutStateCallback();
+    motion(MotionEvent.ACTION_MOVE, 700);
+    waitForTransitionTimeout();
+
+    assertEquals(2, touch.explorationRequests);
+    changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
+    assertTrue(backend.performClick());
+    waitForTransitionTimeout();
+    assertEquals(2, touch.explorationRequests);
+    assertTrue(service.gestures.isEmpty());
+  }
+
+  @Test public void aLateCallbackCancelsExplorationRecovery() {
+    requestExplorationWithoutStateCallback();
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+        ViewConfiguration.getDoubleTapTimeout() - 1, TimeUnit.MILLISECONDS);
+    changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
+    waitForTransitionTimeout();
+
+    assertEquals(1, touch.explorationRequests);
+    assertTrue(backend.performClick());
+  }
+
+  @Test public void anAlreadyCompletedTransitionDoesNotRestartExploration() {
+    requestExplorationWithoutStateCallback();
+    touch.state = TouchInteractionController.STATE_TOUCH_EXPLORING;
+    waitForTransitionTimeout();
+
+    assertEquals(1, touch.explorationRequests);
+    assertTrue(backend.performClick());
+    changeState(TouchInteractionController.STATE_CLEAR);
+    changeState(TouchInteractionController.STATE_TOUCH_INTERACTING);
+    assertNextSwipeWorks();
+  }
+
+  @Test public void explorationCallbackDoesNotReplayQueuedMotionAsAGesture() {
+    requestExplorationWithoutStateCallback();
+    finishSwipeUp();
+    changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
+
+    assertTrue(service.gestures.isEmpty());
+    changeState(TouchInteractionController.STATE_CLEAR);
+    changeState(TouchInteractionController.STATE_TOUCH_INTERACTING);
+    assertNextSwipeWorks();
+  }
+
+  @Test public void liftingWhileARequestIsPendingDoesNotRetryExploration() {
+    requestExplorationWithoutStateCallback();
+    motion(MotionEvent.ACTION_UP, 700);
+    waitForTransitionTimeout();
+
+    assertEquals(1, touch.explorationRequests);
+    assertNextSwipeWorks();
+  }
+
+  @Test public void explorationDoesNotInterpretFrameworkQueuedMovesAsAGesture() {
+    requestExplorationWithoutStateCallback();
+    changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
+    finishSwipeUp();
+
+    assertTrue(service.gestures.isEmpty());
+    changeState(TouchInteractionController.STATE_CLEAR);
+    changeState(TouchInteractionController.STATE_TOUCH_INTERACTING);
+    assertNextSwipeWorks();
+  }
+
+  @Test public void cancellingWhileARequestIsPendingDoesNotRetryExploration() {
+    requestExplorationWithoutStateCallback();
+    motion(MotionEvent.ACTION_CANCEL, 700);
+    waitForTransitionTimeout();
+
+    assertEquals(1, touch.explorationRequests);
+    assertNextSwipeWorks();
+  }
+
+  @Test public void anotherFingerPreventsExplorationRecoveryForTheHeldTouch() {
+    requestExplorationWithoutStateCallback();
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 400, 700);
+    waitForTransitionTimeout();
+
+    assertEquals(1, touch.explorationRequests);
     motion(MotionEvent.ACTION_UP, 700);
     assertNextSwipeWorks();
   }
 
-  @Test public void aMissingStateCallbackTimesOutWithoutDisablingGestures() {
+  @Test public void aNewContactDoesNotRetryThePreviousContactRequest() {
     requestExplorationWithoutStateCallback();
-    motion(MotionEvent.ACTION_MOVE, 700);
-    Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-        ViewConfiguration.getDoubleTapTimeout(), TimeUnit.MILLISECONDS);
+    motion(MotionEvent.ACTION_UP, 700);
+    motion(MotionEvent.ACTION_DOWN, 700);
+    waitForTransitionTimeout();
+
+    assertEquals(1, touch.explorationRequests);
     motion(MotionEvent.ACTION_UP, 700);
     assertNextSwipeWorks();
+  }
+
+  @Test public void liftingTheSecondFingerDoesNotRestoreExplorationRetryEligibility() {
+    requestExplorationWithoutStateCallback();
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 400, 700);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 400, 700);
+    waitForTransitionTimeout();
+
+    assertEquals(1, touch.explorationRequests);
+    motion(MotionEvent.ACTION_UP, 700);
+    assertNextSwipeWorks();
+  }
+
+  @Test public void queuedSecondFingerKeepsHeldGesturesAfterExplorationStarts() {
+    requestExplorationWithoutStateCallback();
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 400, 700);
+    changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+        ViewConfiguration.getLongPressTimeout() + 50L, TimeUnit.MILLISECONDS);
+    dragMotion(MotionEvent.ACTION_MOVE, 2, 400, 600);
+    dragMotion(MotionEvent.ACTION_MOVE, 2, 400, 700);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 400, 700);
+    dragMotion(MotionEvent.ACTION_UP, 1, 400, 700);
+
+    assertEquals(List.of(ExtendedGestures.FIRST_ID), service.gestures);
+    assertTrue(touch.draggedPointers.isEmpty());
+  }
+
+  @Test public void queuedTwoFingerTapKeepsItsFinalUpWithoutReplayingTheNextSwipe() {
+    requestExplorationWithoutStateCallback();
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 400, 700);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 400, 700);
+    dragMotion(MotionEvent.ACTION_UP, 1, 400, 700);
+    swipeUp();
+    changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
+
+    assertEquals(List.of(AccessibilityService.GESTURE_2_FINGER_SINGLE_TAP), service.gestures);
+    assertTrue(service.actions.isEmpty());
+  }
+
+  @Test public void aNewQueuedContactUsesItsOwnFirstPointerPositionForHeldGestures() {
+    requestExplorationWithoutStateCallback();
+    motion(MotionEvent.ACTION_UP, 700);
+    motionAt(MotionEvent.ACTION_DOWN, 200, 500);
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 200, 500);
+    changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+        ViewConfiguration.getLongPressTimeout() + 50L, TimeUnit.MILLISECONDS);
+    dragMotion(MotionEvent.ACTION_MOVE, 2, 200, 400);
+    dragMotion(MotionEvent.ACTION_MOVE, 2, 200, 500);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 200, 500);
+    dragMotion(MotionEvent.ACTION_UP, 1, 200, 500);
+
+    assertEquals(List.of(ExtendedGestures.FIRST_ID), service.gestures);
+    assertTrue(touch.draggedPointers.isEmpty());
+  }
+
+  @Test public void aLateDuplicateCallbackKeepsTheRecoveredMultiFingerGesture() {
+    requestExplorationWithoutStateCallback();
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 400, 700);
+    touch.state = TouchInteractionController.STATE_TOUCH_EXPLORING;
+    waitForTransitionTimeout();
+    changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+        ViewConfiguration.getLongPressTimeout() + 50L, TimeUnit.MILLISECONDS);
+    dragMotion(MotionEvent.ACTION_MOVE, 2, 400, 600);
+    dragMotion(MotionEvent.ACTION_MOVE, 2, 400, 700);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 400, 700);
+    dragMotion(MotionEvent.ACTION_UP, 1, 400, 700);
+
+    assertEquals(1, touch.explorationRequests);
+    assertEquals(List.of(ExtendedGestures.FIRST_ID), service.gestures);
+  }
+
+  @Test public void queuedSplitTapKeepsTheOriginalFirstFingerDownTime() {
+    requestExplorationWithoutStateCallback();
+    time += ViewConfiguration.getDoubleTapTimeout();
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 400, 700);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        2, 400, 700);
+    dragMotion(MotionEvent.ACTION_UP, 1, 400, 700);
+    changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
+
+    assertEquals(List.of(service.getString(R.string.shortcut_value_split_typing)), service.actions);
+    assertTrue(service.gestures.isEmpty());
+  }
+
+  @Test public void repeatedMissingCallbacksStopAfterOneRetryAndKeepTheNextGesture() {
+    requestExplorationWithoutStateCallback();
+    waitForTransitionTimeout();
+    waitForTransitionTimeout();
+    waitForTransitionTimeout();
+
+    assertEquals(2, touch.explorationRequests);
+    motion(MotionEvent.ACTION_UP, 700);
+    assertNextSwipeWorks();
+  }
+
+  @Test public void aRejectedExplorationRetryDoesNotDisableGestures() {
+    requestExplorationWithoutStateCallback();
+    touch.failExploration = true;
+    waitForTransitionTimeout();
+
+    assertEquals(2, touch.explorationRequests);
+    touch.failExploration = false;
+    motion(MotionEvent.ACTION_UP, 700);
+    assertNextSwipeWorks();
+  }
+
+  private void waitForTransitionTimeout() {
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+        ViewConfiguration.getDoubleTapTimeout(), TimeUnit.MILLISECONDS);
+  }
+
+  private void changeState(int state) {
+    touch.state = state;
+    touch.callback.onStateChanged(state);
   }
 
   private void requestExplorationWithoutStateCallback() {

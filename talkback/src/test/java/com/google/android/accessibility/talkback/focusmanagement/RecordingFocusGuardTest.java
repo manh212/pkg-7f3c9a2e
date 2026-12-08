@@ -32,6 +32,17 @@ public class RecordingFocusGuardTest {
   }
 
   @Test
+  public void endingRecordingRestoresExplorationWithoutAnotherTouchStart() {
+    RecordingFocusGuard guard = new RecordingFocusGuard();
+    guard.start(7);
+    assertTrue(guard.blocks(7, FocusActionInfo.TOUCH_EXPLORATION));
+
+    guard.stop();
+
+    assertFalse(guard.blocks(7, FocusActionInfo.TOUCH_EXPLORATION));
+  }
+
+  @Test
   public void newRecordingResetsTouchPermission() {
     RecordingFocusGuard guard = new RecordingFocusGuard();
     guard.start(7);

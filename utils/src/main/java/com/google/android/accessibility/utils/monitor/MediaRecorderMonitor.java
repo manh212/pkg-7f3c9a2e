@@ -31,11 +31,13 @@ import android.media.AudioRecordingConfiguration;
 import android.os.Build;
 import androidx.annotation.VisibleForTesting;
 import com.google.android.accessibility.utils.output.LowLatencyAudio;
+import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.List;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /** Monitors usage of microphone. */
 public class MediaRecorderMonitor {
+  private static final String TAG = "MediaRecorderMonitor";
   /** Listens the microphone state changed event and callback. */
   public interface MicrophoneStateChangedListener {
     // Callbacks when microphone just activated.
@@ -49,8 +51,9 @@ public class MediaRecorderMonitor {
   private final AudioRecordingCallback audioRecordingCallback;
 
   private @Nullable MicrophoneStateChangedListener listener;
-  private boolean isRecording = false;
-  private boolean isVoiceRecognitionActive = false;
+  private volatile boolean isRecording = false;
+  private volatile boolean isVoiceRecognitionActive = false;
+  private boolean hasPassiveCapture;
 
   public MediaRecorderMonitor(Context context) {
     audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
@@ -59,18 +62,7 @@ public class MediaRecorderMonitor {
           @Override
           public void onRecordingConfigChanged(List<AudioRecordingConfiguration> configs) {
             super.onRecordingConfigChanged(configs);
-            isVoiceRecognitionActive = containsAudioSourceVoiceRecognition(configs);
-            final boolean isRecording = containsAudioSources(configs);
-            LowLatencyAudio.setMicrophoneInUse(isRecording);
-            final boolean wasRecording = MediaRecorderMonitor.this.isRecording;
-            MediaRecorderMonitor.this.isRecording = isRecording;
-            if (listener != null && wasRecording != isRecording) {
-              if (isRecording) {
-                listener.onMicrophoneActivated();
-              } else {
-                listener.onMicrophoneDeactivated();
-              }
-            }
+            updateRecordingState(configs, true);
           }
         };
   }
@@ -85,12 +77,8 @@ public class MediaRecorderMonitor {
 
   public void onResumeInfrastructure() {
     if (audioManager != null) {
-      List<AudioRecordingConfiguration> audioRecordingConfigurations =
-          audioManager.getActiveRecordingConfigurations();
-      isVoiceRecognitionActive = containsAudioSourceVoiceRecognition(audioRecordingConfigurations);
-      isRecording = containsAudioSources(audioRecordingConfigurations);
-      LowLatencyAudio.setMicrophoneInUse(isRecording);
       audioManager.registerAudioRecordingCallback(audioRecordingCallback, null);
+      updateRecordingState(audioManager.getActiveRecordingConfigurations(), false);
     }
   }
 
@@ -100,11 +88,39 @@ public class MediaRecorderMonitor {
     }
     isRecording = false;
     isVoiceRecognitionActive = false;
+    hasPassiveCapture = false;
     LowLatencyAudio.setMicrophoneInUse(false);
   }
 
   public void setMicrophoneStateChangedListener(MicrophoneStateChangedListener listener) {
     this.listener = listener;
+  }
+
+  private void updateRecordingState(List<AudioRecordingConfiguration> configs, boolean notify) {
+    boolean wasRecording = isRecording;
+    boolean wasRecognizing = isVoiceRecognitionActive;
+    boolean hadPassiveCapture = hasPassiveCapture;
+    isVoiceRecognitionActive = containsAudioSourceVoiceRecognition(configs);
+    isRecording = containsAudioSources(configs);
+    hasPassiveCapture = configs != null && configs.stream().anyMatch(MediaRecorderMonitor::isPassiveCapture);
+    LowLatencyAudio.setMicrophoneInUse(isRecording);
+    if (wasRecording != isRecording || wasRecognizing != isVoiceRecognitionActive
+        || hadPassiveCapture != hasPassiveCapture) {
+      LogUtils.d(TAG, "Recording active=%b voice=%b passive=%b",
+          isRecording, isVoiceRecognitionActive, hasPassiveCapture);
+    }
+    if (notify && listener != null && wasRecording != isRecording) {
+      if (isRecording) {
+        listener.onMicrophoneActivated();
+      } else {
+        listener.onMicrophoneDeactivated();
+      }
+    }
+  }
+
+  private static boolean isPassiveCapture(AudioRecordingConfiguration config) {
+    return PassiveMicrophoneCapture.isPassiveSession(
+        config.getClientAudioSessionId(), config.getClientAudioSource());
   }
 
   private static boolean containsAudioSources(List<AudioRecordingConfiguration> configs) {
@@ -114,7 +130,7 @@ public class MediaRecorderMonitor {
     for (AudioRecordingConfiguration config : configs) {
       boolean silenced =
           Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && config.isClientSilenced();
-      if (recordsMicrophone(config.getClientAudioSource(), silenced)) {
+      if (!isPassiveCapture(config) && recordsMicrophone(config.getClientAudioSource(), silenced)) {
         return true;
       }
     }
@@ -145,7 +161,10 @@ public class MediaRecorderMonitor {
       return false;
     }
     for (AudioRecordingConfiguration config : configs) {
-      if (config.getClientAudioSource() == VOICE_RECOGNITION) {
+      boolean silenced =
+          Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && config.isClientSilenced();
+      if (!isPassiveCapture(config) && !silenced
+          && config.getClientAudioSource() == VOICE_RECOGNITION) {
         return true;
       }
     }
