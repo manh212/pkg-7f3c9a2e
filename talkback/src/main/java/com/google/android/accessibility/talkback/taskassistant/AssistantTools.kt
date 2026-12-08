@@ -87,6 +87,7 @@ class AssistantTools(private val context: Context) {
     val finish: (String) -> Unit = { value -> main.post {
       if (generation.get() == token && completed.compareAndSet(false, true)) {
         interactive = false
+        runCatching { activeProvider?.cancel() }
         activeProvider = null
         val output = runCatching { JSONObject(value) }.getOrElse {
           JSONObject(PluginToolProvider.result("error", "Công cụ trả kết quả không hợp lệ", null))
