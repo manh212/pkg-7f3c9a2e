@@ -14,6 +14,8 @@ class AssistantToolsTest {
     assertEquals("10 - 3 + 2", AssistantCalculator.expression("mười trừ ba, sau đó cộng hai"))
     assertEquals("1.5 + 2.2 - 0.7", AssistantCalculator.expression("một phẩy năm cộng hai phẩy hai trừ không phẩy bảy"))
     assertEquals("1.5+2.2", AssistantCalculator.expression("1,5+2,2"))
+    assertEquals("10 + 3 - 2", AssistantCalculator.expression("lấy mười cộng với ba rồi trừ đi hai"))
+    assertEquals("1+1-2", AssistantCalculator.expression("1+1−2"))
     assertEquals("sqrt(5)", AssistantCalculator.expression("căn bậc hai của năm"))
     assertEquals("sin(30)", AssistantCalculator.expression("sin của ba mươi độ"))
     assertNull(AssistantCalculator.expression("Mở Shopee của Năm"))
