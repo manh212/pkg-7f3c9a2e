@@ -37,12 +37,26 @@ class TextFileOpenActivity : Activity() {
   companion object {
     const val EXTRA_TITLE = "meridian_editor_title"
     const val EXTRA_TEXT = "meridian_editor_text"
+    const val EXTRA_TEXT_FILE = "meridian_editor_text_file"
     const val EXTRA_SOURCE_PATH = "meridian_editor_source_path"
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    val inlineText = intent?.getStringExtra(EXTRA_TEXT)
+    val textFilePath = intent?.getStringExtra(EXTRA_TEXT_FILE)
+    val inlineText =
+      if (!textFilePath.isNullOrBlank()) {
+        try {
+          val temp = java.io.File(textFilePath)
+          val loaded = if (temp.isFile) temp.readText(java.nio.charset.StandardCharsets.UTF_8) else null
+          temp.delete()
+          loaded
+        } catch (e: Throwable) {
+          null
+        }
+      } else {
+        intent?.getStringExtra(EXTRA_TEXT)
+      }
     val uri = intent?.data
     if (inlineText != null) {
       val rawTitle = intent?.getStringExtra(EXTRA_TITLE)?.trim().orEmpty()
@@ -62,7 +76,6 @@ class TextFileOpenActivity : Activity() {
 
   private fun open(uri: Uri) {
     val bytes = readBytes(uri) ?: return failed()
-    if (bytes.size > TextFileReader.MAX_BYTES) return tooLarge()
     val format =
       TextFileReader.formatFor(contentResolver.getType(uri), displayName(uri)) ?: return failed()
     val text = TextFileReader.readText(bytes, format) ?: return failed()
@@ -74,27 +87,26 @@ class TextFileOpenActivity : Activity() {
     GranularEditing.openDocument(this, document.id)
   }
 
-  /** The file's bytes, up to one byte past the size limit, or null when it cannot be read. */
+  /** Reads all bytes of [uri], or null when it cannot be read. */
   private fun readBytes(uri: Uri): ByteArray? {
     return try {
       contentResolver.openInputStream(uri)?.use { input ->
-        readUpTo(input, TextFileReader.MAX_BYTES + 1)
+        readAll(input)
       }
     } catch (e: Exception) {
+      null
+    } catch (e: OutOfMemoryError) {
       null
     }
   }
 
-  /** Up to [cap] bytes of [input], stopping once that many have been read. */
-  private fun readUpTo(input: InputStream, cap: Int): ByteArray {
+  private fun readAll(input: InputStream): ByteArray {
     val out = ByteArrayOutputStream()
-    val buffer = ByteArray(8192)
-    var total = 0
-    while (total < cap) {
-      val read = input.read(buffer, 0, minOf(buffer.size, cap - total))
+    val buffer = ByteArray(65536)
+    while (true) {
+      val read = input.read(buffer)
       if (read < 0) break
       out.write(buffer, 0, read)
-      total += read
     }
     return out.toByteArray()
   }

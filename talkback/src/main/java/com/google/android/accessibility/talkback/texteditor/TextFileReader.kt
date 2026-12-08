@@ -29,8 +29,8 @@ import java.util.zip.ZipInputStream
  */
 object TextFileReader {
 
-  /** Files larger than this are refused, so one huge file cannot fill the document store. */
-  const val MAX_BYTES = 2_000_000
+  /** Legacy constant retained for binary compatibility; file size is no longer capped. */
+  const val MAX_BYTES = Int.MAX_VALUE
 
   private val SKIP_RTF_GROUPS =
     setOf("fonttbl", "colortbl", "stylesheet", "info", "pict", "object", "header", "footer", "footnote")
@@ -70,7 +70,6 @@ object TextFileReader {
   /** The plain text of [bytes] as a file of [format], or null when the bytes cannot be read. */
   @JvmStatic
   fun readText(bytes: ByteArray, format: TextFileFormat): String? {
-    if (bytes.size > MAX_BYTES) return null
     return try {
       when (format) {
         TextFileFormat.TXT, TextFileFormat.MD, TextFileFormat.CSV -> decodeUtf8(bytes)
@@ -80,6 +79,8 @@ object TextFileReader {
         TextFileFormat.PDF -> null
       }
     } catch (e: Exception) {
+      null
+    } catch (e: OutOfMemoryError) {
       null
     }
   }

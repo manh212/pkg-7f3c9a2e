@@ -106,9 +106,9 @@ class TextFileReaderTest {
   }
 
   @Test
-  fun readRejectsOversizedAndUnreadableFiles() {
-    val big = ByteArray(TextFileReader.MAX_BYTES + 1) { 'a'.code.toByte() }
-    assertNull(TextFileReader.readText(big, TextFileFormat.TXT))
+  fun readAllowsLargeFilesAndRejectsUnreadableFiles() {
+    val big = ByteArray(3_000_000) { 'a'.code.toByte() }
+    assertEquals(3_000_000, TextFileReader.readText(big, TextFileFormat.TXT)?.length)
     assertNull(TextFileReader.readText("not a zip".toByteArray(StandardCharsets.UTF_8), TextFileFormat.DOCX))
     assertNull(TextFileReader.readText("x".toByteArray(StandardCharsets.UTF_8), TextFileFormat.PDF))
   }

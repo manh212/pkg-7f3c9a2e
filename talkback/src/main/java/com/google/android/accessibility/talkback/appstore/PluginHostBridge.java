@@ -276,7 +276,10 @@ public final class PluginHostBridge {
     try {
       Intent intent = new Intent(Intent.ACTION_VIEW, uri, context, TextFileOpenActivity.class);
       intent.putExtra(TextFileOpenActivity.EXTRA_SOURCE_PATH, file.getAbsolutePath());
-      intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+      intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      if (!(context instanceof Activity)) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      }
       context.startActivity(intent);
       return true;
     } catch (Throwable ignored) {
@@ -290,8 +293,18 @@ public final class PluginHostBridge {
     try {
       Intent intent = new Intent(context, TextFileOpenActivity.class);
       intent.putExtra(TextFileOpenActivity.EXTRA_TITLE, title == null ? "" : title);
-      intent.putExtra(TextFileOpenActivity.EXTRA_TEXT, content);
-      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (content.length() > 200_000) {
+        File temp = File.createTempFile("meridian_editor_", ".txt", context.getCacheDir());
+        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(temp)) {
+          fos.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        intent.putExtra(TextFileOpenActivity.EXTRA_TEXT_FILE, temp.getAbsolutePath());
+      } else {
+        intent.putExtra(TextFileOpenActivity.EXTRA_TEXT, content);
+      }
+      if (!(context instanceof Activity)) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      }
       context.startActivity(intent);
       return true;
     } catch (Throwable ignored) {
