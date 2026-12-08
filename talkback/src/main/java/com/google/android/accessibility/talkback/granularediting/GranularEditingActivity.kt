@@ -985,9 +985,9 @@ ${JSONObject().put("source", target)}"""
         val srcFile = java.io.File(srcPath)
         val tmpFile = java.io.File(srcFile.parentFile, "." + srcFile.name + ".tmp")
         try {
-          tmpFile.writeBytes(currentText.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
+          tmpFile.writeBytes(text.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
           if (!tmpFile.renameTo(srcFile)) {
-            srcFile.writeBytes(currentText.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
+            srcFile.writeBytes(text.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
             tmpFile.delete()
           }
           Toast.makeText(this, "Đã lưu đè vào " + srcFile.name, Toast.LENGTH_SHORT).show()
@@ -1007,7 +1007,7 @@ ${JSONObject().put("source", target)}"""
               this, "meridian_file_manager")
             .putExtra("action", "export_from_editor")
             .putExtra("export_name", fileName)
-            .putExtra("export_text", currentText)
+            .putExtra("export_text", text)
         startActivity(intent)
       }
     }
