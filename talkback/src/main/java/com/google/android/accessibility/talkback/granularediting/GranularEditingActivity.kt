@@ -973,13 +973,45 @@ ${JSONObject().put("source", target)}"""
       pendingSaveFileName = fileName
       saveFileLaunchers[format]?.launch(fileName)
     }
-    val dialog =
+    val srcPath = EditorDocuments.getSourcePath(id)
+    val builder =
       AlertDialog.Builder(this)
         .setTitle(R.string.text_editor_save_as_file)
         .setView(box)
         .setPositiveButton(R.string.granular_editing_save) { _, _ -> confirm() }
         .setNegativeButton(android.R.string.cancel, null)
-        .show()
+    if (!srcPath.isNullOrBlank()) {
+      builder.setNeutralButton("Lưu đè tệp gốc") { _, _ ->
+        val srcFile = java.io.File(srcPath)
+        val tmpFile = java.io.File(srcFile.parentFile, "." + srcFile.name + ".tmp")
+        try {
+          tmpFile.writeBytes(currentText.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
+          if (!tmpFile.renameTo(srcFile)) {
+            srcFile.writeBytes(currentText.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
+            tmpFile.delete()
+          }
+          Toast.makeText(this, "Đã lưu đè vào " + srcFile.name, Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+          tmpFile.delete()
+          Toast.makeText(this, "Không lưu đè được tệp gốc", Toast.LENGTH_SHORT).show()
+        }
+      }
+    } else if (com.google.android.accessibility.talkback.appstore.PluginManager.isInstalled(this, "meridian_file_manager")) {
+      builder.setNeutralButton("Chọn thư mục trong Quản lý tệp") { _, _ ->
+        val name = nameField.text.toString().trim().ifEmpty { savedName }
+        val format =
+          TextFileFormat.values().getOrElse(typeSpinner.selectedItemPosition) { TextFileFormat.TXT }
+        val fileName = TextFileFormat.fileName(name, format)
+        val intent =
+          com.google.android.accessibility.talkback.appstore.PluginAppActivity.createIntent(
+              this, "meridian_file_manager")
+            .putExtra("action", "export_from_editor")
+            .putExtra("export_name", fileName)
+            .putExtra("export_text", currentText)
+        startActivity(intent)
+      }
+    }
+    val dialog = builder.show()
     trackDialogInputs(dialog, listOf(nameField)) {
       confirm()
       dialog.dismiss()

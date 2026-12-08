@@ -277,6 +277,7 @@ class AssistantTools(private val context: Context) {
     }
     val PROVIDERS = linkedMapOf(
       "casio_calculator" to "vn.sosang.calculator.AssistantTools",
+      "meridian_file_manager" to "com.lephuong.filemanager.AssistantTools",
       "meridian_launcher" to "com.ngocnhi.meridian.AssistantTools",
       "braille_keyboard" to "com.Braille.AssistantTools",
       "vietnamese_keyboard" to "com.google.android.accessibility.talkback.vietnameseime.AssistantTools",

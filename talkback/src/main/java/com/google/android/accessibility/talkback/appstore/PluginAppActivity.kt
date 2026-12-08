@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Process
+import android.view.KeyEvent
 import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -180,6 +181,32 @@ class PluginAppActivity : Activity() {
     super.onActivityResult(requestCode, resultCode, data)
     runCatching { appHost?.onActivityResult(requestCode, resultCode, data) }
       .onFailure { LogUtils.e(TAG, it, "Plugin onActivityResult failed") }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    runCatching { appHost?.onNewIntent(intent) }
+      .onFailure { LogUtils.e(TAG, it, "Plugin onNewIntent failed") }
+  }
+
+  override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+    val handled =
+      runCatching { appHost?.onKeyDown(keyCode, event) == true }
+        .onFailure { LogUtils.e(TAG, it, "Plugin onKeyDown failed") }
+        .getOrDefault(false)
+    return if (handled) true else super.onKeyDown(keyCode, event)
+  }
+
+  override fun onRequestPermissionsResult(
+    requestCode: Int,
+    permissions: Array<out String>,
+    grantResults: IntArray,
+  ) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    runCatching {
+      appHost?.onRequestPermissionsResult(requestCode, permissions.map { it }.toTypedArray(), grantResults)
+    }.onFailure { LogUtils.e(TAG, it, "Plugin onRequestPermissionsResult failed") }
   }
 
   private fun failAndFinish() {

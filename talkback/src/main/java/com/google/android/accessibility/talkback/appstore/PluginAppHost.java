@@ -3,6 +3,7 @@ package com.google.android.accessibility.talkback.appstore;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.View;
 import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
@@ -22,4 +23,13 @@ public interface PluginAppHost {
   }
 
   default void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {}
+
+  default void onNewIntent(@Nullable Intent intent) {}
+
+  default boolean onKeyDown(int keyCode, KeyEvent event) {
+    return false;
+  }
+
+  default void onRequestPermissionsResult(
+      int requestCode, String[] permissions, int[] grantResults) {}
 }

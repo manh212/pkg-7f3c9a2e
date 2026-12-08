@@ -34,10 +34,27 @@ import java.io.InputStream
  */
 class TextFileOpenActivity : Activity() {
 
+  companion object {
+    const val EXTRA_TITLE = "meridian_editor_title"
+    const val EXTRA_TEXT = "meridian_editor_text"
+    const val EXTRA_SOURCE_PATH = "meridian_editor_source_path"
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    val inlineText = intent?.getStringExtra(EXTRA_TEXT)
     val uri = intent?.data
-    if (intent?.action == Intent.ACTION_VIEW && uri != null) {
+    if (inlineText != null) {
+      val rawTitle = intent?.getStringExtra(EXTRA_TITLE)?.trim().orEmpty()
+      EditorDocuments.init(applicationContext.filesDir)
+      val name = rawTitle.ifEmpty { EditorDocuments.defaultName(System.currentTimeMillis()) }
+      val document = EditorDocuments.create(name, inlineText)
+      if (document != null) {
+        GranularEditing.openDocument(this, document.id)
+      } else {
+        failed()
+      }
+    } else if (intent?.action == Intent.ACTION_VIEW && uri != null) {
       open(uri)
     }
     finish()
@@ -52,6 +69,8 @@ class TextFileOpenActivity : Activity() {
     EditorDocuments.init(applicationContext.filesDir)
     val name = documentName(uri)
     val document = EditorDocuments.create(name, text) ?: return failed()
+    val srcPath = intent?.getStringExtra(EXTRA_SOURCE_PATH)
+    if (!srcPath.isNullOrBlank()) EditorDocuments.setSourcePath(document.id, srcPath)
     GranularEditing.openDocument(this, document.id)
   }
 

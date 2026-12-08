@@ -39,6 +39,8 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   private static final String RECORDER_PLUGIN_ID = "meridian_recorder";
   private static final String KEY_CALCULATOR = "pref_calculator_tool";
   private static final String CALCULATOR_PLUGIN_ID = "casio_calculator";
+  private static final String KEY_FILE_MANAGER = "pref_file_manager_tool";
+  private static final String FILE_MANAGER_PLUGIN_ID = "meridian_file_manager";
 
   public ToolsGroupFragment() {
     super(R.xml.settings_group_tools);
@@ -54,6 +56,7 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
     super.onCreatePreferences(savedInstanceState, rootKey);
     bindTool(KEY_RECORDER, RECORDER_PLUGIN_ID);
     bindTool(KEY_CALCULATOR, CALCULATOR_PLUGIN_ID);
+    bindTool(KEY_FILE_MANAGER, FILE_MANAGER_PLUGIN_ID);
     refreshTools();
     Preference launcherPref = findPreference(KEY_LAUNCHER_SETTINGS);
     if (launcherPref != null) {
@@ -86,6 +89,7 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   private void refreshTools() {
     refreshTool(KEY_RECORDER, RECORDER_PLUGIN_ID);
     refreshTool(KEY_CALCULATOR, CALCULATOR_PLUGIN_ID);
+    refreshTool(KEY_FILE_MANAGER, FILE_MANAGER_PLUGIN_ID);
   }
 
   private void refreshTool(String key, String pluginId) {

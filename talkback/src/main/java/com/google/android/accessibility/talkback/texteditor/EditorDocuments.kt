@@ -53,8 +53,20 @@ object EditorDocuments {
   private const val KEY_UPDATED = "updated"
 
   private val documents = ArrayList<Document>()
+  private val sourcePaths = HashMap<String, String>()
   private var store: AtomicFile? = null
   private var readable = false
+
+  @Synchronized
+  @JvmStatic
+  fun setSourcePath(id: String?, path: String?) {
+    if (id.isNullOrBlank()) return
+    if (path.isNullOrBlank()) sourcePaths.remove(id) else sourcePaths[id] = path
+  }
+
+  @Synchronized
+  @JvmStatic
+  fun getSourcePath(id: String?): String? = if (id.isNullOrBlank()) null else sourcePaths[id]
 
   @Synchronized
   @JvmStatic

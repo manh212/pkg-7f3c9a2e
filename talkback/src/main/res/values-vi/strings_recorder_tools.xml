@@ -2,5 +2,6 @@
 <resources>
     <string name="recorder_tool_title">Ghi âm và quay video</string>
     <string name="calculator_tool_title">Máy tính</string>
+    <string name="file_manager_tool_title">Quản lý tệp</string>
     <string name="store_tool_open_failed">Chưa mở được công cụ</string>
 </resources>

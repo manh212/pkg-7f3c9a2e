@@ -19,6 +19,8 @@ public interface PluginServiceHost {
 
   default void onDestroy() {}
 
+  default void onTimeout(int startId, int fgsType) {}
+
   @Nullable
   default IBinder onBind(@Nullable Intent intent) {
     return null;

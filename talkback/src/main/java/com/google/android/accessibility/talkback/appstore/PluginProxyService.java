@@ -59,6 +59,17 @@ public final class PluginProxyService extends Service {
   }
 
   @Override
+  public void onTimeout(int startId, int fgsType) {
+    if (delegate != null) {
+      try {
+        delegate.onTimeout(startId, fgsType);
+      } catch (Throwable ignored) {
+      }
+    }
+    stopSelf(startId);
+  }
+
+  @Override
   public void onDestroy() {
     if (delegate != null) {
       try {

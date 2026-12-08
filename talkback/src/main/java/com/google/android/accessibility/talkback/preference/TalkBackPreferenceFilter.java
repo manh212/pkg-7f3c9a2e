@@ -321,6 +321,9 @@ public class TalkBackPreferenceFilter {
     if ("pref_calculator_tool".equals(key)) {
       return PluginManager.isInstalled(context, "casio_calculator");
     }
+    if ("pref_file_manager_tool".equals(key)) {
+      return PluginManager.isInstalled(context, "meridian_file_manager");
+    }
     return !hideKey(key);
   }
 

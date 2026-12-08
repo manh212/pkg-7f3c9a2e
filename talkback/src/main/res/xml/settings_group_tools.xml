@@ -10,6 +10,9 @@
         android:key="pref_calculator_tool"
         android:title="@string/calculator_tool_title" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:key="pref_file_manager_tool"
+        android:title="@string/file_manager_tool_title" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.timer.TimerSettingsFragment"
         android:key="pref_timer_settings_screen"
         android:title="@string/title_pref_clock_stopwatch" />

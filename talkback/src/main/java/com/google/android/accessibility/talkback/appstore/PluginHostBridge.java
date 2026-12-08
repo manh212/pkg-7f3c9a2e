@@ -2,6 +2,16 @@ package com.google.android.accessibility.talkback.appstore;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import com.google.android.accessibility.talkback.imagecaption.TesseractOcr;
+import com.google.android.accessibility.talkback.texteditor.TextFileOpenActivity;
+import android.speech.RecognizerIntent;
+import com.google.android.accessibility.talkback.clipboard.ClipboardHistory;
+import com.google.android.accessibility.talkback.translation.OfflineTranslator;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.function.Consumer;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
@@ -43,6 +53,37 @@ public final class PluginHostBridge {
   @androidx.annotation.Keep
   public static boolean playSound(String event) {
     return FeatureSoundBridge.play(event);
+  }
+
+  /** Cross-process safe sound feedback obeying Meridian's sound theme and master switch. */
+  public static boolean playSound(@NonNull Context context, @Nullable String event) {
+    if (event == null || event.isEmpty()) return false;
+    if (FeatureSoundBridge.play(event)) return true;
+    try {
+      Intent i = new Intent(context, PluginProxyReceiver.class);
+      i.setAction(PluginProxyReceiver.ACTION_BRIDGE_SOUND);
+      i.putExtra(PluginProxyReceiver.EXTRA_SOUND_KEY, event);
+      context.sendBroadcast(i);
+      return true;
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
+  /** Cross-process safe Meridian screen reader speech. */
+  public static boolean speak(@NonNull Context context, @Nullable String text, boolean interrupt) {
+    if (text == null || text.isEmpty()) return false;
+    if (RecorderHostBridge.speak(text, interrupt)) return true;
+    try {
+      Intent i = new Intent(context, PluginProxyReceiver.class);
+      i.setAction(PluginProxyReceiver.ACTION_BRIDGE_SPEAK);
+      i.putExtra(PluginProxyReceiver.EXTRA_TEXT, text);
+      i.putExtra(PluginProxyReceiver.EXTRA_INTERRUPT, interrupt);
+      context.sendBroadcast(i);
+      return true;
+    } catch (Throwable ignored) {
+      return false;
+    }
   }
 
   public static int hostApiVersion() {
@@ -226,6 +267,166 @@ public final class PluginHostBridge {
   public static boolean saveToEditorDocument(
       @NonNull Context context, @NonNull String title, @NonNull String body) {
     return RecorderHostBridge.saveToEditorDocument(context, title, body);
+  }
+
+  /** Opens a local text/code/DOCX file directly inside Meridian's built-in Text Editor. */
+  public static boolean openFileInEditor(@NonNull Context context, @NonNull File file) {
+    Uri uri = getUriForFile(context, file);
+    if (uri == null) return false;
+    try {
+      Intent intent = new Intent(Intent.ACTION_VIEW, uri, context, TextFileOpenActivity.class);
+      intent.putExtra(TextFileOpenActivity.EXTRA_SOURCE_PATH, file.getAbsolutePath());
+      intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+      context.startActivity(intent);
+      return true;
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
+  /** Opens arbitrary text (e.g. OCR or translation output) directly in Meridian's Text Editor. */
+  public static boolean openTextInEditor(
+      @NonNull Context context, @Nullable String title, @NonNull String content) {
+    try {
+      Intent intent = new Intent(context, TextFileOpenActivity.class);
+      intent.putExtra(TextFileOpenActivity.EXTRA_TITLE, title == null ? "" : title);
+      intent.putExtra(TextFileOpenActivity.EXTRA_TEXT, content);
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      context.startActivity(intent);
+      return true;
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
+  /** Runs Meridian's offline OCR on a local image file (call from a background thread). */
+  @Nullable
+  public static String recognizeImageText(@NonNull Context context, @NonNull File imageFile) {
+    if (!imageFile.isFile()) return null;
+    if (!FeaturePlugins.INSTANCE.isOfflineOcrInstalled(context)
+        && !TesseractOcr.isDataDownloaded(context)) {
+      return null;
+    }
+    Bitmap bitmap = null;
+    try {
+      BitmapFactory.Options bounds = new BitmapFactory.Options();
+      bounds.inJustDecodeBounds = true;
+      BitmapFactory.decodeFile(imageFile.getAbsolutePath(), bounds);
+      int sample = 1;
+      int maxDim = Math.max(bounds.outWidth, bounds.outHeight);
+      while (maxDim / sample > 2048) sample *= 2;
+      BitmapFactory.Options opts = new BitmapFactory.Options();
+      opts.inSampleSize = sample;
+      bitmap = BitmapFactory.decodeFile(imageFile.getAbsolutePath(), opts);
+      if (bitmap == null) return null;
+      return TesseractOcr.recognizeText(context, bitmap);
+    } catch (Throwable ignored) {
+      return null;
+    } finally {
+      if (bitmap != null) bitmap.recycle();
+    }
+  }
+
+  /** Reads Meridian's ClipboardHistory entries (most recent first). */
+  @NonNull
+  public static List<String> getClipboardHistory(@NonNull Context context) {
+    try {
+      ClipboardHistory.init(context.getApplicationContext().getFilesDir());
+      List<String> entries = ClipboardHistory.getEntries();
+      return entries == null ? Collections.emptyList() : new ArrayList<>(entries);
+    } catch (Throwable ignored) {
+      return Collections.emptyList();
+    }
+  }
+
+  /** Launches voice dictation / speech recognition for an input field inside a plugin Activity. */
+  public static boolean startVoiceInput(
+      @NonNull Activity activity, int requestCode, @Nullable String prompt) {
+    try {
+      Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+      intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+      intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN");
+      intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+      if (prompt != null && !prompt.isEmpty()) {
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, prompt);
+      }
+      activity.startActivityForResult(intent, requestCode);
+      return true;
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
+  /**
+   * Queries Meridian's on-device LLM (if installed) or returns empty string so the plugin
+   * can fall back cleanly to local extractive summary/search.
+   */
+  public static void askLocalLlm(
+      @NonNull Context context, @NonNull String prompt, @NonNull Consumer<String> callback) {
+    if (!isFeatureInstalled(context, FeaturePlugins.LOCAL_LLM)) {
+      callback.accept("");
+      return;
+    }
+    new Thread(
+            () -> {
+              try {
+                Class<?> mgrCls =
+                    Class.forName(
+                        "com.google.android.accessibility.talkback.actor.gemini.local.LocalModelManager");
+                Object mgr = mgrCls.getDeclaredConstructor(Context.class).newInstance(context.getApplicationContext());
+                Object selected = mgrCls.getMethod("selectedModel").invoke(mgr);
+                if (selected == null) {
+                  callback.accept("");
+                  return;
+                }
+                Object store = mgrCls.getField("store").get(mgr);
+                File modelFile = (File) store.getClass().getMethod("file", selected.getClass()).invoke(store, selected);
+                if (modelFile == null || !modelFile.isFile()) {
+                  callback.accept("");
+                  return;
+                }
+                Class<?> remoteCls =
+                    Class.forName(
+                        "com.google.android.accessibility.talkback.actor.gemini.local.RemoteLocalLlm");
+                Object llm =
+                    remoteCls
+                        .getDeclaredConstructor(Context.class, selected.getClass(), File.class, boolean.class)
+                        .newInstance(context.getApplicationContext(), selected, modelFile, false);
+                String answer = (String) remoteCls.getMethod("generate", String.class).invoke(llm, prompt);
+                try {
+                  remoteCls.getMethod("close").invoke(llm);
+                } catch (Throwable ignored) {
+                }
+                callback.accept(answer == null ? "" : answer.trim());
+              } catch (Throwable ignored) {
+                callback.accept("");
+              }
+            },
+            "PluginLocalLlm")
+        .start();
+  }
+
+  /** Translates text using Meridian's built-in offline translator. */
+  public static void translateText(
+      @NonNull Context context, @NonNull String text, @NonNull Consumer<String> callback) {
+    try {
+      OfflineTranslator translator = new OfflineTranslator(context.getApplicationContext());
+      translator.translate(
+          text,
+          new OfflineTranslator.TranslateCallback() {
+            @Override
+            public void onResult(String translatedText) {
+              callback.accept(translatedText == null ? "" : translatedText);
+            }
+
+            @Override
+            public void onError(String message) {
+              callback.accept("");
+            }
+          });
+    } catch (Throwable ignored) {
+      callback.accept("");
+    }
   }
 
   // --- Plugin Discovery & Cross-Plugin Commands ---

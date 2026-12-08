@@ -46,11 +46,18 @@ object TextFileReader {
       "application/rtf", "text/rtf" -> return TextFileFormat.RTF
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ->
         return TextFileFormat.DOCX
+      "application/json", "application/xml", "text/xml", "application/javascript" ->
+        return TextFileFormat.TXT
       null, "", "application/octet-stream" -> {}
-      else -> return null
+      else -> {
+        if (mimeType.lowercase().startsWith("text/")) return TextFileFormat.TXT
+        return null
+      }
     }
     return when (fileName?.substringAfterLast('.', "")?.lowercase()) {
-      "txt", "text" -> TextFileFormat.TXT
+      "txt", "text", "log", "json", "xml", "srt", "lrc", "ini", "cfg", "conf",
+      "yaml", "yml", "java", "kt", "py", "js", "css", "sh", "bat", "lua",
+      "properties", "sql" -> TextFileFormat.TXT
       "md", "markdown" -> TextFileFormat.MD
       "csv" -> TextFileFormat.CSV
       "html", "htm" -> TextFileFormat.HTML
