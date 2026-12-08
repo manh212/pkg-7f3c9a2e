@@ -198,9 +198,15 @@ def verify_package(path, host, platform, host_api, checksum=None, contract=None)
     plugin, references, dex_count = archive_index(path)
     if manifest.get("dex") and dex_count == 0:
         raise ValueError(f"{manifest['id']} has no declared DEX")
-    isolated = manifest["id"] in ("guided_photo", "offline_translation")
-    child_first = ("Lcom/google/mlkit/", "Lcom/google/android/gms/", "Lcom/google/firebase/",
-                   "Lcom/google/android/datatransport/") if isolated else ()
+    child_first = ()
+    if manifest["id"] in ("guided_photo", "offline_translation"):
+        child_first += ("Lcom/google/mlkit/", "Lcom/google/android/gms/", "Lcom/google/firebase/",
+                        "Lcom/google/android/datatransport/", "Landroidx/activity/",
+                        "Landroidx/collection/", "Landroidx/core/graphics/drawable/")
+    if manifest["id"] in ("guided_photo", "object_finder"):
+        child_first += ("Lcom/google/protobuf/",)
+    if manifest["id"] == "local_llm":
+        child_first += ("Lkotlinx/coroutines/",)
     child_only = ("Lcom/google/android/libraries/assistant/soda/",) if manifest["id"] == "offline_dictation" else ()
     entries = [manifest.get(key) for key in ("entryClass", "menuProviderClass", "diagnosticsClass")]
     entries.extend(item.get("actionClass") for item in manifest.get("commands", []))

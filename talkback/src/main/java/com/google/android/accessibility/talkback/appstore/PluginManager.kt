@@ -429,7 +429,6 @@ object PluginManager {
   internal fun createLoader(context: Context, pluginId: String, dir: File): DexClassLoader? {
     val primaryDex = File(dir, "classes.dex")
     if (!primaryDex.isFile) return null
-    val isolated = FeaturePlugins.hasIsolatedSdk(pluginId)
     val dexFiles =
       listOf(primaryDex) + dir.listFiles().orEmpty().filter {
         it.isFile && it.name.matches(secondaryDexPattern)
@@ -445,8 +444,9 @@ object PluginManager {
     val parent =
       if (dependency == null) context.classLoader
       else classLoaderFor(context, dependency) ?: return null
+    val childFirst = childFirstPackages(pluginId)
     return try {
-      if (isolated) IsolatedSdkLoader(dexPath, libPath, parent)
+      if (childFirst.isNotEmpty()) IsolatedSdkLoader(dexPath, libPath, parent, childFirst)
       else if (pluginId == FeaturePlugins.DICTATION) SpeechSdkLoader(dexPath, libPath, parent)
       else DexClassLoader(dexPath, null, libPath, parent)
     } catch (t: Throwable) {
@@ -482,14 +482,38 @@ object PluginManager {
     }
   }
 
-  private class IsolatedSdkLoader(dexPath: String, libPath: String?, parent: ClassLoader) :
-    DexClassLoader(dexPath, null, libPath, parent) {
+  private fun childFirstPackages(pluginId: String): List<String> =
+    buildList {
+      if (FeaturePlugins.hasIsolatedSdk(pluginId)) {
+        addAll(
+          listOf(
+            "com.google.mlkit.",
+            "com.google.android.gms.",
+            "com.google.firebase.",
+            "com.google.android.datatransport.",
+            "androidx.activity.",
+            "androidx.collection.",
+            "androidx.core.graphics.drawable.",
+          )
+        )
+      }
+      if (pluginId == FeaturePlugins.GUIDED_PHOTO || pluginId == FeaturePlugins.OBJECT_FINDER) {
+        add("com.google.protobuf.")
+      }
+      if (pluginId == FeaturePlugins.LOCAL_LLM) {
+        add("kotlinx.coroutines.")
+      }
+    }
+
+  private class IsolatedSdkLoader(
+    dexPath: String,
+    libPath: String?,
+    parent: ClassLoader,
+    private val childFirst: List<String>,
+  ) : DexClassLoader(dexPath, null, libPath, parent) {
     @Synchronized
     override fun loadClass(name: String, resolve: Boolean): Class<*> {
-      if (name.startsWith("com.google.mlkit.") ||
-          name.startsWith("com.google.android.gms.") ||
-          name.startsWith("com.google.firebase.") ||
-          name.startsWith("com.google.android.datatransport.")) {
+      if (childFirst.any { name.startsWith(it) }) {
         findLoadedClass(name)?.let { return it }
         try {
           return findClass(name).also { if (resolve) resolveClass(it) }

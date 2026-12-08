@@ -138,6 +138,36 @@ class StoreCompatibilityTests(unittest.TestCase):
         self.assertEqual([], check.missing_references(host, EMPTY, plugin, refs,
                                                       child_first=("Lcom/google/mlkit/",)))
 
+    def test_bundled_library_method_is_checked_against_child_first_copy(self):
+        libraries = (
+            ("Lkotlinx/coroutines/channels/SendChannel;", "Lkotlinx/coroutines/"),
+            ("Lcom/google/protobuf/Any$Builder;", "Lcom/google/protobuf/"),
+            ("Landroidx/collection/ArrayMap;", "Landroidx/collection/"),
+            ("Landroidx/activity/result/ActivityResultLauncher;", "Landroidx/activity/"),
+            ("Landroidx/core/graphics/drawable/IconCompat;", "Landroidx/core/graphics/drawable/"),
+        )
+        for owner, prefix in libraries:
+            with self.subTest(owner=owner):
+                method = (owner, "bundledOnly", "()V")
+                host = ({owner: (OBJECT, [])}, set(), set())
+                bundled = ({owner: (OBJECT, [])}, set(), {method})
+                refs = (set(), set(), {method})
+                self.assertTrue(check.missing_references(host, EMPTY, bundled, refs))
+                self.assertEqual([], check.missing_references(host, EMPTY, bundled, refs,
+                                                              child_first=(prefix,)))
+                changed = ({owner: (OBJECT, [])}, set(), {(owner, "renamed", "()V")})
+                self.assertEqual([f"method {owner}->bundledOnly()V"],
+                                 check.missing_references(host, EMPTY, changed, refs,
+                                                          child_first=(prefix,)))
+
+    def test_isolated_library_does_not_hide_a_broken_host_contract(self):
+        private = "Landroidx/collection/ArrayMap;"
+        bundled = ({private: (OBJECT, [])}, set(), {(private, "bundledOnly", "()V")})
+        refs = (set(), set(), {CALL, (private, "bundledOnly", "()V")})
+        failures = check.missing_references(self.host(), EMPTY, bundled, refs,
+                                            child_first=("Landroidx/collection/",), contract={HOST})
+        self.assertEqual([f"method {HOST}->profileSpeechStream{SIGNATURE}"], failures)
+
     def test_child_only_dependency_cannot_be_satisfied_by_a_host_copy(self):
         owner = "Lcom/google/android/libraries/assistant/soda/Api;"
         member = (owner, "listen", "()V")
