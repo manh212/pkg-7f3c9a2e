@@ -303,6 +303,7 @@ jobs:
           python3 scripts/check_store_compatibility.py \
             --apk build/outputs/meridian-apks/meridian-phone-debug.apk \
             --android-jar "$android_jar" --host-api "$host_api" \
+            --stubs build/outputs/meridian-apks/meridian-host-stubs.jar \
             --catalog "$out/catalog.json" \
             --package-base https://github.com/manh212/meridian-data/releases/download/plugins-v1 \
             --report "$out/report.json" 2>&1 | tee "$out/check.log"
@@ -399,7 +400,8 @@ jobs:
                       "apk_sha256": hashlib.file_digest(apk.open("rb"), "sha256").hexdigest()}
           with ZipFile("build/outputs/meridian-apks/meridian-plugin-compatibility.zip", "w") as archive:
               archive.writestr("contract.json", json.dumps(contract))
-              for name in ("check_store_compatibility.py", "check_plugin_host_abi.py", "export_plugin_host_stubs.py"):
+              archive.write("build/outputs/meridian-apks/meridian-host-stubs.jar", "meridian-host-stubs.jar")
+              for name in ("check_store_compatibility.py", "check_plugin_host_abi.py", "export_plugin_host_stubs.py", "dex_references.py"):
                   archive.write(Path("scripts") / name, name)
           PYTHON
           compatibility=build/outputs/meridian-apks/meridian-plugin-compatibility.zip

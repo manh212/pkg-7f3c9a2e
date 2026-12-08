@@ -19,35 +19,49 @@ CALL = (HOST, "profileSpeechStream", SIGNATURE)
 
 
 def tiny_dex(owner, method, declare_method):
+    def leb(value):
+        out = bytearray()
+        while value >= 128:
+            out.append((value & 127) | 128)
+            value >>= 7
+        return bytes(out) + bytes([value])
     types = sorted({HOST, CLIENT, OBJECT, "V"})
-    strings = sorted(set(types) | {method})
+    strings = sorted(set(types) | {method, "caller"})
     string_offset = 112
     type_offset = string_offset + len(strings) * 4
     proto_offset = type_offset + len(types) * 4
     method_offset = proto_offset + 12
-    class_offset = method_offset + 8
+    method_count = 1 if declare_method else 2
+    class_offset = method_offset + 8 * method_count
     data_offset = class_offset + 32
-    data = bytearray()
-    offsets = []
+    data, offsets = bytearray(), []
     for value in strings:
         offsets.append(data_offset + len(data))
-        encoded = value.encode()
-        data.extend(bytes([len(value)]) + encoded + b"\0")
-    class_data = data_offset + len(data) if declare_method else 0
-    if declare_method:
-        data.extend(bytes([0, 0, 1, 0, 0, 9, 0]))
+        data.extend(leb(len(value)) + value.encode() + b"\0")
+    code_offset = 0
+    if not declare_method:
+        while (data_offset + len(data)) % 4:
+            data.append(0)
+        code_offset = data_offset + len(data)
+        data.extend(struct.pack("<HHHHIIHHHH", 0, 0, 0, 0, 0, 4, 0x71, 1, 0, 0xe))
+    class_data = data_offset + len(data)
+    data.extend(bytes([0, 0, 1, 0, 0]) + leb(0x109 if declare_method else 9) + leb(code_offset))
     output = bytearray(data_offset) + data
     output[:8] = b"dex\n035\0"
     struct.pack_into("<III", output, 32, len(output), 112, 0x12345678)
     struct.pack_into("<IIIIIIIIIIII", output, 56,
                      len(strings), string_offset, len(types), type_offset, 1, proto_offset,
-                     0, 0, 1, method_offset, 1, class_offset)
+                     0, 0, method_count, method_offset, 1, class_offset)
     for index, offset in enumerate(offsets):
         struct.pack_into("<I", output, string_offset + index * 4, offset)
     for index, value in enumerate(types):
         struct.pack_into("<I", output, type_offset + index * 4, strings.index(value))
     struct.pack_into("<III", output, proto_offset, strings.index("V"), types.index("V"), 0)
-    struct.pack_into("<HHI", output, method_offset, types.index(HOST), 0, strings.index(method))
+    if declare_method:
+        struct.pack_into("<HHI", output, method_offset, types.index(HOST), 0, strings.index(method))
+    else:
+        struct.pack_into("<HHI", output, method_offset, types.index(CLIENT), 0, strings.index("caller"))
+        struct.pack_into("<HHI", output, method_offset + 8, types.index(HOST), 0, strings.index(method))
     struct.pack_into("<IIIIIIII", output, class_offset, types.index(owner), 1,
                      types.index(OBJECT), 0, 0xFFFFFFFF, 0, class_data, 0)
     return bytes(output)
@@ -113,6 +127,59 @@ class StoreCompatibilityTests(unittest.TestCase):
 
     def test_missing_host_array_element_is_checked(self):
         self.assertTrue(self.missing(EMPTY, types=["[" + HOST]))
+
+    def test_isolated_sdk_uses_its_bundled_class_before_the_host_copy(self):
+        owner = "Lcom/google/mlkit/Api;"
+        member = (owner, "newVersion", "()V")
+        host = ({owner: (None, [])}, set(), set())
+        plugin = ({owner: (None, [])}, set(), {member})
+        refs = (set(), set(), {member})
+        self.assertTrue(check.missing_references(host, EMPTY, plugin, refs))
+        self.assertEqual([], check.missing_references(host, EMPTY, plugin, refs,
+                                                      child_first=("Lcom/google/mlkit/",)))
+
+    def test_child_only_dependency_cannot_be_satisfied_by_a_host_copy(self):
+        owner = "Lcom/google/android/libraries/assistant/soda/Api;"
+        member = (owner, "listen", "()V")
+        host = ({owner: (None, [])}, set(), {member})
+        failures = check.missing_references(host, EMPTY, EMPTY, (set(), set(), {member}),
+                                           child_only=("Lcom/google/android/libraries/assistant/soda/",))
+        self.assertTrue(failures)
+
+    def test_only_the_code_of_classes_loaded_from_the_plugin_is_checked(self):
+        host = self.host()
+        plugin = ({HOST: (OBJECT, []), CLIENT: (OBJECT, [])}, set(), set())
+        refs = (set(), set(), {CALL}, {HOST: (set(), set(), {CALL})})
+        platform = ({OBJECT: (None, [])}, set(), set())
+        self.assertEqual([], check.missing_references(host, platform, plugin, refs))
+        refs[3][CLIENT] = (set(), set(), {CALL})
+        self.assertTrue(check.missing_references(host, platform, plugin, refs))
+
+    def test_contract_class_outside_the_seed_namespace_is_still_required(self):
+        owner = "Lexample/PublishedHostApi;"
+        refs = ({owner}, set(), set())
+        self.assertEqual(["class " + owner], check.missing_references(EMPTY, EMPTY, EMPTY, refs,
+                                                                     contract={owner}))
+
+    def test_missing_host_type_in_method_descriptor_is_required(self):
+        missing_type = "Lcom/google/android/accessibility/Missing;"
+        method = (HOST, "accept", "(" + missing_type + ")V")
+        failures = self.missing(self.host(methods=[method]), methods=[method])
+        self.assertEqual(["class " + missing_type], failures)
+
+    def test_platform_classes_cannot_be_replaced_by_bundled_duplicates(self):
+        method = (OBJECT, "pluginOnly", "()V")
+        plugin = ({OBJECT: (None, [])}, set(), {method})
+        platform = ({OBJECT: (None, [])}, set(), set())
+        self.assertTrue(self.missing(EMPTY, methods=[method], plugin=plugin, platform=platform))
+
+    def test_external_optional_library_does_not_hide_a_host_break(self):
+        external = ("Lvendor/Optional;", "run", "()V")
+        statistics = {}
+        failures = check.missing_references(self.host(), EMPTY, EMPTY, (set(), set(), {CALL, external}),
+                                           contract={HOST}, statistics=statistics)
+        self.assertEqual([f"method {HOST}->profileSpeechStream{SIGNATURE}"], failures)
+        self.assertEqual(1, statistics["external_methods"])
 
     def test_actual_mpk_reference_pool_rejects_renamed_method_in_packaged_apk(self):
         with tempfile.TemporaryDirectory() as directory:

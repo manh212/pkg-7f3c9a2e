@@ -57,18 +57,19 @@ def platform_index(path):
 
 
 def archive_index(path):
-    classes, fields, methods, types, field_refs, method_refs = {}, set(), set(), set(), set(), set()
+    classes, fields, methods, types, field_refs, method_refs, callers = {}, set(), set(), set(), set(), set(), {}
     with zipfile.ZipFile(path) as archive:
         names = [name for name in archive.namelist() if re.fullmatch(r"classes(?:\d+)?\.dex", name)]
         for name in names:
-            dc, df, dm, dt, dfr, dmr = abi.parse_dex(archive.read(name), with_references=True)
+            dc, df, dm, dt, dfr, dmr, call_refs = abi.parse_dex(archive.read(name), with_references=True)
+            callers.update(call_refs)
             classes.update(dc)
             fields.update(df)
             methods.update(dm)
             types.update(dt)
             field_refs.update(dfr)
             method_refs.update(dmr)
-    return (classes, fields, methods), (types, field_refs, method_refs), len(names)
+    return (classes, fields, methods), (types, field_refs, method_refs, callers), len(names)
 
 
 def resolves(member, classes, declared):
@@ -93,18 +94,60 @@ def resolves(member, classes, declared):
     return False
 
 
-def missing_references(host, platform, plugin, references):
-    classes = {**platform[0], **plugin[0], **host[0]}
-    shadowed = set(host[0]) | set(plugin[0])
-    fields = {item for item in platform[1] if item[0] not in shadowed} | {item for item in plugin[1] if item[0] not in host[0]} | host[1]
-    methods = {item for item in platform[2] if item[0] not in shadowed} | {item for item in plugin[2] if item[0] not in host[0]} | host[2]
-    types, field_refs, method_refs = references
-    required = {value.lstrip("[") for value in types if value.lstrip("[").startswith(HOST_PREFIXES)}
+def missing_references(host, platform, plugin, references, child_first=(), child_only=(), contract=None, statistics=None):
+    preferred = {owner for owner in plugin[0] if owner.startswith(child_first + child_only)}
+    hidden = {owner for owner in host[0] if owner.startswith(child_only)} | preferred
+    host = ({owner: hierarchy for owner, hierarchy in host[0].items() if owner not in hidden},
+            {item for item in host[1] if item[0] not in hidden},
+            {item for item in host[2] if item[0] not in hidden})
+    classes = {**plugin[0], **host[0], **platform[0]}
+    shadowed = set(host[0]) | set(platform[0])
+    fields = platform[1] | {item for item in plugin[1] if item[0] not in shadowed} | {item for item in host[1] if item[0] not in platform[0]}
+    methods = platform[2] | {item for item in plugin[2] if item[0] not in shadowed} | {item for item in host[2] if item[0] not in platform[0]}
+    types, field_refs, method_refs = references[:3]
+    active = set(plugin[0]) - set(host[0]) - set(platform[0])
+    if len(references) == 4:
+        types, field_refs, method_refs = set(), set(), set()
+        for owner, items in references[3].items():
+            if owner in active:
+                types.update(items[0])
+                field_refs.update(items[1])
+                method_refs.update(items[2])
+    types = set(types)
+    for _, _, signature in field_refs | method_refs:
+        types.update(re.findall(r"L[^;]+;", signature))
+    if contract is not None:
+        def shared(owner):
+            owner = owner.lstrip("[")
+            pending, seen = [owner], set()
+            while pending:
+                current = pending.pop()
+                if current in seen:
+                    continue
+                seen.add(current)
+                if current in contract or current in host[0] or current.startswith(HOST_PREFIXES):
+                    return True
+                parent, interfaces = plugin[0].get(current, (None, []))
+                if parent:
+                    pending.append(parent)
+                pending.extend(interfaces)
+            return False
+        original_fields, original_methods = len(field_refs), len(method_refs)
+        field_refs = {item for item in field_refs if shared(item[0])}
+        method_refs = {item for item in method_refs if shared(item[0])}
+        types = {item for item in types if shared(item)}
+        if statistics is not None:
+            statistics.update(checked_fields=len(field_refs), checked_methods=len(method_refs),
+                              external_fields=original_fields - len(field_refs),
+                              external_methods=original_methods - len(method_refs))
+    required = {value.lstrip("[") for value in types if value.lstrip("[").startswith(HOST_PREFIXES)
+                or (contract is not None and value.lstrip("[") in contract)}
     required.update(owner for owner, _, _ in field_refs | method_refs)
-    for parent, interfaces in plugin[0].values():
-        if parent:
+    for owner in active:
+        parent, interfaces = plugin[0][owner]
+        if parent and (contract is None or shared(parent)):
             required.add(parent)
-        required.update(interfaces)
+        required.update(value for value in interfaces if contract is None or shared(value))
     missing = []
     for owner in sorted(required):
         if owner.startswith("["):
@@ -123,7 +166,7 @@ def missing_references(host, platform, plugin, references):
     return missing
 
 
-def verify_package(path, host, platform, host_api, checksum=None):
+def verify_package(path, host, platform, host_api, checksum=None, contract=None):
     if checksum and hashlib.file_digest(open(path, "rb"), "sha256").hexdigest() != checksum:
         raise ValueError(f"Package checksum mismatch: {path.name}")
     with zipfile.ZipFile(path) as archive:
@@ -133,9 +176,15 @@ def verify_package(path, host, platform, host_api, checksum=None):
     plugin, references, dex_count = archive_index(path)
     if manifest.get("dex") and dex_count == 0:
         raise ValueError(f"{manifest['id']} has no declared DEX")
-    missing = missing_references(host, platform, plugin, references)
+    isolated = manifest["id"] in ("guided_photo", "offline_translation")
+    child_first = ("Lcom/google/mlkit/", "Lcom/google/android/gms/", "Lcom/google/firebase/",
+                   "Lcom/google/android/datatransport/") if isolated else ()
+    child_only = ("Lcom/google/android/libraries/assistant/soda/",) if manifest["id"] == "offline_dictation" else ()
+    statistics = {}
+    missing = missing_references(host, platform, plugin, references, child_first, child_only, contract, statistics)
     return {"id": manifest["id"], "version": manifest["versionCode"], "dex_files": dex_count,
-            "referenced_fields": len(references[1]), "referenced_methods": len(references[2]), "missing": missing}
+            "dex_pool_fields": len(references[1]), "dex_pool_methods": len(references[2]),
+            "scope": "host_contract_and_shared_apk_symbols", **statistics, "missing": missing}
 
 
 def fetch(url, path):
@@ -150,6 +199,7 @@ def main():
     parser.add_argument("--apk", type=Path, required=True)
     parser.add_argument("--android-jar", type=Path, required=True)
     parser.add_argument("--host-api", type=int, required=True)
+    parser.add_argument("--stubs", type=Path, required=True)
     parser.add_argument("--catalog", type=Path)
     parser.add_argument("--package-base")
     parser.add_argument("--packages", type=Path, nargs="*", default=[])
@@ -159,6 +209,8 @@ def main():
         parser.error("A catalog or built packages are required")
     host, _, _ = archive_index(args.apk)
     platform = platform_index(args.android_jar)
+    with zipfile.ZipFile(args.stubs) as archive:
+        contract = {"L" + name[:-6] + ";" for name in archive.namelist() if name.endswith(".class")}
     results, excluded, failures = [], [], []
     try:
         with tempfile.TemporaryDirectory(prefix="meridian-compat-") as temp:
@@ -175,14 +227,16 @@ def main():
                         raise ValueError("Invalid package filename")
                     path = Path(temp) / name
                     fetch(args.package_base.rstrip("/") + "/" + name, path)
-                    result = verify_package(path, host, platform, args.host_api, release["sha256"])
+                    result = verify_package(path, host, platform, args.host_api, release["sha256"], contract)
                     if result["id"] != identifier or result["version"] != release["versionCode"]:
                         raise ValueError("Catalog and package identity mismatch")
                     results.append(result)
                     path.unlink()
                     print(f"{identifier}: {len(result['missing'])} incompatible references", flush=True)
             for path in args.packages:
-                results.append(verify_package(path, host, platform, args.host_api))
+                results.append(verify_package(path, host, platform, args.host_api, contract=contract))
+            if not results:
+                raise ValueError("No compatible packages were verified")
     except Exception as error:
         failures.append(str(error))
     args.report.write_text(json.dumps({"apk_sha256": hashlib.file_digest(open(args.apk, "rb"), "sha256").hexdigest(),

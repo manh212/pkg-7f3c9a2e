@@ -82,6 +82,11 @@ def parse_dex(data: bytes, with_references=False):
         cls_idx, proto_idx, name_idx = struct.unpack_from("<HHI", data, method_ids_off + i * 8)
         methods.append((types[cls_idx], strings[name_idx], protos[proto_idx]))
 
+    callers = {}
+    code_reader = value_reader = None
+    if with_references:
+        from dex_references import reference_reader
+        code_reader, value_reader = reference_reader(data, types, fields, methods, protos)
     defined_classes = {}
     declared_fields = set()
     declared_methods = set()
@@ -99,6 +104,9 @@ def parse_dex(data: bytes, with_references=False):
                 for j in range(sz)
             ]
         defined_classes[cname] = (super_name, ifaces)
+        refs = callers.setdefault(cname, (set(), set(), set()))
+        if with_references and _stat:
+            value_reader(_stat, refs)
         if class_data_off != 0:
             p = class_data_off
             sf_sz, p = read_uleb128(data, p)
@@ -111,29 +119,41 @@ def parse_dex(data: bytes, with_references=False):
                 _, p = read_uleb128(data, p)
                 idx += diff
                 declared_fields.add(fields[idx])
+                if with_references:
+                    refs[0].update(re.findall(r"L[^;]+;", fields[idx][2]))
             idx = 0
             for _ in range(if_sz):
                 diff, p = read_uleb128(data, p)
                 _, p = read_uleb128(data, p)
                 idx += diff
                 declared_fields.add(fields[idx])
+                if with_references:
+                    refs[0].update(re.findall(r"L[^;]+;", fields[idx][2]))
             idx = 0
             for _ in range(dm_sz):
                 diff, p = read_uleb128(data, p)
                 _, p = read_uleb128(data, p)
-                _, p = read_uleb128(data, p)
+                code_offset, p = read_uleb128(data, p)
                 idx += diff
                 declared_methods.add(methods[idx])
+                if with_references:
+                    refs[0].update(re.findall(r"L[^;]+;", methods[idx][2]))
+                if with_references and code_offset:
+                    code_reader(code_offset, refs)
             idx = 0
             for _ in range(vm_sz):
                 diff, p = read_uleb128(data, p)
                 _, p = read_uleb128(data, p)
-                _, p = read_uleb128(data, p)
+                code_offset, p = read_uleb128(data, p)
                 idx += diff
                 declared_methods.add(methods[idx])
+                if with_references:
+                    refs[0].update(re.findall(r"L[^;]+;", methods[idx][2]))
+                if with_references and code_offset:
+                    code_reader(code_offset, refs)
 
     if with_references:
-        return defined_classes, declared_fields, declared_methods, set(types), set(fields), set(methods)
+        return defined_classes, declared_fields, declared_methods, set(types), set(fields), set(methods), callers
     return defined_classes, declared_fields, declared_methods
 
 
