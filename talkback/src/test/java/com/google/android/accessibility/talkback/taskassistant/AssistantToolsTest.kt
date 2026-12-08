@@ -29,6 +29,46 @@ class AssistantToolsTest {
     assertThrows(IllegalArgumentException::class.java) { AssistantArithmetic.evaluate("1/(2-2)") }
   }
 
+  @Test fun longVietnameseResultsRemainValidBoundedPreviewsWithoutChangingTheOriginal() {
+    val text = "Tiếng Việt đủ dấu và ký hiệu 🟢 ".repeat(500)
+    val original = JSONObject().put("status", "success").put("tool", "tool:documents/read").put("message", text)
+      .put("data", JSONObject().put("text", text))
+    val preview = AssistantTools.previewResult(original)
+    assertTrue(preview.toByteArray(Charsets.UTF_8).size <= 3000)
+    assertTrue(JSONObject(preview).getBoolean("preview"))
+    assertEquals(text, original.getJSONObject("data").getString("text"))
+  }
+
+  @Test fun pagedTextKeepsTheOriginalResultAndCursorUntilEveryCharacterHasBeenRead() {
+    val text = "Một, hai, ba 🟢. ".repeat(300)
+    val joined = StringBuilder()
+    var cursor = 0
+    do {
+      val page = AssistantTools.resultPage("result:12", text, JSONObject().put("offset", cursor).put("limit", 101).put("path", "text"))
+      assertEquals("result:12", page.getString("source_id"))
+      assertEquals("text", page.getString("path"))
+      joined.append(page.getString("text"))
+      cursor = page.getInt("next")
+    } while (cursor < text.length)
+    assertEquals(text, joined.toString())
+    val single = AssistantTools.resultPage("result:12", "🟢x", JSONObject().put("limit", 1))
+    assertEquals("🟢", single.getString("text"))
+    assertEquals(2, single.getInt("next"))
+  }
+
+  @Test fun arrayPagesDoNotDropSettingsBetweenRequests() {
+    val source = org.json.JSONArray((0 until 35).map { JSONObject().put("key", "setting-$it") })
+    val keys = mutableListOf<String>()
+    var cursor = 0
+    do {
+      val page = AssistantTools.resultPage("result:2", source, JSONObject().put("offset", cursor).put("limit", 10))
+      val items = page.getJSONArray("items")
+      for (i in 0 until items.length()) keys += items.getJSONObject(i).getString("key")
+      cursor = page.getInt("next")
+    } while (cursor < source.length())
+    assertEquals((0 until 35).map { "setting-$it" }, keys)
+  }
+
   @Test fun laterStepsReuseTypedResultsWithoutChangingVietnameseContent() {
     val result = JSONObject().put("status", "success").put("data", JSONObject().put("text", "Nguyễn Văn Năm: 1 + 1 − 2").put("value", 0))
     val args = JSONObject().put("text", "$" + "result.text").put("value", "$" + "result.value").put("title", "Bản dịch")
