@@ -28,7 +28,7 @@ class MediaRecorderMonitorPassiveCaptureTest {
   private val changes = mutableListOf<Boolean>()
 
   @Before fun setUp() {
-    val app = RuntimeEnvironment.getApplication<android.app.Application>()
+    val app = RuntimeEnvironment.getApplication()
     audio = shadowOf(app.getSystemService(AudioManager::class.java))
     audio.setActiveRecordingConfigurations(emptyList(), false)
     monitor = MediaRecorderMonitor(app)
