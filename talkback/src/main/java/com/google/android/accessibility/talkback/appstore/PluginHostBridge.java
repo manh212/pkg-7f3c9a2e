@@ -415,12 +415,12 @@ public final class PluginHostBridge {
           text,
           new OfflineTranslator.TranslateCallback() {
             @Override
-            public void onResult(String translatedText) {
+            public void onSuccess(String translatedText) {
               callback.accept(translatedText == null ? "" : translatedText);
             }
 
             @Override
-            public void onError(String message) {
+            public void onFailure() {
               callback.accept("");
             }
           });
