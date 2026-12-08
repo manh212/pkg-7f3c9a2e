@@ -6,7 +6,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.os.Process
 import android.view.KeyEvent
 import android.webkit.JavascriptInterface
@@ -19,11 +22,20 @@ import java.io.File
 
 class PluginAppActivity : Activity() {
   private var appHost: PluginAppHost? = null
+  private var backInvokedCallback: OnBackInvokedCallback? = null
   private var webView: WebView? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     installCrashGuard()
     super.onCreate(savedInstanceState)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      val cb = OnBackInvokedCallback { handleBackPress() }
+      backInvokedCallback = cb
+      onBackInvokedDispatcher.registerOnBackInvokedCallback(
+        OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+        cb,
+      )
+    }
     val pluginId = intent.getStringExtra(EXTRA_PLUGIN_ID)?.trim().orEmpty()
     if (pluginId.isEmpty() || !PluginManager.isInstalled(this, pluginId)) {
       finish()
@@ -156,11 +168,14 @@ class PluginAppActivity : Activity() {
     appHost = null
     webView?.destroy()
     webView = null
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      backInvokedCallback?.let { runCatching { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) } }
+      backInvokedCallback = null
+    }
     super.onDestroy()
   }
 
-  @Suppress("DEPRECATION")
-  override fun onBackPressed() {
+  private fun handleBackPress() {
     val handled =
       runCatching { appHost?.onBackPressed() == true }
         .onFailure { LogUtils.e(TAG, it, "Plugin onBackPressed failed") }
@@ -173,7 +188,12 @@ class PluginAppActivity : Activity() {
       wv.goBack()
       return
     }
-    super.onBackPressed()
+    finish()
+  }
+
+  @Suppress("DEPRECATION")
+  override fun onBackPressed() {
+    handleBackPress()
   }
 
   @Suppress("DEPRECATION")
