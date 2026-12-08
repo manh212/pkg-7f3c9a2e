@@ -22,6 +22,25 @@ env:
   SANDFLY_CERT_SHA256: 7fde506fa8d1652fb21f1bc8f9fd98666f7a92187636340f4b95672d4068f3f8
 
 jobs:
+  purge-exposed-r8-mappings:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Delete previous plaintext R8 mapping artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name | startswith("r8-mapping-")) | .id')
+          while IFS= read -r artifact_id; do
+            if [[ -n "$artifact_id" ]]; then
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id"
+            fi
+          done <<< "$ids"
+
   plan:
     runs-on: ubuntu-latest
     permissions:
@@ -441,11 +460,31 @@ jobs:
             build/outputs/meridian-apks/meridian-host-stubs.jar
           if-no-files-found: error
 
+      - name: Encrypt R8 mapping for offline crash analysis
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
+        env:
+          R8_MAPPING_PUBLIC_KEY_B64: ${{ vars.R8_MAPPING_PUBLIC_KEY_B64 }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/meridian-r8-gpg"
+          mkdir -p "$GNUPGHOME" "$RUNNER_TEMP/encrypted-r8-mapping"
+          chmod 700 "$GNUPGHOME"
+          printf '%s' "$R8_MAPPING_PUBLIC_KEY_B64" | base64 -d | gpg --batch --quiet --import
+          recipient=$(gpg --batch --with-colons --list-keys | awk -F: '$1=="pub"{next_fpr=1;next} $1=="fpr" && next_fpr {print $10; next_fpr=0}')
+          if [[ ! "$recipient" =~ ^[[:xdigit:]]{40}$ ]]; then
+            echo "Configure exactly one valid OpenPGP public key for private R8 archives." >&2
+            exit 1
+          fi
+          gpg --batch --yes --trust-model always --recipient "$recipient" --output "$RUNNER_TEMP/encrypted-r8-mapping/mapping-${GITHUB_SHA}.txt.gpg" --encrypt build/outputs/mapping/phoneDebug/mapping.txt
+          rm -rf "$GNUPGHOME"
+
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
         with:
-          name: r8-mapping-${{ github.sha }}
-          path: build/outputs/mapping/phoneDebug/mapping.txt
+          name: encrypted-r8-mapping-${{ github.sha }}
+          path: ${{ runner.temp }}/encrypted-r8-mapping/*.gpg
           if-no-files-found: error
+          retention-days: 30
 
       - name: Comment on the pull request with the failure summary
         if: failure() && github.event_name == 'pull_request'

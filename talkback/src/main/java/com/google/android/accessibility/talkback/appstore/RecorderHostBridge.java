@@ -67,6 +67,7 @@ public final class RecorderHostBridge {
   private static volatile RecorderController controller;
   private static volatile boolean monitorLoadScheduled;
   private static volatile int audioRouteIndex;
+  private static volatile boolean playbackActive;
   private static volatile boolean monitorSuspended;
   private static long monitorGeneration;
 
@@ -188,6 +189,14 @@ public final class RecorderHostBridge {
           }
           startMonitorIfLoaded(appContext);
         });
+  }
+
+  public static void setPlaybackActive(boolean active) {
+    playbackActive = active;
+  }
+
+  public static boolean isPlaybackActive() {
+    return playbackActive;
   }
 
   public static boolean isRecordingOrStarting() {
