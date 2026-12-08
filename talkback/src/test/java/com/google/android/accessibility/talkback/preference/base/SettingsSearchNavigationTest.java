@@ -37,6 +37,34 @@ public class SettingsSearchNavigationTest {
   }
 
   @Test
+  public void openingSettingsDoesNotIndexUntilAQueryIsEntered() {
+    ActivityController<TestActivity> controller = Robolectric.buildActivity(TestActivity.class);
+    TestActivity activity = controller.get();
+    activity.setTheme(R.style.TalkBackSettings);
+    FormFactorUtils.initialize(activity);
+    SharedPreferencesUtils.getSharedPreferences(activity).edit().clear().commit();
+    controller.setup();
+    try {
+      shadowOf(Looper.getMainLooper()).idle();
+      TalkBackPreferenceFragment main = (TalkBackPreferenceFragment) current(activity);
+      SettingsSearchController searchController = org.robolectric.util.ReflectionHelpers.getField(main, "settingsSearch");
+      SettingsSearchIndex.Builder builder = org.robolectric.util.ReflectionHelpers.getField(searchController, "builder");
+      assertTrue(builder.entries().isEmpty());
+      SearchView search = (SearchView) ((LinearLayout) main.requireView()).getChildAt(0);
+      search.setQuery("âm lượng", false);
+      search.setQuery("", false);
+      shadowOf(Looper.getMainLooper()).idle();
+      assertTrue(builder.entries().isEmpty());
+      search.setQuery("âm lượng", false);
+      shadowOf(Looper.getMainLooper()).idle();
+      assertFalse(builder.entries().isEmpty());
+      assertTrue(main.getPreferenceScreen().getPreferenceCount() > 0);
+    } finally {
+      controller.pause().stop().destroy();
+    }
+  }
+
+  @Test
   public void searchIsFirstAndReturningKeepsQueryWhileClearingRestoresSettings() {
     ActivityController<TestActivity> controller = Robolectric.buildActivity(TestActivity.class);
     TestActivity activity = controller.get();

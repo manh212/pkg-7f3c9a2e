@@ -24,6 +24,7 @@ final class SettingsSearchController {
   private List<SettingsSearchIndex.Entry> entries = new ArrayList<>();
   private List<SettingsSearchIndex.Entry> shownEntries;
   private boolean indexed;
+  private boolean indexing;
   private boolean shownIndexed;
   private String query;
   private SearchView search;
@@ -58,13 +59,14 @@ final class SettingsSearchController {
           @Override
           public boolean onQueryTextChange(String text) {
             query = text;
+            startIndexing();
             showResults();
             return true;
           }
         });
     layout.addView(search, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     layout.addView(preferences, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-    handler.post(this::indexNext);
+    startIndexing();
     showResults();
     return layout;
   }
@@ -79,8 +81,15 @@ final class SettingsSearchController {
     handler.removeCallbacksAndMessages(null);
   }
 
+  private void startIndexing() {
+    if (stopped || indexed || indexing || SearchMatcher.normalize(query).isEmpty()) return;
+    indexing = true;
+    handler.post(this::indexNext);
+  }
+
   private void indexNext() {
-    if (stopped || !fragment.isAdded()) {
+    if (stopped || !fragment.isAdded() || SearchMatcher.normalize(query).isEmpty()) {
+      indexing = false;
       return;
     }
     boolean more = builder.step();
@@ -89,6 +98,8 @@ final class SettingsSearchController {
     showResults();
     if (more) {
       handler.post(this::indexNext);
+    } else {
+      indexing = false;
     }
   }
 
