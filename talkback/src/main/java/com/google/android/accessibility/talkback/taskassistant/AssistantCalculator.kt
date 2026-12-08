@@ -8,7 +8,10 @@ import org.json.JSONObject
 
 internal object AssistantCalculator {
   fun expression(spoken: String): String? {
-    var value = VietnameseNumbers.convert(TaskTextMatching.normalize(spoken))
+    val words = TaskTextMatching.normalize(spoken)
+      .replace(Regex("[,;]\\s*(?=(?:xong|roi|sau do|tiep tuc|tiep theo|cong|tru|nhan|chia)\\b)"), " ")
+      .replace(Regex("\\b(?:xong roi|roi|xong|sau do|tiep tuc|tiep theo)\\s+(?=(?:cong|tru|nhan|chia)\\b|[+*/-])"), "")
+    var value = VietnameseNumbers.convert(words)
       .replace(Regex("^(?:(?:hay|vui long|lam on) )?(?:tinh(?: ho| giup)?(?: toi)?|phep tinh|ket qua cua) +"), "")
       .replace(Regex("(?: (?:bang|la) (?:bao nhieu|may)| (?:bang bao nhieu|giup toi|ho toi|nhe))+$"), "")
       .replace(Regex("\\bkhong\\b"), "0")
@@ -25,6 +28,7 @@ internal object AssistantCalculator {
       .replace(Regex("can bac 3 (?:cua )?([-+]?\\d+(?:[.]\\d+)?)"), "cbrt($1)")
       .replace(Regex("\\b(sin|cos|tan|log|ln) (?:cua )?([-+]?\\d+(?:[.]\\d+)?)(?: do)?\\b"), "$1($2)")
       .replace('×', '*').replace('÷', '/').replace('−', '-').trim().trimEnd('?', '=', ' ')
+    if (!Regex("[a-z_]+\\s*\\(").containsMatchIn(value)) value = value.replace(Regex("(?<=\\d),(?=\\d)"), ".")
     if (value.length !in 1..600 || !Regex("[+*/^!%()-]|\\b(?:sin|cos|tan|sqrt|cbrt|log|ln|abs|fact|ncr|npr|gcd|lcm|ans)\\b").containsMatchIn(value)) return null
     val names = Regex("[a-z_]+[0-9]*").findAll(value).map { it.value }.toSet()
     if (names.any { it !in setOf("pi","e","ans","preans","a","b","c","d","f","m","y","sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","log","ln","sqrt","cbrt","exp","abs","fact","int","intg","floor","ceil","ncr","npr","mod","logb","root","gcd","lcm","ranint","rand") }) return null
@@ -34,6 +38,25 @@ internal object AssistantCalculator {
 
   fun answer(context: Context, spoken: String): String? {
     val expression = expression(spoken) ?: return null
+    if (AssistantArithmetic.supports(expression)) {
+      return runCatching {
+        val unlocked = androidx.core.os.UserManagerCompat.isUserUnlocked(context) && context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != true
+        val state = if (unlocked) context.getSharedPreferences("assistant_calculation", Context.MODE_PRIVATE) else null
+        val previous = (if (expression.contains("ans")) state?.getString("numerator", null) else null)?.let { numerator ->
+          AssistantArithmetic.value(java.math.BigInteger(numerator), java.math.BigInteger(state.getString("denominator", "1")!!))
+        }
+        val result = AssistantArithmetic.evaluate(expression, previous)
+        state?.edit()?.putString("numerator", result.numerator.toString())?.putString("denominator", result.denominator.toString())?.apply()
+        val (text, exact) = result.decimal()
+        if (unlocked && PluginManager.isInstalled(context, "casio_calculator")) {
+          val calculator = context.getSharedPreferences("calculator", Context.MODE_PRIVATE)
+          val old = calculator.getLong("ans", 0L)
+          val numeric = text.toDoubleOrNull()
+          if (numeric != null && numeric.isFinite()) calculator.edit().putLong("preans", old).putLong("ans", java.lang.Double.doubleToLongBits(numeric)).apply()
+        }
+        "Kết quả là ${if (exact) "" else "xấp xỉ "}${text.replace('.', ',')}"
+      }.getOrElse { it.message ?: "Không tính được biểu thức" }
+    }
     if (!PluginManager.isInstalled(context, "casio_calculator")) return null
     val provider = runCatching {
       PluginManager.loadClassOrNull(context, "casio_calculator", "vn.sosang.calculator.AssistantTools")
@@ -42,6 +65,12 @@ internal object AssistantCalculator {
     var reply: String? = null
     provider.execute(context, "calculate", JSONObject().put("expression", expression).toString()) { raw ->
       val result = JSONObject(raw)
+      if (result.optString("status") == "success") {
+        result.optJSONObject("data")?.optString("value")?.toBigDecimalOrNull()?.let { number ->
+          val exact = AssistantArithmetic.fromDecimal(number)
+          context.getSharedPreferences("assistant_calculation", Context.MODE_PRIVATE).edit().putString("numerator", exact.numerator.toString()).putString("denominator", exact.denominator.toString()).apply()
+        }
+      }
       reply = if (result.optString("status") == "success") "Kết quả là ${result.getJSONObject("data").getString("text")}" else result.optString("message")
     }
     return reply

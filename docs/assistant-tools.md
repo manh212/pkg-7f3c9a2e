@@ -1,6 +1,6 @@
 # Native Assistant tools
 
-The Assistant can select installed Casio, Launcher and keyboard capabilities from natural Vietnamese requests. A calculator name or launch command is not required. Plain mathematical expressions are evaluated locally before the AI tier; scientific and advanced structured requests can be planned with the configured Assistant model.
+The Assistant can select installed Casio, Launcher and keyboard capabilities from natural Vietnamese requests. A calculator name or launch command is not required. Plain mathematical expressions are evaluated locally before the AI tier without requiring the optional calculator; scientific and advanced structured requests can be planned with the configured Assistant model.
 
 ## Protocol
 
@@ -14,6 +14,7 @@ Native tools use the existing important-action confirmation preference. Missing 
 
 ## Capabilities
 
+- Basic arithmetic preserves exact intermediate fractions, operation precedence, parentheses, negative numbers and decimals. Only nonterminating final decimals are rounded and announced as approximate.
 - Casio exposes scientific expressions, all 17 existing advanced modes, solving, result conversions and calculation memory. The provider reuses the same calculation classes as the UI.
 - Launcher exposes the actual page, folder, application, widget and settings state. Mutations run in the Launcher process and return the resulting state. Android widgets from other apps remain outside the launcher's existing capabilities.
 - Vietnamese keyboard settings are discovered from the existing preference definitions with choice and range validation. Shortcuts use the same storage/controller as the keyboard. File-based sounds and detailed configuration use their existing settings screens.

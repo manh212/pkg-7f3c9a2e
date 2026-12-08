@@ -9,8 +9,6 @@ import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.provider.Settings
 import com.google.android.accessibility.talkback.actor.voicecommands.VietnameseNumbers
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -47,6 +45,7 @@ internal object AssistantBasicQueries {
     })
     if (Regex("(?:(?:doc|xem|kiem tra) )?do sang(?: man hinh)?(?: (?:hien tai|dang|la|o muc))?(?: (?:bao nhieu|may)(?: phan tram)?)?").matches(words)) return Query(Kind.BRIGHTNESS)
     if (Regex("(?:(?:may|dien thoai) )?(?:co )?(?:ket noi |co )?(?:mang|internet)(?: (?:khong|chua))?").matches(words) || words in setOf("kiem tra ket noi mang", "trang thai mang", "dang dung mang gi")) return Query(Kind.CONNECTION)
+    AssistantCalculator.expression(words)?.takeIf { AssistantArithmetic.supports(it) && !it.contains("ans") }?.let { return Query(Kind.CALCULATION, expression = it) }
     val expression = VietnameseNumbers.convert(words.removePrefix("tinh ").removePrefix("phep tinh "))
       .replace(Regex(" (?:bang|la) bao nhieu$| bang may$"), "")
       .replace(Regex("\\bkhong\\b"), "0")
@@ -79,20 +78,11 @@ internal object AssistantBasicQueries {
   }
 
   private fun calculate(expression: String): String {
-    val match = Regex("([-+]?\\d+(?:[.,]\\d+)?)\\s*(cong|tru|nhan(?: voi)?|chia(?: cho)?|[+*/×÷-])\\s*([-+]?\\d+(?:[.,]\\d+)?)").matchEntire(expression)
-      ?: return "Phép tính chưa hợp lệ"
-    val left = BigDecimal(match.groupValues[1].replace(',', '.'))
-    val right = BigDecimal(match.groupValues[3].replace(',', '.'))
-    val result = when (match.groupValues[2]) {
-      "cong", "+" -> left + right
-      "tru", "-" -> left - right
-      "nhan", "nhan voi", "*", "×" -> left * right
-      else -> {
-        if (right.signum() == 0) return "Không thể chia cho không"
-        left.divide(right, 8, RoundingMode.HALF_UP)
-      }
-    }
-    return "Kết quả là ${result.stripTrailingZeros().toPlainString().replace('.', ',')}"
+    return runCatching {
+      val normalized = AssistantCalculator.expression(expression) ?: expression
+      val (value, exact) = AssistantArithmetic.evaluate(normalized).decimal()
+      "Kết quả là ${if (exact) "" else "xấp xỉ "}${value.replace('.', ',')}"
+    }.getOrElse { it.message ?: "Phép tính chưa hợp lệ" }
   }
 
   private fun deviceAnswer(context: Context, kind: Kind): String {

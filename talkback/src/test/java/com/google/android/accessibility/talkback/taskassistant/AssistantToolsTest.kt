@@ -8,11 +8,23 @@ class AssistantToolsTest {
   @Test fun naturalMathDoesNotRequireTheNameOfACalculator() {
     assertEquals("1 + 1 - 2", AssistantCalculator.expression("1 + 1 - 2"))
     assertEquals("1 + 1 - 2", AssistantCalculator.expression("một cộng một trừ hai"))
+    assertEquals("10 - 3 + 2", AssistantCalculator.expression("mười trừ ba rồi cộng hai"))
+    assertEquals("10 + 3 - 2", AssistantCalculator.expression("mười cộng ba xong trừ hai"))
+    assertEquals("2 + 3 * 4 / 2", AssistantCalculator.expression("hai cộng ba nhân bốn chia hai"))
+    assertEquals("10 - 3 + 2", AssistantCalculator.expression("mười trừ ba, sau đó cộng hai"))
+    assertEquals("1.5 + 2.2 - 0.7", AssistantCalculator.expression("một phẩy năm cộng hai phẩy hai trừ không phẩy bảy"))
+    assertEquals("1.5+2.2", AssistantCalculator.expression("1,5+2,2"))
     assertEquals("sqrt(5)", AssistantCalculator.expression("căn bậc hai của năm"))
     assertEquals("sin(30)", AssistantCalculator.expression("sin của ba mươi độ"))
     assertNull(AssistantCalculator.expression("Mở Shopee của Năm"))
     assertNull(AssistantCalculator.expression("Gửi 1 + 1 cho Nam"))
     assertNull(AssistantCalculator.expression("0901234567"))
+  }
+
+  @Test fun mixedBasicArithmeticKeepsPrecedenceSignsDecimalsAndExactIntermediateResults() {
+    val cases = mapOf("1+1-2" to "0", "10-3+2" to "9", "10+3-2" to "11", "2+3*4/2" to "8", "(2+3)*4" to "20", "2(3+4)" to "14", "2-(-3)+1" to "6", "1.5+2.2-0.7" to "3", "0.1+0.2" to "0.3", "1/3+1/3+1/3" to "1", "100000000000000000000+1-100000000000000000000" to "1")
+    for ((input, expected) in cases) assertEquals(input, expected, AssistantArithmetic.evaluate(input).decimal().first)
+    assertThrows(IllegalArgumentException::class.java) { AssistantArithmetic.evaluate("1/(2-2)") }
   }
 
   @Test fun laterStepsReuseTypedResultsWithoutChangingVietnameseContent() {
@@ -22,6 +34,13 @@ class AssistantToolsTest {
     assertEquals("Nguyễn Văn Năm: 1 + 1 − 2", resolved.getString("text"))
     assertEquals(0, resolved.getInt("value"))
     assertEquals("Bản dịch", resolved.getString("title"))
+  }
+
+  @Test fun namedReferencesKeepTheOriginalInputAvailableAfterAFailedTranslation() {
+    val source = JSONObject().put("status", "success").put("data", JSONObject().put("text", "Văn bản gốc"))
+    val failed = JSONObject().put("status", "error")
+    val args = JSONObject().put("text", JSONObject().put("${'$'}result", "result:1").put("path", "text"))
+    assertEquals("Văn bản gốc", AssistantTools.resolveArguments(args, failed, mapOf("result:1" to source)).getString("text"))
   }
 
   @Test(expected = IllegalArgumentException::class)
@@ -43,7 +62,7 @@ class AssistantToolsTest {
     val screen = TaskScreen(1, "app", "", "a", listOf(failed))
     val step = TaskStep(1, TaskOperation.DONE, "result:1", evidence = "Không lưu được")
     assertFalse(TaskProtocol.completionVerified("Dịch rồi lưu", screen, step, ""))
-    val success = failed.copy(label = """{"status":"success","message":"Đã lưu tài liệu mới","data":{"id":"doc-1"}}""")
+    val success = failed.copy(label = """{"status":"success","tool":"tool:documents/save","message":"Đã lưu tài liệu mới","data":{"id":"doc-1"}}""")
     assertTrue(TaskProtocol.completionVerified("Dịch rồi lưu", screen.copy(nodes = listOf(success)), step.copy(evidence = "doc-1"), ""))
   }
 

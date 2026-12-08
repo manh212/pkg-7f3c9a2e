@@ -67,4 +67,11 @@ class AssistantBasicQueriesTest {
       .putExtra(BatteryManager.EXTRA_LEVEL, -1).putExtra(BatteryManager.EXTRA_SCALE, 0))
     assertTrue(AssistantBasicQueries.answer(context, "mức pin", false, now)!!.message.startsWith("Chưa đọc được phần trăm pin"))
   }
+  @Test fun mixedSpokenArithmeticAndFollowUpsWorkWithoutTheOptionalCalculator() {
+    val context = RuntimeEnvironment.getApplication()
+    assertEquals("Kết quả là 9", AssistantBasicQueries.answer(context, "mười trừ ba, sau đó cộng hai", false, now)!!.message)
+    assertEquals("Kết quả là 27", AssistantBasicQueries.answer(context, "kết quả trước nhân ba", false, now)!!.message)
+    assertEquals("Kết quả là 1", AssistantBasicQueries.answer(context, "1/3 + 1/3 + 1/3", false, now)!!.message)
+  }
+
 }

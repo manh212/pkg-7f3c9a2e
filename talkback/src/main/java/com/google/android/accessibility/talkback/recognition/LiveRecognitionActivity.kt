@@ -888,6 +888,7 @@ class LiveRecognitionActivity : ComponentActivity() {
             if (spoken != null) {
               handler.post {
                 if (generation == token && resumed && RecognitionMode.QR_BARCODE in enabled) {
+                  RecognitionTaskBridge.publish(this, RecognitionMode.QR_BARCODE, decoded?.rawValue ?: spoken)
                   announceResult(SOURCE_QR, spoken)
                 }
               }
