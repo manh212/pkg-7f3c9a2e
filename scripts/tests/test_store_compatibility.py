@@ -152,12 +152,13 @@ class StoreCompatibilityTests(unittest.TestCase):
                 host = ({owner: (OBJECT, [])}, set(), set())
                 bundled = ({owner: (OBJECT, [])}, set(), {method})
                 refs = (set(), set(), {method})
-                self.assertTrue(check.missing_references(host, EMPTY, bundled, refs))
-                self.assertEqual([], check.missing_references(host, EMPTY, bundled, refs,
+                platform = ({OBJECT: (None, [])}, set(), set())
+                self.assertTrue(check.missing_references(host, platform, bundled, refs))
+                self.assertEqual([], check.missing_references(host, platform, bundled, refs,
                                                               child_first=(prefix,)))
                 changed = ({owner: (OBJECT, [])}, set(), {(owner, "renamed", "()V")})
                 self.assertEqual([f"method {owner}->bundledOnly()V"],
-                                 check.missing_references(host, EMPTY, changed, refs,
+                                 check.missing_references(host, platform, changed, refs,
                                                           child_first=(prefix,)))
 
     def test_isolated_library_does_not_hide_a_broken_host_contract(self):
