@@ -18,6 +18,11 @@ import android.os.Messenger
 import android.os.ResultReceiver
 import android.view.KeyEvent
 import android.widget.Toast
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
+import com.google.android.accessibility.talkback.update.UpdatesFragment
 import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.update.UpdateProcessManager
@@ -42,6 +47,18 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
     val receiver: ResultReceiver?,
   )
 
+  private var waitingForPackage = false
+  private val checkPendingPackage = object : Runnable {
+    override fun run() {
+      if (isFinishing || isDestroyed || !waitingForPackage) return
+      if (PendingPluginUpdates.isAwaiting(this@MeridianLauncherActivity, MeridianLauncherIntegration.PLUGIN_ID)) {
+        mainHandler.postDelayed(this, 1000L)
+      } else {
+        waitingForPackage = false
+        recreate()
+      }
+    }
+  }
   private var appHost: MeridianLauncherHost? = null
   private var importConnection: ServiceConnection? = null
   private var runtimeMessenger: Messenger? = null
@@ -351,6 +368,26 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
       finish()
       return
     }
+    if (PendingPluginUpdates.isAwaiting(this, MeridianLauncherIntegration.PLUGIN_ID)) {
+      waitingForPackage = true
+      setContentView(LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val padding = (24 * resources.displayMetrics.density).toInt()
+        setPadding(padding, padding, padding, padding)
+        addView(TextView(this@MeridianLauncherActivity).apply {
+          setText(R.string.plugin_update_launcher_pending)
+        })
+        addView(Button(this@MeridianLauncherActivity).apply {
+          setText(R.string.title_pref_updates)
+          setOnClickListener {
+            startActivity(Intent(this@MeridianLauncherActivity, TalkBackPreferencesActivity::class.java).apply {
+              putExtra(PreferencesActivity.FRAGMENT_NAME, UpdatesFragment::class.java.name)
+            })
+          }
+        })
+      })
+      return
+    }
     try {
       val instance = MeridianLauncherIntegration.createHost(this)
       if (instance == null) {
@@ -388,6 +425,10 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
   override fun onStart() {
     super.onStart()
     bindRuntimeService()
+    if (waitingForPackage) {
+      mainHandler.removeCallbacks(checkPendingPackage)
+      mainHandler.post(checkPendingPackage)
+    }
   }
 
   override fun onResume() {
@@ -405,6 +446,7 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
   }
 
   override fun onStop() {
+    mainHandler.removeCallbacks(checkPendingPackage)
     mainHandler.removeCallbacks(deferredBindRunnable)
     failPendingRuntimeRequests()
     unbindRuntimeService()
@@ -412,6 +454,7 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
   }
 
   override fun onDestroy() {
+    mainHandler.removeCallbacks(checkPendingPackage)
     mainHandler.removeCallbacks(deferredBindRunnable)
     if (prepareUpdateReceiverRegistered) {
       prepareUpdateReceiverRegistered = false
