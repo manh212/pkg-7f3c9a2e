@@ -336,6 +336,8 @@ internal class LiveTextRecognitionDialog(
     bindCamera()
   }
 
+  fun startForAssistant() { if (!liveRunning) toggleLiveReading() }
+
   fun dismiss() {
     dialog?.dismiss()
   }
@@ -445,6 +447,7 @@ internal class LiveTextRecognitionDialog(
                   )
                 }
                 is OnlineTextOutcome.Text -> {
+                  RecognitionTaskBridge.publish(activity, RecognitionMode.TEXT, outcome.text)
                   updateResult(outcome.text.take(MAX_ONLINE_TEXT_LENGTH), speakInterrupt = true)
                 }
               }
@@ -603,6 +606,7 @@ internal class LiveTextRecognitionDialog(
     handler.post {
       if (dismissed || sessionToken != token || !liveRunning) return@post
       lastGuidance = ""
+      RecognitionTaskBridge.publish(activity, RecognitionMode.TEXT, raw)
       updateResult(detected, speakInterrupt = false)
     }
   }

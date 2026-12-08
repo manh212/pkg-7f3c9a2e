@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 enum class TaskOperation(val wire: String) {
-  DIRECT_ACTION("direct_action"),
+  CUSTOM_ACTION("custom_action"), TOOL("tool"), DIRECT_ACTION("direct_action"),
   OPEN_APP("open_app"), CLICK("click"), LONG_CLICK("long_click"), FOCUS("focus"), SET_TEXT("set_text"),
   PRESS_ENTER("press_enter"), SCROLL_FORWARD("scroll_forward"), SCROLL_BACKWARD("scroll_backward"),
   DRAG("drag"), BACK("back"), HOME("home"), WAIT("wait"), ASK("ask"), ANSWER("answer"), DONE("done")
@@ -74,7 +74,7 @@ object TaskProtocol {
   val screenOperations = setOf(TaskOperation.OPEN_APP, TaskOperation.CLICK, TaskOperation.LONG_CLICK,
     TaskOperation.FOCUS, TaskOperation.SET_TEXT, TaskOperation.PRESS_ENTER, TaskOperation.SCROLL_FORWARD,
     TaskOperation.SCROLL_BACKWARD, TaskOperation.DRAG, TaskOperation.BACK, TaskOperation.HOME,
-    TaskOperation.WAIT, TaskOperation.DONE, TaskOperation.DIRECT_ACTION)
+    TaskOperation.WAIT, TaskOperation.DONE, TaskOperation.DIRECT_ACTION, TaskOperation.TOOL, TaskOperation.CUSTOM_ACTION)
 
   val dragDirections = setOf("len", "xuong", "trai", "phai")
   val replyOperations = screenOperations + setOf(TaskOperation.ASK, TaskOperation.ANSWER)

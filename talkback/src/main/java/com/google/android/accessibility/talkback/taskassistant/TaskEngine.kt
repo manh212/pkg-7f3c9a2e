@@ -8,6 +8,7 @@ interface TaskHost {
   fun observe(done: (Result<TaskScreen>) -> Unit)
   fun createPrompt(goal: String, screen: TaskScreen, apps: List<TaskApp>, history: List<String>): String =
     TaskProtocol.prompt(goal, screen, apps, history)
+  fun toolResult(): String? = null
   fun plan(prompt: String, done: (Result<String>) -> Unit)
   fun resolve(screen: TaskScreen, step: TaskStep): TaskStep? = step
   fun execute(screen: TaskScreen, step: TaskStep, done: (TaskExecution) -> Unit)

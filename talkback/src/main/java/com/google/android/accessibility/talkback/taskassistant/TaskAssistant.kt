@@ -35,6 +35,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   private val worker = Executors.newSingleThreadExecutor()
   private val epoch = AtomicLong()
   private val reader = TaskScreenReader(service)
+  private val tools = AssistantTools(service)
   private val plannerHandle = lazy { TaskPlanner(service) }
   private val planner by plannerHandle
   private val prefs = SharedPreferencesUtils.getSharedPreferences(service)
@@ -328,6 +329,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     if (now - conversationAt > 5 * 60_000L) conversation.clear()
     lastState = TaskState.IDLE
     ai = choice
+    tools.reset()
     engine = TaskEngine(this, apps(), conversation.toList())
     remember("User requested: ${goal.take(1200)}")
     engine?.start(goal)
@@ -362,7 +364,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   private fun userInput(): Boolean {
-    if (dialog != null) return false
+    if (dialog != null || tools.interactive) return false
     if (com.google.android.accessibility.talkback.gesture.SyntheticTouches.isDispatching()) return false
     if (offline.active) {
       offline.cancel()
@@ -399,7 +401,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
         return@postDelayed
       }
       worker.execute {
-        val result = runCatching { reader.read().screen }
+        val result = runCatching { tools.augment(reader.read().screen) }
         main.post { if (!closed && epoch.get() == token) done(result) }
       }
     }, 180)
@@ -412,6 +414,8 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     return if (ai?.provider == null) TaskPrompt.local(goal, screen, apps, instructions)
       else TaskProtocol.prompt(goal, screen, apps, instructions)
   }
+
+  override fun toolResult(): String? = tools.result()
 
   override fun plan(prompt: String, done: (Result<String>) -> Unit) {
     val selected = ai ?: return done(Result.failure(IllegalStateException("Chưa chọn AI")))
@@ -427,7 +431,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
 
   override fun resolve(screen: TaskScreen, step: TaskStep): TaskStep? {
     if (step.operation in setOf(TaskOperation.OPEN_APP, TaskOperation.BACK, TaskOperation.HOME,
-        TaskOperation.WAIT, TaskOperation.DIRECT_ACTION)) return step
+        TaskOperation.WAIT, TaskOperation.DIRECT_ACTION, TaskOperation.TOOL)) return step
     if (step.node.isNotBlank() && step.snapshot == screen.id) {
       val node = screen.nodes.firstOrNull { it.id == step.node } ?: return null
       return step.copy(label = node.label, viewId = node.viewId, role = node.role)
@@ -440,6 +444,13 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
 
   override fun execute(screen: TaskScreen, step: TaskStep, done: (TaskExecution) -> Unit) {
     val token = epoch.get()
+    if (step.operation == TaskOperation.TOOL) {
+      if (!canOperate() || tools.catalog().none { it.id == step.node }) { done(TaskExecution.FAILED); return }
+      tools.execute(step.node, step.text) {
+        if (!closed && epoch.get() == token && canOperate()) done(TaskExecution.PERFORMED)
+      }
+      return
+    }
     if (step.operation == TaskOperation.DIRECT_ACTION) {
       if (!step.confirmed || !canOperate()) { done(TaskExecution.FAILED); return }
       observe { result ->
@@ -454,7 +465,8 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     }
     worker.execute {
       val outcome = runCatching {
-        val fresh = reader.read(includeStructure = step.operation == TaskOperation.DRAG)
+        val captured = reader.read(includeStructure = step.operation == TaskOperation.DRAG)
+        val fresh = captured.copy(screen = tools.augment(captured.screen))
         if (closed || epoch.get() != token || !canOperate()) TaskExecution.STALE
         else if (!screen.hasSameSource(fresh.screen)) TaskExecution.STALE
         else if (step.confirmed && fresh.screen.fingerprint != screen.fingerprint) TaskExecution.STALE
@@ -509,7 +521,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
 
   private fun needsNodeAction(operation: TaskOperation): Boolean = operation in setOf(TaskOperation.CLICK,
     TaskOperation.LONG_CLICK, TaskOperation.SET_TEXT, TaskOperation.PRESS_ENTER,
-    TaskOperation.SCROLL_FORWARD, TaskOperation.SCROLL_BACKWARD)
+    TaskOperation.SCROLL_FORWARD, TaskOperation.SCROLL_BACKWARD, TaskOperation.CUSTOM_ACTION)
 
   private fun apps(): List<TaskApp> {
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -601,6 +613,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   }
 
   override fun cancelOperations() {
+    tools.cancel()
     MeridianDirectActions.cancelPending()
     AssistantSoundEffects.stopAiThinkingPulse()
     epoch.incrementAndGet()
@@ -667,6 +680,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   fun runFromVoice(goal: String): Boolean = runOfflineFromVoice(goal) || runAiFromVoice(goal)
 
   private fun close() {
+    tools.close()
     AssistantInteraction.setBusy("task", false)
     closed = true
     AssistantVoiceSpeaker.get(service).stop(AssistantVoiceSpeaker.OWNER_ASSISTANT)

@@ -57,6 +57,8 @@ internal object AssistantBasicQueries {
   }
 
   fun answer(context: Context, text: String, locked: Boolean, now: ZonedDateTime = ZonedDateTime.now()): Reply? {
+    if (locked && AssistantCalculator.expression(text)?.let { Regex("\\b(ans|preans|a|b|c|d|f|m|y)\\b").containsMatchIn(it) } == true) return Reply("Hãy mở khóa điện thoại để dùng bộ nhớ máy tính", true)
+    AssistantCalculator.answer(context, text)?.let { return Reply(it) }
     val query = parse(text) ?: return null
     if (locked && query.needsUnlock) return Reply("Hãy mở khóa điện thoại để đọc trạng thái máy", true)
     val general = generalAnswer(query, now)

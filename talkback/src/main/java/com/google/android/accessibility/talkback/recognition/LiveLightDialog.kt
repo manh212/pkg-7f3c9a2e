@@ -64,6 +64,7 @@ internal class LiveLightDialog(
       }
       val percent = lightPercentForLux(lux)
       val text = activity.getString(R.string.live_recognition_light_percent, percent)
+      RecognitionTaskBridge.publish(activity, RecognitionMode.LIGHT, text)
       resultText?.text = text
       if (announcements.shouldSpeak("light", text, now)) {
         speak(text, false)

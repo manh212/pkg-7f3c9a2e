@@ -265,6 +265,7 @@ internal class LiveFindObjectDialog(
                 if (dismissed || sessionToken != token || !running || targetId != targetObjectClassId) return@post
                 tracker.observe(detected, now)?.let { spoken ->
                   if (announcements.shouldSpeak("object", spoken, now)) {
+                    RecognitionTaskBridge.publish(activity, RecognitionMode.FIND_OBJECT, spoken)
                     updateResult(spoken, interrupt = false)
                   }
                 }

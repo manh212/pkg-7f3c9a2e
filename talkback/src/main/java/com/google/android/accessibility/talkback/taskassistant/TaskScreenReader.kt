@@ -43,6 +43,12 @@ class TaskScreenReader(private val service: AccessibilityService) {
         if (AccessibilityNodeInfo.ACTION_SCROLL_FORWARD in supported) actions += "scroll_forward"
         if (AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD in supported) actions += "scroll_backward"
       }
+      if (node.isEnabled) {
+        for (action in node.actionList.filter { it.id > 0x00ffffff && !it.label.isNullOrBlank() }) {
+          actions += "custom_action"
+          actions += "action:${action.id}:${action.label}"
+        }
+      }
       val label = label(node, actions.isNotEmpty())
       if (includeStructure || label.isNotBlank() || actions.isNotEmpty()) {
         val id = "n${nodes.size}"
@@ -216,6 +222,11 @@ class TaskScreenReader(private val service: AccessibilityService) {
     val node = capture.handles[step.node] ?: return false
     if (!matches(capture, step.node)) return false
     val id = when (step.operation) {
+      TaskOperation.CUSTOM_ACTION -> {
+        val action = step.text.toIntOrNull() ?: return false
+        if (node.actionList.none { it.id == action && !it.label.isNullOrBlank() }) return false
+        action
+      }
       TaskOperation.CLICK -> AccessibilityNodeInfo.ACTION_CLICK
       TaskOperation.FOCUS -> AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS
       TaskOperation.LONG_CLICK -> AccessibilityNodeInfo.ACTION_LONG_CLICK

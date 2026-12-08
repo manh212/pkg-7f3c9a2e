@@ -92,6 +92,9 @@ class Translator(context: Context) {
    * Translates [text] into [to], from [from] or the language it's found to be in, with the chosen
    * service, waiting for on-device models to download. For scripts.
    */
+  fun translateCancellable(text: String, from: String?, to: String?, onResult: (Result) -> Unit): RequestHandle =
+    run(text, service(), from, to ?: TranslationSettings.target(prefs), second = null, Downloads.WAIT, report = onResult)
+
   fun translateTo(text: String, from: String?, to: String?, onResult: (Result) -> Unit) {
     run(text, service(), from, to ?: TranslationSettings.target(prefs), second = null, Downloads.WAIT, report = onResult)
   }

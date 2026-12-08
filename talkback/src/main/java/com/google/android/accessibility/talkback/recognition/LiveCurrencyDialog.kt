@@ -272,6 +272,7 @@ internal class LiveCurrencyDialog(
                 if (dismissed || sessionToken != token || !running) return@post
                 tracker.observe(prediction, now, sumEnabled)?.let { spoken ->
                   if (announcements.shouldSpeak("currency", spoken, now, CurrencyTracker.REPEAT_INTERVAL_MS)) {
+                    RecognitionTaskBridge.publish(activity, RecognitionMode.CURRENCY, spoken)
                     updateResult(spoken, interrupt = false)
                   }
                 }
@@ -374,6 +375,7 @@ internal class LiveCurrencyDialog(
                   updateResult(outcome.message, interrupt = true)
                 }
                 is OnlineCurrencyOutcome.Currency -> {
+                  RecognitionTaskBridge.publish(activity, RecognitionMode.CURRENCY, outcome.speak())
                   updateResult(outcome.speak(), interrupt = true)
                 }
               }

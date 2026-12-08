@@ -184,6 +184,7 @@ internal class LivePointAndSpeakDialog(
       if (!dismissed && sessionToken == token && running) {
         val now = SystemClock.elapsedRealtime()
         if (announcements.shouldSpeak("point", text, now)) {
+          RecognitionTaskBridge.publish(activity, RecognitionMode.POINT_AND_SPEAK, text)
           updateResult(text, interrupt = false)
         }
       }

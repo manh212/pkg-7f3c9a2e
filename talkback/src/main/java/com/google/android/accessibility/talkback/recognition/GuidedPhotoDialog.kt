@@ -620,6 +620,7 @@ internal class GuidedPhotoDialog(
           }
           try {
             destination.complete()
+            RecognitionTaskBridge.publish(activity, RecognitionMode.GUIDED_PHOTO, activity.getString(R.string.guided_photo_saved), destination.uri?.toString() ?: destination.file?.absolutePath)
             lastSavedOutput = destination
             output = null
             capturing = false

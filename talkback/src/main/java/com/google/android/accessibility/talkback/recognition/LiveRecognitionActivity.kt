@@ -249,10 +249,19 @@ class LiveRecognitionActivity : ComponentActivity() {
     }
   }
 
+  private var switchingAssistantTask = false
+
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
     val mode = parseMode(intent) ?: return
+    if (RecognitionTaskBridge.matches(this)) {
+      switchingAssistantTask = true
+      dismissAllDialogs()
+      switchingAssistantTask = false
+      enabled.clear()
+      RecognitionTaskBridge.attach(this)
+    }
     if (resumed) toggle(mode) else initialMode = mode
   }
 
@@ -262,6 +271,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   override fun onResume() {
     super.onResume()
     resumed = true
+    RecognitionTaskBridge.attach(this)
     LiveRecognition.attach(this)
     initialMode?.let { initialMode = null; toggle(it) }
     if (flashAfterResume) {
@@ -282,6 +292,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   override fun onDestroy() {
+    RecognitionTaskBridge.closed(this)
     loadingFeedback.stop()
     describer?.close()
     worker.shutdown()
@@ -441,9 +452,10 @@ class LiveRecognitionActivity : ComponentActivity() {
     }
     prepareForDialog()
     activeTextDialog = LiveTextRecognitionDialog(this, prefs, ::speak) {
+      if (!switchingAssistantTask) RecognitionTaskBridge.failed(this, "Nhận dạng đã đóng trước khi có kết quả")
       dialogOpen = false
       activeTextDialog = null
-    }.also { it.show() }
+    }.also { it.show(); if (RecognitionTaskBridge.matches(this)) it.startForAssistant() }
   }
 
   private fun openLotteryDialog() {
@@ -455,6 +467,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     }
     prepareForDialog()
     activeLotteryDialog = LiveLotteryDialog(this, ::speak) {
+      if (!switchingAssistantTask) RecognitionTaskBridge.failed(this, "Nhận dạng đã đóng trước khi có kết quả")
       dialogOpen = false
       activeLotteryDialog = null
     }.also { it.show() }
@@ -464,6 +477,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     if (!requireCameraPermission(RecognitionMode.CURRENCY)) return
     prepareForDialog()
     activeCurrencyDialog = LiveCurrencyDialog(this, ::speak) {
+      if (!switchingAssistantTask) RecognitionTaskBridge.failed(this, "Nhận dạng đã đóng trước khi có kết quả")
       dialogOpen = false
       activeCurrencyDialog = null
     }.also { it.show() }
@@ -474,6 +488,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     if (!canUseAi(RecognitionMode.POINT_AND_SPEAK)) return
     prepareForDialog()
     activePointDialog = LivePointAndSpeakDialog(this, prefs, ::speak) {
+      if (!switchingAssistantTask) RecognitionTaskBridge.failed(this, "Nhận dạng đã đóng trước khi có kết quả")
       dialogOpen = false
       activePointDialog = null
     }.also { it.show() }
@@ -486,6 +501,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     }
     prepareForDialog()
     activeLightDialog = LiveLightDialog(this, ::speak) {
+      if (!switchingAssistantTask) RecognitionTaskBridge.failed(this, "Nhận dạng đã đóng trước khi có kết quả")
       dialogOpen = false
       activeLightDialog = null
     }.also { it.show() }
@@ -495,6 +511,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     if (!requireCameraPermission(RecognitionMode.FIND_OBJECT)) return
     prepareForDialog()
     activeObjectDialog = LiveFindObjectDialog(this, ::speak) {
+      if (!switchingAssistantTask) RecognitionTaskBridge.failed(this, "Nhận dạng đã đóng trước khi có kết quả")
       dialogOpen = false
       activeObjectDialog = null
     }.also { it.show() }
@@ -510,6 +527,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     }
     prepareForDialog()
     val photo = GuidedPhotoDialog(this) {
+      if (!switchingAssistantTask) RecognitionTaskBridge.failed(this, "Nhận dạng đã đóng trước khi có kết quả")
       dialogOpen = false
       activePhotoDialog = null
     }
@@ -896,6 +914,7 @@ class LiveRecognitionActivity : ComponentActivity() {
                     reconcile()
                     report(R.string.live_recognition_ocr_error)
                   } else if (confirmedDoc != null) {
+                    RecognitionTaskBridge.publish(this, RecognitionMode.DOCUMENT_LABEL, rawDocText)
                     announceResult(SOURCE_DOCUMENT, documentLabelEngine?.formatDocumentSpeech(confirmedDoc, MAX_TEXT_LENGTH)
                       ?: confirmedDoc.take(MAX_TEXT_LENGTH))
                   } else {
@@ -930,6 +949,13 @@ class LiveRecognitionActivity : ComponentActivity() {
 
   private fun announceResult(source: String, text: String) {
     if (!resumed || enabled.isEmpty() || PauseController.isPaused()) return
+    val selected = when (source) {
+      SOURCE_COLOR -> RecognitionMode.COLOR
+      SOURCE_QR -> RecognitionMode.QR_BARCODE
+      SOURCE_AI -> enabled.firstOrNull { it.usesAi }
+      else -> null
+    }
+    selected?.let { RecognitionTaskBridge.publish(this, it, text) }
     pendingResults[source] = text to SystemClock.elapsedRealtime()
     speakPendingResult()
   }
@@ -959,7 +985,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun report(message: Int) = report(getString(message))
-  private fun report(message: String) { status.text = message; speak(message, true) }
+  private fun report(message: String) { RecognitionTaskBridge.failed(this, message); status.text = message; speak(message, true) }
   private fun speak(text: String, interrupt: Boolean) = LiveRecognition.speak(text, interrupt)
 
   companion object {

@@ -237,6 +237,7 @@ internal class LiveLotteryDialog(
                 is LotteryRecognitionOutcome.Ticket -> {
                   lastTicket = outcome.ticket
                   updateButtons()
+                  RecognitionTaskBridge.publish(activity, RecognitionMode.LOTTERY_TICKET, outcome.ticket.speak())
                   updateResult(outcome.ticket.speak())
                 }
               }

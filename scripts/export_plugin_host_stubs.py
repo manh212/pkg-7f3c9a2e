@@ -131,6 +131,7 @@ ALLOWLIST_EXACT = {
     "com/google/android/accessibility/talkback/appstore/PluginProxyService",
     "com/google/android/accessibility/talkback/appstore/PluginProxyReceiver",
     "com/google/android/accessibility/talkback/appstore/PluginCommandHost",
+    "com/google/android/accessibility/talkback/appstore/PluginToolProvider",
     "com/google/android/accessibility/talkback/appstore/VnspeakEngine",
     "com/google/android/accessibility/talkback/appstore/PluginAppHost",
     "com/google/android/accessibility/talkback/appstore/MeridianLauncherHost",
