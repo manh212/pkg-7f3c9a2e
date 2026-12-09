@@ -1919,6 +1919,7 @@ public class SpeechControllerImpl implements SpeechController {
   }
 
   private static final long RECENT_DUPLICATE_GUARD_MS = 450L;
+  private static final long RAPID_BOUNCE_DUPLICATE_GUARD_MS = 120L;
   private @Nullable String lastDuplicateGuardText;
   private long lastDuplicateGuardTimeMs;
 
@@ -1961,13 +1962,21 @@ public class SpeechControllerImpl implements SpeechController {
     CharSequence aggregateText = item.getAggregateText();
     String guardText = TextUtils.isEmpty(aggregateText) ? null : aggregateText.toString();
     long nowMs = android.os.SystemClock.uptimeMillis();
+    long sinceLastGuardMs = nowMs - lastDuplicateGuardTimeMs;
     boolean recentDuplicate =
         guardText != null
             && guardText.equals(lastDuplicateGuardText)
-            && (nowMs - lastDuplicateGuardTimeMs) > 0
-            && (nowMs - lastDuplicateGuardTimeMs) <= RECENT_DUPLICATE_GUARD_MS;
-    if (item.hasFlag(FeedbackItem.FLAG_SKIP_DUPLICATE)
-        && (hasItemOnQueueOrSpeaking(item, expectedUtteranceId) || recentDuplicate)) {
+            && sinceLastGuardMs > 0
+            && sinceLastGuardMs <= RECENT_DUPLICATE_GUARD_MS;
+    boolean rapidBounceDuplicate =
+        guardText != null
+            && item.getUtteranceGroup() == UTTERANCE_GROUP_DEFAULT
+            && guardText.equals(lastDuplicateGuardText)
+            && sinceLastGuardMs > 0
+            && sinceLastGuardMs <= RAPID_BOUNCE_DUPLICATE_GUARD_MS;
+    if ((item.hasFlag(FeedbackItem.FLAG_SKIP_DUPLICATE)
+            && (hasItemOnQueueOrSpeaking(item, expectedUtteranceId) || recentDuplicate))
+        || rapidBounceDuplicate) {
       Iterator<UtteranceCompleteAction> iterator = mUtteranceCompleteActions.iterator();
       while (iterator.hasNext()) {
         UtteranceCompleteAction utteranceCompleteAction = iterator.next();

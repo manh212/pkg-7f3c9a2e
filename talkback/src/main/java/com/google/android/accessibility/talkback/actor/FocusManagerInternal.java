@@ -39,6 +39,7 @@ import com.google.android.accessibility.talkback.Feedback.Focus;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.TouchInteractionMonitor;
+import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.talkback.actor.helper.FocusActorHelper;
 import com.google.android.accessibility.talkback.collapse.CollapseEngine;
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor;
@@ -56,7 +57,6 @@ import com.google.android.accessibility.utils.AccessibilityWindowInfoUtils;
 import com.google.android.accessibility.utils.Filter;
 import com.google.android.accessibility.utils.FocusFinder;
 import com.google.android.accessibility.utils.FormFactorUtils;
-import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.input.CursorGranularity;
@@ -506,11 +506,16 @@ public class FocusManagerInternal {
       return false;
     }
 
-    com.google.android.accessibility.utils.output.ScrollActionRecord recentScroll =
+    com.google.android.accessibility.utils.output.ScrollActionRecord activeScroll =
         (actorState != null && actorState.scrollState != null) ? actorState.scrollState.get() : null;
-    if (focusedSinceScreenChange(state)
-        && recentScroll != null
-        && (nowUptimeMs - recentScroll.autoScrolledTime) < 600L) {
+    com.google.android.accessibility.utils.output.ScrollActionRecord finishedScroll =
+        (actorState != null && actorState.scrollState != null)
+            ? actorState.scrollState.getFinishedScrollActionRecord()
+            : null;
+    boolean recentAutoScroll =
+        (activeScroll != null && (nowUptimeMs - activeScroll.autoScrolledTime) < 600L)
+            || (finishedScroll != null && (nowUptimeMs - finishedScroll.autoScrolledTime) < 600L);
+    if (focusedSinceScreenChange(state) && recentAutoScroll) {
       LogUtils.d(TAG, String.format("%s: Return, skip first-content jump right after scroll.", subTag));
       return false;
     }

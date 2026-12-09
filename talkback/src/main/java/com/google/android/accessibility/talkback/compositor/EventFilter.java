@@ -167,9 +167,9 @@ public class EventFilter {
    * How long after focus moves the announcements of the next and previous nodes are prepared: after
    * the app's focus event has been handled, and usually before the next swipe starts.
    */
-  private static final long PREPARE_DELAY_MS = 10;
+  private static final long PREPARE_DELAY_MS = 4;
   /** Yield between target preparations so a swipe is not queued behind a whole prefetch pass. */
-  private static final long PREPARE_STEP_DELAY_MS = 3;
+  private static final long PREPARE_STEP_DELAY_MS = 2;
   private static final long PREPARE_ORDER_RETRY_MS = 48;
   /** Calmer preparation debounce for dynamic chat apps (e.g., Telegram) so RecyclerView settles. */
   private static final long PREPARE_CHAT_DELAY_MS = 80;
@@ -1184,7 +1184,7 @@ public class EventFilter {
       return;
     }
     long waitMs = LatencyExperiments.Feature.INPUT_PRIORITY.enabled()
-        ? LatencyExperiments.inputQuietDelay(2) : 0;
+        ? LatencyExperiments.inputQuietDelay(4) : 0;
     if (waitMs > 0) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.WAITING_FOR_IDLE);
       waitingForIdle = true;

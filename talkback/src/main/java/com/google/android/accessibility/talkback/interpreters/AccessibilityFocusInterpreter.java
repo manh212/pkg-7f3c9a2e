@@ -244,6 +244,9 @@ public class AccessibilityFocusInterpreter
     if (onWebScroll(interpretation)) {
       return;
     }
+    if (!touchMonitor.isUserTouchingScreen() && isRecentAutoScroll(500L)) {
+      return;
+    }
     if (pendingManualScroll == null
         || interpretation.scrolledHoldsFocus()
         || !pendingManualScroll.scrolledHoldsFocus()) {
@@ -269,6 +272,21 @@ public class AccessibilityFocusInterpreter
         && !WebScrollFocus.scrollsOnlySideways(scrolled)
         && isUserScroll(interpretation)
         && onWebScroll(interpretation);
+  }
+
+  private boolean isRecentAutoScroll(long windowMs) {
+    if (actorState == null || actorState.getScrollerState() == null) {
+      return false;
+    }
+    long nowMs = SystemClock.uptimeMillis();
+    com.google.android.accessibility.utils.output.ScrollActionRecord active =
+        actorState.getScrollerState().get();
+    if (active != null && (nowMs - active.autoScrolledTime) < windowMs) {
+      return true;
+    }
+    com.google.android.accessibility.utils.output.ScrollActionRecord finished =
+        actorState.getScrollerState().getFinishedScrollActionRecord();
+    return finished != null && (nowMs - finished.autoScrolledTime) < windowMs;
   }
 
   private void schedulePendingManualScroll() {
@@ -352,13 +370,10 @@ public class AccessibilityFocusInterpreter
         && startWebFocusRecovery(interpretation, currentA11yFocusedNode, stripScrolled)) {
       return;
     }
+    if (!FormFactorUtils.isAndroidWear() && isRecentAutoScroll(500L)) {
+      return;
+    }
     if (!FormFactorUtils.isAndroidWear() && actorState != null) {
-      com.google.android.accessibility.utils.output.ScrollActionRecord recentAutoScroll =
-          actorState.getScrollerState().get();
-      if (recentAutoScroll != null
-          && (SystemClock.uptimeMillis() - recentAutoScroll.autoScrolledTime) < 450L) {
-        return;
-      }
       FocusActionRecord lastFocus = actorState.getFocusHistory().getLastFocusActionRecord();
       if (lastFocus != null
           && lastFocus.getActionTime() > interpretation.event().getEventTime()

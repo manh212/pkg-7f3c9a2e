@@ -26,11 +26,11 @@ import android.view.accessibility.AccessibilityEvent;
 import androidx.core.view.accessibility.AccessibilityEventCompat;
 import com.google.android.accessibility.talkback.Interpretation.ID;
 import com.google.android.accessibility.talkback.Pipeline.InterpretationReceiver;
-import com.google.android.accessibility.talkback.TouchInteractionMonitor;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenStateMonitor;
+import com.google.android.accessibility.talkback.TouchInteractionMonitor;
 import com.google.android.accessibility.talkback.utils.TalkbackFeatureSupport;
-import com.google.android.accessibility.utils.AccessibilityEventListener;
 import com.google.android.accessibility.utils.LatencyExperiments;
+import com.google.android.accessibility.utils.AccessibilityEventListener;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.Supplier;
 import com.google.android.accessibility.utils.WeakReferenceHandler;
@@ -52,7 +52,7 @@ public class SubtreeChangeEventInterpreter
    * The value should be longer than ViewConfiguration#getSendRecurringAccessibilityEventsInterval
    * (100ms) because system might delay 100ms to aggregate multiple events.
    */
-  static final int SHORT_SUBTREE_CHANGED_DELAY_MS = 48;
+  static final int SHORT_SUBTREE_CHANGED_DELAY_MS = 150;
   /**
    * The long delay of interpreting subtree changed events. For wear devices, they have multiple
    * attempts for auto scrolling. Ideally, CONTENT_CHANGE_TYPE_SUBTREE and TYPE_VIEW_SCROLLED are
