@@ -690,6 +690,12 @@ public class Compositor {
     return (speaks || feedback.earcon() != -1) && Scripts.isSilenced(source);
   }
 
+  /** Plays earcons and haptics immediately without entering the speech queue. */
+  public void playNonSpeech(@Nullable EventId eventId, SpeakOptions speakOptions) {
+    speakOptions.mFlags |= FeedbackItem.FLAG_NO_SPEECH;
+    speak("", eventId, speakOptions);
+  }
+
   public void prepareNavigationFeedback(EventFeedback feedback, long preparationGeneration) {
     if (TranslationSettings.INSTANCE.auto(SharedPreferencesUtils.getSharedPreferences(mContext))) return;
     CharSequence text = feedback.ttsOutput().orElse(null);

@@ -495,6 +495,20 @@ public class ExtendedTouchBackendTest {
     assertEquals(1, touch.explorationRequests);
   }
 
+  @Test public void stationaryFingerAllowsReducingDelayDownTo30Ms() {
+    setStationaryTouchDelay(30);
+    motion(MotionEvent.ACTION_DOWN, 700);
+
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(29, TimeUnit.MILLISECONDS);
+    assertEquals(0, touch.explorationRequests);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MILLISECONDS);
+    assertEquals(1, touch.explorationRequests);
+
+    touch.callback.onStateChanged(TouchInteractionController.STATE_CLEAR);
+    setStationaryTouchDelay(10);
+    assertEquals(30, LatencyExperiments.stationaryTouchDelayMs());
+  }
+
   private void setStationaryTouchDelay(int delayMs) {
     var preferences = service.getSharedPreferences("touch-timing-test", 0);
     preferences.edit().putInt(LatencyExperiments.STATIONARY_TOUCH_DELAY_KEY, delayMs).commit();

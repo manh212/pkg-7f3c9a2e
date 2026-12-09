@@ -59,6 +59,10 @@ object PreparedFocusSpeech {
   /** How long preparation stays paused for a window that keeps wasting it. */
   private const val SUPPRESSION_MS = 30_000L
 
+  /** Rolling window and event count that identify a rapidly churning window (e.g., active chat). */
+  private const val CHURN_WINDOW_MS = 2_000L
+  private const val CHURN_EVENT_THRESHOLD = 10
+
   /**
    * An announcement of focusing [node], which was read from the app to prepare it, and
    * [containerTitle], the title of the container that working it out left focus in, which giving it
@@ -98,6 +102,10 @@ object PreparedFocusSpeech {
   /** The window preparation is paused for, and when the pause ends. */
   private var suppressedWindowId = NO_WINDOW_ID
   private var suppressedUntilMs = 0L
+
+  /** Recent content-change timestamps for detecting rapid UI churn in a single window. */
+  private var churnWindowId = NO_WINDOW_ID
+  private val churnTimestamps = ArrayDeque<Long>(CHURN_EVENT_THRESHOLD)
 
   /** Keeps [feedback] as the announcement of focusing [node]; see [Prepared]. */
   @JvmStatic
@@ -212,7 +220,13 @@ object PreparedFocusSpeech {
   /** Forgets all announcements if [event] can change what a node in their window says. */
   @JvmStatic
   fun onAccessibilityEvent(event: AccessibilityEvent) {
-    if (event.eventType and TraversalTreeCache.IGNORED_EVENT_TYPES == 0) changes++
+    if (event.eventType and TraversalTreeCache.IGNORED_EVENT_TYPES == 0) {
+      changes++
+      if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+        event.windowId != NO_WINDOW_ID) {
+        recordContentChangeChurn(event.windowId, SystemClock.uptimeMillis())
+      }
+    }
     if (prepared.isEmpty()) {
       return
     }
@@ -248,6 +262,32 @@ object PreparedFocusSpeech {
     }
   }
 
+  /**
+   * Tracks rapid `TYPE_WINDOW_CONTENT_CHANGED` bursts on a single window. When a window churns
+   * heavily (such as an active chat list or typing/live-update feed), pauses background preparation
+   * for [SUPPRESSION_MS] (30 s) on that window only so other apps remain unaffected.
+   */
+  private fun recordContentChangeChurn(eventWindowId: Int, nowMs: Long) {
+    if (eventWindowId != churnWindowId) {
+      churnWindowId = eventWindowId
+      churnTimestamps.clear()
+    }
+    while (churnTimestamps.isNotEmpty() && nowMs - churnTimestamps.first() > CHURN_WINDOW_MS) {
+      churnTimestamps.removeFirst()
+    }
+    churnTimestamps.addLast(nowMs)
+    if (churnTimestamps.size >= CHURN_EVENT_THRESHOLD) {
+      churnTimestamps.clear()
+      suppressedWindowId = eventWindowId
+      suppressedUntilMs = nowMs + SUPPRESSION_MS
+      wastedWindowId = eventWindowId
+      wastedStreak = MAX_WASTED_STREAK
+      if (windowId == eventWindowId && prepared.isNotEmpty()) {
+        clear()
+      }
+    }
+  }
+
   /** A set of preparations died unused: count it, and pause a window that keeps doing it. */
   private fun noteWasted() {
     if (windowId != wastedWindowId) {
@@ -278,6 +318,9 @@ object PreparedFocusSpeech {
     if (SystemClock.uptimeMillis() >= suppressedUntilMs) {
       suppressedWindowId = NO_WINDOW_ID
       wastedStreak = MAX_WASTED_STREAK - 1
+      if (churnWindowId == node.windowId) {
+        churnTimestamps.clear()
+      }
       return true
     }
     return false

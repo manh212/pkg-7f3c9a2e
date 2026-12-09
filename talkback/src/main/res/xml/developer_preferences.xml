@@ -60,6 +60,23 @@
         app:showSeekBarValue="true" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
         android:defaultValue="false"
+        android:key="pref_latency_motion_preprepare"
+        android:summary="@string/summary_latency_motion_preprepare"
+        android:title="@string/title_latency_motion_preprepare" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="false"
+        android:key="pref_latency_predictive_swipe"
+        android:summary="@string/summary_latency_predictive_swipe"
+        android:title="@string/title_latency_predictive_swipe" />
+    <com.google.android.accessibility.talkback.preference.base.PredictiveSwipeDistanceSeekBarPreference
+        android:dependency="pref_latency_predictive_swipe"
+        android:key="pref_latency_predictive_swipe_dp"
+        android:summary="@string/summary_latency_predictive_swipe_dp"
+        android:title="@string/title_latency_predictive_swipe_dp"
+        app:seekBarIncrement="1"
+        app:showSeekBarValue="true" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="false"
         android:key="pref_latency_trace"
         android:title="@string/title_latency_trace" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference

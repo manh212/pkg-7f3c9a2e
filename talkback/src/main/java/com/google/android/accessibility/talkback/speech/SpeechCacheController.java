@@ -531,7 +531,10 @@ public class SpeechCacheController
     LogUtils.d(TAG, "onTtsInitialized new Engine=%s", enginePackageName);
     ttsPackageName = enginePackageName;
     isEngineSupported =
-        enginePackageName != null && TextUtils.equals(cacheSupportTtsEngine, enginePackageName);
+        enginePackageName != null
+            && (TextUtils.equals(cacheSupportTtsEngine, enginePackageName)
+                || (TextUtils.equals(DEFAULT_CACHE_SUPPORT_TTS_ENGINE, cacheSupportTtsEngine)
+                    && TextUtils.equals("org.google.android.tts", enginePackageName)));
     if (!isEngineSupported) {
       reset();
       return;

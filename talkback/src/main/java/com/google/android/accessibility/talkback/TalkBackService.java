@@ -682,6 +682,9 @@ public class TalkBackService extends AccessibilityServiceCompat
    * alone while it is; see {@link TouchInteractionMonitor}.
    */
   private TouchInteractionMonitor touchInteractionMonitor;
+  private static final long PREDICTIVE_SWIPE_DEDUP_MS = 450L;
+  private int lastPredictiveSwipeGestureId = GESTURE_UNKNOWN;
+  private long lastPredictiveSwipeUptimeMs;
   @Nullable private TouchExplorationInterpreter touchExplorationInterpreter;
 
   /** Controller for diagnostic overlay (developer mode). */
@@ -1426,6 +1429,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       directTouchController.onRawAccessibilityEvent(event);
     }
     if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
+      if (speechController != null) speechController.releaseScreenOnTimeProtection();
       if (voiceCommandActor != null) voiceCommandActor.onUserInteraction();
       recordingFocusGuard.onTouchStart();
     }
@@ -2633,6 +2637,14 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   private boolean handleOnGestureById(
+      int displayId, int gestureId, long motionEnd, long callbackUptimeMs) {
+    if (consumePredictiveSwipeDuplicate(gestureId, callbackUptimeMs)) {
+      return true;
+    }
+    return handleOnGestureByIdInternal(displayId, gestureId, motionEnd, callbackUptimeMs);
+  }
+
+  private boolean handleOnGestureByIdInternal(
       int displayId, int gestureId, long motionEnd, long callbackUptimeMs) {
     if (yieldingToOtherScreenReader) {
       return false;
@@ -5756,7 +5768,45 @@ public class TalkBackService extends AccessibilityServiceCompat
       return;
     }
     try {
+      final Handler predictiveHandler = new Handler(Looper.getMainLooper());
       touchInteractionMonitor = new TouchInteractionMonitor(this, this::onVolumeTouchMotion);
+      touchInteractionMonitor.setPredictiveSwipeListener(
+          new TouchInteractionMonitor.PredictiveSwipeListener() {
+            @Override
+            public void onSwipeDirectionPredicted(int searchDirection) {
+              Runnable task =
+                  () -> {
+                    if (eventFilter != null && isServiceActive() && !PauseController.isPaused()) {
+                      eventFilter.preparePredictedDirection(searchDirection);
+                    }
+                  };
+              if (Looper.myLooper() == Looper.getMainLooper()) {
+                task.run();
+              } else {
+                predictiveHandler.post(task);
+              }
+            }
+
+            @Override
+            public void onPredictiveSwipeDetected(int gestureId, long uptimeMs) {
+              Runnable task =
+                  () -> {
+                    if (!isServiceActive() || PauseController.isPaused()) {
+                      return;
+                    }
+                    if (handleOnGestureByIdInternal(
+                        Display.DEFAULT_DISPLAY, gestureId, uptimeMs, uptimeMs)) {
+                      lastPredictiveSwipeGestureId = gestureId;
+                      lastPredictiveSwipeUptimeMs = uptimeMs;
+                    }
+                  };
+              if (Looper.myLooper() == Looper.getMainLooper()) {
+                task.run();
+              } else {
+                predictiveHandler.post(task);
+              }
+            }
+          });
       touchInteractionMonitor.start();
     } catch (RuntimeException error) {
       LogUtils.w(TAG, "Could not start touch interaction monitor: %s", error);
@@ -5765,11 +5815,26 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   /** Stops tracking whether a touch is passed to the app, if it was started. */
+  private boolean consumePredictiveSwipeDuplicate(int gestureId, long nowMs) {
+    if (lastPredictiveSwipeGestureId != GESTURE_UNKNOWN
+        && gestureId == lastPredictiveSwipeGestureId
+        && nowMs - lastPredictiveSwipeUptimeMs <= PREDICTIVE_SWIPE_DEDUP_MS) {
+      lastPredictiveSwipeGestureId = GESTURE_UNKNOWN;
+      return true;
+    }
+    if (nowMs - lastPredictiveSwipeUptimeMs > PREDICTIVE_SWIPE_DEDUP_MS) {
+      lastPredictiveSwipeGestureId = GESTURE_UNKNOWN;
+    }
+    return false;
+  }
+
   private void stopTouchInteractionMonitor() {
     if (touchInteractionMonitor != null) {
+      touchInteractionMonitor.setPredictiveSwipeListener(null);
       touchInteractionMonitor.stop();
       touchInteractionMonitor = null;
     }
+    lastPredictiveSwipeGestureId = GESTURE_UNKNOWN;
   }
 
   /**
@@ -6007,6 +6072,10 @@ public class TalkBackService extends AccessibilityServiceCompat
         }
         if (LatencyExperiments.STATIONARY_TOUCH_DELAY_KEY.equals(key)) {
           LatencyExperiments.loadStationaryTouchDelay(prefs);
+          return;
+        }
+        if (LatencyExperiments.PREDICTIVE_SWIPE_DP_KEY.equals(key)) {
+          LatencyExperiments.loadPredictiveSwipeDistanceDp(prefs);
           return;
         }
         if (LatencyExperiments.Feature.FAST_DOUBLE_TAP.key.equals(key)) {

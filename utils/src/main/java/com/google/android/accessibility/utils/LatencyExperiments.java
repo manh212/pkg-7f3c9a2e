@@ -7,6 +7,7 @@ import java.util.Map;
 
 public final class LatencyExperiments {
   public static final String STATIONARY_TOUCH_DELAY_KEY = "pref_latency_stationary_touch_delay_ms";
+  public static final String PREDICTIVE_SWIPE_DP_KEY = "pref_latency_predictive_swipe_dp";
   private static final String OVERHAUL_MIGRATION_KEY = "pref_latency_overhaul_v1_migrated";
   private static final String OVERHAUL_MIGRATION_V2_KEY = "pref_latency_overhaul_v2_migrated";
   private static final String OVERHAUL_MIGRATION_V3_KEY = "pref_latency_overhaul_migrated_v3";
@@ -71,7 +72,9 @@ public final class LatencyExperiments {
     FAST_WINDOW_TRANSITIONS("fast_window_transitions", true),
     LIVE_EDGE_REUSE("live_edge_reuse", true),
     AUDIO_RESAMPLE("audio_resample", true),
-    AUDIO_KEEP_WARM("audio_keep_warm", true);
+    AUDIO_KEEP_WARM("audio_keep_warm", true),
+    MOTION_PREPREPARE("motion_preprepare"),
+    PREDICTIVE_SWIPE("predictive_swipe");
 
     public final String key;
     public final boolean defaultEnabled;
@@ -97,6 +100,7 @@ public final class LatencyExperiments {
   private static volatile boolean preparationAllowed;
   private static volatile Runnable inputListener;
   private static volatile int stationaryTouchDelayMs;
+  private static volatile int predictiveSwipeDistanceDp;
 
   private LatencyExperiments() {}
 
@@ -106,6 +110,7 @@ public final class LatencyExperiments {
       feature.enabled = preferences.getBoolean(feature.key, feature.defaultEnabled);
     }
     loadStationaryTouchDelay(preferences);
+    loadPredictiveSwipeDistanceDp(preferences);
   }
 
   private static void migrateLegacyPreferences(SharedPreferences preferences) {
@@ -171,7 +176,7 @@ public final class LatencyExperiments {
   }
 
   public static int minimumStationaryTouchDelayMs() {
-    return 100;
+    return 30;
   }
 
   public static int maximumStationaryTouchDelayMs() {
@@ -190,6 +195,37 @@ public final class LatencyExperiments {
       return Math.max(minimumStationaryTouchDelayMs(), Math.min(selectedMs, maximumStationaryTouchDelayMs()));
     } catch (ClassCastException error) {
       return defaultMs;
+    }
+  }
+
+  public static void loadPredictiveSwipeDistanceDp(SharedPreferences preferences) {
+    predictiveSwipeDistanceDp = predictiveSwipeDistanceDp(preferences);
+  }
+
+  public static int defaultPredictiveSwipeDp() {
+    return 24;
+  }
+
+  public static int minimumPredictiveSwipeDp() {
+    return 12;
+  }
+
+  public static int maximumPredictiveSwipeDp() {
+    return 48;
+  }
+
+  public static int predictiveSwipeDistanceDp() {
+    int dp = predictiveSwipeDistanceDp;
+    return dp == 0 ? defaultPredictiveSwipeDp() : dp;
+  }
+
+  public static int predictiveSwipeDistanceDp(SharedPreferences preferences) {
+    int defaultDp = defaultPredictiveSwipeDp();
+    try {
+      int selectedDp = preferences.getInt(PREDICTIVE_SWIPE_DP_KEY, defaultDp);
+      return Math.max(minimumPredictiveSwipeDp(), Math.min(selectedDp, maximumPredictiveSwipeDp()));
+    } catch (ClassCastException error) {
+      return defaultDp;
     }
   }
 

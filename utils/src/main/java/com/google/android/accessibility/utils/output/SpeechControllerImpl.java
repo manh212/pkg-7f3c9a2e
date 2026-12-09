@@ -1986,6 +1986,22 @@ public class SpeechControllerImpl implements SpeechController {
       lastDuplicateGuardTimeMs = nowMs;
     }
 
+    // Play earcons and haptics immediately for interrupting, gesture, or navigation speech so
+    // tactile and auditory feedback never waits behind the speech queue or TTS readiness, then
+    // clear them from the fragment so processNextFragmentInternal() can never play them twice.
+    if (shouldPlayNonSpeechImmediately(item, queueMode)) {
+      List<FeedbackFragment> fragments = item.getFragments();
+      if (!fragments.isEmpty()) {
+        FeedbackFragment firstFragment = fragments.get(0);
+        if (!firstFragment.getEarcons().isEmpty() || !firstFragment.getHaptics().isEmpty()) {
+          playEarconsFromFragment(firstFragment, item.getEventId());
+          playHapticsFromFragment(firstFragment, item.getEventId());
+          firstFragment.clearAllEarcons();
+          firstFragment.clearAllHaptics();
+        }
+      }
+    }
+
     item.setFlushGlobalTtsQueue(
         SpeechController.hasQueueModeFlagSet(queueMode, QUEUE_MODE_BIT_INTERRUPT));
     item.setUninterruptibleByNewSpeech(
@@ -1998,6 +2014,12 @@ public class SpeechControllerImpl implements SpeechController {
     item.setStartAction(startAction);
     item.setRangeStartCallback(rangeStartCallback);
     item.setCompletedAction(completedAction);
+
+    if (item.getEventId() != null
+        && (item.getEventId().getEventType() == Performance.EVENT_TYPE_GESTURE
+            || Performance.getInstance().isNavigationEvent(item.getEventId()))) {
+      releaseScreenOnTimeProtectionFromHandlerThread();
+    }
 
     boolean currentFeedbackInterrupted = false;
     if (shouldClearQueue(item, queueMode)) {
@@ -2144,6 +2166,16 @@ public class SpeechControllerImpl implements SpeechController {
         && currentFeedbackItem != waiting) {
       mHandler.postDelayed(() -> enforceSpeechWaitCap(waiting), SPEECH_WAIT_CAP_MS);
     }
+  }
+
+  private boolean shouldPlayNonSpeechImmediately(FeedbackItem item, int queueMode) {
+    if (SpeechController.hasQueueModeFlagSet(queueMode, QUEUE_MODE_BIT_INTERRUPT)) {
+      return true;
+    }
+    EventId eventId = item.getEventId();
+    return eventId != null
+        && (eventId.getEventType() == Performance.EVENT_TYPE_GESTURE
+            || Performance.getInstance().isNavigationEvent(eventId));
   }
 
   static boolean speechMayCutAnnouncement(FeedbackItem item) {
@@ -2413,6 +2445,38 @@ public class SpeechControllerImpl implements SpeechController {
 
   public boolean holdLocalSpeechForTouch() {
     return mHandler.getLooper().isCurrentThread() && failoverTts.holdLocalSpeechForTouch();
+  }
+
+  /**
+   * Releases the uninterruptible lock on any active or queued screen-on time announcement so that
+   * active user interaction (touching/swiping or unlocking the device) is not blocked waiting for
+   * the lock-screen clock utterance to finish.
+   */
+  public void releaseScreenOnTimeProtection() {
+    if (mHandler.getLooper().isCurrentThread()) {
+      releaseScreenOnTimeProtectionFromHandlerThread();
+    } else {
+      mHandler.post(this::releaseScreenOnTimeProtectionFromHandlerThread);
+    }
+  }
+
+  private void releaseScreenOnTimeProtectionFromHandlerThread() {
+    if (currentFeedbackItem != null
+        && currentFeedbackItem.hasFlag(FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)) {
+      clearScreenOnTimeProtection(currentFeedbackItem);
+    }
+    for (FeedbackItem queued : feedbackQueue) {
+      if (queued.hasFlag(FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)) {
+        clearScreenOnTimeProtection(queued);
+      }
+    }
+  }
+
+  private static void clearScreenOnTimeProtection(FeedbackItem item) {
+    item.setGloballyUninterruptible(false);
+    item.setUninterruptibleByNewSpeech(false);
+    item.setCanIgnoreInterrupts(false);
+    item.clearFlag(FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP);
   }
 
   @Override

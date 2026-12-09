@@ -365,6 +365,9 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
 
   /** Handles when the device is unlocked. Just speaks "unlocked." */
   private void handleDeviceUnlocked(EventId eventId) {
+    if (service.getSpeechController() != null) {
+      service.getSpeechController().releaseScreenOnTimeProtection();
+    }
     if (isIdle()) {
       if (isWatch) {
         // REFERTO: Use chime instead of speech on watches, since it happens on every

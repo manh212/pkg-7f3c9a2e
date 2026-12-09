@@ -64,6 +64,13 @@ import com.google.android.accessibility.utils.traversal.TraversalStrategy;
 import com.google.android.accessibility.utils.traversal.TraversalStrategy.SearchDirection;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import com.google.android.accessibility.utils.output.Utterance;
+import com.google.android.accessibility.utils.output.SpeechController.SpeakOptions;
+import com.google.android.accessibility.utils.XiaomiRecentsAccessibilityHelper;
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
+import com.google.android.accessibility.talkback.compositor.rule.EventTypeViewAccessibilityFocusedFeedbackRule.FocusNonSpeech;
+import android.os.Bundle;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -98,6 +105,9 @@ public class EventFilter {
   private @Nullable AccessibilityNodeInfoCompat failedFocusNode;
   private long failedFocusTime;
   private @Nullable SpokenFirst spokenFirst;
+  private @Nullable AccessibilityNodeInfoCompat earlyNonSpeechNode;
+  private long earlyNonSpeechActionTimeMs;
+  private static final long EARLY_NON_SPEECH_TTL_MS = 1000L;
 
   private record SpokenFirst(
       AccessibilityNodeInfoCompat node, GlobalVariables.SavedFocusState previousState,
@@ -157,10 +167,49 @@ public class EventFilter {
    * How long after focus moves the announcements of the next and previous nodes are prepared: after
    * the app's focus event has been handled, and usually before the next swipe starts.
    */
-  private static final long PREPARE_DELAY_MS = 2;
+  private static final long PREPARE_DELAY_MS = 10;
   /** Yield between target preparations so a swipe is not queued behind a whole prefetch pass. */
-  private static final long PREPARE_STEP_DELAY_MS = 1;
+  private static final long PREPARE_STEP_DELAY_MS = 3;
   private static final long PREPARE_ORDER_RETRY_MS = 48;
+  /** Calmer preparation debounce for dynamic chat apps (e.g., Telegram) so RecyclerView settles. */
+  private static final long PREPARE_CHAT_DELAY_MS = 80;
+  private static final Set<String> DYNAMIC_CHAT_PACKAGES =
+      Set.of(
+          "org.telegram.messenger",
+          "org.telegram.messenger.web",
+          "org.telegram.plus",
+          "org.thunderdog.challegram",
+          "tw.nekomimi.nekogram",
+          "nekox.messenger",
+          "xyz.nextalone.nagram",
+          "org.telegram.BifToGram",
+          "org.vidogram.messenger",
+          "uz.unnarsx.cherrygram",
+          "com.exteragram.messenger",
+          "com.radolyn.ayugram",
+          "com.whatsapp",
+          "com.whatsapp.w4b",
+          "com.facebook.orca",
+          "com.facebook.mlite",
+          "com.zing.zalo",
+          "com.discord",
+          "org.thoughtcrime.securesms",
+          "com.viber.voip",
+          "jp.naver.line.android");
+
+  private static boolean isDynamicChatPackage(@Nullable AccessibilityNodeInfoCompat node) {
+    if (node == null) {
+      return false;
+    }
+    CharSequence pkg = node.getPackageName();
+    if (pkg == null) {
+      return false;
+    }
+    String name = pkg.toString();
+    return DYNAMIC_CHAT_PACKAGES.contains(name)
+        || name.contains("telegram")
+        || name.contains("nekogram");
+  }
 
   /**
    * Whether a swipe's target that is only partly on screen is spoken before the swipe has scrolled
@@ -472,7 +521,19 @@ public class EventFilter {
       // Let event go to compositor.
     }
 
-    compositor.handleEvent(event, eventId, eventInterpreted);
+    boolean suppressNonSpeech =
+        eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
+            && consumeEarlyNonSpeech(focusEventNode);
+    if (suppressNonSpeech) {
+      globalVariables.setSuppressNextFocusNonSpeech(true);
+    }
+    try {
+      compositor.handleEvent(event, eventId, eventInterpreted);
+    } finally {
+      if (suppressNonSpeech) {
+        globalVariables.setSuppressNextFocusNonSpeech(false);
+      }
+    }
   }
 
   /**
@@ -495,6 +556,7 @@ public class EventFilter {
     SpokenFirst first = spokenFirst;
     spokenFirst = null;
     if (first != null && first.node().equals(node)) {
+      earlyNonSpeechNode = null;
       if (first.spoken()) {
         earlyFocusSpeech.addSpoken(first.node(), actionTime);
       } else {
@@ -506,7 +568,89 @@ public class EventFilter {
     if (continuousReading || !speakFocusEarly(node, info, eventId, actionTime)) {
       // A node spoken early before, whose event never came here, must not hide this focus.
       earlyFocusSpeech.forget(node);
+      if (!continuousReading) {
+        playFocusNonSpeechEarly(node, info, eventId, actionTime);
+      } else {
+        earlyNonSpeechNode = null;
+      }
+    } else {
+      earlyNonSpeechNode = null;
     }
+  }
+
+  private void playFocusNonSpeechEarly(
+      AccessibilityNodeInfoCompat node,
+      FocusActionInfo info,
+      @Nullable EventId eventId,
+      long actionTime) {
+    earlyNonSpeechNode = null;
+    if (info.forceMuteFeedback
+        || globalVariables.hasSkipFocusProcessing()
+        || (info.sourceAction != FocusActionInfo.LOGICAL_NAVIGATION
+            && info.sourceAction != FocusActionInfo.TOUCH_EXPLORATION)
+        || AppEnhancementPlugins.shouldSuppressFocusAnnouncement(node, /* isNavigateByUser= */ true)
+        || XiaomiRecentsAccessibilityHelper.isSuppressingPostActivationFocus(node)) {
+      return;
+    }
+    boolean currentInScrollable =
+        AccessibilityNodeInfoUtils.getSelfOrMatchingAncestor(
+                node, AccessibilityNodeInfoUtils.FILTER_SCROLLABLE)
+            != null;
+    FocusNonSpeech nonSpeech =
+        EventTypeViewAccessibilityFocusedFeedbackRule.computeFocusNonSpeech(
+            node,
+            context,
+            globalVariables,
+            info.columnWrap,
+            globalVariables.currentFocusInScrollableNode(),
+            currentInScrollable,
+            globalVariables.getCurrentWindowId());
+    if (!nonSpeech.hasAnyFeedback()) {
+      return;
+    }
+    SpeakOptions speakOptions = SpeakOptions.create();
+    if (nonSpeech.earcon() != -1) {
+      Set<Integer> earcons = new LinkedHashSet<>();
+      earcons.add(nonSpeech.earcon());
+      if (nonSpeech.secondEarcon() != -1) {
+        earcons.add(nonSpeech.secondEarcon());
+      }
+      speakOptions.setEarcons(earcons);
+      Bundle nonSpeechParams = new Bundle();
+      float[] pos = nonSpeech.earconPosition();
+      if (pos != null && pos.length >= 2 && pos[0] >= 0 && pos[1] >= 0) {
+        nonSpeechParams.putFloat(Utterance.KEY_METADATA_EARCON_X, pos[0]);
+        nonSpeechParams.putFloat(Utterance.KEY_METADATA_EARCON_Y, pos[1]);
+      }
+      if (!nonSpeech.earconVibrates()) {
+        nonSpeechParams.putBoolean(Utterance.KEY_METADATA_EARCON_VIBRATES, false);
+      }
+      speakOptions.setNonSpeechParams(nonSpeechParams);
+    }
+    if (nonSpeech.haptic() != -1) {
+      Set<Integer> haptics = new HashSet<>();
+      haptics.add(nonSpeech.haptic());
+      speakOptions.setHaptics(haptics);
+    }
+    compositor.playNonSpeech(eventId, speakOptions);
+    earlyNonSpeechNode = AccessibilityNodeInfoCompat.obtain(node);
+    earlyNonSpeechActionTimeMs = actionTime;
+  }
+
+  private boolean consumeEarlyNonSpeech(@Nullable AccessibilityNodeInfoCompat focusedNode) {
+    AccessibilityNodeInfoCompat played = earlyNonSpeechNode;
+    if (played == null) {
+      return false;
+    }
+    if (SystemClock.uptimeMillis() - earlyNonSpeechActionTimeMs > EARLY_NON_SPEECH_TTL_MS) {
+      earlyNonSpeechNode = null;
+      return false;
+    }
+    if (focusedNode != null && played.equals(focusedNode)) {
+      earlyNonSpeechNode = null;
+      return true;
+    }
+    return false;
   }
 
   public boolean speakBeforeFocusSet(
@@ -890,7 +1034,9 @@ public class EventFilter {
     handler.removeCallbacks(prepareNextSwipeTarget);
     if (preparationEnabled() && lastFocusedNode != null
         && targetPredictor != null) {
-      handler.postDelayed(prepareSwipeTargets, PREPARE_DELAY_MS);
+      long delayMs =
+          isDynamicChatPackage(lastFocusedNode) ? PREPARE_CHAT_DELAY_MS : PREPARE_DELAY_MS;
+      handler.postDelayed(prepareSwipeTargets, delayMs);
     }
   }
 
@@ -959,9 +1105,10 @@ public class EventFilter {
       // A swipe may be starting, and must not wait for this.
       return;
     }
-    if (!LatencyExperiments.preparePcm() && !PreparedFocusSpeech.shouldPrepare(pivot)) {
+    if (!PreparedFocusSpeech.shouldPrepare(pivot)
+        || TraversalTreeCache.shouldUseLiveTraversal(pivot.getWindowId())) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.SUPPRESSED_WINDOW);
-      // This window keeps throwing preparations away unused, so preparation is paused for it.
+      // This window keeps churning or throwing preparations away unused, so preparation is paused.
       return;
     }
     // Q3: also prepare the announcement of the focused item itself, not only the nodes a
@@ -971,7 +1118,7 @@ public class EventFilter {
     if (TraversalTreeCache.orderForPrediction(pivot) == null) {
       TraversalTreeCache.rememberPivot(pivot);
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.MISSING_ORDER);
-      if (!retriedMissingOrder) {
+      if (!retriedMissingOrder && !isDynamicChatPackage(pivot)) {
         retriedMissingOrder = true;
         // Q5: prepare again when the order build completes, instead of after a fixed 48 ms.
         // Registering on the in-flight build also starts one when none is running yet: the
@@ -1028,8 +1175,8 @@ public class EventFilter {
         || !preparationEnabled()
         || predictor == null
         || !Objects.equals(pass.focusedNode, lastFocusedNode)
-        || (!LatencyExperiments.preparePcm()
-            && !PreparedFocusSpeech.shouldPrepare(pass.focusedNode))) {
+        || !PreparedFocusSpeech.shouldPrepare(pass.focusedNode)
+        || TraversalTreeCache.shouldUseLiveTraversal(pass.focusedNode.getWindowId())) {
       preparationPass = null;
       return;
     }
@@ -1114,15 +1261,58 @@ public class EventFilter {
     schedulePreparation();
   }
 
+  /**
+   * Level 1 predictive swipe: when horizontal motion starts, immediately prepare the target in
+   * {@code direction} so speech/PCM is ready before the OS finishes gesture recognition.
+   */
+  public void preparePredictedDirection(@SearchDirection int direction) {
+    if (!preparationEnabled()) {
+      return;
+    }
+    @Nullable AccessibilityNodeInfoCompat pivot = lastFocusedNode;
+    TargetPredictor predictor = targetPredictor;
+    if (pivot == null
+        || predictor == null
+        || !PreparedFocusSpeech.shouldPrepare(pivot)
+        || TraversalTreeCache.shouldUseLiveTraversal(pivot.getWindowId())) {
+      return;
+    }
+    int targetType = predictor.currentTargetType();
+    @Nullable AccessibilityNodeInfoCompat target =
+        targetType == NavigationTarget.TARGET_DEFAULT
+            ? predictor.predictTarget(pivot, direction)
+            : predictor.predictTarget(pivot, direction, targetType);
+    if (target == null) {
+      return;
+    }
+    boolean prepareAudio =
+        prepareAdjacentSpeechEnabled || LatencyExperiments.Feature.PCM_ADJACENT.enabled();
+    boolean storePreparedSpeech =
+        prepareAdjacentSpeechEnabled
+            && !WebInterfaceUtils.supportsWebActions(target)
+            && PreparedFocusSpeech.shouldPrepare(target);
+    if (!prepareAudio && !storePreparedSpeech) {
+      return;
+    }
+    PreparedFocusSpeech.Prepared cached =
+        storePreparedSpeech ? PreparedFocusSpeech.peek(target, targetType) : null;
+    if (cached == null) {
+      prepareSwipeTarget(pivot, target, direction, targetType, prepareAudio, storePreparedSpeech);
+    } else if (prepareAudio) {
+      compositor.prepareNavigationFeedback(cached.getFeedback(), preparationGeneration);
+    }
+  }
+
   private void prepareSwipeTarget(
       AccessibilityNodeInfoCompat pivot, AccessibilityNodeInfoCompat target,
       int direction, int targetType, boolean prepareAudio, boolean storePreparedSpeech) {
     AccessibilityNodeInfoCompat node = AccessibilityNodeInfoCompat.obtain(target);
     long generation = preparationGeneration;
     long changes = PreparedFocusSpeech.changeCount();
+    boolean lightweightPrefetch = isDynamicChatPackage(node);
     TARGET_READER.execute(() -> {
       try {
-        if (!readForAnnouncement(node)) {
+        if (!readForAnnouncement(node, lightweightPrefetch)) {
           return;
         }
       } catch (RuntimeException failure) {
@@ -1143,11 +1333,12 @@ public class EventFilter {
   }
 
   @SuppressLint("InlinedApi")
-  private static boolean readForAnnouncement(AccessibilityNodeInfoCompat node) {
+  private static boolean readForAnnouncement(
+      AccessibilityNodeInfoCompat node, boolean lightweightPrefetch) {
     if (!node.refresh()) {
       return false;
     }
-    if (BuildVersionUtils.isAtLeastT()) {
+    if (!lightweightPrefetch && BuildVersionUtils.isAtLeastT()) {
       try {
         AccessibilityNodeInfo info = node.unwrap();
         info.getParent(AccessibilityNodeInfo.FLAG_PREFETCH_ANCESTORS);

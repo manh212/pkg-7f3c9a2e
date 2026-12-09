@@ -247,6 +247,27 @@ class PreparedFocusSpeechSuppressionTest {
   }
 
   @Test
+  fun rapidContentChangeBurst_pausesPreparationFor30SecondsForThatWindowOnly() {
+    val chatWindowId = 301
+    val otherWindowId = 302
+    repeat(10) {
+      val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+      shadowOf(event).setWindowId(chatWindowId)
+      PreparedFocusSpeech.onAccessibilityEvent(event)
+      event.recycle()
+      ShadowSystemClock.advanceBy(Duration.ofMillis(100))
+    }
+
+    // Churning window is paused for 30 seconds; unrelated windows are completely unaffected.
+    assertFalse(PreparedFocusSpeech.shouldPrepare(node(chatWindowId)))
+    assertTrue(PreparedFocusSpeech.shouldPrepare(node(otherWindowId)))
+
+    // After 30 seconds, preparation resumes for the previously churning window.
+    ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
+    assertTrue(PreparedFocusSpeech.shouldPrepare(node(chatWindowId)))
+  }
+
+  @Test
   fun wasteInAnotherWindow_doesNotCountTowardThisOne() {
     waste(105)
     waste(106)

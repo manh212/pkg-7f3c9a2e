@@ -67,6 +67,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -140,49 +141,24 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
     }
     boolean isDeviceScreenNoTouch = globalVariables.isDeviceScreenNoTouch();
 
-    // With control sounds on, the focus and list sounds come from where the focus lands, and a
-    // control sound takes the place of the focus sound. Moving into or out of a list plays the list
-    // sound and the control sound together, with the control's vibration. A control sound that the
-    // theme only gives a vibration leaves the focus or list sound in place, and its vibration takes
-    // the place of theirs. Only while a control sound is heard or felt is the kind of control left
-    // out of the speech.
-    int earcon = earcon(srcNode, globalVariables);
-    int haptic = haptic(srcNode);
-    boolean earconVibrates = true;
-    float[] earconPosition = null;
-    int secondEarcon = -1;
-    boolean isFocusSound = earcon == R.raw.focus || earcon == R.raw.lib_new_focus1;
-    boolean isListSound = earcon == R.raw.lib_new_focus4 || earcon == R.raw.lib_new_focus0;
-    if (globalVariables.areControlSoundsOn() && (isFocusSound || isListSound)) {
-      earconPosition = ControlSounds.screenPosition(srcNode, context);
+    FocusNonSpeech nonSpeech =
+        computeFocusNonSpeech(
+            srcNode,
+            context,
+            globalVariables,
+            accessibilityFocusEventInterpretation.getColumnWrap(),
+            globalVariables.lastFocusInScrollableNode(),
+            globalVariables.currentFocusInScrollableNode(),
+            globalVariables.getLastWindowId());
+    if (nonSpeech.controlSound() != 0) {
+      globalVariables.setRoleSoundOfFocus(nonSpeech.controlSound());
     }
-    if (isFocusSound || isListSound) {
-      int controlSound = globalVariables.getControlSoundForFocus(srcNode);
-      if (controlSound != 0) {
-        if (globalVariables.isControlSoundHeard(controlSound)) {
-          if (isFocusSound) {
-            earcon = controlSound;
-          } else {
-            secondEarcon = controlSound;
-          }
-        } else {
-          haptic = controlSound;
-          earconVibrates = false;
-        }
-        globalVariables.setRoleSoundOfFocus(controlSound);
-      }
-    }
-
-    // Moving to another row of a grid plays its sound with the focus sound, and its vibration in
-    // place of the focus vibration.
-    int columnWrapSound = ColumnWrap.sound(accessibilityFocusEventInterpretation.getColumnWrap());
-    if (columnWrapSound != 0) {
-      if (earcon == -1) {
-        earcon = columnWrapSound;
-      } else if (secondEarcon == -1) {
-        secondEarcon = columnWrapSound;
-      }
-    }
+    boolean suppressNonSpeech = globalVariables.consumeSuppressNextFocusNonSpeech();
+    int earcon = suppressNonSpeech ? -1 : nonSpeech.earcon();
+    int secondEarcon = suppressNonSpeech ? -1 : nonSpeech.secondEarcon();
+    float[] earconPosition = suppressNonSpeech ? null : nonSpeech.earconPosition();
+    boolean earconVibrates = nonSpeech.earconVibrates();
+    int haptic = suppressNonSpeech ? -1 : nonSpeech.haptic();
 
     // TYPE_VIEW_HOVER_ENTER handled the feedback in this case.
     CharSequence ttsOutput;
@@ -537,16 +513,84 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
         && accessibilityFocusEventInterpretation.getForceFeedbackEvenIfSsbActive();
   }
 
-  private static int earcon(AccessibilityNodeInfoCompat node, GlobalVariables globalVariables) {
+  /** Earcon and haptic feedback computed for a focused node. */
+  public record FocusNonSpeech(
+      int earcon,
+      int secondEarcon,
+      @Nullable float[] earconPosition,
+      boolean earconVibrates,
+      int haptic,
+      int controlSound) {
+    public boolean hasAnyFeedback() {
+      return earcon != -1 || secondEarcon != -1 || haptic != -1;
+    }
+  }
+
+  /**
+   * Computes the exact earcon, optional second earcon, screen position, and haptic feedback for a
+   * focused node so both immediate focus feedback and full compositor feedback produce identical
+   * audio and vibration.
+   */
+  public static FocusNonSpeech computeFocusNonSpeech(
+      AccessibilityNodeInfoCompat srcNode,
+      Context context,
+      GlobalVariables globalVariables,
+      int columnWrap,
+      boolean lastInScrollable,
+      boolean currentInScrollable,
+      int lastWindowId) {
+    int earcon = earcon(srcNode, lastInScrollable, currentInScrollable, lastWindowId);
+    int haptic = haptic(srcNode);
+    boolean earconVibrates = true;
+    float[] earconPosition = null;
+    int secondEarcon = -1;
+    int controlSound = 0;
+    boolean isFocusSound = earcon == R.raw.focus || earcon == R.raw.lib_new_focus1;
+    boolean isListSound = earcon == R.raw.lib_new_focus4 || earcon == R.raw.lib_new_focus0;
+    if (globalVariables.areControlSoundsOn() && (isFocusSound || isListSound)) {
+      earconPosition = ControlSounds.screenPosition(srcNode, context);
+    }
+    if (isFocusSound || isListSound) {
+      controlSound = globalVariables.getControlSoundForFocus(srcNode);
+      if (controlSound != 0) {
+        if (globalVariables.isControlSoundHeard(controlSound)) {
+          if (isFocusSound) {
+            earcon = controlSound;
+          } else {
+            secondEarcon = controlSound;
+          }
+        } else {
+          haptic = controlSound;
+          earconVibrates = false;
+        }
+      }
+    }
+
+    int columnWrapSound = ColumnWrap.sound(columnWrap);
+    if (columnWrapSound != 0) {
+      if (earcon == -1) {
+        earcon = columnWrapSound;
+      } else if (secondEarcon == -1) {
+        secondEarcon = columnWrapSound;
+      }
+    }
+    return new FocusNonSpeech(
+        earcon, secondEarcon, earconPosition, earconVibrates, haptic, controlSound);
+  }
+
+  private static int earcon(
+      AccessibilityNodeInfoCompat node,
+      boolean lastInScrollable,
+      boolean currentInScrollable,
+      int lastWindowId) {
     if (AccessibilityNodeInfoUtils.getWindowType(node)
             == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER
-        && globalVariables.getLastWindowId() != node.getWindowId()) {
+        && lastWindowId != node.getWindowId()) {
       return R.raw.window_state;
     }
 
-    if (globalVariables.lastFocusInScrollableNode()
-        != globalVariables.currentFocusInScrollableNode()) {
-      return globalVariables.currentFocusInScrollableNode() ? R.raw.lib_new_focus4 : R.raw.lib_new_focus0;
+    if (lastInScrollable != currentInScrollable) {
+      return currentInScrollable ? R.raw.lib_new_focus4 : R.raw.lib_new_focus0;
     } else {
       return AccessibilityNodeInfoUtils.isActionableForAccessibility(node)
           ? R.raw.lib_new_focus1

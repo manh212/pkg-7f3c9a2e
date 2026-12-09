@@ -800,6 +800,24 @@ public class GlobalVariables extends TimedFlags implements ParseTree.VariableDel
     roleSoundOfFocus = speakControlSoundRoles ? 0 : sound;
   }
 
+  private boolean suppressNextFocusNonSpeech = false;
+
+  /**
+   * Marks that earcons and haptics for the next {@code TYPE_VIEW_ACCESSIBILITY_FOCUSED} event were
+   * already played immediately when focus was set, so the compositor must not play them a second
+   * time.
+   */
+  public void setSuppressNextFocusNonSpeech(boolean suppress) {
+    suppressNextFocusNonSpeech = suppress;
+  }
+
+  /** Consumes and returns whether focus earcons and haptics were already played early. */
+  public boolean consumeSuppressNextFocusNonSpeech() {
+    boolean suppress = suppressNextFocusNonSpeech;
+    suppressNextFocusNonSpeech = false;
+    return suppress;
+  }
+
   /** Returns whether the sound playing for the focus already tells what kind of control it is. */
   public boolean isRoleSaidBySound(AccessibilityNodeInfoCompat node) {
     return roleSoundOfFocus != 0 && ControlSounds.soundForRole(node) == roleSoundOfFocus;

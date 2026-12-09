@@ -379,6 +379,15 @@ public class FeedbackItem {
     mFlags |= flag;
   }
 
+  /**
+   * Clears the given flag.
+   *
+   * @param flag The flag to clear
+   */
+  public void clearFlag(int flag) {
+    mFlags &= ~flag;
+  }
+
   /** @return the {@link UtteranceStartRunnable} associated with this item */
   public @Nullable UtteranceStartRunnable getStartAction() {
     return mStartAction;

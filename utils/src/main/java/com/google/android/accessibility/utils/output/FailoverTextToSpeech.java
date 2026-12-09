@@ -129,6 +129,13 @@ public class FailoverTextToSpeech {
   /** The package name for the Google TTS engine. */
   private static final String PACKAGE_GOOGLE_TTS = "com.google.android.tts";
 
+  /** Package name for community-repackaged legacy Google TTS (e.g. Legacy 17). */
+  private static final String PACKAGE_GOOGLE_TTS_LEGACY = "org.google.android.tts";
+
+  static boolean isGoogleTtsEngine(@Nullable String engine) {
+    return PACKAGE_GOOGLE_TTS.equals(engine) || PACKAGE_GOOGLE_TTS_LEGACY.equals(engine);
+  }
+
   /** Number of times a TTS engine can fail before switching. */
   private static final int MAX_TTS_FAILURES = 3;
 
@@ -1068,6 +1075,12 @@ public class FailoverTextToSpeech {
    * of its text reports positions from the start of the rest, so the rest's own positions map them.
    */
   private CharSequence withSpanTextWritten(@Nullable String utteranceId, CharSequence text) {
+    if (isGoogleTtsEngine(ttsEngine)) {
+      if (utteranceId != null) {
+        flattenedTexts.remove(utteranceId);
+      }
+      return text;
+    }
     @Nullable TtsSpanText flattened = TtsSpanText.flatten(text);
     CharSequence said = flattened == null ? text : flattened.getText();
     if (utteranceId != null) {
@@ -2031,7 +2044,10 @@ public class FailoverTextToSpeech {
         // speak next speech immediately
         if (speechCacheManager.speakWithSpeechCachePlayer(
             utteranceId, queueMode, text, bundle, playbackStateListener, locale)) {
-          tts.speak("", SPEECH_FLUSH_ALL, null);
+          if (!unfinishedUtterances.isEmpty()) {
+            unfinishedUtterances.clear();
+            tts.speak("", SPEECH_FLUSH_ALL, null);
+          }
           return TextToSpeech.SUCCESS;
         }
         LogUtils.d(TAG, "tts.speak, utteranceId =" + utteranceId);
@@ -2040,7 +2056,10 @@ public class FailoverTextToSpeech {
     } else {
       if (speechCacheManager.speakWithSpeechCachePlayer(
           utteranceId, queueMode, text, bundle, playbackStateListener, locale)) {
-        tts.speak("", SPEECH_FLUSH_ALL, null);
+        if (!unfinishedUtterances.isEmpty()) {
+          unfinishedUtterances.clear();
+          tts.speak("", SPEECH_FLUSH_ALL, null);
+        }
         return TextToSpeech.SUCCESS;
       }
       LogUtils.d(TAG, "tts.speak, utteranceId =" + utteranceId);
@@ -3806,7 +3825,7 @@ public class FailoverTextToSpeech {
   private boolean needsFallbackLocale() {
     // If the user isn't using Google TTS, or if they set a preferred
     // locale, we do not need to check locale support.
-    if (!Objects.equals(ttsEngine, PACKAGE_GOOGLE_TTS) || (mDefaultLocale != null)) {
+    if (!isGoogleTtsEngine(ttsEngine) || (mDefaultLocale != null)) {
       return false;
     }
 

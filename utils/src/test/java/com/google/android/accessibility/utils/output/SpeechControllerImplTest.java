@@ -500,6 +500,93 @@ public class SpeechControllerImplTest {
   }
 
   @Test
+  public void screenOnTimeIsInterruptedImmediatelyAfterRelease() {
+    speechController.speak(
+        "seven o'clock",
+        SpeechController.QUEUE_MODE_GLOBALLY_UNINTERRUPTED,
+        FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME
+            | FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP,
+        null,
+        Performance.EVENT_ID_UNTRACKED);
+    speechController.releaseScreenOnTimeProtection();
+    speakFocusFlush(speechController, "WhatsApp");
+
+    assertEquals(List.of("seven o'clock", "WhatsApp"), failoverTts.spokenTexts);
+  }
+
+  @Test
+  public void screenOnTimeIsInterruptedImmediatelyByGesture() {
+    speechController.speak(
+        "seven o'clock",
+        SpeechController.QUEUE_MODE_GLOBALLY_UNINTERRUPTED,
+        FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME
+            | FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP,
+        null,
+        Performance.EVENT_ID_UNTRACKED);
+    speakGesture(speechController, "Telegram");
+
+    assertEquals(List.of("seven o'clock", "Telegram"), failoverTts.spokenTexts);
+  }
+
+  @Test
+  public void interruptingSpeechPlaysEarconAndHapticImmediatelyAndNeverTwice() throws Exception {
+    List<Integer> playedEarcons = new ArrayList<>();
+    List<Integer> playedHaptics = new ArrayList<>();
+    FeedbackController recordingFeedback =
+        new FeedbackController(context) {
+          @Override
+          public void playAuditory(
+              int resId, float rate, float volume, float x, float y, EventId eventId) {
+            playedEarcons.add(resId);
+          }
+
+          @Override
+          public boolean playHaptic(int resId, EventId eventId) {
+            playedHaptics.add(resId);
+            return true;
+          }
+        };
+    RecordingFailoverTts tts = new RecordingFailoverTts(context);
+    SpeechControllerImpl controller =
+        new SpeechControllerImpl(
+            context,
+            NO_OP_DELEGATE,
+            recordingFeedback,
+            tts,
+            /* removeUnnecessarySpans= */ false);
+
+    // Put an exempt uninterruptible utterance in front so the next item must wait in the queue.
+    controller.speak(
+        "the speaking clock",
+        SpeechController.QUEUE_MODE_GLOBALLY_UNINTERRUPTED,
+        FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP,
+        null,
+        null);
+
+    SpeechController.SpeakOptions options =
+        SpeechController.SpeakOptions.create()
+            .setQueueMode(SpeechController.QUEUE_MODE_FLUSH_ALL)
+            .setEarcons(java.util.Set.of(12345))
+            .setHaptics(java.util.Set.of(67890));
+    controller.speak("Telegram", Performance.EVENT_ID_UNTRACKED, options);
+
+    // Speech is still waiting behind the uninterruptible utterance, yet earcon & haptic fired now.
+    assertEquals(List.of("the speaking clock"), tts.spokenTexts);
+    assertEquals(List.of(12345), playedEarcons);
+    assertEquals(List.of(67890), playedHaptics);
+
+    // When the blocker finishes and "Telegram" actually speaks, earcon & haptic must NOT replay.
+    java.lang.reflect.Method onFragmentCompleted =
+        SpeechControllerImpl.class.getDeclaredMethod(
+            "onFragmentCompleted", String.class, boolean.class, boolean.class, boolean.class);
+    onFragmentCompleted.setAccessible(true);
+    onFragmentCompleted.invoke(controller, "talkback_0", true, true, true);
+    assertEquals(List.of("the speaking clock", "Telegram"), tts.spokenTexts);
+    assertEquals(List.of(12345), playedEarcons);
+    assertEquals(List.of(67890), playedHaptics);
+  }
+
+  @Test
   public void waitCap_cutsGloballyUninterruptibleBlocker_afterCap() {
     enablePerformanceStats();
 

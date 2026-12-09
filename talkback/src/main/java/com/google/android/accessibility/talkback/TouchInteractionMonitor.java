@@ -10,6 +10,8 @@ import android.view.MotionEvent;
 import androidx.annotation.RequiresApi;
 import com.google.android.accessibility.talkback.gesture.SyntheticTouches;
 import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
+import com.google.android.accessibility.utils.LatencyExperiments;
+import com.google.android.accessibility.utils.traversal.TraversalStrategy;
 
 /**
  * Tracks whether the framework is currently passing a touch to the app, such as the hold of a
@@ -41,6 +43,18 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
     void onTouchMove(int rawX, int rawY, long uptimeMs);
   }
 
+  /** Listener for early horizontal swipe prediction (Level 1) and immediate firing (Level 2). */
+  public interface PredictiveSwipeListener {
+    void onSwipeDirectionPredicted(@TraversalStrategy.SearchDirection int searchDirection);
+
+    void onPredictiveSwipeDetected(int gestureId, long uptimeMs);
+  }
+
+  private static final float LEVEL1_PREPREPARE_MIN_DP = 14f;
+  private static final float LEVEL1_MIN_VELOCITY_DP_PER_SEC = 220f;
+  private static final float LEVEL2_MIN_VELOCITY_DP_PER_SEC = 350f;
+  private static final long LEVEL2_MAX_DURATION_MS = 180L;
+
   /** Whether a touch is passed to the app, such as the hold of a double-tap and hold. */
   private static volatile boolean touchPassedToApp;
 
@@ -62,6 +76,13 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
   private float kbTwoFingerLastX;
   private float kbTwoFingerLastY;
   private final java.util.function.Consumer<MotionEvent> touchObserver;
+  private @Nullable PredictiveSwipeListener predictiveSwipeListener;
+  private float swipeStartX;
+  private float swipeStartY;
+  private long swipeStartUptimeMs;
+  private boolean swipePreprepared;
+  private boolean predictiveSwipeFired;
+  private boolean swipeCancelledByHoldOrMulti;
 
   public TouchInteractionMonitor(AccessibilityService service) {
     this(service, event -> {});
@@ -108,6 +129,10 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
 
   public static void setTouchMoveListener(@Nullable TouchMoveListener listener) {
     touchMoveListener = listener;
+  }
+
+  public void setPredictiveSwipeListener(@Nullable PredictiveSwipeListener listener) {
+    predictiveSwipeListener = listener;
   }
 
   /**
@@ -221,11 +246,11 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
       kbTwoFingerActive = false;
       kbTwoFingerMoved = false;
     }
+    long now = SystemClock.uptimeMillis();
     if (event.getPointerCount() == 1
         && (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE)) {
       int x = Math.round(event.getRawX());
       int y = Math.round(event.getRawY());
-      long now = SystemClock.uptimeMillis();
       lastTouchX = x;
       lastTouchY = y;
       lastTouchUptimeMs = now;
@@ -235,6 +260,87 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
       }
     } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
       exploringTouch = false;
+    }
+    handleMotionForPredictiveSwipe(
+        event, service.getResources().getDisplayMetrics().density, now);
+  }
+
+  void handleMotionForPredictiveSwipe(MotionEvent event, float density, long now) {
+    PredictiveSwipeListener listener = predictiveSwipeListener;
+    if (listener == null) {
+      return;
+    }
+    boolean level1 = LatencyExperiments.Feature.MOTION_PREPREPARE.enabled();
+    boolean level2 = LatencyExperiments.Feature.PREDICTIVE_SWIPE.enabled();
+    if (!level1 && !level2) {
+      return;
+    }
+    int action = event.getActionMasked();
+    if (action == MotionEvent.ACTION_DOWN) {
+      swipeStartX = event.getRawX();
+      swipeStartY = event.getRawY();
+      swipeStartUptimeMs = now;
+      swipePreprepared = false;
+      predictiveSwipeFired = false;
+      swipeCancelledByHoldOrMulti = false;
+      return;
+    }
+    if (action == MotionEvent.ACTION_POINTER_DOWN || event.getPointerCount() > 1) {
+      swipeCancelledByHoldOrMulti = true;
+      return;
+    }
+    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+      swipePreprepared = false;
+      predictiveSwipeFired = false;
+      swipeCancelledByHoldOrMulti = false;
+      return;
+    }
+    if (action != MotionEvent.ACTION_MOVE
+        || swipeCancelledByHoldOrMulti
+        || kbTwoFingerActive
+        || touchPassedToApp
+        || density <= 0f) {
+      return;
+    }
+    float dx = event.getRawX() - swipeStartX;
+    float dy = event.getRawY() - swipeStartY;
+    float absDx = Math.abs(dx);
+    float absDy = Math.abs(dy);
+    if (absDx <= absDy * 2.0f) {
+      return;
+    }
+    long dtMs = Math.max(1L, now - swipeStartUptimeMs);
+    float velocityDpPerSec = (absDx / density) / (dtMs / 1000f);
+
+    if (level1
+        && !swipePreprepared
+        && !predictiveSwipeFired
+        && absDx >= LEVEL1_PREPREPARE_MIN_DP * density
+        && velocityDpPerSec >= LEVEL1_MIN_VELOCITY_DP_PER_SEC) {
+      swipePreprepared = true;
+      int direction =
+          dx >= 0f
+              ? TraversalStrategy.SEARCH_FOCUS_FORWARD
+              : TraversalStrategy.SEARCH_FOCUS_BACKWARD;
+      listener.onSwipeDirectionPredicted(direction);
+    }
+
+    if (level2
+        && !predictiveSwipeFired
+        && dtMs <= LEVEL2_MAX_DURATION_MS
+        && absDx >= LatencyExperiments.predictiveSwipeDistanceDp() * density
+        && velocityDpPerSec >= LEVEL2_MIN_VELOCITY_DP_PER_SEC) {
+      predictiveSwipeFired = true;
+      try {
+        controller.requestDelegating();
+      } catch (IllegalStateException ignored) {
+        // Fallback to OS gesture deduplication in TalkBackService.
+      }
+      int gestureId =
+          dx >= 0f
+              ? AccessibilityService.GESTURE_SWIPE_RIGHT
+              : AccessibilityService.GESTURE_SWIPE_LEFT;
+      listener.onPredictiveSwipeDetected(gestureId, now);
     }
   }
 }
