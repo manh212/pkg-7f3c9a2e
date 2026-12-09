@@ -106,16 +106,25 @@ public class FailoverTextToSpeechCacheWipeTest {
   }
 
   @Test
-  public void removedSentenceSettingCannotSplitDefaultOrProfileSpeech() {
-    prefs.edit().putBoolean(FailoverTextToSpeech.PREF_SPEAK_IN_PHRASES_KEY, true).commit();
+  public void removedSentenceSettingDoesNotAffectDefaultOrProfileSpeechChunking() {
     engineWithCache();
-    String text = "A complete sentence that is deliberately long enough for splitting. ".repeat(8);
-    assertEquals(List.of(0), chunkStarts(text, 0));
+    String sentence = "A complete sentence that is deliberately long enough for splitting. ";
+    String shortText = sentence.repeat(3);
+    String longText = sentence.repeat(8);
+    List<Integer> longStarts = List.of(0, sentence.length());
+    assertEquals(List.of(0), chunkStarts(shortText, 0));
+    assertEquals(longStarts, chunkStarts(longText, 0));
+
+    prefs.edit().putBoolean(FailoverTextToSpeech.PREF_SPEAK_IN_PHRASES_KEY, true).commit();
+    assertEquals(List.of(0), chunkStarts(shortText, 0));
+    assertEquals(longStarts, chunkStarts(longText, 0));
+
     String id = createActiveProfile("com.example.engine");
     VoiceProfiles.setActive(VoiceProfiles.read(prefs, id));
     assertTrue(VoiceProfiles.active().phrases());
-    assertEquals(List.of(0), chunkStarts(text, 0));
-    assertEquals(List.of(0, 66), chunkStarts(text, 66));
+    assertEquals(List.of(0), chunkStarts(shortText, 0));
+    assertEquals(longStarts, chunkStarts(longText, 0));
+    assertEquals(List.of(0, 66), chunkStarts(longText, 66));
   }
 
   private List<Integer> chunkStarts(String text, int firstCut) {
