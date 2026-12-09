@@ -102,6 +102,7 @@ public class EventFilter {
   private AccessibilityNodeInfoCompat lastHoverEnteredNode = null;
   private final EarlyFocusSpeech earlyFocusSpeech;
   private @Nullable AccessibilityNodeInfoCompat focusEventNode;
+  private @Nullable CharSequence lastFocusEventContentDescription;
   private @Nullable AccessibilityNodeInfoCompat failedFocusNode;
   private long failedFocusTime;
   private @Nullable SpokenFirst spokenFirst;
@@ -387,6 +388,10 @@ public class EventFilter {
     }
     if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       focusEventNode = AccessibilityEventUtils.sourceCompat(event);
+      lastFocusEventContentDescription =
+          !TextUtils.isEmpty(event.getContentDescription())
+              ? event.getContentDescription()
+              : (focusEventNode != null ? focusEventNode.getContentDescription() : null);
     }
     EarlyFocusMatch earlyFocus = earlyFocusSpeech.consume(event);
     if (earlyFocus == EarlyFocusMatch.SPOKEN) {
@@ -553,6 +558,7 @@ public class EventFilter {
       long actionTime,
       boolean continuousReading) {
     focusEventNode = null;
+    lastFocusEventContentDescription = null;
     SpokenFirst first = spokenFirst;
     spokenFirst = null;
     if (first != null && first.node().equals(node)) {
@@ -948,10 +954,23 @@ public class EventFilter {
       return false;
     }
     AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
-    return source != null
-        && TelegramChatCell.isDescriptionForFocusEvent(
-            event.getContentChangeTypes(), TelegramChatCell.isDescribedOnFocus(source),
-            source.isAccessibilityFocused(), source.equals(focusEventNode));
+    if (source == null || !TelegramChatCell.isDescribedOnFocus(source)) {
+      return false;
+    }
+    boolean focusHandled = source.equals(focusEventNode);
+    if (TelegramChatCell.isDescriptionForFocusEvent(
+        event.getContentChangeTypes(), true, source.isAccessibilityFocused(), focusHandled)) {
+      return true;
+    }
+    if (focusHandled && source.isAccessibilityFocused()) {
+      CharSequence eventDesc =
+          !TextUtils.isEmpty(event.getContentDescription())
+              ? event.getContentDescription()
+              : source.getContentDescription();
+      return !TextUtils.isEmpty(eventDesc)
+          && TextUtils.equals(eventDesc, lastFocusEventContentDescription);
+    }
+    return false;
   }
 
   private boolean shouldSpeakFocusEarly(AccessibilityNodeInfoCompat node, boolean touch) {
@@ -967,6 +986,12 @@ public class EventFilter {
         || (!preparedControl && (role == Role.ROLE_SEEK_CONTROL
             || role == Role.ROLE_PROGRESS_BAR || AccessibilityNodeInfoUtils.isPage(node)))
         || WebInterfaceUtils.supportsWebActions(node)) {
+      return false;
+    }
+    // A Telegram/Nekogram chat list row (DialogCell) reuses ViewHolders and only updates its
+    // contentDescription when focused, so speaking before TYPE_VIEW_ACCESSIBILITY_FOCUSED
+    // reads the previous recycled conversation and triggers a delayed second utterance.
+    if (TelegramChatCell.isDescribedOnFocus(node)) {
       return false;
     }
 

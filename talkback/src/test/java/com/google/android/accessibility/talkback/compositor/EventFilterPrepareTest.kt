@@ -337,7 +337,7 @@ class EventFilterPrepareTest {
   }
 
   @Test
-  fun telegramChatRowIsEligibleForEarlyPreparation() {
+  fun telegramChatRowIsNotEligibleForEarlyPreparation() {
     val window = AccessibilityWindowInfo()
     shadowOf(window).apply {
       setId(WINDOW_ID)
@@ -378,7 +378,7 @@ class EventFilterPrepareTest {
     eventFilter.setTargetPredictor(Predictor(local = false))
     moveFocusTo(chatRowCompat)
     runMainQueueFor(100)
-    assertNotNull(PreparedFocusSpeech.peek(chatRowCompat, NavigationTarget.TARGET_DEFAULT))
+    assertNull(PreparedFocusSpeech.peek(chatRowCompat, NavigationTarget.TARGET_DEFAULT))
   }
 
   /** Moves focus to [node], driving the private `onFocusMoved` by reflection. */
