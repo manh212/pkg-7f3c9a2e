@@ -570,7 +570,7 @@ public class FeedbackController {
     // A NaN rate or volume makes noise in SoundPool, and filled the low-latency output with it.
     if (!Float.isFinite(rate) || !Float.isFinite(leftVolume) || !Float.isFinite(rightVolume)) {
       LogUtils.w(
-          TAG, "Sound %d has rate %f, volumes %f %f", resId, rate, leftVolume, rightVolume);
+          TAG, "Sound %d has rate %f, volumes %f %f", playbackResId, rate, leftVolume, rightVolume);
       rate = Float.isFinite(rate) ? rate : 1.0f;
       leftVolume = Float.isFinite(leftVolume) ? leftVolume : 0f;
       rightVolume = Float.isFinite(rightVolume) ? rightVolume : 0f;
