@@ -150,6 +150,8 @@ public class EventFilter {
   private boolean retriedMissingOrder;
   private int preferredDirectionIndex;
   private long preparationGeneration;
+  private int cachedWindowTypeId = -1;
+  private boolean cachedWindowIsIme;
 
   /**
    * How long after focus moves the announcements of the next and previous nodes are prepared: after
@@ -326,6 +328,11 @@ public class EventFilter {
   }
 
   public void sendEvent(AccessibilityEvent event, @Nullable EventId eventId) {
+    int rawType = event.getEventType();
+    if (rawType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        || rawType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+      cachedWindowTypeId = -1;
+    }
     if (isTelegramRowDescriptionForFocus(event)) {
       return;
     }
@@ -816,9 +823,21 @@ public class EventFilter {
     if (TelegramChatCell.isDescribedOnFocus(node)) {
       return false;
     }
-    AccessibilityWindowInfo window = AccessibilityNodeInfoUtils.getWindow(node.unwrap());
-    if (AccessibilityWindowInfoUtils.getType(window)
-        == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+    int windowId = node.getWindowId();
+    boolean isIme;
+    if (windowId != -1 && windowId == cachedWindowTypeId) {
+      isIme = cachedWindowIsIme;
+    } else {
+      AccessibilityWindowInfo window = AccessibilityNodeInfoUtils.getWindow(node.unwrap());
+      isIme =
+          AccessibilityWindowInfoUtils.getType(window)
+              == AccessibilityWindowInfo.TYPE_INPUT_METHOD;
+      if (windowId != -1) {
+        cachedWindowTypeId = windowId;
+        cachedWindowIsIme = isIme;
+      }
+    }
+    if (isIme) {
       return false;
     }
     // An item only partly on screen, which the swipe is about to scroll into view, can have all
@@ -1013,7 +1032,7 @@ public class EventFilter {
       return;
     }
     long waitMs = LatencyExperiments.Feature.INPUT_PRIORITY.enabled()
-        ? LatencyExperiments.inputQuietDelay(16) : 0;
+        ? LatencyExperiments.inputQuietDelay(8) : 0;
     if (waitMs > 0) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.WAITING_FOR_IDLE);
       waitingForIdle = true;
@@ -1124,12 +1143,10 @@ public class EventFilter {
     if (BuildVersionUtils.isAtLeastT()) {
       try {
         AccessibilityNodeInfo info = node.unwrap();
-        info.getParent(AccessibilityNodeInfo.FLAG_PREFETCH_ANCESTORS
-            | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE);
+        info.getParent(AccessibilityNodeInfo.FLAG_PREFETCH_ANCESTORS);
         if (info.getChildCount() > 0) {
           info.getChild(0, AccessibilityNodeInfo.FLAG_PREFETCH_SIBLINGS
-              | AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID
-              | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE);
+              | AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID);
         }
       } catch (RuntimeException failure) {
         LogUtils.d(TAG, "Could not prefetch swipe target relatives: %s", failure);

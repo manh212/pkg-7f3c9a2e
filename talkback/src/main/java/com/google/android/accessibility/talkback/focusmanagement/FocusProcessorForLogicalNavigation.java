@@ -2649,22 +2649,6 @@ public class FocusProcessorForLogicalNavigation {
         navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
             && isMoveToNextOrPreviousItem(navigationAction)
             && !NodeOverrides.hasSource();
-    if (traversalStrategy == null && canUseLiveOrder && !readingWindowAgain
-        && !ignoreDescendantsOfPivot && isMoveToNextOrPreviousItem(navigationAction)
-        && TraversalTreeCache.canUseLocalOrder(pivot.getWindowId())) {
-      if (LocalTraversalOrder.isCompose(pivot)) {
-        TraversalTreeCache.useWholeOrderForCompose(rootNode);
-      } else {
-        currentLocalOrder = LocalTraversalOrder.start(pivot, rootNode, () -> {
-          AccessibilityNodeInfoCompat freshRoot =
-              AsyncTraversalOrder.readWindowRoot(service, rootNode.getWindowId());
-          TraversalStrategy full =
-              buildWindowOrder(freshRoot != null ? freshRoot : rootNode, searchDirection);
-          return full instanceof OrderedTraversalStrategy ordered ? ordered : null;
-        });
-        traversalStrategy = currentLocalOrder;
-      }
-    }
     SlowPrediction prediction = slowPrediction;
     slowPrediction = null;
     boolean buildAfterSlowPrediction = prediction != null && !ignoreDescendantsOfPivot
@@ -2676,6 +2660,19 @@ public class FocusProcessorForLogicalNavigation {
       traversalStrategy = new SimpleTraversalStrategy();
       TraversalTreeCache.noteLiveAnswer();
       Performance.getInstance().onNavigationDetail(eventId, "adaptive_live_order", 1);
+    }
+    if (traversalStrategy == null && canUseLiveOrder && !readingWindowAgain
+        && !ignoreDescendantsOfPivot && isMoveToNextOrPreviousItem(navigationAction)
+        && TraversalTreeCache.canUseLocalOrder(pivot.getWindowId())) {
+      if (LocalTraversalOrder.isCompose(pivot)) {
+        TraversalTreeCache.useWholeOrderForCompose(rootNode);
+      } else {
+        currentLocalOrder = LocalTraversalOrder.start(pivot, rootNode, () -> {
+          TraversalStrategy full = buildWindowOrder(rootNode, searchDirection);
+          return full instanceof OrderedTraversalStrategy ordered ? ordered : null;
+        });
+        traversalStrategy = currentLocalOrder;
+      }
     }
     if (traversalStrategy == null && LatencyExperiments.Feature.ASYNC_ORDER.enabled()
         && TraversalTreeCache.getEnabled() && !NodeOverrides.hasSource()

@@ -171,7 +171,7 @@ object DiagnosticsExport {
       !prefs.getBoolean(
         context.getString(R.string.pref_disable_latency_pinned_key),
         context.resources.getBoolean(R.bool.pref_disable_latency_pinned_default))
-    val prepareAdjacent = prefs.getBoolean("pref_prepare_adjacent_speech", false)
+    val prepareAdjacent = prefs.getBoolean("pref_prepare_adjacent_speech", true)
     val prepareSecondAhead = prefs.getBoolean("pref_prepare_second_ahead_speech", false)
     val selectedProcessingLevel = prefs.getString("pref_event_processing_level", "low")
     val prepareSpeechActive =
@@ -328,7 +328,7 @@ object DiagnosticsExport {
       backTapEnabled = prefs.getBoolean("pref_back_tap_enabled", false),
       audioKeepWarmEnabled = LatencyExperiments.Feature.AUDIO_KEEP_WARM.enabled(),
       keepScreenOnWhileSpeaking = prefs.getBoolean("pref_keep_screen_on_while_speaking", false),
-      prepareAdjacentSpeech = prefs.getBoolean("pref_prepare_adjacent_speech", false),
+      prepareAdjacentSpeech = prefs.getBoolean("pref_prepare_adjacent_speech", true),
     )
   }
 

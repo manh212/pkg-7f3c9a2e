@@ -10,6 +10,7 @@ public final class LatencyExperiments {
   private static final String OVERHAUL_MIGRATION_KEY = "pref_latency_overhaul_v1_migrated";
   private static final String OVERHAUL_MIGRATION_V2_KEY = "pref_latency_overhaul_v2_migrated";
   private static final String OVERHAUL_MIGRATION_V3_KEY = "pref_latency_overhaul_migrated_v3";
+  private static final String OVERHAUL_MIGRATION_V4_KEY = "pref_latency_overhaul_migrated_v4";
   private static final String[] LEGACY_LATENCY_PREF_KEYS = {
     "pref_fast_navigator_key",
     "pref_fast_nav_cheap_pivot_key",
@@ -61,7 +62,7 @@ public final class LatencyExperiments {
     CACHED_TEXT("cached_text", true),
     FRESH_PREPARED("fresh_prepared"),
     PCM_ADJACENT("pcm_adjacent", true),
-    PCM_SECOND("pcm_second"),
+    PCM_SECOND("pcm_second", true),
     IMMEDIATE_SPEECH("immediate_speech", true),
     FAST_DOUBLE_TAP("simulated_double_tap", true),
     FAST_SINGLE_FINGER_SWIPE("fast_single_finger_swipe", true),
@@ -111,7 +112,8 @@ public final class LatencyExperiments {
     boolean v1Done = preferences.getBoolean(OVERHAUL_MIGRATION_KEY, false);
     boolean v2Done = preferences.getBoolean(OVERHAUL_MIGRATION_V2_KEY, false);
     boolean v3Done = preferences.getBoolean(OVERHAUL_MIGRATION_V3_KEY, false);
-    if (v1Done && v2Done && v3Done) {
+    boolean v4Done = preferences.getBoolean(OVERHAUL_MIGRATION_V4_KEY, false);
+    if (v1Done && v2Done && v3Done && v4Done) {
       return;
     }
     SharedPreferences.Editor editor = preferences.edit();
@@ -132,6 +134,15 @@ public final class LatencyExperiments {
       editor.remove("pref_latency_fast_scroll");
       editor.putBoolean("pref_reduce_window_delay_key", true);
       editor.putBoolean(OVERHAUL_MIGRATION_V3_KEY, true);
+    }
+    if (!v4Done) {
+      boolean energyProfile =
+          "energy".equals(preferences.getString("pref_performance_profile", null));
+      if (!energyProfile) {
+        editor.putBoolean("pref_prepare_adjacent_speech", true);
+        editor.putBoolean(Feature.PCM_SECOND.key, true);
+      }
+      editor.putBoolean(OVERHAUL_MIGRATION_V4_KEY, true);
     }
     editor.apply();
   }

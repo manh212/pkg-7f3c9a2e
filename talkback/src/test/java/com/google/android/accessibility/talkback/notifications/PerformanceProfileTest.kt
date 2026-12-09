@@ -71,7 +71,7 @@ class PerformanceProfileTest {
 
     assertFalse(prefs.getBoolean("pref_disable_latency_extras", true))
     assertFalse(prefs.getBoolean("pref_disable_latency_pinned", true))
-    assertFalse(prefs.getBoolean("pref_prepare_adjacent_speech", true))
+    assertTrue(prefs.getBoolean("pref_prepare_adjacent_speech", false))
     assertFalse(prefs.getBoolean("pref_prepare_second_ahead_speech", true))
     assertTrue(prefs.getBoolean("pref_order_cache", false))
     assertFalse(prefs.getBoolean("pref_split_control_speech", true))
@@ -97,7 +97,7 @@ class PerformanceProfileTest {
     PerformanceProfile.apply(prefs, PerformanceProfile.ENERGY)
     PerformanceProfile.apply(prefs, PerformanceProfile.SPEED)
 
-    assertFalse(prefs.getBoolean("pref_prepare_adjacent_speech", true))
+    assertTrue(prefs.getBoolean("pref_prepare_adjacent_speech", false))
     assertTrue(prefs.getBoolean("pref_speak_items_before_scroll_key", false))
     assertTrue(prefs.getBoolean("pref_reduce_window_delay_key", false))
     for (feature in LatencyExperiments.Feature.values()) {
@@ -133,7 +133,7 @@ class PerformanceProfileTest {
 
       assertEquals(profile, PerformanceProfile.storedProfile(prefs))
       assertEquals(!speed, prefs.getBoolean("pref_disable_latency_extras", speed))
-      assertFalse(prefs.getBoolean("pref_prepare_adjacent_speech", true))
+      assertEquals(speed, prefs.getBoolean("pref_prepare_adjacent_speech", !speed))
       assertFalse(prefs.getBoolean("pref_prepare_second_ahead_speech", true))
       assertEquals(speed, prefs.getBoolean("pref_speak_items_before_scroll_key", !speed))
       assertEquals(speed, prefs.getBoolean("pref_reduce_window_delay_key", !speed))

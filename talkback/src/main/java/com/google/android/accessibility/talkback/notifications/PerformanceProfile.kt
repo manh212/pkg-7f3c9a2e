@@ -58,7 +58,7 @@ object PerformanceProfile {
       preferences.edit().apply {
         putBoolean(DISABLE_LATENCY_EXTRAS_KEY, energy)
         putBoolean(DISABLE_LATENCY_PINNED_KEY, energy)
-        putBoolean(PREPARE_ADJACENT_KEY, false)
+        putBoolean(PREPARE_ADJACENT_KEY, !energy)
         putBoolean(PREPARE_SECOND_AHEAD_KEY, false)
         putBoolean(ORDER_CACHE_KEY, !energy)
         putBoolean(SPLIT_CONTROL_SPEECH_KEY, false)

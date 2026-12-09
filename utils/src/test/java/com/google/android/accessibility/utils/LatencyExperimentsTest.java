@@ -38,6 +38,7 @@ public class LatencyExperimentsTest {
       LatencyExperiments.Feature.FAST_WINDOW_TRANSITIONS,
       LatencyExperiments.Feature.IMMEDIATE_SPEECH,
       LatencyExperiments.Feature.PCM_ADJACENT,
+      LatencyExperiments.Feature.PCM_SECOND,
       LatencyExperiments.Feature.RESET_SESSION,
       LatencyExperiments.Feature.FAST_DOUBLE_TAP,
       LatencyExperiments.Feature.EARLY_TOUCH_SPEECH,
@@ -89,20 +90,22 @@ public class LatencyExperimentsTest {
     LatencyExperiments.load(preferences);
     assertFalse(preferences.contains("pref_fast_navigator_key"));
     assertTrue(preferences.getBoolean("pref_reduce_window_delay_key", false));
-    assertFalse(preferences.getBoolean("pref_prepare_adjacent_speech", true));
+    assertTrue(preferences.getBoolean("pref_prepare_adjacent_speech", false));
     assertFalse(preferences.getBoolean("pref_prepare_second_ahead_speech", true));
-    assertFalse(LatencyExperiments.Feature.PCM_SECOND.enabled());
+    assertTrue(LatencyExperiments.Feature.PCM_SECOND.enabled());
+    assertFalse(LatencyExperiments.Feature.WEB_LOCAL_NAVIGATION.enabled());
     assertFalse(LatencyExperiments.Feature.FRESH_PREPARED.enabled());
     assertTrue(preferences.getBoolean("pref_latency_overhaul_v1_migrated", false));
     assertTrue(preferences.getBoolean("pref_latency_overhaul_v2_migrated", false));
+    assertTrue(preferences.getBoolean("pref_latency_overhaul_migrated_v4", false));
 
     preferences.edit()
-        .putBoolean("pref_prepare_adjacent_speech", true)
-        .putBoolean(LatencyExperiments.Feature.PCM_SECOND.key, true)
+        .putBoolean("pref_prepare_adjacent_speech", false)
+        .putBoolean(LatencyExperiments.Feature.PCM_SECOND.key, false)
         .putBoolean(LatencyExperiments.Feature.FRESH_PREPARED.key, true).commit();
     LatencyExperiments.load(preferences);
-    assertTrue(preferences.getBoolean("pref_prepare_adjacent_speech", false));
-    assertTrue(LatencyExperiments.Feature.PCM_SECOND.enabled());
+    assertFalse(preferences.getBoolean("pref_prepare_adjacent_speech", true));
+    assertFalse(LatencyExperiments.Feature.PCM_SECOND.enabled());
     assertTrue(LatencyExperiments.Feature.FRESH_PREPARED.enabled());
   }
 

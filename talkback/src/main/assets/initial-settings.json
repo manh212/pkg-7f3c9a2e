@@ -906,7 +906,7 @@
         },
         "pref_prepare_adjacent_speech": {
           "type": "boolean",
-          "value": false
+          "value": true
         },
         "new_key_combo_model|keycombo_shortcut_global_hide_or_show_screen|trigger_modifier_used": {
           "type": "boolean",

@@ -72,6 +72,17 @@ object AsyncTraversalOrder {
 
   @JvmStatic
   fun readWindowRoot(service: AccessibilityService, windowId: Int): AccessibilityNodeInfoCompat? {
+    val active = if (service is com.google.android.accessibility.talkback.TalkBackService) {
+      service.readActiveRoot()
+    } else {
+      service.rootInActiveWindow
+    }
+    if (active != null) {
+      if (active.windowId == windowId) {
+        return AccessibilityNodeInfoCompat.wrap(active)
+      }
+      active.recycle()
+    }
     val windows = service.windows
     try {
       val root = windows.firstOrNull { it.id == windowId }?.root
@@ -79,12 +90,7 @@ object AsyncTraversalOrder {
     } finally {
       windows.forEach { it.recycle() }
     }
-    val active = if (service is com.google.android.accessibility.talkback.TalkBackService) {
-      service.readActiveRoot()
-    } else {
-      service.rootInActiveWindow
-    }
-    return active?.let { AccessibilityNodeInfoCompat.wrap(it) }?.takeIf { it.windowId == windowId }
+    return null
   }
 
   private fun request(

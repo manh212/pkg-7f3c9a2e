@@ -646,26 +646,16 @@ private constructor(
         AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE
 
     /** Most nodes read before the whole order is built instead. */
-    @VisibleForTesting const val MAX_NODES = 150
+    @VisibleForTesting const val MAX_NODES = 60
 
-    /**
-     * Most time spent reading, in milliseconds, before the whole order is built instead. In TikTok
-     * Shop, the whole order, with the window read in parallel first, took 32 to 77 ms, and reading
-     * [MAX_NODES] nodes here one by one up to 2.2 seconds (#301).
-     */
-    @VisibleForTesting const val MAX_READ_MS = 100L
+    @VisibleForTesting const val MAX_READ_MS = 25L
 
     /** The clock of [MAX_READ_MS]. */
     @VisibleForTesting internal var clock = LongSupplier { SystemClock.uptimeMillis() }
 
     private val NO_CHECK = Runnable {}
 
-    /**
-     * Most children of a parent read here. A scroll view that keeps all of its content can have
-     * hundreds, which Android often no longer has after a scroll, and reading them one by one took
-     * longer than building the whole order, which reads the window in parallel.
-     */
-    @VisibleForTesting const val MAX_CHILDREN = 50
+    @VisibleForTesting const val MAX_CHILDREN = 30
 
     private var answered = 0
     private var fellBack = 0

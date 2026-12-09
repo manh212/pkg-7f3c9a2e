@@ -354,7 +354,7 @@ object TraversalTreeCache {
    */
   @JvmStatic
   fun holds(node: AccessibilityNodeInfoCompat): Boolean =
-    enabled && strategy?.containsNode(node) == true
+    enabled && (strategy?.containsNode(node) == true || localTree?.takeIf { !it.broken }?.holds(node) == true)
 
   /**
    * Whether the saved order holds [node] as the app has it now: nothing in its window has changed
@@ -906,7 +906,27 @@ object TraversalTreeCache {
   private fun applyEvent(event: AccessibilityEvent, cacheOnly: Boolean): Boolean {
     val type = event.eventType
     if (type and IGNORED_EVENT_TYPES != 0) return false
-    localTree?.let { if (affectsWindow(event, it.root.windowId)) localTree = null }
+    localTree?.let { tree ->
+      val localWindowId = tree.root.windowId
+      val isForeign = WindowCachePolicy.isForeignContentChange(event, localWindowId)
+      val outOfScope = (cacheOnly || LatencyExperiments.Feature.SCOPED_CACHE.enabled()) &&
+        !WindowCachePolicy.affectsOrder(event, localWindowId)
+      if (!isForeign && !outOfScope && affectsWindow(event, localWindowId)) {
+        val changes = event.contentChangeTypes
+        val nonStructuralChanges =
+          if (regionGraceEnabled) NON_STRUCTURAL_CHANGES_WITH_DESCRIPTION
+          else NON_STRUCTURAL_CHANGES
+        val isNonStructuralUpdate =
+          isOwnInputFocusChange(event) || type and STATE_EVENT_TYPES != 0 ||
+            (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+              changes != 0 && changes and nonStructuralChanges.inv() == 0)
+        if (isNonStructuralUpdate) {
+          tree.speakingNodes.clearFocusResults()
+        } else {
+          localTree = null
+        }
+      }
+    }
     if ((type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
         type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) &&
       wholeOrderWindowId != NO_WINDOW_ID && affectsWindow(event, wholeOrderWindowId)) {

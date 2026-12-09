@@ -649,4 +649,32 @@ class TraversalTreeCacheTest {
 
     assertTrue(TraversalTreeCache.holdsCurrent(child))
   }
+  @Test
+  fun localTree_survivesNonStructuralContentChange_andIsReportedByHolds() {
+    val rawRoot = node(null)
+    val rawChild = node(rawRoot)
+    val root = AccessibilityNodeInfoCompat.wrap(rawRoot)
+    val child = AccessibilityNodeInfoCompat.wrap(rawChild)
+    val tree = LocalTraversalOrder.Tree(root)
+    tree.parents[child] = root
+    TraversalTreeCache.putLocal(tree)
+
+    assertTrue(TraversalTreeCache.holds(child))
+    assertTrue(TraversalTreeCache.holdsCurrent(child))
+
+    val textChange = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+    textChange.contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT
+    TraversalTreeCache.onAccessibilityEvent(textChange)
+
+    assertTrue(TraversalTreeCache.localTreeFor(root) === tree)
+    assertTrue(TraversalTreeCache.holds(child))
+
+    val structuralChange = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+    structuralChange.contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE
+    TraversalTreeCache.onAccessibilityEvent(structuralChange)
+
+    assertNull(TraversalTreeCache.localTreeFor(root))
+    assertFalse(TraversalTreeCache.holds(child))
+  }
+
 }
