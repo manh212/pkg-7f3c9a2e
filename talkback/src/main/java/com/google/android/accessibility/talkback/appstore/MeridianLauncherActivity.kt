@@ -63,6 +63,7 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
     }
   }
   private var appHost: MeridianLauncherHost? = null
+  private val packageReload = LauncherPackageReload()
   private var importConnection: ServiceConnection? = null
   private var runtimeMessenger: Messenger? = null
   private var runtimeBound = false
@@ -405,12 +406,14 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
       return
     }
     try {
+      val version = PluginManager.installedVersion(this, MeridianLauncherIntegration.PLUGIN_ID)
       val instance = MeridianLauncherIntegration.createHost(this)
       if (instance == null) {
         failAndFinish()
         return
       }
       appHost = instance
+      packageReload.loaded(version)
       val view = instance.onCreateView(this, savedInstanceState)
       if (view.parent == null) setContentView(view)
       launcherPreferences.registerOnSharedPreferenceChangeListener(keySettingsListener)
@@ -432,9 +435,17 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
     }
   }
 
+  private fun reloadUpdatedPackage(): Boolean {
+    if (isFinishing || isDestroyed || appHost == null) return false
+    val installed = PluginManager.installedVersion(this, MeridianLauncherIntegration.PLUGIN_ID)
+    if (packageReload.request(installed)) recreate()
+    return packageReload.pending
+  }
+
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
+    if (reloadUpdatedPackage()) return
     runCatching { appHost?.onNewIntent(intent) }
   }
 
@@ -449,6 +460,7 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
 
   override fun onResume() {
     super.onResume()
+    if (reloadUpdatedPackage()) return
     if (quiescingForSelfUpdate) {
       quiescingForSelfUpdate = false
       bindRuntimeService()
@@ -491,6 +503,7 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
+    if (hasFocus && reloadUpdatedPackage()) return
     runCatching { appHost?.onWindowFocusChanged(hasFocus) }
   }
 
