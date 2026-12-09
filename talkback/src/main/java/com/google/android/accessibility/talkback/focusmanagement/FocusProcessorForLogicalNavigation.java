@@ -234,8 +234,9 @@ public class FocusProcessorForLogicalNavigation {
   private static final long SETTLE_CHECK_MS = 32;
   private static final int SETTLE_CHECKS = 12;
   private static final int FILLS_LIST_SETTLE_CHECKS = 6;
-  private static final long FILLS_LIST_QUIET_MS = 32L;
+  private static final long FILLS_LIST_QUIET_MS = 16L;
   private static final long MAX_AUTO_SCROLL_SETTLE_MS = 120L;
+  private static final long MAX_FILLS_LIST_SETTLE_MS = 48L;
   private int navigationSerial;
 
   // A consumed scroll callback can still have its focus search posted for the next frame.
@@ -4811,7 +4812,8 @@ public class FocusProcessorForLogicalNavigation {
   // the scroll. Items that fill the list are cut to its bounds and seem not to move, so then a
   // small part of the item is read instead. If nothing moves within NO_MOVE_WAIT_MS, or the node
   // is gone, the list's scroll events decide instead.
-  private static final long FIRST_TRACK_CHECK_MS = 16;
+  private static final long FIRST_TRACK_CHECK_MS = 8;
+  private static final long POLL_FRAME_MS = 8;
   private static final long FRAME_MS = 16;
   private static final long TRACK_CHECK_MS = 16;
   private static final long JUMP_GONE_MS = 32;
@@ -5345,7 +5347,7 @@ public class FocusProcessorForLogicalNavigation {
   }
 
   /** While the pivot's item leaves room past it, the list's items are read at most this often. */
-  private static final long LOOK_AGAIN_MS = 50;
+  private static final long LOOK_AGAIN_MS = 16;
 
   /**
    * Returns whether the pivot's item, with {@code itemBounds} or off screen if null, leaves room
@@ -5715,14 +5717,15 @@ public class FocusProcessorForLogicalNavigation {
       // show it slowing down sooner than the quiet time after them.
       if (state == LIST_MOVING
           && track.pivotFillsList
-          && ((events > 0 && !listStillMoving()) || elapsed >= MAX_AUTO_SCROLL_SETTLE_MS)) {
+          && ((events > 0 && (!listStillMoving() || elapsed >= MAX_FILLS_LIST_SETTLE_MS))
+              || elapsed >= MAX_AUTO_SCROLL_SETTLE_MS)) {
         state = LIST_STOPPED;
       }
       if (state == LIST_MOVING && confirmedTerminalScroll(track)) {
         state = LIST_STOPPED;
       }
       if (state == LIST_MOVING) {
-        earlyScrollCheckHandler.postDelayed(() -> trackScroll(track), FRAME_MS);
+        earlyScrollCheckHandler.postDelayed(() -> trackScroll(track), POLL_FRAME_MS);
         return;
       }
       trackedCallback = null;
@@ -7581,9 +7584,10 @@ public class FocusProcessorForLogicalNavigation {
       if (nodeToFocus == null) {
         Rect newRect = getBoundsAfterScroll(searchPivot);
         long nowUptime = SystemClock.uptimeMillis();
-        boolean withinSettleBudget =
-            (nowUptime - lastAutoScrollUptime) < MAX_AUTO_SCROLL_SETTLE_MS;
         boolean pivotFillsList = fillsList(newRect, scrolledNode);
+        long settleBudgetMs =
+            pivotFillsList ? MAX_FILLS_LIST_SETTLE_MS : MAX_AUTO_SCROLL_SETTLE_MS;
+        boolean withinSettleBudget = (nowUptime - lastAutoScrollUptime) < settleBudgetMs;
         boolean hadScrollMovement =
             sourceAction.isPrevScrolled
                 || (scrollDeltaSumY != scrollStartDeltaSumY)
