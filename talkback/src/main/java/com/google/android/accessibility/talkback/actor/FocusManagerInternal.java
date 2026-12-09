@@ -56,6 +56,7 @@ import com.google.android.accessibility.utils.AccessibilityWindowInfoUtils;
 import com.google.android.accessibility.utils.Filter;
 import com.google.android.accessibility.utils.FocusFinder;
 import com.google.android.accessibility.utils.FormFactorUtils;
+import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.input.CursorGranularity;
@@ -443,8 +444,18 @@ public class FocusManagerInternal {
     // An app changing its controls while it records, such as a voice message's record button
     // giving way to the recording's controls, would otherwise get focus placed elsewhere and
     // spoken, into the recording.
-    if (LowLatencyAudio.isMicrophoneInUse() || TouchInteractionMonitor.isTouchPassedToApp()) {
-      LogUtils.d(TAG, String.format("%s: Return, an app records or has the touch.", subTag));
+    if (LowLatencyAudio.isMicrophoneInUse()
+        || TouchInteractionMonitor.isTouchPassedToApp()
+        || LatencyExperiments.inputIsActive(0)) {
+      LogUtils.d(TAG, String.format("%s: Return, an app records or user is touching.", subTag));
+      return false;
+    }
+
+    FocusActionRecord recentManualRecord = history.getLastFocusActionRecord();
+    if (recentManualRecord != null
+        && recentManualRecord.getExtraInfo().sourceAction == FocusActionInfo.MANUAL_SCROLL
+        && (nowUptimeMs - recentManualRecord.getActionTime()) < 500L) {
+      LogUtils.d(TAG, String.format("%s: Return, recent manual scroll in progress.", subTag));
       return false;
     }
 
@@ -492,6 +503,15 @@ public class FocusManagerInternal {
       // Ensure-focus already placed the last focus and nothing has touched the screen since.
       // Running the failovers would place it again under a different source action, which
       // re-arms the request above and repeats the announcement on the next subtree change.
+      return false;
+    }
+
+    com.google.android.accessibility.utils.output.ScrollActionRecord recentScroll =
+        (actorState != null && actorState.scrollState != null) ? actorState.scrollState.get() : null;
+    if (focusedSinceScreenChange(state)
+        && recentScroll != null
+        && (nowUptimeMs - recentScroll.autoScrolledTime) < 600L) {
+      LogUtils.d(TAG, String.format("%s: Return, skip first-content jump right after scroll.", subTag));
       return false;
     }
 

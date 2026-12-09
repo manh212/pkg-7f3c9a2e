@@ -26,9 +26,11 @@ import android.view.accessibility.AccessibilityEvent;
 import androidx.core.view.accessibility.AccessibilityEventCompat;
 import com.google.android.accessibility.talkback.Interpretation.ID;
 import com.google.android.accessibility.talkback.Pipeline.InterpretationReceiver;
+import com.google.android.accessibility.talkback.TouchInteractionMonitor;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenStateMonitor;
 import com.google.android.accessibility.talkback.utils.TalkbackFeatureSupport;
 import com.google.android.accessibility.utils.AccessibilityEventListener;
+import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.Supplier;
 import com.google.android.accessibility.utils.WeakReferenceHandler;
@@ -59,7 +61,7 @@ public class SubtreeChangeEventInterpreter
    * spend more times (~350ms) on calculating whether it needs to perform auto-scrolling one more
    * time and performing scrolling action. It is an experimental value and feel free to change it.
    */
-  static final int LONG_SUBTREE_CHANGED_DELAY_MS = 120;
+  static final int LONG_SUBTREE_CHANGED_DELAY_MS = 300;
 
   private int subtreeChangedDelayMs = SHORT_SUBTREE_CHANGED_DELAY_MS;
 
@@ -196,6 +198,12 @@ public class SubtreeChangeEventInterpreter
 
         if (parent.webScrollFocusPending.get()) {
           // Otherwise general recovery can focus the whole document and cancel the sliced search.
+          sendMessageDelayed(obtainMessage(MSG_CHECK_ACCESSIBILITY_FOCUS, msg.obj),
+              parent.subtreeChangedDelayMs);
+          return;
+        }
+
+        if (LatencyExperiments.inputIsActive(0) || TouchInteractionMonitor.isTouchPassedToApp()) {
           sendMessageDelayed(obtainMessage(MSG_CHECK_ACCESSIBILITY_FOCUS, msg.obj),
               parent.subtreeChangedDelayMs);
           return;

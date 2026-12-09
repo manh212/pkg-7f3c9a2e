@@ -77,6 +77,7 @@ public class AccessibilityFocusInterpreterTest {
 
   private AccessibilityFocusInterpreter interpreter;
   private RecordingReceiver receiver;
+  private TouchMonitor touchMonitor;
 
   @Before
   public void setUp() {
@@ -94,9 +95,10 @@ public class AccessibilityFocusInterpreterTest {
         new ScreenStateMonitor(/* service= */ null, /* inputMethodMonitor= */ null);
     // No window change in the interpretation leaves the main windows marked stable.
     screenStateMonitor.handle(new EventInterpretation(), /* eventId= */ null);
+    touchMonitor = new TouchMonitor();
     interpreter =
         new AccessibilityFocusInterpreter(
-            context, focusMonitor, screenStateMonitor.state, new TouchMonitor(), new TalkBackAnalytics() {});
+            context, focusMonitor, screenStateMonitor.state, touchMonitor, new TalkBackAnalytics() {});
     receiver = new RecordingReceiver();
     interpreter.setPipeline(receiver);
   }
@@ -110,6 +112,23 @@ public class AccessibilityFocusInterpreterTest {
     assertEquals(1, receiver.interpretations.size());
     assertTrue(receiver.interpretations.get(0) instanceof Interpretation.ManualScroll);
     assertEquals("com.example.app", receiver.events.get(0).getPackageName());
+  }
+
+  @Test
+  public void manualScroll_waitsUntilTouchEndsAndSettleDelayPasses() {
+    touchMonitor.onAccessibilityEvent(
+        AccessibilityEvent.obtain(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START));
+    interpreter.onManualScroll(scrollInterpretation("com.example.app"));
+    shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS);
+    assertTrue(receiver.interpretations.isEmpty());
+
+    touchMonitor.onAccessibilityEvent(
+        AccessibilityEvent.obtain(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END));
+    interpreter.onTouchInteractionEnded();
+    shadowOf(Looper.getMainLooper()).idleFor(63, TimeUnit.MILLISECONDS);
+    assertTrue(receiver.interpretations.isEmpty());
+    shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MILLISECONDS);
+    assertEquals(1, receiver.interpretations.size());
   }
 
   @Test

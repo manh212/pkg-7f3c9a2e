@@ -5108,6 +5108,11 @@ public class FocusProcessorForLogicalNavigation {
     if (target == null) {
       return false;
     }
+    if (track.callback.pivot != null
+        && (target.equals(track.callback.pivot)
+            || AccessibilityNodeInfoUtils.hasAncestor(target, track.callback.pivot))) {
+      return false;
+    }
     Rect pivotNow = pivotBoundsNow(track.callback.pivot);
     Rect targetBounds = new Rect();
     target.getBoundsInScreen(targetBounds);

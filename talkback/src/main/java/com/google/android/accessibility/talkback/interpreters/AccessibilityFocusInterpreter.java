@@ -95,8 +95,8 @@ public class AccessibilityFocusInterpreter
   // node tree over IPC on the main thread. Waiting for scrolling to settle keeps touch responsive.
   // 100 ms matches the framework's own scroll-event grouping interval, so a shorter wait would
   // mostly fire between the grouped events of a scroll that is still moving.
-  private static final long MANUAL_SCROLL_SETTLE_MS = 32;
-  private static final long FAST_NATIVE_SCROLL_SETTLE_MS = 16;
+  private static final long MANUAL_SCROLL_SETTLE_MS = 64;
+  private static final long FAST_NATIVE_SCROLL_SETTLE_MS = 24;
 
   ////////////////////////////////////////////////////////////////////////////////////////////////
   // Member variables
@@ -141,10 +141,7 @@ public class AccessibilityFocusInterpreter
           ManualScrollInterpretation interpretation = pendingManualScroll;
           // A strip can still be moving from the page's last scroll when the user starts the next
           // one, so wait for the user's scroll until the fingers leave the screen.
-          if (interpretation != null
-              && interpretation == webScroll
-              && webScrollSource.userScrollIsSideways()
-              && touchMonitor.isUserTouchingScreen()) {
+          if (interpretation != null && touchMonitor.isUserTouchingScreen()) {
             handler.postDelayed(this, MANUAL_SCROLL_SETTLE_MS);
             return;
           }
@@ -289,9 +286,11 @@ public class AccessibilityFocusInterpreter
   }
 
   public void onTouchInteractionEnded() {
-    if (useFastManualScroll()) {
+    if (pendingManualScroll != null) {
       handler.removeCallbacks(handlePendingManualScroll);
-      handler.postDelayed(handlePendingManualScroll, FAST_NATIVE_SCROLL_SETTLE_MS);
+      handler.postDelayed(
+          handlePendingManualScroll,
+          useFastManualScroll() ? FAST_NATIVE_SCROLL_SETTLE_MS : MANUAL_SCROLL_SETTLE_MS);
     }
   }
 
@@ -354,6 +353,12 @@ public class AccessibilityFocusInterpreter
       return;
     }
     if (!FormFactorUtils.isAndroidWear() && actorState != null) {
+      com.google.android.accessibility.utils.output.ScrollActionRecord recentAutoScroll =
+          actorState.getScrollerState().get();
+      if (recentAutoScroll != null
+          && (SystemClock.uptimeMillis() - recentAutoScroll.autoScrolledTime) < 450L) {
+        return;
+      }
       FocusActionRecord lastFocus = actorState.getFocusHistory().getLastFocusActionRecord();
       if (lastFocus != null
           && lastFocus.getActionTime() > interpretation.event().getEventTime()
