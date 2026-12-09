@@ -543,14 +543,13 @@ public class FocusActorForScreenStateChange {
               traversalStrategy, root, SEARCH_FOCUS_FORWARD, nodeFilter);
       nodeToFocus = com.google.android.accessibility.talkback.focusmanagement.TikTokFeed
           .firstContentAfterCover(nodeToFocus, root, traversalStrategy, nodeFilter);
-      nodeToFocus =
-          XiaomiRecentsAccessibilityHelper.preferInitialRecentsCard(nodeToFocus, root);
       nodeToFocus = AppEnhancementPlugins.preferInitialFocus(nodeToFocus, root);
       focusActionInfo =
           FOCUS_ACTION_INFO_FIRST_FOCUSABLE_NODE_BUILDER
               .setForceMuteFeedback(forceMuteFeedback)
               .build();
     }
+    nodeToFocus = XiaomiRecentsAccessibilityHelper.preferInitialRecentsCard(nodeToFocus, root);
 
     boolean success =
         (nodeToFocus != null)

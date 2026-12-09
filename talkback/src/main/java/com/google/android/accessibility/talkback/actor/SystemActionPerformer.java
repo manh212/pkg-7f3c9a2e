@@ -74,6 +74,9 @@ public final class SystemActionPerformer {
     if (actorState != null) {
       actorState.setLastSystemAction(id);
     }
+    if (id == AccessibilityService.GLOBAL_ACTION_RECENTS) {
+      com.google.android.accessibility.talkback.appstore.LauncherHomeRecovery.noteOverviewTriggered();
+    }
     if (id == GLOBAL_ACTION_SYSTEM_NOTIFICATIONS) {
       return service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS);
     }

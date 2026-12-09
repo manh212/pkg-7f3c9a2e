@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.pause.PauseController
 import com.google.android.libraries.accessibility.utils.log.LogUtils
@@ -66,7 +67,17 @@ object LauncherHomeRecovery {
     }.onFailure { trace("init_failed=${it.javaClass.simpleName}") }
   }
 
+  @JvmStatic fun noteOverviewTriggered() {
+    policy.noteOverviewTriggered(SystemClock.uptimeMillis())
+    trace("overview_triggered")
+  }
+
   @JvmStatic fun onAccessibilityEvent(service: TalkBackService, event: AccessibilityEvent) {
+    if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+      event.packageName?.toString() == "com.miui.home" &&
+      event.className?.toString()?.contains("Recents", ignoreCase = true) == true) {
+      policy.noteOverviewTriggered(SystemClock.uptimeMillis())
+    }
     if (!policy.pending(SystemClock.uptimeMillis()) || checkScheduled ||
       event.eventType !in setOf(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_WINDOWS_CHANGED)) return
     scheduleCheck(service, 500L)
@@ -85,13 +96,15 @@ object LauncherHomeRecovery {
     val now = SystemClock.uptimeMillis()
     if (!policy.pending(now) || !TalkBackService.isServiceActive() || PauseController.isPaused()) return
     runCatching {
-      val visible = service.rootInActiveWindow?.packageName?.toString() ?: return
+      val root = service.rootInActiveWindow ?: return
+      val visible = root.packageName?.toString() ?: return
       val fallback = visible != service.packageName && service.packageManager
         .queryIntentActivities(homeIntent(), 0).any { it.activityInfo.packageName == visible }
+      val recentsVisible = isRecentsUi(root)
       val selected = isDefault(service)
       val available = MeridianLauncherIntegration.isAvailable(service)
       val unlocked = service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
-      if (!policy.shouldRestore(now, unlocked, selected, available, fallback)) return
+      if (!policy.shouldRestore(now, unlocked, selected, available, fallback, recentsVisible)) return
       trace("restore; visible=$visible; default=$selected; component=${service.packageManager.getComponentEnabledSetting(component(service))}")
       service.startActivity(homeIntent().setComponent(component(service)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       val updated = service.packageManager.getPackageInfo(service.packageName, 0).lastUpdateTime
@@ -111,6 +124,40 @@ object LauncherHomeRecovery {
       trace("restore_failed=${it.javaClass.simpleName}")
       scheduleCheck(service, 2000L)
     }
+  }
+
+  private fun isRecentsUi(root: AccessibilityNodeInfo): Boolean {
+    val pkg = root.packageName?.toString() ?: return false
+    if (pkg == "com.miui.home") {
+      if (root.findAccessibilityNodeInfosByViewId("com.miui.home:id/clearAnimView").isNotEmpty()) {
+        return true
+      }
+      if (hasRecentsMarkers(root, 0)) {
+        return true
+      }
+    }
+    return false
+  }
+
+  private fun hasRecentsMarkers(node: AccessibilityNodeInfo?, depth: Int): Boolean {
+    if (node == null || depth > 10) return false
+    val desc = node.contentDescription?.toString()?.lowercase()
+    if (desc != null && (
+        desc.endsWith(",đã mở khóa") || desc.endsWith(", đã mở khóa") ||
+        desc.endsWith(",đã khóa") || desc.endsWith(", đã khóa") ||
+        desc.endsWith(",unlocked") || desc.endsWith(", unlocked") ||
+        desc.endsWith(",locked") || desc.endsWith(", locked")
+      )) {
+      return true
+    }
+    val text = node.text?.toString()?.lowercase()
+    if (text != null && (text.contains("gb trống |") || text.contains("mb trống |") || text.contains("gb available"))) {
+      return true
+    }
+    for (i in 0 until node.childCount) {
+      if (hasRecentsMarkers(node.getChild(i), depth + 1)) return true
+    }
+    return false
   }
 
   @JvmStatic fun diagnostics(context: Context): String = runCatching {

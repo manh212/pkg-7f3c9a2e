@@ -282,7 +282,6 @@ public final class XiaomiRecentsAccessibilityHelper {
       if (firstFound == null) {
         firstFound = node;
       }
-      return firstFound;
     }
     int childCount = node.getChildCount();
     for (int i = 0; i < childCount; i++) {

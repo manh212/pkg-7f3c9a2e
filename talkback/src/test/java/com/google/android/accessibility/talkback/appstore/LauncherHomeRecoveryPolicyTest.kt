@@ -36,4 +36,15 @@ class LauncherHomeRecoveryPolicyTest {
     val complete = LauncherHomeRecoveryPolicy().apply { arm(100, 5000); complete() }
     assertFalse(complete.shouldRestore(200, true, true, true, true))
   }
+
+  @Test fun doesNotKickOutOfRecentsOrDuringOverviewGrace() {
+    val policy = LauncherHomeRecoveryPolicy().apply { arm(100, 10000) }
+    assertFalse(policy.shouldRestore(200, true, true, true, true, recentsVisible = true))
+    policy.noteOverviewTriggered(300)
+    assertFalse(policy.shouldRestore(500, true, true, true, true, recentsVisible = false))
+    assertFalse(policy.shouldRestore(4299, true, true, true, true, recentsVisible = false))
+    // Neither recentsVisible nor overview grace should burn the 2 restore attempts
+    assertTrue(policy.shouldRestore(4300, true, true, true, true, recentsVisible = false))
+    assertTrue(policy.shouldRestore(6400, true, true, true, true, recentsVisible = false))
+  }
 }
