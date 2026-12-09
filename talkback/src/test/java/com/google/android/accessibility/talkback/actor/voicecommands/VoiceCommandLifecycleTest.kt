@@ -45,6 +45,10 @@ class VoiceCommandLifecycleTest {
       sounds.add(resourceId)
       return true
     }
+    @Implementation fun playOriginalEarcon(resourceId: Int, volume: Float): Boolean {
+      sounds.add(resourceId)
+      return true
+    }
     companion object {
       var service: TalkBackService? = null
       val sounds = mutableListOf<Int>()
