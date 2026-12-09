@@ -105,9 +105,12 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
 
   // Maximum delay times to interpret events and avoid incomplete transitional data.
   private static final int PIC_IN_PIC_DELAY_MS = 300;
+  private static final int FAST_PIC_IN_PIC_DELAY_MS = 30;
   public static final int WINDOW_CHANGE_DELAY_MS = 550;
   public static final int WINDOW_CHANGE_DELAY_NO_ANIMATION_MS = 50;
+  public static final int FAST_WINDOW_CHANGE_DELAY_MS = 30;
   private static final int NONE_APPLICATION_WINDOW_DELAY_MS = 150;
+  private static final int FAST_NONE_APPLICATION_WINDOW_DELAY_MS = 15;
 
   // Delay between repeated event-interpretation events. 300ms delay is enough to prevent
   // transitional split-screen announcement on android-Q + pixel-2.
@@ -741,8 +744,12 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
         newWindowRoles, interpretation, /* checkDuplicate= */ false, depth + 1);
 
     // Detect picture-in-picture window change, ruling out temporary disappear & reappear.
+    long picInPicDelayMs =
+        LatencyExperiments.Feature.FAST_WINDOW_TRANSITIONS.enabled()
+            ? FAST_PIC_IN_PIC_DELAY_MS
+            : PIC_IN_PIC_DELAY_MS;
     boolean picInPicDisappearedRecently =
-        (event.getEventTime() < (picInPicDisappearTime + PIC_IN_PIC_DELAY_MS));
+        (event.getEventTime() < (picInPicDisappearTime + picInPicDelayMs));
     boolean picInPicTemporarilyHidden =
         (picInPicLastShownId == newWindowRoles.picInPicWindowId && picInPicDisappearedRecently);
     boolean picInPicChanged =
@@ -789,7 +796,11 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     if (interpretation.getOtherActiveWindow().getId() == WINDOW_ID_NONE) {
       return transitionDelayMs;
     }
-    return Math.min(NONE_APPLICATION_WINDOW_DELAY_MS, transitionDelayMs);
+    long nonAppDelayMs =
+        LatencyExperiments.Feature.FAST_WINDOW_TRANSITIONS.enabled()
+            ? FAST_NONE_APPLICATION_WINDOW_DELAY_MS
+            : NONE_APPLICATION_WINDOW_DELAY_MS;
+    return Math.min(nonAppDelayMs, transitionDelayMs);
   }
 
   private @Nullable AccessibilityWindowInfo findReadyApplicationWindow(
@@ -947,11 +958,15 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
 
   /** Returns the current window-transition delay in milliseconds. */
   private long getWindowTransitionDelayMs() {
-    // Windows appear at once when animations are off, however they were turned off.
-    windowChangeDelayMs =
-        (reduceWindowDelay || SettingsUtils.isAnimationDisabled(service))
-            ? WINDOW_CHANGE_DELAY_NO_ANIMATION_MS
-            : WINDOW_CHANGE_DELAY_MS;
+    boolean noAnimation = reduceWindowDelay || SettingsUtils.isAnimationDisabled(service);
+    if (LatencyExperiments.Feature.FAST_WINDOW_TRANSITIONS.enabled()) {
+      windowChangeDelayMs = noAnimation ? 0L : FAST_WINDOW_CHANGE_DELAY_MS;
+    } else {
+      // Windows appear at once when animations are off, however they were turned off.
+      windowChangeDelayMs =
+          noAnimation ? WINDOW_CHANGE_DELAY_NO_ANIMATION_MS : WINDOW_CHANGE_DELAY_MS;
+    }
+    WindowTransitionPolicy.setWindowChangeDelayMs(windowChangeDelayMs);
     return windowChangeDelayMs;
   }
 

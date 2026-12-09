@@ -216,7 +216,7 @@ public class FocusProcessorForLogicalNavigation {
   /** Callback to handle scroll success or failure. */
   private @Nullable AutoScrollCallback scrollCallback;
 
-  private static final long ORDER_BUILD_BUDGET_MS = 45;
+  private static final long ORDER_BUILD_BUDGET_MS = 25;
 
   /** Set while searching again after showing an off-screen item, so it is tried only once. */
   private boolean revealingOffscreen;
@@ -234,8 +234,8 @@ public class FocusProcessorForLogicalNavigation {
   private static final long SETTLE_CHECK_MS = 32;
   private static final int SETTLE_CHECKS = 12;
   private static final int FILLS_LIST_SETTLE_CHECKS = 6;
-  private static final long FILLS_LIST_QUIET_MS = 120L;
-  private static final long MAX_AUTO_SCROLL_SETTLE_MS = 450L;
+  private static final long FILLS_LIST_QUIET_MS = 32L;
+  private static final long MAX_AUTO_SCROLL_SETTLE_MS = 120L;
   private int navigationSerial;
 
   // A consumed scroll callback can still have its focus search posted for the next frame.
@@ -4813,9 +4813,9 @@ public class FocusProcessorForLogicalNavigation {
   // is gone, the list's scroll events decide instead.
   private static final long FIRST_TRACK_CHECK_MS = 16;
   private static final long FRAME_MS = 16;
-  private static final long TRACK_CHECK_MS = 30;
-  private static final long JUMP_GONE_MS = 60;
-  private static final long TRACK_MAX_MS = 300;
+  private static final long TRACK_CHECK_MS = 16;
+  private static final long JUMP_GONE_MS = 32;
+  private static final long TRACK_MAX_MS = 140;
   private static final int TRACK_STOP_PX = 4;
 
   /** Most nodes read to find a part of the focused item to follow while the list scrolls. */
@@ -4830,10 +4830,10 @@ public class FocusProcessorForLogicalNavigation {
   // slowing down: a step less than half the one before. It waits at most MAX_MOVING_WAIT_MS from
   // the scroll, NO_MOVE_WAIT_MS if the list sends no scroll event, and stops waiting when none has
   // come for STOPPED_MS. The checks read nothing from the app.
-  private static final long MOVING_CHECK_MS = 30;
-  private static final long MAX_MOVING_WAIT_MS = 270;
-  private static final long NO_MOVE_WAIT_MS = 180;
-  private static final long STOPPED_MS = 150;
+  private static final long MOVING_CHECK_MS = 16;
+  private static final long MAX_MOVING_WAIT_MS = 140;
+  private static final long NO_MOVE_WAIT_MS = 110;
+  private static final long STOPPED_MS = 32;
 
   /**
    * A node followed while a list scrolls, and how it has moved since the scroll, and the list's
@@ -5827,8 +5827,8 @@ public class FocusProcessorForLogicalNavigation {
 
   // While the next item is watched for, a list counts as stopped once it has sent no scroll event
   // for LIST_STOPPED_MS, or WATCH_MAX_MS after the scroll.
-  private static final long LIST_STOPPED_MS = 150;
-  private static final long WATCH_MAX_MS = 1500;
+  private static final long LIST_STOPPED_MS = 32;
+  private static final long WATCH_MAX_MS = 250;
 
   /**
    * Returns whether a list scrolled {@code elapsed} ms ago, which has sent {@code events} scroll

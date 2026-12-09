@@ -49,33 +49,33 @@ public final class SpeakWhileScrollingTest {
 
   @Test
   public void listWithoutScrollEventsWaitsBriefly() {
-    assertTrue(FocusProcessorForLogicalNavigation.listStillMoving(1179, 1000, 0, 0, 0, 0));
-    assertFalse(FocusProcessorForLogicalNavigation.listStillMoving(1180, 1000, 0, 0, 0, 0));
+    assertTrue(FocusProcessorForLogicalNavigation.listStillMoving(1109, 1000, 0, 0, 0, 0));
+    assertFalse(FocusProcessorForLogicalNavigation.listStillMoving(1110, 1000, 0, 0, 0, 0));
   }
 
   @Test
   public void listMovingAtSpeedKeepsWaiting() {
     // 20 px just after the scroll, then a full step: speeding up.
-    assertTrue(FocusProcessorForLogicalNavigation.listStillMoving(1110, 1000, 2, 1100, 600, 20));
+    assertTrue(FocusProcessorForLogicalNavigation.listStillMoving(1060, 1000, 2, 1050, 600, 20));
     // A step of at least half the one before.
-    assertTrue(FocusProcessorForLogicalNavigation.listStillMoving(1210, 1000, 3, 1200, 300, 600));
+    assertTrue(FocusProcessorForLogicalNavigation.listStillMoving(1110, 1000, 3, 1100, 300, 600));
     // One scroll event: nothing to compare yet.
-    assertTrue(FocusProcessorForLogicalNavigation.listStillMoving(1110, 1000, 1, 1100, 5, 900));
+    assertTrue(FocusProcessorForLogicalNavigation.listStillMoving(1060, 1000, 1, 1050, 5, 900));
   }
 
   @Test
   public void listSlowingDownCountsAsStopped() {
-    assertFalse(FocusProcessorForLogicalNavigation.listStillMoving(1210, 1000, 3, 1200, 250, 600));
+    assertFalse(FocusProcessorForLogicalNavigation.listStillMoving(1110, 1000, 3, 1100, 250, 600));
   }
 
   @Test
   public void listWithoutRecentScrollEventCountsAsStopped() {
-    assertFalse(FocusProcessorForLogicalNavigation.listStillMoving(1250, 1000, 2, 1100, 600, 600));
+    assertFalse(FocusProcessorForLogicalNavigation.listStillMoving(1120, 1000, 2, 1080, 600, 600));
   }
 
   @Test
   public void waitEndsAfterMaximum() {
-    assertFalse(FocusProcessorForLogicalNavigation.listStillMoving(1270, 1000, 3, 1260, 600, 600));
+    assertFalse(FocusProcessorForLogicalNavigation.listStillMoving(1140, 1000, 3, 1130, 600, 600));
   }
 
   @Test
@@ -135,11 +135,11 @@ public final class SpeakWhileScrollingTest {
     int moving = FocusProcessorForLogicalNavigation.LIST_MOVING;
     int stopped = FocusProcessorForLogicalNavigation.LIST_STOPPED;
     int notScrolled = FocusProcessorForLogicalNavigation.LIST_NOT_SCROLLED;
-    assertEquals(moving, FocusProcessorForLogicalNavigation.watchedListState(100, 0, 100));
-    assertEquals(notScrolled, FocusProcessorForLogicalNavigation.watchedListState(180, 0, 180));
-    assertEquals(moving, FocusProcessorForLogicalNavigation.watchedListState(300, 3, 60));
-    assertEquals(stopped, FocusProcessorForLogicalNavigation.watchedListState(500, 5, 150));
-    assertEquals(stopped, FocusProcessorForLogicalNavigation.watchedListState(1500, 9, 10));
+    assertEquals(moving, FocusProcessorForLogicalNavigation.watchedListState(80, 0, 80));
+    assertEquals(notScrolled, FocusProcessorForLogicalNavigation.watchedListState(110, 0, 110));
+    assertEquals(moving, FocusProcessorForLogicalNavigation.watchedListState(150, 3, 20));
+    assertEquals(stopped, FocusProcessorForLogicalNavigation.watchedListState(200, 5, 32));
+    assertEquals(stopped, FocusProcessorForLogicalNavigation.watchedListState(250, 9, 10));
   }
 
   @Test
@@ -151,16 +151,16 @@ public final class SpeakWhileScrollingTest {
     assertEquals(stopped, FocusProcessorForLogicalNavigation.watchedListState(40, 1, 16, true));
     assertEquals(moving, FocusProcessorForLogicalNavigation.watchedListState(40, 1, 16, false));
     // No event yet: waits for it as any list does.
-    assertEquals(moving, FocusProcessorForLogicalNavigation.watchedListState(100, 0, 100, true));
+    assertEquals(moving, FocusProcessorForLogicalNavigation.watchedListState(80, 0, 80, true));
     assertEquals(
-        notScrolled, FocusProcessorForLogicalNavigation.watchedListState(180, 0, 180, true));
+        notScrolled, FocusProcessorForLogicalNavigation.watchedListState(110, 0, 110, true));
     assertFalse(
         FocusProcessorForLogicalNavigation.listStillMoving(1040, 1000, 1, 1020, 1, 1, true));
     assertTrue(
         FocusProcessorForLogicalNavigation.listStillMoving(1040, 1000, 1, 1020, 1, 1, false));
     assertTrue(
         FocusProcessorForLogicalNavigation.listStillMoving(1030, 1000, 1, 1020, 1, 1, true));
-    assertTrue(FocusProcessorForLogicalNavigation.listStillMoving(1100, 1000, 0, 0, 0, 0, true));
+    assertTrue(FocusProcessorForLogicalNavigation.listStillMoving(1080, 1000, 0, 0, 0, 0, true));
   }
 
   @Test

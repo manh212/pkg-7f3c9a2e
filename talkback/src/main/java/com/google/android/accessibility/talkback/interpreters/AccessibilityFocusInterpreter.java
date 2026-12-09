@@ -95,8 +95,8 @@ public class AccessibilityFocusInterpreter
   // node tree over IPC on the main thread. Waiting for scrolling to settle keeps touch responsive.
   // 100 ms matches the framework's own scroll-event grouping interval, so a shorter wait would
   // mostly fire between the grouped events of a scroll that is still moving.
-  private static final long MANUAL_SCROLL_SETTLE_MS = 100;
-  private static final long FAST_NATIVE_SCROLL_SETTLE_MS = 32;
+  private static final long MANUAL_SCROLL_SETTLE_MS = 32;
+  private static final long FAST_NATIVE_SCROLL_SETTLE_MS = 16;
 
   ////////////////////////////////////////////////////////////////////////////////////////////////
   // Member variables

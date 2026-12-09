@@ -220,9 +220,9 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
     // the rest TYPE_VIEW_SCROLLED events in the same auto-scroll.
     // If it is bigger than SUBTREE_CHANGED_DELAY_MS, the ensuring method may already put a focus on
     // a node.
-    static final int TIMEOUT_MS_HANDLE_SCROLL_BY_GESTURE = 110;
-    static final long SAFETY_FALLBACK_TIMEOUT_MS = 350;
-    private static final long MAX_SCROLL_SETTLE_MS = 350;
+    static final int TIMEOUT_MS_HANDLE_SCROLL_BY_GESTURE = 32;
+    static final long SAFETY_FALLBACK_TIMEOUT_MS = 120;
+    private static final long MAX_SCROLL_SETTLE_MS = 120;
     private static final int MSG_HANDLE_AUTO_SCROLL_SUCCESS = 0;
 
     // Due to animation, these variables are used to accumulate the scroll deltas from several

@@ -15,14 +15,14 @@ import org.robolectric.annotation.Config;
 public class AutoScrollSettleTest {
   @Test
   public void quietScrollKeepsItsNormalSettleDelay() {
-    assertEquals(110, AutoScrollInterpreter.AutoScrollHandler.settleDelay(1000, 1000, 110));
+    assertEquals(32, AutoScrollInterpreter.AutoScrollHandler.settleDelay(1000, 1000, 32));
   }
 
   @Test
   public void repeatedEventsCannotExtendTheWaitPastTheDeadline() {
-    assertEquals(110, AutoScrollInterpreter.AutoScrollHandler.settleDelay(1000, 1180, 110));
-    assertEquals(50, AutoScrollInterpreter.AutoScrollHandler.settleDelay(1000, 1300, 110));
-    assertEquals(0, AutoScrollInterpreter.AutoScrollHandler.settleDelay(1000, 1350, 110));
+    assertEquals(32, AutoScrollInterpreter.AutoScrollHandler.settleDelay(1000, 1050, 32));
+    assertEquals(20, AutoScrollInterpreter.AutoScrollHandler.settleDelay(1000, 1100, 32));
+    assertEquals(0, AutoScrollInterpreter.AutoScrollHandler.settleDelay(1000, 1120, 32));
   }
 
   @Test
