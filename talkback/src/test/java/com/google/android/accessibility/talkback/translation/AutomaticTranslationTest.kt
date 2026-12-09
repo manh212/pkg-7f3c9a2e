@@ -194,8 +194,45 @@ class AutomaticTranslationTest {
 
   @Test
   fun shortText_isNeverHeld() {
-    assertFalse(say("OK"))
+    assertFalse(say("123"))
     assertTrue(spoken.isEmpty())
+  }
+
+  @Test
+  fun shortTwoLetterText_isTranslated() {
+    TranslationSettings.setSource(prefs, "de")
+    engine.translations["Ja"] = "Yes"
+    assertTrue(say("Ja"))
+    assertEquals(listOf("Yes"), spoken)
+  }
+
+  @Test
+  fun undetectedText_withConfiguredSource_fallsBackToSource() {
+    TranslationSettings.setSource(prefs, "de")
+    engine.translations["Wi-Fi 6"] = "Wi-Fi 6 translated"
+    assertTrue(say("Wi-Fi 6"))
+    assertEquals(listOf("Wi-Fi 6 translated"), spoken)
+    assertEquals(1, engine.translated)
+  }
+
+  @Test
+  fun undetectedText_withCloudServiceAndAutoSource_translatesWithoutLocalDetection() {
+    TranslationSettings.setService(prefs, TranslationService.GOOGLE_CLOUD)
+    TranslationSettings.setSource(prefs, null)
+    engine.translations["Wi-Fi 6"] = "Wi-Fi 6 cloud"
+    assertTrue(say("Wi-Fi 6"))
+    assertEquals(listOf("Wi-Fi 6 cloud"), spoken)
+    assertEquals(1, engine.translated)
+  }
+
+  @Test
+  fun undetectedText_withOnDeviceAndAutoSource_speaksOriginal() {
+    TranslationSettings.setService(prefs, TranslationService.ON_DEVICE)
+    TranslationSettings.setSource(prefs, null)
+    engine.translations["Wi-Fi 6"] = "Wi-Fi 6 on-device"
+    assertTrue(say("Wi-Fi 6"))
+    assertEquals(listOf("Wi-Fi 6"), spoken)
+    assertEquals(0, engine.translated)
   }
 
   @Test
@@ -257,7 +294,7 @@ class AutomaticTranslationTest {
     assertEquals(listOf("Wie geht es dir"), spoken)
     engine.slow = true
     say("Guten Morgen")
-    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4))
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11))
     assertEquals(listOf("Wie geht es dir", "Guten Morgen"), spoken)
   }
 

@@ -100,8 +100,13 @@ internal constructor(
     val moved = queueMode and SpeechController.QUEUE_MODE_BIT_INTERRUPT != 0 ||
       flags and FeedbackItem.FLAG_ADVANCE_CONTINUOUS_READING != 0
     if (moved || lastSeen == null) lastSeen = plain
-    val known = if (letters(plain) < MIN_LETTERS) NO_LANGUAGE else languages.get(plain)?.language
-    if (pending.isEmpty() && known != null && !translates(known)) return false
+    if (letters(plain) < MIN_LETTERS) return false
+    val cached = languages.get(plain)
+    if (pending.isEmpty() && cached != null) {
+      val service = TranslationSettings.autoService(prefs, engine.onDeviceAvailable)
+      val resolved = resolveDetection(cached)
+      if (!canTranslate(resolved.language, service)) return false
+    }
     val held =
       Held(text, queueMode and SpeechController.QUEUE_MODE_BIT_UNINTERRUPTIBLE_BY_NEW_SPEECH != 0, release)
     pending.addLast(held)
@@ -160,8 +165,10 @@ internal constructor(
     }
     val withLanguage = { detection: Detection? ->
       if (!finished) {
-        if (detection != null && translates(detection.language)) {
-          activeHandle = translate(plain, detection, notification, waitForDownload) { finish(it ?: text) }
+        val service = TranslationSettings.autoService(prefs, engine.onDeviceAvailable)
+        val resolved = resolveDetection(detection)
+        if (canTranslate(resolved.language, service)) {
+          activeHandle = translate(plain, resolved, service, notification, waitForDownload) { finish(it ?: text) }
         } else {
           finish(text)
         }
@@ -184,6 +191,17 @@ internal constructor(
     process(text, notification = true, done)
   }
 
+  private fun resolveDetection(detection: Detection?): Detection {
+    if (detection != null && detection.language != NO_LANGUAGE) return detection
+    val source = TranslationSettings.source(prefs)
+    return if (source != null) Detection(source, 1f) else Detection(NO_LANGUAGE, 0f)
+  }
+
+  private fun canTranslate(language: String, service: TranslationService): Boolean {
+    if (language == NO_LANGUAGE) return service != TranslationService.ON_DEVICE
+    return translates(language)
+  }
+
   private fun translates(language: String): Boolean {
     if (language == NO_LANGUAGE) return false
     val source = TranslationSettings.source(prefs)
@@ -195,12 +213,12 @@ internal constructor(
   private fun translate(
     text: String,
     detection: Detection,
+    service: TranslationService,
     notification: Boolean,
     waitForDownload: () -> Unit,
     done: (CharSequence?) -> Unit,
   ): Translator.RequestHandle {
     val from = detection.language
-    val service = TranslationSettings.autoService(prefs, engine.onDeviceAvailable)
     val to = TranslationSettings.target(prefs)
     val key = translationKey(service, from, to, text)
     translations.get(key)?.let {
@@ -209,6 +227,7 @@ internal constructor(
     }
     val downloads =
       when {
+        from == NO_LANGUAGE -> Translator.Downloads.NONE
         !downloadsFor(text, detection) -> Translator.Downloads.NONE
         notification -> Translator.Downloads.WAIT
         else -> Translator.Downloads.START
@@ -217,8 +236,12 @@ internal constructor(
     return engine.translateCancellable(text, service, from, to, downloads, onDownloaded) { result ->
       when (result) {
         is Translator.Result.Done -> {
-          translations.put(key, result.translation.text)
-          done(translated(text, result.translation.text, to))
+          if (TranslationLanguages.same(result.translation.from, to) && result.translation.text == text) {
+            done(null)
+          } else {
+            translations.put(key, result.translation.text)
+            done(translated(text, result.translation.text, to))
+          }
         }
         is Translator.Result.Downloading -> {
           announceDownload(result.languages)
@@ -449,11 +472,11 @@ internal constructor(
     private const val TAG = "AutomaticTranslation"
     internal const val NO_LANGUAGE = ""
 
-    private const val MIN_LETTERS = 3
+    private const val MIN_LETTERS = 1
 
-    private const val MIN_CONFIDENCE = 0.7f
+    private const val MIN_CONFIDENCE = 0.5f
 
-    private const val MAX_WAIT_MS = 3_000L
+    private const val MAX_WAIT_MS = 10_000L
 
     private const val MAX_DOWNLOAD_WAIT_MS = 30_000L
 

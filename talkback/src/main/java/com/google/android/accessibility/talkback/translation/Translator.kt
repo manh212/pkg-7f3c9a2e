@@ -107,12 +107,12 @@ class Translator(context: Context) {
   fun translateNow(
     text: String,
     service: TranslationService,
-    from: String,
+    from: String?,
     to: String,
     downloads: Downloads,
     onDownloaded: () -> Unit,
     onResult: (Result) -> Unit,
-  ): RequestHandle = run(text, service, from, to, second = null, downloads, onDownloaded, onResult)
+  ): RequestHandle = run(text, service, from?.takeIf { it.isNotEmpty() }, to, second = null, downloads, onDownloaded, onResult)
 
   enum class Downloads {
 
