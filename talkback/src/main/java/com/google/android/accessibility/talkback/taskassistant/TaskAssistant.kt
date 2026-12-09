@@ -165,11 +165,25 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     voicePending = false
     val spoken = text?.trim().orEmpty()
     if (spoken.isNotEmpty() && pendingAnswer == null) draft = spoken
+    val confirmationsOn = AssistantActionSettings.confirmationsEnabled(service)
     val review = Runnable {
       if (closed || voiceGeneration != token || (engine?.active == true && pendingAnswer == null)) return@Runnable
       val answer = pendingAnswer
       if (answer != null) {
+        if (shouldAutoExecuteSpokenGoal(confirmationsOn, spoken)) {
+          pendingAnswer = null
+          dismissDialog()
+          answer(spoken)
+          return@Runnable
+        }
         showAnswerForm(pendingQuestion, spoken, answer)
+        return@Runnable
+      }
+      if (shouldAutoExecuteSpokenGoal(confirmationsOn, spoken)) {
+        startGoal(spoken, TaskAiCatalog.isLocal(prefs))?.let { err ->
+          showEntry()
+          announce(err)
+        }
         return@Runnable
       }
       showEntry()
@@ -178,7 +192,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
         spoken.isEmpty() -> announce("Chưa nghe rõ, hãy nói lại.")
       }
     }
-    main.postDelayed(review, 350)
+    main.postDelayed(review, if (confirmationsOn) 350 else 120)
   }
 
   private fun startGoal(goal: String, local: Boolean): String? {
@@ -422,7 +436,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
   override fun createPrompt(goal: String, screen: TaskScreen, apps: List<TaskApp>, history: List<String>): String {
     observedPackage = screen.packageName
     val instructions = if (AssistantActionSettings.confirmationsEnabled(service)) history else
-      history + "User disabled action confirmations. Perform requested actions directly; ask only for missing essential information. Never invent missing recipients or content."
+      history + "User disabled action confirmations. Execute ALL requested actions immediately (including clicking Send, calling, deleting, submitting, or confirming dialogs) without asking for confirmation. Ask only if required information (such as recipient or message content) is completely missing. Never invent missing recipients or content."
     return if (ai?.provider == null) TaskPrompt.local(goal, screen, apps, instructions)
       else TaskProtocol.prompt(goal, screen, apps, instructions)
   }
@@ -811,6 +825,11 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
 
     @JvmStatic fun cancelForNewRequest() { instance?.cancelRequest() }
     @JvmStatic fun cancelFromUser() { instance?.cancelRequest(reportCancellation = true) }
+
+    @JvmStatic fun shouldAutoExecuteSpokenGoal(confirmationsEnabled: Boolean, spoken: String): Boolean {
+      val trimmed = spoken.trim()
+      return !confirmationsEnabled && trimmed.isNotEmpty() && trimmed.length <= 4000
+    }
 
     @JvmStatic fun show(service: TalkBackService) {
       val controller = instance ?: TaskAssistant(service).also { instance = it }

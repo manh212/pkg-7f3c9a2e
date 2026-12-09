@@ -112,6 +112,23 @@ object VoiceCommandCallDialog {
   }
 
   @JvmStatic
+  @JvmStatic
+  fun buildCallAppGoal(
+    appDisplayName: String,
+    displayName: String,
+    number: String,
+    confirmBeforeCall: Boolean,
+  ): String {
+    val identity = if (number.isBlank()) displayName else "$displayName, số $number"
+    val tail = if (confirmBeforeCall) {
+      "Xác nhận trước khi gọi và chỉ báo hoàn thành khi màn hình cho thấy đang bắt đầu cuộc gọi đúng người."
+    } else {
+      "Thực hiện gọi ngay khi tìm đúng người, không cần hỏi xác nhận, và chỉ báo hoàn thành khi màn hình cho thấy đang bắt đầu cuộc gọi đúng người."
+    }
+    return "Gọi ${JSONObject.quote(identity)} bằng $appDisplayName. " +
+      "Tìm đúng người trong ứng dụng. Hỏi lại khi có nhiều người phù hợp. " + tail
+  }
+
   fun launchCallApp(
     context: Context,
     app: VoiceCommandMessages.App,
@@ -120,10 +137,9 @@ object VoiceCommandCallDialog {
   ): Boolean {
     if (!VoiceCommandMessages.isAppInstalled(context, app)) return false
     val service = TalkBackService.getInstance() ?: return false
-    val identity = if (number.isBlank()) displayName else "$displayName, số $number"
-    val goal = "Gọi ${JSONObject.quote(identity)} bằng ${VoiceCommandMessages.displayName(context, app)}. " +
-      "Tìm đúng người trong ứng dụng. Hỏi lại khi có nhiều người phù hợp. " +
-      "Xác nhận trước khi gọi và chỉ báo hoàn thành khi màn hình cho thấy đang bắt đầu cuộc gọi đúng người."
+    val confirmBeforeCall =
+      com.google.android.accessibility.talkback.taskassistant.AssistantActionSettings.confirmationsEnabled(context)
+    val goal = buildCallAppGoal(VoiceCommandMessages.displayName(context, app), displayName, number, confirmBeforeCall)
     if (goal.length > 4000) {
       com.google.android.accessibility.talkback.appstore.PluginHostBridge.speak("Yêu cầu quá dài", false)
       return true
