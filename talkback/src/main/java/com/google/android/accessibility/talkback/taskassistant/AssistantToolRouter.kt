@@ -104,7 +104,7 @@ object AssistantToolRouter {
     }
 
     // 1c. Kiểm tra dung lượng bộ nhớ
-    if (Regex("^(?:kiem\\s+tra|xem|doc|cho\\s+biet)?\\s*(?:dung\\s+luong|bo\\s+nho)(?:\\s+(?:trong|the\\s+nho|may|dien\\s+thoai|con\\s+trong|con\\s+bao\\s+nhieu))?(?:\\s+(?:con\\s+trong|con\\s+bao\\s+nhieu|bao\\s+nhieu))?$").matches(clean)) {
+    if (Regex("^(?:kiem\\s+tra|xem|doc|cho\\s+biet)?\\s*(?:dung\\s+luong(?:\\s+bo\\s+nho)?|bo\\s+nho)(?:\\s+(?:trong|the\\s+nho|may|dien\\s+thoai|con\\s+trong|con\\s+bao\\s+nhieu))?(?:\\s+(?:con\\s+trong|con\\s+bao\\s+nhieu|bao\\s+nhieu))?$").matches(clean)) {
       return Route.DirectCall("tool:meridian_file_manager/storage", JSONObject())
     }
 
