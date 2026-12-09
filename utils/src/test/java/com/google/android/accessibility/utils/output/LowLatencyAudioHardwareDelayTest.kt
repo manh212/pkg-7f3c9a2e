@@ -1,0 +1,62 @@
+package com.google.android.accessibility.utils.output
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class LowLatencyAudioHardwareDelayTest {
+
+  @Test
+  fun computeAudioTrackHardwareDelayMs_monotonicTimestamp_returnsPendingPlusClockDelta() {
+    val monoNow = 5_000_000_000_000L
+    val bootNow = 5_368_280_000_000L
+    val tsNano = monoNow - 5_000_000L // 5 ms ago in CLOCK_MONOTONIC
+    val delayMs =
+      LowLatencyAudio.computeAudioTrackHardwareDelayMs(
+        timestampFramePosition = 1000L,
+        timestampNanoTime = tsNano,
+        framesWritten = 2200L, // 1200 frames @ 48kHz = 25 ms
+        sampleRate = 48_000,
+        monoNowNano = monoNow,
+        bootNowNano = bootNow,
+        fallbackDelayMs = 20L,
+      )
+    assertEquals(20L, delayMs) // 25 ms pending - 5 ms ago = 20 ms
+  }
+
+  @Test
+  fun computeAudioTrackHardwareDelayMs_boottimeTimestamp_ignoresDeepSleepOffset() {
+    val monoNow = 5_000_000_000_000L
+    val deepSleepOffsetNs = 368_280_000_000L // ~368.28 s deep sleep
+    val bootNow = monoNow + deepSleepOffsetNs
+    val tsNano = bootNow - 5_000_000L // 5 ms ago in CLOCK_BOOTTIME
+    val delayMs =
+      LowLatencyAudio.computeAudioTrackHardwareDelayMs(
+        timestampFramePosition = 1000L,
+        timestampNanoTime = tsNano,
+        framesWritten = 2200L, // 25 ms
+        sampleRate = 48_000,
+        monoNowNano = monoNow,
+        bootNowNano = bootNow,
+        fallbackDelayMs = 20L,
+      )
+    assertEquals(20L, delayMs)
+  }
+
+  @Test
+  fun computeAudioTrackHardwareDelayMs_staleOrBogusTimestamp_fallsBackToBufferDelay() {
+    val monoNow = 5_000_000_000_000L
+    val bootNow = 5_368_280_000_000L
+    // Bogus future timestamp / mismatched frame counter yielding > 500 ms
+    val delayMs =
+      LowLatencyAudio.computeAudioTrackHardwareDelayMs(
+        timestampFramePosition = 0L,
+        timestampNanoTime = monoNow,
+        framesWritten = 48_000L * 10L, // 10 seconds pending
+        sampleRate = 48_000,
+        monoNowNano = monoNow,
+        bootNowNano = bootNow,
+        fallbackDelayMs = 20L,
+      )
+    assertEquals(20L, delayMs)
+  }
+}

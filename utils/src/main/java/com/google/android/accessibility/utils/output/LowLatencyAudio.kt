@@ -1757,12 +1757,20 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     output: AudioTrack?,
   ): Long {
     if (currentNative != null) {
-      val nanos = currentNative.getHardwareDelayNanos()
-      if (nanos >= 0L) return nanos / 1_000_000L
       val bufFrames = currentNative.bufferSizeInFrames.takeIf { it > 0 } ?: burstFrames
-      return maxOf(0L, bufFrames.toLong() * 1000L / maxOf(1, sampleRate))
+      val fallbackMs = maxOf(0L, bufFrames.toLong() * 1000L / maxOf(1, sampleRate))
+      val nanos = currentNative.getHardwareDelayNanos()
+      if (nanos >= 0L) return clampHardwareDelayMs(nanos / 1_000_000L, fallbackMs)
+      return fallbackMs
     }
     if (output != null) {
+      val bufFrames =
+        try {
+          output.bufferSizeInFrames.takeIf { it > 0 } ?: burstFrames
+        } catch (_: IllegalStateException) {
+          burstFrames
+        }
+      val fallbackMs = maxOf(0L, bufFrames.toLong() * 1000L / maxOf(1, sampleRate))
       val gotTs =
         try {
           output.getTimestamp(audioTimestamp)
@@ -1770,18 +1778,17 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           false
         }
       if (gotTs) {
-        val pendingFrames = maxOf(0L, trackFramesWritten - audioTimestamp.framePosition)
-        val presentedNano =
-          audioTimestamp.nanoTime + (pendingFrames * 1_000_000_000L) / maxOf(1, sampleRate)
-        return maxOf(0L, (presentedNano - System.nanoTime()) / 1_000_000L)
+        return computeAudioTrackHardwareDelayMs(
+          timestampFramePosition = audioTimestamp.framePosition,
+          timestampNanoTime = audioTimestamp.nanoTime,
+          framesWritten = trackFramesWritten,
+          sampleRate = sampleRate,
+          monoNowNano = System.nanoTime(),
+          bootNowNano = SystemClock.elapsedRealtimeNanos(),
+          fallbackDelayMs = fallbackMs,
+        )
       }
-      val bufFrames =
-        try {
-          output.bufferSizeInFrames.takeIf { it > 0 } ?: burstFrames
-        } catch (_: IllegalStateException) {
-          burstFrames
-        }
-      return maxOf(0L, bufFrames.toLong() * 1000L / maxOf(1, sampleRate))
+      return fallbackMs
     }
     return 0L
   }
@@ -2276,6 +2283,35 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       val x = t.coerceIn(0f, 1f)
       return x * x * (3f - 2f * x)
     }
+
+    internal fun clampHardwareDelayMs(delayMs: Long, fallbackDelayMs: Long): Long {
+      val maxReasonableMs = maxOf(500L, fallbackDelayMs * 4L)
+      return if (delayMs in 0L..maxReasonableMs) delayMs else fallbackDelayMs
+    }
+
+    internal fun computeAudioTrackHardwareDelayMs(
+      timestampFramePosition: Long,
+      timestampNanoTime: Long,
+      framesWritten: Long,
+      sampleRate: Int,
+      monoNowNano: Long,
+      bootNowNano: Long,
+      fallbackDelayMs: Long,
+    ): Long {
+      if (timestampNanoTime <= 0L) return fallbackDelayMs
+      val pendingFrames = maxOf(0L, framesWritten - timestampFramePosition)
+      val presentedNano =
+        timestampNanoTime + (pendingFrames * 1_000_000_000L) / maxOf(1, sampleRate)
+      // Some AudioTrack HALs report AudioTimestamp.nanoTime in CLOCK_BOOTTIME (elapsedRealtimeNanos)
+      // instead of CLOCK_MONOTONIC (System.nanoTime); subtracting monotonic time would inflate the
+      // delay by the device's cumulative deep-sleep duration.
+      val monoDiff = kotlin.math.abs(timestampNanoTime - monoNowNano)
+      val bootDiff = kotlin.math.abs(timestampNanoTime - bootNowNano)
+      val nowNano =
+        if (bootDiff < monoDiff && bootDiff < 5_000_000_000L) bootNowNano else monoNowNano
+      val delayMs = (presentedNano - nowNano) / 1_000_000L
+      return clampHardwareDelayMs(delayMs, fallbackDelayMs)
+    }
     private const val DEFAULT_RATE = 48_000
     private const val DEFAULT_BURST = 192
     private const val QUEUED_BURSTS = 2
@@ -2298,7 +2334,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     // How long the audio thread waits for the engine's speech at a time, well within WRITE_STUCK_MS.
     private const val REST_MS = 100L
     private const val IDLE_MS = 180
-    internal const val KEEP_WARM_IDLE_MS = 450
+    internal const val KEEP_WARM_IDLE_MS = 1500
     private const val THREAD_IDLE_EXIT_MS = 20_000L
     // While an app records, long enough for the audio already queued to be heard.
     private const val MICROPHONE_IDLE_MS = 100

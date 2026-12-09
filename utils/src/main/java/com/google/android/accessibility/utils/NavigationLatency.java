@@ -114,7 +114,10 @@ final class NavigationLatency {
 
   synchronized void motionEnd(EventId eventId, long uptimeMs) {
     Trace trace = events.get(eventId);
-    if (trace != null && uptimeMs >= 0 && uptimeMs <= trace.origin.getEventTimeMs()) {
+    if (trace != null
+        && uptimeMs > 0
+        && uptimeMs <= trace.origin.getEventTimeMs()
+        && trace.origin.getEventTimeMs() - uptimeMs <= 5_000L) {
       trace.motionEnd = uptimeMs;
     }
   }

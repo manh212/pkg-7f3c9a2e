@@ -251,7 +251,16 @@ public class AccessibilityNodeFeedbackUtils {
                                                                 com.google.android.accessibility.utils.ShopeeAccessibilityHelper
                                                                     .filterContentDescription(
                                                                         node,
-                                                                        node.getContentDescription()))))))));
+                                                                        com.google.android.accessibility.utils.XiaomiRecentsAccessibilityHelper
+                                                                            .filterContentDescription(
+                                                                                node,
+                                                                                com.google.android.accessibility.utils.SamsungContactsAccessibilityHelper
+                                                                                    .filterContentDescription(
+                                                                                        node,
+                                                                                        com.google.android.accessibility.utils.AppEnhancementPlugins
+                                                                                            .filterContentDescription(
+                                                                                                node,
+                                                                                                node.getContentDescription())))))))))));
     return prepareSpans(
         LauncherPositionDescriptionFilter.filter(
             filteredDescription, node.getPackageName(), context),
@@ -307,7 +316,16 @@ public class AccessibilityNodeFeedbackUtils {
                                                                 com.google.android.accessibility.utils.ShopeeAccessibilityHelper
                                                                     .filterContentDescription(
                                                                         node,
-                                                                        node.getContentDescription()))))))));
+                                                                        com.google.android.accessibility.utils.XiaomiRecentsAccessibilityHelper
+                                                                            .filterContentDescription(
+                                                                                node,
+                                                                                com.google.android.accessibility.utils.SamsungContactsAccessibilityHelper
+                                                                                    .filterContentDescription(
+                                                                                        node,
+                                                                                        com.google.android.accessibility.utils.AppEnhancementPlugins
+                                                                                            .filterContentDescription(
+                                                                                                node,
+                                                                                                node.getContentDescription())))))))))));
     CharSequence contentDescription =
         LauncherPositionDescriptionFilter.filter(
             rawContentDescription, node.getPackageName(), context);

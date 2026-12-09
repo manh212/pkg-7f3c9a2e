@@ -195,4 +195,24 @@ public class NavigationLatencyTest {
     assertTrue(output.contains("NAVIGATION_WEB/COMPOSED\n    missing=0, count=1, mean=39ms"));
     assertTrue(output.contains("NAVIGATION_WEB/AUDIO_SUBMITTED\n    missing=0, count=1, mean=67ms"));
   }
+
+  @Test
+  public void timedMeasurementRejectsZeroOrStaleMotionEnd() {
+    latency.setMeasurementActive(true);
+    EventId zeroGesture = new EventId(10_000, Performance.EVENT_TYPE_GESTURE,
+        AccessibilityService.GESTURE_SWIPE_RIGHT);
+    latency.start(zeroGesture);
+    latency.motionEnd(zeroGesture, 0);
+    latency.navigationAction(zeroGesture);
+
+    EventId staleGesture = new EventId(20_000, Performance.EVENT_TYPE_GESTURE,
+        AccessibilityService.GESTURE_SWIPE_LEFT);
+    latency.start(staleGesture);
+    latency.motionEnd(staleGesture, 1_000);
+    latency.navigationAction(staleGesture);
+
+    java.util.List<NavigationLatency.GestureSample> samples = latency.finishMeasurement(10);
+    assertEquals(-1L, samples.get(0).inputToCallbackMs);
+    assertEquals(-1L, samples.get(1).inputToCallbackMs);
+  }
 }

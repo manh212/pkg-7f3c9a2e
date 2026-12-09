@@ -172,6 +172,8 @@ public class FailoverTextToSpeech {
    * @param voice The voice to set.
    */
   public void setVoice(Voice voice) {
+    cachedTtsVoiceName = null;
+    cachedTtsVoiceEngine = null;
     if (navigationPcmCache != null) navigationPcmCache.invalidate();
     if (isReady()) {
       synchronized (ttsLock) {
@@ -206,7 +208,9 @@ public class FailoverTextToSpeech {
           if (current != null) tts.setVoice(current);
           return null;
         }
-        if (navigationPcmCache != null) navigationPcmCache.invalidate();
+        cachedTtsVoiceName = null;
+    cachedTtsVoiceEngine = null;
+    if (navigationPcmCache != null) navigationPcmCache.invalidate();
         if (speechCacheManager != null) speechCacheManager.stopSpeaking();
         cachedTtsLocale = chosen.getLocale();
         localeInUse = chosen.getLocale();
@@ -321,6 +325,8 @@ public class FailoverTextToSpeech {
 
   /** The engine loaded into the current TTS. */
   private String ttsEngine;
+  private volatile @Nullable String cachedTtsVoiceName;
+  private volatile @Nullable String cachedTtsVoiceEngine;
 
   public static final String PREF_TTS_ENGINE_KEY = "pref_tts_engine";
 
@@ -578,7 +584,9 @@ public class FailoverTextToSpeech {
             || PREF_SWITCH_DIALECTS_KEY.equals(key)) {
           readLanguageSwitches(sharedPrefs);
         } else if (key != null && key.startsWith(VoiceSwitching.SELECTED_PREFIX)) {
-          if (navigationPcmCache != null) navigationPcmCache.invalidate();
+          cachedTtsVoiceName = null;
+    cachedTtsVoiceEngine = null;
+    if (navigationPcmCache != null) navigationPcmCache.invalidate();
           synchronized (ttsLock) {
             localeInUse = ensureSupportedLocale();
           }
@@ -1777,6 +1785,8 @@ public class FailoverTextToSpeech {
     // profile change that keeps the same voice (a renamed profile, or a rate or pitch
     // change) leaves it usable: the rate and pitch are part of its cache key, so the
     // next preparation misses instead of serving speech made at the old settings.
+    cachedTtsVoiceName = null;
+    cachedTtsVoiceEngine = null;
     if (navigationPcmCache != null) navigationPcmCache.invalidate();
     LogUtils.i(TAG, "Voice profile: %s", profile == null ? "default" : profile.name());
     synchronized (ttsLock) {
@@ -2182,7 +2192,11 @@ public class FailoverTextToSpeech {
       LatencyExperiments.setInputListener(null);
       return;
     }
-    if (isVoiceRelevantKey(key)) navigationPcmCache.invalidate();
+    if (isVoiceRelevantKey(key)) {
+      cachedTtsVoiceName = null;
+      cachedTtsVoiceEngine = null;
+      navigationPcmCache.invalidate();
+    }
   }
 
   /** Drops the prepared navigation speech, whatever changed. */
@@ -2316,12 +2330,18 @@ public class FailoverTextToSpeech {
     @Nullable Locale cacheLocale = null;
     if (pcmCacheEligible && cache != null) {
       cacheLocale = getUsedLocale();
-      try {
-        Voice currentVoice = tts != null ? tts.getVoice() : null;
-        if (currentVoice != null) {
-          cacheVoiceName = currentVoice.getName();
+      if (Objects.equals(cachedTtsVoiceEngine, ttsEngine) && cachedTtsVoiceName != null) {
+        cacheVoiceName = cachedTtsVoiceName;
+      } else {
+        try {
+          Voice currentVoice = tts != null ? tts.getVoice() : null;
+          if (currentVoice != null) {
+            cacheVoiceName = currentVoice.getName();
+            cachedTtsVoiceEngine = ttsEngine;
+            cachedTtsVoiceName = cacheVoiceName;
+          }
+        } catch (RuntimeException ignored) {
         }
-      } catch (RuntimeException ignored) {
       }
       float[] prepared = cache.find(
           text, ttsEngine, cacheLocale, bundle, player.getSampleRate(), chunkIndex, cacheVoiceName);
@@ -3333,6 +3353,8 @@ public class FailoverTextToSpeech {
     tts = newTts;
     tts.setOnUtteranceProgressListener(lowLatencyRouter);
 
+    cachedTtsVoiceName = null;
+    cachedTtsVoiceEngine = null;
     if (navigationPcmCache != null) navigationPcmCache.invalidate();
     if (engine == null) {
       ttsEngine = TextToSpeechCompatUtils.getCurrentEngine(tts);
@@ -3694,6 +3716,8 @@ public class FailoverTextToSpeech {
    */
   private void updateDefaultPitch() {
     defaultPitch = (Secure.getInt(resolver, Secure.TTS_DEFAULT_PITCH, 100) / 100.0f);
+    cachedTtsVoiceName = null;
+    cachedTtsVoiceEngine = null;
     if (navigationPcmCache != null) navigationPcmCache.invalidate();
     for (FailoverTtsListener listener : listeners) {
       listener.onDefaultPitchChanged(defaultPitch);
@@ -3706,6 +3730,8 @@ public class FailoverTextToSpeech {
    */
   private void updateDefaultRate() {
     defaultRate = (Secure.getInt(resolver, Secure.TTS_DEFAULT_RATE, 100) / 100.0f);
+    cachedTtsVoiceName = null;
+    cachedTtsVoiceEngine = null;
     if (navigationPcmCache != null) navigationPcmCache.invalidate();
     for (FailoverTtsListener listener : listeners) {
       listener.onDefaultRateChanged(defaultRate);
@@ -3975,6 +4001,8 @@ public class FailoverTextToSpeech {
     // The default locale changed, which may mean we can restore the user's
     // preferred locale.
     localeInUse = ensureSupportedLocale();
+    cachedTtsVoiceName = null;
+    cachedTtsVoiceEngine = null;
     if (navigationPcmCache != null) navigationPcmCache.invalidate();
   }
 
@@ -3991,6 +4019,8 @@ public class FailoverTextToSpeech {
     // The system locale changed, which may mean we need to override the
     // current TTS locale.
     localeInUse = ensureSupportedLocale();
+    cachedTtsVoiceName = null;
+    cachedTtsVoiceEngine = null;
     if (navigationPcmCache != null) navigationPcmCache.invalidate();
   }
 
