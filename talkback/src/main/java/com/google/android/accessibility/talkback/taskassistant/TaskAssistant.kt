@@ -202,7 +202,19 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     dismissDialog()
     offline.cancel()
     if (engine?.active == true) engine?.cancel()
-    if (offline.start(goal)) return null
+    // Dedicated Tool Calling Tier (runs BEFORE offline UI automation).
+    when (val toolRoute = AssistantToolRouter.route(service, goal)) {
+      is AssistantToolRouter.Route.DirectCall -> {
+        executeToolRoute(toolRoute)
+        return null
+      }
+      AssistantToolRouter.Route.AiToolOnly -> {
+        // Multi-step or advanced tool request: skip offline UI automation, go straight to AI tool calling.
+      }
+      AssistantToolRouter.Route.None -> {
+        if (offline.start(goal)) return null
+      }
+    }
     val choice = TaskAiCatalog.selected(service)
     val problem = TaskAiCatalog.problem(service)
     if (choice == null || problem != null) {
@@ -630,11 +642,94 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
    * neither offline commands nor an AI provider can handle it, so the caller can report it as
    * unrecognized without prompting for AI setup.
    */
-  /** Tier 2: runs Meridian Assistant's offline screen/multi-step engine without invoking AI. */
+  /**
+   * Dedicated Tool Calling Tier ("Tầng gọi công cụ"): directly invokes installed Meridian tools
+   * (File Manager, Calculator, Launcher, Keyboards, Documents) BEFORE offline UI automation can run.
+   */
+  fun runToolFromVoice(goal: String): Boolean {
+    if (engine?.active != true && !offline.active) AssistantRuntimeBridge.refresh()
+    val trimmed = goal.trim()
+    if (trimmed.isEmpty() || trimmed.length > 4000 || !canOperate()) return false
+    val route = AssistantToolRouter.route(service, trimmed)
+    if (route !is AssistantToolRouter.Route.DirectCall) return false
+    draft = trimmed
+    executeToolRoute(route)
+    return true
+  }
+
+  private fun executeToolRoute(route: AssistantToolRouter.Route.DirectCall) {
+    dismissDialog()
+    cancelVoice()
+    offline.cancel()
+    if (engine?.active == true) engine?.cancel()
+    requestId++
+    AssistantRequestTrace.note("route=tool_call tool=${route.toolId}")
+    LogUtils.i("TaskAssistant", "request=%d route=tool_call tool=%s", requestId, route.toolId)
+    tools.execute(route.toolId, route.arguments.toString()) { raw ->
+      announce(formatToolSpeech(raw))
+    }
+  }
+
+  private fun formatToolSpeech(raw: String): String {
+    val obj = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return raw
+    val message = obj.optString("message").trim()
+    val data = obj.opt("data")
+    if (data is org.json.JSONObject) {
+      val text = data.optString("text").trim()
+      if (text.isNotEmpty()) {
+        if (message.equals("Đã tính biểu thức số học", ignoreCase = true)) {
+          return "Kết quả là $text."
+        }
+        if (!message.contains(text)) {
+          return if (message.isNotEmpty()) "$message: $text" else text
+        }
+      }
+      val items = data.optJSONArray("items")
+      if (items != null && items.length() > 0 && message.length < 90) {
+        val names = mutableListOf<String>()
+        val cap = minOf(items.length(), 5)
+        for (i in 0 until cap) {
+          val item = items.optJSONObject(i) ?: continue
+          val name = item.optString("name").ifBlank { item.optString("title") }.trim()
+          if (name.isNotEmpty() && !message.contains(name)) names += name
+        }
+        if (names.isNotEmpty()) {
+          val suffix = if (items.length() > cap) ", và ${items.length() - cap} mục khác." else "."
+          return "${message.trimEnd('.')}: ${names.joinToString(", ")}$suffix"
+        }
+      }
+    } else if (data is org.json.JSONArray) {
+      if (data.length() > 0 && message.length < 90) {
+        val names = mutableListOf<String>()
+        val cap = minOf(data.length(), 8)
+        for (i in 0 until cap) {
+          val item = data.optJSONObject(i) ?: continue
+          val name = item.optString("title").ifBlank { item.optString("name") }.trim()
+          if (name.isNotEmpty() && !message.contains(name)) names += name
+        }
+        if (names.isNotEmpty()) {
+          val suffix = if (data.length() > cap) ", và ${data.length() - cap} mục khác." else "."
+          return "${message.trimEnd('.')}: ${names.joinToString(", ")}$suffix"
+        }
+      }
+    }
+    return message.ifBlank { "Đã hoàn thành." }
+  }
+
+  /** Tier 3: runs Meridian Assistant's offline screen/multi-step UI engine without invoking AI. */
   fun runOfflineFromVoice(goal: String): Boolean {
     if (engine?.active != true && !offline.active) AssistantRuntimeBridge.refresh()
     val trimmed = goal.trim()
     if (trimmed.isEmpty() || trimmed.length > 4000 || !canOperate()) return false
+    when (val toolRoute = AssistantToolRouter.route(service, trimmed)) {
+      is AssistantToolRouter.Route.DirectCall -> {
+        draft = trimmed
+        executeToolRoute(toolRoute)
+        return true
+      }
+      AssistantToolRouter.Route.AiToolOnly -> return false
+      AssistantToolRouter.Route.None -> Unit
+    }
     draft = trimmed
     dismissDialog()
     cancelVoice()
@@ -677,7 +772,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     return true
   }
 
-  fun runFromVoice(goal: String): Boolean = runOfflineFromVoice(goal) || runAiFromVoice(goal)
+  fun runFromVoice(goal: String): Boolean = runToolFromVoice(goal) || runOfflineFromVoice(goal) || runAiFromVoice(goal)
 
   private fun close() {
     tools.close()
@@ -735,6 +830,14 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
           service.rootInActiveWindow?.packageName?.toString() != "com.google.android.youtube") return false
       return runOfflineFromVoice(service, goal)
     }
+
+    @JvmStatic fun runToolFromVoice(service: TalkBackService, goal: String): Boolean {
+      val controller = instance ?: TaskAssistant(service).also { instance = it }
+      return controller.runToolFromVoice(goal)
+    }
+
+    @JvmStatic fun isToolCommand(service: TalkBackService, goal: String): Boolean =
+      AssistantToolRouter.isToolCommand(service, goal)
 
     @JvmStatic fun runOfflineFromVoice(service: TalkBackService, goal: String): Boolean {
       val controller = instance ?: TaskAssistant(service).also { instance = it }

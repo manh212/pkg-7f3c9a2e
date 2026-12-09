@@ -723,7 +723,12 @@ public class VoiceCommandProcessor {
     }
     if (protectedPrefix.matches("^(nhap|dien|viet|soan|go|tim|tim kiem)\\b.*")) {
       if (handleDeviceCommand(command)) return true;
-      if (allowTaskFallback && com.google.android.accessibility.talkback.taskassistant.TaskAssistant.runOfflineFromVoice(service, command)) return true;
+      if (com.google.android.accessibility.talkback.taskassistant.TaskAssistant.runToolFromVoice(service, command)) {
+        noteCommandRan();
+        return true;
+      }
+      if (allowTaskFallback && !com.google.android.accessibility.talkback.taskassistant.TaskAssistant.isToolCommand(service, command)
+          && com.google.android.accessibility.talkback.taskassistant.TaskAssistant.runOfflineFromVoice(service, command)) return true;
       if (allowTaskFallback && com.google.android.accessibility.talkback.taskassistant.TaskAssistant.runAiFromVoice(service, command)) return true;
       if (!silentOnUnrecognized) speakUnrecognized(command);
       return false;
@@ -826,22 +831,32 @@ public class VoiceCommandProcessor {
         && (handleRecorderVoiceCommand(command) || PluginManager.findAndExecuteVoiceCommand(service, command))) {
       return true;
     }
-        if (!isPartialResult && !chainedPart) {
-      // Tier 2: Try Meridian Assistant's offline screen/multi-step engine BEFORE splitting as
-      // a generic voice chain, so multi-step UI commands ("bấm vào X rồi bấm vào Y",
-      // "bấm vào tìm kiếm rồi gõ ...") keep diacritics and wait for each screen to settle.
-      if (allowTaskFallback
+    if (!isPartialResult && !chainedPart) {
+      // Tier 2 (Dedicated Tool Calling Tier / Tầng gọi công cụ):
+      // Directly execute commands targeting installed Meridian tools (File Manager, Calculator,
+      // Launcher, Keyboards, Documents) BEFORE offline UI automation can hijack them.
+      if (com.google.android.accessibility.talkback.taskassistant.TaskAssistant
+              .runToolFromVoice(service, command)) {
+        noteCommandRan();
+        return true;
+      }
+      boolean isToolDomain =
+          com.google.android.accessibility.talkback.taskassistant.TaskAssistant
+              .isToolCommand(service, command);
+      // Tier 3 (Offline UI Automation): Only run when NOT a dedicated tool-domain command.
+      if (!isToolDomain
+          && allowTaskFallback
           && com.google.android.accessibility.talkback.taskassistant.TaskAssistant
               .runOfflineFromVoice(service, command)) {
         return true;
       }
       // A sentence that matched nothing may still be a chain of built-in commands joined by a
       // connector: each part runs in order, and a part nothing recognizes is skipped.
-      if (tryChainedCommands(command, eventId)) {
+      if (!isToolDomain && tryChainedCommands(command, eventId)) {
         return true;
       }
-      // Tier 3: Fall back to AI (VoiceCommandAi or configured TaskAssistant AI).
-      if (allowTaskFallback && startAiFallback(command, eventId)) {
+      // Tier 4: Fall back to AI (VoiceCommandAi or configured TaskAssistant AI with tool calling).
+      if (!isToolDomain && allowTaskFallback && startAiFallback(command, eventId)) {
         return true;
       }
       if (allowTaskFallback
