@@ -59,13 +59,14 @@ class NavigationPcmCache(context: Context) {
   private val handler = Handler(thread.looper).apply {
     post { PerformanceHintHelper.registerWorkerThread(Process.myTid()) }
   }
-  private val cache = PreparedPcmStore<Key>(MAX_CACHE_BYTES, 32)
+  private val cache = PreparedPcmStore<Key>(MAX_CACHE_BYTES, MAX_CACHE_ENTRIES)
   private val queue = ArrayDeque<Request>()
   private val epoch = AtomicLong()
   private val configuration = AtomicLong()
   private val hits = AtomicLong()
   private val misses = AtomicLong()
   private val prepared = AtomicLong()
+  private val captured = AtomicLong()
   private val cancelled = AtomicLong()
   private val work = AtomicLongArray(Work.entries.size)
   @Volatile private var identity: Identity? = null
@@ -169,9 +170,9 @@ class NavigationPcmCache(context: Context) {
         Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREPARE_DROP_DEDUP)
         return@post
       }
-      while (queue.size >= 2) {
-        // Replace-oldest policy keeps the background TTS queue bounded to 2 items (forward/backward)
-        // so rapid directional swipes can hit pre-synthesized PCM without starving each other.
+      while (queue.size >= MAX_QUEUE_SIZE) {
+        // Keep up to 4 same-generation items (focused, forward+1, backward-1, forward+2) so
+        // adjacent and lookahead targets do not evict each other before synthesis starts.
         queue.removeFirst()
         note(Work.SUPERSEDED)
         BatteryUsageTracker.onPcmPrefetchWasted("superseded")
@@ -238,8 +239,56 @@ class NavigationPcmCache(context: Context) {
   }
 
   fun onInput() {
-    val currentGeneration = latestGeneration.incrementAndGet()
+    // Do NOT increment latestGeneration here: touch/input events fire multiple times per swipe
+    // and would otherwise outrun EventFilter.preparationGeneration, causing checkActiveStaleness()
+    // to falsely cancel brand-new active synthesis requests.
+    val currentGeneration = latestGeneration.get()
     checkActiveStaleness(currentGeneration)
+  }
+
+  /**
+   * Passively stores already-resampled stereo float PCM produced by foreground TTS playback,
+   * avoiding duplicate synthesis when the user swipes back or revisits a recently spoken item.
+   */
+  @JvmOverloads
+  fun putCaptured(
+    text: CharSequence,
+    engineName: String,
+    locale: Locale?,
+    params: Bundle,
+    outputRate: Int,
+    stereo: FloatArray,
+    voiceName: String? = null,
+  ): Boolean {
+    if (closed || !LatencyExperiments.preparePcm() || text.isEmpty() ||
+      text.length > MAX_PASSIVE_CAPTURE_TEXT_CHARS || locale == null || stereo.isEmpty()) {
+      return false
+    }
+    if (stereo.size.toLong() * 4 > MAX_CACHE_BYTES || !stereo.any { it != 0f }) {
+      return false
+    }
+    val config = configuration.get()
+    val localeTag = locale.toLanguageTag()
+    var current = identity
+    if (current == null) {
+      if (voiceName.isNullOrEmpty()) return false
+      current = Identity(engineName, voiceName, localeTag, outputRate, config)
+      identity = current
+    } else if (current.engine != engineName ||
+      (voiceName != null && current.voice != voiceName) ||
+      current.outputRate != outputRate ||
+      current.configuration != config ||
+      current.locale != localeTag) {
+      return false
+    }
+    val key = Key(current, text.toString(), params.getInt("pitch", 100), params.getInt("rate", 100))
+    if (cache.contains(key)) return false
+    if (config != configuration.get()) return false
+    if (!cache.put(key, stereo)) return false
+    if (everQueuedKeys.size >= MAX_EVER_QUEUED_KEYS) everQueuedKeys.clear()
+    everQueuedKeys.add(key.hashCode())
+    captured.incrementAndGet()
+    return true
   }
 
   fun onForegroundSpeech() {
@@ -315,6 +364,7 @@ class NavigationPcmCache(context: Context) {
     hits.set(0)
     misses.set(0)
     prepared.set(0)
+    captured.set(0)
     cancelled.set(0)
     failures.set(0)
     everQueuedKeys.clear()
@@ -323,7 +373,7 @@ class NavigationPcmCache(context: Context) {
 
   fun summary(): String =
     "Navigation PCM cache: hits=${hits.get()}, misses=${misses.get()}, " +
-      "prepared=${prepared.get()}, cancelled=${cancelled.get()}, failures=${failures.get()}, bytes=${cache.byteCount()}\n" +
+      "prepared=${prepared.get()}, captured=${captured.get()}, cancelled=${cancelled.get()}, failures=${failures.get()}, bytes=${cache.byteCount()}\n" +
       "Navigation PCM work: " + Work.entries.joinToString { "${it.name}=${work.get(it.ordinal)}" }
 
   private fun note(reason: Work) {
@@ -484,6 +534,9 @@ class NavigationPcmCache(context: Context) {
     private const val TAG = "NavigationPcmCache"
     private val nextId = AtomicLong()
     private const val MAX_CACHE_BYTES = 32 * 1024 * 1024
+    private const val MAX_CACHE_ENTRIES = 128
+    private const val MAX_QUEUE_SIZE = 4
+    const val MAX_PASSIVE_CAPTURE_TEXT_CHARS = 180
     // Q11a: bound for everQueuedKeys (see the field). Cleared on identity change and
     // when it reaches this size, so a long session cannot grow it without limit.
     private const val MAX_EVER_QUEUED_KEYS = 8192

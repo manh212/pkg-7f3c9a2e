@@ -21,6 +21,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.LongItem;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -40,6 +41,8 @@ public class NodeCachedBoundsCalculator {
   private static final Rect EMPTY_RECT = new Rect();
 
   private final Map<AccessibilityNodeInfoCompat, Rect> boundsMap = new HashMap<>();
+  private final Map<AccessibilityNodeInfoCompat, List<AccessibilityNodeInfoCompat>> fetchedChildren =
+      new HashMap<>();
   private final Set<AccessibilityNodeInfoCompat> calculatingNodes = new HashSet<>();
   private final Rect tempRect = new Rect();
   private final @Nullable Map<AccessibilityNodeInfoCompat, List<AccessibilityNodeInfoCompat>>
@@ -61,6 +64,31 @@ public class NodeCachedBoundsCalculator {
     if (childOrders != null) {
       childOrders.put(parent, order);
     }
+  }
+
+  /**
+   * Fetches and caches non-null children of {@code node} for the lifetime of this calculator so
+   * {@link #fetchBound} and {@link ReorderedChildrenIterator} never issue duplicate
+   * {@code getChild(i)} Binder IPC calls for the same container during a single traversal build.
+   */
+  List<AccessibilityNodeInfoCompat> getChildren(AccessibilityNodeInfoCompat node) {
+    List<AccessibilityNodeInfoCompat> cached = fetchedChildren.get(node);
+    if (cached != null) {
+      TraversalBudget.check();
+      return cached;
+    }
+    int childCount = node.getChildCount();
+    List<AccessibilityNodeInfoCompat> children = new ArrayList<>(childCount);
+    for (int i = 0; i < childCount; i++) {
+      beforeNodeRead.run();
+      TraversalBudget.check();
+      AccessibilityNodeInfoCompat child = node.getChild(i);
+      if (child != null) {
+        children.add(child);
+      }
+    }
+    fetchedChildren.put(node, children);
+    return children;
   }
 
   private Map<AccessibilityNodeInfoCompat, Boolean> speakingNodesCache;
@@ -142,16 +170,16 @@ public class NodeCachedBoundsCalculator {
       return bounds;
     }
 
-    int childCount = node.getChildCount();
+    List<AccessibilityNodeInfoCompat> children = getChildren(node);
     int minTop = Integer.MAX_VALUE;
     int minLeft = Integer.MAX_VALUE;
     int maxBottom = Integer.MIN_VALUE;
     int maxRight = Integer.MIN_VALUE;
     boolean hasChildBounds = false;
-    for (int i = 0; i < childCount; i++) {
+    for (int i = 0, size = children.size(); i < size; i++) {
       beforeNodeRead.run();
       TraversalBudget.check();
-      Rect bounds = getBoundsInternal(node.getChild(i));
+      Rect bounds = getBoundsInternal(children.get(i));
       if (!bounds.equals(EMPTY_RECT)) {
         hasChildBounds = true;
         minTop = Math.min(minTop, bounds.top);

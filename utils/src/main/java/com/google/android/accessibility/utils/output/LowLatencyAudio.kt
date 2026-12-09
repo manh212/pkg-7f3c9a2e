@@ -327,7 +327,12 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     private val equalizer: IntArray?,
     private val compressor: SpeechCompressor.Settings?,
     private val listener: StreamListener,
+    private val captureLimitFloats: Int = 0,
+    private val onCaptured: ((FloatArray) -> Unit)? = null,
   ) {
+    private var captureChunks: ArrayList<FloatArray>? =
+      if (captureLimitFloats > 0 && onCaptured != null) ArrayList() else null
+    private var captureFloatCount = 0
     @Volatile private var resampler: SincResampler? = null
     private val decodeLock = Any()
     private val convertOutsideLock = LatencyExperiments.Feature.AUDIO_RESAMPLE.enabled()
@@ -495,6 +500,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     /** The engine finished making the audio. */
     fun end() {
+      var capturedToDeliver: ArrayList<FloatArray>? = null
+      var capturedTotal = 0
       if (convertOutsideLock) {
         synchronized(decodeLock) {
           val tail = resampler?.let { toStereo(it.flush(), inChannels) }
@@ -502,20 +509,41 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
             if (finished) return
             recordGap(gaps.close(SpeechGapTracker.Kind.TAIL, SystemClock.uptimeMillis()))
             if (tail != null) add(tail)
+            if (heardSound && captureChunks != null && captureFloatCount > 0) {
+              capturedToDeliver = captureChunks
+              capturedTotal = captureFloatCount
+            }
+            captureChunks = null
             ended = true
             wake()
           }
         }
-        return
+      } else {
+        synchronized(lock) {
+          if (finished) return
+          recordGap(gaps.close(SpeechGapTracker.Kind.TAIL, SystemClock.uptimeMillis()))
+          // A short utterance that is all silence, such as a pause or punctuation, says nothing
+          // about whether the engine silenced its audio. Only SILENT_MS of silence does.
+          resampler?.let { add(toStereo(it.flush(), inChannels)) }
+          if (heardSound && captureChunks != null && captureFloatCount > 0) {
+            capturedToDeliver = captureChunks
+            capturedTotal = captureFloatCount
+          }
+          captureChunks = null
+          ended = true
+          wake()
+        }
       }
-      synchronized(lock) {
-        if (finished) return
-        recordGap(gaps.close(SpeechGapTracker.Kind.TAIL, SystemClock.uptimeMillis()))
-        // A short utterance that is all silence, such as a pause or punctuation, says nothing
-        // about whether the engine silenced its audio. Only SILENT_MS of silence does.
-        resampler?.let { add(toStereo(it.flush(), inChannels)) }
-        ended = true
-        wake()
+      val chunks = capturedToDeliver
+      val callback = onCaptured
+      if (chunks != null && callback != null && capturedTotal > 0) {
+        val merged = FloatArray(capturedTotal)
+        var offset = 0
+        for (chunk in chunks) {
+          System.arraycopy(chunk, 0, merged, offset, chunk.size)
+          offset += chunk.size
+        }
+        callback(merged)
       }
     }
 
@@ -526,6 +554,15 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     private fun add(frames: FloatArray) {
       if (frames.isEmpty()) return
+      val chunks = captureChunks
+      if (chunks != null) {
+        if (captureFloatCount + frames.size <= captureLimitFloats) {
+          chunks += frames
+          captureFloatCount += frames.size
+        } else {
+          captureChunks = null
+        }
+      }
       pending += frames
       framesWritten += frames.size / 2
       wake()
@@ -630,6 +667,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     internal fun abandon(playerFailed: Boolean) {
       recordGap(gaps.close(SpeechGapTracker.Kind.INTERRUPTED, SystemClock.uptimeMillis()))
       finished = true
+      captureChunks = null
       pending.clear()
       callbacks.execute {
         if (playerFailed) listener.onPlayerFailed(id) else listener.onStalled(id)
@@ -642,6 +680,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         if (completed) SpeechGapTracker.Kind.TAIL else SpeechGapTracker.Kind.INTERRUPTED,
         SystemClock.uptimeMillis()))
       finished = true
+      captureChunks = null
       pending.clear()
       val noAudio = completed && framesWritten == 0L
       callbacks.execute {
@@ -662,6 +701,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         recordGap(gaps.close(SpeechGapTracker.Kind.INTERRUPTED, SystemClock.uptimeMillis()))
         streams.remove(this)
         finished = true
+        captureChunks = null
         pending.clear()
       }
     }
@@ -671,6 +711,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
    * Opens a speech stream at [volume] from 0 to 2 and [pan] from -1, left, to 1, right. It plays
    * once the streams before it have finished.
    */
+  @JvmOverloads
   fun openStream(
     id: String,
     volume: Float,
@@ -678,6 +719,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     equalizer: IntArray?,
     compressor: SpeechCompressor.Settings?,
     listener: StreamListener,
+    captureLimitFloats: Int = 0,
+    onCaptured: ((FloatArray) -> Unit)? = null,
   ): SpeechStream? {
     synchronized(lock) {
       if (released || broken || microphoneInUse) return null
@@ -689,6 +732,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           equalizer,
           compressor,
           listener,
+          captureLimitFloats,
+          onCaptured,
         )
       streams += stream
       wake()

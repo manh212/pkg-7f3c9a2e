@@ -2297,26 +2297,29 @@ public class FailoverTextToSpeech {
       }
       return speakWithDirectOutput(text, queueMode, bundle, utteranceId);
     }
-    if (requestedStream == getSpeechAudioStream(context)
-        && equalizerGains == null
-        && compressorSettings == null
-        && cache != null
-        && ttsEngine != null
-        && LatencyExperiments.preparePcm()
-        && !VoiceProfiles.isProfileActive()
-        && !hasSelectedEngineVoice()
-        && (!(text instanceof android.text.Spanned spanned)
-            || spanned.getSpans(0, text.length(), TtsSpan.class).length == 0)) {
-      @Nullable String voiceName = null;
+    boolean pcmCacheEligible =
+        requestedStream == getSpeechAudioStream(context)
+            && equalizerGains == null
+            && compressorSettings == null
+            && ttsEngine != null
+            && LatencyExperiments.preparePcm()
+            && !VoiceProfiles.isProfileActive()
+            && !hasSelectedEngineVoice()
+            && (!(text instanceof android.text.Spanned spanned)
+                || spanned.getSpans(0, text.length(), TtsSpan.class).length == 0);
+    @Nullable String cacheVoiceName = null;
+    @Nullable Locale cacheLocale = null;
+    if (pcmCacheEligible && cache != null) {
+      cacheLocale = getUsedLocale();
       try {
         Voice currentVoice = tts != null ? tts.getVoice() : null;
         if (currentVoice != null) {
-          voiceName = currentVoice.getName();
+          cacheVoiceName = currentVoice.getName();
         }
       } catch (RuntimeException ignored) {
       }
       float[] prepared = cache.find(
-          text, ttsEngine, getUsedLocale(), bundle, player.getSampleRate(), chunkIndex, voiceName);
+          text, ttsEngine, cacheLocale, bundle, player.getSampleRate(), chunkIndex, cacheVoiceName);
       Performance.getInstance().onNavigationPcmCacheResult(utteranceId, prepared != null);
       if (prepared != null) {
         if (queueMode != QUEUE_ADD) {
@@ -2340,7 +2343,7 @@ public class FailoverTextToSpeech {
         Performance.getInstance().onFeedbackOutput(utteranceId, true);
         preparedAudioUtterances.add(utteranceId);
         stream.writePrepared(prepared);
-        if (queueMode != QUEUE_ADD) {
+        if (queueMode != QUEUE_ADD && !unfinishedUtterances.isEmpty()) {
           unfinishedUtterances.clear();
           tts.speak("", SPEECH_FLUSH_ALL, null, null);
         }
@@ -2356,6 +2359,32 @@ public class FailoverTextToSpeech {
       // speech changes with the speech volume setting.
       LowLatencyAudio.stopAllStreams();
     }
+    int captureLimitFloats = 0;
+    kotlin.jvm.functions.Function1<float[], kotlin.Unit> onCaptured = null;
+    if (pcmCacheEligible
+        && cache != null
+        && cacheLocale != null
+        && text.length() <= NavigationPcmCache.MAX_PASSIVE_CAPTURE_TEXT_CHARS) {
+      final NavigationPcmCache targetCache = cache;
+      final String capturedText = text.toString();
+      final String capturedEngine = ttsEngine;
+      final Locale capturedLocale = cacheLocale;
+      final Bundle capturedParams = new Bundle(bundle);
+      final int capturedRate = player.getSampleRate();
+      final @Nullable String capturedVoice = cacheVoiceName;
+      captureLimitFloats = capturedRate * 2 * 6;
+      onCaptured = pcm -> {
+        targetCache.putCaptured(
+            capturedText,
+            capturedEngine,
+            capturedLocale,
+            capturedParams,
+            capturedRate,
+            pcm,
+            capturedVoice);
+        return kotlin.Unit.INSTANCE;
+      };
+    }
     LowLatencyAudio.@Nullable SpeechStream stream =
         player.openStream(
             utteranceId,
@@ -2363,7 +2392,9 @@ public class FailoverTextToSpeech {
             floatParam(bundle, Engine.KEY_PARAM_PAN, 0f),
             equalizerGains,
             compressorSettings,
-            lowLatencyListener);
+            lowLatencyListener,
+            captureLimitFloats,
+            onCaptured);
     if (stream == null) {
       return speakWithDirectOutput(text, queueMode, bundle, utteranceId);
     }
