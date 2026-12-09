@@ -182,6 +182,7 @@ FORBIDDEN_KEYS = {
     "pref_speech_control_screen",
     "pref_speech_control",
     "pref_show_exit_watermark",
+    "pref_latency_web_local_navigation",
 }
 
 

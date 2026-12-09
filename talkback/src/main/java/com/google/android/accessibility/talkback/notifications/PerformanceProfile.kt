@@ -34,6 +34,7 @@ object PerformanceProfile {
   private const val DISABLE_LATENCY_PINNED_KEY = "pref_disable_latency_pinned"
   private const val PREPARE_ADJACENT_KEY = "pref_prepare_adjacent_speech"
   private const val PREPARE_SECOND_AHEAD_KEY = "pref_prepare_second_ahead_speech"
+  private const val SMALL_AUDIO_BUFFER_KEY = "pref_audio_small_buffer"
   private const val ORDER_CACHE_KEY = "pref_order_cache"
   private const val SPLIT_CONTROL_SPEECH_KEY = "pref_split_control_speech"
   private const val SPEAK_ITEMS_BEFORE_SCROLL_KEY = "pref_speak_items_before_scroll_key"
@@ -59,7 +60,9 @@ object PerformanceProfile {
         putBoolean(DISABLE_LATENCY_EXTRAS_KEY, energy)
         putBoolean(DISABLE_LATENCY_PINNED_KEY, energy)
         putBoolean(PREPARE_ADJACENT_KEY, !energy)
-        putBoolean(PREPARE_SECOND_AHEAD_KEY, false)
+        putBoolean(PREPARE_SECOND_AHEAD_KEY, !energy)
+        putBoolean(SMALL_AUDIO_BUFFER_KEY, !energy)
+        remove("pref_latency_web_local_navigation")
         putBoolean(ORDER_CACHE_KEY, !energy)
         putBoolean(SPLIT_CONTROL_SPEECH_KEY, false)
         putBoolean(SPEAK_ITEMS_BEFORE_SCROLL_KEY, !energy)

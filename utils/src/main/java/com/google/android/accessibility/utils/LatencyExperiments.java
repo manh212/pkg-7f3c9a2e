@@ -11,6 +11,7 @@ public final class LatencyExperiments {
   private static final String OVERHAUL_MIGRATION_V2_KEY = "pref_latency_overhaul_v2_migrated";
   private static final String OVERHAUL_MIGRATION_V3_KEY = "pref_latency_overhaul_migrated_v3";
   private static final String OVERHAUL_MIGRATION_V4_KEY = "pref_latency_overhaul_migrated_v4";
+  private static final String OVERHAUL_MIGRATION_V5_KEY = "pref_latency_overhaul_migrated_v5";
   private static final String[] LEGACY_LATENCY_PREF_KEYS = {
     "pref_fast_navigator_key",
     "pref_fast_nav_cheap_pivot_key",
@@ -60,7 +61,7 @@ public final class LatencyExperiments {
     TOAST_FILTER("toast_filter", true),
     EARLY_CONTROLS("early_controls", true),
     CACHED_TEXT("cached_text", true),
-    FRESH_PREPARED("fresh_prepared"),
+    FRESH_PREPARED("fresh_prepared", true),
     PCM_ADJACENT("pcm_adjacent", true),
     PCM_SECOND("pcm_second", true),
     IMMEDIATE_SPEECH("immediate_speech", true),
@@ -70,8 +71,7 @@ public final class LatencyExperiments {
     FAST_WINDOW_TRANSITIONS("fast_window_transitions", true),
     LIVE_EDGE_REUSE("live_edge_reuse", true),
     AUDIO_RESAMPLE("audio_resample", true),
-    AUDIO_KEEP_WARM("audio_keep_warm", true),
-    WEB_LOCAL_NAVIGATION("web_local_navigation");
+    AUDIO_KEEP_WARM("audio_keep_warm", true);
 
     public final String key;
     public final boolean defaultEnabled;
@@ -113,10 +113,15 @@ public final class LatencyExperiments {
     boolean v2Done = preferences.getBoolean(OVERHAUL_MIGRATION_V2_KEY, false);
     boolean v3Done = preferences.getBoolean(OVERHAUL_MIGRATION_V3_KEY, false);
     boolean v4Done = preferences.getBoolean(OVERHAUL_MIGRATION_V4_KEY, false);
-    if (v1Done && v2Done && v3Done && v4Done) {
+    boolean v5Done = preferences.getBoolean(OVERHAUL_MIGRATION_V5_KEY, false);
+    boolean obsoleteWebNavigation = preferences.contains("pref_latency_web_local_navigation");
+    if (v1Done && v2Done && v3Done && v4Done && v5Done && !obsoleteWebNavigation) {
       return;
     }
     SharedPreferences.Editor editor = preferences.edit();
+    if (obsoleteWebNavigation) {
+      editor.remove("pref_latency_web_local_navigation");
+    }
     if (!v1Done) {
       for (String legacyKey : LEGACY_LATENCY_PREF_KEYS) {
         editor.remove(legacyKey);
@@ -143,6 +148,16 @@ public final class LatencyExperiments {
         editor.putBoolean(Feature.PCM_SECOND.key, true);
       }
       editor.putBoolean(OVERHAUL_MIGRATION_V4_KEY, true);
+    }
+    if (!v5Done) {
+      boolean energyProfile =
+          "energy".equals(preferences.getString("pref_performance_profile", null));
+      if (!energyProfile) {
+        editor.putBoolean(Feature.FRESH_PREPARED.key, true);
+        editor.putBoolean("pref_prepare_second_ahead_speech", true);
+        editor.putBoolean("pref_audio_small_buffer", true);
+      }
+      editor.putBoolean(OVERHAUL_MIGRATION_V5_KEY, true);
     }
     editor.apply();
   }

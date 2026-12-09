@@ -4770,7 +4770,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (speechController != null) speechController.getFailoverTts().refreshNavigationCache(key);
     EventFilter.setPreparedSpeechOptions(
         prefs.getBoolean("pref_prepare_adjacent_speech", /* defValue= */ true),
-        prefs.getBoolean("pref_prepare_second_ahead_speech", /* defValue= */ false));
+        prefs.getBoolean("pref_prepare_second_ahead_speech", /* defValue= */ true));
     boolean pinnedLatencyEnabled =
         !getBooleanPref(
             R.string.pref_disable_latency_pinned_key,
@@ -4791,7 +4791,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       updateAccessibilityEventSubscriptions(backgroundEventGate.subscribedEventTypes());
     }
     LowLatencyAudio.setSmallBufferEnabled(
-        prefs.getBoolean(LowLatencyAudio.PREF_SMALL_AUDIO_BUFFER, false));
+        prefs.getBoolean(LowLatencyAudio.PREF_SMALL_AUDIO_BUFFER, true));
     AccessibilityFocusMonitor.setFocusFetchReuseEnabled(pinnedLatencyEnabled);
     boolean orderCacheEnabled = prefs.getBoolean("pref_order_cache", true);
     TraversalTreeCache.setEnabled(orderCacheEnabled);

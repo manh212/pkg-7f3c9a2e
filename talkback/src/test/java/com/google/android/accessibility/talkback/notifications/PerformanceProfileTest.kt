@@ -44,12 +44,15 @@ class PerformanceProfileTest {
 
   @Test
   fun energy_turnsEverythingOff() {
+    prefs.edit().putBoolean("pref_latency_web_local_navigation", true).commit()
     PerformanceProfile.apply(prefs, PerformanceProfile.ENERGY)
+    assertFalse(prefs.contains("pref_latency_web_local_navigation"))
 
     assertTrue(prefs.getBoolean("pref_disable_latency_extras", false))
     assertTrue(prefs.getBoolean("pref_disable_latency_pinned", false))
     assertFalse(prefs.getBoolean("pref_prepare_adjacent_speech", true))
     assertFalse(prefs.getBoolean("pref_prepare_second_ahead_speech", true))
+    assertFalse(prefs.getBoolean("pref_audio_small_buffer", true))
     assertFalse(prefs.getBoolean("pref_order_cache", true))
     assertFalse(prefs.getBoolean("pref_split_control_speech", true))
     assertFalse(prefs.getBoolean("pref_speak_items_before_scroll_key", true))
@@ -67,12 +70,15 @@ class PerformanceProfileTest {
 
   @Test
   fun speed_writesTheCurrentDefaults() {
+    prefs.edit().putBoolean("pref_latency_web_local_navigation", true).commit()
     PerformanceProfile.apply(prefs, PerformanceProfile.SPEED)
+    assertFalse(prefs.contains("pref_latency_web_local_navigation"))
 
     assertFalse(prefs.getBoolean("pref_disable_latency_extras", true))
     assertFalse(prefs.getBoolean("pref_disable_latency_pinned", true))
     assertTrue(prefs.getBoolean("pref_prepare_adjacent_speech", false))
-    assertFalse(prefs.getBoolean("pref_prepare_second_ahead_speech", true))
+    assertTrue(prefs.getBoolean("pref_prepare_second_ahead_speech", false))
+    assertTrue(prefs.getBoolean("pref_audio_small_buffer", false))
     assertTrue(prefs.getBoolean("pref_order_cache", false))
     assertFalse(prefs.getBoolean("pref_split_control_speech", true))
     assertTrue(prefs.getBoolean("pref_speak_items_before_scroll_key", false))
@@ -134,7 +140,8 @@ class PerformanceProfileTest {
       assertEquals(profile, PerformanceProfile.storedProfile(prefs))
       assertEquals(!speed, prefs.getBoolean("pref_disable_latency_extras", speed))
       assertEquals(speed, prefs.getBoolean("pref_prepare_adjacent_speech", !speed))
-      assertFalse(prefs.getBoolean("pref_prepare_second_ahead_speech", true))
+      assertEquals(speed, prefs.getBoolean("pref_prepare_second_ahead_speech", !speed))
+      assertEquals(speed, prefs.getBoolean("pref_audio_small_buffer", !speed))
       assertEquals(speed, prefs.getBoolean("pref_speak_items_before_scroll_key", !speed))
       assertEquals(speed, prefs.getBoolean("pref_reduce_window_delay_key", !speed))
       assertFalse(prefs.getBoolean("pref_split_control_speech", true))

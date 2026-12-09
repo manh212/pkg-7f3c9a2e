@@ -36,6 +36,7 @@ public class LatencyExperimentsTest {
       LatencyExperiments.Feature.EARLY_CONTROLS,
       LatencyExperiments.Feature.FAST_SINGLE_FINGER_SWIPE,
       LatencyExperiments.Feature.FAST_WINDOW_TRANSITIONS,
+      LatencyExperiments.Feature.FRESH_PREPARED,
       LatencyExperiments.Feature.IMMEDIATE_SPEECH,
       LatencyExperiments.Feature.PCM_ADJACENT,
       LatencyExperiments.Feature.PCM_SECOND,
@@ -81,6 +82,7 @@ public class LatencyExperimentsTest {
         .getSharedPreferences("latency-overhaul-test", Context.MODE_PRIVATE);
     preferences.edit().clear()
         .putBoolean("pref_fast_navigator_key", true)
+        .putBoolean("pref_latency_web_local_navigation", true)
         .putBoolean("pref_reduce_window_delay_key", true)
         .putBoolean("pref_prepare_adjacent_speech", true)
         .putBoolean("pref_prepare_second_ahead_speech", true)
@@ -91,22 +93,26 @@ public class LatencyExperimentsTest {
     assertFalse(preferences.contains("pref_fast_navigator_key"));
     assertTrue(preferences.getBoolean("pref_reduce_window_delay_key", false));
     assertTrue(preferences.getBoolean("pref_prepare_adjacent_speech", false));
-    assertFalse(preferences.getBoolean("pref_prepare_second_ahead_speech", true));
+    assertTrue(preferences.getBoolean("pref_prepare_second_ahead_speech", false));
+    assertTrue(preferences.getBoolean("pref_audio_small_buffer", false));
     assertTrue(LatencyExperiments.Feature.PCM_SECOND.enabled());
-    assertFalse(LatencyExperiments.Feature.WEB_LOCAL_NAVIGATION.enabled());
-    assertFalse(LatencyExperiments.Feature.FRESH_PREPARED.enabled());
+    assertFalse(preferences.contains("pref_latency_web_local_navigation"));
+    assertTrue(LatencyExperiments.Feature.FRESH_PREPARED.enabled());
     assertTrue(preferences.getBoolean("pref_latency_overhaul_v1_migrated", false));
     assertTrue(preferences.getBoolean("pref_latency_overhaul_v2_migrated", false));
     assertTrue(preferences.getBoolean("pref_latency_overhaul_migrated_v4", false));
+    assertTrue(preferences.getBoolean("pref_latency_overhaul_migrated_v5", false));
 
     preferences.edit()
         .putBoolean("pref_prepare_adjacent_speech", false)
         .putBoolean(LatencyExperiments.Feature.PCM_SECOND.key, false)
-        .putBoolean(LatencyExperiments.Feature.FRESH_PREPARED.key, true).commit();
+        .putBoolean(LatencyExperiments.Feature.FRESH_PREPARED.key, false)
+        .putBoolean("pref_latency_web_local_navigation", true).commit();
     LatencyExperiments.load(preferences);
     assertFalse(preferences.getBoolean("pref_prepare_adjacent_speech", true));
     assertFalse(LatencyExperiments.Feature.PCM_SECOND.enabled());
-    assertTrue(LatencyExperiments.Feature.FRESH_PREPARED.enabled());
+    assertFalse(LatencyExperiments.Feature.FRESH_PREPARED.enabled());
+    assertFalse(preferences.contains("pref_latency_web_local_navigation"));
   }
 
   @Test

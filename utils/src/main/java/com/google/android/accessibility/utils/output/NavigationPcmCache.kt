@@ -536,7 +536,7 @@ class NavigationPcmCache(context: Context) {
     private const val MAX_CACHE_BYTES = 32 * 1024 * 1024
     private const val MAX_CACHE_ENTRIES = 128
     private const val MAX_QUEUE_SIZE = 4
-    const val MAX_PASSIVE_CAPTURE_TEXT_CHARS = 180
+    const val MAX_PASSIVE_CAPTURE_TEXT_CHARS = 320
     // Q11a: bound for everQueuedKeys (see the field). Cleared on identity change and
     // when it reaches this size, so a long session cannot grow it without limit.
     private const val MAX_EVER_QUEUED_KEYS = 8192

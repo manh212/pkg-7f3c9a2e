@@ -2307,6 +2307,11 @@ public class FailoverTextToSpeech {
             && !hasSelectedEngineVoice()
             && (!(text instanceof android.text.Spanned spanned)
                 || spanned.getSpans(0, text.length(), TtsSpan.class).length == 0);
+    if (pcmCacheEligible && cache == null) {
+      cache = new NavigationPcmCache(context);
+      navigationPcmCache = cache;
+      LatencyExperiments.setInputListener(cache::onInput);
+    }
     @Nullable String cacheVoiceName = null;
     @Nullable Locale cacheLocale = null;
     if (pcmCacheEligible && cache != null) {
@@ -2372,7 +2377,7 @@ public class FailoverTextToSpeech {
       final Bundle capturedParams = new Bundle(bundle);
       final int capturedRate = player.getSampleRate();
       final @Nullable String capturedVoice = cacheVoiceName;
-      captureLimitFloats = capturedRate * 2 * 6;
+      captureLimitFloats = capturedRate * 2 * 8;
       onCaptured = pcm -> {
         targetCache.putCaptured(
             capturedText,

@@ -366,7 +366,6 @@ pref_latency_stationary_touch_delay_ms
 pref_latency_toast_filter
 pref_latency_touch_speech_with_rotation
 pref_latency_trace
-pref_latency_web_local_navigation
 pref_lift_to_activate_key
 pref_live_recognition_screen
 pref_low_latency_audio
