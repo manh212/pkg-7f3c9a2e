@@ -41,10 +41,10 @@ public final class ScrollAhead {
 
 
   /** Checks this often whether the list has stopped. */
-  private static final long CHECK_MS = 30;
+  private static final long CHECK_MS = 16;
 
   /** A list counts as stopped once it has sent no scroll event for this long. */
-  @VisibleForTesting static final long QUIET_MS = 150;
+  @VisibleForTesting static final long QUIET_MS = 100;
 
   /** The longest wait for a list to stop before scrolling ahead gives up. */
   private static final long MAX_WAIT_MS = 1000;
@@ -311,7 +311,7 @@ public final class ScrollAhead {
     int minRemainPx =
         Math.round(MIN_REMAIN_DP * navigationDensity());
     @Nullable ScrollAheadPlan plan =
-        navigation.planScrollAhead(node, minRemainPx, forward, nextShown);
+        navigation.planScrollAhead(node, minRemainPx, forward, nextShown, /* allowTallClipped= */ pages == 0);
     if (plan == null) {
       if (nextShown[0] && pages > 0) {
         LogUtils.d(

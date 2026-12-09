@@ -496,6 +496,15 @@ public class FocusProcessorForLogicalNavigation {
       int minRemainPx,
       boolean forward,
       boolean[] nextShown) {
+    return planScrollAhead(focused, minRemainPx, forward, nextShown, /* allowTallClipped= */ false);
+  }
+
+  @Nullable ScrollAheadPlan planScrollAhead(
+      AccessibilityNodeInfoCompat focused,
+      int minRemainPx,
+      boolean forward,
+      boolean[] nextShown,
+      boolean allowTallClipped) {
     nextShown[0] = false;
     @SearchDirection
     int searchDirection =
@@ -572,7 +581,14 @@ public class FocusProcessorForLogicalNavigation {
       forgetPage(list);
       page = 0;
     }
-    if (!staysAfterPage(itemBounds, listBounds, page, minRemainPx, forward)) {
+    Rect itemParentBounds = new Rect();
+    if (allowTallClipped) {
+      (item != null ? item : focused).getBoundsInParent(itemParentBounds);
+    }
+    if (!staysAfterPage(itemBounds, listBounds, page, minRemainPx, forward)
+        && !(allowTallClipped
+            && staysAfterPageForTallClippedItem(
+                itemBounds, itemParentBounds, listBounds, page, minRemainPx, forward))) {
       LogUtils.d(
           TAG,
           "Not scrolling ahead: a page (%s) could scroll the item at %s out of the list at %s.",
@@ -606,6 +622,30 @@ public class FocusProcessorForLogicalNavigation {
     return forward
         ? item.bottom - page >= list.top + minRemainPx
         : item.top + page <= list.bottom - minRemainPx;
+  }
+
+  /**
+   * Allows a single safe scroll-ahead page when a tall item (such as a multi-screen chat message)
+   * is clipped at the list edge in screen coordinates, provided its full parent height is tall
+   * enough that at least {@code minRemainPx} remains on screen after one page.
+   */
+  @VisibleForTesting
+  static boolean staysAfterPageForTallClippedItem(
+      Rect item, Rect itemParentBounds, Rect list, int pagePx, int minRemainPx, boolean forward) {
+    if (item.isEmpty() || itemParentBounds.isEmpty() || list.isEmpty()) {
+      return false;
+    }
+    if (pagePx > 0 && pagePx > list.height() - minRemainPx) {
+      return false;
+    }
+    int page = pagePx > 0 ? pagePx : list.height();
+    int requiredHeight = list.height() + page + minRemainPx;
+    if (itemParentBounds.height() < requiredHeight) {
+      return false;
+    }
+    return forward
+        ? item.bottom >= list.bottom - minRemainPx
+        : item.top <= list.top + minRemainPx;
   }
 
   /** Returns the item of {@code list} that holds {@code node}, or null if it isn't near one. */

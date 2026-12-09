@@ -23,6 +23,12 @@ import java.util.function.Supplier
 object AsyncTraversalOrder {
   enum class Result { READY, STALE, FAILED, CANCELLED }
 
+  // Speculative warm builds should yield quickly on heavy windows so they do not saturate app IPC
+  // or stall the next swipe; explicit navigation requests get a slightly larger budget.
+  internal const val WARM_BUDGET_MS = 80L
+  internal const val REQUEST_BUDGET_MS = 140L
+  internal const val SLOW_BUILD_THRESHOLD_MS = 80L
+
   private class Job(
     val windowId: Int,
     val revision: Long,
@@ -244,8 +250,11 @@ object AsyncTraversalOrder {
         } else {
           root = job.root.get()
         }
-        root?.takeIf { it.windowId == job.windowId }?.let { value ->
-          TraversalBudget.run(started + 200, Supplier { OrderedTraversalStrategy(value) })
+        val budgetMs = if (job.isWarm) WARM_BUDGET_MS else REQUEST_BUDGET_MS
+        root?.takeIf {
+          it.windowId == job.windowId && job.revision == TraversalTreeCache.revision()
+        }?.let { value ->
+          TraversalBudget.run(started + budgetMs, Supplier { OrderedTraversalStrategy(value) })
         }
       } catch (exhausted: java.util.concurrent.CancellationException) {
         budgetExceeded = true
@@ -255,7 +264,7 @@ object AsyncTraversalOrder {
       }
       val resolvedRoot = root
       val duration = SystemClock.uptimeMillis() - started
-      if (budgetExceeded || duration >= 150L) {
+      if (budgetExceeded || duration >= SLOW_BUILD_THRESHOLD_MS) {
         TraversalTreeCache.noteSlowBuild(job.windowId, duration, budgetExceeded)
       }
       if (job.eventId != null) perf.endNavigationWork(job.eventId, "order_async", token)

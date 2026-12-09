@@ -209,8 +209,23 @@ public final class ScrollAheadTest {
 
   @Test
   public void scrollAheadWaitsForTheListToStop() {
-    assertFalse(ScrollAhead.isQuiet(1149, 1000));
-    assertTrue(ScrollAhead.isQuiet(1150, 1000));
+    assertFalse(ScrollAhead.isQuiet(1099, 1000));
+    assertTrue(ScrollAhead.isQuiet(1100, 1000));
+  }
+
+  @Test
+  public void tallClippedItemAllowsSingleScrollAheadPage() {
+    Rect list = new Rect(0, 0, 1080, 2772);
+    Rect clippedOnScreen = new Rect(0, 0, 1080, 2772);
+    Rect giantParent = new Rect(0, 0, 1080, 6144);
+    assertTrue(
+        FocusProcessorForLogicalNavigation.staysAfterPageForTallClippedItem(
+            clippedOnScreen, giantParent, list, /* pagePx= */ 0, /* minRemainPx= */ 144, true));
+    // An ordinary item not tall enough to survive a full page must still be rejected.
+    Rect ordinaryParent = new Rect(0, 0, 1080, 3000);
+    assertFalse(
+        FocusProcessorForLogicalNavigation.staysAfterPageForTallClippedItem(
+            clippedOnScreen, ordinaryParent, list, /* pagePx= */ 0, /* minRemainPx= */ 144, true));
   }
 
   @Test

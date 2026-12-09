@@ -173,6 +173,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   // Writes left before running short counts again after the buffer grew: the underruns of the same
   // starvation can be counted after it grew, and would grow it again.
   private var settleWrites = 0
+  private var cleanWritesSinceGrowth = 0
+  private var lastBufferResizeUptimeMs = 0L
   // The watchdog's checks, scheduled only while the audio thread runs.
   private var watchdog: ScheduledFuture<*>? = null
   private var thread: Thread? = null
@@ -1411,15 +1413,38 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       underruns = count
       return
     }
-    if (count <= underruns) return
+    val step = maxOf(output.framesPerBurst, burstFrames)
+    val size = output.bufferSizeInFrames
+    if (count <= underruns) {
+      val baseline = QUEUED_BURSTS * step
+      if (size > baseline) {
+        cleanWritesSinceGrowth++
+        val now = SystemClock.uptimeMillis()
+        val elapsed = if (lastBufferResizeUptimeMs > 0L) now - lastBufferResizeUptimeMs else AAUDIO_SHRINK_MIN_ELAPSED_MS
+        val target = computeShrinkTargetFrames(size, baseline, step, cleanWritesSinceGrowth, elapsed)
+        if (target > 0 && target < size) {
+          val actual = output.setBufferSizeInFrames(target)
+          if (actual > 0 && actual < size) {
+            settleWrites = 2 * actual / maxOf(1, burstFrames)
+            fastFrames = actual
+            cleanWritesSinceGrowth = 0
+            lastBufferResizeUptimeMs = now
+            LogUtils.d(TAG, "AAudio ran clean, shrunk to %d frames", actual)
+          }
+        }
+      } else {
+        cleanWritesSinceGrowth = 0
+      }
+      return
+    }
     underruns = count
+    cleanWritesSinceGrowth = 0
+    lastBufferResizeUptimeMs = SystemClock.uptimeMillis()
     if (smallBufferEnabled && !outgrewSmallBuffer) {
       smallShortfalls++
       if (smallShortfalls < SMALL_BUFFER_SHORTFALL_LIMIT) return
       outgrewSmallBuffer = true
     }
-    val size = output.bufferSizeInFrames
-    val step = maxOf(output.framesPerBurst, burstFrames)
     val limit = minOf(output.bufferCapacityInFrames, maxFastFrames(step))
     if (size <= 0 || size >= limit) return
     val grown = minOf(size + step, limit)
@@ -2277,7 +2302,22 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     internal const val INTERRUPT_FADE_OUT_MS = 4
     internal const val DC_BLOCKER_HZ = 20.0
     internal const val EDGE_SILENCE_EPS = 1e-5f
+    internal const val AAUDIO_SHRINK_CLEAN_WRITES = 4000
+    internal const val AAUDIO_SHRINK_MIN_ELAPSED_MS = 30_000L
     private const val DENORMAL = 1e-20f
+
+    internal fun computeShrinkTargetFrames(
+      currentFrames: Int,
+      baselineFrames: Int,
+      stepFrames: Int,
+      cleanWrites: Int,
+      elapsedSinceGrowthMs: Long,
+    ): Int {
+      if (currentFrames <= baselineFrames || stepFrames <= 0) return 0
+      if (cleanWrites < AAUDIO_SHRINK_CLEAN_WRITES) return 0
+      if (elapsedSinceGrowthMs < AAUDIO_SHRINK_MIN_ELAPSED_MS) return 0
+      return maxOf(baselineFrames, currentFrames - stepFrames)
+    }
 
     internal fun smoothstep(t: Float): Float {
       val x = t.coerceIn(0f, 1f)

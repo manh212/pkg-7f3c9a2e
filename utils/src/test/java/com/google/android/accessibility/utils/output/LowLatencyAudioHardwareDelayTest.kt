@@ -59,4 +59,48 @@ class LowLatencyAudioHardwareDelayTest {
       )
     assertEquals(20L, delayMs)
   }
+
+  @Test
+  fun computeShrinkTargetFrames_shrinksOneStepAfterCleanCooldownAndStopsAtBaseline() {
+    assertEquals(
+      0,
+      LowLatencyAudio.computeShrinkTargetFrames(
+        currentFrames = 768,
+        baselineFrames = 512,
+        stepFrames = 256,
+        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES - 1,
+        elapsedSinceGrowthMs = LowLatencyAudio.AAUDIO_SHRINK_MIN_ELAPSED_MS,
+      ),
+    )
+    assertEquals(
+      0,
+      LowLatencyAudio.computeShrinkTargetFrames(
+        currentFrames = 768,
+        baselineFrames = 512,
+        stepFrames = 256,
+        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES,
+        elapsedSinceGrowthMs = LowLatencyAudio.AAUDIO_SHRINK_MIN_ELAPSED_MS - 1L,
+      ),
+    )
+    assertEquals(
+      512,
+      LowLatencyAudio.computeShrinkTargetFrames(
+        currentFrames = 768,
+        baselineFrames = 512,
+        stepFrames = 256,
+        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES,
+        elapsedSinceGrowthMs = LowLatencyAudio.AAUDIO_SHRINK_MIN_ELAPSED_MS,
+      ),
+    )
+    assertEquals(
+      0,
+      LowLatencyAudio.computeShrinkTargetFrames(
+        currentFrames = 512,
+        baselineFrames = 512,
+        stepFrames = 256,
+        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES,
+        elapsedSinceGrowthMs = LowLatencyAudio.AAUDIO_SHRINK_MIN_ELAPSED_MS,
+      ),
+    )
+  }
 }

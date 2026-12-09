@@ -2295,6 +2295,10 @@ public class FailoverTextToSpeech {
     if (firstChunkEnd > 0) {
       return SpeechChunker.chunkStartsFromFirstCut(text, chunkLocale, firstChunkEnd, false);
     }
+    if (text.length() > NavigationPcmCache.MAX_PREFETCH_TEXT_CHARS) {
+      return SpeechChunker.firstSplitForLongText(
+          text, chunkLocale, NavigationPcmCache.MAX_PREFETCH_TEXT_CHARS);
+    }
     return Collections.singletonList(0);
   }
 

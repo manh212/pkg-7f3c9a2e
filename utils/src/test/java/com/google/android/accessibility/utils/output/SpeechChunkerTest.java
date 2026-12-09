@@ -156,4 +156,16 @@ public class SpeechChunkerTest {
       assertTrue(end - starts.get(i) <= SpeechChunker.MAX_CHUNK);
     }
   }
+
+  @Test
+  public void firstSplitForLongTextSplitsIntoTwoPiecesAboveThresholdOnly() {
+    String shortText = SENTENCE.repeat(3);
+    assertEquals(
+        Collections.singletonList(0),
+        SpeechChunker.firstSplitForLongText(shortText, Locale.US, 320));
+
+    String longText = SENTENCE.repeat(6);
+    List<Integer> starts = SpeechChunker.firstSplitForLongText(longText, Locale.US, 320);
+    assertEquals(Arrays.asList(0, SENTENCE.length()), starts);
+  }
 }

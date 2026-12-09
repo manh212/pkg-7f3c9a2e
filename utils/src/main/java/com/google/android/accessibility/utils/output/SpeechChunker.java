@@ -76,6 +76,23 @@ public final class SpeechChunker {
     return false;
   }
 
+  /**
+   * Splits text longer than {@code threshold} characters into two pieces: a short leading chunk
+   * ending at the first natural sentence/word boundary (up to {@link #MAX_CHUNK} characters) and
+   * the remaining tail. Shorter text stays a single piece.
+   */
+  public static List<Integer> firstSplitForLongText(
+      CharSequence text, Locale locale, int threshold) {
+    if (text.length() <= threshold) {
+      return List.of(0);
+    }
+    List<Integer> starts = chunkStarts(text, locale);
+    if (starts.size() <= 1) {
+      return List.of(0);
+    }
+    return List.of(0, starts.get(1));
+  }
+
   public static List<Integer> chunkStarts(CharSequence text, Locale locale) {
     List<Integer> starts = new ArrayList<>();
     starts.add(0);
