@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.annotation.Keep
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.soundthemes.OriginalFeatureSounds
 import com.google.android.accessibility.talkback.individualfeedback.IndividualFeedbackSettings
 import com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED
 
@@ -65,7 +66,10 @@ object FeatureSoundBridge {
     val controller = service.feedbackController ?: return false
     val playback = Runnable {
       if (TalkBackService.isServiceActive() && TalkBackService.getInstance() === service) {
-        if (key.startsWith("recorder_") || key.startsWith("vietnamese_") || key.startsWith("braille_")) {
+        val original = OriginalFeatureSounds.originalResource(key)
+        if (original != null) {
+          controller.playAuditoryWithOriginalDefault(id, original, 1.0f, 1.0f, true, EVENT_ID_UNTRACKED)
+        } else if (key.startsWith("recorder_") || key.startsWith("vietnamese_") || key.startsWith("braille_")) {
           controller.playAuditoryWithoutHaptic(id, EVENT_ID_UNTRACKED)
         } else {
           controller.playAuditory(id, EVENT_ID_UNTRACKED)

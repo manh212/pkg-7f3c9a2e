@@ -21,6 +21,7 @@ import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import com.google.android.accessibility.talkback.soundthemes.SoundThemes
+import com.google.android.accessibility.talkback.soundthemes.OriginalFeatureSounds
 import com.google.android.accessibility.utils.output.FeedbackController
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech
 import java.io.IOException
@@ -57,7 +58,8 @@ class SoundPreview {
       } else {
         // By name, because some sounds are looked up by name rather than by ID.
         val resId =
-          context.resources.getIdentifier(item.resourceNames.first(), "raw", context.packageName)
+          OriginalFeatureSounds.originalResource(item.key)
+            ?: context.resources.getIdentifier(item.resourceNames.first(), "raw", context.packageName)
         if (resId == 0) null else MediaPlayer.create(context, resId, attributes, 0)
       }
     player?.apply {

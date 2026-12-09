@@ -314,12 +314,19 @@ object SoundThemes {
     soundFiles(theme).filterValues { it.parentFile == theme.directory }
 
   fun defaultSoundFile(theme: SoundTheme, item: FeedbackItem): File? =
-    theme.defaults?.listFiles()?.firstOrNull { keyOfFile(it.name) == item.key }
+    theme.defaults?.takeUnless { theme.isBuiltIn && OriginalFeatureSounds.preserveDefault(item.key) }
+      ?.listFiles()?.firstOrNull { keyOfFile(it.name) == item.key }
 
   /** The custom sound of [item] in the theme in use, or null if it plays Backtalk's sound. */
   @JvmStatic
-  fun soundFile(context: Context, prefs: SharedPreferences, item: FeedbackItem): File? =
-    soundFiles(edited(context, prefs))[item.key]
+  fun soundFile(context: Context, prefs: SharedPreferences, item: FeedbackItem): File? {
+    val theme = edited(context, prefs)
+    val file = soundFiles(theme)[item.key] ?: return null
+    return file.takeUnless {
+      theme.isBuiltIn && it.parentFile == theme.defaults &&
+        OriginalFeatureSounds.preserveDefault(item.key)
+    }
+  }
 
   /** Whether [item] plays no sound in the theme in use. */
   @JvmStatic
@@ -345,6 +352,8 @@ object SoundThemes {
     val items = SOUNDS.associateBy { it.key }
     val paths = HashMap<String, String>()
     for ((key, file) in soundFiles(theme)) {
+      if (theme.isBuiltIn && file.parentFile == theme.defaults &&
+          OriginalFeatureSounds.preserveDefault(key)) continue
       items[key]?.resourceNames?.forEach { paths[it] = file.path }
     }
     for ((key, value) in theme.manifest.sounds) {

@@ -46,6 +46,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.soundthemes.OriginalFeatureSounds
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.imagecaption.OfflineModels
 import com.google.android.accessibility.talkback.pause.PauseController
@@ -318,11 +319,11 @@ internal class GuidedPhotoDialog(
       lastSavedOutput = null
       deleteButton.isEnabled = false
       deleteButton.visibility = View.GONE
-      sound(R.raw.photo_deleted, 1.0f)
+      sound(OriginalFeatureSounds.PhotoCue.DELETED)
       haptic(R.array.guided_photo_saved_pattern)
       message(activity.getString(R.string.guided_photo_deleted))
     } else {
-      sound(R.raw.photo_error)
+      sound(OriginalFeatureSounds.PhotoCue.ERROR)
       haptic(R.array.guided_photo_error_pattern)
       message(activity.getString(R.string.guided_photo_delete_failed))
     }
@@ -471,7 +472,7 @@ internal class GuidedPhotoDialog(
         captureButton.isEnabled = true
         flashButton.isEnabled = camera?.cameraInfo?.hasFlashUnit() == true
         applyFlash()
-        sound(R.raw.photo_ready)
+        sound(OriginalFeatureSounds.PhotoCue.READY)
       } catch (error: Exception) {
         LogUtils.w(TAG, "Guided camera failed (%s)", error.javaClass.simpleName)
         fail(R.string.live_recognition_camera_error)
@@ -493,19 +494,19 @@ internal class GuidedPhotoDialog(
         is GuidedPhotoController.Signal.Say -> {
           when (signal.message) {
             R.string.guided_photo_found, R.string.guided_photo_found_faces -> {
-              sound(R.raw.photo_found, 1.0f)
+              sound(OriginalFeatureSounds.PhotoCue.FOUND)
               haptic(R.array.guided_photo_found_pattern)
             }
             R.string.guided_photo_three -> {
-              sound(R.raw.photo_countdown, 1.0f)
+              sound(OriginalFeatureSounds.PhotoCue.COUNT_THREE)
               haptic(R.array.guided_photo_count_pattern)
             }
             R.string.guided_photo_two -> {
-              sound(R.raw.photo_countdown, 1.0f)
+              sound(OriginalFeatureSounds.PhotoCue.COUNT_TWO)
               haptic(R.array.guided_photo_count_pattern)
             }
             R.string.guided_photo_one -> {
-              sound(R.raw.photo_countdown, 1.0f)
+              sound(OriginalFeatureSounds.PhotoCue.COUNT_ONE)
               haptic(R.array.guided_photo_count_pattern)
             }
           }
@@ -528,15 +529,15 @@ internal class GuidedPhotoDialog(
         is GuidedPhotoController.Signal.Zone -> {
           when (signal.zone) {
             AlignmentZone.OUTER -> {
-              sound(R.raw.photo_alignment_outer, 1.0f)
+              sound(OriginalFeatureSounds.PhotoCue.OUTER)
               haptic(R.array.guided_photo_zone_outer_pattern)
             }
             AlignmentZone.NEAR -> {
-              sound(R.raw.photo_alignment_near, 1.0f)
+              sound(OriginalFeatureSounds.PhotoCue.NEAR)
               haptic(R.array.guided_photo_zone_near_pattern)
             }
             AlignmentZone.LOCKED -> {
-              sound(R.raw.photo_alignment_locked, 1.0f)
+              sound(OriginalFeatureSounds.PhotoCue.LOCKED)
               haptic(R.array.guided_photo_zone_locked_pattern)
             }
             AlignmentZone.NONE -> Unit
@@ -551,7 +552,7 @@ internal class GuidedPhotoDialog(
         GuidedPhotoController.Signal.CancelCountdown -> {
           stopSpeech()
           cancelled = true
-          sound(R.raw.photo_cancelled, 1.0f)
+          sound(OriginalFeatureSounds.PhotoCue.CANCELLED)
           haptic(R.array.guided_photo_cancel_pattern)
           status.setText(R.string.guided_photo_cancelled)
         }
@@ -609,7 +610,7 @@ internal class GuidedPhotoDialog(
     val destination = try { GuidedPhotoOutput.prepare(activity) }
       catch (_: Exception) { captureFailed(); return }
     output = destination
-    sound(R.raw.photo_shutter)
+    sound(OriginalFeatureSounds.PhotoCue.SHUTTER)
     haptic(R.array.guided_photo_capture_pattern)
     try {
       shutter.takePicture(destination.options(front), mainExecutor, object : ImageCapture.OnImageSavedCallback {
@@ -629,7 +630,7 @@ internal class GuidedPhotoDialog(
             againButton.isEnabled = true
             deleteButton.visibility = View.VISIBLE
             deleteButton.isEnabled = true
-            sound(R.raw.photo_saved)
+            sound(OriginalFeatureSounds.PhotoCue.SAVED)
             haptic(R.array.guided_photo_saved_pattern)
             message(activity.getString(R.string.guided_photo_saved))
           } catch (_: Exception) {
@@ -655,7 +656,7 @@ internal class GuidedPhotoDialog(
     finished = true
     cameraButton.isEnabled = true
     againButton.isEnabled = true
-    sound(R.raw.photo_error)
+    sound(OriginalFeatureSounds.PhotoCue.ERROR)
     haptic(R.array.guided_photo_error_pattern)
     message(activity.getString(R.string.guided_photo_save_failed))
   }
@@ -665,9 +666,9 @@ internal class GuidedPhotoDialog(
   }
 
   /** Plays auditory cue strictly through Meridian's global FeedbackController settings. */
-  private fun sound(resId: Int, rate: Float = 1.0f, volume: Float = 1.0f) {
-    TalkBackService.getInstance()?.feedbackController?.playAuditory(
-      resId, rate, volume, Performance.EVENT_ID_UNTRACKED)
+  private fun sound(cue: OriginalFeatureSounds.PhotoCue) {
+    TalkBackService.getInstance()?.feedbackController?.playAuditoryWithOriginalDefault(
+      cue.eventResId, cue.originalResId, cue.rate, 1.0f, false, Performance.EVENT_ID_UNTRACKED)
   }
 
   /** Plays haptic cue strictly through Meridian's global FeedbackController settings. */
@@ -706,7 +707,7 @@ internal class GuidedPhotoDialog(
     againButton.isEnabled = true
     output?.discard()
     output = null
-    sound(R.raw.photo_error)
+    sound(OriginalFeatureSounds.PhotoCue.ERROR)
     haptic(R.array.guided_photo_error_pattern)
     message(activity.getString(resource))
   }

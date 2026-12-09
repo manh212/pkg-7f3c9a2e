@@ -602,7 +602,8 @@ class ThemeSoundsFragment : TalkbackBaseFragment() {
         created.release()
       }
     } else {
-      val resId = context.resources.getIdentifier(item.resourceNames.first(), "raw", context.packageName)
+      val resId = OriginalFeatureSounds.originalResource(item.key)
+        ?: context.resources.getIdentifier(item.resourceNames.first(), "raw", context.packageName)
       if (resId != 0) playLibrarySound(resId)
     }
   }

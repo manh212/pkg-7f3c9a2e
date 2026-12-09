@@ -39,6 +39,38 @@ class BuiltInSoundThemesTest {
     }
   }
 
+  @Test fun bundledThemesKeepOriginalPhotoAndAssistantSoundsUnlessManuallyCustomized() {
+    val settings = prefs("original-feature-sounds")
+    val preserved = listOf("photo_shutter", "photo_countdown", "photo_alignment_locked",
+      "asst_wake_warm", "asst_success", "asst_ai_thinking")
+    for (id in BuiltInSoundThemes.ids) {
+      SoundThemes.activate(context, settings, id)
+      val theme = SoundThemes.active(context, settings)
+      val sounds = SoundThemes.soundFiles(theme)
+      val feedback = SoundThemes.feedback(context, settings)
+      for (key in preserved) {
+        assertTrue(key, sounds.containsKey(key))
+        assertFalse(key, feedback.soundPaths.containsKey(key))
+        val item = SoundThemes.SOUNDS.single { it.key == key }
+        assertNull(SoundThemes.soundFile(context, settings, item))
+        assertNull(SoundThemes.defaultSoundFile(theme, item))
+      }
+      assertTrue(feedback.soundPaths.containsKey("focus"))
+    }
+    SoundThemes.activate(context, settings, BuiltInSoundThemes.DEFAULT)
+    val theme = SoundThemes.active(context, settings)
+    val file = File(theme.directory, SoundThemes.fileName("photo_shutter", "wav", 73451L))
+    file.parentFile!!.mkdirs()
+    try {
+      file.writeBytes(byteArrayOf(1, 2, 3))
+      val playback = SoundThemes.feedback(context, settings).soundPaths
+      assertEquals(file.path, playback["photo_shutter"])
+      assertNull(playback["asst_success"])
+    } finally {
+      file.delete()
+    }
+  }
+
   @Test fun editsSurviveOriginalReinstallationAndResetRestoresOnlyThatTheme() {
     val prefs = prefs("edits")
     SoundThemes.activate(context, prefs, BuiltInSoundThemes.DEFAULT)
