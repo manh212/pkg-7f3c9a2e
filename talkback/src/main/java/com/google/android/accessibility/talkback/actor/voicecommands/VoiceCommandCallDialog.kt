@@ -112,7 +112,6 @@ object VoiceCommandCallDialog {
   }
 
   @JvmStatic
-  @JvmStatic
   fun buildCallAppGoal(
     appDisplayName: String,
     displayName: String,
@@ -129,6 +128,7 @@ object VoiceCommandCallDialog {
       "Tìm đúng người trong ứng dụng. Hỏi lại khi có nhiều người phù hợp. " + tail
   }
 
+  @JvmStatic
   fun launchCallApp(
     context: Context,
     app: VoiceCommandMessages.App,
