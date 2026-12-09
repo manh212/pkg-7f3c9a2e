@@ -65,6 +65,7 @@ import android.media.AudioManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Menu;
 import android.view.accessibility.AccessibilityEvent;
@@ -124,6 +125,7 @@ import com.google.android.accessibility.talkback.utils.VerbosityPreferences;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.FeatureSupport;
 import com.google.android.accessibility.utils.FormFactorUtils;
+import com.google.android.accessibility.utils.MessengerAccessibilityHelper;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.Role;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
@@ -179,7 +181,13 @@ public class SelectorController implements UserInputEventListener {
   private AccessibilityNodeInfo lastFocusedNode = null;
 
   private static final long SWITCH_AFTER_TOUCH_MS = 200;
+  private static final long MESSENGER_REPLY_RECOVERY_WINDOW_MS = 1400L;
+  private static final long MESSENGER_REPLY_RECOVERY_DELAY_MS = 100L;
   private final Runnable switchAfterTouch = this::applyPendingSwitch;
+  private final Runnable restoreMessengerReplyFocus = this::restoreMessengerReplyFocus;
+  private long messengerReplyEditorFocusedAt = -1L;
+  private int messengerReplyEditorWindowId = -1;
+  private @Nullable AccessibilityNodeInfo pendingMessengerReplyPlaceholder;
   private AccessibilityNodeInfo classifyingNode = null;
   private final Runnable switchAfterClassifying = this::switchAfterClassifying;
 
@@ -1442,11 +1450,14 @@ public class SelectorController implements UserInputEventListener {
     // Reset currentActionId to the default action.
     resetActionMenuToDefault();
 
+    handler.removeCallbacks(restoreMessengerReplyFocus);
     FocusActionInfo focusActionInfo = axFocused.focusActionInfo();
     if (focusActionInfo == null) {
-      LogUtils.w(TAG, "newItemFocused Return. FocusActionInfo is null");
+      handleUntrackedMessengerFocus(nodeInfo);
       return;
     }
+    messengerReplyEditorFocusedAt = -1L;
+    pendingMessengerReplyPlaceholder = null;
 
     if (!allowSwitchSettingByFocusChange(focusActionInfo)) {
       return;
@@ -1461,6 +1472,103 @@ public class SelectorController implements UserInputEventListener {
     } else {
       handler.removeCallbacks(switchAfterTouch);
       switchCurrentSetting(nodeInfo);
+    }
+  }
+
+  private void handleUntrackedMessengerFocus(@Nullable AccessibilityNodeInfo nodeInfo) {
+    if (nodeInfo == null
+        || !TextUtils.equals(
+            MessengerAccessibilityHelper.MESSENGER_PACKAGE, nodeInfo.getPackageName())) {
+      messengerReplyEditorFocusedAt = -1L;
+      pendingMessengerReplyPlaceholder = null;
+      return;
+    }
+    AccessibilityNodeInfoCompat node = AccessibilityNodeInfoCompat.wrap(nodeInfo);
+    if (node.isVisibleToUser() && node.isEditable()) {
+      messengerReplyEditorFocusedAt = SystemClock.uptimeMillis();
+      messengerReplyEditorWindowId = node.getWindowId();
+      pendingMessengerReplyPlaceholder = null;
+      if (touchActive) {
+        lastFocusedNode = nodeInfo;
+      } else {
+        switchCurrentSetting(nodeInfo);
+      }
+      return;
+    }
+    long elapsed = SystemClock.uptimeMillis() - messengerReplyEditorFocusedAt;
+    if (isMessengerReplyPlaceholder(node, elapsed, messengerReplyEditorWindowId)) {
+      pendingMessengerReplyPlaceholder = nodeInfo;
+      handler.postDelayed(restoreMessengerReplyFocus, MESSENGER_REPLY_RECOVERY_DELAY_MS);
+    } else {
+      messengerReplyEditorFocusedAt = -1L;
+      pendingMessengerReplyPlaceholder = null;
+    }
+  }
+
+  private static boolean isMessengerReplyPlaceholder(
+      @Nullable AccessibilityNodeInfoCompat node, long elapsed, int editorWindowId) {
+    if (node == null
+        || elapsed < 0L
+        || elapsed > MESSENGER_REPLY_RECOVERY_WINDOW_MS
+        || !TextUtils.equals(
+            MessengerAccessibilityHelper.MESSENGER_PACKAGE, node.getPackageName())
+        || !node.isVisibleToUser()
+        || node.isEditable()
+        || node.isScrollable()
+        || node.isLongClickable()
+        || node.getWindowId() != editorWindowId
+        || !TextUtils.isEmpty(node.getText())
+        || !TextUtils.isEmpty(node.getContentDescription())) {
+      return false;
+    }
+    CharSequence className = node.getClassName();
+    return TextUtils.equals(className, "android.view.ViewGroup")
+        || TextUtils.equals(className, "android.widget.FrameLayout");
+  }
+
+  @VisibleForTesting
+  static boolean shouldRecoverMessengerReplyFocus(
+      @Nullable AccessibilityNodeInfoCompat placeholder,
+      @Nullable AccessibilityNodeInfoCompat currentFocus,
+      @Nullable AccessibilityNodeInfoCompat inputFocus,
+      long elapsed,
+      int editorWindowId) {
+    return isMessengerReplyPlaceholder(placeholder, elapsed, editorWindowId)
+        && placeholder.equals(currentFocus)
+        && inputFocus != null
+        && TextUtils.equals(
+            MessengerAccessibilityHelper.MESSENGER_PACKAGE, inputFocus.getPackageName())
+        && inputFocus.getWindowId() == editorWindowId
+        && inputFocus.isVisibleToUser()
+        && inputFocus.isEnabled()
+        && inputFocus.isEditable()
+        && inputFocus.isFocused();
+  }
+
+  private void restoreMessengerReplyFocus() {
+    AccessibilityNodeInfo placeholderInfo = pendingMessengerReplyPlaceholder;
+    pendingMessengerReplyPlaceholder = null;
+    if (placeholderInfo == null) {
+      return;
+    }
+    AccessibilityNodeInfoCompat editor = accessibilityFocusMonitor.getInputFocus();
+    if (!shouldRecoverMessengerReplyFocus(
+        AccessibilityNodeInfoCompat.wrap(placeholderInfo),
+        accessibilityFocusMonitor.getAccessibilityFocus(false),
+        editor,
+        SystemClock.uptimeMillis() - messengerReplyEditorFocusedAt,
+        messengerReplyEditorWindowId)) {
+      return;
+    }
+    messengerReplyEditorFocusedAt = -1L;
+    if (pipeline.returnFeedback(
+        EVENT_ID_UNTRACKED,
+        Feedback.focus(
+            editor,
+            FocusActionInfo.builder()
+                .setSourceAction(FocusActionInfo.FOCUS_SYNCHRONIZATION)
+                .build()))) {
+      switchCurrentSetting(editor.unwrap());
     }
   }
 
@@ -1686,6 +1794,9 @@ public class SelectorController implements UserInputEventListener {
   }
 
   public void shutdown() {
+    handler.removeCallbacks(restoreMessengerReplyFocus);
+    pendingMessengerReplyPlaceholder = null;
+    messengerReplyEditorFocusedAt = -1L;
     handler.removeCallbacks(switchAfterTouch);
     cancelPageScroll();
     handler.removeCallbacks(switchAfterClassifying);

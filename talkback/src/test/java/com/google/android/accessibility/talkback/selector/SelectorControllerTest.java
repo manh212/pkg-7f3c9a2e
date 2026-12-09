@@ -22,6 +22,8 @@ import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.view.accessibility.AccessibilityNodeInfo;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.utils.MessengerAccessibilityHelper;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -73,6 +75,61 @@ public class SelectorControllerTest {
     AccessibilityNodeInfo childText = node(webContainer, "android.widget.TextView");
     assertTrue(keepsReadingControlInWebContent(webContainer));
     assertTrue(keepsReadingControlInWebContent(childText));
+  }
+
+  @Test
+  public void messengerReplyPlaceholderRecoversTheEditingFocus() {
+    AccessibilityNodeInfo placeholder = messengerNode("android.view.ViewGroup");
+    AccessibilityNodeInfo editor = messengerNode("android.widget.EditText");
+    editor.setEditable(true);
+    editor.setFocused(true);
+
+    assertTrue(
+        SelectorController.shouldRecoverMessengerReplyFocus(
+            AccessibilityNodeInfoCompat.wrap(placeholder),
+            AccessibilityNodeInfoCompat.wrap(placeholder),
+            AccessibilityNodeInfoCompat.wrap(editor),
+            450L,
+            editor.getWindowId()));
+  }
+
+  @Test
+  public void messengerReplyRecoveryRejectsStaleOrUnrelatedFocus() {
+    AccessibilityNodeInfo placeholder = messengerNode("android.view.ViewGroup");
+    AccessibilityNodeInfo editor = messengerNode("android.widget.EditText");
+    editor.setEditable(true);
+    editor.setFocused(true);
+    AccessibilityNodeInfoCompat target = AccessibilityNodeInfoCompat.wrap(placeholder);
+    AccessibilityNodeInfoCompat input = AccessibilityNodeInfoCompat.wrap(editor);
+    int windowId = editor.getWindowId();
+
+    assertFalse(
+        SelectorController.shouldRecoverMessengerReplyFocus(target, target, input, 1500L, windowId));
+    assertFalse(
+        SelectorController.shouldRecoverMessengerReplyFocus(
+            target,
+            AccessibilityNodeInfoCompat.wrap(messengerNode("android.widget.Button")),
+            input,
+            150L,
+            windowId));
+    placeholder.setContentDescription("Chọn cảm xúc");
+    assertFalse(
+        SelectorController.shouldRecoverMessengerReplyFocus(target, target, input, 150L, windowId));
+    placeholder.setContentDescription(null);
+    editor.setFocused(false);
+    assertFalse(
+        SelectorController.shouldRecoverMessengerReplyFocus(target, target, input, 150L, windowId));
+    editor.setFocused(true);
+    editor.setPackageName("com.other.app");
+    assertFalse(
+        SelectorController.shouldRecoverMessengerReplyFocus(target, target, input, 150L, windowId));
+  }
+
+  private static AccessibilityNodeInfo messengerNode(String className) {
+    AccessibilityNodeInfo result = node(null, className);
+    result.setPackageName(MessengerAccessibilityHelper.MESSENGER_PACKAGE);
+    result.setEnabled(true);
+    return result;
   }
 
   /** A node inside a web page: a text node within a container within the WebView. */
