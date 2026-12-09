@@ -1831,6 +1831,9 @@ public class FocusProcessorForLogicalNavigation {
       AccessibilityNodeInfoCompat pivot, NavigationAction navigationAction, EventId eventId) {
     boolean moved =
         pipeline.returnFeedback(eventId, Feedback.webDirectionHtml(pivot, navigationAction));
+    if (moved) {
+      Performance.getInstance().onNavigationWeb(eventId);
+    }
     if (!moved && navigationAction.targetType != NavigationTarget.TARGET_DEFAULT) {
       // WebActor.navigateToHtmlElement already announced end_of_page/start_of_page for non-default
       // HTML targets; record it so announceNativeElement won't speak the same message a second time.

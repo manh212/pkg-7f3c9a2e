@@ -542,7 +542,7 @@ class NavigationPcmCache(context: Context) {
     private const val MAX_EVER_QUEUED_KEYS = 8192
     private const val MAX_PENDING_AGE_MS = 1_200L
     /** Maximum utterance length eligible for background PCM prefetch. */
-    const val MAX_PREFETCH_TEXT_CHARS = 180
+    const val MAX_PREFETCH_TEXT_CHARS = 320
     // Khởi chạy tổng hợp PCM nền sớm hơn ngay sau khi dừng ngón tay để giảm WAITING_FOR_INPUT
     // và tăng tỷ lệ trúng cache PCM (rút ngắn COMPOSED -> FIRST_PCM về ~2-5 ms khi trúng cache).
     private const val INPUT_QUIET_MS = 12L

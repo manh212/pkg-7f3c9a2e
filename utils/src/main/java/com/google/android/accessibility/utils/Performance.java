@@ -288,6 +288,10 @@ public class Performance {
     if (navigationTrackingEnabled()) navigationLatency.navigationAction(eventId);
   }
 
+  public void onNavigationWeb(EventId eventId) {
+    if (navigationTrackingEnabled()) navigationLatency.markWeb(eventId);
+  }
+
   public void onNavigationPcmCacheResult(String utterance, boolean hit) {
     if (navigationTraceEnabled()) navigationLatency.cacheResult(utterance, hit);
   }

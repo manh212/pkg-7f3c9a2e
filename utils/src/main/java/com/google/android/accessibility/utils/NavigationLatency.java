@@ -21,6 +21,7 @@ final class NavigationLatency {
   private final Map<EventId, Trace> events = boundedMap();
   private final Map<String, Trace> utterances = boundedMap();
   private final Map<String, Statistics[]> statistics = new TreeMap<>();
+  private final Map<String, Statistics[]> splitStatistics = new TreeMap<>();
   private final Map<String, long[][]> violations = new TreeMap<>();
   private final ArrayDeque<Trace> traces = new ArrayDeque<>();
   private final ArrayDeque<String> stalls = new ArrayDeque<>();
@@ -88,6 +89,7 @@ final class NavigationLatency {
     String outcome = "pending";
     boolean interrupted;
     boolean navigation;
+    boolean web;
     long motionEnd = -1;
     Trace(EventId origin) {
       this.origin = origin;
@@ -127,6 +129,11 @@ final class NavigationLatency {
   synchronized void navigationAction(EventId eventId) {
     Trace trace = events.get(eventId);
     if (trace != null) trace.navigation = true;
+  }
+
+  synchronized void markWeb(EventId eventId) {
+    Trace trace = events.get(eventId);
+    if (trace != null) trace.web = true;
   }
 
   synchronized boolean hasNavigation(EventId eventId) {
@@ -212,6 +219,15 @@ final class NavigationLatency {
       return created;
     });
     values[stage.ordinal()].increment(elapsed);
+    if (trace.navigation) {
+      String bucket = trace.web ? "WEB" : "NATIVE";
+      Statistics[] splitValues = splitStatistics.computeIfAbsent(bucket, unused -> {
+        Statistics[] created = new Statistics[Stage.values().length];
+        for (int i = 0; i < created.length; i++) created[i] = new Statistics();
+        return created;
+      });
+      splitValues[stage.ordinal()].increment(elapsed);
+    }
     if (LatencyExperiments.Feature.TRACE.enabled()) {
       long[][] counts = violations.computeIfAbsent(label, unused -> new long[Stage.values().length][2]);
       if (elapsed > 20) counts[stage.ordinal()][0]++;
@@ -221,6 +237,7 @@ final class NavigationLatency {
 
   void display(Logger logger) {
     Map<String, Statistics[]> values = new TreeMap<>();
+    Map<String, Statistics[]> splitValues = new TreeMap<>();
     Map<String, long[][]> budgets = new TreeMap<>();
     List<String> rows = new ArrayList<>();
     List<String> capturedStalls;
@@ -235,6 +252,11 @@ final class NavigationLatency {
         long[][] countsCopy = new long[counts.length][2];
         for (int i = 0; i < counts.length; i++) countsCopy[i] = counts[i].clone();
         budgets.put(entry.getKey(), countsCopy);
+      }
+      for (Map.Entry<String, Statistics[]> entry : splitStatistics.entrySet()) {
+        Statistics[] copy = new Statistics[Stage.values().length];
+        for (int i = 0; i < copy.length; i++) copy[i] = entry.getValue()[i].snapshot();
+        splitValues.put(entry.getKey(), copy);
       }
       if (LatencyExperiments.Feature.TRACE.enabled()) {
         for (Trace trace : traces) {
@@ -273,6 +295,20 @@ final class NavigationLatency {
         }
       }
     }
+    if (!splitValues.isEmpty()) {
+      logger.log("== Navigation latency split (Native vs WebView) ==");
+      Stage[] keyStages = {
+        Stage.COMPOSED, Stage.QUEUED, Stage.FIRST_PCM, Stage.AUDIO_SUBMITTED, Stage.RESPONSE
+      };
+      for (Map.Entry<String, Statistics[]> entry : splitValues.entrySet()) {
+        for (Stage stage : keyStages) {
+          Statistics value = entry.getValue()[stage.ordinal()];
+          if (value.getCount() == 0) continue;
+          logger.log("NAVIGATION_%s/%s", entry.getKey(), stage);
+          Performance.displayStatistics(logger, value);
+        }
+      }
+    }
     if (!rows.isEmpty()) {
       logger.log("== Per-gesture latency trace (latest %d gestures) ==", rows.size());
       for (String row : rows) logger.log("%s", row);
@@ -291,6 +327,7 @@ final class NavigationLatency {
   synchronized void reset() {
     clearLinks();
     statistics.clear();
+    splitStatistics.clear();
     violations.clear();
     traces.clear();
     stalls.clear();

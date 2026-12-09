@@ -167,4 +167,32 @@ public class NavigationLatencyTest {
     assertFalse(output.contains("outcome=audio_submitted"));
     assertTrue(output.contains("AUDIO_SUBMITTED\n    missing=0, count=1, mean=60ms"));
   }
+  @Test
+  public void navigationSplit_separatesNativeAndWebStats() {
+    EventId nativeSwipe = new EventId(1000, Performance.EVENT_TYPE_GESTURE,
+        AccessibilityService.GESTURE_SWIPE_RIGHT);
+    latency.start(nativeSwipe);
+    latency.navigationAction(nativeSwipe);
+    now.set(1011);
+    latency.composed(nativeSwipe);
+    latency.queued(nativeSwipe, "native");
+    latency.audio("native", NavigationLatency.Stage.AUDIO_SUBMITTED, 1020);
+
+    EventId webSwipe = new EventId(2000, Performance.EVENT_TYPE_GESTURE,
+        AccessibilityService.GESTURE_SWIPE_LEFT);
+    latency.start(webSwipe);
+    latency.navigationAction(webSwipe);
+    latency.markWeb(webSwipe);
+    now.set(2039);
+    latency.composed(webSwipe);
+    latency.queued(webSwipe, "web");
+    latency.audio("web", NavigationLatency.Stage.AUDIO_SUBMITTED, 2067);
+
+    String output = report();
+    assertTrue(output.contains("== Navigation latency split (Native vs WebView) =="));
+    assertTrue(output.contains("NAVIGATION_NATIVE/COMPOSED\n    missing=0, count=1, mean=11ms"));
+    assertTrue(output.contains("NAVIGATION_NATIVE/AUDIO_SUBMITTED\n    missing=0, count=1, mean=20ms"));
+    assertTrue(output.contains("NAVIGATION_WEB/COMPOSED\n    missing=0, count=1, mean=39ms"));
+    assertTrue(output.contains("NAVIGATION_WEB/AUDIO_SUBMITTED\n    missing=0, count=1, mean=67ms"));
+  }
 }
