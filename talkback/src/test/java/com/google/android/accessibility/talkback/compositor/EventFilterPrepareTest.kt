@@ -84,6 +84,7 @@ class EventFilterPrepareTest {
   private lateinit var globalVariables: GlobalVariables
   private lateinit var eventFilter: EventFilter
   private lateinit var root: AccessibilityNodeInfoCompat
+  private lateinit var prev: AccessibilityNodeInfoCompat
   private lateinit var focused: AccessibilityNodeInfoCompat
   private lateinit var next: AccessibilityNodeInfoCompat
   /** A second, separate root in the same window, whose order holds neither [focused] nor [next]. */
@@ -110,7 +111,13 @@ class EventFilterPrepareTest {
       if (searchDirection == TraversalStrategy.SEARCH_FOCUS_FORWARD && pivot == focused) {
         return next
       }
+      if (searchDirection == TraversalStrategy.SEARCH_FOCUS_BACKWARD && pivot == focused) {
+        return prev
+      }
       if (searchDirection == TraversalStrategy.SEARCH_FOCUS_BACKWARD && pivot == next) {
+        return focused
+      }
+      if (searchDirection == TraversalStrategy.SEARCH_FOCUS_FORWARD && pivot == prev) {
         return focused
       }
       return null
@@ -318,6 +325,62 @@ class EventFilterPrepareTest {
     assertNull(PreparedFocusSpeech.peek(next, NavigationTarget.TARGET_HEADING))
   }
 
+  @Test
+  fun symmetricAdjacentTargetsAreBothPreparedEvenWithSecondAheadEnabled() {
+    TraversalTreeCache.put(root, OrderedTraversalStrategy(root))
+    EventFilter.setPreparedSpeechOptions(true, true)
+    eventFilter.setTargetPredictor(Predictor(local = false))
+    moveFocusTo(focused)
+    runMainQueueFor(150)
+    assertTrue("Forward target should be prepared", awaitPrepared(next))
+    assertTrue("Backward target should also be prepared", awaitPrepared(prev))
+  }
+
+  @Test
+  fun telegramChatRowIsEligibleForEarlyPreparation() {
+    val window = AccessibilityWindowInfo()
+    shadowOf(window).apply {
+      setId(WINDOW_ID)
+      setType(AccessibilityWindowInfo.TYPE_APPLICATION)
+      setActive(true)
+      setFocused(true)
+      setBoundsInScreen(Rect(0, 0, 1080, 2340))
+    }
+    val chatRoot = AccessibilityNodeInfo.obtain(View(context)).apply {
+      packageName = "tw.nekomimi.nekogram"
+      className = "android.widget.LinearLayout"
+      isVisibleToUser = true
+      setBoundsInScreen(Rect(0, 0, 1080, 2340))
+      ReflectionHelpers.setField(this, "mSourceNodeId", nextId++)
+      ReflectionHelpers.setField(this, "mWindowId", WINDOW_ID)
+      shadowOf(this).setAccessibilityWindowInfo(window)
+    }
+    shadowOf(window).setRoot(chatRoot)
+    val chatRow = AccessibilityNodeInfo.obtain(View(context)).apply {
+      packageName = "tw.nekomimi.nekogram"
+      className = "android.view.ViewGroup"
+      contentDescription = "Alice, Xin chào"
+      isVisibleToUser = true
+      isEnabled = true
+      isClickable = true
+      isFocusable = true
+      setBoundsInScreen(Rect(0, 200, 1080, 400))
+      ReflectionHelpers.setField(this, "mSourceNodeId", nextId++)
+      ReflectionHelpers.setField(this, "mWindowId", WINDOW_ID)
+      shadowOf(this).setAccessibilityWindowInfo(window)
+      shadowOf(this).setRefreshReturnValue(true)
+    }
+    shadowOf(chatRoot).addChild(chatRow)
+    val chatRowCompat = AccessibilityNodeInfoCompat.wrap(chatRow)
+    val chatRootCompat = AccessibilityNodeInfoCompat.wrap(chatRoot)
+    TraversalTreeCache.put(chatRootCompat, OrderedTraversalStrategy(chatRootCompat))
+    globalVariables.updateStateFromFocusedNode(chatRowCompat)
+    eventFilter.setTargetPredictor(Predictor(local = false))
+    moveFocusTo(chatRowCompat)
+    runMainQueueFor(100)
+    assertNotNull(PreparedFocusSpeech.peek(chatRowCompat, NavigationTarget.TARGET_DEFAULT))
+  }
+
   /** Moves focus to [node], driving the private `onFocusMoved` by reflection. */
   private fun moveFocusTo(node: AccessibilityNodeInfoCompat) {
     ReflectionHelpers.callInstanceMethod<Any>(
@@ -365,8 +428,9 @@ class EventFilterPrepareTest {
     }
     shadowOf(window).setRoot(rootInfo)
     root = AccessibilityNodeInfoCompat.wrap(rootInfo)
-    focused = child(window, rootInfo, "Focused item", Rect(0, 0, 1080, 200))
-    next = child(window, rootInfo, "Next item", Rect(0, 200, 1080, 400))
+    prev = child(window, rootInfo, "Previous item", Rect(0, 0, 1080, 200))
+    focused = child(window, rootInfo, "Focused item", Rect(0, 200, 1080, 400))
+    next = child(window, rootInfo, "Next item", Rect(0, 400, 1080, 600))
     // A second root in the same window, with no children: an order built from it holds
     // neither the focused item nor the next one.
     val otherRootInfo = AccessibilityNodeInfo.obtain(View(context)).apply {

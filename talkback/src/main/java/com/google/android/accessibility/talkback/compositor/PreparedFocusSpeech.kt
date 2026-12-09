@@ -49,7 +49,7 @@ object PreparedFocusSpeech {
   const val MIN_AGE_MS = 100L
 
   private const val NO_WINDOW_ID = -1
-  private const val MAX_PREPARED_ANNOUNCEMENTS = 4
+  private const val MAX_PREPARED_ANNOUNCEMENTS = 10
   private const val WINDOW_ACTIVATION_CHANGES =
     AccessibilityEvent.WINDOWS_CHANGE_ACTIVE or AccessibilityEvent.WINDOWS_CHANGE_FOCUSED
 

@@ -105,7 +105,7 @@ public class EventFilter {
 
   private static ThreadPoolExecutor createTargetReader() {
     ThreadPoolExecutor executor = new ThreadPoolExecutor(
-        1, 1, 2, TimeUnit.SECONDS, new ArrayBlockingQueue<>(1),
+        2, 2, 2, TimeUnit.SECONDS, new ArrayBlockingQueue<>(8),
         task -> {
           Thread thread = new Thread(task, "SwipeTargetReader");
           thread.setDaemon(true);
@@ -157,9 +157,9 @@ public class EventFilter {
    * How long after focus moves the announcements of the next and previous nodes are prepared: after
    * the app's focus event has been handled, and usually before the next swipe starts.
    */
-  private static final long PREPARE_DELAY_MS = 8;
+  private static final long PREPARE_DELAY_MS = 4;
   /** Yield between target preparations so a swipe is not queued behind a whole prefetch pass. */
-  private static final long PREPARE_STEP_DELAY_MS = 4;
+  private static final long PREPARE_STEP_DELAY_MS = 2;
   private static final long PREPARE_ORDER_RETRY_MS = 48;
 
   /**
@@ -520,6 +520,7 @@ public class EventFilter {
             && SystemClock.uptimeMillis() - failedFocusTime < 1000)) {
       return false;
     }
+    updatePreferredDirection(info);
     NavigationAction action = info.navigationAction;
     PreparedFocusSpeech.@Nullable Prepared prepared = !touch && action != null
         ? PreparedFocusSpeech.take(target, action.targetType, info.columnWrap) : null;
@@ -609,13 +610,7 @@ public class EventFilter {
     if (action == null || !shouldSpeakFocusEarly(info)) {
       return false;
     }
-    if (action.actionType == NavigationAction.DIRECTIONAL_NAVIGATION) {
-      if (action.searchDirection == TraversalStrategy.SEARCH_FOCUS_FORWARD) {
-        preferredDirectionIndex = 0;
-      } else if (action.searchDirection == TraversalStrategy.SEARCH_FOCUS_BACKWARD) {
-        preferredDirectionIndex = 1;
-      }
-    }
+    updatePreferredDirection(info);
     PreparedFocusSpeech.@Nullable Prepared prepared =
         PreparedFocusSpeech.take(focusedNode, action.targetType, info.columnWrap);
     AccessibilityNodeInfoCompat node;
@@ -753,6 +748,17 @@ public class EventFilter {
     return eventInterpreted;
   }
 
+  private void updatePreferredDirection(FocusActionInfo info) {
+    NavigationAction action = info.navigationAction;
+    if (action != null && action.actionType == NavigationAction.DIRECTIONAL_NAVIGATION) {
+      if (action.searchDirection == TraversalStrategy.SEARCH_FOCUS_FORWARD) {
+        preferredDirectionIndex = 0;
+      } else if (action.searchDirection == TraversalStrategy.SEARCH_FOCUS_BACKWARD) {
+        preferredDirectionIndex = 1;
+      }
+    }
+  }
+
   /** Whether focus set with {@code info} may be spoken early, before looking at its node. */
   private boolean shouldSpeakFocusEarly(FocusActionInfo info) {
     return info.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
@@ -819,11 +825,7 @@ public class EventFilter {
         || WebInterfaceUtils.supportsWebActions(node)) {
       return false;
     }
-    // A Telegram chat list row may still describe the conversation it showed before it was reused,
-    // until the app fills in its focus event.
-    if (TelegramChatCell.isDescribedOnFocus(node)) {
-      return false;
-    }
+
     int windowId = node.getWindowId();
     boolean isIme;
     if (windowId != -1 && windowId == cachedWindowTypeId) {
@@ -920,7 +922,9 @@ public class EventFilter {
       return;
     }
     int targetType = predictor.currentTargetType();
-    boolean prepareAudio = LatencyExperiments.Feature.PCM_ADJACENT.enabled();
+    // Foreground speech for the focused item is already captured passively by NavigationPcmCache,
+    // so skip queuing it on the background TTS engine and let adjacent targets synthesize first.
+    boolean prepareAudio = false;
     boolean storePreparedSpeech =
         (prepareAdjacentSpeechEnabled || prepareSecondAheadSpeechEnabled)
             && PreparedFocusSpeech.shouldPrepare(pivot);
@@ -1097,7 +1101,9 @@ public class EventFilter {
       preparationPass = null;
       return;
     }
-    handler.postDelayed(prepareNextSwipeTarget, PREPARE_STEP_DELAY_MS);
+    long stepDelay = (pass.distance == 1 && pass.directionIndex == 1 && pass.targetTypeIndex == 0)
+        ? 0L : PREPARE_STEP_DELAY_MS;
+    handler.postDelayed(prepareNextSwipeTarget, stepDelay);
   }
 
   /**

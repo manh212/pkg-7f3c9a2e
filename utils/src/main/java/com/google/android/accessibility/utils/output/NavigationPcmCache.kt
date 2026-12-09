@@ -171,9 +171,8 @@ class NavigationPcmCache(context: Context) {
         return@post
       }
       while (queue.size >= MAX_QUEUE_SIZE) {
-        // Keep up to 4 same-generation items (focused, forward+1, backward-1, forward+2) so
-        // adjacent and lookahead targets do not evict each other before synthesis starts.
-        queue.removeFirst()
+        // Evict the lowest-priority tail item instead of the nearest distance=1 head item.
+        queue.removeLast()
         note(Work.SUPERSEDED)
         BatteryUsageTracker.onPcmPrefetchWasted("superseded")
       }
@@ -310,8 +309,7 @@ class NavigationPcmCache(context: Context) {
   }
 
   private fun shouldYield(): Boolean =
-    LatencyExperiments.preparationInputIsActive(INPUT_QUIET_MS) ||
-      SystemClock.uptimeMillis() - foregroundStartedAt < INPUT_QUIET_MS
+    LatencyExperiments.preparationInputIsActive(INPUT_QUIET_MS)
 
   private fun cancelActiveRequest() {
     val request = active ?: return
@@ -535,7 +533,7 @@ class NavigationPcmCache(context: Context) {
     private val nextId = AtomicLong()
     private const val MAX_CACHE_BYTES = 32 * 1024 * 1024
     private const val MAX_CACHE_ENTRIES = 128
-    private const val MAX_QUEUE_SIZE = 4
+    private const val MAX_QUEUE_SIZE = 12
     const val MAX_PASSIVE_CAPTURE_TEXT_CHARS = 320
     // Q11a: bound for everQueuedKeys (see the field). Cleared on identity change and
     // when it reaches this size, so a long session cannot grow it without limit.
@@ -545,8 +543,8 @@ class NavigationPcmCache(context: Context) {
     const val MAX_PREFETCH_TEXT_CHARS = 320
     // Khởi chạy tổng hợp PCM nền sớm hơn ngay sau khi dừng ngón tay để giảm WAITING_FOR_INPUT
     // và tăng tỷ lệ trúng cache PCM (rút ngắn COMPOSED -> FIRST_PCM về ~2-5 ms khi trúng cache).
-    private const val INPUT_QUIET_MS = 12L
-    private const val RETRY_MS = 6L
+    private const val INPUT_QUIET_MS = 6L
+    private const val RETRY_MS = 4L
 
     // Khôi phục ngưỡng timeout theo hợp đồng kiểm thử NavigationPcmCacheTest (2s + 2ms/ký tự, tối
     // đa 4s) để giảm FAILURE_TIMEOUT trên các tin nhắn tiếng Việt dài.
