@@ -6348,6 +6348,17 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   @androidx.annotation.Keep
+  public boolean playOriginalEarcon(int soundResId, float volume) {
+    if (pipeline == null || feedbackController == null) {
+      return false;
+    }
+    feedbackController.playAuditoryWithOriginalDefault(
+        soundResId, soundResId, 1.0f, volume, true,
+        com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED);
+    return true;
+  }
+
+  @androidx.annotation.Keep
   public boolean vibratePattern(int vibrationResId) {
     if (pipeline == null) {
       return false;

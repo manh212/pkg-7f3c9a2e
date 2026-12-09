@@ -26,14 +26,16 @@ import org.robolectric.annotation.Implements
 class AssistantSoundEffectsTest {
   @Implements(value = TalkBackService::class, isInAndroidSdk = false)
   class FeedbackServiceShadow {
-    @Implementation fun playEarcon(resourceId: Int): Boolean {
+    @Implementation fun playOriginalEarcon(resourceId: Int, volume: Float): Boolean {
       played.add(resourceId)
+      volumes.add(volume)
       return true
     }
 
     companion object {
       var service: TalkBackService? = null
       val played = mutableListOf<Int>()
+      val volumes = mutableListOf<Float>()
       @Implementation @JvmStatic fun getInstance(): TalkBackService? = service
     }
   }
@@ -43,6 +45,7 @@ class AssistantSoundEffectsTest {
   @Before fun setUp() {
     FeedbackServiceShadow.service = Robolectric.buildService(TalkBackService::class.java).get()
     FeedbackServiceShadow.played.clear()
+    FeedbackServiceShadow.volumes.clear()
   }
 
   @After fun tearDown() {
@@ -80,6 +83,13 @@ class AssistantSoundEffectsTest {
     assertTrue(Modifier.isStatic(method.modifiers))
     method.invoke(null, context, success)
     assertEquals(listOf(R.raw.asst_success), FeedbackServiceShadow.played)
+  }
+
+  @Test fun originalAssistantVolumesAreUsedInsteadOfThemeVolume() {
+    AssistantSoundEffects.play(context, AssistantSoundEffects.Sound.WAKE_WARM)
+    AssistantSoundEffects.play(context, AssistantSoundEffects.Sound.AI_THINKING_PULSE)
+    assertEquals(listOf(R.raw.asst_wake_warm, R.raw.asst_ai_thinking), FeedbackServiceShadow.played)
+    assertEquals(listOf(0.88f, 0.65f), FeedbackServiceShadow.volumes)
   }
 
   @Test fun aSupersededCaptureCannotCloseTheNewMicrophoneSound() {

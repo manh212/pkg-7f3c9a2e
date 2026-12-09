@@ -422,6 +422,30 @@ public class FeedbackController {
     playSound(resId, rate, volume, /* ignoreVolumeAdjustment= */ false, eventId);
   }
 
+  public void playAuditoryWithOriginalDefault(
+      int eventResId,
+      int originalResId,
+      float rate,
+      float volume,
+      boolean withHaptic,
+      @Nullable EventId eventId) {
+    if (eventResId == 0 || originalResId == 0 || feedbackSuppressed) {
+      return;
+    }
+    if (withHaptic) {
+      playSoundHaptic(eventResId, eventId);
+    }
+    @Nullable String selected = customSoundPath(eventResId);
+    if (!mAuditoryEnabled
+        || muteSoundsWhileRingerSilent(mContext)
+        || isMuted(mMutedAuditoryNames, eventResId)
+        || ThemeSounds.NONE.equals(selected)) {
+      return;
+    }
+    float adjustedVolume = volume * mVolumeAdjustment;
+    playFromPool(-eventResId, originalResId, selected, rate, adjustedVolume, adjustedVolume);
+  }
+
   /** The ringer can mute sound effects without silencing screen-reader speech. */
   public static boolean muteSoundsWhileRingerSilent(Context context) {
     if (!SharedPreferencesUtils.getSharedPreferences(context)
@@ -533,6 +557,16 @@ public class FeedbackController {
   }
 
   private void playFromPool(int resId, float rate, float leftVolume, float rightVolume) {
+    playFromPool(resId, resId, customSoundPath(resId), rate, leftVolume, rightVolume);
+  }
+
+  private void playFromPool(
+      int cacheKey,
+      int playbackResId,
+      @Nullable String path,
+      float rate,
+      float leftVolume,
+      float rightVolume) {
     // A NaN rate or volume makes noise in SoundPool, and filled the low-latency output with it.
     if (!Float.isFinite(rate) || !Float.isFinite(leftVolume) || !Float.isFinite(rightVolume)) {
       LogUtils.w(
@@ -541,18 +575,17 @@ public class FeedbackController {
       leftVolume = Float.isFinite(leftVolume) ? leftVolume : 0f;
       rightVolume = Float.isFinite(rightVolume) ? rightVolume : 0f;
     }
-    @Nullable String path = customSoundPath(resId);
     if (mLowLatencyAudio
         && !LowLatencyAudio.isMicrophoneInUse()
-        && playLowLatency(resId, path, rate, leftVolume, rightVolume)) {
+        && playLowLatency(playbackResId, path, rate, leftVolume, rightVolume)) {
       return;
     }
     BatteryUsageTracker.onEarconPlayed();
-    int soundId = mSoundIds.get(resId);
-    if (soundId != 0 && !TextUtils.equals(path, mLoadedPaths.get(resId))) {
+    int soundId = mSoundIds.get(cacheKey);
+    if (soundId != 0 && !TextUtils.equals(path, mLoadedPaths.get(cacheKey))) {
       // The user chose another sound since this one was loaded.
       mSoundPool.unload(soundId);
-      mSoundIds.delete(resId);
+      mSoundIds.delete(cacheKey);
       soundId = 0;
     }
 
@@ -561,9 +594,9 @@ public class FeedbackController {
     } else {
       // The sound could not be played from the cache. Start loading the sound into the
       // SoundPool for future use, and play it as soon as it has loaded.
-      soundId = path != null ? mSoundPool.load(path, 1) : mSoundPool.load(mContext, resId, 1);
-      mSoundIds.put(resId, soundId);
-      mLoadedPaths.put(resId, path);
+      soundId = path != null ? mSoundPool.load(path, 1) : mSoundPool.load(mContext, playbackResId, 1);
+      mSoundIds.put(cacheKey, soundId);
+      mLoadedPaths.put(cacheKey, path);
       if (soundId != 0) {
         mPendingPlays.put(soundId, new float[] {leftVolume, rightVolume, rate});
       }

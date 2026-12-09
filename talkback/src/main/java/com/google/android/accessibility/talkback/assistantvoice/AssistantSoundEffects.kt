@@ -56,7 +56,7 @@ object AssistantSoundEffects {
   @JvmStatic
   fun play(context: Context, sound: Sound) {
     if (isInActiveCall(context.applicationContext)) return
-    TalkBackService.getInstance()?.playEarcon(sound.rawResId)
+    TalkBackService.getInstance()?.playOriginalEarcon(sound.rawResId, sound.volume)
   }
 
   fun captureStarted(context: Context): Long {
