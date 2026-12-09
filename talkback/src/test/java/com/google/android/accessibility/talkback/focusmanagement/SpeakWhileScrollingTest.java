@@ -143,6 +143,27 @@ public final class SpeakWhileScrollingTest {
   }
 
   @Test
+  public void tallPivotWaitsLongerForFirstScrollEvent() {
+    int moving = FocusProcessorForLogicalNavigation.LIST_MOVING;
+    int stopped = FocusProcessorForLogicalNavigation.LIST_STOPPED;
+    int notScrolled = FocusProcessorForLogicalNavigation.LIST_NOT_SCROLLED;
+    // Standard pivot gives up at 110 ms with no scroll events.
+    assertEquals(
+        notScrolled,
+        FocusProcessorForLogicalNavigation.watchedListState(110, 0, 110, false, false));
+    // Tall pivot filling the list waits up to 200 ms for a slow app's first scroll event.
+    assertEquals(
+        moving, FocusProcessorForLogicalNavigation.watchedListState(110, 0, 110, false, true));
+    assertEquals(
+        moving, FocusProcessorForLogicalNavigation.watchedListState(160, 0, 160, false, true));
+    assertEquals(
+        notScrolled, FocusProcessorForLogicalNavigation.watchedListState(200, 0, 200, false, true));
+    // Once a scroll event arrives, stop detection behaves normally.
+    assertEquals(
+        stopped, FocusProcessorForLogicalNavigation.watchedListState(160, 1, 32, false, true));
+  }
+
+  @Test
   public void oneEventListStopsAFrameAfterItsEvent() {
     int moving = FocusProcessorForLogicalNavigation.LIST_MOVING;
     int stopped = FocusProcessorForLogicalNavigation.LIST_STOPPED;

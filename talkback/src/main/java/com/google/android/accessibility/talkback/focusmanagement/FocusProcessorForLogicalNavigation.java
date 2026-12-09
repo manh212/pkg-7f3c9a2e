@@ -4835,6 +4835,7 @@ public class FocusProcessorForLogicalNavigation {
   private static final long MOVING_CHECK_MS = 16;
   private static final long MAX_MOVING_WAIT_MS = 140;
   private static final long NO_MOVE_WAIT_MS = 110;
+  private static final long FILLS_LIST_NO_MOVE_WAIT_MS = 200;
   private static final long STOPPED_MS = 32;
 
   /**
@@ -5712,13 +5713,17 @@ public class FocusProcessorForLogicalNavigation {
       @ListState
       int state =
           watchedListState(
-              elapsed, events, uptime - lastScrollEventUptime, scrollOfOneEventList);
+              elapsed,
+              events,
+              uptime - lastScrollEventUptime,
+              scrollOfOneEventList,
+              track.pivotFillsList);
       // A pivot taller than the list shows no next item until the list stops; its scroll events
       // show it slowing down sooner than the quiet time after them.
       if (state == LIST_MOVING
           && track.pivotFillsList
-          && ((events > 0 && (!listStillMoving() || elapsed >= MAX_FILLS_LIST_SETTLE_MS))
-              || elapsed >= MAX_AUTO_SCROLL_SETTLE_MS)) {
+          && events > 0
+          && (!listStillMoving() || elapsed >= MAX_FILLS_LIST_SETTLE_MS)) {
         state = LIST_STOPPED;
       }
       if (state == LIST_MOVING && confirmedTerminalScroll(track)) {
@@ -5854,8 +5859,25 @@ public class FocusProcessorForLogicalNavigation {
   @VisibleForTesting
   static @ListState int watchedListState(
       long elapsed, int events, long sinceLastEvent, boolean oneEventList) {
+    return watchedListState(
+        elapsed, events, sinceLastEvent, oneEventList, /* pivotFillsList= */ false);
+  }
+
+  /**
+   * As {@link #watchedListState(long, int, long, boolean)}, waiting longer for the first scroll
+   * event when {@code pivotFillsList} is true so tall items (such as long chat messages) do not
+   * prematurely give up before a slow app emits its first scroll event.
+   */
+  @VisibleForTesting
+  static @ListState int watchedListState(
+      long elapsed,
+      int events,
+      long sinceLastEvent,
+      boolean oneEventList,
+      boolean pivotFillsList) {
     if (events <= 0) {
-      return elapsed >= NO_MOVE_WAIT_MS ? LIST_NOT_SCROLLED : LIST_MOVING;
+      long noMoveWaitMs = pivotFillsList ? FILLS_LIST_NO_MOVE_WAIT_MS : NO_MOVE_WAIT_MS;
+      return elapsed >= noMoveWaitMs ? LIST_NOT_SCROLLED : LIST_MOVING;
     }
     if (sinceLastEvent >= LIST_STOPPED_MS
         || elapsed >= WATCH_MAX_MS
