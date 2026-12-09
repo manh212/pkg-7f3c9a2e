@@ -223,8 +223,8 @@ public class FocusProcessorForLogicalNavigation {
 
   // System-wide fast reveal for already-attached off-screen list items (ACTION_SHOW_ON_SCREEN).
   private static final int ATTACHED_REVEAL_MAX_NODES = 250;
-  private static final long ATTACHED_REVEAL_POLL_MS = 24;
-  private static final int ATTACHED_REVEAL_MAX_POLLS = 5;
+  private static final long ATTACHED_REVEAL_POLL_MS = 8;
+  private static final int ATTACHED_REVEAL_MAX_POLLS = 15;
 
   /** Most items that previous container steps back over to reach the start of a container. */
   private static final int MAX_CONTAINER_START_STEPS = 500;
@@ -257,6 +257,9 @@ public class FocusProcessorForLogicalNavigation {
 
   /** The scroll whose list a node is being followed for, which decides when to search. */
   private @Nullable AutoScrollCallback trackedCallback;
+
+  /** Immediate wakeup callback for the active {@link #trackScroll} loop on scroll events. */
+  private static @Nullable Runnable activeScrollWakeup;
 
   /** Whether the list had sent no scroll event for a while when the last auto scroll started. */
   private boolean scrollStartedQuiet;
@@ -353,6 +356,10 @@ public class FocusProcessorForLogicalNavigation {
     }
     previousScrollStep = lastScrollStep;
     lastScrollStep = step;
+    Runnable wakeup = activeScrollWakeup;
+    if (wakeup != null) {
+      wakeup.run();
+    }
   }
   private final ArrayDeque<PendingNavigation> orderQueue = new ArrayDeque<>();
   private boolean orderPending;
@@ -2875,31 +2882,25 @@ public class FocusProcessorForLogicalNavigation {
       }
     }
 
-    if ((target != null) && navigationAction.shouldScroll) {
+    // A plain swipe to an already-visible target with no off-screen text can focus first and
+    // slide the item on screen behind the speech, avoiding pre-focus IPC edge checks and letting
+    // the app emit TYPE_VIEW_ACCESSIBILITY_FOCUSED before starting any scroll animation.
+    boolean focusBeforeEnsureOnScreen =
+        target != null
+            && navigationAction.shouldScroll
+            && navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
+            && navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
+            && target.isVisibleToUser()
+            && !hasTextOffScreen(target);
+
+    if ((target != null) && navigationAction.shouldScroll && !focusBeforeEnsureOnScreen) {
       boolean scrolled =
           ensureOnScreen(
               target,
               navigationAction.searchDirection,
               reusableWindowTraversalStrategy(traversalStrategy, rootNode, target),
               eventId);
-      // REFERTO If ensureOnScreen caused scrolling, we need use the scroll callback
-      // to set focus on the next node (from the pivot) inside scrollable parent. This is helpful
-      // to find focus that was invisible before scrolling.
-      // A plain swipe already knows its target, which is in the tree because it is at least partly
-      // on screen. Focus it now and let the scroll finish behind the speech, instead of waiting
-      // about 200 ms for the scroll event and searching again. Other targets, such as headings and
-      // table cells, still search again after the scroll. A target with text off screen is not
-      // focused first: it is scrolled into view first and focused after the scroll, so the app's
-      // focus event comes after the scroll and includes the text.
-      boolean focusBeforeScrollEnds =
-          scrolled
-              && navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
-              && navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
-              && target.isVisibleToUser()
-              && !hasTextOffScreen(target);
-      if (focusBeforeScrollEnds) {
-        scrollCallback = null;
-      } else if (scrolled
+      if (scrolled
           && (scrollCallback == null || !scrollCallback.assumeScrollSuccess())) {
         // REFERTO Framework might not send TYPE_VIEW_SCROLLED event back after
         // ensureOnScreen. Register a scrollCallBack may make the scroll timeout and thus
@@ -2920,7 +2921,12 @@ public class FocusProcessorForLogicalNavigation {
       if (linkIndexToFocus >= 0) {
         // Announce the single link feedback instead of a11y focus feedback.
         announceSingleLinkFocused(LinkUtils.getLinkText(target, linkIndexToFocus), eventId);
-        return setAccessibilityFocusInternal(target, navigationAction, linkIndexToFocus, eventId);
+        boolean focused =
+            setAccessibilityFocusInternal(target, navigationAction, linkIndexToFocus, eventId);
+        if (focused && focusBeforeEnsureOnScreen) {
+          ensureOnScreenAfterFocus(target, navigationAction.searchDirection, eventId);
+        }
+        return focused;
       } else {
         boolean focused =
             setAccessibilityFocusInternal(
@@ -2935,6 +2941,9 @@ public class FocusProcessorForLogicalNavigation {
           TraversalTreeCache.clear("focus failed");
           return navigateToDefaultOrMacroGranularityTarget(
               pivot, ignoreDescendantsOfPivot, navigationAction, htmlActionFailed, eventId);
+        }
+        if (focused && focusBeforeEnsureOnScreen) {
+          ensureOnScreenAfterFocus(target, navigationAction.searchDirection, eventId);
         }
         return focused;
       }
@@ -4111,6 +4120,30 @@ public class FocusProcessorForLogicalNavigation {
     return false;
   }
 
+  private void ensureOnScreenAfterFocus(
+      @NonNull AccessibilityNodeInfoCompat node,
+      @SearchDirection int searchDirection,
+      EventId eventId) {
+    boolean isRtl = WindowUtils.isScreenLayoutRTL(service);
+    ScrollableNodeInfo scrollableNodeInfo =
+        ScrollableNodeInfo.findScrollableNodeForDirection(
+            searchDirection, /* pivot= */ node, /* includeSelf= */ false, isRtl);
+    if (scrollableNodeInfo == null) {
+      return;
+    }
+    AccessibilityNodeInfoCompat scrollableNode = scrollableNodeInfo.getNode();
+    if (TraversalStrategyUtils.isLogicalDirection(searchDirection)
+        && HomeScreenPages.isWorkspace(service, scrollableNode)) {
+      return;
+    }
+    if (!isClearOfEdges(
+        AccessibilityNodeInfoUtils.getNodeBoundsInScreen(node),
+        AccessibilityNodeInfoUtils.getNodeBoundsInScreen(scrollableNode))) {
+      scrollCallback = null;
+      ensureOnScreenInternal(scrollableNode, node, eventId);
+    }
+  }
+
   private boolean ensureOnScreenInternal(
       AccessibilityNodeInfoCompat scrollableNode,
       AccessibilityNodeInfoCompat nodeToFocus,
@@ -4801,7 +4834,7 @@ public class FocusProcessorForLogicalNavigation {
         track.watchItems(pivot, contentUp);
       }
       trackedCallback = callback;
-      earlyScrollCheckHandler.postDelayed(() -> trackScroll(track), FIRST_TRACK_CHECK_MS);
+      scheduleTrackScroll(track, FIRST_TRACK_CHECK_MS);
     }
     return scrolled;
   }
@@ -4835,7 +4868,7 @@ public class FocusProcessorForLogicalNavigation {
   private static final long MOVING_CHECK_MS = 16;
   private static final long MAX_MOVING_WAIT_MS = 140;
   private static final long NO_MOVE_WAIT_MS = 110;
-  private static final long FILLS_LIST_NO_MOVE_WAIT_MS = 200;
+  private static final long FILLS_LIST_NO_MOVE_WAIT_MS = 250;
   private static final long STOPPED_MS = 32;
 
   /**
@@ -5683,7 +5716,22 @@ public class FocusProcessorForLogicalNavigation {
     }
   }
 
+  private void scheduleTrackScroll(ScrollTrack track, long delayMs) {
+    final Runnable tick = () -> trackScroll(track);
+    activeScrollWakeup =
+        () -> {
+          if (scrollCallback != track.callback) {
+            activeScrollWakeup = null;
+            return;
+          }
+          earlyScrollCheckHandler.removeCallbacks(tick);
+          earlyScrollCheckHandler.post(tick);
+        };
+    earlyScrollCheckHandler.postDelayed(tick, delayMs);
+  }
+
   private void trackScroll(ScrollTrack track) {
+    activeScrollWakeup = null;
     if (scrollCallback != track.callback) {
       return;
     }
@@ -5717,7 +5765,7 @@ public class FocusProcessorForLogicalNavigation {
               events,
               uptime - lastScrollEventUptime,
               scrollOfOneEventList,
-              track.pivotFillsList);
+              track.pivotFillsList || track.itemCutAtStart);
       // A pivot taller than the list shows no next item until the list stops; its scroll events
       // show it slowing down sooner than the quiet time after them.
       if (state == LIST_MOVING
@@ -5730,7 +5778,7 @@ public class FocusProcessorForLogicalNavigation {
         state = LIST_STOPPED;
       }
       if (state == LIST_MOVING) {
-        earlyScrollCheckHandler.postDelayed(() -> trackScroll(track), POLL_FRAME_MS);
+        scheduleTrackScroll(track, POLL_FRAME_MS);
         return;
       }
       trackedCallback = null;

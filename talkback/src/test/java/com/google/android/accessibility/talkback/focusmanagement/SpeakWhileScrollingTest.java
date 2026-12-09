@@ -151,13 +151,13 @@ public final class SpeakWhileScrollingTest {
     assertEquals(
         notScrolled,
         FocusProcessorForLogicalNavigation.watchedListState(110, 0, 110, false, false));
-    // Tall pivot filling the list waits up to 200 ms for a slow app's first scroll event.
+    // Tall or edge-clipped pivot waits up to 250 ms for a slow app's first scroll event.
     assertEquals(
         moving, FocusProcessorForLogicalNavigation.watchedListState(110, 0, 110, false, true));
     assertEquals(
-        moving, FocusProcessorForLogicalNavigation.watchedListState(160, 0, 160, false, true));
+        moving, FocusProcessorForLogicalNavigation.watchedListState(249, 0, 249, false, true));
     assertEquals(
-        notScrolled, FocusProcessorForLogicalNavigation.watchedListState(200, 0, 200, false, true));
+        notScrolled, FocusProcessorForLogicalNavigation.watchedListState(250, 0, 250, false, true));
     // Once a scroll event arrives, stop detection behaves normally.
     assertEquals(
         stopped, FocusProcessorForLogicalNavigation.watchedListState(160, 1, 32, false, true));
