@@ -257,6 +257,10 @@ object PluginManager {
         !MeridianLauncherIntegration.isLauncher(manifest)) {
         throw IOException("Invalid Meridian Launcher package")
       }
+      if (expectedPluginId == MeridianSmsIntegration.PLUGIN_ID &&
+        !MeridianSmsIntegration.isSms(manifest)) {
+        throw IOException("Invalid Meridian SMS package")
+      }
       if (manifest.dex.isNotEmpty()) {
         val dexFile = resolveSafe(staging, manifest.dex)
         if (!dexFile.isFile || !sha256(dexFile).equals(manifest.dexSha256, ignoreCase = true)) {

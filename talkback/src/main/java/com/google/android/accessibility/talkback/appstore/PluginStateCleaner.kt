@@ -73,6 +73,7 @@ object PluginStateCleaner {
     KeyboardModule.syncComponents(app)
     VnspeakIntegration.syncService(app)
     MeridianLauncherIntegration.syncLauncher(app)
+    MeridianSmsIntegration.syncSms(app)
     RecorderIntegration.syncRecorder(app)
   }
 

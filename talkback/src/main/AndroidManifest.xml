@@ -55,6 +55,11 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Required to place a call to a phone number dictated as a voice command. -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_MMS" />
+    <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
 
     <!-- Required for haptic feedback. -->
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -276,6 +281,93 @@
                 <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name="com.google.android.accessibility.talkback.appstore.MeridianSmsActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/meridian_sms_title"
+            android:launchMode="singleTask"
+            android:process=":meridian_sms"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="com.google.android.accessibility.talkback.appstore.MeridianSmsThreadActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/meridian_sms_title"
+            android:process=":meridian_sms"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SENDTO" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sms" />
+                <data android:scheme="smsto" />
+                <data android:scheme="mms" />
+                <data android:scheme="mmsto" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name="com.google.android.accessibility.talkback.appstore.MeridianSmsReceiver"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS"
+            android:process=":meridian_sms">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_DELIVER" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name="com.google.android.accessibility.talkback.appstore.MeridianMmsReceiver"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_WAP_PUSH"
+            android:process=":meridian_sms">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER" />
+                <data android:mimeType="application/vnd.wap.mms-message" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name="com.google.android.accessibility.talkback.appstore.MeridianSmsActionReceiver"
+            android:enabled="false"
+            android:exported="false"
+            android:process=":meridian_sms">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name="com.google.android.accessibility.talkback.appstore.MeridianSmsRespondService"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE"
+            android:process=":meridian_sms">
+            <intent-filter>
+                <action android:name="android.intent.action.RESPOND_VIA_MESSAGE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="sms" />
+                <data android:scheme="smsto" />
+                <data android:scheme="mms" />
+                <data android:scheme="mmsto" />
+            </intent-filter>
+        </service>
 
         <activity
             android:name="com.google.android.accessibility.talkback.appstore.LauncherVoiceSearchActivity"
