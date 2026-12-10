@@ -602,4 +602,74 @@ public final class SpeakWhileScrollingTest {
     }
     return node;
   }
+
+  @Test
+  public void ensureOnScreenAfterFocusOnlyTriggersNearEdges() {
+    Rect list = new Rect(0, 200, 1280, 2500);
+    // Comfortably inside the list: no redundant ACTION_SHOW_ON_SCREEN on every chat-list swipe.
+    assertFalse(
+        FocusProcessorForLogicalNavigation.needsEnsureOnScreenAfterFocus(
+            new Rect(0, 1800, 1280, 2020), list, 48));
+    assertFalse(
+        FocusProcessorForLogicalNavigation.needsEnsureOnScreenAfterFocus(
+            new Rect(0, 2020, 1280, 2240), list, 48));
+    // Touching or clipped at the bottom edge: must ensure on screen.
+    assertTrue(
+        FocusProcessorForLogicalNavigation.needsEnsureOnScreenAfterFocus(
+            new Rect(0, 2280, 1280, 2500), list, 48));
+    // Touching or clipped at the top edge: must ensure on screen.
+    assertTrue(
+        FocusProcessorForLogicalNavigation.needsEnsureOnScreenAfterFocus(
+            new Rect(0, 200, 1280, 420), list, 48));
+    // Full-viewport tall item: already spans the list height, no edge ensure needed.
+    assertFalse(
+        FocusProcessorForLogicalNavigation.needsEnsureOnScreenAfterFocus(
+            new Rect(0, 200, 1280, 2500), list, 48));
+  }
+
+  @Test
+  public void skipsOrderBuildWhenLeafTallItemStillFillsListAlone() {
+    AccessibilityNodeInfo listRaw = AccessibilityNodeInfo.obtain();
+    listRaw.setBoundsInScreen(new Rect(0, 0, 1280, 2772));
+    AccessibilityNodeInfo tallRaw = AccessibilityNodeInfo.obtain();
+    tallRaw.setBoundsInScreen(new Rect(0, 0, 1280, 2772));
+    tallRaw.setVisibleToUser(true);
+    shadowOf(listRaw).addChild(tallRaw);
+
+    AccessibilityNodeInfoCompat list = AccessibilityNodeInfoCompat.wrap(listRaw);
+    AccessibilityNodeInfoCompat tall = AccessibilityNodeInfoCompat.wrap(tallRaw);
+
+    assertTrue(
+        FocusProcessorForLogicalNavigation.shouldSkipOrderBuildForStillFillingItem(
+            list, tall, new Rect(0, 0, 1280, 2772), /* forward= */ true));
+
+    // Once a visible sibling appears past the tall item, order build must NOT be skipped.
+    AccessibilityNodeInfo nextRaw = AccessibilityNodeInfo.obtain();
+    nextRaw.setBoundsInScreen(new Rect(0, 2700, 1280, 2900));
+    nextRaw.setVisibleToUser(true);
+    shadowOf(listRaw).addChild(nextRaw);
+
+    assertFalse(
+        FocusProcessorForLogicalNavigation.shouldSkipOrderBuildForStillFillingItem(
+            list, tall, new Rect(0, 0, 1280, 2772), /* forward= */ true));
+
+    // Non-leaf item filling the list must NOT skip order build (could have newly visible children).
+    AccessibilityNodeInfo list2Raw = AccessibilityNodeInfo.obtain();
+    list2Raw.setBoundsInScreen(new Rect(0, 0, 1280, 2772));
+    AccessibilityNodeInfo containerRaw = AccessibilityNodeInfo.obtain();
+    containerRaw.setBoundsInScreen(new Rect(0, 0, 1280, 2772));
+    containerRaw.setVisibleToUser(true);
+    AccessibilityNodeInfo innerRaw = AccessibilityNodeInfo.obtain();
+    innerRaw.setBoundsInScreen(new Rect(0, 100, 1280, 300));
+    innerRaw.setVisibleToUser(true);
+    shadowOf(list2Raw).addChild(containerRaw);
+    shadowOf(containerRaw).addChild(innerRaw);
+
+    assertFalse(
+        FocusProcessorForLogicalNavigation.shouldSkipOrderBuildForStillFillingItem(
+            AccessibilityNodeInfoCompat.wrap(list2Raw),
+            AccessibilityNodeInfoCompat.wrap(containerRaw),
+            new Rect(0, 0, 1280, 2772),
+            /* forward= */ true));
+  }
 }

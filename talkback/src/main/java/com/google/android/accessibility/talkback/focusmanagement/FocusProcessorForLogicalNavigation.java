@@ -236,7 +236,7 @@ public class FocusProcessorForLogicalNavigation {
   private static final int FILLS_LIST_SETTLE_CHECKS = 6;
   private static final long FILLS_LIST_QUIET_MS = 16L;
   private static final long MAX_AUTO_SCROLL_SETTLE_MS = 120L;
-  private static final long MAX_FILLS_LIST_SETTLE_MS = 48L;
+  private static final long MAX_FILLS_LIST_SETTLE_MS = 32L;
   private int navigationSerial;
 
   // A consumed scroll callback can still have its focus search posted for the next frame.
@@ -404,7 +404,7 @@ public class FocusProcessorForLogicalNavigation {
     this.compositor = compositor;
     this.globalVariables = globalVariables;
     scrollAhead = new ScrollAhead(this);
-    ScrollAhead.setEnabled(false);
+    ScrollAhead.setEnabled(true);
     isWindowNavigationSupported = !FormFactorUtils.isAndroidTv();
     filterWindowForWindowNavigation = new WindowNavigationFilter(service, searchState);
   }
@@ -4160,6 +4160,24 @@ public class FocusProcessorForLogicalNavigation {
     return false;
   }
 
+  private static final int ENSURE_ON_SCREEN_EDGE_MARGIN_DP = 16;
+
+  @VisibleForTesting
+  static boolean needsEnsureOnScreenAfterFocus(Rect node, Rect list, int edgeMarginPx) {
+    if (node.isEmpty() || list.isEmpty()) {
+      return false;
+    }
+    int margin = Math.max(0, edgeMarginPx);
+    boolean verticalClipped =
+        node.height() < list.height() - margin
+            && (node.top < list.top + margin || node.bottom > list.bottom - margin);
+    if (verticalClipped) {
+      return true;
+    }
+    return node.width() < list.width() - margin
+        && (node.left < list.left + margin || node.right > list.right - margin);
+  }
+
   private void ensureOnScreenAfterFocus(
       @NonNull AccessibilityNodeInfoCompat node,
       @SearchDirection int searchDirection,
@@ -4176,9 +4194,11 @@ public class FocusProcessorForLogicalNavigation {
         && HomeScreenPages.isWorkspace(service, scrollableNode)) {
       return;
     }
-    if (!isClearOfEdges(
+    int edgeMarginPx = Math.round(ENSURE_ON_SCREEN_EDGE_MARGIN_DP * density());
+    if (needsEnsureOnScreenAfterFocus(
         AccessibilityNodeInfoUtils.getNodeBoundsInScreen(node),
-        AccessibilityNodeInfoUtils.getNodeBoundsInScreen(scrollableNode))) {
+        AccessibilityNodeInfoUtils.getNodeBoundsInScreen(scrollableNode),
+        edgeMarginPx)) {
       scrollCallback = null;
       ensureOnScreenInternal(scrollableNode, node, eventId);
     }
@@ -5792,12 +5812,16 @@ public class FocusProcessorForLogicalNavigation {
       }
     }
     if (track.watchItems) {
-      if (focusNextItemIfShown(track, elapsed)) {
+      int events = scrollEventCount - scrollStartEventCount;
+      // Avoid hammering the app with uninterruptible descendant prefetches every 8 ms while a
+      // viewport-filling item has not yet emitted its first scroll event.
+      boolean waitForFirstTallScrollEvent =
+          track.pivotFillsList && events == 0 && elapsed < NO_MOVE_WAIT_MS;
+      if (!waitForFirstTallScrollEvent && focusNextItemIfShown(track, elapsed)) {
         return;
       }
       // Another scroll only once this one has ended, which its scroll events show; meanwhile the
       // next item is focused the moment it comes on screen.
-      int events = scrollEventCount - scrollStartEventCount;
       @ListState
       int state =
           watchedListState(
@@ -7597,7 +7621,25 @@ public class FocusProcessorForLogicalNavigation {
     // that was never focused. Declared here (outside the nodeToFocus == null block) because
     // the settle check and the final focus target below also use it as the pivot.
     AccessibilityNodeInfoCompat searchPivot = focusBeforeScroll;
-    if (nodeToFocus == null) {
+    boolean hadScrollMovementBeforeOrder =
+        sourceAction.isPrevScrolled
+            || (scrollDeltaSumY != scrollStartDeltaSumY)
+            || (scrollEventCount != scrollStartEventCount);
+    boolean skipOrderBuild =
+        nodeToFocus == null
+            && validAccessibilityFocus
+            && sourceAction.shouldScroll
+            && sourceAction.targetType == NavigationTarget.TARGET_DEFAULT
+            && isMoveToNextOrPreviousItem(sourceAction)
+            && hadScrollMovementBeforeOrder
+            && shouldSkipOrderBuildForStillFillingItem(
+                scrolledNode,
+                focusBeforeScroll,
+                previousRect,
+                TraversalStrategyUtils.getLogicalDirection(
+                        sourceAction.searchDirection, WindowUtils.isScreenLayoutRTL(service))
+                    == SEARCH_FOCUS_FORWARD);
+    if (nodeToFocus == null && !skipOrderBuild) {
       long[] orderWork = Performance.getInstance().beginNavigationWork();
       long scrollBuildStart = SystemClock.uptimeMillis();
       boolean scrollBudgetExceeded = false;
@@ -7827,6 +7869,22 @@ public class FocusProcessorForLogicalNavigation {
     }
 
     setAccessibilityFocusInternal(nodeToFocus, navigationAction, eventId);
+  }
+
+  @VisibleForTesting
+  static boolean shouldSkipOrderBuildForStillFillingItem(
+      AccessibilityNodeInfoCompat scrolledNode,
+      AccessibilityNodeInfoCompat pivot,
+      Rect pivotBounds,
+      boolean forward) {
+    if (!fillsList(pivotBounds, scrolledNode) || pivot.getChildCount() != 0) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat item = itemOf(pivot, scrolledNode);
+    if (item == null || !item.equals(pivot)) {
+      return false;
+    }
+    return !hasItemBeyond(scrolledNode, item, pivotBounds, forward);
   }
 
   private static boolean fillsList(Rect pivotBounds, AccessibilityNodeInfoCompat list) {

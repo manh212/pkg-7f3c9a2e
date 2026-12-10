@@ -175,6 +175,7 @@ import com.google.android.accessibility.talkback.flags.Flags;
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor;
 import com.google.android.accessibility.talkback.focusmanagement.FocusFeedbackMapper;
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForLogicalNavigation;
+import com.google.android.accessibility.talkback.focusmanagement.ScrollAhead;
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForScreenStateChange;
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration;
 import com.google.android.accessibility.talkback.focusmanagement.FocusTextInsideItems;
@@ -1567,6 +1568,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     } else if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
       FocusProcessorForLogicalNavigation.clearNativeScrollPosition();
     }
+    ScrollAhead.onAccessibilityEvent(event);
     if (scriptHost != null) {
       scriptHost.onAccessibilityEvent(event);
     }
@@ -2033,6 +2035,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       return true;
     }
     if (keyEvent.getAction() == KeyEvent.ACTION_DOWN) {
+      ScrollAhead.cancelAll("key event");
       RecentUserInput.mark();
         if (gestureController != null) {
         gestureController.onUserInputStarted();
@@ -2652,6 +2655,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this)
         || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this)) return false;
     if (voiceCommandActor != null) voiceCommandActor.onUserInteraction();
+    ScrollAhead.cancelAll("gesture");
     LatencyExperiments.onInput();
     if (backgroundEventGate != null) {
       backgroundEventGate.onUserInput();
