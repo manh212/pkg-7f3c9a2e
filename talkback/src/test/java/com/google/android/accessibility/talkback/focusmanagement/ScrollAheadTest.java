@@ -21,6 +21,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Rect;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.Test;
@@ -311,5 +312,41 @@ public final class ScrollAheadTest {
         FocusProcessorForLogicalNavigation.isTallClippedItem(
             new Rect(0, 2572, 1280, 2772), new Rect(0, 0, 1280, 200), list));
     assertEquals(3, ScrollAhead.MAX_TALL_CLIPPED_PAGES);
+  }
+
+  private static AccessibilityNodeInfoCompat makeNode(Rect screenBounds, Rect parentBounds) {
+    AccessibilityNodeInfoCompat n = AccessibilityNodeInfoCompat.obtain();
+    n.setBoundsInScreen(screenBounds);
+    if (parentBounds != null) {
+      n.setBoundsInParent(parentBounds);
+    }
+    return n;
+  }
+
+  @Test
+  public void pivotFillingListRecognizesTallClippedPostUnderToolbars() {
+    AccessibilityNodeInfoCompat list = makeNode(new Rect(0, 0, 1280, 2772), null);
+    // Tall chat post clipped by top toolbar (y=240) and bottom bar (y=2540): 2300/2772 = 83%
+    Rect tallClippedRect = new Rect(0, 240, 1280, 2540);
+    AccessibilityNodeInfoCompat tallClipped =
+        makeNode(tallClippedRect, new Rect(0, 0, 1280, 6144));
+    assertTrue(
+        FocusProcessorForLogicalNavigation.isPivotFillingList(
+            tallClipped, tallClippedRect, list));
+
+    // Tall chat post whose boundsInParent is also clipped to the visible 80% viewport
+    Rect tallVisibleRect = new Rect(0, 260, 1280, 2500);
+    AccessibilityNodeInfoCompat tallVisibleOnly =
+        makeNode(tallVisibleRect, new Rect(0, 0, 1280, 2240));
+    assertTrue(
+        FocusProcessorForLogicalNavigation.isPivotFillingList(
+            tallVisibleOnly, tallVisibleRect, list));
+
+    // Normal short message at the bottom of the list must NOT count as filling the list
+    Rect shortRect = new Rect(0, 2300, 1280, 2540);
+    AccessibilityNodeInfoCompat shortItem =
+        makeNode(shortRect, new Rect(0, 0, 1280, 240));
+    assertFalse(
+        FocusProcessorForLogicalNavigation.isPivotFillingList(shortItem, shortRect, list));
   }
 }

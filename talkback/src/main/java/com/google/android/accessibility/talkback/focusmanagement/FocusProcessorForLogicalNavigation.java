@@ -7817,7 +7817,7 @@ public class FocusProcessorForLogicalNavigation {
       if (nodeToFocus == null) {
         Rect newRect = getBoundsAfterScroll(searchPivot);
         long nowUptime = SystemClock.uptimeMillis();
-        boolean pivotFillsList = fillsList(newRect, scrolledNode);
+        boolean pivotFillsList = isPivotFillingList(searchPivot, newRect, scrolledNode);
         long settleBudgetMs =
             pivotFillsList ? MAX_FILLS_LIST_SETTLE_MS : MAX_AUTO_SCROLL_SETTLE_MS;
         boolean withinSettleBudget = (nowUptime - lastAutoScrollUptime) < settleBudgetMs;
@@ -7977,9 +7977,29 @@ public class FocusProcessorForLogicalNavigation {
   }
 
   /**
+   * Returns whether {@code pivot} effectively fills {@code list} after scrolling, including tall
+   * items whose screen bounds are clipped by overlaid toolbars or bottom bars so {@link
+   * #fillsList(Rect, AccessibilityNodeInfoCompat)} alone would falsely report {@code false}.
+   */
+  @VisibleForTesting
+  static boolean isPivotFillingList(
+      @NonNull AccessibilityNodeInfoCompat pivot,
+      @NonNull Rect pivotBounds,
+      @NonNull AccessibilityNodeInfoCompat list) {
+    if (fillsList(pivotBounds, list)) {
+      return true;
+    }
+    Rect listBounds = new Rect();
+    list.getBoundsInScreen(listBounds);
+    Rect pivotParentBounds = new Rect();
+    pivot.getBoundsInParent(pivotParentBounds);
+    return isTallClippedItem(pivotBounds, pivotParentBounds, listBounds);
+  }
+
+  /**
    * Returns whether a clipped item is tall enough to behave like a viewport-filling item during
    * auto-scroll (either its unclipped parent height is at least the list height, or its visible
-   * height covers at least 85% of the list viewport).
+   * height covers at least 75% of the list viewport).
    */
   @VisibleForTesting
   static boolean isTallClippedItem(Rect pivotBounds, Rect pivotParentBounds, Rect listBounds) {
@@ -7988,7 +8008,7 @@ public class FocusProcessorForLogicalNavigation {
     }
     int listHeight = listBounds.height();
     return (!pivotParentBounds.isEmpty() && pivotParentBounds.height() >= listHeight)
-        || (!pivotBounds.isEmpty() && pivotBounds.height() >= (listHeight * 85) / 100);
+        || (!pivotBounds.isEmpty() && pivotBounds.height() >= (listHeight * 75) / 100);
   }
 
   @VisibleForTesting
