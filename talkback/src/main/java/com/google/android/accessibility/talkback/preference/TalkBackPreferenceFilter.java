@@ -324,6 +324,9 @@ public class TalkBackPreferenceFilter {
     if ("pref_file_manager_tool".equals(key)) {
       return PluginManager.isInstalled(context, "meridian_file_manager");
     }
+    if ("pref_radio_tool".equals(key)) {
+      return PluginManager.isInstalled(context, "meridian_radio");
+    }
     return !hideKey(key);
   }
 

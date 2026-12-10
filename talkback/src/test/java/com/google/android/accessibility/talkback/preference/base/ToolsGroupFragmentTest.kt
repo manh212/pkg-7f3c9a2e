@@ -32,6 +32,8 @@ class ToolsGroupFragmentTest {
   private val tools = listOf(
     Tool("meridian_recorder", "pref_recorder_tool", "Ghi âm và quay video"),
     Tool("casio_calculator", "pref_calculator_tool", "Máy tính"),
+    Tool("meridian_file_manager", "pref_file_manager_tool", "Quản lý tệp"),
+    Tool("meridian_radio", "pref_radio_tool", "Radio Meridian"),
   )
 
   @Before fun setUp() {
@@ -61,7 +63,12 @@ class ToolsGroupFragmentTest {
       .put("schema", 1).put("id", tool.id).put("type", "app")
       .put("versionCode", 14).put("minHostApi", 15)
       .put("dex", "classes.dex").put("dexSha256", "0".repeat(64))
-      .put("entryClass", if (tool.id == "meridian_recorder") "vn.ghiam.cuocgoi.MainActivity" else "test.Calculator")
+      .put("entryClass", when (tool.id) {
+        "meridian_recorder" -> "vn.ghiam.cuocgoi.MainActivity"
+        "meridian_radio" -> "com.apk.radio.RadioPlugin"
+        "meridian_file_manager" -> "com.lephuong.filemanager.FileManagerPlugin"
+        else -> "test.Calculator"
+      })
       .toString())
     File(root, "state.json").writeText(JSONObject().put("active", 14).toString())
     assertTrue(PluginManager.isInstalled(activity, tool.id))
@@ -96,7 +103,7 @@ class ToolsGroupFragmentTest {
         if (tool.id == "meridian_recorder") "vn.ghiam.cuocgoi.MainActivity" else PluginAppActivity::class.java.name,
         intent.component?.className,
       )
-      if (tool.id == "casio_calculator") assertEquals(tool.id, intent.getStringExtra(PluginAppActivity.EXTRA_PLUGIN_ID))
+      if (tool.id != "meridian_recorder") assertEquals(tool.id, intent.getStringExtra(PluginAppActivity.EXTRA_PLUGIN_ID))
       assertNull(intent.action)
     }
   }
@@ -110,8 +117,9 @@ class ToolsGroupFragmentTest {
       install(tool)
       controller.resume()
       assertTrue(row.isVisible)
-      val other = tools.single { it != tool }
-      assertFalse(requireNotNull(fragment.findPreference<Preference>(other.key)).isVisible)
+      tools.filter { it != tool }.forEach { other ->
+        assertFalse(requireNotNull(fragment.findPreference<Preference>(other.key)).isVisible)
+      }
       controller.pause()
       root(tool).deleteRecursively()
       controller.resume()
