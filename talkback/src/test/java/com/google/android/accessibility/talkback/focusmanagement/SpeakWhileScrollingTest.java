@@ -625,6 +625,15 @@ public final class SpeakWhileScrollingTest {
     assertFalse(
         FocusProcessorForLogicalNavigation.needsEnsureOnScreenAfterFocus(
             new Rect(0, 200, 1280, 2500), list, 48));
+    // Extra-tall clipped item arriving partway down the viewport (full layout height > list height):
+    // skip ACTION_SHOW_ON_SCREEN and let ScrollAhead advance smoothly without a competing scroll.
+    assertFalse(
+        FocusProcessorForLogicalNavigation.needsEnsureOnScreenAfterFocus(
+            new Rect(0, 641, 1280, 2500), new Rect(0, 0, 1280, 4200), list, 48));
+    // Ordinary item clipped at the bottom edge (full layout height <= list height): still ensure.
+    assertTrue(
+        FocusProcessorForLogicalNavigation.needsEnsureOnScreenAfterFocus(
+            new Rect(0, 2280, 1280, 2500), new Rect(0, 0, 1280, 400), list, 48));
   }
 
   @Test

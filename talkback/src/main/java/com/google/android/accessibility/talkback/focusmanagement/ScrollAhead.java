@@ -52,6 +52,9 @@ public final class ScrollAhead {
   /** Most pages scrolled ahead of one focused item. */
   @VisibleForTesting static final int MAX_PAGES = 3;
 
+  /** Most scroll-ahead pages allowed for an extra-tall item clipped at the list edge. */
+  @VisibleForTesting static final int MAX_TALL_CLIPPED_PAGES = 2;
+
   /** Focus that a move to the previous item placed this recently is scrolled ahead backward. */
   private static final long BACKWARD_MOVE_MS = 5000;
 
@@ -311,7 +314,13 @@ public final class ScrollAhead {
     int minRemainPx =
         Math.round(MIN_REMAIN_DP * navigationDensity());
     @Nullable ScrollAheadPlan plan =
-        navigation.planScrollAhead(node, minRemainPx, forward, nextShown, /* allowTallClipped= */ pages == 0);
+        navigation.planScrollAhead(
+            node,
+            minRemainPx,
+            forward,
+            nextShown,
+            /* allowTallClipped= */ pages < MAX_TALL_CLIPPED_PAGES,
+            pages);
     if (plan == null) {
       if (nextShown[0] && pages > 0) {
         LogUtils.d(

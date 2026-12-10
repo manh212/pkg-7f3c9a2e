@@ -505,6 +505,17 @@ public class FocusProcessorForLogicalNavigation {
       boolean forward,
       boolean[] nextShown,
       boolean allowTallClipped) {
+    return planScrollAhead(
+        focused, minRemainPx, forward, nextShown, allowTallClipped, /* tallClippedPages= */ 0);
+  }
+
+  @Nullable ScrollAheadPlan planScrollAhead(
+      AccessibilityNodeInfoCompat focused,
+      int minRemainPx,
+      boolean forward,
+      boolean[] nextShown,
+      boolean allowTallClipped,
+      int tallClippedPages) {
     nextShown[0] = false;
     @SearchDirection
     int searchDirection =
@@ -588,7 +599,13 @@ public class FocusProcessorForLogicalNavigation {
     if (!staysAfterPage(itemBounds, listBounds, page, minRemainPx, forward)
         && !(allowTallClipped
             && staysAfterPageForTallClippedItem(
-                itemBounds, itemParentBounds, listBounds, page, minRemainPx, forward))) {
+                itemBounds,
+                itemParentBounds,
+                listBounds,
+                page,
+                minRemainPx,
+                forward,
+                tallClippedPages))) {
       LogUtils.d(
           TAG,
           "Not scrolling ahead: a page (%s) could scroll the item at %s out of the list at %s.",
@@ -625,27 +642,62 @@ public class FocusProcessorForLogicalNavigation {
   }
 
   /**
-   * Allows a single safe scroll-ahead page when a tall item (such as a multi-screen chat message)
-   * is clipped at the list edge in screen coordinates, provided its full parent height is tall
-   * enough that at least {@code minRemainPx} remains on screen after one page.
+   * Allows safe scroll-ahead pages when a tall item (such as a multi-screen chat message) is
+   * clipped at the list edge in screen coordinates, provided its full parent height guarantees that
+   * at least {@code minRemainPx} remains on screen after the next page.
    */
   @VisibleForTesting
   static boolean staysAfterPageForTallClippedItem(
       Rect item, Rect itemParentBounds, Rect list, int pagePx, int minRemainPx, boolean forward) {
-    if (item.isEmpty() || itemParentBounds.isEmpty() || list.isEmpty()) {
+    return staysAfterPageForTallClippedItem(
+        item, itemParentBounds, list, pagePx, minRemainPx, forward, /* pagesScrolled= */ 0);
+  }
+
+  @VisibleForTesting
+  static boolean staysAfterPageForTallClippedItem(
+      Rect item,
+      Rect itemParentBounds,
+      Rect list,
+      int pagePx,
+      int minRemainPx,
+      boolean forward,
+      int pagesScrolled) {
+    if (item.isEmpty() || itemParentBounds.isEmpty() || list.isEmpty() || pagesScrolled < 0) {
       return false;
     }
-    if (pagePx > 0 && pagePx > list.height() - minRemainPx) {
+    if (pagePx > list.height()) {
+      return false;
+    }
+    boolean clippedAtTrailingEdge =
+        forward ? item.bottom >= list.bottom - minRemainPx : item.top <= list.top + minRemainPx;
+    if (!clippedAtTrailingEdge) {
       return false;
     }
     int page = pagePx > 0 ? pagePx : list.height();
-    int requiredHeight = list.height() + page + minRemainPx;
-    if (itemParentBounds.height() < requiredHeight) {
+    if (pagesScrolled == 0) {
+      boolean leadingEdgeVisible = forward ? item.top > list.top : item.bottom < list.bottom;
+      if (leadingEdgeVisible) {
+        if (itemParentBounds.height() <= list.height()) {
+          return false;
+        }
+        int safePage = pagePx > 0 ? pagePx : list.height() + minRemainPx;
+        int extentFromLeadingEdge =
+            forward
+                ? (item.top - list.top) + itemParentBounds.height()
+                : (list.bottom - item.bottom) + itemParentBounds.height();
+        return extentFromLeadingEdge >= safePage + minRemainPx;
+      }
+      int requiredHeight = list.height() + page + minRemainPx;
+      return itemParentBounds.height() >= requiredHeight;
+    }
+    // For a follow-up scroll-ahead page on an extra-tall clipped item, require the item to be
+    // taller than 2x the list viewport and still have at least minRemainPx left after the page.
+    int minExtraTallHeight = 2 * list.height();
+    if (itemParentBounds.height() <= minExtraTallHeight) {
       return false;
     }
-    return forward
-        ? item.bottom >= list.bottom - minRemainPx
-        : item.top <= list.top + minRemainPx;
+    int requiredHeight = (pagesScrolled + 1) * page + minRemainPx;
+    return itemParentBounds.height() >= requiredHeight;
   }
 
   /** Returns the item of {@code list} that holds {@code node}, or null if it isn't near one. */
@@ -4164,7 +4216,19 @@ public class FocusProcessorForLogicalNavigation {
 
   @VisibleForTesting
   static boolean needsEnsureOnScreenAfterFocus(Rect node, Rect list, int edgeMarginPx) {
+    return needsEnsureOnScreenAfterFocus(node, /* nodeInParent= */ null, list, edgeMarginPx);
+  }
+
+  @VisibleForTesting
+  static boolean needsEnsureOnScreenAfterFocus(
+      Rect node, @Nullable Rect nodeInParent, Rect list, int edgeMarginPx) {
     if (node.isEmpty() || list.isEmpty()) {
+      return false;
+    }
+    // Skip ACTION_SHOW_ON_SCREEN for items whose full layout height exceeds the list viewport:
+    // they cannot fit on screen at once, and issuing an ensure-on-screen scroll right after focus
+    // adds an extra scroll animation that competes with ScrollAhead.
+    if (nodeInParent != null && !nodeInParent.isEmpty() && nodeInParent.height() > list.height()) {
       return false;
     }
     int margin = Math.max(0, edgeMarginPx);
@@ -4194,9 +4258,12 @@ public class FocusProcessorForLogicalNavigation {
         && HomeScreenPages.isWorkspace(service, scrollableNode)) {
       return;
     }
+    Rect nodeInParent = new Rect();
+    node.getBoundsInParent(nodeInParent);
     int edgeMarginPx = Math.round(ENSURE_ON_SCREEN_EDGE_MARGIN_DP * density());
     if (needsEnsureOnScreenAfterFocus(
         AccessibilityNodeInfoUtils.getNodeBoundsInScreen(node),
+        nodeInParent,
         AccessibilityNodeInfoUtils.getNodeBoundsInScreen(scrollableNode),
         edgeMarginPx)) {
       scrollCallback = null;

@@ -229,7 +229,69 @@ public final class ScrollAheadTest {
   }
 
   @Test
+  public void tallClippedItemAllowsSecondScrollAheadPageOnlyAboveTwoViewports() {
+    Rect list = new Rect(0, 0, 1280, 2772);
+    // Tall post (4200 px) arriving with its top visible at y=641: allowed on page 1, not page 2.
+    Rect arrivingOnScreen = new Rect(0, 641, 1280, 2772);
+    Rect mediumTallParent = new Rect(0, 0, 1280, 4200);
+    assertTrue(
+        FocusProcessorForLogicalNavigation.staysAfterPageForTallClippedItem(
+            arrivingOnScreen, mediumTallParent, list, /* pagePx= */ 0, /* minRemainPx= */ 144, true, 0));
+    assertFalse(
+        FocusProcessorForLogicalNavigation.staysAfterPageForTallClippedItem(
+            new Rect(0, 0, 1280, 2772),
+            mediumTallParent,
+            list,
+            /* pagePx= */ 2200,
+            /* minRemainPx= */ 144,
+            true,
+            1));
+
+    // Extra-tall post (5800 px > 2x list height): allowed on page 2 with learned or full-viewport page.
+    Rect extraTallParent = new Rect(0, 0, 1280, 5800);
+    assertTrue(
+        FocusProcessorForLogicalNavigation.staysAfterPageForTallClippedItem(
+            new Rect(0, 0, 1280, 2772),
+            extraTallParent,
+            list,
+            /* pagePx= */ 2500,
+            /* minRemainPx= */ 144,
+            true,
+            1));
+    assertTrue(
+        FocusProcessorForLogicalNavigation.staysAfterPageForTallClippedItem(
+            new Rect(0, 0, 1280, 2772),
+            extraTallParent,
+            list,
+            /* pagePx= */ 0,
+            /* minRemainPx= */ 144,
+            true,
+            1));
+    // Full-viewport RecyclerView page (2700 px) on a 6144 px post must also be allowed.
+    assertTrue(
+        FocusProcessorForLogicalNavigation.staysAfterPageForTallClippedItem(
+            new Rect(0, 0, 1280, 2772),
+            new Rect(0, 0, 1280, 6144),
+            list,
+            /* pagePx= */ 2700,
+            /* minRemainPx= */ 144,
+            true,
+            1));
+    // Item barely above 2x viewport (5600 px) with unknown page (2772 px) must not risk scrolling off.
+    assertFalse(
+        FocusProcessorForLogicalNavigation.staysAfterPageForTallClippedItem(
+            new Rect(0, 0, 1280, 2772),
+            new Rect(0, 0, 1280, 5600),
+            list,
+            /* pagePx= */ 0,
+            /* minRemainPx= */ 144,
+            true,
+            1));
+  }
+
+  @Test
   public void maxPagesIsBoundedForFocusStability() {
     assertTrue(ScrollAhead.MAX_PAGES >= 1 && ScrollAhead.MAX_PAGES <= 3);
+    assertTrue(ScrollAhead.MAX_TALL_CLIPPED_PAGES >= 1 && ScrollAhead.MAX_TALL_CLIPPED_PAGES <= 2);
   }
 }
