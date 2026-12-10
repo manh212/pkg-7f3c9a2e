@@ -9,6 +9,8 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.text.TextUtils;
+import android.util.Log;
+import android.widget.Toast;
 import android.view.Display;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
@@ -721,7 +723,16 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
 
   private void dispatch(AccessibilityGestureEvent event) {
     if (active && !com.google.android.accessibility.talkback.pause.PauseController.isPaused()) {
-      service.onGesture(event);
+      try {
+        service.onGesture(event);
+      } catch (RuntimeException error) {
+        if (LogUtils.isEnabled()) {
+          LogUtils.e(TAG, error, "Gesture action failed: %d", event.getGestureId());
+        } else {
+          Log.e(TAG, "Gesture action failed: " + event.getGestureId(), error);
+        }
+        handler.post(() -> Toast.makeText(service, R.string.gesture_action_failed, Toast.LENGTH_SHORT).show());
+      }
     }
   }
 
@@ -868,8 +879,14 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
       return;
     }
     beginTransition(TouchInteractionController.STATE_TOUCH_EXPLORING);
-    try { controller.requestTouchExploration(); }
-    catch (RuntimeException error) { fail("requesting touch exploration", error); }
+    try {
+      controller.requestTouchExploration();
+    } catch (IllegalStateException error) {
+      LogUtils.w(TAG, "Touch exploration request rejected: %s", error);
+      recoverTransition("touch exploration request rejected");
+    } catch (RuntimeException error) {
+      fail("requesting touch exploration", error);
+    }
   }
 
   private void endVirtualOverlayExploration() {

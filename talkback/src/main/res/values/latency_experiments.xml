@@ -4,6 +4,7 @@
   <string name="title_latency_start_session" translatable="false">Đo độ trễ trong 10 giây</string>
   <string name="title_latency_fast_double_tap" translatable="false">Phản hồi nhanh khi nhấn đúp</string>
   <string name="fast_double_tap_failed" translatable="false">Không thể bật phản hồi nhanh khi nhấn đúp trên thiết bị này.</string>
+  <string name="gesture_action_failed" translatable="false">Không thực hiện được thao tác. Hãy thử lại.</string>
   <string name="title_latency_stationary_touch_delay" translatable="false">Thời gian chờ đọc khi giữ yên một ngón</string>
   <string name="summary_latency_stationary_touch_delay" translatable="false">Áp dụng khi bật xoay hai ngón, cử chỉ mở rộng hoặc phản hồi nhanh khi nhấn đúp.</string>
   <string name="title_latency_motion_preprepare" translatable="false">Chuẩn bị trước theo hướng vuốt (Mức 1)</string>

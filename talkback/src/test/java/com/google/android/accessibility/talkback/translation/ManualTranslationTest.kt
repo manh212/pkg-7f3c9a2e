@@ -17,8 +17,11 @@
 package com.google.android.accessibility.talkback.translation
 
 import android.app.Application
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.commands.Commands
@@ -39,12 +42,16 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.LooperMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "vi")
+@LooperMode(LooperMode.Mode.PAUSED)
 class ManualTranslationTest {
   private val app: Application = RuntimeEnvironment.getApplication()
   private val prefs by lazy { SharedPreferencesUtils.getSharedPreferences(app) }
+
+  private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
   @Before
   fun setUp() {
@@ -126,14 +133,19 @@ class ManualTranslationTest {
 
     activity.inputEditText.setText("Hello world")
     activity.translateButton.performClick()
+    idle()
 
     assertEquals("en", capturedFrom)
     assertEquals("vi", capturedTo)
-    assertEquals(View.VISIBLE, activity.resultView.visibility)
-    assertEquals(activity.getString(R.string.translation_manual_translating), activity.resultView.text.toString())
+    assertEquals(View.GONE, activity.resultView.visibility)
+    assertEquals(View.VISIBLE, activity.cancelButton.visibility)
+    assertEquals(activity.getString(R.string.translation_manual_translating), activity.statusView.text.toString())
 
     pendingCallback?.invoke(Translator.Result.Done(Translation("Xin chào thế giới", "en", "vi")))
+    idle()
     assertEquals("Xin chào thế giới", activity.resultView.text.toString())
+    assertEquals(activity.getString(R.string.translation_manual_completed), activity.statusView.text.toString())
+    assertEquals(View.GONE, activity.cancelButton.visibility)
     assertTrue(activity.copyButton.isEnabled)
 
     activity.copyButton.performClick()
@@ -142,6 +154,7 @@ class ManualTranslationTest {
 
     // Start a second request and clear before completion to verify cancellation + reset.
     activity.translateButton.performClick()
+    idle()
     activity.clearButton.performClick()
     assertTrue(cancelled.get())
     assertEquals("", activity.inputEditText.text.toString())
@@ -170,15 +183,18 @@ class ManualTranslationTest {
 
     activity.inputEditText.setText("   ")
     activity.translateButton.performClick()
+    idle()
     assertFalse(called)
-    assertEquals(View.VISIBLE, activity.resultView.visibility)
-    assertEquals(activity.getString(R.string.translation_nothing), activity.resultView.text.toString())
+    assertEquals(View.GONE, activity.resultView.visibility)
+    assertEquals(View.VISIBLE, activity.statusView.visibility)
+    assertEquals(activity.getString(R.string.translation_nothing), activity.statusView.text.toString())
     assertFalse(activity.copyButton.isEnabled)
 
     activity.inputEditText.setText("Test")
     activity.translateButton.performClick()
+    idle()
     assertTrue(called)
-    assertTrue(activity.resultView.text.toString().contains("DeepL"))
+    assertTrue(activity.statusView.text.toString().contains("DeepL"))
     assertFalse(activity.copyButton.isEnabled)
 
     controller.destroy()
@@ -237,11 +253,213 @@ class ManualTranslationTest {
 
     activity.inputEditText.setText(hugeText)
     activity.translateButton.performClick()
+    idle()
 
-    assertEquals(hugeText.trim(), receivedText)
-    assertEquals(hugeText.trim(), activity.resultView.text.toString())
+    assertEquals(hugeText, receivedText)
+    assertEquals(hugeText, activity.resultView.text.toString())
     assertTrue(activity.copyButton.isEnabled)
 
     controller.destroy()
   }
+
+  @Test
+  fun repeatedClicksSubmitOnceAndCancellationKeepsInput() {
+    val controller = Robolectric.buildActivity(ManualTranslationActivity::class.java).setup()
+    val activity = controller.get()
+    val callbacks = mutableListOf<(Translator.Result) -> Unit>()
+    val cancelled = mutableListOf<Int>()
+    activity.translateRunner = { _, _, _, done ->
+      val index = callbacks.size
+      callbacks += done
+      Translator.RequestHandle { cancelled += index }
+    }
+    activity.inputEditText.setText("Hello")
+    activity.translateButton.performClick()
+    activity.translateButton.performClick()
+    assertTrue(callbacks.isEmpty())
+    idle()
+    activity.translateButton.performClick()
+    idle()
+    assertEquals(1, callbacks.size)
+
+    activity.cancelButton.performClick()
+    assertEquals(listOf(0), cancelled)
+    assertEquals("Hello", activity.inputEditText.text.toString())
+    assertEquals(activity.getString(R.string.translation_manual_cancelled), activity.statusView.text.toString())
+    callbacks[0](Translator.Result.Done(Translation("stale", "en", "vi")))
+    idle()
+    assertEquals(View.GONE, activity.resultView.visibility)
+    assertFalse(activity.copyButton.isEnabled)
+
+    activity.translateButton.performClick()
+    idle()
+    assertEquals(2, callbacks.size)
+    callbacks[1](Translator.Result.Done(Translation("Xin chào", "en", "vi")))
+    callbacks[1](Translator.Result.Failed(TranslationFailure(TranslationFailure.Kind.OTHER), TranslationService.AI))
+    idle()
+    assertEquals("Xin chào", activity.resultView.text.toString())
+    assertTrue(activity.copyButton.isEnabled)
+    controller.destroy()
+  }
+
+  @Test
+  fun failedStartupAndPluginLinkageDoNotEscapeTheClickOrPreventRetry() {
+    val controller = Robolectric.buildActivity(ManualTranslationActivity::class.java).setup()
+    val activity = controller.get()
+    activity.inputEditText.setText("Hello")
+    var attempts = 0
+    activity.translateRunner = { _, _, _, done ->
+      attempts++
+      when (attempts) {
+        1 -> throw IllegalStateException("Startup failed")
+        2 -> throw NoClassDefFoundError("Offline module")
+      }
+      done(Translator.Result.Done(Translation("Xin chào", "en", "vi")))
+      Translator.RequestHandle {}
+    }
+    repeat(2) {
+      activity.translateButton.performClick()
+      idle()
+      assertFalse(activity.isFinishing)
+      assertFalse(activity.copyButton.isEnabled)
+      assertEquals(activity.getString(R.string.translation_manual_failed), activity.statusView.text.toString())
+      assertEquals("Hello", activity.inputEditText.text.toString())
+      assertEquals(View.GONE, activity.cancelButton.visibility)
+    }
+    activity.translateButton.performClick()
+    idle()
+    assertEquals(3, attempts)
+    assertEquals("Xin chào", activity.resultView.text.toString())
+    assertTrue(activity.copyButton.isEnabled)
+    controller.destroy()
+  }
+
+  @Test
+  fun realTranslatorEntryReturnsAnErrorForAnUnconfiguredServiceWithoutExiting() {
+    TranslationSettings.setService(prefs, TranslationService.DEEPL)
+    val controller = Robolectric.buildActivity(ManualTranslationActivity::class.java).setup()
+    val activity = controller.get()
+    activity.inputEditText.setText("Hello")
+    activity.translateButton.performClick()
+    idle()
+    assertFalse(activity.isFinishing)
+    assertFalse(activity.copyButton.isEnabled)
+    assertEquals(View.GONE, activity.cancelButton.visibility)
+    assertTrue(activity.statusView.text.toString().contains("DeepL"))
+    assertEquals("Hello", activity.inputEditText.text.toString())
+    activity.translateButton.performClick()
+    idle()
+    assertFalse(activity.isFinishing)
+    assertEquals(View.GONE, activity.cancelButton.visibility)
+    controller.destroy()
+  }
+
+  @Test
+  fun pastedTextAndLanguageChangesInvalidatePreviousResults() {
+    TranslationSettings.setManualSource(prefs, "en")
+    TranslationSettings.setManualTarget(prefs, "vi")
+    val controller = Robolectric.buildActivity(ManualTranslationActivity::class.java).setup()
+    val activity = controller.get()
+    val clipboard = activity.getSystemService(ClipboardManager::class.java)!!
+    clipboard.setPrimaryClip(ClipData.newPlainText("text", "  Hello\n"))
+    activity.pasteButton.performClick()
+    assertEquals("  Hello\n", activity.inputEditText.text.toString())
+    activity.translateRunner = { text, _, _, done ->
+      assertEquals("  Hello\n", text)
+      done(Translator.Result.Done(Translation("Xin chào", "en", "vi")))
+      Translator.RequestHandle {}
+    }
+    activity.translateButton.performClick()
+    idle()
+    assertTrue(activity.copyButton.isEnabled)
+    activity.swapButton.performClick()
+    assertEquals("vi", TranslationSettings.manualSource(prefs))
+    assertEquals("en", TranslationSettings.manualTarget(prefs))
+    assertEquals(View.GONE, activity.resultView.visibility)
+    assertFalse(activity.copyButton.isEnabled)
+    assertEquals("  Hello\n", activity.inputEditText.text.toString())
+    controller.destroy()
+  }
+
+  @Test
+  fun chunkCoordinatorIgnoresDuplicateCallbacksAndCancelsTheCurrentChunk() {
+    val text = "a".repeat(Translator.MANUAL_CHUNK_MAX_CHARS + 20)
+    val calls = mutableListOf<String>()
+    val sources = mutableListOf<String?>()
+    val callbacks = mutableListOf<(Translator.Result) -> Unit>()
+    val cancelled = mutableListOf<Int>()
+    val results = mutableListOf<Translator.Result>()
+    val handle = Translator.translateManualChunks(
+      Handler(Looper.getMainLooper()), text, null, "vi", { TranslationService.DEEPL },
+      { chunk, _, source, target, done ->
+        val index = calls.size
+        calls += chunk
+        sources += source
+        callbacks += done
+        if (index == 0) {
+          done(Translator.Result.Done(Translation(chunk, "en", target)))
+          done(Translator.Result.Done(Translation("duplicate", "en", target)))
+        }
+        Translator.RequestHandle { cancelled += index }
+      },
+      { results += it },
+    )
+    idle()
+    assertEquals(2, calls.size)
+    assertEquals(listOf(null, "en"), sources)
+    assertTrue(results.isEmpty())
+    handle.cancel()
+    assertEquals(listOf(1), cancelled)
+    callbacks[1](Translator.Result.Done(Translation("late", "en", "vi")))
+    idle()
+    assertTrue(results.isEmpty())
+  }
+
+  @Test
+  fun chunkCoordinatorReassemblesAllTextWithSynchronousProviders() {
+    val text = "Sentence.\n\n".repeat(1000) + "z".repeat(6000)
+    val results = mutableListOf<Translator.Result>()
+    Translator.translateManualChunks(
+      Handler(Looper.getMainLooper()), text, "en", "vi", { TranslationService.AI },
+      { chunk, _, source, target, done ->
+        done(Translator.Result.Done(Translation(chunk, source, target)))
+        Translator.RequestHandle {}
+      },
+      { results += it },
+    )
+    idle()
+    assertEquals(listOf(Translator.Result.Done(Translation(text, "en", "vi"))), results)
+  }
+
+  @Test
+  fun failureInLaterChunkReturnsOneFailureNotAPartialTranslation() {
+    val text = "a".repeat(Translator.MANUAL_CHUNK_MAX_CHARS + 20)
+    val results = mutableListOf<Translator.Result>()
+    var calls = 0
+    Translator.translateManualChunks(
+      Handler(Looper.getMainLooper()), text, "en", "vi", { TranslationService.ON_DEVICE },
+      { chunk, _, source, target, done ->
+        if (++calls == 2) throw IllegalStateException("Model failed")
+        done(Translator.Result.Done(Translation(chunk, source, target)))
+        Translator.RequestHandle {}
+      },
+      { results += it },
+    )
+    idle()
+    assertEquals(2, calls)
+    assertEquals(1, results.size)
+    assertEquals(
+      Translator.Result.Failed(TranslationFailure(TranslationFailure.Kind.OTHER), TranslationService.ON_DEVICE),
+      results.single(),
+    )
+  }
+
+  @Test
+  fun missingOfflineModuleHasAnOfflineSetupMessage() {
+    val message = TranslateCommand.failureText(
+      app, TranslationFailure(TranslationFailure.Kind.NOT_SET_UP), TranslationService.ON_DEVICE,
+    )
+    assertEquals(app.getString(R.string.translation_error_offline_missing), message)
+  }
+
 }

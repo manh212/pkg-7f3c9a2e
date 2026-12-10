@@ -16,9 +16,12 @@
 
 package com.google.android.accessibility.talkback.translation
 
+import android.content.ClipboardManager
 import android.content.SharedPreferences
 import android.icu.text.ListFormatter
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -28,28 +31,33 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.doAfterTextChanged
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.utils.ClipboardHistory
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.widget.KeyboardSafeEditText
+import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.util.Locale
 
-/** Lightweight screen for entering or pasting arbitrary text and translating it on demand. */
 class ManualTranslationActivity : AppCompatActivity() {
-
   private lateinit var prefs: SharedPreferences
+  private val main = Handler(Looper.getMainLooper())
   private var translator: Translator? = null
   private var activeRequest: Translator.RequestHandle? = null
   private var requestSerial = 0
+  private var translating = false
   private var translatedText = ""
 
   internal lateinit var sourceButton: Button
   internal lateinit var targetButton: Button
   internal lateinit var swapButton: Button
   internal lateinit var inputEditText: KeyboardSafeEditText
+  internal lateinit var pasteButton: Button
   internal lateinit var translateButton: Button
+  internal lateinit var cancelButton: Button
   internal lateinit var copyButton: Button
   internal lateinit var clearButton: Button
+  internal lateinit var statusView: TextView
   internal lateinit var resultView: TextView
 
   internal var translateRunner:
@@ -73,30 +81,27 @@ class ManualTranslationActivity : AppCompatActivity() {
         setPadding(pad, pad, pad, pad)
       }
 
-    sourceButton =
+    fun button(viewId: Int, label: Int? = null, action: () -> Unit): Button =
       Button(this).apply {
+        id = viewId
         minHeight = minTouch
-        setOnClickListener { chooseSource() }
+        label?.let { setText(it) }
+        setOnClickListener { action() }
       }
+
+    sourceButton = button(R.id.manual_translation_source) { chooseSource() }
     column.addView(sourceButton, fullWidthParams())
 
-    targetButton =
-      Button(this).apply {
-        minHeight = minTouch
-        setOnClickListener { chooseTarget() }
-      }
+    targetButton = button(R.id.manual_translation_target) { chooseTarget() }
     column.addView(targetButton, fullWidthParams(topMargin = gap))
 
-    swapButton =
-      Button(this).apply {
-        minHeight = minTouch
-        text = getString(R.string.title_pref_translation_swap)
-        setOnClickListener { swapLanguages() }
-      }
+    swapButton = button(R.id.manual_translation_swap, R.string.title_pref_translation_swap) { swapLanguages() }
     column.addView(swapButton, fullWidthParams(topMargin = gap))
 
     inputEditText =
       KeyboardSafeEditText(this).apply {
+        id = R.id.manual_translation_input
+        isSaveEnabled = false
         hint = getString(R.string.translation_manual_input_hint)
         minLines = 3
         gravity = Gravity.TOP or Gravity.START
@@ -104,48 +109,45 @@ class ManualTranslationActivity : AppCompatActivity() {
           InputType.TYPE_CLASS_TEXT or
             InputType.TYPE_TEXT_FLAG_MULTI_LINE or
             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        maxLines = 8
       }
     column.addView(inputEditText, fullWidthParams(topMargin = gap))
 
-    val actionRow =
-      LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-      }
+    pasteButton = button(R.id.manual_translation_paste, R.string.translation_manual_paste) { pasteText() }
+    column.addView(pasteButton, fullWidthParams(topMargin = gap))
 
-    translateButton =
-      Button(this).apply {
-        minHeight = minTouch
-        text = getString(R.string.translation_title)
-        setOnClickListener { runTranslation() }
-      }
-    actionRow.addView(translateButton, weightedParams())
+    clearButton = button(R.id.manual_translation_clear, R.string.translation_manual_clear) { clearContent() }
+    column.addView(clearButton, fullWidthParams(topMargin = gap))
 
-    copyButton =
-      Button(this).apply {
-        minHeight = minTouch
-        text = getString(R.string.translation_manual_copy)
-        isEnabled = false
-        setOnClickListener { copyResult() }
-      }
-    actionRow.addView(copyButton, weightedParams(startMargin = gap))
+    translateButton = button(R.id.manual_translation_translate, R.string.translation_title) { requestTranslation() }
+    column.addView(translateButton, fullWidthParams(topMargin = gap))
 
-    clearButton =
-      Button(this).apply {
-        minHeight = minTouch
-        text = getString(R.string.translation_manual_clear)
-        setOnClickListener { clearContent() }
-      }
-    actionRow.addView(clearButton, weightedParams(startMargin = gap))
+    cancelButton = button(R.id.manual_translation_cancel, R.string.translation_manual_cancel) { cancelTranslation() }
+    cancelButton.visibility = View.GONE
+    column.addView(cancelButton, fullWidthParams(topMargin = gap))
 
-    column.addView(actionRow, fullWidthParams(topMargin = gap))
+    statusView =
+      TextView(this).apply {
+        id = R.id.manual_translation_status
+        isSaveEnabled = false
+        textSize = 16f
+        visibility = View.GONE
+      }
+    column.addView(statusView, fullWidthParams(topMargin = gap))
 
     resultView =
       TextView(this).apply {
+        id = R.id.manual_translation_result
+        isSaveEnabled = false
         textSize = 18f
         setTextIsSelectable(true)
         visibility = View.GONE
       }
-    column.addView(resultView, fullWidthParams(topMargin = (12 * density).toInt()))
+    column.addView(resultView, fullWidthParams(topMargin = gap))
+
+    copyButton = button(R.id.manual_translation_copy, R.string.translation_manual_copy) { copyResult() }
+    copyButton.isEnabled = false
+    column.addView(copyButton, fullWidthParams(topMargin = gap))
 
     val scroll =
       ScrollView(this).apply {
@@ -155,16 +157,14 @@ class ManualTranslationActivity : AppCompatActivity() {
       }
     setContentView(scroll)
 
-    if (savedInstanceState != null) {
-      inputEditText.setText(savedInstanceState.getString(STATE_INPUT, ""))
-      translatedText = savedInstanceState.getString(STATE_RESULT, "")
-      if (translatedText.isNotEmpty()) {
-        resultView.text = translatedText
-        resultView.visibility = View.VISIBLE
-        copyButton.isEnabled = true
-      }
-    }
-
+    val retained = lastCustomNonConfigurationInstance as? Draft
+    val draft = retained ?: Draft(
+      savedInstanceState?.getString(STATE_INPUT).orEmpty(),
+      savedInstanceState?.getString(STATE_RESULT).orEmpty(),
+    )
+    inputEditText.setText(draft.input)
+    if (draft.result.isNotEmpty()) showResult(draft.result)
+    inputEditText.doAfterTextChanged { invalidateTranslation() }
     refreshLanguageButtons()
   }
 
@@ -173,26 +173,28 @@ class ManualTranslationActivity : AppCompatActivity() {
     return true
   }
 
+  override fun onRetainCustomNonConfigurationInstance(): Any =
+    Draft(inputEditText.text?.toString().orEmpty(), translatedText)
+
   override fun onSaveInstanceState(outState: Bundle) {
     super.onSaveInstanceState(outState)
     val input = inputEditText.text?.toString().orEmpty()
-    if (input.length <= MAX_SAVED_STATE_CHARS) {
-      outState.putString(STATE_INPUT, input)
-    }
-    if (translatedText.length <= MAX_SAVED_STATE_CHARS) {
+    if (input.length <= MAX_SAVED_STATE_CHARS) outState.putString(STATE_INPUT, input)
+    if (translatedText.length <= MAX_SAVED_STATE_CHARS - input.length) {
       outState.putString(STATE_RESULT, translatedText)
     }
   }
 
   override fun onDestroy() {
     cancelPendingRequest()
-    translator?.shutdown()
+    main.removeCallbacksAndMessages(null)
+    guarded("close translator", {}) { translator?.shutdown() }
     translator = null
     super.onDestroy()
   }
 
   private fun getOrCreateTranslator(): Translator =
-    translator ?: Translator(this).also { translator = it }
+    translator ?: Translator(applicationContext).also { translator = it }
 
   private fun refreshLanguageButtons() {
     val source = TranslationSettings.manualSource(prefs)
@@ -214,6 +216,8 @@ class ManualTranslationActivity : AppCompatActivity() {
   }
 
   private fun availableLanguages(): List<String> {
+    val chosen = TranslationService.of(prefs.getString(TranslationSettings.PREF_SERVICE, null))
+    if (chosen != null && chosen != TranslationService.ON_DEVICE) return TranslationLanguages.sorted()
     val onDevice = OnDeviceTranslations.get()
     val service = TranslationSettings.service(prefs, onDevice != null)
     return TranslationLanguages.sorted(
@@ -227,18 +231,24 @@ class ManualTranslationActivity : AppCompatActivity() {
     current: String?,
     onChoose: (String?) -> Unit,
   ) {
-    val languages = availableLanguages()
-    val labels = listOf(firstLabel) + languages.map { TranslationLanguages.name(it) }
-    val checked = if (current == null) 0 else languages.indexOf(current) + 1
-    AlertDialog.Builder(this)
-      .setTitle(titleRes)
-      .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
-        dialog.dismiss()
-        onChoose(if (which == 0) null else languages[which - 1])
-        refreshLanguageButtons()
-      }
-      .setNegativeButton(R.string.on_device_ai_cancel, null)
-      .show()
+    guarded("choose language", { showStatus(getString(R.string.translation_manual_failed)) }) {
+      val languages = availableLanguages()
+      val labels = listOf(firstLabel) + languages.map { TranslationLanguages.name(it) }
+      val checked = if (current == null) 0 else languages.indexOf(current).let { if (it < 0) -1 else it + 1 }
+      AlertDialog.Builder(this)
+        .setTitle(titleRes)
+        .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
+          dialog.dismiss()
+          val selected = if (which == 0) null else languages[which - 1]
+          if (selected != current) {
+            onChoose(selected)
+            invalidateTranslation()
+            refreshLanguageButtons()
+          }
+        }
+        .setNegativeButton(R.string.on_device_ai_cancel, null)
+        .show()
+    }
   }
 
   private fun chooseSource() {
@@ -264,49 +274,71 @@ class ManualTranslationActivity : AppCompatActivity() {
   }
 
   private fun swapLanguages() {
+    if (TranslationSettings.manualSource(prefs) == null) return
     TranslationSettings.swapManual(prefs)
+    invalidateTranslation()
     refreshLanguageButtons()
     val source = TranslationSettings.manualSource(prefs) ?: return
-    val message =
-      getString(
-        R.string.translation_swapped,
-        TranslationLanguages.name(source),
-        TranslationLanguages.name(TranslationSettings.manualTarget(prefs)),
-      )
-    swapButton.announceForAccessibility(message)
+    announce(swapButton, getString(
+      R.string.translation_swapped,
+      TranslationLanguages.name(source),
+      TranslationLanguages.name(TranslationSettings.manualTarget(prefs)),
+    ))
   }
 
-  private fun runTranslation() {
-    cancelPendingRequest()
-    val text = inputEditText.text?.toString()?.trim().orEmpty()
-    if (text.isEmpty()) {
-      translatedText = ""
-      copyButton.isEnabled = false
-      val emptyMessage = getString(R.string.translation_nothing)
-      resultView.text = emptyMessage
-      resultView.visibility = View.VISIBLE
-      resultView.announceForAccessibility(emptyMessage)
-      return
-    }
-
-    val serial = ++requestSerial
-    translatedText = ""
-    copyButton.isEnabled = false
-    resultView.text = getString(R.string.translation_manual_translating)
-    resultView.visibility = View.VISIBLE
-
-    val from = TranslationSettings.manualSource(prefs)
-    val to = TranslationSettings.manualTarget(prefs)
-    val callback: (Translator.Result) -> Unit = { result ->
-      runOnUiThread {
-        if (!isFinishing && !isDestroyed && serial == requestSerial) {
-          handleResult(result)
-        }
+  private fun pasteText() {
+    guarded("paste", { showStatus(getString(R.string.translation_manual_paste_failed)) }) {
+      val clip = getSystemService(ClipboardManager::class.java)?.primaryClip
+      val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).text else null
+      if (text.isNullOrEmpty()) {
+        showStatus(getString(R.string.translation_manual_paste_empty))
+      } else {
+        val editable = inputEditText.text ?: return
+        val start = inputEditText.selectionStart.takeIf { it in 0..editable.length } ?: editable.length
+        val end = inputEditText.selectionEnd.takeIf { it in 0..editable.length } ?: start
+        editable.replace(minOf(start, end), maxOf(start, end), text)
+        inputEditText.setSelection((minOf(start, end) + text.length).coerceAtMost(editable.length))
       }
     }
-    activeRequest =
-      translateRunner?.invoke(text, from, to, callback)
-        ?: getOrCreateTranslator().translateUnlimitedCancellable(text, from, to, callback)
+  }
+
+  private fun requestTranslation() {
+    if (translating || isFinishing || isDestroyed) return
+    val serial = ++requestSerial
+    translating = true
+    main.post {
+      if (isCurrent(serial)) startTranslation(serial)
+    }
+  }
+
+  private fun isCurrent(serial: Int): Boolean =
+    translating && !isFinishing && !isDestroyed && serial == requestSerial
+
+  private fun startTranslation(serial: Int) {
+    guarded("start translation", { failRequest(serial) }) {
+      val text = inputEditText.text?.toString().orEmpty()
+      clearResult()
+      if (text.isBlank()) {
+        finishRequest()
+        showStatus(getString(R.string.translation_nothing))
+        return
+      }
+
+      cancelButton.visibility = View.VISIBLE
+      showStatus(getString(R.string.translation_manual_translating))
+      val from = TranslationSettings.manualSource(prefs)
+      val to = TranslationSettings.manualTarget(prefs)
+      val callback: (Translator.Result) -> Unit = { result ->
+        main.post {
+          if (isCurrent(serial)) {
+            guarded("receive translation", { failRequest(serial) }) { handleResult(result) }
+          }
+        }
+      }
+      activeRequest =
+        translateRunner?.invoke(text, from, to, callback)
+          ?: getOrCreateTranslator().translateUnlimitedCancellable(text, from, to, callback)
+    }
   }
 
   private fun handleResult(result: Translator.Result) {
@@ -315,51 +347,103 @@ class ManualTranslationActivity : AppCompatActivity() {
         val names =
           ListFormatter.getInstance()
             .format(result.languages.map { TranslationLanguages.name(it) })
-        val message = getString(R.string.translation_downloading, names)
-        resultView.text = message
-        resultView.visibility = View.VISIBLE
-        resultView.announceForAccessibility(message)
+        showStatus(getString(R.string.translation_downloading, names))
       }
       is Translator.Result.Done -> {
-        activeRequest = null
-        translatedText = result.translation.text
-        resultView.text = translatedText
-        resultView.visibility = View.VISIBLE
-        copyButton.isEnabled = translatedText.isNotEmpty()
-        resultView.announceForAccessibility(translatedText)
+        showResult(result.translation.text)
+        finishRequest()
+        showStatus(getString(R.string.translation_manual_completed))
       }
       is Translator.Result.Failed -> {
-        activeRequest = null
-        translatedText = ""
-        copyButton.isEnabled = false
         val message = TranslateCommand.failureText(this, result.failure, result.service)
-        resultView.text = message
-        resultView.visibility = View.VISIBLE
-        resultView.announceForAccessibility(message)
+        clearResult()
+        finishRequest()
+        showStatus(message)
       }
     }
   }
 
+  private fun finishRequest() {
+    translating = false
+    activeRequest = null
+    cancelButton.visibility = View.GONE
+  }
+
+  private fun failRequest(serial: Int) {
+    if (!isCurrent(serial)) return
+    cancelPendingRequest()
+    clearResult()
+    showStatus(getString(R.string.translation_manual_failed))
+  }
+
+  private fun showStatus(message: String) {
+    statusView.text = message
+    statusView.visibility = View.VISIBLE
+    announce(statusView, if (message.length <= MAX_SPOKEN_STATUS_CHARS) message else message.take(MAX_SPOKEN_STATUS_CHARS) + "…")
+  }
+
+  private fun showResult(text: String) {
+    translatedText = text
+    resultView.text = text
+    resultView.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+    copyButton.isEnabled = text.isNotEmpty()
+  }
+
+  private fun clearResult() = showResult("")
+
   private fun copyResult() {
     if (translatedText.isEmpty()) return
-    ClipboardHistory.copy(this, translatedText)
-    copyButton.announceForAccessibility(getString(R.string.translation_manual_copied))
+    guarded("copy translation", { showStatus(getString(R.string.translation_manual_copy_failed)) }) {
+      if (ClipboardHistory.copy(this, translatedText)) {
+        showStatus(getString(R.string.translation_manual_copied))
+      } else {
+        showStatus(getString(R.string.translation_manual_copy_failed))
+      }
+    }
   }
 
   private fun clearContent() {
-    cancelPendingRequest()
+    invalidateTranslation()
     inputEditText.setText("")
-    translatedText = ""
-    resultView.text = ""
-    resultView.visibility = View.GONE
-    copyButton.isEnabled = false
-    clearButton.announceForAccessibility(getString(R.string.translation_manual_cleared))
+    announce(clearButton, getString(R.string.translation_manual_cleared))
+  }
+
+  private fun invalidateTranslation() {
+    cancelPendingRequest()
+    clearResult()
+    statusView.text = ""
+    statusView.visibility = View.GONE
+  }
+
+  private fun cancelTranslation() {
+    if (!translating) return
+    cancelPendingRequest()
+    showStatus(getString(R.string.translation_manual_cancelled))
   }
 
   private fun cancelPendingRequest() {
     requestSerial++
-    activeRequest?.cancel()
+    translating = false
+    if (::cancelButton.isInitialized) cancelButton.visibility = View.GONE
+    val pending = activeRequest
     activeRequest = null
+    guarded("cancel translation", {}) { pending?.cancel() }
+  }
+
+  private fun announce(view: View, message: String) {
+    guarded("announce status", {}) { view.announceForAccessibility(message) }
+  }
+
+  private inline fun guarded(operation: String, onFailure: () -> Unit, block: () -> Unit) {
+    try {
+      block()
+    } catch (error: Exception) {
+      LogUtils.e(TAG, error, "Manual translation: %s", operation)
+      onFailure()
+    } catch (error: LinkageError) {
+      LogUtils.e(TAG, error, "Manual translation: %s", operation)
+      onFailure()
+    }
   }
 
   private fun fullWidthParams(topMargin: Int = 0): LinearLayout.LayoutParams =
@@ -369,14 +453,13 @@ class ManualTranslationActivity : AppCompatActivity() {
       )
       .apply { this.topMargin = topMargin }
 
-  private fun weightedParams(startMargin: Int = 0): LinearLayout.LayoutParams =
-    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-      marginStart = startMargin
-    }
+  private data class Draft(val input: String, val result: String)
 
   companion object {
+    private const val TAG = "ManualTranslation"
     private const val STATE_INPUT = "manual_translation_input"
     private const val STATE_RESULT = "manual_translation_result"
+    private const val MAX_SPOKEN_STATUS_CHARS = 250
     private const val MAX_SAVED_STATE_CHARS = 100_000
   }
 }

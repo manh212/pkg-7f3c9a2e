@@ -21,6 +21,7 @@ import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.actor.gemini.AiTextRequests
 import com.google.android.accessibility.talkback.actor.gemini.GeminiFailure
 import com.google.android.accessibility.talkback.translation.TranslationFailure.Kind
@@ -36,7 +37,6 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONException
 
 class Translator(context: Context) {
@@ -65,7 +65,9 @@ class Translator(context: Context) {
     data class Downloading(val languages: List<String>) : Result
   }
 
-  fun service(): TranslationService = TranslationSettings.service(prefs, OnDeviceTranslations.get() != null)
+  fun service(): TranslationService =
+    TranslationService.of(prefs.getString(TranslationSettings.PREF_SERVICE, null))
+      ?: TranslationSettings.service(prefs, OnDeviceTranslations.get() != null)
 
   fun isSetUp(service: TranslationService): Boolean =
     when (service) {
@@ -106,59 +108,18 @@ class Translator(context: Context) {
     from: String?,
     to: String?,
     onResult: (Result) -> Unit,
-  ): RequestHandle {
-    val target = to ?: TranslationSettings.target(prefs)
-    val chunks = splitIntoChunks(text, MANUAL_CHUNK_MAX_CHARS)
-    if (chunks.size <= 1) {
-      return run(text, service(), from, target, second = null, Downloads.WAIT, report = onResult)
-    }
-    val service = service()
-    val cancelled = AtomicBoolean(false)
-    val currentHandle = AtomicReference<RequestHandle?>(null)
-    val output = StringBuilder()
-    var detectedFrom: String? = from
-
-    fun next(index: Int) {
-      if (cancelled.get()) return
-      val chunk = chunks[index]
-      if (chunk.text.isBlank()) {
-        output.append(chunk.text).append(chunk.separator)
-        if (index + 1 < chunks.size) {
-          next(index + 1)
-        } else {
-          onResult(Result.Done(Translation(output.toString(), detectedFrom, target)))
-        }
-        return
-      }
-      currentHandle.set(
-        run(chunk.text, service, detectedFrom, target, second = null, Downloads.WAIT) { result ->
-          if (cancelled.get()) return@run
-          when (result) {
-            is Result.Downloading -> onResult(result)
-            is Result.Failed -> onResult(result)
-            is Result.Done -> {
-              if (detectedFrom == null && result.translation.from != null) {
-                detectedFrom = result.translation.from
-              }
-              output.append(result.translation.text).append(chunk.separator)
-              if (index + 1 < chunks.size) {
-                next(index + 1)
-              } else {
-                onResult(Result.Done(Translation(output.toString(), detectedFrom, target)))
-              }
-            }
-          }
-        }
-      )
-    }
-
-    next(0)
-    return RequestHandle {
-      if (cancelled.compareAndSet(false, true)) {
-        currentHandle.getAndSet(null)?.cancel()
-      }
-    }
-  }
+  ): RequestHandle =
+    translateManualChunks(
+      handler,
+      text,
+      from,
+      to ?: TranslationSettings.target(prefs),
+      ::service,
+      { chunk, selected, source, target, report ->
+        run(chunk, selected, source, target, second = null, Downloads.WAIT, report = report)
+      },
+      onResult,
+    )
 
   fun translateTo(text: String, from: String?, to: String?, onResult: (Result) -> Unit) {
     run(text, service(), from, to ?: TranslationSettings.target(prefs), second = null, Downloads.WAIT, report = onResult)
@@ -342,16 +303,20 @@ class Translator(context: Context) {
     val guardedFail: (Kind, String) -> Unit = { kind, detail -> if (!cancelled.get()) fail(kind, detail) }
     val withSource: (String) -> Unit = { from ->
       if (!cancelled.get()) {
-        val to = if (second != null && from == target) second else target
-        val unsupported = listOf(from, to).firstOrNull { it !in models.languages }
-        when {
-          from == to -> guardedReport(Result.Done(Translation(text, from, to)))
-          unsupported != null -> guardedFail(Kind.LANGUAGE, unsupported)
-          else -> withModels(models, from, to, downloads, onDownloaded, guardedReport, guardedFail) {
-            if (!cancelled.get()) {
-              models.translate(text, from, to) { translated ->
-                if (translated == null) guardedFail(Kind.OTHER, "")
-                else guardedReport(Result.Done(Translation(translated, from, to)))
+        offlineCall(guardedFail) {
+          val to = if (second != null && from == target) second else target
+          val unsupported = listOf(from, to).firstOrNull { it !in models.languages }
+          when {
+            from == to -> guardedReport(Result.Done(Translation(text, from, to)))
+            unsupported != null -> guardedFail(Kind.LANGUAGE, unsupported)
+            else -> withModels(models, from, to, downloads, onDownloaded, guardedReport, guardedFail, cancelled::get) {
+              if (!cancelled.get()) {
+                offlineCall(guardedFail) {
+                  models.translate(text, from, to) { translated ->
+                    if (translated == null) guardedFail(Kind.OTHER, "")
+                    else guardedReport(Result.Done(Translation(translated, from, to)))
+                  }
+                }
               }
             }
           }
@@ -361,17 +326,31 @@ class Translator(context: Context) {
     if (source != null) {
       withSource(source)
     } else {
-      models.detect(text) { detected, unavailable ->
-        if (!cancelled.get()) {
-          when {
-            detected != null -> withSource(detected)
-            unavailable -> guardedFail(Kind.DETECTION_DOWNLOADING, "")
-            else -> guardedFail(Kind.NOT_DETECTED, "")
+      offlineCall(guardedFail) {
+        models.detect(text) { detected, unavailable ->
+          if (!cancelled.get()) {
+            when {
+              detected != null -> withSource(detected)
+              unavailable -> guardedFail(Kind.DETECTION_DOWNLOADING, "")
+              else -> guardedFail(Kind.NOT_DETECTED, "")
+            }
           }
         }
       }
     }
     return RequestHandle { cancelled.set(true) }
+  }
+
+  private inline fun offlineCall(fail: (Kind, String) -> Unit, operation: () -> Unit) {
+    try {
+      operation()
+    } catch (error: Exception) {
+      LogUtils.e(TAG, error, "On-device translation operation failed")
+      fail(Kind.OTHER, "")
+    } catch (error: LinkageError) {
+      LogUtils.e(TAG, error, "On-device translation operation failed")
+      fail(Kind.OTHER, "")
+    }
   }
 
   private fun withModels(
@@ -382,30 +361,37 @@ class Translator(context: Context) {
     onDownloaded: () -> Unit,
     report: (Result) -> Unit,
     fail: (Kind, String) -> Unit,
+    isCancelled: () -> Boolean,
     translate: () -> Unit,
   ) {
     val needed = listOf(from, to, ENGLISH).distinct()
     if (needed.any { models.isDownloading(it) }) return fail(Kind.DOWNLOADING, "")
     models.downloaded { downloaded ->
-      val missing = needed.filter { it !in downloaded }
-      if (missing.isEmpty()) return@downloaded translate()
-      if (downloads == Downloads.NONE) return@downloaded fail(Kind.DOWNLOADING, "")
-      report(Result.Downloading(missing))
-      val wifiOnly = TranslationSettings.wifiOnly(prefs)
-      var left = missing.size
-      var failed = false
-      for (language in missing) {
-        models.download(language, wifiOnly) { ok ->
-          failed = failed || !ok
-          if (--left > 0) return@download
-          when {
-            downloads == Downloads.START -> if (!failed) onDownloaded()
-            failed -> fail(Kind.CONNECTION, "")
-            else -> translate()
+      if (downloads != Downloads.START && isCancelled()) return@downloaded
+      offlineCall(fail) {
+        val missing = needed.filter { it !in downloaded }
+        if (missing.isEmpty()) return@downloaded translate()
+        if (downloads == Downloads.NONE) return@downloaded fail(Kind.DOWNLOADING, "")
+        report(Result.Downloading(missing))
+        val wifiOnly = TranslationSettings.wifiOnly(prefs)
+        val left = AtomicInteger(missing.size)
+        val failed = AtomicBoolean(false)
+        for (language in missing) {
+          if (downloads != Downloads.START && isCancelled()) break
+          models.download(language, wifiOnly) { ok ->
+            if (!ok) failed.set(true)
+            if (left.decrementAndGet() > 0) return@download
+            offlineCall(fail) {
+              when {
+                downloads == Downloads.START -> if (!failed.get()) onDownloaded()
+                failed.get() -> fail(Kind.CONNECTION, "")
+                else -> translate()
+              }
+            }
           }
         }
+        if (downloads == Downloads.START) fail(Kind.DOWNLOADING, "")
       }
-      if (downloads == Downloads.START) fail(Kind.DOWNLOADING, "")
     }
   }
 
@@ -418,6 +404,115 @@ class Translator(context: Context) {
     private const val ENGLISH = "en"
     private const val IDLE_SECONDS = 30L
     internal const val MANUAL_CHUNK_MAX_CHARS = 4_500
+
+    internal fun translateManualChunks(
+      handler: Handler,
+      text: String,
+      from: String?,
+      target: String,
+      selectService: () -> TranslationService,
+      runChunk: (String, TranslationService, String?, String, (Result) -> Unit) -> RequestHandle,
+      onResult: (Result) -> Unit,
+    ): RequestHandle {
+      val cancelled = AtomicBoolean(false)
+      var terminal = false
+      var service = TranslationService.ON_DEVICE
+      var chunks = emptyList<TextChunk>()
+      var currentHandle: RequestHandle? = null
+      var index = 0
+      var detectedFrom = from
+      val output = StringBuilder()
+
+      fun finish(result: Result) {
+        if (cancelled.get() || terminal) return
+        terminal = true
+        val pending = currentHandle
+        currentHandle = null
+        if (result is Result.Failed) {
+          try {
+            pending?.cancel()
+          } catch (error: Exception) {
+            LogUtils.e(TAG, error, "Close failed manual translation request")
+          } catch (error: LinkageError) {
+            LogUtils.e(TAG, error, "Close failed manual translation request")
+          }
+        }
+        onResult(result)
+      }
+
+      fun fail(error: Throwable) {
+        LogUtils.e(TAG, error, "Manual translation request failed")
+        finish(Result.Failed(TranslationFailure(Kind.OTHER), service))
+      }
+
+      fun next() {
+        if (cancelled.get() || terminal) return
+        while (index < chunks.size && chunks[index].text.isBlank()) {
+          val chunk = chunks[index++]
+          output.append(chunk.text).append(chunk.separator)
+        }
+        if (index == chunks.size) {
+          finish(Result.Done(Translation(output.toString(), detectedFrom, target)))
+          return
+        }
+
+        val chunkIndex = index
+        val chunk = chunks[chunkIndex]
+        try {
+          currentHandle =
+            runChunk(chunk.text, service, detectedFrom, target) { result ->
+              handler.post {
+                if (cancelled.get() || terminal || index != chunkIndex) return@post
+                when (result) {
+                  is Result.Downloading -> onResult(result)
+                  is Result.Failed -> finish(result)
+                  is Result.Done -> {
+                    currentHandle = null
+                    if (detectedFrom == null) detectedFrom = result.translation.from
+                    output.append(result.translation.text).append(chunk.separator)
+                    index++
+                    next()
+                  }
+                }
+              }
+            }
+        } catch (error: Exception) {
+          fail(error)
+        } catch (error: LinkageError) {
+          fail(error)
+        }
+      }
+
+      handler.post {
+        if (!cancelled.get()) {
+          try {
+            service = selectService()
+            chunks = splitIntoChunks(text, MANUAL_CHUNK_MAX_CHARS)
+            next()
+          } catch (error: Exception) {
+            fail(error)
+          } catch (error: LinkageError) {
+            fail(error)
+          }
+        }
+      }
+      return RequestHandle {
+        if (cancelled.compareAndSet(false, true)) {
+          val stop = Runnable {
+            val pending = currentHandle
+            currentHandle = null
+            try {
+              pending?.cancel()
+            } catch (error: Exception) {
+              LogUtils.e(TAG, error, "Cancel manual translation request failed")
+            } catch (error: LinkageError) {
+              LogUtils.e(TAG, error, "Cancel manual translation request failed")
+            }
+          }
+          if (Looper.myLooper() == handler.looper) stop.run() else handler.post(stop)
+        }
+      }
+    }
 
     internal fun splitIntoChunks(text: String, maxChars: Int = MANUAL_CHUNK_MAX_CHARS): List<TextChunk> {
       require(maxChars > 0) { "maxChars must be positive" }
@@ -532,7 +627,15 @@ class Translator(context: Context) {
           if (asking != null) return
           asks.removeFirstOrNull()?.also { asking = it } ?: return
         }
-      ai(context).ask(ask.prompt, json = true) { answer, failure -> end(context, ask, answer, failure) }
+      try {
+        ai(context).ask(ask.prompt, json = true) { answer, failure -> end(context, ask, answer, failure) }
+      } catch (error: Exception) {
+        LogUtils.e(TAG, error, "Start AI translation failed")
+        end(context, ask, null, GeminiFailure.other(context.getString(R.string.translation_manual_failed)))
+      } catch (error: LinkageError) {
+        LogUtils.e(TAG, error, "Start AI translation failed")
+        end(context, ask, null, GeminiFailure.other(context.getString(R.string.translation_manual_failed)))
+      }
     }
 
     private fun end(context: Context, ask: Ask, answer: String?, failure: GeminiFailure?) {
@@ -541,8 +644,11 @@ class Translator(context: Context) {
         ask.ended = true
         if (asking === ask) asking = null
       }
-      ask.done(answer, failure)
-      askNext(context)
+      try {
+        ask.done(answer, failure)
+      } finally {
+        askNext(context)
+      }
     }
 
     /**
@@ -559,8 +665,11 @@ class Translator(context: Context) {
         if (wasRunning) asking = null
       }
       if (!wasRunning) return
-      ai?.cancel()
-      askNext(ask.owner.appContext)
+      try {
+        ai?.cancel()
+      } finally {
+        askNext(ask.owner.appContext)
+      }
     }
 
     private fun cancelAsks(owner: Translator) {
@@ -576,8 +685,11 @@ class Translator(context: Context) {
         }
       }
       if (running == null) return
-      ai?.cancel()
-      askNext(owner.appContext)
+      try {
+        ai?.cancel()
+      } finally {
+        askNext(owner.appContext)
+      }
     }
 
     private fun speak(message: String) {

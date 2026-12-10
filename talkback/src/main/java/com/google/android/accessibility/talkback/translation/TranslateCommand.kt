@@ -146,6 +146,7 @@ class TranslateCommand(private val context: Context, private val speaker: Speech
         Kind.NOT_SET_UP ->
           when {
             translationService == TranslationService.AI -> context.getString(R.string.ai_service_not_set_up)
+            translationService == TranslationService.ON_DEVICE -> context.getString(R.string.translation_error_offline_missing)
             translationService.needsKey -> context.getString(R.string.translation_error_no_key, name)
             else -> context.getString(R.string.translation_error_no_address, name)
           }

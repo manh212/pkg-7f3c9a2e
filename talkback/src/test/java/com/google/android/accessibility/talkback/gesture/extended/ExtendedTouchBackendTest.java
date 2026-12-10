@@ -54,6 +54,7 @@ public class ExtendedTouchBackendTest {
     final List<Path> scrolls = new ArrayList<>();
     final List<Path> secondScrolls = new ArrayList<>();
     boolean replayScrolls = true;
+    boolean failNextAction;
     @Override public boolean performTwoFingerScroll(Path path, long duration) {
       scrolls.add(path);
       return true;
@@ -71,6 +72,10 @@ public class ExtendedTouchBackendTest {
     }
     @Override public boolean onGesture(AccessibilityGestureEvent event) {
       gestures.add(event.getGestureId());
+      if (failNextAction) {
+        failNextAction = false;
+        throw new IllegalStateException("Application action failed");
+      }
       return true;
     }
   }
@@ -445,6 +450,35 @@ public class ExtendedTouchBackendTest {
       assertEquals(List.of(AccessibilityService.GESTURE_DOUBLE_TAP), service.gestures);
       assertEquals(0, touch.clicks);
     }
+  }
+
+  @Test public void failedApplicationActionDoesNotDisableFastDoubleTap() {
+    startFastDoubleTapMode(false);
+    service.failNextAction = true;
+    backend.onGestureCompleted(new AccessibilityGestureEvent(
+        AccessibilityService.GESTURE_DOUBLE_TAP, Display.DEFAULT_DISPLAY, List.of()));
+    Shadows.shadowOf(Looper.getMainLooper()).idle();
+    assertNotNull(touch.callback);
+    assertEquals(List.of(AccessibilityService.GESTURE_DOUBLE_TAP), service.gestures);
+    changeState(TouchInteractionController.STATE_CLEAR);
+    changeState(TouchInteractionController.STATE_TOUCH_INTERACTING);
+    backend.onGestureCompleted(new AccessibilityGestureEvent(
+        AccessibilityService.GESTURE_DOUBLE_TAP, Display.DEFAULT_DISPLAY, List.of()));
+    assertEquals(List.of(AccessibilityService.GESTURE_DOUBLE_TAP,
+        AccessibilityService.GESTURE_DOUBLE_TAP), service.gestures);
+    assertEquals(0, touch.clicks);
+  }
+
+  @Test public void rejectedInitialExplorationRequestDoesNotDisableGestures() {
+    setStationaryTouchDelay(100);
+    touch.failExploration = true;
+    motion(MotionEvent.ACTION_DOWN, 700);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS);
+    assertEquals(2, touch.explorationRequests);
+    assertNotNull(touch.callback);
+    touch.failExploration = false;
+    motion(MotionEvent.ACTION_UP, 700);
+    assertNextSwipeWorks();
   }
 
   private void startFastDoubleTapMode(boolean rotation) {

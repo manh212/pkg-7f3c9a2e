@@ -79,9 +79,18 @@
   <string name="translation_manual_source_fmt">Dịch từ: <xliff:g id="language" example="Tiếng Anh">%1$s</xliff:g></string>
   <string name="translation_manual_target_fmt">Dịch sang: <xliff:g id="language" example="Tiếng Việt">%1$s</xliff:g></string>
   <string name="translation_manual_input_hint">Nhập hoặc dán văn bản</string>
-  <string name="translation_manual_copy">Sao chép</string>
-  <string name="translation_manual_clear">Xóa</string>
+  <string name="translation_manual_copy">Sao chép bản dịch</string>
+  <string name="translation_manual_clear">Xóa nội dung</string>
   <string name="translation_manual_translating">Đang dịch…</string>
   <string name="translation_manual_copied">Đã sao chép</string>
   <string name="translation_manual_cleared">Đã xóa</string>
+  <string name="translation_manual_paste">Dán văn bản</string>
+  <string name="translation_manual_paste_empty">Bộ nhớ tạm không có văn bản</string>
+  <string name="translation_manual_paste_failed">Không dán được văn bản từ bộ nhớ tạm.</string>
+  <string name="translation_manual_cancel">Hủy dịch</string>
+  <string name="translation_manual_cancelled">Đã hủy dịch</string>
+  <string name="translation_manual_completed">Đã dịch xong</string>
+  <string name="translation_manual_failed">Không dịch được văn bản. Hãy thử lại hoặc kiểm tra dịch vụ dịch trong cài đặt.</string>
+  <string name="translation_manual_copy_failed">Không sao chép được bản dịch.</string>
+  <string name="translation_error_offline_missing">Chưa cài hoặc không mở được mô-đun dịch ngoại tuyến. Hãy kiểm tra mô-đun trong Kho ứng dụng Meridian.</string>
 </resources>
