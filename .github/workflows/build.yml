@@ -424,12 +424,40 @@ jobs:
                   archive.write(Path("scripts") / name, name)
           PYTHON
           compatibility=build/outputs/meridian-apks/meridian-plugin-compatibility.zip
-          if gh release view host-sdk-v1 --repo "$repo" > /dev/null 2>&1; then
-            gh release upload host-sdk-v1 "$stubs" "$compatibility" --repo "$repo" --clobber
-          else
-            gh release create host-sdk-v1 "$stubs" "$compatibility" --repo "$repo" --prerelease --latest=false \
-              --title "Meridian Plugin Host ABI Stubs (v1)" --notes "Compile-only ABI stubs for independent plugin builds."
-          fi
+          sdk_asset_matches() {
+            local file="$1" name digest size
+            name="${file##*/}"
+            digest="sha256:$(sha256sum "$file" | cut -d ' ' -f 1)"
+            size=$(stat -c %s "$file")
+            gh api "repos/$repo/releases/tags/host-sdk-v1" |
+              jq -e --arg name "$name" --arg digest "$digest" --argjson size "$size" \
+                'any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest and .size == $size)' > /dev/null
+          }
+
+          for attempt in 1 2 3 4 5; do
+            if gh release view host-sdk-v1 --repo "$repo" > /dev/null 2>&1; then
+              for file in "$stubs" "$compatibility"; do
+                if ! sdk_asset_matches "$file"; then
+                  gh release upload host-sdk-v1 "$file" --repo "$repo" --clobber ||
+                    echo "::warning::SDK asset upload failed for ${file##*/} on attempt $attempt"
+                fi
+              done
+            else
+              gh release create host-sdk-v1 "$stubs" "$compatibility" --repo "$repo" --prerelease --latest=false \
+                --title "Meridian Plugin Host ABI Stubs (v1)" --notes "Compile-only ABI stubs for independent plugin builds." ||
+                echo "::warning::SDK release creation failed on attempt $attempt"
+            fi
+            if sdk_asset_matches "$stubs" && sdk_asset_matches "$compatibility"; then
+              echo "Verified both published host SDK assets by SHA-256 and size."
+              exit 0
+            fi
+            if [[ "$attempt" != 5 ]]; then
+              echo "::warning::Host SDK publication is not verified; retrying after attempt $attempt"
+              sleep $((attempt * 5))
+            fi
+          done
+          echo "::error::Could not publish and verify both host SDK assets after five attempts."
+          exit 1
 
       - name: Check task branch APK version
         if: github.ref == 'refs/heads/feat/vietnamese-task-assistant'
