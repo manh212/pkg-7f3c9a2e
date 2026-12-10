@@ -45,11 +45,17 @@ object AssistantToolRouter {
     val clean = stripPoliteness(fold(raw))
     if (clean.isEmpty()) return Route.None
 
+    val hasRadio = context == null || (PluginManager.isInstalled(context, "meridian_radio") &&
+      PluginManager.installedVersion(context, "meridian_radio") >= 232)
     val hasFileManager = context == null || PluginManager.isInstalled(context, "meridian_file_manager")
     val hasCasio = context != null && PluginManager.isInstalled(context, "casio_calculator")
     val hasLauncher = context == null || PluginManager.isInstalled(context, "meridian_launcher")
     val hasBraille = context == null || PluginManager.isInstalled(context, "braille_keyboard")
     val hasVietIme = context == null || PluginManager.isInstalled(context, "vietnamese_keyboard")
+
+    if (hasRadio) {
+      routeRadio(raw, clean)?.let { return it }
+    }
 
     // 1. Công cụ Quản lý tệp (meridian_file_manager)
     if (hasFileManager) {
@@ -75,6 +81,185 @@ object AssistantToolRouter {
 
   /** Kiểm tra nhanh xem câu nói có thuộc nhóm lệnh công cụ cần tránh OfflineCommandParser không. */
   fun isToolCommand(context: Context?, goal: String): Boolean = route(context, goal) != Route.None
+
+
+  // =========================================================================
+  // =========================================================================
+
+  private val knownBroadcastChannelStart = Regex(
+    "^(?:(?:vtvcab|vtv|vov|voh|htv|thvl|vtc)(?:\\s*\\d{1,2})?|on\\s+sport|on\\s+football|k\\s*\\+|k\\s+cong|" +
+      "ve\\s+te\\s+ve|ve\\s+o\\s+ve|ve\\s+o\\s+hat|hat\\s+te\\s+ve|ve\\s+te\\s+xe|" +
+      "giao\\s+thong|(?:dai\\s+)?tieng\\s+noi\\s+viet\\s+nam|truyen\\s+hinh\\s+vinh\\s+long|bong\\s+da\\s+tv|the\\s+thao\\s+tv)(?![a-z0-9])"
+  )
+
+  private fun routeRadio(raw: String, clean: String): Route? {
+    if (multiStepConnector.containsMatchIn(clean) &&
+      Regex("\\b(?:radio|tivi|tv|truyen\\s+hinh|vtv\\d*|vov\\d*|htv\\d*|thvl\\d*)\\b").containsMatchIn(clean) &&
+      Regex("^(?:mo|bat|phat|nghe|xem|tam\\s+dung|tat|dung|hen|chuyen)\\s+").containsMatchIn(clean) &&
+      !isFileDomainKeyword(clean.replace("ghi am", ""))) {
+      return Route.AiToolOnly
+    }
+    if (Regex("\\b(?:bao\\s+thuc\\s+(?:bang\\s+)?(?:radio|dai|tivi)|nhac\\s+lich\\s+chuong\\s+trinh|hen\\s+gio\\s+ghi\\s+am)\\b").containsMatchIn(clean)) {
+      return Route.AiToolOnly
+    }
+
+    if (Regex("^(?:mo|vao|bat)\\s+(?:ung\\s+dung\\s+|tab\\s+)?(?:radio|dai\\s+phat\\s+thanh|radio\\s+meridian)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_radio/radio_open", JSONObject().put("tab", "radio"))
+    }
+    if (Regex("^(?:mo|vao|bat)\\s+(?:ung\\s+dung\\s+|tab\\s+)?(?:tivi|tv|truyen\\s+hinh|tivi\\s+meridian)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_radio/radio_open", JSONObject().put("tab", "tv"))
+    }
+    if (Regex("^(?:mo|vao)\\s+(?:radio\\s+va\\s+(?:tivi|truyen\\s+hinh)|(?:tivi|truyen\\s+hinh)\\s+va\\s+radio)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_radio/radio_open", JSONObject())
+    }
+
+    if (Regex("^(?:tam\\s+dung|tiep\\s+tuc(?:\\s+phat)?|phat\\s+tiep)\\s+(?:radio|tivi|tv|truyen\\s+hinh|dai|kenh)$").matches(clean)) {
+      val action = if (clean.startsWith("tam dung")) "pause" else "resume"
+      return Route.DirectCall("tool:meridian_radio/radio_toggle_pause", JSONObject().put("action", action))
+    }
+    if (Regex("^(?:tat|dung(?:\\s+phat)?|ngung(?:\\s+phat)?)\\s+(?:radio|tivi|tv|truyen\\s+hinh|dai|kenh(?:\\s+dang\\s+phat)?)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_radio/radio_stop", JSONObject())
+    }
+    if (Regex("^(?:chuyen\\s+sang\\s+|sang\\s+|doi\\s+sang\\s+)?(?:kenh|dai)(?:\\s+(?:tivi|tv|truyen\\s+hinh|radio|yeu\\s+thich))?\\s+(?:tiep\\s+theo|tiep|ke\\s+tiep|sau)$").matches(clean)) {
+      val type = when {
+        Regex("\\b(?:tivi|tv|truyen\\s+hinh)\\b").containsMatchIn(clean) -> "tv"
+        Regex("\\bradio\\b").containsMatchIn(clean) -> "radio"
+        else -> ""
+      }
+      return Route.DirectCall("tool:meridian_radio/radio_next_channel", if (type.isNotEmpty()) JSONObject().put("type", type) else JSONObject())
+    }
+    if (Regex("^(?:quay\\s+lai\\s+|ve\\s+|chuyen\\s+ve\\s+)?(?:kenh|dai)(?:\\s+(?:tivi|tv|truyen\\s+hinh|radio|yeu\\s+thich))?\\s+(?:truoc(?:\\s+do)?|vua\\s+roi)$").matches(clean)) {
+      val type = when {
+        Regex("\\b(?:tivi|tv|truyen\\s+hinh)\\b").containsMatchIn(clean) -> "tv"
+        Regex("\\bradio\\b").containsMatchIn(clean) -> "radio"
+        else -> ""
+      }
+      return Route.DirectCall("tool:meridian_radio/radio_previous_channel", if (type.isNotEmpty()) JSONObject().put("type", type) else JSONObject())
+    }
+    if (Regex("^(?:doi|chuyen)\\s+(?:nguon\\s+phat|nguon\\s+khac|server|may\\s+chu(?:\\s+phat)?|luong\\s+phat)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_radio/radio_switch_source", JSONObject())
+    }
+    if (Regex("^(?:dang\\s+(?:phat|nghe|xem)\\s+(?:kenh|dai)\\s+gi|kenh\\s+nao\\s+dang\\s+phat|doc\\s+kenh\\s+dang\\s+phat|trang\\s+thai\\s+(?:radio|tivi))$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_radio/radio_now_playing", JSONObject())
+    }
+    if (Regex("^(?:(?:them|luu)\\s+(?:kenh\\s+nay\\s+)?vao\\s+yeu\\s+thich|yeu\\s+thich\\s+kenh\\s+nay|bo\\s+(?:kenh\\s+nay\\s+)?(?:khoi\\s+)?yeu\\s+thich)$").matches(clean)) {
+      val action = if (clean.startsWith("bo ")) "remove" else "add"
+      return Route.DirectCall("tool:meridian_radio/radio_toggle_favorite", JSONObject().put("action", action))
+    }
+    if (Regex("^(?:(?:bat\\s+dau|bat|tat|dung)\\s+)?ghi\\s+am\\s+(?:kenh\\s+nay|radio|tivi|tv|dai)$").matches(clean)) {
+      val action = when {
+        clean.startsWith("bat ") -> "start"
+        clean.startsWith("tat ") || clean.startsWith("dung ") -> "stop"
+        else -> "toggle"
+      }
+      return Route.DirectCall("tool:meridian_radio/radio_toggle_record", JSONObject().put("action", action))
+    }
+
+    if (Regex("^(?:huy|tat|bo)\\s+hen\\s+gio\\s+(?:tat|dung)\\s+(?:radio|tivi|tv|dai)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_radio/radio_sleep_timer", JSONObject().put("minutes", 0))
+    }
+    val sleepMinMatch = Regex("^hen\\s+(?:gio\\s+)?(?:tat|dung)\\s+(?:radio|tivi|tv|dai)(?:\\s+sau)?\\s+(\\d+)\\s+(phut|tieng|gio)$").matchEntire(clean)
+    if (sleepMinMatch != null) {
+      val n = sleepMinMatch.groupValues[1].toLongOrNull() ?: return Route.AiToolOnly
+      val factor = if (sleepMinMatch.groupValues[2] == "phut") 1 else 60
+      if (n <= 0 || n > Int.MAX_VALUE / factor) return Route.AiToolOnly
+      val mins = (n * factor).toInt()
+      return Route.DirectCall("tool:meridian_radio/radio_sleep_timer", JSONObject().put("minutes", mins))
+    }
+
+    val epgMatch = Regex("^(?:(?:xem|doc|hoi|tra\\s+cuu|mo)\\s+)?lich\\s+(?:phat\\s+song|chuong\\s+trinh|chieu)(?:\\s+cua)?(?:\\s+(?:kenh|dai|tivi|tv))?\\s*(.*)$").matchEntire(clean)
+    if (epgMatch != null) {
+      val rest = epgMatch.groupValues[1].trim()
+      val dayOffset = when {
+        rest.contains("ngay mai") -> 1
+        rest.contains("hom qua") -> -1
+        else -> 0
+      }
+      val ch = rest.replace(Regex("\\b(?:hom\\s+nay|ngay\\s+mai|hom\\s+qua|toi\\s+nay)\\b"), "").trim()
+      val args = JSONObject().put("query", ch)
+      if (dayOffset != 0) args.put("dayOffset", dayOffset)
+      return Route.DirectCall("tool:meridian_radio/radio_schedule_query", args)
+    }
+    val whatIsOnMatch = Regex("^(?:(?:kenh|dai|tivi|tv)\\s+)?(.+?)\\s+(?:(?:hom\\s+nay|toi\\s+nay|ngay\\s+mai|bay\\s+gio|hien\\s+tai)\\s+)?(?:dang\\s+(?:phat|chieu)|chieu|phat)(?:\\s+(?:chuong\\s+trinh|phim))?\\s+gi$").matchEntire(clean)?.takeIf {
+      knownBroadcastChannelStart.containsMatchIn(it.groupValues[1]) ||
+        Regex("^(?:kenh|dai|tivi|tv)\\s+").containsMatchIn(clean)
+    }
+    if (whatIsOnMatch != null) {
+      val chRaw = extractSuffixFromRaw(raw, clean, whatIsOnMatch.groups[1]!!.range).trim()
+      if (chRaw.isNotEmpty()) {
+        val dayOffset = if (clean.contains("ngay mai")) 1 else 0
+        val args = JSONObject().put("query", chRaw)
+        if (dayOffset != 0) args.put("dayOffset", dayOffset)
+        return Route.DirectCall("tool:meridian_radio/radio_schedule_query", args)
+      }
+    }
+    val searchEpgMatch = Regex("^(?:(?:toi\\s+nay|hom\\s+nay|ngay\\s+mai)\\s+)?(?:kenh\\s+nao\\s+(?:chieu|phat)|tim\\s+chuong\\s+trinh)\\s+(.+)$").matchEntire(clean)
+    if (searchEpgMatch != null) {
+      val kw = extractSuffixFromRaw(raw, clean, searchEpgMatch.groups[1]!!.range).trim()
+      if (kw.isNotEmpty()) {
+        val args = JSONObject().put("query", kw)
+        if (clean.contains("ngay mai")) args.put("dayOffset", 1)
+        return Route.DirectCall("tool:meridian_radio/radio_search_epg", args)
+      }
+    }
+
+    val playFootballMatch = Regex("^(?:mo|bat|phat|nghe|xem)\\s+(?:truc\\s+tiep\\s+)?(?:tran(?:\\s+dau)?|bong\\s+da(?:\\s+truc\\s+tiep)?|binh\\s+luan\\s+tran)\\s+(.+)$").matchEntire(clean)
+    if (playFootballMatch != null) {
+      val q = extractSuffixFromRaw(raw, clean, playFootballMatch.groups[1]!!.range).trim()
+      if (q.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_radio/radio_play_football", JSONObject().put("query", q))
+      }
+    }
+    if (Regex("^(?:(?:xem|doc|hoi|tra\\s+cuu)?\\s*(?:lich\\s+)?bong\\s+da(?:\\s+truc\\s+tiep|\\s+hom\\s+nay)?|(?:hom\\s+nay|toi\\s+nay)\\s+co\\s+(?:tran\\s+)?bong\\s+da(?:\\s+nao)?|.+\\s+(?:da\\s+may\\s+gio|may\\s+gio\\s+da|da\\s+chua))$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_radio/radio_football_query", JSONObject().put("query", raw.trim()))
+    }
+
+    val replayMatch = Regex("^(?:mo\\s+|bat\\s+)?(?:nghe\\s+lai|podcast)(?:\\s+(.+))?$").matchEntire(clean)
+    if (replayMatch != null && !clean.contains("vua nghe") && !clean.contains("gan nhat")) {
+      val q = replayMatch.groups[1]?.let { extractSuffixFromRaw(raw, clean, it.range).trim() }.orEmpty()
+      return Route.DirectCall("tool:meridian_radio/radio_play_replay", JSONObject().put("query", q))
+    }
+
+    if (Regex("^(?:xem|doc|liet\\s+ke)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?kenh\\s+yeu\\s+thich$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_radio/radio_list_channels", JSONObject().put("scope", "favorites"))
+    }
+    val listType = Regex("^(?:xem|doc|liet\\s+ke)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?kenh\\s+(radio|tivi|tv|truyen\\s+hinh|gan\\s+day)$").matchEntire(clean)
+    if (listType != null) {
+      val scope = when (listType.groupValues[1]) {
+        "radio" -> "radio"
+        "gan day" -> "recent"
+        else -> "tv"
+      }
+      return Route.DirectCall("tool:meridian_radio/radio_list_channels", JSONObject().put("scope", scope))
+    }
+    if (Regex("^(?:xem|doc|liet\\s+ke)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?nhom\\s+kenh(?:\\s+(?:tivi|radio))?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_radio/radio_list_channels", JSONObject().put("scope", "groups"))
+    }
+
+    val explicitChannelMatch = Regex(
+      "^(?:mo|bat|phat|nghe|xem|chuyen\\s+sang|doi\\s+sang|qua)\\s+(?:(kenh|dai|tivi|tv|truyen\\s+hinh|radio)\\s+)+(.+)$"
+    ).matchEntire(clean)
+    if (explicitChannelMatch != null) {
+      val kindWord = explicitChannelMatch.groupValues[1]
+      val chRaw = extractSuffixFromRaw(raw, clean, explicitChannelMatch.groups[2]!!.range).trim()
+      if (chRaw.isNotEmpty() && !Regex("^(?:tiep(?:\\s+theo)?|truoc(?:\\s+do)?|dang\\s+(?:chon|tro)|vua\\s+nghe|gan\\s+nhat)$").matches(fold(chRaw))) {
+        val args = JSONObject().put("query", chRaw)
+        if (kindWord in setOf("tivi", "tv", "truyen hinh")) args.put("type", "tv")
+        else if (kindWord == "radio" || kindWord == "dai") args.put("type", "radio")
+        return Route.DirectCall("tool:meridian_radio/radio_play_channel", args)
+      }
+    }
+    val directChannelMatch = Regex("^(?:mo|bat|phat|nghe|xem|chuyen\\s+sang|doi\\s+sang)\\s+(.+)$").matchEntire(clean)
+    if (directChannelMatch != null) {
+      val restFolded = directChannelMatch.groupValues[1].trim()
+      if (knownBroadcastChannelStart.containsMatchIn(restFolded)) {
+        val chRaw = extractSuffixFromRaw(raw, clean, directChannelMatch.groups[1]!!.range).trim()
+        return Route.DirectCall("tool:meridian_radio/radio_play_channel", JSONObject().put("query", chRaw))
+      }
+    }
+
+    return null
+  }
 
   // =========================================================================
   //  1. QUẢN LÝ TỆP (meridian_file_manager)
