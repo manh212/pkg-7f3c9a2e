@@ -54,16 +54,17 @@ object PreparedFocusSpeech {
     AccessibilityEvent.WINDOWS_CHANGE_ACTIVE or AccessibilityEvent.WINDOWS_CHANGE_FOCUSED
 
   /** Wasted preparation rounds in a row after which a window's preparation pauses. */
-  private const val MAX_WASTED_STREAK = 2
+  private const val MAX_WASTED_STREAK = 3
 
-  /** How long preparation stays paused for a window that keeps wasting it. */
-  private const val SUPPRESSION_MS = 10_000L
+  /** Stepped pause durations for a window that keeps wasting preparations (1.5s -> 3s -> 5s). */
+  private const val SUPPRESSION_BASE_MS = 1_500L
+  private const val SUPPRESSION_MAX_MS = 5_000L
 
   /** Rolling window and event count that identify a rapidly churning window (e.g., active chat). */
   private const val CHURN_WINDOW_MS = 2_000L
   private const val CHURN_EVENT_THRESHOLD = 10
   private const val SUBTREE_CHURN_EVENT_THRESHOLD = 24
-  private const val SUBTREE_CHURN_SUPPRESSION_MS = 2_500L
+  private const val SUBTREE_CHURN_SUPPRESSION_MS = 2_000L
 
   /**
    * An announcement of focusing [node], which was read from the app to prepare it, and
@@ -101,9 +102,11 @@ object PreparedFocusSpeech {
   private var wastedStreak = 0
   private var wastedWindowId = NO_WINDOW_ID
 
-  /** The window preparation is paused for, and when the pause ends. */
+  /** The window preparation is paused for, when the pause ends, and consecutive suppression count. */
   private var suppressedWindowId = NO_WINDOW_ID
+  private var lastSuppressedWindowId = NO_WINDOW_ID
   private var suppressedUntilMs = 0L
+  private var suppressionStrikes = 0
 
   /** Recent content-change timestamps for detecting rapid UI churn in a single window. */
   private var churnWindowId = NO_WINDOW_ID
@@ -206,6 +209,8 @@ object PreparedFocusSpeech {
     if (windowId == suppressedWindowId) {
       suppressedWindowId = NO_WINDOW_ID
     }
+    lastSuppressedWindowId = NO_WINDOW_ID
+    suppressionStrikes = 0
     return found
   }
 
@@ -232,7 +237,8 @@ object PreparedFocusSpeech {
           WindowCachePolicy.isNonStructuralContent(event))) {
         val nowMs = SystemClock.uptimeMillis()
         if (LatencyExperiments.Feature.SCOPED_CACHE.enabled() &&
-          event.contentChangeTypes == AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE) {
+          (event.contentChangeTypes == AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE ||
+            event.contentChangeTypes == 0)) {
           recordSubtreeContentChangeChurn(event.windowId, nowMs)
         } else {
           recordContentChangeChurn(event.windowId, nowMs)
@@ -253,7 +259,8 @@ object PreparedFocusSpeech {
       (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || activationChange)
     if (activationChange || event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
       clearWindowsChange ||
-      (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+      (!LatencyExperiments.Feature.SCOPED_CACHE.enabled() &&
+        event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
         event.contentChangeTypes == 0)) {
       prepared.clear()
     } else if (LatencyExperiments.Feature.SCOPED_CACHE.enabled() &&
@@ -292,12 +299,16 @@ object PreparedFocusSpeech {
     churnTimestamps.addLast(nowMs)
     if (churnTimestamps.size >= CHURN_EVENT_THRESHOLD) {
       churnTimestamps.clear()
-      suppressedWindowId = eventWindowId
-      suppressedUntilMs = nowMs + SUPPRESSION_MS
+      armSuppression(eventWindowId, nowMs)
       wastedWindowId = eventWindowId
       wastedStreak = MAX_WASTED_STREAK
       if (windowId == eventWindowId && prepared.isNotEmpty()) {
-        clear()
+        if (LatencyExperiments.Feature.SCOPED_CACHE.enabled()) {
+          prepared.removeAll { it.fingerprint == null }
+          prepared.forEach { it.needsCheck = true }
+        } else {
+          clear()
+        }
       }
     }
   }
@@ -329,15 +340,27 @@ object PreparedFocusSpeech {
   }
 
   /** A set of preparations died unused: count it, and pause a window that keeps doing it. */
+  private fun armSuppression(targetWindowId: Int, nowMs: Long) {
+    if (lastSuppressedWindowId != targetWindowId) {
+      suppressionStrikes = 0
+      lastSuppressedWindowId = targetWindowId
+    }
+    suppressionStrikes++
+    val shift = (suppressionStrikes - 1).coerceIn(0, 2)
+    val durationMs = minOf(SUPPRESSION_BASE_MS shl shift, SUPPRESSION_MAX_MS)
+    suppressedWindowId = targetWindowId
+    suppressedUntilMs = nowMs + durationMs
+  }
+
   private fun noteWasted() {
     if (windowId != wastedWindowId) {
       wastedWindowId = windowId
       wastedStreak = 0
+      suppressionStrikes = 0
     }
     wastedStreak++
     if (wastedStreak >= MAX_WASTED_STREAK) {
-      suppressedWindowId = windowId
-      suppressedUntilMs = SystemClock.uptimeMillis() + SUPPRESSION_MS
+      armSuppression(windowId, SystemClock.uptimeMillis())
     }
   }
 
@@ -357,7 +380,7 @@ object PreparedFocusSpeech {
     }
     if (SystemClock.uptimeMillis() >= suppressedUntilMs) {
       suppressedWindowId = NO_WINDOW_ID
-      wastedStreak = MAX_WASTED_STREAK - 1
+      wastedStreak = 0
       if (churnWindowId == node.windowId) {
         churnTimestamps.clear()
       }

@@ -207,6 +207,11 @@ object AsyncTraversalOrder {
 
   @JvmStatic
   fun cancel() {
+    if (Looper.myLooper() != Looper.getMainLooper()) {
+      active?.cancelled = true
+      handler.post { cancel() }
+      return
+    }
     warmTask?.let { handler.removeCallbacks(it) }
     warmTask = null
     warmWindowId = null

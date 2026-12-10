@@ -57,7 +57,10 @@ class NavigationPcmCache(context: Context) {
   private val appContext = context.applicationContext
   private val thread = HandlerThread("NavigationPcm").apply { start() }
   private val handler = Handler(thread.looper).apply {
-    post { PerformanceHintHelper.registerWorkerThread(Process.myTid()) }
+    post {
+      PerformanceHintHelper.registerWorkerThread(Process.myTid())
+      cleanupOrphanTempFiles()
+    }
   }
   private val cache = PreparedPcmStore<Key>(MAX_CACHE_BYTES, MAX_CACHE_ENTRIES)
   private val queue = ArrayDeque<Request>()
@@ -79,9 +82,37 @@ class NavigationPcmCache(context: Context) {
   private val latestGeneration = AtomicLong(0L)
   @Volatile private var active: Request? = null
   private val failures = AtomicLong()
+  private var consecutiveTimeouts = 0
   private var disabledUntil = 0L
   private var engineGeneration = 0L
+  private var initTimeout: Runnable? = null
   private val pump = Runnable { startNext() }
+
+  private fun cleanupOrphanTempFiles() {
+    val cutoffMs = System.currentTimeMillis() - ORPHAN_TEMP_FILE_AGE_MS
+    runCatching {
+      appContext.cacheDir.listFiles { _, name ->
+        name.startsWith("nav-pcm-") && name.endsWith(".wav")
+      }?.forEach { file ->
+        if (file.lastModified() < cutoffMs) file.delete()
+      }
+    }
+  }
+
+  private fun resetBackgroundEngine(backoffMs: Long) {
+    initTimeout?.let { handler.removeCallbacks(it) }
+    initTimeout = null
+    ready = false
+    engineGeneration++
+    runCatching { engine?.stop() }
+    runCatching { engine?.shutdown() }
+    engine = null
+    engineName = null
+    consecutiveTimeouts = 0
+    if (backoffMs > 0L) {
+      disabledUntil = SystemClock.uptimeMillis() + backoffMs
+    }
+  }
 
   /**
    * Hashes of keys ever queued for preparation, so a TEXT_MISS can say whether its text was
@@ -347,6 +378,8 @@ class NavigationPcmCache(context: Context) {
     everQueuedKeys.clear()
     handler.post {
       handler.removeCallbacks(pump)
+      initTimeout?.let { handler.removeCallbacks(it) }
+      initTimeout = null
       active?.timeout?.let { handler.removeCallbacks(it) }
       active?.file?.delete()
       active = null
@@ -402,13 +435,28 @@ class NavigationPcmCache(context: Context) {
     // It still yields while input is active (shouldYield above: 60 ms of input quiet), so a
     // swipe in progress is never slowed by background synthesis.
     if (engine == null || engineName != request.key.identity.engine) {
+      initTimeout?.let { handler.removeCallbacks(it) }
+      initTimeout = null
       engine?.shutdown()
       ready = false
+      consecutiveTimeouts = 0
       engineName = request.key.identity.engine
       val generation = ++engineGeneration
+      val watchdog = Runnable {
+        if (!closed && generation == engineGeneration && !ready) {
+          failures.incrementAndGet()
+          note(Work.FAILURE_TIMEOUT)
+          queue.clear()
+          resetBackgroundEngine(TIMEOUT_REBIND_BACKOFF_MS)
+        }
+      }
+      initTimeout = watchdog
+      handler.postDelayed(watchdog, ENGINE_INIT_TIMEOUT_MS)
       engine = TextToSpeech(appContext, { status ->
         handler.post {
           if (closed || generation != engineGeneration) return@post
+          initTimeout?.let { handler.removeCallbacks(it) }
+          initTimeout = null
           ready = status == TextToSpeech.SUCCESS
           if (ready) {
             engine?.setOnUtteranceProgressListener(listener)
@@ -416,10 +464,8 @@ class NavigationPcmCache(context: Context) {
           } else {
             failures.incrementAndGet()
             note(Work.FAILURE_SYNTH)
-            disabledUntil = SystemClock.uptimeMillis() + 30_000
             queue.clear()
-            engine?.shutdown()
-            engine = null
+            resetBackgroundEngine(30_000L)
           }
         }
       }, engineName)
@@ -437,7 +483,17 @@ class NavigationPcmCache(context: Context) {
       catch (failure: java.io.IOException) { schedule(0); return }
     request.file = file
     active = request
-    if (closed || request.epoch != epoch.get() || shouldYield()) {
+    if (closed || request.epoch != epoch.get()) {
+      active = null
+      request.file?.delete()
+      request.file = null
+      if (!closed) {
+        note(Work.EXPIRED)
+        schedule(0)
+      }
+      return
+    }
+    if (shouldYield()) {
       active = null
       request.file?.delete()
       request.file = null
@@ -497,6 +553,15 @@ class NavigationPcmCache(context: Context) {
     if (!success) {
       failures.incrementAndGet()
       failureCause?.let { note(it) }
+      if (failureCause == Work.FAILURE_TIMEOUT) {
+        consecutiveTimeouts++
+        if (consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS) {
+          LogUtils.w(TAG, "Background TTS timed out %d times in a row; rebinding engine", consecutiveTimeouts)
+          resetBackgroundEngine(TIMEOUT_REBIND_BACKOFF_MS)
+        }
+      }
+    } else {
+      consecutiveTimeouts = 0
     }
     try {
       if (success && request.epoch == epoch.get() && !closed &&
@@ -552,6 +617,10 @@ class NavigationPcmCache(context: Context) {
     private const val BASE_SYNTHESIS_TIMEOUT_MS = 2_000L
     private const val SYNTHESIS_TIMEOUT_PER_CHAR_MS = 2L
     private const val MAX_SYNTHESIS_TIMEOUT_MS = 4_000L
+    private const val ENGINE_INIT_TIMEOUT_MS = 5_000L
+    internal const val MAX_CONSECUTIVE_TIMEOUTS = 2
+    private const val TIMEOUT_REBIND_BACKOFF_MS = 5_000L
+    private const val ORPHAN_TEMP_FILE_AGE_MS = 10_000L
 
     fun synthesisTimeoutMs(textLength: Int): Long =
       minOf(

@@ -60,8 +60,14 @@ class StructuralChurnTrackerTest {
 
   @Test fun normalTreeBuildDoesNotChangeNavigationMode() {
     val tracker = StructuralChurnTracker()
-    tracker.noteSlowBuild(42, 1000L, 80L)
+    tracker.noteSlowBuild(42, 1000L, 79L)
     assertFalse(tracker.isChurning(42, 1100L))
+  }
+
+  @Test fun eightyMillisecondBuildActivatesLocalNavigation() {
+    val tracker = StructuralChurnTracker()
+    tracker.noteSlowBuild(42, 1000L, AsyncTraversalOrder.SLOW_BUILD_THRESHOLD_MS)
+    assertTrue(tracker.isChurning(42, 1100L))
   }
 
   @Test fun clockResetDiscardsOldRateWindow() {

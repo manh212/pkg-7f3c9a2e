@@ -200,12 +200,23 @@ class PreparedFocusSpeechSuppressionTest {
 
   @Before
   fun setUp() {
+    com.google.android.accessibility.utils.LatencyExperiments.setEnabled(
+      com.google.android.accessibility.utils.LatencyExperiments.Feature.SCOPED_CACHE, false)
+    PreparedFocusSpeech.clear()
+  }
+
+  @org.junit.After
+  fun tearDown() {
+    com.google.android.accessibility.utils.LatencyExperiments.setEnabled(
+      com.google.android.accessibility.utils.LatencyExperiments.Feature.SCOPED_CACHE, false)
     PreparedFocusSpeech.clear()
   }
 
   @Test
-  fun twoWastedRounds_pausePreparationForThatWindowOnly() {
+  fun threeWastedRounds_pausePreparationForThatWindowOnly() {
     repeat(2) { waste(101) }
+    assertTrue(PreparedFocusSpeech.shouldPrepare(node(101)))
+    waste(101)
 
     assertFalse(PreparedFocusSpeech.shouldPrepare(node(101)))
     assertTrue(PreparedFocusSpeech.shouldPrepare(node(201)))
@@ -233,17 +244,64 @@ class PreparedFocusSpeechSuppressionTest {
   }
 
   @Test
-  fun pauseExpires_onePreparationIsLetThrough_andOneMoreWastePausesAgain() {
-    repeat(2) { waste(104) }
+  fun pauseExpires_resetsWastedStreakAndEscalatesSteppedBackoff() {
+    // Strike 1: 3 wastes -> 1.5s pause.
+    repeat(3) { waste(104) }
     assertFalse(PreparedFocusSpeech.shouldPrepare(node(104)))
 
-    ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
-
+    ShadowSystemClock.advanceBy(Duration.ofMillis(1_501))
     assertTrue(PreparedFocusSpeech.shouldPrepare(node(104)))
 
+    // Full streak reset on expiry: 1 waste does not immediately re-suppress.
     waste(104)
+    assertTrue(PreparedFocusSpeech.shouldPrepare(node(104)))
 
+    // 2 more wastes -> Strike 2: 3s pause.
+    repeat(2) { waste(104) }
     assertFalse(PreparedFocusSpeech.shouldPrepare(node(104)))
+    ShadowSystemClock.advanceBy(Duration.ofMillis(1_600))
+    assertFalse(PreparedFocusSpeech.shouldPrepare(node(104)))
+    ShadowSystemClock.advanceBy(Duration.ofMillis(1_500))
+    assertTrue(PreparedFocusSpeech.shouldPrepare(node(104)))
+
+    // 3 more wastes -> Strike 3: capped at 5s pause.
+    repeat(3) { waste(104) }
+    assertFalse(PreparedFocusSpeech.shouldPrepare(node(104)))
+    ShadowSystemClock.advanceBy(Duration.ofMillis(3_500))
+    assertFalse(PreparedFocusSpeech.shouldPrepare(node(104)))
+    ShadowSystemClock.advanceBy(Duration.ofMillis(1_600))
+    assertTrue(PreparedFocusSpeech.shouldPrepare(node(104)))
+  }
+
+  @Test
+  fun zeroContentChangeType_preservesFingerprintedEntryWhenScopedCacheEnabled() {
+    val windowId = 110
+    com.google.android.accessibility.utils.LatencyExperiments.setEnabled(
+      com.google.android.accessibility.utils.LatencyExperiments.Feature.SCOPED_CACHE, true)
+    val performance = Performance.getInstance()
+    performance.clearAllStats()
+    performance.setComputeStatsEnabled(true)
+    try {
+      val n = node(windowId)
+      PreparedFocusSpeech.put(n, feedback(), "", NavigationTarget.TARGET_DEFAULT, fingerprint = listOf("fp-1"))
+      repeat(5) {
+        val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        shadowOf(event).setWindowId(windowId)
+        event.contentChangeTypes = 0
+        PreparedFocusSpeech.onAccessibilityEvent(event)
+        event.recycle()
+      }
+
+      val lines = mutableListOf<String>()
+      performance.displayPreparedSpeechStats(
+        Logger { format, args -> lines.add(String.format(format, *(args ?: emptyArray()))) }
+      )
+      assertTrue(lines.none { it.contains("INVALIDATED") })
+      assertTrue(PreparedFocusSpeech.shouldPrepare(n))
+    } finally {
+      performance.setComputeStatsEnabled(false)
+      performance.clearAllStats()
+    }
   }
 
   @Test
@@ -302,11 +360,11 @@ class PreparedFocusSpeechSuppressionTest {
   }
 
   @Test
-  fun suppressionRecoversAfterTenSeconds() {
+  fun suppressionRecoversAfterFirstStepDuration() {
     val windowId = 305
-    repeat(2) { waste(windowId) }
+    repeat(3) { waste(windowId) }
     assertFalse(PreparedFocusSpeech.shouldPrepare(node(windowId)))
-    ShadowSystemClock.advanceBy(Duration.ofSeconds(11))
+    ShadowSystemClock.advanceBy(Duration.ofMillis(1_600))
     assertTrue(PreparedFocusSpeech.shouldPrepare(node(windowId)))
   }
 

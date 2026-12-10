@@ -210,7 +210,9 @@ object TraversalTreeCache {
   fun noteBuild(durationMs: Long) {
     PerformanceHintHelper.reportWorkDurationMs(durationMs)
     BatteryUsageTracker.onOrderBuild(durationMs)
-    if (LogUtils.shouldLog(Log.DEBUG)) buildTimes.increment(durationMs)
+    if (LogUtils.shouldLog(Log.DEBUG)) {
+      synchronized(buildTimes) { buildTimes.increment(durationMs) }
+    }
   }
 
   @JvmStatic

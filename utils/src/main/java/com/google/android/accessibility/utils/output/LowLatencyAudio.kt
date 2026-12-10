@@ -154,6 +154,10 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   @Volatile private var released = false
   // When the track last took audio, to find a track that has stopped.
   @Volatile private var lastWrite = 0L
+  // True only while the audio thread is inside a blocking write() call to AAudio/AudioTrack.
+  @Volatile private var inBlockingWrite = false
+  // Counts underrun-triggered AAudio buffer growths in the current output session (hysteresis).
+  @Volatile private var sessionUnderrunEpisodes = 0
   // Set by the watchdog when the track has taken no audio for WRITE_STUCK_MS.
   @Volatile private var remakeTrack = false
   // Set when a paused track without the fast path starts, until its first write completes. An
@@ -953,7 +957,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       val stuckFor = now - lastWrite
       val extra = if (waking) WAKE_STUCK_MS else 0L
       if (clips.isEmpty() && (streams.isEmpty() || held)) {
-        if (stuckFor > WRITE_STUCK_MS + extra && !remakeTrack) {
+        if (inBlockingWrite && stuckFor > WRITE_STUCK_MS + extra && !remakeTrack) {
           remakeTrack = true
           interrupt(nativeOutput, track)
         }
@@ -1397,7 +1401,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   }
 
   private fun writeNative(output: NativeAAudioOutput, buffer: FloatArray): Boolean {
-    if (!output.write(buffer, burstFrames)) return false
+    inBlockingWrite = true
+    val ok = try {
+      output.write(buffer, burstFrames)
+    } finally {
+      inBlockingWrite = false
+    }
+    if (!ok) return false
     lastWrite = SystemClock.uptimeMillis()
     waking = false
     keepUpNative(output)
@@ -1421,7 +1431,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         cleanWritesSinceGrowth++
         val now = SystemClock.uptimeMillis()
         val elapsed = if (lastBufferResizeUptimeMs > 0L) now - lastBufferResizeUptimeMs else AAUDIO_SHRINK_MIN_ELAPSED_MS
-        val target = computeShrinkTargetFrames(size, baseline, step, cleanWritesSinceGrowth, elapsed)
+        val target = computeShrinkTargetFrames(
+          size, baseline, step, cleanWritesSinceGrowth, elapsed, sessionUnderrunEpisodes)
         if (target > 0 && target < size) {
           val actual = output.setBufferSizeInFrames(target)
           if (actual > 0 && actual < size) {
@@ -1450,9 +1461,10 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     val grown = minOf(size + step, limit)
     val actual = output.setBufferSizeInFrames(grown)
     if (actual > 0) {
+      sessionUnderrunEpisodes++
       settleWrites = 2 * actual / maxOf(1, burstFrames)
       fastFrames = actual
-      LogUtils.d(TAG, "AAudio ran short, now %d frames", actual)
+      LogUtils.d(TAG, "AAudio ran short, now %d frames (episodes=%d)", actual, sessionUnderrunEpisodes)
     }
   }
 
@@ -1532,6 +1544,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         fastPath = true
         everHadFastPath = true
         underruns = opened.xRunCount
+        sessionUnderrunEpisodes = 0
         BatteryUsageTracker.onAudioBackendSelected(
           if (opened.isMMapUsed) "AAudio MMAP" else "AAudio"
         )
@@ -2312,11 +2325,16 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       stepFrames: Int,
       cleanWrites: Int,
       elapsedSinceGrowthMs: Long,
+      sessionUnderrunEpisodes: Int = 0,
     ): Int {
-      if (currentFrames <= baselineFrames || stepFrames <= 0) return 0
-      if (cleanWrites < AAUDIO_SHRINK_CLEAN_WRITES) return 0
+      val effectiveFloor =
+        if (sessionUnderrunEpisodes > 0) baselineFrames + stepFrames else baselineFrames
+      val requiredCleanWrites =
+        if (sessionUnderrunEpisodes > 0) AAUDIO_SHRINK_CLEAN_WRITES * 2 else AAUDIO_SHRINK_CLEAN_WRITES
+      if (currentFrames <= effectiveFloor || stepFrames <= 0) return 0
+      if (cleanWrites < requiredCleanWrites) return 0
       if (elapsedSinceGrowthMs < AAUDIO_SHRINK_MIN_ELAPSED_MS) return 0
-      return maxOf(baselineFrames, currentFrames - stepFrames)
+      return maxOf(effectiveFloor, currentFrames - stepFrames)
     }
 
     internal fun smoothstep(t: Float): Float {

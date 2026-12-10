@@ -103,4 +103,45 @@ class LowLatencyAudioHardwareDelayTest {
       ),
     )
   }
+
+  @Test
+  fun computeShrinkTargetFrames_raisesFloorAndDoublesCleanWritesAfterUnderrunEpisode() {
+    // After 1 underrun episode, floor rises from baseline (512) to baseline + step (768),
+    // so currentFrames == 768 will not shrink further.
+    assertEquals(
+      0,
+      LowLatencyAudio.computeShrinkTargetFrames(
+        currentFrames = 768,
+        baselineFrames = 512,
+        stepFrames = 256,
+        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES * 2,
+        elapsedSinceGrowthMs = LowLatencyAudio.AAUDIO_SHRINK_MIN_ELAPSED_MS,
+        sessionUnderrunEpisodes = 1,
+      ),
+    )
+    // From 1024 frames, normal cleanWrites (100) is not enough when sessionUnderrunEpisodes > 0.
+    assertEquals(
+      0,
+      LowLatencyAudio.computeShrinkTargetFrames(
+        currentFrames = 1024,
+        baselineFrames = 512,
+        stepFrames = 256,
+        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES,
+        elapsedSinceGrowthMs = LowLatencyAudio.AAUDIO_SHRINK_MIN_ELAPSED_MS,
+        sessionUnderrunEpisodes = 1,
+      ),
+    )
+    // After 2x cleanWrites, shrinks one step down to the raised floor (768).
+    assertEquals(
+      768,
+      LowLatencyAudio.computeShrinkTargetFrames(
+        currentFrames = 1024,
+        baselineFrames = 512,
+        stepFrames = 256,
+        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES * 2,
+        elapsedSinceGrowthMs = LowLatencyAudio.AAUDIO_SHRINK_MIN_ELAPSED_MS,
+        sessionUnderrunEpisodes = 1,
+      ),
+    )
+  }
 }

@@ -422,7 +422,7 @@ public class FailoverTextToSpeech {
 
   /** Whether the current engine speaks the usual way because low-latency playback failed on it. */
   public boolean isLowLatencyOffForCurrentEngine() {
-    return ttsEngine != null && enginesWithoutFileAudio.contains(ttsEngine);
+    return isEngineLowLatencyBlocked(ttsEngine, SystemClock.uptimeMillis());
   }
 
   /** Why low-latency playback was turned off for the current engine, or null if it wasn't. */
@@ -430,8 +430,43 @@ public class FailoverTextToSpeech {
     return isLowLatencyOffForCurrentEngine() ? lowLatencyOffReason : null;
   }
 
-  /** Engines that gave no audio when synthesizing to a file, which speak the usual way. */
+  /** Engines permanently disabled from file-audio low latency after repeated cooldown failures. */
   private final Set<String> enginesWithoutFileAudio = ConcurrentHashMap.newKeySet();
+
+  /** Temporary cooldown deadlines (uptime ms) before retrying low-latency playback on an engine. */
+  private final Map<String, Long> engineLowLatencyCooldownUntilMs = new ConcurrentHashMap<>();
+
+  /** Consecutive low-latency disable strikes per engine; reset upon any successful playback. */
+  private final Map<String, Integer> engineLowLatencyStrikes = new ConcurrentHashMap<>();
+
+  static final long LOW_LATENCY_COOLDOWN_BASE_MS = 30_000L;
+  static final long LOW_LATENCY_COOLDOWN_MAX_MS = 120_000L;
+  static final int MAX_LOW_LATENCY_STRIKES = 3;
+  static final long ENGINE_PROBE_TIMEOUT_MS = 250L;
+
+  boolean isEngineLowLatencyBlocked(@Nullable String engine, long nowMs) {
+    if (engine == null) return false;
+    if (enginesWithoutFileAudio.contains(engine)) return true;
+    @Nullable Long until = engineLowLatencyCooldownUntilMs.get(engine);
+    if (until == null) return false;
+    if (nowMs < until) return true;
+    engineLowLatencyCooldownUntilMs.remove(engine, until);
+    return false;
+  }
+
+  static long computeLowLatencyCooldownMs(int strikeCount) {
+    if (strikeCount <= 0) return 0L;
+    int shift = Math.min(strikeCount - 1, 3);
+    return Math.min(LOW_LATENCY_COOLDOWN_BASE_MS << shift, LOW_LATENCY_COOLDOWN_MAX_MS);
+  }
+
+  static boolean hasSpeakableContent(@Nullable CharSequence text) {
+    if (text == null || text.length() == 0) return false;
+    for (int i = 0; i < text.length(); i++) {
+      if (Character.isLetterOrDigit(text.charAt(i))) return true;
+    }
+    return false;
+  }
 
   /**
    * Utterances sent to the engine to synthesize for {@link LowLatencyAudio}, by ID, until the
@@ -584,6 +619,8 @@ public class FailoverTextToSpeech {
           } else if (!wasOn && lowLatencyAudio) {
             // Turned on again: engines that failed it before get another chance.
             enginesWithoutFileAudio.clear();
+            engineLowLatencyCooldownUntilMs.clear();
+            engineLowLatencyStrikes.clear();
           }
         } else if (PREF_ALWAYS_INTERRUPT_SPEECH_KEY.equals(key)) {
           alwaysInterruptSpeech = sharedPrefs.getBoolean(key, true);
@@ -847,6 +884,7 @@ public class FailoverTextToSpeech {
     return profileStream.isEmpty() ? chosenSpeechStream(prefs) : profileStream;
   }
 
+  @androidx.annotation.Keep
   public static String profileSpeechStream(Context context, String profileId, String override) {
     if (override != null && STREAM_VALUES.contains(override)) return override;
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
@@ -2550,7 +2588,7 @@ public class FailoverTextToSpeech {
         || (audioModeSettling() && !amplify && !LowLatencyAudio.isAvoidingEarpiece())
         || android.os.Build.VERSION.SDK_INT
             < (amplify ? android.os.Build.VERSION_CODES.O : android.os.Build.VERSION_CODES.R)
-        || (ttsEngine != null && enginesWithoutFileAudio.contains(ttsEngine))) {
+        || isEngineLowLatencyBlocked(ttsEngine, SystemClock.uptimeMillis())) {
       return null;
     }
     return LowLatencyAudio.get(context, speechAttributes(stream));
@@ -2793,6 +2831,11 @@ public class FailoverTextToSpeech {
         @Override
         public void onStarted(String id) {
           noAudioInARow = 0;
+          String currentEngine = ttsEngine;
+          if (currentEngine != null) {
+            engineLowLatencyStrikes.remove(currentEngine);
+            engineLowLatencyCooldownUntilMs.remove(currentEngine);
+          }
           startedLowLatencyUtterances.add(id);
           utteranceProgressCallback.onStart(id);
         }
@@ -2880,14 +2923,16 @@ public class FailoverTextToSpeech {
         @Override
         public void onNoAudio(String id) {
           // The engine may play its own audio rather than give it to Backtalk, so it was heard
-          // already. But an utterance with nothing to say, such as a pause, has no audio either, so
-          // only several in a row mean that the engine plays its own. Then speak the usual way
-          // with this engine from now on.
+          // already. But an utterance with nothing to say (such as a pause or bare punctuation) has
+          // no audio either, so ignore non-alphanumeric utterances and only count real silent ones.
           startedLowLatencyUtterances.remove(id);
-          lowLatencyRequests.remove(id);
-          noAudioInARow++;
-          if (noAudioInARow >= NO_AUDIO_IN_A_ROW_LIMIT) {
-            stopUsingLowLatencyAudio("no audio " + noAudioInARow + " times in a row");
+          @Nullable LowLatencyRequest request = lowLatencyRequests.remove(id);
+          if (request == null || hasSpeakableContent(request.text())) {
+            noAudioInARow++;
+            if (noAudioInARow >= NO_AUDIO_IN_A_ROW_LIMIT) {
+              noAudioInARow = 0;
+              stopUsingLowLatencyAudio("no audio " + NO_AUDIO_IN_A_ROW_LIMIT + " times in a row");
+            }
           }
           utteranceProgressCallback.onDone(id);
         }
@@ -2912,10 +2957,12 @@ public class FailoverTextToSpeech {
       });
   private @Nullable FutureTask<Boolean> engineProbe;
   private @Nullable TextToSpeech probedEngine;
+  private long engineProbeStartedAtMs = 0L;
 
   private @Nullable Boolean engineSpeakingStatus() {
     TextToSpeech engine = tts;
     if (engine == null) return false;
+    long now = SystemClock.uptimeMillis();
     if (engine != probedEngine || engineProbe == null) {
       FutureTask<Boolean> probe = new FutureTask<>(engine::isSpeaking);
       try {
@@ -2925,9 +2972,17 @@ public class FailoverTextToSpeech {
       }
       engineProbe = probe;
       probedEngine = engine;
+      engineProbeStartedAtMs = now;
       return null;
     }
-    if (!engineProbe.isDone()) return null;
+    if (!engineProbe.isDone()) {
+      if (now - engineProbeStartedAtMs >= ENGINE_PROBE_TIMEOUT_MS) {
+        engineProbe.cancel(/* mayInterruptIfRunning= */ true);
+        engineProbe = null;
+        return false;
+      }
+      return null;
+    }
     try {
       return engineProbe.get();
     } catch (InterruptedException e) {
@@ -2947,15 +3002,39 @@ public class FailoverTextToSpeech {
     }
   }
 
-  /** Speaks the usual way with the current engine from now on. */
-  private void stopUsingLowLatencyAudio(String reason) {
+  /** Temporarily cools down low-latency playback for the current engine, disabling permanently after repeated strikes. */
+  void stopUsingLowLatencyAudio(String reason) {
+    stopUsingLowLatencyAudioAt(ttsEngine, reason, SystemClock.uptimeMillis());
+  }
+
+  void stopUsingLowLatencyAudioAt(@Nullable String engine, String reason, long nowMs) {
     lowLatencyOffReason = reason;
-    if (ttsEngine != null) {
-      enginesWithoutFileAudio.add(ttsEngine);
+    if (engine != null) {
+      int strikes = engineLowLatencyStrikes.merge(engine, 1, Integer::sum);
+      if (strikes >= MAX_LOW_LATENCY_STRIKES) {
+        engineLowLatencyCooldownUntilMs.remove(engine);
+        enginesWithoutFileAudio.add(engine);
+        LogUtils.e(
+            TAG,
+            "Low-latency playback off permanently for %s after %d strikes: %s",
+            engine,
+            strikes,
+            reason);
+      } else {
+        long cooldownMs = computeLowLatencyCooldownMs(strikes);
+        engineLowLatencyCooldownUntilMs.put(engine, nowMs + cooldownMs);
+        LogUtils.w(
+            TAG,
+            "Low-latency playback paused for %s for %d ms (strike %d/%d): %s",
+            engine,
+            cooldownMs,
+            strikes,
+            MAX_LOW_LATENCY_STRIKES,
+            reason);
+      }
+    } else {
+      LogUtils.e(TAG, "Low-latency playback off: %s", reason);
     }
-    // Logged at error level, so that it shows at the default log level: speech slows down from
-    // here on, and the reason is needed to tell why.
-    LogUtils.e(TAG, "Low-latency playback off for %s: %s", ttsEngine, reason);
   }
 
   /**

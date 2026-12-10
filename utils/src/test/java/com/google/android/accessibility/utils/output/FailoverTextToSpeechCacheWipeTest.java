@@ -354,4 +354,27 @@ public class FailoverTextToSpeechCacheWipeTest {
     readVoiceProfile();
     assertEquals(wipes + 1, wipeCount());
   }
+
+  @Test
+  public void lowLatencyCooldownEscalatesAndRecoversUntilMaxStrikes() {
+    assertEquals(30_000L, FailoverTextToSpeech.computeLowLatencyCooldownMs(1));
+    assertEquals(60_000L, FailoverTextToSpeech.computeLowLatencyCooldownMs(2));
+    assertEquals(120_000L, FailoverTextToSpeech.computeLowLatencyCooldownMs(3));
+
+    assertFalse(FailoverTextToSpeech.hasSpeakableContent(null));
+    assertFalse(FailoverTextToSpeech.hasSpeakableContent(""));
+    assertFalse(FailoverTextToSpeech.hasSpeakableContent("   ... , ! ?  "));
+    assertTrue(FailoverTextToSpeech.hasSpeakableContent("Xin chào"));
+    assertTrue(FailoverTextToSpeech.hasSpeakableContent("123"));
+  }
+
+  @Test
+  public void profileSpeechStreamMethodIsAccessibleViaReflection() throws Exception {
+    java.lang.reflect.Method method =
+        FailoverTextToSpeech.class.getDeclaredMethod(
+            "profileSpeechStream", Context.class, String.class, String.class);
+    assertTrue(java.lang.reflect.Modifier.isPublic(method.getModifiers()));
+    assertTrue(java.lang.reflect.Modifier.isStatic(method.getModifiers()));
+    assertEquals(FailoverTextToSpeech.STREAM_VALUE_MEDIA, method.invoke(null, context, "1", FailoverTextToSpeech.STREAM_VALUE_MEDIA));
+  }
 }

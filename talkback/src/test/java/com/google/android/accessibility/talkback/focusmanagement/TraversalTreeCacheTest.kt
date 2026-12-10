@@ -677,4 +677,24 @@ class TraversalTreeCacheTest {
     assertFalse(TraversalTreeCache.holds(child))
   }
 
+
+  @Test
+  fun concurrentNoteBuild_isThreadSafeAndCountsAllBuilds() {
+    LogUtils.setEnabled(true)
+    TraversalTreeCache.resetOrderCacheStats()
+    val threads = (1..4).map { t ->
+      Thread {
+        repeat(50) { i ->
+          TraversalTreeCache.noteBuild((t * 10 + (i % 5)).toLong())
+          if (i % 10 == 0) {
+            TraversalTreeCache.buildTimingSummary()
+          }
+        }
+      }
+    }
+    threads.forEach { it.start() }
+    threads.forEach { it.join(5_000L) }
+    assertEquals(200L, TraversalTreeCache.orderCacheBuilt())
+    assertTrue(TraversalTreeCache.buildTimingSummary().contains("count=200"))
+  }
 }

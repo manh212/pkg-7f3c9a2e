@@ -123,9 +123,22 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
                       queued, MASK_SPOKEN_BEFORE_WEB_FOCUS));
     }
     for (AccessibilityEvent earlierEvent : earlier) {
-      processEvent(earlierEvent, Performance.getInstance().toEventId(earlierEvent));
+      long startedAt = SystemClock.uptimeMillis();
+      try {
+        processEvent(earlierEvent, Performance.getInstance().toEventId(earlierEvent));
+      } finally {
+        EventProcessingStats.compositorHandled(earlierEvent, SystemClock.uptimeMillis() - startedAt);
+        earlierEvent.recycle();
+      }
     }
-    processEvent(AccessibilityEvent.obtain(event), eventId);
+    AccessibilityEvent webFocusCopy = AccessibilityEvent.obtain(event);
+    long startedAt = SystemClock.uptimeMillis();
+    try {
+      processEvent(webFocusCopy, eventId);
+    } finally {
+      EventProcessingStats.compositorHandled(webFocusCopy, SystemClock.uptimeMillis() - startedAt);
+      webFocusCopy.recycle();
+    }
   }
 
   public void clearQueue() {
