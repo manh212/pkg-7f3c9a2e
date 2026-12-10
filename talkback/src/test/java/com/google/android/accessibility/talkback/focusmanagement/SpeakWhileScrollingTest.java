@@ -681,4 +681,27 @@ public final class SpeakWhileScrollingTest {
             new Rect(0, 0, 1280, 2772),
             /* forward= */ true));
   }
+
+  @Test
+  public void skipsItemPollingWhenStoppedOrWaitingForTallPivotFirstEvent() {
+    int moving = FocusProcessorForLogicalNavigation.LIST_MOVING;
+    int stopped = FocusProcessorForLogicalNavigation.LIST_STOPPED;
+    int notScrolled = FocusProcessorForLogicalNavigation.LIST_NOT_SCROLLED;
+
+    // Already stopped or failed to scroll: never run focusNextItemIfShown before onAutoScrolled.
+    assertFalse(FocusProcessorForLogicalNavigation.shouldPollItemsWhileScrolling(stopped, false, 4));
+    assertFalse(FocusProcessorForLogicalNavigation.shouldPollItemsWhileScrolling(stopped, true, 4));
+    assertFalse(
+        FocusProcessorForLogicalNavigation.shouldPollItemsWhileScrolling(notScrolled, false, 0));
+    assertFalse(
+        FocusProcessorForLogicalNavigation.shouldPollItemsWhileScrolling(notScrolled, true, 0));
+
+    // Viewport-filling pivot with 0 scroll events: wait for the first scroll event without polling.
+    assertFalse(FocusProcessorForLogicalNavigation.shouldPollItemsWhileScrolling(moving, true, 0));
+
+    // Normal moving list (or tall pivot that already emitted a scroll event while still moving).
+    assertTrue(FocusProcessorForLogicalNavigation.shouldPollItemsWhileScrolling(moving, false, 0));
+    assertTrue(FocusProcessorForLogicalNavigation.shouldPollItemsWhileScrolling(moving, false, 2));
+    assertTrue(FocusProcessorForLogicalNavigation.shouldPollItemsWhileScrolling(moving, true, 1));
+  }
 }

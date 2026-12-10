@@ -5861,6 +5861,18 @@ public class FocusProcessorForLogicalNavigation {
     earlyScrollCheckHandler.postDelayed(tick, delayMs);
   }
 
+  /**
+   * Whether {@link #trackScroll} should poll the list's children for the next item on screen.
+   * Skipping the uninterruptible descendant prefetch once the list has already stopped or failed to
+   * scroll, or while a viewport-filling pivot has not yet emitted its first scroll event, avoids
+   * blocking the main thread right before {@link #onAutoScrolled} or a retry runs.
+   */
+  @VisibleForTesting
+  static boolean shouldPollItemsWhileScrolling(
+      @ListState int state, boolean pivotFillsList, int events) {
+    return state == LIST_MOVING && !(pivotFillsList && events == 0);
+  }
+
   private void trackScroll(ScrollTrack track) {
     activeScrollWakeup = null;
     if (scrollCallback != track.callback) {
@@ -5884,15 +5896,9 @@ public class FocusProcessorForLogicalNavigation {
     }
     if (track.watchItems) {
       int events = scrollEventCount - scrollStartEventCount;
-      // Avoid hammering the app with uninterruptible descendant prefetches every 8 ms while a
-      // viewport-filling item has not yet emitted its first scroll event.
-      boolean waitForFirstTallScrollEvent =
-          track.pivotFillsList && events == 0 && elapsed < NO_MOVE_WAIT_MS;
-      if (!waitForFirstTallScrollEvent && focusNextItemIfShown(track, elapsed)) {
-        return;
-      }
-      // Another scroll only once this one has ended, which its scroll events show; meanwhile the
-      // next item is focused the moment it comes on screen.
+      // Evaluate scroll state first (pure local math) before polling the list with an
+      // uninterruptible descendant prefetch, so we never stall the main thread right when the list
+      // has already stopped, failed to scroll, or not yet emitted a tall pivot's first event.
       @ListState
       int state =
           watchedListState(
@@ -5913,6 +5919,10 @@ public class FocusProcessorForLogicalNavigation {
         state = LIST_STOPPED;
       }
       if (state == LIST_MOVING) {
+        if (shouldPollItemsWhileScrolling(state, track.pivotFillsList, events)
+            && focusNextItemIfShown(track, elapsed)) {
+          return;
+        }
         scheduleTrackScroll(track, POLL_FRAME_MS);
         return;
       }

@@ -282,7 +282,12 @@ public class AutoScrollActor {
     // Ignores previous failed auto-scroll record if there is a new auto-scroll record (when next
     // auto-scroll action performs).
     failedScrollActionRecord = null;
-    finishedScrollActionRecord = null;
+    // Preserve the superseded active record (or the most recently finished record if already
+    // reset) so trailing scroll events emitted before newRecord.autoScrolledTime are still
+    // recognized as belonging to the previous auto-scroll rather than misclassified as manual.
+    if (scrollActionRecord != null) {
+      finishedScrollActionRecord = scrollActionRecord;
+    }
     scrollActionRecord = newRecord;
   }
 
