@@ -195,4 +195,22 @@ public final class FocusMemoryV2Test {
   public void coordinator_defaultRetryWindowSupportsSlowProgressiveScreens() {
     assertTrue(FocusRestoreCoordinator.DEFAULT_RETRY_WINDOW_MS >= 1500L);
   }
+
+  @Test
+  public void coordinator_noteUserFocusedScreenDoesNotArmInputSyncSuppression() {
+    ScreenFocusMemoryStore store = new ScreenFocusMemoryStore();
+    FocusRestoreCoordinator coordinator = new FocusRestoreCoordinator(store, 900L);
+    SemanticScreenKey chatKey =
+        new SemanticScreenKey(
+            "tw.nekomimi.nekogram",
+            "screen reading software community international",
+            "",
+            "top:quà|top:bật âm",
+            -1);
+
+    coordinator.noteUserFocusedScreen(chatKey);
+
+    assertFalse(coordinator.shouldSuppressInputFocusSync(508, 10_000L));
+    assertFalse(coordinator.isGuardedEditTextHijack(chatKey, 508, 10_000L));
+  }
 }

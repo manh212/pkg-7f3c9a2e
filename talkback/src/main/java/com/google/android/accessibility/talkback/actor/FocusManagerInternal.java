@@ -706,6 +706,26 @@ public class FocusManagerInternal {
     return focusNodeFoundFromRecord(nodeToFocus, type.get(), stableScreenState, eventId);
   }
 
+  private static final long RECENT_USER_NAV_PANE_RESTORE_GUARD_MS = 1500L;
+
+  private boolean isRecentUserNavigationInWindow(int windowId, long nowMs) {
+    FocusActionRecord latestRecord = history.reader.getLatestFocusActionRecordIncludingPending();
+    if (latestRecord == null) {
+      return false;
+    }
+    int sourceAction = latestRecord.getExtraInfo().sourceAction;
+    if (sourceAction != FocusActionInfo.LOGICAL_NAVIGATION
+        && sourceAction != FocusActionInfo.TOUCH_EXPLORATION
+        && sourceAction != FocusActionInfo.MANUAL_SCROLL) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat focusedNode = latestRecord.getFocusedNode();
+    return focusedNode != null
+        && focusedNode.getWindowId() == windowId
+        && nowMs >= latestRecord.getActionTime()
+        && (nowMs - latestRecord.getActionTime()) < RECENT_USER_NAV_PANE_RESTORE_GUARD_MS;
+  }
+
   /** Tries semantic memory in the active window before the normal initial-focus failovers. */
   private boolean tryRestoreSemanticMemory(
       @Nullable ScreenState state, @Nullable AccessibilityNodeInfoCompat root, EventId eventId) {
@@ -718,6 +738,11 @@ public class FocusManagerInternal {
     if (activeWindow == null || AccessibilityWindowInfoUtils.isImeWindow(activeWindow)) {
       return false;
     }
+    long nowMs = SystemClock.uptimeMillis();
+    if (!history.getRestoreCoordinator().hasPendingRestore(nowMs)
+        && isRecentUserNavigationInWindow(activeWindow.getId(), nowMs)) {
+      return false;
+    }
     if (root == null || root.getWindowId() != activeWindow.getId()) {
       root = AccessibilityWindowInfoUtils.getRootCompat(activeWindow);
       if (root == null || !safeRefresh(root)) {
@@ -728,8 +753,7 @@ public class FocusManagerInternal {
         history
             .getRestoreCoordinator()
             .tryResolvePendingOrPaneChange(
-                root, /* currentFocus= */ null, state, activeWindow.getId(),
-                SystemClock.uptimeMillis());
+                root, /* currentFocus= */ null, state, activeWindow.getId(), nowMs);
     if (nodeToFocus == null) {
       return false;
     }
@@ -858,17 +882,26 @@ public class FocusManagerInternal {
     long nowMs = SystemClock.uptimeMillis();
     boolean hasPendingSemanticRestore = history.getRestoreCoordinator().hasPendingRestore(nowMs);
     // Do not hijack focus with a pane-change restore when the user explicitly swiped or touched
-    // onto the current node in this window and no pending window restore is active.
+    // onto the current node (including pending immediate records not yet flushed to history) or
+    // just navigated within the same pane with no pending window restore active.
     if (!hasPendingSemanticRestore) {
-      FocusActionRecord latestRecord = history.reader.getLastFocusActionRecord();
+      FocusActionRecord latestRecord = history.reader.getLatestFocusActionRecordIncludingPending();
       if (latestRecord != null
-          && currentFocus.equals(latestRecord.getFocusedNode())
           && (latestRecord.getExtraInfo().sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
               || latestRecord.getExtraInfo().sourceAction == FocusActionInfo.TOUCH_EXPLORATION
               || latestRecord.getExtraInfo().sourceAction == FocusActionInfo.MANUAL_SCROLL)) {
-        lastPaneCheckedFocus = currentFocus;
-        lastSamePaneCheckUptimeMs = nowMs;
-        return false;
+        boolean sameNode = currentFocus.equals(latestRecord.getFocusedNode());
+        boolean recentSamePaneNav =
+            latestRecord.getFocusedNode() != null
+                && latestRecord.getFocusedNode().getWindowId() == activeWindow.getId()
+                && nowMs >= latestRecord.getActionTime()
+                && (nowMs - latestRecord.getActionTime()) < RECENT_USER_NAV_PANE_RESTORE_GUARD_MS
+                && currentPane.equals(history.getLastRecordWindowIdentifier());
+        if (sameNode || recentSamePaneNav) {
+          lastPaneCheckedFocus = currentFocus;
+          lastSamePaneCheckUptimeMs = nowMs;
+          return false;
+        }
       }
     }
     // Avoid calling root.refresh() + full-tree SemanticScreenKey.create() on every 1-second timer

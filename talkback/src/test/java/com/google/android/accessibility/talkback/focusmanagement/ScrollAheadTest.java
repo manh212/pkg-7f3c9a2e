@@ -292,6 +292,24 @@ public final class ScrollAheadTest {
   @Test
   public void maxPagesIsBoundedForFocusStability() {
     assertTrue(ScrollAhead.MAX_PAGES >= 1 && ScrollAhead.MAX_PAGES <= 3);
-    assertTrue(ScrollAhead.MAX_TALL_CLIPPED_PAGES >= 1 && ScrollAhead.MAX_TALL_CLIPPED_PAGES <= 2);
+    assertTrue(ScrollAhead.MAX_TALL_CLIPPED_PAGES >= 1 && ScrollAhead.MAX_TALL_CLIPPED_PAGES <= ScrollAhead.MAX_PAGES);
+  }
+
+  @Test
+  public void tallClippedItemDetectsNearViewportAndUltraTallPosts() {
+    Rect list = new Rect(0, 0, 1280, 2772);
+    // 2697 px post inside 2772 px list (97.3% of viewport)
+    assertTrue(
+        FocusProcessorForLogicalNavigation.isTallClippedItem(
+            new Rect(0, 75, 1280, 2772), new Rect(0, 0, 1280, 2697), list));
+    // 6144 px post clipped at bottom starting at y=850 after ScrollAhead page 1
+    assertTrue(
+        FocusProcessorForLogicalNavigation.isTallClippedItem(
+            new Rect(0, 850, 1280, 2772), new Rect(0, 0, 1280, 6144), list));
+    // Short 200 px chat bubble clipped at bottom must not count as tall
+    assertFalse(
+        FocusProcessorForLogicalNavigation.isTallClippedItem(
+            new Rect(0, 2572, 1280, 2772), new Rect(0, 0, 1280, 200), list));
+    assertEquals(3, ScrollAhead.MAX_TALL_CLIPPED_PAGES);
   }
 }

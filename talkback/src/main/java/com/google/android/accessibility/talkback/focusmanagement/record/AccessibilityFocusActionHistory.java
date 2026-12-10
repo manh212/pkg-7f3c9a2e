@@ -130,6 +130,10 @@ public final class AccessibilityFocusActionHistory {
       return AccessibilityFocusActionHistory.this.getLastFocusActionRecord();
     }
 
+    public @Nullable FocusActionRecord getLatestFocusActionRecordIncludingPending() {
+      return AccessibilityFocusActionHistory.this.getLatestFocusActionRecordIncludingPending();
+    }
+
     public @Nullable NodePathDescription getLastFocusAncestorIdentityPath() {
       return AccessibilityFocusActionHistory.this.getLastFocusAncestorIdentityPath();
     }
@@ -382,8 +386,13 @@ public final class AccessibilityFocusActionHistory {
             }
             if (!nodeCopy.refresh() || !nodeCopy.isVisibleToUser()) {
               if (preCaptured != null && ScreenFocusMemoryStore.isUserIntentionalSource(extraData)) {
-                memoryStore.recordPreCaptured(
-                    activeRoot, preCaptured, currentScreenState, windowId, actionTime);
+                com.google.android.accessibility.talkback.focusmanagement.memory.SemanticScreenKey
+                    recordedKey =
+                        memoryStore.recordPreCaptured(
+                            activeRoot, preCaptured, currentScreenState, windowId, actionTime);
+                if (recordedKey != null) {
+                  restoreCoordinator.noteUserFocusedScreen(recordedKey);
+                }
               }
               return;
             }
@@ -398,8 +407,13 @@ public final class AccessibilityFocusActionHistory {
                 return;
               }
             }
-            memoryStore.recordIfUserIntentional(
-                activeRoot, nodeCopy, extraData, currentScreenState, windowId, actionTime);
+            com.google.android.accessibility.talkback.focusmanagement.memory.SemanticScreenKey
+                recordedKey =
+                    memoryStore.recordIfUserIntentional(
+                        activeRoot, nodeCopy, extraData, currentScreenState, windowId, actionTime);
+            if (recordedKey != null) {
+              restoreCoordinator.noteUserFocusedScreen(recordedKey);
+            }
           } catch (RuntimeException e) {
             LogUtils.d(TAG, "Skipped background focus memory record: %s", e.getMessage());
           }
@@ -522,6 +536,22 @@ public final class AccessibilityFocusActionHistory {
   /** Returns the last focus action. */
   public @Nullable FocusActionRecord getLastFocusActionRecord() {
     return focusActionRecordList.peekLast();
+  }
+
+  /**
+   * Returns the most recent focus action, including zero-IPC immediate records whose posted
+   * {@link #onAccessibilityFocusAction} runnable has not executed yet.
+   */
+  public @Nullable FocusActionRecord getLatestFocusActionRecordIncludingPending() {
+    FocusActionRecord recorded = focusActionRecordList.peekLast();
+    FocusActionRecord pending = pendingImmediateFocusRecords.peekLast();
+    if (pending == null) {
+      return recorded;
+    }
+    if (recorded == null || pending.getActionTime() >= recorded.getActionTime()) {
+      return pending;
+    }
+    return recorded;
   }
 
   /** Returns the window of the last focus action recorded, or null if none was recorded. */

@@ -75,7 +75,8 @@ public final class ScreenFocusMemoryStore {
   /**
    * Ghi nhận tiêu điểm mới vào bộ nhớ nếu xuất phát từ ý định người dùng.
    */
-  public synchronized void recordIfUserIntentional(
+  @Nullable
+  public synchronized SemanticScreenKey recordIfUserIntentional(
       @Nullable AccessibilityNodeInfoCompat root,
       @Nullable AccessibilityNodeInfoCompat focusedNode,
       @Nullable FocusActionInfo focusActionInfo,
@@ -83,55 +84,59 @@ public final class ScreenFocusMemoryStore {
       int windowId,
       long actionTimeUptimeMs) {
     if (!isUserIntentionalSource(focusActionInfo)) {
-      return;
+      return null;
     }
-    recordUnconditionally(root, focusedNode, screenState, windowId, actionTimeUptimeMs);
+    return recordUnconditionally(root, focusedNode, screenState, windowId, actionTimeUptimeMs);
   }
 
   /**
    * Ghi nhận trực tiếp một điểm nhớ (dùng cho kiểm thử hoặc khi người dùng xác nhận tương tác).
    */
-  public synchronized void recordUnconditionally(
+  @Nullable
+  public synchronized SemanticScreenKey recordUnconditionally(
       @Nullable AccessibilityNodeInfoCompat root,
       @Nullable AccessibilityNodeInfoCompat focusedNode,
       @Nullable ScreenState screenState,
       int windowId,
       long actionTimeUptimeMs) {
     if (root == null || focusedNode == null) {
-      return;
+      return null;
     }
     SemanticScreenKey key = SemanticScreenKey.create(root, screenState, windowId);
     if (key == null) {
-      return;
+      return null;
     }
     long now = actionTimeUptimeMs > 0 ? actionTimeUptimeMs : SystemClock.uptimeMillis();
     FocusTargetFingerprint fp = FocusTargetFingerprint.capture(focusedNode, now);
     if (fp == null) {
-      return;
+      return null;
     }
 
     storeEntry(key, fp, now);
+    return key;
   }
 
   /**
    * Records a fingerprint that was already captured synchronously when the user focused the node,
    * so fast tap-to-open transitions never drop the focused item before the background thread runs.
    */
-  public synchronized void recordPreCaptured(
+  @Nullable
+  public synchronized SemanticScreenKey recordPreCaptured(
       @Nullable AccessibilityNodeInfoCompat root,
       @Nullable FocusTargetFingerprint fingerprint,
       @Nullable ScreenState screenState,
       int windowId,
       long actionTimeUptimeMs) {
     if (root == null || fingerprint == null) {
-      return;
+      return null;
     }
     SemanticScreenKey key = SemanticScreenKey.create(root, screenState, windowId);
     if (key == null) {
-      return;
+      return null;
     }
     long now = actionTimeUptimeMs > 0 ? actionTimeUptimeMs : SystemClock.uptimeMillis();
     storeEntry(key, fingerprint, now);
+    return key;
   }
 
   private void storeEntry(

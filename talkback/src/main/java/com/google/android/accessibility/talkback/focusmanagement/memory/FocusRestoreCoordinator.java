@@ -134,6 +134,16 @@ public final class FocusRestoreCoordinator {
   }
 
   /**
+   * Records that the user intentionally focused an item on {@code screenKey} so subsequent
+   * subtree updates within the same screen are not misclassified as a pane transition.
+   */
+  public synchronized void noteUserFocusedScreen(@Nullable SemanticScreenKey screenKey) {
+    if (screenKey != null) {
+      lastCompletedScreenKey = screenKey;
+    }
+  }
+
+  /**
    * Kiểm tra xem có nên bỏ qua sự kiện {@code FOCUS_SYNCHRONIZATION} (từ {@code TYPE_VIEW_FOCUSED}
    * trên {@code EditText}) hay không vì vừa khôi phục thành công tiêu điểm đã nhớ trên cùng cửa sổ.
    */

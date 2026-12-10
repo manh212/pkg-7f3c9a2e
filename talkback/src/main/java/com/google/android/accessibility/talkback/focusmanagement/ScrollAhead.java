@@ -53,7 +53,7 @@ public final class ScrollAhead {
   @VisibleForTesting static final int MAX_PAGES = 3;
 
   /** Most scroll-ahead pages allowed for an extra-tall item clipped at the list edge. */
-  @VisibleForTesting static final int MAX_TALL_CLIPPED_PAGES = 2;
+  @VisibleForTesting static final int MAX_TALL_CLIPPED_PAGES = 3;
 
   /** Focus that a move to the previous item placed this recently is scrolled ahead backward. */
   private static final long BACKWARD_MOVE_MS = 5000;

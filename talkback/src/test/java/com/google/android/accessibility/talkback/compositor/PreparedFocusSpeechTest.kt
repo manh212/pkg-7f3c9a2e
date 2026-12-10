@@ -311,6 +311,40 @@ class PreparedFocusSpeechSuppressionTest {
   }
 
   @Test
+  fun moderateSubtreeBurst_doesNotSuppressWindowWhenScopedCacheEnabled() {
+    val windowId = 306
+    com.google.android.accessibility.utils.LatencyExperiments.setEnabled(
+      com.google.android.accessibility.utils.LatencyExperiments.Feature.SCOPED_CACHE, true)
+    repeat(15) {
+      val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+      shadowOf(event).setWindowId(windowId)
+      event.contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE
+      PreparedFocusSpeech.onAccessibilityEvent(event)
+      event.recycle()
+      ShadowSystemClock.advanceBy(Duration.ofMillis(80))
+    }
+    assertTrue(PreparedFocusSpeech.shouldPrepare(node(windowId)))
+  }
+
+  @Test
+  fun intenseSubtreeStorm_pausesBrieflyAndRecoversAfterThreeSeconds() {
+    val windowId = 307
+    com.google.android.accessibility.utils.LatencyExperiments.setEnabled(
+      com.google.android.accessibility.utils.LatencyExperiments.Feature.SCOPED_CACHE, true)
+    repeat(24) {
+      val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+      shadowOf(event).setWindowId(windowId)
+      event.contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE
+      PreparedFocusSpeech.onAccessibilityEvent(event)
+      event.recycle()
+      ShadowSystemClock.advanceBy(Duration.ofMillis(30))
+    }
+    assertFalse(PreparedFocusSpeech.shouldPrepare(node(windowId)))
+    ShadowSystemClock.advanceBy(Duration.ofSeconds(3))
+    assertTrue(PreparedFocusSpeech.shouldPrepare(node(windowId)))
+  }
+
+  @Test
   fun wasteInAnotherWindow_doesNotCountTowardThisOne() {
     waste(105)
     waste(106)

@@ -62,6 +62,8 @@ object PreparedFocusSpeech {
   /** Rolling window and event count that identify a rapidly churning window (e.g., active chat). */
   private const val CHURN_WINDOW_MS = 2_000L
   private const val CHURN_EVENT_THRESHOLD = 10
+  private const val SUBTREE_CHURN_EVENT_THRESHOLD = 24
+  private const val SUBTREE_CHURN_SUPPRESSION_MS = 2_500L
 
   /**
    * An announcement of focusing [node], which was read from the app to prepare it, and
@@ -106,6 +108,8 @@ object PreparedFocusSpeech {
   /** Recent content-change timestamps for detecting rapid UI churn in a single window. */
   private var churnWindowId = NO_WINDOW_ID
   private val churnTimestamps = ArrayDeque<Long>(CHURN_EVENT_THRESHOLD)
+  private var subtreeChurnWindowId = NO_WINDOW_ID
+  private val subtreeChurnTimestamps = ArrayDeque<Long>(SUBTREE_CHURN_EVENT_THRESHOLD)
 
   /** Keeps [feedback] as the announcement of focusing [node]; see [Prepared]. */
   @JvmStatic
@@ -226,7 +230,13 @@ object PreparedFocusSpeech {
         event.windowId != NO_WINDOW_ID &&
         !(LatencyExperiments.Feature.SCOPED_CACHE.enabled() &&
           WindowCachePolicy.isNonStructuralContent(event))) {
-        recordContentChangeChurn(event.windowId, SystemClock.uptimeMillis())
+        val nowMs = SystemClock.uptimeMillis()
+        if (LatencyExperiments.Feature.SCOPED_CACHE.enabled() &&
+          event.contentChangeTypes == AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE) {
+          recordSubtreeContentChangeChurn(event.windowId, nowMs)
+        } else {
+          recordContentChangeChurn(event.windowId, nowMs)
+        }
       }
     }
     if (prepared.isEmpty()) {
@@ -292,6 +302,32 @@ object PreparedFocusSpeech {
     }
   }
 
+  /**
+   * Tracks `CONTENT_CHANGE_TYPE_SUBTREE` bursts separately when scoped caching is active. Subtree
+   * updates do not wipe fingerprinted entries, so only sustained high-frequency storms pause
+   * preparation briefly without clearing valid fingerprinted entries.
+   */
+  private fun recordSubtreeContentChangeChurn(eventWindowId: Int, nowMs: Long) {
+    if (eventWindowId != subtreeChurnWindowId) {
+      subtreeChurnWindowId = eventWindowId
+      subtreeChurnTimestamps.clear()
+    }
+    while (subtreeChurnTimestamps.isNotEmpty() &&
+      nowMs - subtreeChurnTimestamps.first() > CHURN_WINDOW_MS) {
+      subtreeChurnTimestamps.removeFirst()
+    }
+    subtreeChurnTimestamps.addLast(nowMs)
+    if (subtreeChurnTimestamps.size >= SUBTREE_CHURN_EVENT_THRESHOLD) {
+      subtreeChurnTimestamps.clear()
+      suppressedWindowId = eventWindowId
+      suppressedUntilMs = nowMs + SUBTREE_CHURN_SUPPRESSION_MS
+      if (windowId == eventWindowId && prepared.isNotEmpty()) {
+        prepared.removeAll { it.fingerprint == null }
+        prepared.forEach { it.needsCheck = true }
+      }
+    }
+  }
+
   /** A set of preparations died unused: count it, and pause a window that keeps doing it. */
   private fun noteWasted() {
     if (windowId != wastedWindowId) {
@@ -324,6 +360,9 @@ object PreparedFocusSpeech {
       wastedStreak = MAX_WASTED_STREAK - 1
       if (churnWindowId == node.windowId) {
         churnTimestamps.clear()
+      }
+      if (subtreeChurnWindowId == node.windowId) {
+        subtreeChurnTimestamps.clear()
       }
       return true
     }

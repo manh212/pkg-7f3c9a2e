@@ -5071,7 +5071,8 @@ public class FocusProcessorForLogicalNavigation {
       watchItems = true;
       Rect pivotBounds = new Rect();
       pivot.getBoundsInScreen(pivotBounds);
-      pivotFillsList = fillsList(pivotBounds, scrollable);
+      Rect pivotParentBounds = new Rect();
+      pivot.getBoundsInParent(pivotParentBounds);
       itemParent = itemParentOf(scrollable, pivot);
       this.pivotItem = itemOf(pivot, itemParent);
       this.itemsComeBelow = itemsComeBelow;
@@ -5089,6 +5090,9 @@ public class FocusProcessorForLogicalNavigation {
               || (itemsComeBelow
                   ? itemBounds.bottom >= listBounds.bottom - 1
                   : itemBounds.top <= listBounds.top + 1);
+      pivotFillsList =
+          fillsList(pivotBounds, scrollable)
+              || (itemCutAtStart && isTallClippedItem(pivotBounds, pivotParentBounds, listBounds));
     }
   }
 
@@ -7960,6 +7964,21 @@ public class FocusProcessorForLogicalNavigation {
     return !listBounds.isEmpty()
         && pivotBounds.top <= listBounds.top
         && pivotBounds.bottom >= listBounds.bottom;
+  }
+
+  /**
+   * Returns whether a clipped item is tall enough to behave like a viewport-filling item during
+   * auto-scroll (either its unclipped parent height is at least the list height, or its visible
+   * height covers at least 85% of the list viewport).
+   */
+  @VisibleForTesting
+  static boolean isTallClippedItem(Rect pivotBounds, Rect pivotParentBounds, Rect listBounds) {
+    if (listBounds.isEmpty()) {
+      return false;
+    }
+    int listHeight = listBounds.height();
+    return (!pivotParentBounds.isEmpty() && pivotParentBounds.height() >= listHeight)
+        || (!pivotBounds.isEmpty() && pivotBounds.height() >= (listHeight * 85) / 100);
   }
 
   @VisibleForTesting
