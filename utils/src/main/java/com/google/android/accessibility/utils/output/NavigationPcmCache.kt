@@ -395,7 +395,7 @@ class NavigationPcmCache(context: Context) {
     val request = queue.peekFirst() ?: return
     if (shouldYield()) {
       note(Work.WAITING_FOR_INPUT)
-      schedule(RETRY_MS)
+      schedule(if (LatencyExperiments.inputIsActive(0)) RETRY_TOUCH_MS else RETRY_MS)
       return
     }
     // 1A: the background pump no longer waits for the foreground engine to finish speaking.
@@ -545,6 +545,7 @@ class NavigationPcmCache(context: Context) {
     // và tăng tỷ lệ trúng cache PCM (rút ngắn COMPOSED -> FIRST_PCM về ~2-5 ms khi trúng cache).
     private const val INPUT_QUIET_MS = 4L
     private const val RETRY_MS = 2L
+    private const val RETRY_TOUCH_MS = 8L
 
     // Khôi phục ngưỡng timeout theo hợp đồng kiểm thử NavigationPcmCacheTest (2s + 2ms/ký tự, tối
     // đa 4s) để giảm FAILURE_TIMEOUT trên các tin nhắn tiếng Việt dài.

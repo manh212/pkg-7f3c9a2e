@@ -268,6 +268,49 @@ class PreparedFocusSpeechSuppressionTest {
   }
 
   @Test
+  fun nonStructuralContentBurst_doesNotSuppressWindowWhenScopedCacheEnabled() {
+    val windowId = 303
+    com.google.android.accessibility.utils.LatencyExperiments.setEnabled(
+      com.google.android.accessibility.utils.LatencyExperiments.Feature.SCOPED_CACHE, true)
+    repeat(15) {
+      val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+      shadowOf(event).setWindowId(windowId)
+      event.contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT
+      PreparedFocusSpeech.onAccessibilityEvent(event)
+      event.recycle()
+      ShadowSystemClock.advanceBy(Duration.ofMillis(50))
+    }
+    assertTrue(PreparedFocusSpeech.shouldPrepare(node(windowId)))
+  }
+
+  @Test
+  fun nonActivationWindowsChanged_doesNotWipeOrWastePreparedSpeech() {
+    val windowId = 304
+    val n = node(windowId)
+    PreparedFocusSpeech.put(n, feedback(), "")
+    repeat(3) {
+      val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOWS_CHANGED)
+      shadowOf(event).setWindowId(windowId)
+      org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(
+        event, "setWindowChanges",
+        org.robolectric.util.ReflectionHelpers.ClassParameter.from(
+          Int::class.javaPrimitiveType, AccessibilityEvent.WINDOWS_CHANGE_BOUNDS))
+      PreparedFocusSpeech.onAccessibilityEvent(event)
+      event.recycle()
+    }
+    assertTrue(PreparedFocusSpeech.shouldPrepare(n))
+  }
+
+  @Test
+  fun suppressionRecoversAfterTenSeconds() {
+    val windowId = 305
+    repeat(2) { waste(windowId) }
+    assertFalse(PreparedFocusSpeech.shouldPrepare(node(windowId)))
+    ShadowSystemClock.advanceBy(Duration.ofSeconds(11))
+    assertTrue(PreparedFocusSpeech.shouldPrepare(node(windowId)))
+  }
+
+  @Test
   fun wasteInAnotherWindow_doesNotCountTowardThisOne() {
     waste(105)
     waste(106)

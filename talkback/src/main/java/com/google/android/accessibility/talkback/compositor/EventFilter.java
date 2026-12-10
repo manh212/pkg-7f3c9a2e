@@ -173,7 +173,7 @@ public class EventFilter {
   private static final long PREPARE_STEP_DELAY_MS = 2;
   private static final long PREPARE_ORDER_RETRY_MS = 48;
   /** Calmer preparation debounce for dynamic chat apps (e.g., Telegram) so RecyclerView settles. */
-  private static final long PREPARE_CHAT_DELAY_MS = 24;
+  private static final long PREPARE_CHAT_DELAY_MS = 8;
   private static final Set<String> DYNAMIC_CHAT_PACKAGES =
       Set.of(
           "org.telegram.messenger",

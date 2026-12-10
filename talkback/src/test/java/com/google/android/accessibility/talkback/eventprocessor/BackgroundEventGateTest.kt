@@ -152,6 +152,28 @@ class BackgroundEventGateTest {
   }
 
   @Test
+  fun nonTransitionWindowsChangedBurstIsCoalescedInLowModeWhileActiveTransitionIsAdmitted() {
+    gate.setProcessingLevel("low")
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true)
+    gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "foreground", 1))
+    val b1 = event(AccessibilityEvent.TYPE_WINDOWS_CHANGED, "foreground", 1)
+    val b2 = event(AccessibilityEvent.TYPE_WINDOWS_CHANGED, "foreground", 1)
+    val b3 = event(AccessibilityEvent.TYPE_WINDOWS_CHANGED, "foreground", 1)
+    for (e in listOf(b1, b2, b3)) {
+      ReflectionHelpers.callInstanceMethod<Any>(e, "setWindowChanges",
+        ClassParameter.from(Int::class.javaPrimitiveType, AccessibilityEvent.WINDOWS_CHANGE_BOUNDS))
+    }
+    assertTrue(gate.onAccessibilityEvent(b1))
+    assertTrue(gate.onAccessibilityEvent(b2))
+    assertFalse(gate.onAccessibilityEvent(b3))
+
+    val active = event(AccessibilityEvent.TYPE_WINDOWS_CHANGED, "foreground", 1)
+    ReflectionHelpers.callInstanceMethod<Any>(active, "setWindowChanges",
+      ClassParameter.from(Int::class.javaPrimitiveType, AccessibilityEvent.WINDOWS_CHANGE_ACTIVE))
+    assertTrue(gate.onAccessibilityEvent(active))
+  }
+
+  @Test
   fun enteringStrictModeCancelsPendingCopiesAndLeavingRestoresSubscriptions() {
     assertTrue(gate.isStrict)
     val mask = gate.subscribedEventTypes()

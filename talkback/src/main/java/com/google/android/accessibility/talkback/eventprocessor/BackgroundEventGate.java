@@ -125,12 +125,16 @@ public final class BackgroundEventGate {
   private static final long FOREGROUND_SCROLL_STORM_WINDOW_MS = 120L;
   private static final int FOREGROUND_SCROLL_STORM_THRESHOLD = 3;
   private static final int CHURNING_SUBTREE_STORM_THRESHOLD = 3;
+  private static final long FOREGROUND_WINDOWS_STORM_WINDOW_MS = 150L;
+  private static final int FOREGROUND_WINDOWS_STORM_THRESHOLD = 3;
   private long fgContentBurstWindowStartMs;
   private int fgContentBurstCount;
   private long fgScrollBurstWindowStartMs;
   private int fgScrollBurstCount;
   private long fgSubtreeBurstWindowStartMs;
   private int fgSubtreeBurstCount;
+  private long fgWindowsBurstWindowStartMs;
+  private int fgWindowsBurstCount;
 
   public void onUserInput() {
     lastInput = SystemClock.uptimeMillis();
@@ -178,6 +182,8 @@ public final class BackgroundEventGate {
         fgScrollBurstCount = 0;
         fgSubtreeBurstWindowStartMs = 0;
         fgSubtreeBurstCount = 0;
+        fgWindowsBurstWindowStartMs = 0;
+        fgWindowsBurstCount = 0;
         lastInteractiveScrollAt = 0;
       }
       interactionWindowId = event.getWindowId();
@@ -256,10 +262,23 @@ public final class BackgroundEventGate {
   }
 
   private boolean isForegroundStormOrPassiveScroll(AccessibilityEvent event, long receivedAt) {
+    int type = event.getEventType();
+    if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        && (event.getWindowChanges() & (WINDOW_TRANSITIONS | AccessibilityEvent.WINDOWS_CHANGE_PIP))
+            == 0) {
+      if (receivedAt < fgWindowsBurstWindowStartMs
+          || receivedAt - fgWindowsBurstWindowStartMs > FOREGROUND_WINDOWS_STORM_WINDOW_MS) {
+        fgWindowsBurstWindowStartMs = receivedAt;
+        fgWindowsBurstCount = 1;
+        return false;
+      }
+      fgWindowsBurstCount++;
+      return fgWindowsBurstCount >= FOREGROUND_WINDOWS_STORM_THRESHOLD;
+    }
     if (interactionWindowId < 0 || event.getWindowId() != interactionWindowId) {
       return false;
     }
-    int type = event.getEventType();
     if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
       if (!isRecentInteraction(event) && !inputResponse.test(event)) {
         TraversalTreeCache.notePassiveScroll(event.getWindowId());

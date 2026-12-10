@@ -29,6 +29,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.CollectionItemInfoCompat;
 import com.google.android.accessibility.talkback.focusmanagement.WindowNodePrefetcher;
 import com.google.android.accessibility.utils.AccessibilityNode;
+import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.ConcurrentNodeQueries;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
@@ -75,30 +76,44 @@ public final class NodePathDescription {
    * several web views, rebuilt by its app, answers slowly enough for an unbounded search to hold up
    * input for seconds.
    */
-  static final long SEARCH_TIME_LIMIT_MS = 300;
+  static final long SEARCH_TIME_LIMIT_MS = 120;
 
   /** The time at which a search for the node to refocus stops asking the app for nodes. */
   static final class Deadline {
     private final long endTimeMs;
+    private final boolean abortOnNewTouch;
+    private final boolean touchActiveAtStart;
     private volatile boolean stopped = false;
 
     Deadline(long endTimeMs) {
+      this(endTimeMs, /* abortOnNewTouch= */ false);
+    }
+
+    Deadline(long endTimeMs, boolean abortOnNewTouch) {
       this.endTimeMs = endTimeMs;
+      this.abortOnNewTouch = abortOnNewTouch;
+      this.touchActiveAtStart = abortOnNewTouch && LatencyExperiments.inputIsActive(0);
     }
 
     /** Returns a deadline {@link #SEARCH_TIME_LIMIT_MS} from now. */
     static @NonNull Deadline afterSearchTimeLimit() {
-      return new Deadline(SystemClock.uptimeMillis() + SEARCH_TIME_LIMIT_MS);
+      return new Deadline(
+          SystemClock.uptimeMillis() + SEARCH_TIME_LIMIT_MS, /* abortOnNewTouch= */ true);
     }
 
     /** Returns a deadline that never passes. */
     static @NonNull Deadline none() {
-      return new Deadline(Long.MAX_VALUE);
+      return new Deadline(Long.MAX_VALUE, /* abortOnNewTouch= */ false);
     }
 
     /** Returns whether the deadline has passed. Once it has, keeps returning true. */
     boolean shouldStop() {
       if (Thread.currentThread().isInterrupted()) stopped = true;
+      if (!stopped && abortOnNewTouch && !touchActiveAtStart
+          && LatencyExperiments.inputIsActive(0)) {
+        stopped = true;
+        LogUtils.d(LOG_TAG, "Stopped the focus path search for incoming user touch");
+      }
       if (!stopped && SystemClock.uptimeMillis() >= endTimeMs) {
         stopped = true;
         LogUtils.w(LOG_TAG, "Stopped the focus path search at its time limit");

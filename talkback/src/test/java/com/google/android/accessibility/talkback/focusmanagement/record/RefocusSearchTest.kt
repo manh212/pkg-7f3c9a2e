@@ -418,18 +418,30 @@ class RefocusSearchTest {
     val stopped = java.util.concurrent.atomic.AtomicBoolean()
     assertNull(FocusActionRecord.getFocusableNodeFromFocusRecord(root, focusFinder, record, true, stopped))
     assertTrue(stopped.get())
-    assertEquals(3, root.childReads)
+    assertEquals(2, root.childReads)
   }
 
   @Test fun textCollectionStopsBeforeTheNextChildAfterItsDeadline() {
     val root = Node("root").apply {
       add(*Array(10) { Node("text-$it") })
-      answerMs = 150
+      answerMs = 70
     }
     val text = NodeDescription.getText(AccessibilityNode.takeOwnership(root), true,
       NodePathDescription.Deadline.afterSearchTimeLimit())
     assertEquals(2, root.childReads)
     assertTrue(text.toString().contains("text-0"))
+  }
+
+  @Test fun deadlineStopsImmediatelyWhenNewUserTouchArrivesMidSearch() {
+    com.google.android.accessibility.utils.LatencyExperiments.onTouch(false)
+    val deadline = NodePathDescription.Deadline.afterSearchTimeLimit()
+    org.junit.Assert.assertFalse(deadline.shouldStop())
+    com.google.android.accessibility.utils.LatencyExperiments.onTouch(true)
+    try {
+      assertTrue(deadline.shouldStop())
+    } finally {
+      com.google.android.accessibility.utils.LatencyExperiments.onTouch(false)
+    }
   }
 
   @Test fun aPositionFoundAtTheDeadlineIsKeptWhenItsNeighborsTextIsNotReady() {

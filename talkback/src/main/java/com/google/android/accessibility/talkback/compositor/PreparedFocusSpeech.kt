@@ -57,7 +57,7 @@ object PreparedFocusSpeech {
   private const val MAX_WASTED_STREAK = 2
 
   /** How long preparation stays paused for a window that keeps wasting it. */
-  private const val SUPPRESSION_MS = 30_000L
+  private const val SUPPRESSION_MS = 10_000L
 
   /** Rolling window and event count that identify a rapidly churning window (e.g., active chat). */
   private const val CHURN_WINDOW_MS = 2_000L
@@ -223,7 +223,9 @@ object PreparedFocusSpeech {
     if (event.eventType and TraversalTreeCache.IGNORED_EVENT_TYPES == 0) {
       changes++
       if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
-        event.windowId != NO_WINDOW_ID) {
+        event.windowId != NO_WINDOW_ID &&
+        !(LatencyExperiments.Feature.SCOPED_CACHE.enabled() &&
+          WindowCachePolicy.isNonStructuralContent(event))) {
         recordContentChangeChurn(event.windowId, SystemClock.uptimeMillis())
       }
     }
@@ -237,8 +239,10 @@ object PreparedFocusSpeech {
       return
     }
     val previousSize = prepared.size
+    val clearWindowsChange = event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
+      (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || activationChange)
     if (activationChange || event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-      event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+      clearWindowsChange ||
       (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
         event.contentChangeTypes == 0)) {
       prepared.clear()
