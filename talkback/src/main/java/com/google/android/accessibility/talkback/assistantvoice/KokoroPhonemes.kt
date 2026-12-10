@@ -43,6 +43,8 @@ internal class KokoroPhonemes private constructor(
     private const val FAST_FIRST_CHUNK_MIN = 18
     private const val FAST_FOLLOW_CHUNK_MAX = 115
     private val WHITESPACE_REGEX = Regex("""\s+""")
+    private val HORIZONTAL_WS_REGEX = Regex("""[ \t\u00A0\r]+""")
+    private val NEWLINE_WS_REGEX = Regex(""" *\n+ *""")
     private val SENTENCE_END_REGEX = Regex("""[.!?…\n]+(?:["”’)]*)""")
     private val WORD_REGEX = Regex("""[\p{L}]+""")
     private val ENGLISH_S_CLUSTER = Regex("""^s[ptklmnwchq]""", RegexOption.IGNORE_CASE)
@@ -166,13 +168,16 @@ internal class KokoroPhonemes private constructor(
     }
 
     internal fun splitSentences(text: String): List<String> {
-      val normalized = text.trim().replace(WHITESPACE_REGEX, " ")
+      val normalized =
+        text.trim()
+          .replace(HORIZONTAL_WS_REGEX, " ")
+          .replace(NEWLINE_WS_REGEX, "\n")
       if (normalized.isEmpty()) return emptyList()
       val rawChunks = ArrayList<String>()
       var start = 0
       for (match in SENTENCE_END_REGEX.findAll(normalized)) {
         val end = match.range.last + 1
-        if (end < normalized.length && !normalized[end].isWhitespace()) continue
+        if (end < normalized.length && !normalized[end].isWhitespace() && !match.value.contains('\n')) continue
         val chunk = normalized.substring(start, end).trim()
         if (chunk.isNotEmpty()) rawChunks.add(chunk)
         start = end
