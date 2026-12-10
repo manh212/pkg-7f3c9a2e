@@ -7,6 +7,16 @@ import org.junit.Test
 
 class AssistantVoiceTest {
   @Test
+  fun splitSentences_preservesLineBreaksForPoetry() {
+    val poem = "Cây bút gẫy trong tay\nCặn mực khô đáy lọ\nÁnh điện tắt trong phòng"
+    val chunks = KokoroPhonemes.splitSentences(poem)
+    assertEquals(
+      listOf("Cây bút gẫy trong tay", "Cặn mực khô đáy lọ", "Ánh điện tắt trong phòng"),
+      chunks,
+    )
+  }
+
+  @Test
   fun splitSentences_breaksAtSentenceBoundaries() {
     val chunks = KokoroPhonemes.splitSentences("Xin chào bạn. Hôm nay trời đẹp! Bạn cần giúp gì?")
     assertEquals(listOf("Xin chào bạn.", "Hôm nay trời đẹp!", "Bạn cần giúp gì?"), chunks)
