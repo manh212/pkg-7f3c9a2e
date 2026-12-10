@@ -441,8 +441,8 @@ class Translator(context: Context) {
           )
           start = split.sepEnd
         } else {
-          chunks.add(TextChunk(text.substring(start, limit), ""))
-          start = limit
+          chunks.add(TextChunk(text.substring(start, split.contentEnd), ""))
+          start = split.sepEnd
         }
       }
       return chunks
@@ -488,8 +488,9 @@ class Translator(context: Context) {
       }
       // 5. Hard boundary (avoid splitting a UTF-16 surrogate pair)
       val safeLimit =
-        if (limit > start && limit < text.length && Character.isHighSurrogate(text[limit - 1])) {
-          limit - 1
+        if (limit > start && limit < text.length && Character.isHighSurrogate(text[limit - 1])
+            && Character.isLowSurrogate(text[limit])) {
+          if (limit - 1 > start) limit - 1 else limit + 1
         } else {
           limit
         }

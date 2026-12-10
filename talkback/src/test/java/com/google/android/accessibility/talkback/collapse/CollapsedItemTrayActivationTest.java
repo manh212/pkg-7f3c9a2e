@@ -36,6 +36,7 @@ import com.google.android.accessibility.talkback.collapse.CollapseTestTrees.Face
 import com.google.android.accessibility.talkback.collapse.CollapseTestTrees.YouTubeTree;
 import com.google.android.accessibility.talkback.contextmenu.ContextMenuItem;
 import com.google.android.accessibility.utils.AppEnhancementPlugins;
+import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.PerformActionUtils;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
@@ -168,6 +169,7 @@ public class CollapsedItemTrayActivationTest {
   private CollapsedItemActions actions;
   private AccessibilityNodeInfoCompat list;
   private FacebookCommentTree tree;
+  private boolean previousLightLogging;
 
   @Before
   public void setUp() {
@@ -191,6 +193,9 @@ public class CollapsedItemTrayActivationTest {
         .commit();
     returner = new PerformingReturner();
     provider = new FakeRootProvider();
+    previousLightLogging = LatencyExperiments.Feature.LIGHT_LOGGING.enabled();
+    // These tests assert verbose tray diagnostics, even during a simulated input burst.
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.LIGHT_LOGGING, false);
     LogUtils.setEnabled(true);
     actions = new CollapsedItemActions(returner, /* analytics= */ null);
     list = CollapseTestTrees.list(CollapseTestTrees.FACEBOOK_PACKAGE);
@@ -207,6 +212,7 @@ public class CollapsedItemTrayActivationTest {
     CollapsedItemActions.resetSimulatedTapperForTest();
     MenuAutomation.resetForTest();
     LogUtils.setEnabled(false);
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.LIGHT_LOGGING, previousLightLogging);
   }
 
   /** Stands on the comment and lets its live body shell expose the long press. */

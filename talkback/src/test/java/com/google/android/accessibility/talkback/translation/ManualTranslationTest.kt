@@ -200,6 +200,26 @@ class ManualTranslationTest {
   }
 
   @Test
+  fun hardBoundaryDoesNotSplitSurrogatePair() {
+    val limit = Translator.MANUAL_CHUNK_MAX_CHARS
+    val full = "a".repeat(limit - 1) + "\uD83D\uDE00" + "b".repeat(10)
+    val chunks = Translator.splitIntoChunks(full)
+    assertEquals(limit - 1, chunks.first().text.length)
+    assertTrue(chunks[1].text.startsWith("\uD83D\uDE00"))
+    assertTrue(chunks.all { it.text.length <= limit })
+    assertEquals(full, chunks.joinToString("") { it.text + it.separator })
+  }
+
+  @Test
+  fun usesCjkSentenceBoundaryWithoutWhitespace() {
+    val first = "甲".repeat(2999) + "。"
+    val full = first + "乙".repeat(5000)
+    val chunks = Translator.splitIntoChunks(full)
+    assertEquals(first, chunks.first().text)
+    assertEquals(full, chunks.joinToString("") { it.text + it.separator })
+  }
+
+  @Test
   fun activityAcceptsUnlimitedInputLengthAndSavesStateSafely() {
     val controller = Robolectric.buildActivity(ManualTranslationActivity::class.java).setup()
     val activity = controller.get()
