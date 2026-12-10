@@ -7,6 +7,7 @@ import com.google.android.accessibility.talkback.commands.PluginCommands
 import com.google.android.accessibility.talkback.commands.UnifiedCommandBindings
 import com.google.android.accessibility.talkback.gesture.CustomMenus
 import com.google.android.accessibility.utils.SharedPreferencesUtils
+import java.io.File
 import org.json.JSONArray
 
 /**
@@ -18,6 +19,8 @@ object PluginStateCleaner {
   private const val PREFS_LAUNCHER = "meridian_launcher"
   private const val PREFS_COMMAND_SHORTCUTS = "meridian_command_shortcuts"
   private const val PREFS_VNSPEAK = "vnspeak_voice"
+  private const val RADIO_PLUGIN_ID = "meridian_radio"
+  private const val PREFS_RADIO = "RadioAppPrefs"
 
   @JvmStatic
   fun isUninstalledPluginCommand(context: Context, value: String?): Boolean {
@@ -48,6 +51,11 @@ object PluginStateCleaner {
     }
     if (prefsName == PREFS_VNSPEAK &&
       !PluginManager.isInstalled(context, VnspeakIntegration.PLUGIN_ID)
+    ) {
+      return true
+    }
+    if (prefsName == PREFS_RADIO &&
+      !PluginManager.isInstalled(context, RADIO_PLUGIN_ID)
     ) {
       return true
     }
@@ -143,6 +151,11 @@ object PluginStateCleaner {
     if (!PluginManager.isInstalled(context, VnspeakIntegration.PLUGIN_ID)) {
       clearPrefsIfNonEmpty(context, PREFS_VNSPEAK)
     }
+    if (!PluginManager.isInstalled(context, RADIO_PLUGIN_ID)) {
+      clearPrefsIfNonEmpty(context, PREFS_RADIO)
+      deleteRecursivelyQuietly(File(context.filesDir, "catalog"))
+      deleteRecursivelyQuietly(File(context.cacheDir, "epg518"))
+    }
     val shortcutPrefs = context.getSharedPreferences(PREFS_COMMAND_SHORTCUTS, Context.MODE_PRIVATE)
     val tokens = shortcutPrefs.all
     if (tokens.isNotEmpty()) {
@@ -157,6 +170,12 @@ object PluginStateCleaner {
       if (modified) {
         editor.apply()
       }
+    }
+  }
+
+  private fun deleteRecursivelyQuietly(dir: File) {
+    runCatching {
+      if (dir.exists()) dir.deleteRecursively()
     }
   }
 

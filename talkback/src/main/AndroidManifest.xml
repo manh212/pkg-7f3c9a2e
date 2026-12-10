@@ -186,6 +186,7 @@
 
     <application
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:fullBackupContent="@xml/meridian_backup_rules"
         android:dataExtractionRules="@xml/meridian_data_extraction_rules"
         android:localeConfig="@xml/locales_config">
@@ -877,7 +878,10 @@
         <!-- Universal proxy components for future Meridian .mpk plugins -->
         <activity
             android:name="com.google.android.accessibility.talkback.appstore.PluginProxyActivity"
-            android:exported="false" />
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity
             android:name="com.google.android.accessibility.talkback.appstore.PluginProxyTranslucentActivity"
             android:exported="false"

@@ -16,6 +16,8 @@ import android.text.TextUtils;
 import android.view.accessibility.AccessibilityNodeInfo;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.TalkBackService;
+import com.google.android.accessibility.talkback.appstore.PluginHostBridge;
+import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.talkback.selector.NavigationMode;
 import com.google.android.accessibility.utils.Performance;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
@@ -407,7 +409,7 @@ public final class SmartContextGestures {
       case "dialog" -> isDialogContext(root);
       case "popup_dismiss" -> findClickableBuiltinMatch(root, POPUP_DISMISS) != null;
       case "media_seek" -> isMediaSeekContext(service, root);
-      case "media" -> findBuiltinMatch(root, MEDIA_LABELS) != null;
+      case "media" -> findBuiltinMatch(root, MEDIA_LABELS) != null || isMeridianRadioActive(service);
       default -> false;
     };
   }
@@ -440,7 +442,7 @@ public final class SmartContextGestures {
         && findClickableBuiltinMatch(root, POPUP_DISMISS) != null) return true;
     if (isBuiltinEnabled(service, "media_seek") && isMediaSeekContext(service, root)) return true;
     return isBuiltinEnabled(service, "media")
-        && findBuiltinMatch(root, MEDIA_LABELS) != null;
+        && (findBuiltinMatch(root, MEDIA_LABELS) != null || isMeridianRadioActive(service));
   }
 
   private static boolean isShortVideoContext(String packageName, AccessibilityNodeInfo root) {
@@ -841,6 +843,26 @@ public final class SmartContextGestures {
     return hasIncomingPair || hasActiveControls;
   }
 
+  private static boolean isMeridianRadioActive(Context context) {
+    if (context == null) return false;
+    try {
+      if (!PluginManager.isInstalled(context, "meridian_radio")) return false;
+      return context.getSharedPreferences("RadioAppPrefs", Context.MODE_PRIVATE)
+          .getBoolean("radio_session_active", false);
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
+  private static boolean toggleMeridianRadio(TalkBackService service) {
+    if (!isMeridianRadioActive(service)) return false;
+    try {
+      return PluginHostBridge.executePluginCommand(service, "meridian_radio", "play_pause");
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
   private static boolean isMediaSeekContext(TalkBackService service, AccessibilityNodeInfo root) {
     if (findBuiltinMatch(root, MEDIA_LABELS) != null) return true;
     AudioManager audioManager = service.getSystemService(AudioManager.class);
@@ -1184,7 +1206,7 @@ public final class SmartContextGestures {
       }
       if ("media_seek".equals(name) && isMediaSeekContext(service, root)
           && MediaSeek.seek(service, !down)) return true;
-      if ("media".equals(name) && activateByNames(root, MEDIA_LABELS)) return true;
+      if ("media".equals(name) && (activateByNames(root, MEDIA_LABELS) || toggleMeridianRadio(service))) return true;
       return false;
     }
 
@@ -1228,7 +1250,7 @@ public final class SmartContextGestures {
         }
         if ("short_video".equals(name) && isShortVideo(root)
             && (swipeOrPageVideo(service, root, !down) || scroll(root, !down))) return true;
-        if ("media".equals(name) && activateByNames(root, MEDIA_LABELS)) return true;
+        if ("media".equals(name) && (activateByNames(root, MEDIA_LABELS) || toggleMeridianRadio(service))) return true;
       }
       return false;
     }
