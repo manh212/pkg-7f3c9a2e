@@ -109,7 +109,7 @@ object UpdateChecker {
                     DATA_STABLE_RELEASE_URL,
                     DATA_DEV_RELEASE_URL.takeIf { Updater.isDevBuildsEnabled(context) },
                   )
-        val releases = urls.mapNotNull { safeFetchRelease(context, it) }
+        val releases = urls.distinct().mapNotNull { safeFetchRelease(context, it) }
     if (releases.isEmpty()) {
       throw IOException("GitHub chưa có bản phát hành Meridian")
     }
@@ -123,10 +123,23 @@ object UpdateChecker {
     currentBuild: Int,
     currentHash: String,
     apkName: String = PHONE_APK_NAME,
-  ): UpdateInfo? =
-    releases.mapNotNull { parseRelease(it, currentBuild, currentHash, apkName) }.maxByOrNull {
-      it.build
+  ): UpdateInfo? {
+    var validRelease = false
+    var failure: JSONException? = null
+    val updates = releases.mapNotNull { release ->
+      try {
+        val parsed = parseRelease(release, currentBuild, currentHash, apkName)
+        validRelease = true
+        parsed
+      } catch (e: JSONException) {
+        failure = e
+        LogUtils.w(TAG, "Ignoring invalid application release: %s", e)
+        null
+      }
     }
+    if (!validRelease) failure?.let { throw it }
+    return updates.maxByOrNull { it.build }
+  }
 
   /**
    * Returns Meridian's latest release, whatever its build number, since Meridian is always the way

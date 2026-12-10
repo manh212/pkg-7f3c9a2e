@@ -98,6 +98,26 @@ class UpdateCheckerTest {
   }
 
   @Test
+  fun resourceReleaseDoesNotHideDevelopmentUpdate() {
+    val resource = JSONObject()
+      .put("body", "Vietnamese poetry dataset")
+      .put("assets", JSONArray().put(JSONObject().put("name", "thovietnam_assistant_v1.zip")))
+      .toString()
+    assertEquals(3531, UpdateChecker.newest(listOf(resource, release(3531)), 3525, "")!!.build)
+    assertNull(UpdateChecker.newest(listOf(resource, release(3525)), 3525, ""))
+  }
+
+  @Test(expected = JSONException::class)
+  fun invalidReleasesAloneDoNotReportUpToDate() {
+    UpdateChecker.newest(listOf(JSONObject().put("body", "Data").toString()), 3525, "")
+  }
+
+  @Test
+  fun releaseWithoutDeviceApkDoesNotHideValidUpdate() {
+    assertEquals(3531, UpdateChecker.newest(listOf(release(3532, apk = "data.zip"), release(3531)), 3525, "")!!.build)
+  }
+
+  @Test
   fun aDevelopmentBuildIsOfferedTheNextStableRelease() {
     assertEquals(12, UpdateChecker.newest(listOf(release(12)), 11, "")!!.build)
     assertNull(UpdateChecker.newest(listOf(release(12), release(11)), 12, ""))

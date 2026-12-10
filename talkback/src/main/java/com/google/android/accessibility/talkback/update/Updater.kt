@@ -223,7 +223,8 @@ object Updater {
   private fun checkAll(context: Context): AvailableUpdates {
     val appResult = runCatching { UpdateChecker.check(context) }
     val storeResult = runCatching { KeyboardStore.fetchAvailableUpdates(context) }
-    if (appResult.isFailure && storeResult.isFailure) {
+    if (appResult.isFailure && storeResult.getOrDefault(emptyList()).isEmpty() ||
+      storeResult.isFailure && appResult.getOrNull() == null) {
       throw (appResult.exceptionOrNull() ?: storeResult.exceptionOrNull() ?: IOException("Update check failed"))
     }
     appResult.exceptionOrNull()?.let { LogUtils.w(TAG, "Main app update check failed: %s", it) }
