@@ -42,6 +42,7 @@ import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Pipeline.FeedbackReturner;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.TalkBackService;
+import com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver;
 import com.google.android.accessibility.talkback.audio.AudioDeviceRouter;
 import com.google.android.accessibility.talkback.contextmenu.ListMenuManager;
 import com.google.android.accessibility.talkback.controller.TelevisionNavigationController;
@@ -325,6 +326,7 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
         handleScreenOff(eventId);
       }
       case Intent.ACTION_USER_PRESENT -> {
+        LauncherBadgeReceiver.notifyLauncher(service);
         AudioDeviceRouter router = AudioDeviceRouter.getInstance();
         if (router != null) {
           router.ensureRouting();

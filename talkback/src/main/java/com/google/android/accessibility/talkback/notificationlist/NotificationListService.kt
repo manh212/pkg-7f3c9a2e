@@ -93,6 +93,7 @@ class NotificationListService : NotificationListenerService() {
       .registerOnSharedPreferenceChangeListener(switchListener)
     if (listEnabled()) connectList()
     publishProgress()
+    com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver.notifyLauncher(this)
     checkLater()
   }
 

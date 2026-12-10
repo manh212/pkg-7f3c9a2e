@@ -65,4 +65,14 @@ class LauncherBadgeReceiverTest {
     assertTrue(noticeTimes.containsKey("org.telegram.messenger"))
     assertTrue(noticeTimes.getLong("org.telegram.messenger") > 0L)
   }
+
+  @Test fun notifyLauncherSendsPackageScopedUnreadBroadcast() {
+    val context = RuntimeEnvironment.getApplication()
+    shadowOf(context).clearBroadcastIntents()
+    LauncherBadgeReceiver.notifyLauncher(context)
+    val broadcasts = shadowOf(context).broadcastIntents
+    assertEquals(1, broadcasts.size)
+    assertEquals("io.github.aaron_gh.meridian.LAUNCHER_UNREAD_CHANGED", broadcasts[0].action)
+    assertEquals(context.packageName, broadcasts[0].`package`)
+  }
 }

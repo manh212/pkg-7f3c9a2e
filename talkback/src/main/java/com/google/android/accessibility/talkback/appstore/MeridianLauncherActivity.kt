@@ -68,6 +68,7 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
   private var runtimeMessenger: Messenger? = null
   private var runtimeBound = false
   private var quiescingForSelfUpdate = false
+  private var resumedWhileKeyguardLocked = false
   private val mainHandler = Handler(Looper.getMainLooper())
   private val deferredBindRunnable = Runnable {
     if (!isFinishing && !isDestroyed && !quiescingForSelfUpdate) {
@@ -461,6 +462,8 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
   override fun onResume() {
     super.onResume()
     if (reloadUpdatedPackage()) return
+    resumedWhileKeyguardLocked =
+      getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
     if (quiescingForSelfUpdate) {
       quiescingForSelfUpdate = false
       bindRuntimeService()
@@ -504,6 +507,12 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
     if (hasFocus && reloadUpdatedPackage()) return
+    if (hasFocus && resumedWhileKeyguardLocked &&
+      getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
+    ) {
+      resumedWhileKeyguardLocked = false
+      LauncherBadgeReceiver.notifyLauncher(this)
+    }
     runCatching { appHost?.onWindowFocusChanged(hasFocus) }
   }
 
