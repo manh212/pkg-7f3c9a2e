@@ -80,4 +80,12 @@
   <string tools:ignore="MissingTranslation" name="title_pref_translation_bilingual_stream">Kênh âm thanh đọc song ngữ</string>
   <string tools:ignore="MissingTranslation" name="translation_bilingual_stream_default">Theo kênh âm thanh chung</string>
   <string tools:ignore="MissingTranslation" name="title_pref_translation_bilingual_swap_profiles">Tự động hoán đổi giọng đọc khi hoán đổi ngôn ngữ dịch</string>
+  <string tools:ignore="MissingTranslation" name="translation_manual_source_fmt">Dịch từ: <xliff:g id="language" example="Tiếng Anh">%1$s</xliff:g></string>
+  <string tools:ignore="MissingTranslation" name="translation_manual_target_fmt">Dịch sang: <xliff:g id="language" example="Tiếng Việt">%1$s</xliff:g></string>
+  <string tools:ignore="MissingTranslation" name="translation_manual_input_hint">Nhập hoặc dán văn bản</string>
+  <string tools:ignore="MissingTranslation" name="translation_manual_copy">Sao chép</string>
+  <string tools:ignore="MissingTranslation" name="translation_manual_clear">Xóa</string>
+  <string tools:ignore="MissingTranslation" name="translation_manual_translating">Đang dịch…</string>
+  <string tools:ignore="MissingTranslation" name="translation_manual_copied">Đã sao chép</string>
+  <string tools:ignore="MissingTranslation" name="translation_manual_cleared">Đã xóa</string>
 </resources>

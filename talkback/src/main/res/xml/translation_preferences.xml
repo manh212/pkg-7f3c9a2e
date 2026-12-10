@@ -75,4 +75,10 @@
       android:key="@string/pref_offline_translation_download_pack_key"
       android:persistent="false"
       android:title="@string/title_pref_offline_translation_download_pack" />
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_translation_manual_action"
+      android:order="200"
+      android:persistent="false"
+      android:title="@string/command_manual_translation" />
 </PreferenceScreen>

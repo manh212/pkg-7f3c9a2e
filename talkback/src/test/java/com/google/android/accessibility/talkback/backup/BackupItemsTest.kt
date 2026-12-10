@@ -341,4 +341,36 @@ class BackupItemsTest {
     }
     resolver.delete(uri, null, null)
   }
+
+  @Test
+  fun settingsProfilesItemRoundTripLeavesSettingsAlone() {
+    SettingsProfiles.reset()
+    prefs.edit().clear().putString("a_string", "stays").commit()
+    val store = SettingsProfiles.store(context)
+    for (existing in store.profiles()) store.delete(existing.id)
+    val added = store.add("Đọc web", mapOf(SettingsBackup.profileKey("default", "sample_key") to true))!!
+    store.setTriggers(added.id, SettingsProfileStore.Triggers(apps = setOf("com.android.chrome"), web = true))
+    store.setManual(added.id)
+
+    val json = SettingsBackup.exportItem(context, BackupItem.SETTINGS_PROFILES)
+    assertTrue(json.contains("settingsProfiles"))
+    assertTrue(json.contains("Đọc web"))
+    assertFalse(json.contains("stays"))
+
+    store.delete(added.id)
+    prefs.edit().putString("a_string", "changed").commit()
+    assertTrue(SettingsBackup.importItem(context, json, BackupItem.SETTINGS_PROFILES))
+
+    assertEquals("changed", prefs.getString("a_string", null))
+    val restored = store.profiles()
+    assertEquals(1, restored.size)
+    assertEquals("Đọc web", restored[0].name)
+    assertEquals(setOf("com.android.chrome"), restored[0].triggers.apps)
+    assertTrue(restored[0].triggers.web)
+    assertEquals(added.id, store.manual()?.id)
+    assertEquals(true, store.settings(added.id)?.get(SettingsBackup.profileKey("default", "sample_key")))
+
+    store.delete(added.id)
+    SettingsProfiles.reset()
+  }
 }

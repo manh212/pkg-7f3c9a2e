@@ -1206,6 +1206,13 @@ object Commands {
         )
         gesture(R.string.shortcut_value_auto_translate, R.string.shortcut_auto_translate)
         gesture(R.string.shortcut_value_translate_dictation, R.string.shortcut_translate_dictation)
+        commands.add(
+          Command(
+            ExtendedCommandActions.ACTION_MANUAL_TRANSLATION,
+            context.getString(R.string.command_manual_translation),
+            keyboardAction = null,
+          )
+        )
       }
 
     private fun smartContextAndMonitor() =

@@ -41,6 +41,7 @@ public class LauncherPositionDescriptionFilterTest {
 
   @Before
   public void setUp() {
+    LauncherPositionDescriptionFilter.resetFocusState();
     context = RuntimeEnvironment.getApplication();
     prefs = SharedPreferencesUtils.getSharedPreferences(context);
     prefs.edit()
@@ -141,6 +142,70 @@ public class LauncherPositionDescriptionFilterTest {
     assertEquals("File của bạn, Hàng 3, Cột 1", original.toString());
     assertEquals(0, ((Spanned) result).getSpanStart(style));
     assertEquals(4, ((Spanned) result).getSpanEnd(style));
+  }
+
+  @Test
+  public void samsungFolderDelayedCoordinateUpdateDoesNotRepeatAppName() {
+    prefs.edit()
+        .putBoolean(customKey(R.string.pref_table_speak_row_column_numbers_key), true)
+        .commit();
+
+    int nodeHash = 330077;
+    CharSequence focused = LauncherPositionDescriptionFilter.filter("SeTracker2", SAMSUNG, context);
+    LauncherPositionDescriptionFilter.recordFocusedDescription(nodeHash, SAMSUNG, focused);
+
+    CharSequence update =
+        LauncherPositionDescriptionFilter.filter("SeTracker2, Cột 2", SAMSUNG, context);
+    assertEquals(
+        "Cột 2",
+        LauncherPositionDescriptionFilter.deduplicateContentChange(nodeHash, SAMSUNG, update)
+            .toString());
+    // A second identical update is suppressed completely.
+    assertEquals(
+        "",
+        LauncherPositionDescriptionFilter.deduplicateContentChange(nodeHash, SAMSUNG, update)
+            .toString());
+  }
+
+  @Test
+  public void samsungFolderDelayedRowColumnUpdateReturnsOnlyCoordinates() {
+    prefs.edit()
+        .putBoolean(customKey(R.string.pref_table_speak_row_column_numbers_key), true)
+        .commit();
+
+    int nodeHash = 328155;
+    LauncherPositionDescriptionFilter.recordFocusedDescription(nodeHash, SAMSUNG, "Samsung Pass");
+    CharSequence update =
+        LauncherPositionDescriptionFilter.filter(
+            "Samsung Pass, Hàng 3, Cột 1", SAMSUNG, context);
+    assertEquals(
+        "Hàng 3, Cột 1",
+        LauncherPositionDescriptionFilter.deduplicateContentChange(nodeHash, SAMSUNG, update)
+            .toString());
+  }
+
+  @Test
+  public void samsungFolderDelayedCoordinateUpdateIsSilentWhenCoordinatesDisabled() {
+    int nodeHash = 330077;
+    LauncherPositionDescriptionFilter.recordFocusedDescription(nodeHash, SAMSUNG, "SeTracker2");
+    CharSequence filtered =
+        LauncherPositionDescriptionFilter.filter("SeTracker2, Cột 2", SAMSUNG, context);
+    assertEquals("SeTracker2", filtered.toString());
+    assertEquals(
+        "",
+        LauncherPositionDescriptionFilter.deduplicateContentChange(nodeHash, SAMSUNG, filtered)
+            .toString());
+  }
+
+  @Test
+  public void samsungFolderNonCoordinateUpdateIsPreserved() {
+    int nodeHash = 331999;
+    LauncherPositionDescriptionFilter.recordFocusedDescription(nodeHash, SAMSUNG, "Gmail");
+    assertEquals(
+        "Gmail, 1 thông báo",
+        LauncherPositionDescriptionFilter.deduplicateContentChange(
+                nodeHash, SAMSUNG, "Gmail, 1 thông báo")
+            .toString());
   }
 
   private void assertFiltered(String original, String expected) {

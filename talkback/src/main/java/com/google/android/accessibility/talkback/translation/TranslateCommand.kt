@@ -132,32 +132,40 @@ class TranslateCommand(private val context: Context, private val speaker: Speech
   private fun names(languages: List<String>): String =
     ListFormatter.getInstance().format(languages.map { TranslationLanguages.name(it) })
 
-  private fun failureText(failure: TranslationFailure, translationService: TranslationService): String {
-    val name = context.getString(translationService.label)
-    return when (failure.kind) {
-      Kind.NOT_SET_UP ->
-        when {
-          translationService == TranslationService.AI -> context.getString(R.string.ai_service_not_set_up)
-          translationService.needsKey -> context.getString(R.string.translation_error_no_key, name)
-          else -> context.getString(R.string.translation_error_no_address, name)
-        }
-      Kind.CONNECTION ->
-        if (translationService == TranslationService.ON_DEVICE) context.getString(R.string.translation_error_download)
-        else context.getString(R.string.translation_error_connection, name)
-      Kind.API_KEY -> context.getString(R.string.translation_error_api_key, name)
-      Kind.QUOTA -> context.getString(R.string.translation_error_quota, name)
-      Kind.LANGUAGE ->
-        context.getString(R.string.translation_error_language, name, TranslationLanguages.name(failure.detail))
-      Kind.NOT_DETECTED -> context.getString(R.string.translation_error_not_detected)
-      Kind.DOWNLOADING -> context.getString(R.string.translation_error_downloading)
-      Kind.DETECTION_DOWNLOADING -> context.getString(R.string.translation_error_detection_downloading)
-      Kind.OTHER ->
-        when {
+  private fun failureText(failure: TranslationFailure, translationService: TranslationService): String =
+    failureText(context, failure, translationService)
 
-          translationService == TranslationService.AI && failure.detail.isNotEmpty() -> failure.detail
-          failure.detail.isEmpty() -> context.getString(R.string.translation_error, name)
-          else -> context.getString(R.string.translation_error_details, name, failure.detail)
-        }
+  companion object {
+    internal fun failureText(
+      context: Context,
+      failure: TranslationFailure,
+      translationService: TranslationService,
+    ): String {
+      val name = context.getString(translationService.label)
+      return when (failure.kind) {
+        Kind.NOT_SET_UP ->
+          when {
+            translationService == TranslationService.AI -> context.getString(R.string.ai_service_not_set_up)
+            translationService.needsKey -> context.getString(R.string.translation_error_no_key, name)
+            else -> context.getString(R.string.translation_error_no_address, name)
+          }
+        Kind.CONNECTION ->
+          if (translationService == TranslationService.ON_DEVICE) context.getString(R.string.translation_error_download)
+          else context.getString(R.string.translation_error_connection, name)
+        Kind.API_KEY -> context.getString(R.string.translation_error_api_key, name)
+        Kind.QUOTA -> context.getString(R.string.translation_error_quota, name)
+        Kind.LANGUAGE ->
+          context.getString(R.string.translation_error_language, name, TranslationLanguages.name(failure.detail))
+        Kind.NOT_DETECTED -> context.getString(R.string.translation_error_not_detected)
+        Kind.DOWNLOADING -> context.getString(R.string.translation_error_downloading)
+        Kind.DETECTION_DOWNLOADING -> context.getString(R.string.translation_error_detection_downloading)
+        Kind.OTHER ->
+          when {
+            translationService == TranslationService.AI && failure.detail.isNotEmpty() -> failure.detail
+            failure.detail.isEmpty() -> context.getString(R.string.translation_error, name)
+            else -> context.getString(R.string.translation_error_details, name, failure.detail)
+          }
+      }
     }
   }
 }

@@ -165,6 +165,25 @@
     <!-- Used to offer to uninstall Backtalk under its old app ID. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT" />
+            <data android:mimeType="*/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.CREATE_DOCUMENT" />
+            <data android:mimeType="*/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT" />
+            <data android:mimeType="*/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="*/*" />
+        </intent>
+    </queries>
+
     <application
         android:supportsRtl="true"
         android:fullBackupContent="@xml/meridian_backup_rules"
@@ -296,6 +315,14 @@
             android:label="@string/live_recognition_title"
             android:launchMode="singleTop"
             android:theme="@style/TalkBackSettings" />
+
+        <activity
+            android:name="com.google.android.accessibility.talkback.translation.ManualTranslationActivity"
+            android:exported="false"
+            android:label="@string/command_manual_translation"
+            android:launchMode="singleTop"
+            android:theme="@style/TalkBackSettings"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name="com.google.android.accessibility.talkback.recognition.ShareImageActivity"

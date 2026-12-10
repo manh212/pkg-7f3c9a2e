@@ -168,4 +168,34 @@ public class SpeechChunkerTest {
     List<Integer> starts = SpeechChunker.firstSplitForLongText(longText, Locale.US, 320);
     assertEquals(Arrays.asList(0, SENTENCE.length()), starts);
   }
+
+  @Test
+  public void firstSplitForLongTextNeverBreaksMidSentenceWithoutPunctuationOrNewline() {
+    String unbroken = "Xin chào bắt đầu " + "nội dung dài liên tục ".repeat(20);
+    assertTrue(unbroken.length() > 320);
+    assertEquals(
+        Collections.singletonList(0),
+        SpeechChunker.firstSplitForLongText(unbroken, new Locale("vi", "VN"), 320));
+  }
+
+  @Test
+  public void firstSplitForLongTextPrefersSentenceBoundaryBeyondMaxChunkWithinThreshold() {
+    String longFirstSentence =
+        "Đây là một câu tiếng Việt rất dài vượt quá một trăm năm mươi ký tự để kiểm tra rằng bộ tách câu không bao giờ cắt ngang giữa chừng mà vẫn nằm trong ngưỡng ba trăm hai mươi ký tự và kết thúc đúng dấu chấm. ";
+    assertTrue(longFirstSentence.length() > SpeechChunker.MAX_CHUNK);
+    assertTrue(longFirstSentence.length() <= 320);
+    String fullText = longFirstSentence + "Đây là câu tiếp theo để tổng độ dài vượt quá ba trăm hai mươi ký tự rất nhiều lần. ".repeat(3);
+    assertEquals(
+        Arrays.asList(0, longFirstSentence.length()),
+        SpeechChunker.firstSplitForLongText(fullText, new Locale("vi", "VN"), 320));
+  }
+
+  @Test
+  public void firstSplitForLongTextSplitsAtNewlineWhenPresentWithinThreshold() {
+    String firstLine = "Tiêu đề thông báo\n";
+    String body = "Nội dung chi tiết không có dấu chấm nhưng kéo dài rất nhiều từ để vượt ngưỡng ".repeat(6);
+    assertEquals(
+        Arrays.asList(0, firstLine.length()),
+        SpeechChunker.firstSplitForLongText(firstLine + body, new Locale("vi", "VN"), 320));
+  }
 }

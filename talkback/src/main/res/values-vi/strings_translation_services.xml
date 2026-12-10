@@ -76,4 +76,12 @@
   <string name="title_pref_translation_bilingual_order">Thứ tự đọc</string>
   <string name="translation_bilingual_original_first">Bản gốc trước</string>
   <string name="translation_bilingual_translated_first">Bản dịch trước</string>
+  <string name="translation_manual_source_fmt">Dịch từ: <xliff:g id="language" example="Tiếng Anh">%1$s</xliff:g></string>
+  <string name="translation_manual_target_fmt">Dịch sang: <xliff:g id="language" example="Tiếng Việt">%1$s</xliff:g></string>
+  <string name="translation_manual_input_hint">Nhập hoặc dán văn bản</string>
+  <string name="translation_manual_copy">Sao chép</string>
+  <string name="translation_manual_clear">Xóa</string>
+  <string name="translation_manual_translating">Đang dịch…</string>
+  <string name="translation_manual_copied">Đã sao chép</string>
+  <string name="translation_manual_cleared">Đã xóa</string>
 </resources>

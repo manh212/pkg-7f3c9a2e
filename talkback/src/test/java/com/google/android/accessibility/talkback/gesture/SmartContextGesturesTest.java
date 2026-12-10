@@ -384,6 +384,60 @@ public final class SmartContextGesturesTest {
   }
 
   @Test
+  public void textRulePrefersClickableSendButtonOverNonClickableMessageText() {
+    TargetService service = Robolectric.buildService(TargetService.class).get();
+    android.content.SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(service);
+    prefs.edit().clear().putString(SmartContextGestures.PREF_MAX_SCROLL, "0").commit();
+    service.root = AccessibilityNodeInfo.obtain();
+    service.root.setPackageName("com.zing.zalo");
+    service.root.setVisibleToUser(true);
+
+    AccessibilityNodeInfo message = AccessibilityNodeInfo.obtain();
+    message.setPackageName("com.zing.zalo");
+    message.setText("Gửi");
+    message.setEnabled(true);
+    message.setVisibleToUser(true);
+    message.setClickable(false);
+    message.setBoundsInScreen(new Rect(0, 100, 300, 150));
+
+    AccessibilityNodeInfo sendButton = AccessibilityNodeInfo.obtain();
+    sendButton.setPackageName("com.zing.zalo");
+    sendButton.setContentDescription("Gửi");
+    sendButton.setEnabled(true);
+    sendButton.setVisibleToUser(true);
+    sendButton.setClickable(false);
+    sendButton.addAction(AccessibilityNodeInfo.ACTION_CLICK);
+    sendButton.setBoundsInScreen(new Rect(900, 1900, 1050, 2000));
+
+    Shadows.shadowOf(service.root).addChild(message);
+    Shadows.shadowOf(service.root).addChild(sendButton);
+    int[] msgClicks = {0};
+    int[] sendClicks = {0};
+    Shadows.shadowOf(message).setOnPerformActionListener((action, args) -> {
+      if (action == AccessibilityNodeInfo.ACTION_CLICK) msgClicks[0]++;
+      return true;
+    });
+    Shadows.shadowOf(sendButton).setOnPerformActionListener((action, args) -> {
+      if (action == AccessibilityNodeInfo.ACTION_CLICK) sendClicks[0]++;
+      return true;
+    });
+    ReflectionHelpers.callInstanceMethod(service.root, "setSealed", ClassParameter.from(boolean.class, true));
+    ReflectionHelpers.callInstanceMethod(message, "setSealed", ClassParameter.from(boolean.class, true));
+    ReflectionHelpers.callInstanceMethod(sendButton, "setSealed", ClassParameter.from(boolean.class, true));
+
+    SmartContextGestures.addRule(service, "com.zing.zalo", true,
+        new Rule("Gửi", "exact", "", false, true));
+    try {
+      SmartContextGestures.perform(service, true);
+      assertEquals(0, msgClicks[0]);
+      assertEquals(1, sendClicks[0]);
+    } finally {
+      SmartContextGestures.cancel();
+      prefs.edit().clear().commit();
+    }
+  }
+
+  @Test
   public void alwaysScrollRuleStillScrollsWhenGlobalMaxScrollIsZero() {
     TargetService service = Robolectric.buildService(TargetService.class).get();
     android.content.SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(service);

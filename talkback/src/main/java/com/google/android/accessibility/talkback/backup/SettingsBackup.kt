@@ -16,14 +16,23 @@
 
 package com.google.android.accessibility.talkback.backup
 
+import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.util.Base64
 import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import com.google.android.accessibility.utils.material.A11yAlertDialogWrapper
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.core.os.UserManagerCompat
@@ -97,6 +106,7 @@ object SettingsBackup {
   private const val KEY_SOUNDS_KEY = "keySounds"
   private const val SOUND_THEMES_KEY = "soundThemes"
   private const val SCRIPTS_KEY = "scripts"
+  private const val SETTINGS_PROFILES_KEY = "settingsProfiles"
   private const val FILE_NAME = "meridian-settings.json"
   private const val INITIAL_SETTINGS_FILE = "initial-settings.json"
   private const val BUNDLED_DEFAULTS_APPLIED = "bundled_defaults_applied"
@@ -218,38 +228,67 @@ object SettingsBackup {
       ) { uri ->
         uri?.let {
           val context = fragment.requireContext().applicationContext
-          inBackground(context, R.string.settings_export_failed) {
-            write(
-              context,
-              it,
-              { export(context) },
-              R.string.settings_export_done,
-              R.string.settings_export_failed,
-            )
-          }
+          write(
+            context,
+            it,
+            { export(context) },
+            R.string.settings_export_done,
+            R.string.settings_export_failed,
+          )
         }
       }
     val open =
       fragment.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let {
           val context = fragment.requireContext().applicationContext
-          inBackground(context, R.string.settings_import_failed) {
-            read(
-              context,
-              it,
-              { readContext, json -> import(readContext, json) },
-              R.string.settings_import_done,
-              R.string.settings_import_failed,
-            )
-          }
+          read(
+            context,
+            it,
+            { readContext, json -> import(readContext, json) },
+            R.string.settings_import_done,
+            R.string.settings_import_failed,
+          )
+        }
+      }
+    val getContent =
+      fragment.registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let {
+          val context = fragment.requireContext().applicationContext
+          read(
+            context,
+            it,
+            { readContext, json -> import(readContext, json) },
+            R.string.settings_import_done,
+            R.string.settings_import_failed,
+          )
         }
       }
     export.setOnPreferenceClickListener {
-      create.launch(FILE_NAME)
+      try {
+        create.launch(FILE_NAME)
+      } catch (_: ActivityNotFoundException) {
+        exportWithFallback(
+          fragment,
+          FILE_NAME,
+          { context -> export(context) },
+          R.string.settings_export_done,
+          R.string.settings_export_failed,
+        )
+      }
       true
     }
     import.setOnPreferenceClickListener {
-      open.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+      try {
+        open.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+      } catch (_: ActivityNotFoundException) {
+        importWithFallback(
+          fragment,
+          getContent,
+          { readContext, json -> import(readContext, json) },
+          R.string.settings_import_done,
+          R.string.settings_import_failed,
+        )
+      }
       true
     }
   }
@@ -271,7 +310,7 @@ object SettingsBackup {
     }
   }
 
-  private fun write(
+  internal fun write(
     context: Context,
     uri: Uri,
     json: () -> String,
@@ -286,13 +325,22 @@ object SettingsBackup {
           val bytes = json().toByteArray()
           // A file past the import limit would import as "too large", so refuse to
           // write one rather than hand over a backup that cannot be used.
-          bytes.size <= MAX_BYTES &&
-            appContext.contentResolver.openOutputStream(uri, "wt")?.use {
-              it.write(bytes)
-            } != null
-        } catch (e: IOException) {
-          false
-        } catch (e: SecurityException) {
+          if (bytes.size > MAX_BYTES) {
+            LogUtils.e(TAG, "Backup size %d exceeds MAX_BYTES %d", bytes.size, MAX_BYTES)
+            false
+          } else {
+            val stream =
+              try {
+                appContext.contentResolver.openOutputStream(uri, "wt")
+              } catch (_: IllegalArgumentException) {
+                appContext.contentResolver.openOutputStream(uri)
+              } catch (_: UnsupportedOperationException) {
+                appContext.contentResolver.openOutputStream(uri)
+              }
+            stream?.use { it.write(bytes) } != null
+          }
+        } catch (e: Throwable) {
+          LogUtils.e(TAG, "Failed to write backup: %s", e)
           false
         }
       mainHandler.post {
@@ -301,7 +349,7 @@ object SettingsBackup {
     }
   }
 
-  private fun read(
+  internal fun read(
     context: Context,
     uri: Uri,
     restore: (Context, String) -> Boolean,
@@ -326,15 +374,248 @@ object SettingsBackup {
               buffer.copyOf(length)
             }
           bytes != null && restore(appContext, bytes.decodeToString())
-        } catch (e: IOException) {
-          false
-        } catch (e: SecurityException) {
+        } catch (e: Throwable) {
+          LogUtils.e(TAG, "Failed to read backup: %s", e)
           false
         }
       mainHandler.post {
         toast(appContext, if (imported) done else failed, itemName)
       }
     }
+  }
+
+  internal data class LocalBackupFile(
+    val displayName: String,
+    val subtitle: String,
+    val uri: Uri,
+  )
+
+  private data class FallbackWriteResult(
+    val location: String,
+    val shareUri: Uri?,
+  )
+
+  internal fun exportWithFallback(
+    fragment: PreferenceFragmentCompat,
+    fileName: String,
+    json: (Context) -> String,
+    @StringRes done: Int,
+    @StringRes failed: Int,
+    itemName: String? = null,
+  ) {
+    val appContext = fragment.requireContext().applicationContext
+    ioExecutor.execute {
+      val result =
+        try {
+          val bytes = json(appContext).toByteArray()
+          if (bytes.size > MAX_BYTES) {
+            LogUtils.e(TAG, "Backup size %d exceeds MAX_BYTES %d", bytes.size, MAX_BYTES)
+            null
+          } else {
+            writeFallbackBackup(appContext, fileName, bytes)
+          }
+        } catch (e: Throwable) {
+          LogUtils.e(TAG, "Failed fallback backup write: %s", e)
+          null
+        }
+      mainHandler.post {
+        if (result == null) {
+          toast(appContext, failed, itemName)
+          return@post
+        }
+        if (!fragment.isAdded) {
+          toast(appContext, done, itemName)
+          return@post
+        }
+        val uiContext = fragment.requireContext()
+        val builder =
+          A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+            .setTitle(R.string.backup_fallback_saved_title)
+            .setMessage(uiContext.getString(R.string.backup_fallback_saved_message, result.location))
+            .setPositiveButton(android.R.string.ok, null)
+        result.shareUri?.let { shareUri ->
+          builder.setNeutralButton(R.string.backup_fallback_share) { _, _ ->
+            try {
+              val shareIntent =
+                Intent(Intent.ACTION_SEND)
+                  .setType("application/json")
+                  .putExtra(Intent.EXTRA_STREAM, shareUri)
+                  .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+              fragment.startActivity(Intent.createChooser(shareIntent, fileName))
+            } catch (_: ActivityNotFoundException) {
+              toast(appContext, failed, itemName)
+            }
+          }
+        }
+        builder.create().show()
+      }
+    }
+  }
+
+  internal fun importWithFallback(
+    fragment: PreferenceFragmentCompat,
+    getContentLauncher: ActivityResultLauncher<String>,
+    restore: (Context, String) -> Boolean,
+    @StringRes done: Int,
+    @StringRes failed: Int,
+    itemName: String? = null,
+  ) {
+    try {
+      getContentLauncher.launch("*/*")
+      return
+    } catch (_: ActivityNotFoundException) {
+      // No system/third-party file picker; fall back to in-app backup chooser.
+    }
+    val appContext = fragment.requireContext().applicationContext
+    ioExecutor.execute {
+      val files = listLocalBackups(appContext)
+      mainHandler.post {
+        if (!fragment.isAdded) return@post
+        val uiContext = fragment.requireContext()
+        if (files.isEmpty()) {
+          A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+            .setTitle(R.string.backup_fallback_choose_title)
+            .setMessage(R.string.backup_fallback_no_files)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+            .show()
+          return@post
+        }
+        val labels = files.map { "${it.displayName} (${it.subtitle})" }.toTypedArray()
+        androidx.appcompat.app.AlertDialog.Builder(uiContext)
+          .setTitle(R.string.backup_fallback_choose_title)
+          .setItems(labels) { _, which ->
+            read(appContext, files[which].uri, restore, done, failed, itemName)
+          }
+          .setNegativeButton(android.R.string.cancel, null)
+          .create()
+          .show()
+      }
+    }
+  }
+
+  private fun writeFallbackBackup(
+    context: Context,
+    fileName: String,
+    bytes: ByteArray,
+  ): FallbackWriteResult? {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      try {
+        val values =
+          ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+            put(
+              MediaStore.MediaColumns.RELATIVE_PATH,
+              "${Environment.DIRECTORY_DOWNLOADS}/Meridian",
+            )
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+          }
+        val uri =
+          context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        if (uri != null) {
+          context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+          values.clear()
+          values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+          context.contentResolver.update(uri, values, null, null)
+          return FallbackWriteResult("Download/Meridian/$fileName", uri)
+        }
+      } catch (e: Throwable) {
+        LogUtils.w(TAG, "MediaStore backup write failed, falling back to app dir: %s", e)
+      }
+    }
+    val candidateDirs =
+      listOfNotNull(
+        File(
+          Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+          "Meridian",
+        ),
+        context.getExternalFilesDir(null)?.let { File(it, "backups") },
+        File(context.filesDir, "backups"),
+      )
+    for (dir in candidateDirs) {
+      try {
+        if (!dir.exists() && !dir.mkdirs()) continue
+        val outFile = File(dir, fileName)
+        outFile.writeBytes(bytes)
+        val shareUri =
+          try {
+            FileProvider.getUriForFile(
+              context,
+              "${context.packageName}.providers.FileProvider",
+              outFile,
+            )
+          } catch (_: Throwable) {
+            Uri.fromFile(outFile)
+          }
+        return FallbackWriteResult(outFile.absolutePath, shareUri)
+      } catch (e: Throwable) {
+        LogUtils.w(TAG, "File backup write failed in %s: %s", dir.absolutePath, e)
+      }
+    }
+    return null
+  }
+
+  @VisibleForTesting
+  internal fun listLocalBackups(context: Context): List<LocalBackupFile> {
+    val results = ArrayList<LocalBackupFile>()
+    val seen = HashSet<String>()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      try {
+        val projection =
+          arrayOf(
+            MediaStore.Downloads._ID,
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.RELATIVE_PATH,
+          )
+        context.contentResolver.query(
+          MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+          projection,
+          "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?",
+          arrayOf("%.json"),
+          "${MediaStore.MediaColumns.DATE_MODIFIED} DESC",
+        )?.use { cursor ->
+          val idCol = cursor.getColumnIndexOrThrow(MediaStore.Downloads._ID)
+          val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+          val pathCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
+          while (cursor.moveToNext() && results.size < 30) {
+            val id = cursor.getLong(idCol)
+            val name = cursor.getString(nameCol) ?: continue
+            val relPath = (cursor.getString(pathCol) ?: "Download/").trimEnd('/')
+            val uri = Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id.toString())
+            if (seen.add("$relPath/$name")) {
+              results.add(LocalBackupFile(name, relPath, uri))
+            }
+          }
+        }
+      } catch (e: Throwable) {
+        LogUtils.w(TAG, "MediaStore backup query failed: %s", e)
+      }
+    }
+    val dirs =
+      listOfNotNull(
+        File(
+          Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+          "Meridian",
+        ) to "Download/Meridian",
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) to "Download",
+        context.getExternalFilesDir(null)?.let { File(it, "backups") } to "App/backups",
+        File(context.filesDir, "backups") to "Internal/backups",
+      )
+    for ((dir, label) in dirs) {
+      if (dir == null || !dir.isDirectory) continue
+      val files =
+        dir.listFiles { f -> f.isFile && f.name.endsWith(".json", ignoreCase = true) }
+          ?.sortedByDescending { it.lastModified() }
+          ?: continue
+      for (file in files) {
+        if (results.size >= 40) break
+        if (seen.add("$label/${file.name}")) {
+          results.add(LocalBackupFile(file.name, label, Uri.fromFile(file)))
+        }
+      }
+    }
+    return results
   }
 
   /** Writes one backup item to the file the user picked, for [BackupItems]. */
@@ -440,6 +721,8 @@ object SettingsBackup {
       BackupItem.SOUND_THEMES ->
         root.put(SOUND_THEMES_KEY, JSONArray(SoundThemes.backupJson(context)))
       BackupItem.SCRIPTS -> root.put(SCRIPTS_KEY, JSONArray(backupScriptsJson(context)))
+      BackupItem.SETTINGS_PROFILES ->
+        root.put(SETTINGS_PROFILES_KEY, JSONArray(SettingsProfiles.backupJson(context)))
     }
   }
 
@@ -582,7 +865,13 @@ object SettingsBackup {
     } catch (e: JSONException) {
       return false
     }
-    return importSettings(context, single.toString(), replaceMissing = true)
+    return if (item == BackupItem.SETTINGS) {
+      SettingsProfiles.replacingSettings(context) {
+        importSettings(context, single.toString(), replaceMissing = true)
+      }
+    } else {
+      importSettings(context, single.toString(), replaceMissing = true, reapplyProfiles = true)
+    }
   }
 
   /** Copies [item]'s section from [root] into [single]; false when [root] holds none. */
@@ -598,13 +887,19 @@ object SettingsBackup {
         BackupItem.KEY_SOUNDS -> KEY_SOUNDS_KEY
         BackupItem.SOUND_THEMES -> SOUND_THEMES_KEY
         BackupItem.SCRIPTS -> SCRIPTS_KEY
+        BackupItem.SETTINGS_PROFILES -> SETTINGS_PROFILES_KEY
       }
     val section = root.optJSONArray(key) ?: return false
     single.put(key, section)
     return true
   }
 
-  private fun importSettings(context: Context, json: String, replaceMissing: Boolean): Boolean {
+  private fun importSettings(
+    context: Context,
+    json: String,
+    replaceMissing: Boolean,
+    reapplyProfiles: Boolean = false,
+  ): Boolean {
     var documents: JSONArray? = null
     var labels: JSONArray? = null
     var clipboardHistory: JSONArray? = null
@@ -613,6 +908,7 @@ object SettingsBackup {
     var keySounds: JSONArray? = null
     var soundThemes: JSONArray? = null
     var scripts: JSONArray? = null
+    var settingsProfiles: JSONArray? = null
     val files =
       try {
         val root = JSONObject(json)
@@ -644,6 +940,9 @@ object SettingsBackup {
         }
         if (root.has(SCRIPTS_KEY) && !root.isNull(SCRIPTS_KEY)) {
           scripts = root.optJSONArray(SCRIPTS_KEY) ?: return false
+        }
+        if (root.has(SETTINGS_PROFILES_KEY) && !root.isNull(SETTINGS_PROFILES_KEY)) {
+          settingsProfiles = root.optJSONArray(SETTINGS_PROFILES_KEY) ?: return false
         }
         root.getJSONObject("files")
       } catch (e: JSONException) {
@@ -699,6 +998,9 @@ object SettingsBackup {
       } else {
         null
       }
+    if (settingsProfiles != null && !SettingsProfiles.validateBackup(settingsProfiles)) {
+      return false
+    }
     if (documents != null && !EditorDocuments.restoreBackup(context, documents.toString())) {
       return false
     }
@@ -721,6 +1023,12 @@ object SettingsBackup {
       return false
     }
     if (parsedScripts != null && !writeScriptsBackup(context, parsedScripts)) {
+      return false
+    }
+    if (
+      settingsProfiles != null &&
+        !SettingsProfiles.restoreBackup(context, settingsProfiles.toString(), reapply = reapplyProfiles)
+    ) {
       return false
     }
     for ((prefs, values) in edits) {

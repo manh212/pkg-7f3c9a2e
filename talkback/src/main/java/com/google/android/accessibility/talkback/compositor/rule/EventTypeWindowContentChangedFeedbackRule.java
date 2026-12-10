@@ -56,6 +56,7 @@ import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
 import com.google.android.accessibility.utils.AccessibilityEventUtils;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.Role;
+import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.Map;
 import java.util.Optional;
@@ -155,22 +156,37 @@ public final class EventTypeWindowContentChangedFeedbackRule {
               ? Optional.of(node)
               : getAncestorLiveRegionNode(node);
       if (liveRegionRootNode.isPresent()) {
-        // If `node` has or is a live region root, we should set the ttsOutput
-        // to match the changes made to `node`. For live region node changes made in Chrome, we
-        // should not aggregate our description from the node's subtree, so we set
-        // `shouldIterateChildren` to false.
-        ttsOutput =
-            treeNodesDescription.aggregateNodeTreeDescription(
-                node, event, /* shouldIterateChildren= */ false);
-        // Additionally, we must calculate the queueMode of this change based on whether the
-        // the live region root is assertive or polite (since the child node does not store this
-        // information).
-        queueMode = queueMode(liveRegionRootNode.get().getLiveRegion());
+        // Skip container-only live region roots that carry no own text/description so updating a
+        // child inside a web live-region container does not announce a bare role like "region".
+        boolean isEmptyContainerRoot =
+            node.getLiveRegion() != ACCESSIBILITY_LIVE_REGION_NONE
+                && node.getChildCount() > 0
+                && TextUtils.isEmpty(node.getText())
+                && TextUtils.isEmpty(node.getContentDescription())
+                && TextUtils.isEmpty(node.getStateDescription());
+        if (!isEmptyContainerRoot) {
+          // If `node` has or is a live region root, we should set the ttsOutput
+          // to match the changes made to `node`. For live region node changes made in Chrome, we
+          // should not aggregate our description from the node's subtree, so we set
+          // `shouldIterateChildren` to false.
+          ttsOutput =
+              treeNodesDescription.aggregateNodeTreeDescription(
+                  node, event, /* shouldIterateChildren= */ false);
+          // Additionally, we must calculate the queueMode of this change based on whether the
+          // the live region root is assertive or polite (since the child node does not store this
+          // information).
+          queueMode = queueMode(liveRegionRootNode.get().getLiveRegion());
+        }
       }
     }
 
     ttsOutput =
         LauncherPositionDescriptionFilter.filter(ttsOutput, node.getPackageName(), context);
+    if ((event.getContentChangeTypes() & CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION) != 0) {
+      ttsOutput =
+          LauncherPositionDescriptionFilter.deduplicateContentChange(
+              nodeId, node.getPackageName(), ttsOutput);
+    }
 
     boolean nodeNotFrequentAnnounced = true;
     if (!TextUtils.isEmpty(ttsOutput)) {
@@ -248,7 +264,12 @@ public final class EventTypeWindowContentChangedFeedbackRule {
       return true;
     }
 
-    // (2) Our source node has an ancestor node whose role is ROLE_WEB_VIEW:
+    // (2) Any browser or WebView exposing web actions on the node:
+    if (WebInterfaceUtils.supportsWebActions(node)) {
+      return true;
+    }
+
+    // (3) Our source node has an ancestor node whose role is ROLE_WEB_VIEW:
     node = node.getParent();
     // Walk up the tree (beginning at our source node) until we reach the root.
     while (node != null) {

@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.directtouch
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -35,6 +36,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceViewHolder
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.backup.SettingsBackup
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import java.io.InputStream
@@ -56,6 +58,13 @@ class DirectTouchFragment : TalkbackBaseFragment() {
 
   private val openBackup =
     registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      if (uri != null) {
+        readBackup(uri)
+      }
+    }
+
+  private val getBackupContent =
+    registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
       if (uri != null) {
         readBackup(uri)
       }
@@ -104,12 +113,39 @@ class DirectTouchFragment : TalkbackBaseFragment() {
     if (backupOnly) {
       screen.addPreference(
         actionPreference(context, R.string.pref_direct_touch_backup) {
-          createBackup.launch(BACKUP_FILE_NAME)
+          try {
+            createBackup.launch(BACKUP_FILE_NAME)
+          } catch (_: ActivityNotFoundException) {
+            SettingsBackup.exportWithFallback(
+              this,
+              BACKUP_FILE_NAME,
+              { appContext ->
+                DirectTouchSettings.exportJson(SharedPreferencesUtils.getSharedPreferences(appContext))
+              },
+              R.string.direct_touch_backup_done,
+              R.string.direct_touch_backup_failed,
+            )
+          }
         }
       )
       screen.addPreference(
         actionPreference(context, R.string.pref_direct_touch_restore) {
-          openBackup.launch(arrayOf("application/json", "text/plain"))
+          try {
+            openBackup.launch(arrayOf("application/json", "text/plain"))
+          } catch (_: ActivityNotFoundException) {
+            SettingsBackup.importWithFallback(
+              this,
+              getBackupContent,
+              { appContext, json ->
+                DirectTouchSettings.importJson(
+                  SharedPreferencesUtils.getSharedPreferences(appContext),
+                  json,
+                )
+              },
+              R.string.direct_touch_restore_done,
+              R.string.direct_touch_restore_failed,
+            )
+          }
         }
       )
     }

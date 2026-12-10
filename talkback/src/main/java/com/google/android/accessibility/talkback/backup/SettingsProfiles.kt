@@ -36,6 +36,8 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Consumer
+import org.json.JSONArray
+import org.json.JSONException
 
 /**
  * Settings profiles: named sets of settings that replace the settings while a profile is used. A
@@ -381,6 +383,43 @@ object SettingsProfiles {
   @JvmStatic
   fun baseValues(context: Context): Map<String, Any?> =
     synchronized(lock) { store(context).applied().base }
+
+  /** Every settings profile as JSON for [SettingsBackup]. */
+  @JvmStatic
+  fun backupJson(context: Context): String =
+    synchronized(lock) { ready(context).exportBackup().toString() }
+
+  /** Whether [array] is a valid settings-profiles backup section. */
+  @JvmStatic
+  fun validateBackup(array: JSONArray): Boolean = SettingsProfileStore.validateBackup(array)
+
+  /**
+   * Replaces every settings profile with the ones in [json]. When [reapply] is true (standalone
+   * per-item restore), immediately reapplies active profiles; when false (full backup restore
+   * inside [replacingSettings]), the caller clears applied state and reapplies once all sections
+   * are restored.
+   */
+  @JvmStatic
+  fun restoreBackup(context: Context, json: String, reapply: Boolean): Boolean {
+    val array =
+      try {
+        JSONArray(json)
+      } catch (e: JSONException) {
+        return false
+      }
+    val app = context.applicationContext
+    val restored =
+      synchronized(lock) {
+        val store = ready(app)
+        if (!store.restoreBackup(array)) return false
+        updateWatches(store)
+        true
+      }
+    if (restored && reapply) {
+      executor.execute { applyNow(app, force = true) }
+    }
+    return restored
+  }
 
   /**
    * Runs [work], which replaces the settings, such as importing a settings file. Its settings are

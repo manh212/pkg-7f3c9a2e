@@ -586,14 +586,16 @@ public final class SmartContextGestures {
     final long distance;
     final int order;
     final String action;
+    final boolean clickable;
     Candidate(AccessibilityNodeInfo node, long distance, int order) {
-      this(node, distance, order, Rule.ACTION_CLICK);
+      this(node, distance, order, Rule.ACTION_CLICK, true);
     }
-    Candidate(AccessibilityNodeInfo node, long distance, int order, String action) {
+    Candidate(AccessibilityNodeInfo node, long distance, int order, String action, boolean clickable) {
       this.node = node;
       this.distance = distance;
       this.order = order;
       this.action = action;
+      this.clickable = clickable;
     }
   }
 
@@ -795,13 +797,19 @@ public final class SmartContextGestures {
         node.getBoundsInScreen(bounds);
         if (!bounds.isEmpty()) {
           long distance = focusBounds.isEmpty() ? 0 : distance(bounds, focusBounds);
-          choices.add(new Candidate(node, distance, order, matchedRule.action));
+          choices.add(
+              new Candidate(
+                  node, distance, order, matchedRule.action, isNodeOrAncestorClickable(node)));
         }
       }
       order++;
     }
     if (choices.isEmpty()) return null;
-    choices.sort(Comparator.comparingLong((Candidate c) -> c.distance).thenComparingInt(c -> c.order));
+    choices.sort(
+        Comparator.comparingInt((Candidate c) ->
+                Rule.ACTION_FOCUS.equals(c.action) || c.clickable ? 0 : 1)
+            .thenComparingLong(c -> c.distance)
+            .thenComparingInt(c -> c.order));
     return choices.get(0);
   }
 
@@ -842,7 +850,10 @@ public final class SmartContextGestures {
   private static boolean isNodeOrAncestorClickable(AccessibilityNodeInfo node) {
     AccessibilityNodeInfo current = node;
     for (int depth = 0; current != null && depth < 12; depth++) {
-      if (current.isEnabled() && current.isClickable()) return true;
+      if (current.isEnabled()
+          && (current.isClickable() || hasAction(current, AccessibilityNodeInfo.ACTION_CLICK))) {
+        return true;
+      }
       current = current.getParent();
     }
     return false;
@@ -939,7 +950,8 @@ public final class SmartContextGestures {
   private static boolean activate(TalkBackService service, AccessibilityNodeInfo target) {
     AccessibilityNodeInfo current = target;
     for (int depth = 0; current != null && depth < 12; depth++) {
-      if (current.isEnabled() && current.isClickable()
+      if (current.isEnabled()
+          && (current.isClickable() || hasAction(current, AccessibilityNodeInfo.ACTION_CLICK))
           && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
       current = current.getParent();
     }
@@ -950,7 +962,7 @@ public final class SmartContextGestures {
     path.moveTo(rect.centerX(), rect.centerY());
     GestureDescription description = new GestureDescription.Builder()
         .addStroke(new GestureDescription.StrokeDescription(path, 0, 75)).build();
-    return service.dispatchGesture(description, null, null);
+    return service.dispatchGesture(description, null, MAIN);
   }
 
   private static AccessibilityNodeInfo scroller(AccessibilityNodeInfo root) {
@@ -1122,7 +1134,8 @@ public final class SmartContextGestures {
           continue;
         }
         // Do not fall back to unrelated media actions from an unmatched text rule placed above media.
-        if ("media".equals(name) && !rules.isEmpty() && textIndex >= 0 && textIndex < i) {
+        if (("media".equals(name) || "media_seek".equals(name))
+            && !rules.isEmpty() && textIndex >= 0 && textIndex < i) {
           continue;
         }
         if (performSingleBuiltin(root, name)) return true;

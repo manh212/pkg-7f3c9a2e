@@ -40,6 +40,9 @@
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:key="@string/pref_backup_item_editor_documents_key"
         android:title="@string/backup_item_editor_documents" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:key="@string/pref_backup_item_settings_profiles_key"
+        android:title="@string/backup_item_settings_profiles" />
   </PreferenceCategory>
   <PreferenceCategory android:title="@string/backup_reset_reset_category">
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference

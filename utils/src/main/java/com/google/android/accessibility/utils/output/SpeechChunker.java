@@ -77,20 +77,72 @@ public final class SpeechChunker {
   }
 
   /**
-   * Splits text longer than {@code threshold} characters into two pieces: a short leading chunk
-   * ending at the first natural sentence/word boundary (up to {@link #MAX_CHUNK} characters) and
-   * the remaining tail. Shorter text stays a single piece.
+   * Splits text longer than {@code threshold} characters into two pieces only at a natural
+   * sentence boundary or newline within {@code threshold}. Never cuts mid-sentence at a bare space;
+   * if no natural boundary exists within {@code threshold}, the whole text stays a single piece.
    */
   public static List<Integer> firstSplitForLongText(
       CharSequence text, Locale locale, int threshold) {
-    if (text.length() <= threshold) {
+    int length = text.length();
+    if (length <= threshold) {
       return List.of(0);
     }
-    List<Integer> starts = chunkStarts(text, locale);
-    if (starts.size() <= 1) {
+    String string = text.toString();
+    int limit = Math.min(threshold, length - MIN_CHUNK);
+    if (limit <= 0) {
       return List.of(0);
     }
-    return List.of(0, starts.get(1));
+
+    int bestCut = -1;
+
+    BreakIterator sentences = BreakIterator.getSentenceInstance(locale);
+    sentences.setText(string);
+    for (int end = sentences.next();
+        end != BreakIterator.DONE && end <= limit;
+        end = sentences.next()) {
+      if (end >= MIN_CHUNK
+          && hasLetterOrDigit(string, 0, end)
+          && hasLetterOrDigit(string, end, length)) {
+        bestCut = end;
+        break;
+      }
+    }
+
+    int newlineCut = findFirstNewlineCut(string, MIN_CHUNK, limit, length);
+    if (newlineCut > 0 && (bestCut < 0 || newlineCut < bestCut)) {
+      bestCut = newlineCut;
+    }
+
+    if (bestCut < 0) {
+      int earlyNewline = findFirstNewlineCut(string, 1, limit, length);
+      if (earlyNewline > 0) {
+        bestCut = earlyNewline;
+      }
+    }
+
+    if (bestCut <= 0) {
+      return List.of(0);
+    }
+    return List.of(0, bestCut);
+  }
+
+  private static int findFirstNewlineCut(String text, int minStart, int limit, int length) {
+    for (int i = 0; i < limit; i++) {
+      if (text.charAt(i) == '\n') {
+        int end = i + 1;
+        while (end < limit && (text.charAt(end) == '\n' || text.charAt(end) == '\r')) {
+          end++;
+        }
+        if (end >= minStart
+            && end <= limit
+            && length - end >= MIN_CHUNK
+            && hasLetterOrDigit(text, 0, end)
+            && hasLetterOrDigit(text, end, length)) {
+          return end;
+        }
+      }
+    }
+    return -1;
   }
 
   public static List<Integer> chunkStarts(CharSequence text, Locale locale) {

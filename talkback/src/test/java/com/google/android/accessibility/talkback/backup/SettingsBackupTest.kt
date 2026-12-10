@@ -768,6 +768,38 @@ class SettingsBackupTest {
     assertTrue(state.getBoolean("usage_hints_reset_2", false))
   }
 
+  @Test
+  fun fullBackupAndRestoreIncludesSettingsProfiles() {
+    SettingsProfiles.reset()
+    val store = SettingsProfiles.store(context)
+    for (existing in store.profiles()) store.delete(existing.id)
+    val added = store.add("Ban đêm", mapOf(SettingsBackup.profileKey("default", "night_flag") to true))!!
+    store.setTriggers(added.id, SettingsProfileStore.Triggers(reading = true))
+
+    val exported = SettingsBackup.export(context)
+    assertTrue(exported.contains("\"settingsProfiles\""))
+    assertTrue(exported.contains("Ban đêm"))
+
+    store.delete(added.id)
+    assertTrue(store.profiles().isEmpty())
+
+    assertTrue(SettingsBackup.import(context, exported))
+    val restored = store.profiles()
+    assertEquals(1, restored.size)
+    assertEquals("Ban đêm", restored[0].name)
+    assertTrue(restored[0].triggers.reading)
+    assertEquals(true, store.settings(added.id)?.get(SettingsBackup.profileKey("default", "night_flag")))
+
+    // Malformed settingsProfiles section is rejected without altering existing profiles.
+    val malformed =
+      """{"format":"meridian-settings","version":1,"files":{},"settingsProfiles":[{"id":"bad/id","name":"","settings":{}}]}"""
+    assertFalse(SettingsBackup.import(context, malformed))
+    assertEquals(1, store.profiles().size)
+
+    store.delete(added.id)
+    SettingsProfiles.reset()
+  }
+
   private fun bundledSettings(): String =
     context.assets.open("initial-settings.json").bufferedReader().use { it.readText() }
 

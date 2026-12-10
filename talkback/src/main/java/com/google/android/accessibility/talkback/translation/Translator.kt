@@ -36,6 +36,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONException
 
 class Translator(context: Context) {
@@ -94,6 +95,70 @@ class Translator(context: Context) {
    */
   fun translateCancellable(text: String, from: String?, to: String?, onResult: (Result) -> Unit): RequestHandle =
     run(text, service(), from, to ?: TranslationSettings.target(prefs), second = null, Downloads.WAIT, report = onResult)
+
+  /**
+   * Translates [text] of arbitrary length into [to] without truncating at [TranslationApis.MAX_TEXT].
+   * Long inputs are split along natural boundaries (paragraphs, lines, sentences, spaces) and
+   * translated sequentially while preserving the original separators.
+   */
+  fun translateUnlimitedCancellable(
+    text: String,
+    from: String?,
+    to: String?,
+    onResult: (Result) -> Unit,
+  ): RequestHandle {
+    val target = to ?: TranslationSettings.target(prefs)
+    val chunks = splitIntoChunks(text, MANUAL_CHUNK_MAX_CHARS)
+    if (chunks.size <= 1) {
+      return run(text, service(), from, target, second = null, Downloads.WAIT, report = onResult)
+    }
+    val service = service()
+    val cancelled = AtomicBoolean(false)
+    val currentHandle = AtomicReference<RequestHandle?>(null)
+    val output = StringBuilder()
+    var detectedFrom: String? = from
+
+    fun next(index: Int) {
+      if (cancelled.get()) return
+      val chunk = chunks[index]
+      if (chunk.text.isBlank()) {
+        output.append(chunk.text).append(chunk.separator)
+        if (index + 1 < chunks.size) {
+          next(index + 1)
+        } else {
+          onResult(Result.Done(Translation(output.toString(), detectedFrom, target)))
+        }
+        return
+      }
+      currentHandle.set(
+        run(chunk.text, service, detectedFrom, target, second = null, Downloads.WAIT) { result ->
+          if (cancelled.get()) return@run
+          when (result) {
+            is Result.Downloading -> onResult(result)
+            is Result.Failed -> onResult(result)
+            is Result.Done -> {
+              if (detectedFrom == null && result.translation.from != null) {
+                detectedFrom = result.translation.from
+              }
+              output.append(result.translation.text).append(chunk.separator)
+              if (index + 1 < chunks.size) {
+                next(index + 1)
+              } else {
+                onResult(Result.Done(Translation(output.toString(), detectedFrom, target)))
+              }
+            }
+          }
+        }
+      )
+    }
+
+    next(0)
+    return RequestHandle {
+      if (cancelled.compareAndSet(false, true)) {
+        currentHandle.getAndSet(null)?.cancel()
+      }
+    }
+  }
 
   fun translateTo(text: String, from: String?, to: String?, onResult: (Result) -> Unit) {
     run(text, service(), from, to ?: TranslationSettings.target(prefs), second = null, Downloads.WAIT, report = onResult)
@@ -346,10 +411,90 @@ class Translator(context: Context) {
 
   private class FailureException(val failure: TranslationFailure) : Exception(failure.detail)
 
-  private companion object {
-    const val TAG = "Translator"
-    const val ENGLISH = "en"
-    const val IDLE_SECONDS = 30L
+  internal data class TextChunk(val text: String, val separator: String)
+
+  internal companion object {
+    private const val TAG = "Translator"
+    private const val ENGLISH = "en"
+    private const val IDLE_SECONDS = 30L
+    internal const val MANUAL_CHUNK_MAX_CHARS = 4_500
+
+    internal fun splitIntoChunks(text: String, maxChars: Int = MANUAL_CHUNK_MAX_CHARS): List<TextChunk> {
+      require(maxChars > 0) { "maxChars must be positive" }
+      if (text.length <= maxChars) return listOf(TextChunk(text, ""))
+      val chunks = ArrayList<TextChunk>()
+      var start = 0
+      val total = text.length
+      while (start < total) {
+        if (total - start <= maxChars) {
+          chunks.add(TextChunk(text.substring(start), ""))
+          break
+        }
+        val limit = start + maxChars
+        val split = findNaturalSplit(text, start, limit)
+        if (split.sepEnd > split.contentEnd) {
+          chunks.add(
+            TextChunk(
+              text.substring(start, split.contentEnd),
+              text.substring(split.contentEnd, split.sepEnd),
+            )
+          )
+          start = split.sepEnd
+        } else {
+          chunks.add(TextChunk(text.substring(start, limit), ""))
+          start = limit
+        }
+      }
+      return chunks
+    }
+
+    private data class SplitPoint(val contentEnd: Int, val sepEnd: Int)
+
+    private fun findNaturalSplit(text: String, start: Int, limit: Int): SplitPoint {
+      val minPreferred = start + (limit - start) / 2
+      // 1. Paragraph break (\n\n)
+      val para = text.lastIndexOf("\n\n", limit - 1)
+      if (para >= minPreferred) {
+        var sepEnd = para + 2
+        while (sepEnd < text.length && text[sepEnd] == '\n') sepEnd++
+        return SplitPoint(para, sepEnd)
+      }
+      // 2. Single newline (\n)
+      val line = text.lastIndexOf('\n', limit - 1)
+      if (line >= minPreferred) {
+        return SplitPoint(line, line + 1)
+      }
+      // 3. Sentence-ending punctuation followed by whitespace
+      for (i in limit - 1 downTo minPreferred) {
+        val ch = text[i]
+        if (ch == '.' || ch == '!' || ch == '?' || ch == '。' || ch == '！' || ch == '？') {
+          if (i + 1 < text.length && text[i + 1].isWhitespace()) {
+            var sepEnd = i + 1
+            while (sepEnd < text.length && text[sepEnd].isWhitespace()) sepEnd++
+            return SplitPoint(i + 1, sepEnd)
+          }
+          if (ch == '。' || ch == '！' || ch == '？') {
+            return SplitPoint(i + 1, i + 1)
+          }
+        }
+      }
+      // 4. Any whitespace
+      for (i in limit - 1 downTo minPreferred) {
+        if (text[i].isWhitespace()) {
+          var sepEnd = i + 1
+          while (sepEnd < text.length && text[sepEnd].isWhitespace()) sepEnd++
+          return SplitPoint(i, sepEnd)
+        }
+      }
+      // 5. Hard boundary (avoid splitting a UTF-16 surrogate pair)
+      val safeLimit =
+        if (limit > start && limit < text.length && Character.isHighSurrogate(text[limit - 1])) {
+          limit - 1
+        } else {
+          limit
+        }
+      return SplitPoint(safeLimit, safeLimit)
+    }
 
     private val onDeviceUsers = AtomicInteger(0)
 

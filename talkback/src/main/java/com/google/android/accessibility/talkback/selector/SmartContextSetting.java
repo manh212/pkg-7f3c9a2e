@@ -36,7 +36,7 @@ public final class SmartContextSetting implements SelectorController.ContextualS
 
   @Override
   public boolean shouldActivateSetting(Context context, AccessibilityNodeInfoCompat node) {
-    if (!isNodeSupportSetting(context, node) || node.isEditable() || node.isPassword()) return false;
+    if (!isNodeSupportSetting(context, node) || node.isPassword()) return false;
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
     if (!prefs.getBoolean(SmartContextGestures.PREF_AUTO_SWITCH, false)) return false;
     TalkBackService service = TalkBackService.getInstance();
@@ -51,7 +51,9 @@ public final class SmartContextSetting implements SelectorController.ContextualS
     cachedPackage = packageName;
     cachedWindowId = windowId;
     lastChecked = now;
-    cachedMatch = SmartContextGestures.hasMatchingContext(service);
+    cachedMatch = node.isEditable()
+        ? SmartContextGestures.matchesPriorityItem(service, SmartContextGestures.ITEM_TEXT_RULES)
+        : SmartContextGestures.hasMatchingContext(service);
     return cachedMatch;
   }
   public boolean matchesPriorityItem(

@@ -86,6 +86,8 @@ object TranslationSettings {
   const val PREF_NOTIFICATIONS = "pref_translation_notifications"
   const val PREF_AUTO_SERVICE = "pref_translation_auto_service"
   const val PREF_UNTRANSLATED = "pref_translation_untranslated"
+  const val PREF_MANUAL_SOURCE = "pref_translation_manual_source"
+  const val PREF_MANUAL_TARGET = "pref_translation_manual_target"
 
   val AUTO_SERVICES = TranslationService.entries.filter { it != TranslationService.AI }
 
@@ -170,6 +172,31 @@ object TranslationSettings {
         putString(PREF_BILINGUAL_ORIGINAL_PROFILE, translatedProfile)
         putString(PREF_BILINGUAL_TRANSLATED_PROFILE, originalProfile)
       }
+    }
+  }
+
+  fun manualSource(prefs: SharedPreferences): String? =
+    TranslationLanguages.normalize(prefs.getString(PREF_MANUAL_SOURCE, DETECT))
+
+  fun manualTarget(prefs: SharedPreferences): String =
+    TranslationLanguages.normalize(prefs.getString(PREF_MANUAL_TARGET, DEVICE))
+      ?: TranslationLanguages.of(Locale.getDefault())
+
+  fun manualTargetFollowsDevice(prefs: SharedPreferences): Boolean =
+    TranslationLanguages.normalize(prefs.getString(PREF_MANUAL_TARGET, DEVICE)) == null
+
+  fun setManualSource(prefs: SharedPreferences, code: String?) =
+    prefs.edit { putString(PREF_MANUAL_SOURCE, code ?: DETECT) }
+
+  fun setManualTarget(prefs: SharedPreferences, code: String?) =
+    prefs.edit { putString(PREF_MANUAL_TARGET, code ?: DEVICE) }
+
+  fun swapManual(prefs: SharedPreferences) {
+    val source = manualSource(prefs) ?: return
+    val target = manualTarget(prefs)
+    prefs.edit {
+      putString(PREF_MANUAL_SOURCE, target)
+      putString(PREF_MANUAL_TARGET, source)
     }
   }
 

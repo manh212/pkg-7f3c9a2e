@@ -29,6 +29,7 @@
     <string name="pref_backup_item_key_sounds_key" translatable="false">pref_backup_item_key_sounds</string>
     <string name="pref_backup_item_sound_themes_key" translatable="false">pref_backup_item_sound_themes</string>
     <string name="pref_backup_item_scripts_key" translatable="false">pref_backup_item_scripts</string>
+    <string name="pref_backup_item_settings_profiles_key" translatable="false">pref_backup_item_settings_profiles</string>
     <string name="pref_notification_list_key">pref_notification_list</string>
     <string name="pref_notification_parts_key">pref_notification_parts</string>
     <string name="pref_play_installer_key">pref_play_installer</string>

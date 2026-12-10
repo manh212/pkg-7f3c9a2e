@@ -113,7 +113,7 @@ public final class FeatureFlagReader {
   }
 
   public static boolean enableOnlyAnnounceChangedLiveRegionNodes(Context context) {
-    return false;
+    return true;
   }
 
   public static boolean enableOpenTalkbackSettingsKeyboard(Context context) {

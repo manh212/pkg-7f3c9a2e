@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.backup
 
+import android.content.ActivityNotFoundException
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.preference.Preference
@@ -90,6 +91,11 @@ enum class BackupItem(
     R.string.backup_item_scripts,
     "meridian-scripts.json",
   ),
+  SETTINGS_PROFILES(
+    R.string.pref_backup_item_settings_profiles_key,
+    R.string.backup_item_settings_profiles,
+    "meridian-settings-profiles.json",
+  ),
 }
 
 /**
@@ -129,16 +135,46 @@ object BackupItems {
             SettingsBackup.readItem(fragment.requireContext().applicationContext, it, item)
           }
         }
+      val getContent =
+        fragment.registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+          uri?.let {
+            SettingsBackup.readItem(fragment.requireContext().applicationContext, it, item)
+          }
+        }
       row.setOnPreferenceClickListener {
         val context = fragment.requireContext()
         A11yAlertDialogWrapper.materialDialogBuilder(context, fragment.parentFragmentManager)
           .setTitle(item.titleRes)
           .setMessage(R.string.backup_item_dialog_message)
           .setPositiveButton(R.string.backup_item_export_action) { _, _ ->
-            create.launch(item.fileName)
+            try {
+              create.launch(item.fileName)
+            } catch (_: ActivityNotFoundException) {
+              val itemName = context.getString(item.titleRes)
+              SettingsBackup.exportWithFallback(
+                fragment,
+                item.fileName,
+                { appContext -> SettingsBackup.exportItem(appContext, item) },
+                R.string.backup_item_export_done,
+                R.string.backup_item_export_failed,
+                itemName,
+              )
+            }
           }
           .setNeutralButton(R.string.backup_item_import_action) { _, _ ->
-            open.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            try {
+              open.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            } catch (_: ActivityNotFoundException) {
+              val itemName = context.getString(item.titleRes)
+              SettingsBackup.importWithFallback(
+                fragment,
+                getContent,
+                { readContext, json -> SettingsBackup.importItem(readContext, json, item) },
+                R.string.backup_item_import_done,
+                R.string.backup_item_import_failed,
+                itemName,
+              )
+            }
           }
           .setNegativeButton(android.R.string.cancel, null)
           .create()

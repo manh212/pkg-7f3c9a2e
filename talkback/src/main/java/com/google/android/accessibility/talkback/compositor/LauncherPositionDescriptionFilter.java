@@ -17,8 +17,10 @@ package com.google.android.accessibility.talkback.compositor;
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
+import androidx.annotation.VisibleForTesting;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.utils.VerbosityPreferences;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
@@ -107,5 +109,87 @@ public final class LauncherPositionDescriptionFilter {
       filtered.delete(range[0], range[1]);
     }
     return filtered;
+  }
+
+  private static final long CONTENT_CHANGE_DEDUP_WINDOW_MS = 5000L;
+  private static int lastFocusedNodeHash = 0;
+  private static String lastFocusedText = null;
+  private static long lastFocusedTimeMs = 0L;
+
+  /**
+   * Records the filtered description just announced for a focused node so a follow-up Samsung
+   * launcher content-description update that only appends grid coordinates does not repeat the
+   * app name a second time.
+   */
+  public static void recordFocusedDescription(
+      int nodeHashCode, CharSequence sourcePackage, CharSequence filteredDescription) {
+    if (!TextUtils.equals(SAMSUNG_LAUNCHER_PACKAGE, sourcePackage)
+        || TextUtils.isEmpty(filteredDescription)) {
+      lastFocusedNodeHash = 0;
+      lastFocusedText = null;
+      lastFocusedTimeMs = 0L;
+      return;
+    }
+    lastFocusedNodeHash = nodeHashCode;
+    lastFocusedText = filteredDescription.toString().trim();
+    lastFocusedTimeMs = SystemClock.uptimeMillis();
+  }
+
+  /**
+   * Deduplicates follow-up {@code CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION} updates from Samsung
+   * One UI Home. Inside folders, One UI Home first exposes just the app name on focus and then
+   * asynchronously appends {@code ", Cột 2"} / {@code ", Hàng 3, Cột 1"} to the same focused
+   * icon's contentDescription.
+   *
+   * <ul>
+   *   <li>If the filtered text is identical to what was just spoken on focus, returns {@code ""}.
+   *   <li>If the filtered text equals the just-spoken text plus only launcher coordinate/grid
+   *       segments, returns only the newly added coordinate suffix so the app name is not repeated.
+   * </ul>
+   */
+  public static CharSequence deduplicateContentChange(
+      int nodeHashCode, CharSequence sourcePackage, CharSequence filteredDescription) {
+    if (TextUtils.isEmpty(filteredDescription)
+        || !TextUtils.equals(SAMSUNG_LAUNCHER_PACKAGE, sourcePackage)
+        || lastFocusedText == null
+        || nodeHashCode != lastFocusedNodeHash) {
+      return filteredDescription;
+    }
+    long elapsedMs = SystemClock.uptimeMillis() - lastFocusedTimeMs;
+    if (elapsedMs < 0 || elapsedMs > CONTENT_CHANGE_DEDUP_WINDOW_MS) {
+      return filteredDescription;
+    }
+
+    String current = filteredDescription.toString().trim();
+    if (current.equalsIgnoreCase(lastFocusedText)) {
+      return "";
+    }
+    if (current.length() > lastFocusedText.length()
+        && current.regionMatches(true, 0, lastFocusedText, 0, lastFocusedText.length())) {
+      String suffix = current.substring(lastFocusedText.length());
+      if (isCoordinateOnlySuffix(suffix)) {
+        lastFocusedText = current;
+        String trimmedSuffix = suffix.replaceFirst("^\s*,\s*", "").trim();
+        return trimmedSuffix;
+      }
+    }
+    lastFocusedText = current;
+    return filteredDescription;
+  }
+
+  private static boolean isCoordinateOnlySuffix(String suffix) {
+    if (TextUtils.isEmpty(suffix)) {
+      return false;
+    }
+    String remaining = GRID_SEGMENT.matcher(suffix).replaceAll("");
+    remaining = POSITION_SEGMENT.matcher(remaining).replaceAll("");
+    return remaining.trim().isEmpty();
+  }
+
+  @VisibleForTesting
+  static void resetFocusState() {
+    lastFocusedNodeHash = 0;
+    lastFocusedText = null;
+    lastFocusedTimeMs = 0L;
   }
 }

@@ -298,6 +298,8 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
     contentDescription =
         LauncherPositionDescriptionFilter.filter(
             contentDescription, node.getPackageName(), context);
+    LauncherPositionDescriptionFilter.recordFocusedDescription(
+        node.hashCode(), node.getPackageName(), contentDescription);
 
     int itemOrdinal = globalVariables.getFocusedListItemOrdinal();
     boolean speakItemOrdinal = globalVariables.getSpeakListItemOrdinals() && itemOrdinal > 0;

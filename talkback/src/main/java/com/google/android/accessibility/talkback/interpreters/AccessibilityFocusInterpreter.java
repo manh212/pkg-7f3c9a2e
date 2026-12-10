@@ -454,11 +454,11 @@ public class AccessibilityFocusInterpreter
     if (focusLost) {
       AccessibilityNodeInfoCompat scrolled =
           AccessibilityEventUtils.sourceCompat(interpretation.event());
-      if (scrolled == null || !isUserScroll(interpretation, scrolled)) {
+      if (scrolled == null || !WebScrollFocus.isWebContent(scrolled)) {
         return false;
       }
-      if (!WebScrollFocus.isWebContent(scrolled)) {
-        return false;
+      if (!isUserScroll(interpretation, scrolled)) {
+        return true;
       }
       FocusActionRecord record = actorState.getFocusHistory().getLastFocusActionRecord();
       AccessibilityNodeInfoCompat lastFocused =
@@ -479,10 +479,11 @@ public class AccessibilityFocusInterpreter
     }
     AccessibilityNodeInfoCompat scrolled =
         AccessibilityEventUtils.sourceCompat(interpretation.event());
-    if (scrolled == null
-        || !WebInterfaceUtils.supportsWebActions(focus)
-        || !isUserScroll(interpretation, scrolled)) {
+    if (scrolled == null || !WebInterfaceUtils.supportsWebActions(focus)) {
       return false;
+    }
+    if (!isUserScroll(interpretation, scrolled)) {
+      return WebScrollFocus.isWebContent(scrolled);
     }
     Rect focusBounds = new Rect();
     focus.getBoundsInScreen(focusBounds);

@@ -32,6 +32,7 @@ import com.google.android.accessibility.talkback.quicksettings.QuickControls
 import com.google.android.accessibility.talkback.quicksettings.SystemPanelClicker
 import com.google.android.accessibility.talkback.recognition.LiveRecognitionActivity
 import com.google.android.accessibility.talkback.recognition.RecognitionMode
+import com.google.android.accessibility.talkback.translation.ManualTranslationActivity
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.preference.PreferencesActivity
 import java.util.function.Consumer
@@ -53,6 +54,7 @@ object ExtendedCommandActions {
   const val ACTION_OPEN_NOTIFICATION_LIST = "EXTENDED_OPEN_NOTIFICATION_LIST"
   const val ACTION_OPEN_NOTIFICATION_HISTORY = "EXTENDED_OPEN_NOTIFICATION_HISTORY"
   const val ACTION_TOGGLE_BACK_TAP = "EXTENDED_TOGGLE_BACK_TAP"
+  const val ACTION_MANUAL_TRANSLATION = "EXTENDED_MANUAL_TRANSLATION"
 
   const val ACTION_BRAILLE_CYCLE_TABLE = "EXTENDED_BRAILLE_CYCLE_TABLE"
   const val ACTION_BRAILLE_TOGGLE_EIGHT_DOT = "EXTENDED_BRAILLE_TOGGLE_EIGHT_DOT"
@@ -129,6 +131,7 @@ object ExtendedCommandActions {
       ACTION_OPEN_NOTIFICATION_LIST -> return context.getString(R.string.command_open_notification_list)
       ACTION_OPEN_NOTIFICATION_HISTORY -> return context.getString(R.string.command_open_notification_history)
       ACTION_TOGGLE_BACK_TAP -> return context.getString(R.string.command_toggle_back_tap)
+      ACTION_MANUAL_TRANSLATION -> return context.getString(R.string.command_manual_translation)
     }
     BRAILLE_LABELS[action]?.let { labelRes ->
       return if (KeyboardModule.BRAILLE.isInstalled(context)) {
@@ -185,6 +188,10 @@ object ExtendedCommandActions {
       }
       ACTION_OPEN_NOTIFICATION_LIST -> {
         launchActivity(context, Intent(context, NotificationListActivity::class.java))
+        return true
+      }
+      ACTION_MANUAL_TRANSLATION -> {
+        launchActivity(context, Intent(context, ManualTranslationActivity::class.java))
         return true
       }
       ACTION_OPEN_NOTIFICATION_HISTORY -> {

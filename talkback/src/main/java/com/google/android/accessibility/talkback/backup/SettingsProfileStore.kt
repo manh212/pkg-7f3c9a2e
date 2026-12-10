@@ -281,6 +281,47 @@ class SettingsProfileStore(
     return write(file, JSONObject().put("id", id).put("start", encodeSettings(start)).toString())
   }
 
+  /** Every profile's metadata, manual selection flag and settings as a backup JSON array. */
+  @Synchronized
+  fun exportBackup(): JSONArray {
+    val array = JSONArray()
+    for (profile in profiles) {
+      val item =
+        JSONObject()
+          .put("id", profile.id)
+          .put("name", profile.name)
+          .put("settings", encodeSettings(settings(profile.id).orEmpty()))
+      if (profile.id == manualId) item.put("manual", true)
+      encodeTriggers(profile.triggers, item)
+      array.put(item)
+    }
+    return array
+  }
+
+  /**
+   * Replaces every profile with the ones in [array]. Validates the full array first so a damaged
+   * backup leaves the existing profiles untouched.
+   */
+  @Synchronized
+  fun restoreBackup(array: JSONArray): Boolean {
+    val parsed = parseBackup(array) ?: return false
+    val wantedIds = parsed.first.map { it.id }.toSet()
+    for (file in
+      directory
+        .listFiles { f -> f.isFile && f.name.endsWith(SUFFIX) && ID.matches(f.name.removeSuffix(SUFFIX)) }
+        .orEmpty()) {
+      val id = file.name.removeSuffix(SUFFIX)
+      if (id !in wantedIds) file.delete()
+    }
+    for (profile in parsed.first) {
+      val values = parsed.third[profile.id].orEmpty()
+      if (!write(settingsFile(profile.id), profileText(values))) return false
+    }
+    profiles = parsed.first.toMutableList()
+    manualId = parsed.second
+    return saveIndex()
+  }
+
   private fun settingsFile(id: String) = File(directory, "$id$SUFFIX")
 
   private fun profileText(settings: Map<String, Any?>): String =
@@ -435,5 +476,29 @@ class SettingsProfileStore(
     }
 
     private const val UNSET = "unset"
+
+    fun validateBackup(array: JSONArray): Boolean = parseBackup(array) != null
+
+    internal fun parseBackup(
+      array: JSONArray
+    ): Triple<List<Profile>, String?, Map<String, Map<String, Any?>>>? {
+      val seen = HashSet<String>()
+      val list = mutableListOf<Profile>()
+      val settingsById = mutableMapOf<String, Map<String, Any?>>()
+      var manual: String? = null
+      for (i in 0 until array.length()) {
+        val item = array.optJSONObject(i) ?: return null
+        val id = item.optString("id", "")
+        val name = item.optString("name", "").trim()
+        if (!ID.matches(id) || name.isEmpty() || !seen.add(id)) return null
+        val settingsObj = item.optJSONObject("settings") ?: return null
+        list += Profile(id, name.take(MAX_NAME_LENGTH), decodeTriggers(item))
+        settingsById[id] = decodeSettings(settingsObj)
+        if (item.optBoolean("manual", false) && manual == null) {
+          manual = id
+        }
+      }
+      return Triple(list, manual, settingsById)
+    }
   }
 }
