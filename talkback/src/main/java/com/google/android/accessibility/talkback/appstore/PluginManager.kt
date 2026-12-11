@@ -78,6 +78,7 @@ object PluginManager {
     mapOf(
       "com.Braille." to "braille_keyboard",
       "vn.ghiam.cuocgoi." to "meridian_recorder",
+      "com.khiemthi.dienthoai." to "meridian_phone",
       "com.google.android.accessibility.talkback.vietnameseime." to "vietnamese_keyboard",
       "com.google.android.accessibility.talkback.menurules.VietnameseTextActionsMenu" to
         "vietnamese_keyboard",

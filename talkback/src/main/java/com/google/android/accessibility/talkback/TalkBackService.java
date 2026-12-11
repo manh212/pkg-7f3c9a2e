@@ -6203,6 +6203,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegration.syncLauncher(this);
     com.google.android.accessibility.talkback.appstore.MeridianSmsIntegration.syncSms(this);
     com.google.android.accessibility.talkback.appstore.RecorderIntegration.syncRecorder(this);
+    com.google.android.accessibility.talkback.appstore.PhoneIntegration.syncPhone(this);
           com.google.android.accessibility.talkback.appstore.AppEnhancementIntegration.sync(this);
           com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.syncAssistant(this);
     com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.prepareDirectBoot(this);

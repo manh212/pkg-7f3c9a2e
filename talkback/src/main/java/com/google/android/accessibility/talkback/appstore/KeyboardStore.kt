@@ -218,6 +218,7 @@ internal object KeyboardStore {
     MeridianLauncherIntegration.syncLauncher(context)
     MeridianSmsIntegration.syncSms(context)
     RecorderIntegration.syncRecorder(context)
+    PhoneIntegration.syncPhone(context)
     AppEnhancementIntegration.sync(context)
     MeridianAssistantIntegration.syncAssistant(context)
   }
@@ -297,6 +298,7 @@ internal object KeyboardStore {
     MeridianLauncherIntegration.syncLauncher(context)
     MeridianSmsIntegration.syncSms(context)
     RecorderIntegration.syncRecorder(context)
+    PhoneIntegration.syncPhone(context)
     AppEnhancementIntegration.sync(context)
     MeridianAssistantIntegration.syncAssistant(context)
     if (removed && success) {

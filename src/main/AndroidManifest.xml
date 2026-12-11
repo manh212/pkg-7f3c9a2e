@@ -153,6 +153,175 @@
         android:enabled="false"
         android:exported="true"
         tools:ignore="MissingClass" />
+
+    <activity
+        android:name="com.khiemthi.dienthoai.MainActivity"
+        android:enabled="false"
+        android:exported="true"
+        android:label="Điện thoại Meridian"
+        android:launchMode="singleTask"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:windowSoftInputMode="adjustResize"
+        tools:ignore="MissingClass">
+      <intent-filter>
+        <action android:name="android.intent.action.DIAL" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.DIAL" />
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="tel" />
+      </intent-filter>
+    </activity>
+    <activity
+        android:name="com.khiemthi.dienthoai.CallActivity"
+        android:enabled="false"
+        android:exported="false"
+        android:launchMode="singleTask"
+        android:taskAffinity=""
+        android:excludeFromRecents="true"
+        android:showWhenLocked="true"
+        android:turnScreenOn="true"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        tools:ignore="MissingClass" />
+    <activity
+        android:name="com.khiemthi.dienthoai.SettingsActivity"
+        android:enabled="false"
+        android:exported="false"
+        android:label="Cài đặt Điện thoại"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:windowSoftInputMode="adjustResize"
+        tools:ignore="MissingClass" />
+    <activity
+        android:name="com.khiemthi.dienthoai.VoiceDialActivity"
+        android:enabled="false"
+        android:exported="false"
+        android:excludeFromRecents="true"
+        android:launchMode="singleTop"
+        android:label="Gọi bằng giọng nói"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        tools:ignore="MissingClass" />
+    <activity
+        android:name="com.khiemthi.dienthoai.FakeCallActivity"
+        android:enabled="false"
+        android:exported="false"
+        android:launchMode="singleTask"
+        android:taskAffinity=""
+        android:excludeFromRecents="true"
+        android:showWhenLocked="true"
+        android:turnScreenOn="true"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        tools:ignore="MissingClass" />
+    <activity
+        android:name="com.khiemthi.dienthoai.FakeCallEditActivity"
+        android:enabled="false"
+        android:exported="false"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:windowSoftInputMode="adjustResize"
+        tools:ignore="MissingClass" />
+    <activity
+        android:name="com.khiemthi.dienthoai.FakeLineActivity"
+        android:enabled="false"
+        android:exported="false"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:windowSoftInputMode="adjustResize"
+        tools:ignore="MissingClass" />
+    <activity
+        android:name="com.khiemthi.dienthoai.SosActivity"
+        android:enabled="false"
+        android:exported="false"
+        android:launchMode="singleTask"
+        android:taskAffinity=""
+        android:label="SOS khẩn cấp"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:windowSoftInputMode="adjustResize"
+        tools:ignore="MissingClass" />
+    <service
+        android:name="com.khiemthi.dienthoai.PhoneService"
+        android:enabled="false"
+        android:exported="true"
+        android:permission="android.permission.BIND_INCALL_SERVICE"
+        tools:ignore="MissingClass">
+      <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
+      <intent-filter>
+        <action android:name="android.telecom.InCallService" />
+      </intent-filter>
+    </service>
+    <service
+        android:name="com.khiemthi.dienthoai.Screener"
+        android:enabled="false"
+        android:exported="true"
+        android:permission="android.permission.BIND_SCREENING_SERVICE"
+        tools:ignore="MissingClass">
+      <intent-filter>
+        <action android:name="android.telecom.CallScreeningService" />
+      </intent-filter>
+    </service>
+    <service
+        android:name="com.khiemthi.dienthoai.FakeConnectionService"
+        android:enabled="false"
+        android:exported="true"
+        android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE"
+        tools:ignore="MissingClass">
+      <intent-filter>
+        <action android:name="android.telecom.ConnectionService" />
+      </intent-filter>
+    </service>
+    <service
+        android:name="com.khiemthi.dienthoai.FakeTalkService"
+        android:enabled="false"
+        android:exported="false"
+        android:foregroundServiceType="microphone"
+        tools:ignore="MissingClass" />
+    <service
+        android:name="com.khiemthi.dienthoai.FakeCallService"
+        android:enabled="false"
+        android:exported="false"
+        android:foregroundServiceType="mediaPlayback"
+        tools:ignore="MissingClass" />
+    <service
+        android:name="com.khiemthi.dienthoai.SosService"
+        android:enabled="false"
+        android:exported="false"
+        android:foregroundServiceType="location|specialUse"
+        tools:ignore="MissingClass">
+      <property
+          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+          android:value="Gọi khẩn cấp lần lượt cho người thân và gửi tin nhắn vị trí khi người dùng bật SOS" />
+    </service>
+    <receiver
+        android:name="com.khiemthi.dienthoai.MissedCalls$Receiver"
+        android:enabled="false"
+        android:exported="true"
+        tools:ignore="MissingClass">
+      <intent-filter>
+        <action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" />
+      </intent-filter>
+    </receiver>
+    <receiver
+        android:name="com.khiemthi.dienthoai.CallNotifications$Receiver"
+        android:enabled="false"
+        android:exported="false"
+        tools:ignore="MissingClass" />
+    <receiver
+        android:name="com.khiemthi.dienthoai.FakeCallReceiver"
+        android:enabled="false"
+        android:exported="true"
+        tools:ignore="MissingClass">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+    </receiver>
+    <receiver
+        android:name="com.khiemthi.dienthoai.AutoBackup"
+        android:enabled="false"
+        android:exported="false"
+        tools:ignore="MissingClass" />
   </application>
 
 </manifest>

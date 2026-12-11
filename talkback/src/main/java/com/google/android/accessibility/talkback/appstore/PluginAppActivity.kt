@@ -243,6 +243,9 @@ class PluginAppActivity : Activity() {
       if (pluginId == RecorderIntegration.PLUGIN_ID && RecorderIntegration.isAvailable(context)) {
         return RecorderIntegration.createLaunchIntent(context)
       }
+      if (pluginId == PhoneIntegration.PLUGIN_ID && PhoneIntegration.isAvailable(context)) {
+        return PhoneIntegration.createLaunchIntent(context)
+      }
       return Intent(
         context,
         when (pluginId) {

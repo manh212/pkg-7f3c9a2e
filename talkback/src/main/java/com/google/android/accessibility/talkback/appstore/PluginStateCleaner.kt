@@ -75,6 +75,7 @@ object PluginStateCleaner {
     MeridianLauncherIntegration.syncLauncher(app)
     MeridianSmsIntegration.syncSms(app)
     RecorderIntegration.syncRecorder(app)
+    PhoneIntegration.syncPhone(app)
   }
 
   private fun pruneMainPreferences(context: Context) {
