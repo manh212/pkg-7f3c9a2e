@@ -639,7 +639,7 @@ object AssistantToolRouter {
       }
     }
     val blockSenderMatch = Regex("^(chan|bo\\s+chan)\\s+(?:so(?:\\s+dien\\s+thoai)?|nguoi\\s+gui|tin(?:\\s+nhan)?\\s+(?:cua|tu))\\s+(.+)$").matchEntire(clean)
-    if (blockSenderMatch != null) {
+    if (blockSenderMatch != null && blockSenderMatch.groupValues[2] != "vua goi") {
       val action = if (blockSenderMatch.groupValues[1] == "chan") "block_sender" else "unblock_sender"
       val target = extractSuffixFromRaw(raw, clean, blockSenderMatch.groups[2]!!.range).trim()
       if (target.isNotEmpty()) {
