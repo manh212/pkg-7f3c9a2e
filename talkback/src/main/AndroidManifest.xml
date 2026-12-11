@@ -279,11 +279,12 @@
             android:documentLaunchMode="intoExisting"
             android:exported="false"
             android:process=":plugin_app"
-            android:taskAffinity=".plugin_app"
+            android:taskAffinity="${applicationId}.plugin_app"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <activity
             android:name="com.google.android.accessibility.talkback.appstore.MeridianLauncherActivity"
+            android:taskAffinity="${applicationId}.meridian_launcher"
             android:clearTaskOnLaunch="true"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:enabled="false"
@@ -322,14 +323,9 @@
             android:label="@string/meridian_sms_title"
             android:launchMode="singleTask"
             android:process=":meridian_sms"
-            android:taskAffinity=".meridian_sms"
+            android:taskAffinity="${applicationId}.meridian_sms"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name="com.google.android.accessibility.talkback.appstore.MeridianSmsThreadActivity"
@@ -338,7 +334,7 @@
             android:exported="true"
             android:label="@string/meridian_sms_title"
             android:process=":meridian_sms"
-            android:taskAffinity=".meridian_sms"
+            android:taskAffinity="${applicationId}.meridian_sms"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -419,7 +415,7 @@
             android:exported="true"
             android:label="@string/vnspeak_title"
             android:process=":vnspeak_tts"
-            android:taskAffinity=".vnspeak_tts"
+            android:taskAffinity="${applicationId}.vnspeak_tts"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <service

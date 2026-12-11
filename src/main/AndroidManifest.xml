@@ -84,7 +84,7 @@
         android:exported="true"
         android:label="Meridian Recorder"
         android:launchMode="singleTask"
-        android:taskAffinity=".meridian_recorder"
+        android:taskAffinity="${applicationId}.meridian_recorder"
         android:theme="@style/RecorderAppTheme"
         android:configChanges="orientation|screenSize|keyboardHidden"
         tools:ignore="MissingClass" />
@@ -92,7 +92,7 @@
         android:name="vn.ghiam.cuocgoi.PermissionSetupActivity"
         android:enabled="false"
         android:exported="false"
-        android:taskAffinity=".meridian_recorder"
+        android:taskAffinity="${applicationId}.meridian_recorder"
         android:theme="@style/RecorderAppTheme"
         tools:ignore="MissingClass" />
     <activity
@@ -165,7 +165,7 @@
         android:label="Điện thoại Meridian"
         android:launchMode="singleTask"
         android:process=":meridian_phone"
-        android:taskAffinity=".meridian_phone"
+        android:taskAffinity="${applicationId}.meridian_phone"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:windowSoftInputMode="adjustResize"
         tools:ignore="MissingClass">
@@ -203,7 +203,7 @@
         android:exported="false"
         android:label="Cài đặt Điện thoại"
         android:process=":meridian_phone"
-        android:taskAffinity=".meridian_phone"
+        android:taskAffinity="${applicationId}.meridian_phone"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:windowSoftInputMode="adjustResize"
         tools:ignore="MissingClass" />
@@ -213,6 +213,7 @@
         android:exported="false"
         android:excludeFromRecents="true"
         android:launchMode="singleTop"
+        android:taskAffinity=""
         android:label="Gọi bằng giọng nói"
         android:process=":meridian_phone"
         android:theme="@android:style/Theme.Material.NoActionBar"
@@ -234,7 +235,7 @@
         android:enabled="false"
         android:exported="false"
         android:process=":meridian_phone"
-        android:taskAffinity=".meridian_phone"
+        android:taskAffinity="${applicationId}.meridian_phone"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:windowSoftInputMode="adjustResize"
         tools:ignore="MissingClass" />
@@ -243,7 +244,7 @@
         android:enabled="false"
         android:exported="false"
         android:process=":meridian_phone"
-        android:taskAffinity=".meridian_phone"
+        android:taskAffinity="${applicationId}.meridian_phone"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:windowSoftInputMode="adjustResize"
         tools:ignore="MissingClass" />
