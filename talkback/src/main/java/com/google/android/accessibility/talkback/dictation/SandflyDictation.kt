@@ -16,6 +16,8 @@
 
 package com.google.android.accessibility.talkback.dictation
 
+import android.content.Context
+
 object SandflyDictation {
 
   @Volatile internal var instance: AiDictation? = null
@@ -71,5 +73,15 @@ object SandflyDictation {
   @JvmStatic
   fun stop() {
     instance?.takeIf { it.isListening }?.start(null)
+  }
+
+  @JvmStatic
+  fun isSodaAvailable(context: Context): Boolean =
+    SodaModels.supported() && SodaModels.get(context).isInstalled()
+
+  @JvmStatic
+  fun transcribePcmSoda(context: Context, pcm: ByteArray): String? {
+    if (!isSodaAvailable(context) || pcm.isEmpty()) return null
+    return SodaTranscriber(context).transcribePcm(pcm)
   }
 }

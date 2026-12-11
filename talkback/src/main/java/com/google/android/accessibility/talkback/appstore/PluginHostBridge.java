@@ -761,4 +761,22 @@ public final class PluginHostBridge {
       @NonNull Consumer<Integer> onSelected) {
     AssistantPluginCapabilities.showOverlayChooser(context, title, items, onSelected);
   }
+
+  public static boolean isOfflineSodaAvailable(@NonNull Context context) {
+    try {
+      return com.google.android.accessibility.talkback.dictation.SandflyDictation.isSodaAvailable(context);
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
+  @Nullable
+  public static String transcribePcmWithSoda(@NonNull Context context, @NonNull byte[] pcm16kMono) {
+    try {
+      return com.google.android.accessibility.talkback.dictation.SandflyDictation.transcribePcmSoda(
+          context, pcm16kMono);
+    } catch (Throwable ignored) {
+      return null;
+    }
+  }
 }
