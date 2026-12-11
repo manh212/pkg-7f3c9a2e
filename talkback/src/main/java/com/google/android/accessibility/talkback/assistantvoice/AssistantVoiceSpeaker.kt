@@ -59,7 +59,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
   fun synthesizeToWavFile(
     text: String,
     outFile: File,
-    speed: Float = KokoroSynthesizer.DEFAULT_SPEED,
+    speed: Float = 1.0f,
   ): Boolean {
     val trimmed = text.trim()
     if (trimmed.isEmpty() || !models.isInstalled()) return false
