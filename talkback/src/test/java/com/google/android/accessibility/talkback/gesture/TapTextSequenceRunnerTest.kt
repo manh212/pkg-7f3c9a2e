@@ -145,7 +145,7 @@ class TapTextSequenceRunnerTest {
     var step2Clicks = 0
     var scrollCount = 0
 
-    fun buildPage1(): AccessibilityNodeInfo {
+    fun buildPage1(nextPage: () -> AccessibilityNodeInfo): AccessibilityNodeInfo {
       val root = node(pkg = "com.android.settings")
       val list = node(pkg = "com.android.settings", scrollable = true)
       val item1 = node(pkg = "com.android.settings", text = "Giới thiệu điện thoại", clickable = true)
@@ -157,7 +157,7 @@ class TapTextSequenceRunnerTest {
         if (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) {
           scrollCount++
           page = 2
-          service.root = buildPage2()
+          service.root = nextPage()
           true
         } else {
           false
@@ -206,7 +206,7 @@ class TapTextSequenceRunnerTest {
       return root
     }
 
-    service.root = buildPage1()
+    service.root = buildPage1 { buildPage2() }
     val started = TapTextActions.perform(
       service,
       TapTextActions.valueOf(listOf("Cài đặt bổ sung", "Ngôn ngữ và nhập liệu"), longPress = false),
