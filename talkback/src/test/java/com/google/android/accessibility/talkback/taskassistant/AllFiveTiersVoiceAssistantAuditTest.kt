@@ -145,7 +145,7 @@ class AllFiveTiersVoiceAssistantAuditTest {
   }
 
   @Test
-  fun tier4_assistantToolsRegistersAllSevenProvidersAndLanguageNormalizationWorks() {
+  fun tier4_assistantToolsRegistersAllEightProvidersAndLanguageNormalizationWorks() {
     assertEquals(
       setOf(
         "casio_calculator",
@@ -155,6 +155,7 @@ class AllFiveTiersVoiceAssistantAuditTest {
         "vietnamese_keyboard",
         "meridian_radio",
         "meridian_sms",
+        "meridian_phone",
       ),
       AssistantTools.PROVIDERS.keys,
     )
