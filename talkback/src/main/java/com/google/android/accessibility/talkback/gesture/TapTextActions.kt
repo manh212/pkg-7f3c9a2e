@@ -31,19 +31,15 @@ import com.google.android.accessibility.utils.output.SpeechController
 import java.util.ArrayDeque
 
 /**
- * Gesture actions that tap on screen ("Tự nhấn trên màn hình"): a gesture runs a tap (or a
- * long-press) on the first node whose visible label contains one of the saved texts, tried in
- * the order they were added. Exactly one tap runs per gesture: once a text is found and
- * tapped, the rest are not tried. The gesture preference saves [PREFIX] plus the press type
- * and the texts, joined with a newline, so the list rides inside the action value and needs
- * no extra storage: a value saved in an app's gestures only runs in that app, and a value
- * saved in a gesture profile runs everywhere, because the gesture resolution already prefers
- * the app's gestures, then the profile, then the default.
- *
- * A text is matched with the same two tiers as the task assistant: a node's own text, hint
- * and description first, then its joined label (its own fields, or its descendants' text for
- * a container). A match only needs the wanted text to be contained in the label. When several
- * nodes match, the first one in reading order (topmost) is tapped; there is no guessing.
+ * Unified "Tự nhấn trên màn hình" action:
+ * - Each line is one step (whether typed, pasted via "Sao chép nối thêm", or recorded via
+ *   [TapTextSequenceRunner]).
+ * - A single-line action taps immediately on screen (and auto-scrolls via [TapTextSequenceRunner]
+ *   if a scrollable container is present and the target is off-screen).
+ * - A multi-line action runs every line sequentially via [TapTextSequenceRunner], waiting for
+ *   screen transitions and auto-scrolling to find off-screen targets.
+ * - Optional alternate names for the same step can be separated by `|` on the same line
+ *   (e.g. `Gửi | Send`).
  */
 object TapTextActions {
 
@@ -55,6 +51,8 @@ object TapTextActions {
 
   private const val TAP = "TAP:"
   private const val LONG = "LONG:"
+  private const val SEQ = "SEQ:"
+  private const val SEQ_LONG = "SEQ_LONG:"
 
   /** How long a tap stroke lasts, and how long a long-press stroke lasts, on screen. */
   private const val TAP_MS = 75L
@@ -63,44 +61,43 @@ object TapTextActions {
   private const val NODE_LIMIT = 2500
   private const val MAX_PARENT_DEPTH = 12
 
-  /**
-   * A saved tap-text action: the labels to look for, in the order they were added, and
-   * whether it is a long-press. The press type is one setting for the whole list: whichever
-   * label is tapped is tapped that way.
-   */
-  data class Parsed(val labels: List<String>, val longPress: Boolean)
+  /** A saved tap-text action: ordered steps (one per line) and whether to long-press. */
+  data class Parsed(
+    val labels: List<String>,
+    val longPress: Boolean,
+  )
 
   /** Returns the action that taps [label], or long-presses it when [longPress]. */
   @JvmStatic
   fun valueOf(label: String, longPress: Boolean): String = valueOf(listOf(label), longPress)
 
   /**
-   * Returns the action that taps the first of [labels] found on screen, or long-presses it
-   * when [longPress]. Blank labels are dropped, a label is kept only the first time it
-   * appears, and a label spanning lines is split into its lines, so the saved list holds
-   * each text once, in order. The labels are joined with a newline, the same separator
-   * Sao chép nối thêm uses between copied texts.
+   * Returns the action for [labels] (one step per line). Blank lines are dropped; duplicate
+   * step labels are preserved so consecutive screens with the same button name (e.g. "Tiếp tục")
+   * both run.
    */
   @JvmStatic
-  fun valueOf(labels: List<String>, longPress: Boolean): String =
-    PREFIX + (if (longPress) LONG else TAP) + labels
+  fun valueOf(labels: List<String>, longPress: Boolean): String {
+    val cleaned = labels
       .flatMap { it.split('\n') }
       .map { it.trim() }
       .filter { it.isNotEmpty() }
-      .distinct()
-      .joinToString("\n")
+    return PREFIX + (if (longPress) LONG else TAP) + cleaned.joinToString("\n")
+  }
 
   /** Returns the action saved as [value], or null when it isn't one of these actions. */
   @JvmStatic
   fun parse(value: String?): Parsed? {
     if (value == null || !value.startsWith(PREFIX)) return null
     val rest = value.substring(PREFIX.length)
-    val longPress = when {
-      rest.startsWith(TAP) -> false
-      rest.startsWith(LONG) -> true
+    val (modePrefix, longPress) = when {
+      rest.startsWith(SEQ_LONG) -> SEQ_LONG to true
+      rest.startsWith(SEQ) -> SEQ to false
+      rest.startsWith(TAP) -> TAP to false
+      rest.startsWith(LONG) -> LONG to true
       else -> return null
     }
-    val text = rest.substring(if (longPress) LONG.length else TAP.length)
+    val text = rest.substring(modePrefix.length)
     val labels = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
     return if (labels.isEmpty()) null else Parsed(labels, longPress)
   }
@@ -112,39 +109,54 @@ object TapTextActions {
   @JvmStatic fun isSentinel(value: String?): Boolean = value == SENTINEL
 
   /**
-   * Returns "Tự nhấn trên màn hình: '<label1>', '<label2>'", or null when [value] isn't one
-   * of these actions.
+   * Returns a localized human-readable label for [value], or null when [value] isn't one of these
+   * actions.
    */
   @JvmStatic
   fun label(context: Context, value: String?): String? {
     val parsed = parse(value) ?: return null
-    return context.getString(
-      if (parsed.longPress) R.string.tap_text_action_long else R.string.tap_text_action,
-      parsed.labels.joinToString("', '"),
-    )
+    return if (parsed.labels.size > 1) {
+      context.getString(
+        if (parsed.longPress) R.string.tap_text_action_sequence_long else R.string.tap_text_action_sequence,
+        parsed.labels.joinToString(" → "),
+      )
+    } else {
+      context.getString(
+        if (parsed.longPress) R.string.tap_text_action_long else R.string.tap_text_action,
+        parsed.labels.first(),
+      )
+    }
   }
 
   /**
-   * Tries the saved labels in order, and taps (or long-presses) the first node whose label
-   * contains the first label found on the current screen. Exactly one tap runs: once a label
-   * is found and tapped, the rest are not tried. Speaks the label that was tapped, or
-   * "không tìm thấy '<first label>'" when none of the labels is on the current screen.
-   * Never scrolls: only the screen in front is searched.
+   * Runs [value]:
+   * - Single step (1 line): taps immediately if visible on screen; if not visible and the screen
+   *   has a scrollable container, runs [TapTextSequenceRunner] to auto-scroll and find it.
+   * - Multi-step (2+ lines): runs every step sequentially via [TapTextSequenceRunner], waiting
+   *   for screen transitions and auto-scrolling when needed.
    */
   @JvmStatic
   fun perform(service: TalkBackService, value: String): Boolean {
     val parsed = parse(value) ?: return false
+    if (parsed.labels.size > 1) {
+      return TapTextSequenceRunner.playLabels(service, parsed.labels, parsed.longPress)
+    }
+    val stepText = parsed.labels.first()
+    val alternatives = stepText.split('|').map { it.trim() }.filter { it.isNotEmpty() }
     val root = service.getRootInActiveWindow()
     if (root != null) {
-      for (label in parsed.labels) {
-        val node = firstBest(root, label) ?: continue
+      for (alt in alternatives) {
+        val node = firstBest(root, alt) ?: continue
         val spoken = displayLabel(node)
         if (!activate(service, node, parsed.longPress)) return false
         say(service, spoken)
         return true
       }
+      if (TapTextSequenceRunner.findScrollablesInRoots(listOf(root)).isNotEmpty()) {
+        return TapTextSequenceRunner.playLabels(service, parsed.labels, parsed.longPress)
+      }
     }
-    say(service, service.getString(R.string.tap_text_not_found, parsed.labels.first()))
+    say(service, service.getString(R.string.tap_text_not_found, alternatives.firstOrNull() ?: stepText))
     return false
   }
 

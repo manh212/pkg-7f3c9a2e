@@ -75,8 +75,8 @@ class TapTextActionsTest {
   }
 
   @Test
-  fun valueOfDropsBlankAndRepeatedLabels() {
-    assertEquals("TAP_TEXT:TAP:A\nB", TapTextActions.valueOf(listOf("  A  ", "", "A", "B"), false))
+  fun valueOfDropsBlankAndKeepsStepOrder() {
+    assertEquals("TAP_TEXT:TAP:A\nA\nB", TapTextActions.valueOf(listOf("  A  ", "", "A", "B"), false))
   }
 
   @Test
@@ -141,11 +141,11 @@ class TapTextActionsTest {
       TapTextActions.label(context, TapTextActions.valueOf("Cài đặt", true)),
     )
     assertEquals(
-      "Tự nhấn trên màn hình: 'A', 'B'",
+      "Tự nhấn nhiều bước: 'A → B'",
       TapTextActions.label(context, TapTextActions.valueOf(listOf("A", "B"), false)),
     )
     assertEquals(
-      "Tự nhấn trên màn hình (nhấn giữ): 'A', 'B'",
+      "Tự nhấn nhiều bước (nhấn giữ bước cuối): 'A → B'",
       TapTextActions.label(context, TapTextActions.valueOf(listOf("A", "B"), true)),
     )
     assertNull(TapTextActions.label(context, "NEXT"))
@@ -246,40 +246,26 @@ class TapTextActionsTest {
   }
 
   @Test
-  fun performTapsTheFirstLabelInListOrderAndStops() {
-    val tree = tappableRows()
-    service.root = tree.root
-    val row1Clicks = clickCounter(tree.row1)
-    val row3Clicks = clickCounter(tree.row3)
-    // Both labels are on screen, but "Cài đặt" comes first in the list, so only it is tapped.
-    assertTrue(
-      TapTextActions.perform(service, TapTextActions.valueOf(listOf("Cài đặt", "Nhóm ABC"), false))
-    )
-    assertEquals(1, row3Clicks())
-    assertEquals(0, row1Clicks())
-  }
-
-  @Test
-  fun performSkipsAMissingLabelForTheNextOne() {
+  fun performTapsFirstMatchingPipeAlternativeOnSameStep() {
     val tree = tappableRows()
     service.root = tree.root
     val row1Clicks = clickCounter(tree.row1)
     val row3Clicks = clickCounter(tree.row3)
     assertTrue(
-      TapTextActions.perform(service, TapTextActions.valueOf(listOf("không có", "Nhóm ABC"), false))
+      TapTextActions.perform(service, TapTextActions.valueOf("không có | Nhóm ABC", false))
     )
     assertEquals(1, row1Clicks())
     assertEquals(0, row3Clicks())
   }
 
   @Test
-  fun performReturnsFalseWhenNoLabelIsFound() {
+  fun performReturnsFalseWhenSingleStepNotFoundWithoutScrollable() {
     val tree = tappableRows()
     service.root = tree.root
     val row1Clicks = clickCounter(tree.row1)
     val row3Clicks = clickCounter(tree.row3)
     assertFalse(
-      TapTextActions.perform(service, TapTextActions.valueOf(listOf("không có", "cũng không"), false))
+      TapTextActions.perform(service, TapTextActions.valueOf("không có", false))
     )
     assertEquals(0, row1Clicks())
     assertEquals(0, row3Clicks())

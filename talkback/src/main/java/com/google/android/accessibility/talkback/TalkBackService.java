@@ -1392,6 +1392,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       return;
     }
     com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.onEvent(this, event);
+    com.google.android.accessibility.talkback.gesture.TapTextSequenceRunner.onAccessibilityEvent(this, event);
     com.google.android.accessibility.talkback.appstore.LauncherHomeRecovery.onAccessibilityEvent(this, event);
     com.google.android.accessibility.talkback.appstore.RecorderHostBridge.onAccessibilityEvent(this, event);
     if ((event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
@@ -5558,7 +5559,8 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   private boolean shouldHandleDoubleTap() {
     return editBoxHandlesDoubleTap || selectorHandlesDoubleTap
-        || SandflyDictation.isTextRecording() || LauncherRuntimeBridge.isRecording();
+        || SandflyDictation.isTextRecording() || LauncherRuntimeBridge.isRecording()
+        || com.google.android.accessibility.talkback.gesture.TapTextSequenceRunner.isRecording();
   }
 
   public void updateDoubleTapFlag() {

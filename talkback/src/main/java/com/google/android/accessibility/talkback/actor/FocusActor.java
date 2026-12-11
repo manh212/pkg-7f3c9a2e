@@ -242,7 +242,11 @@ public class FocusActor implements UserInputEventListener {
   }
 
   private static boolean recordClick(@Nullable AccessibilityNodeInfoCompat target, boolean activated) {
-    if (activated && target != null) LauncherRuntimeBridge.onUserClick(target.unwrap());
+    if (activated && target != null) {
+      AccessibilityNodeInfo unwrapped = target.unwrap();
+      com.google.android.accessibility.talkback.gesture.TapTextSequenceRunner.onUserClick(unwrapped);
+      LauncherRuntimeBridge.onUserClick(unwrapped);
+    }
     return activated;
   }
   private static void logDoubleTapRoute(EventId eventId, String route) {

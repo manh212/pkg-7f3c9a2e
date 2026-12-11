@@ -17,7 +17,9 @@
 package com.google.android.accessibility.talkback.gesture
 
 import android.accessibilityservice.AccessibilityService
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.text.InputType
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
@@ -40,15 +42,12 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.material.MaterialComponentUtils
 import com.google.android.accessibility.utils.output.SpeechController
 import com.google.android.accessibility.utils.widget.DialogUtils
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.function.Consumer
 
 /**
- * The dialog that asks for the labels and the press type of a "Tự nhấn trên màn hình" action,
- * used when the action is picked for a gesture and when one is added from the management list.
- * The labels are typed, one per line, or taken from the node in focus on the current screen.
- * When [initial] is already one of these actions, the dialog opens with its labels, one per
- * line, and its press type filled in, so the same dialog appends a label to an existing one.
+ * Compact, unified dialog and quick-add flow for "Tự nhấn trên màn hình":
+ * Users can type steps, paste multi-line text from "Sao chép nối thêm", pick the focused item,
+ * or record taps directly on screen — all into the same step list, run by the same engine.
  */
 object TapTextEditor {
 
@@ -65,19 +64,87 @@ object TapTextEditor {
 
     val label = EditText(context).apply {
       setSingleLine(false)
+      minLines = 2
+      maxLines = 6
       setHint(R.string.tap_text_label_hint)
-      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+      inputType =
+        InputType.TYPE_CLASS_TEXT or
+          InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+          InputType.TYPE_TEXT_FLAG_MULTI_LINE
       setText(parsed?.labels?.joinToString("\n").orEmpty())
       setSelection(text?.length ?: 0)
     }
     layout.addView(label, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
-    val focused = TalkBackService.getInstance()?.let { SmartContextGestures.focusedText(it) }.orEmpty()
+    val activeService = TalkBackService.getInstance()
+    lateinit var dialog: AlertDialog
+    val pressLabel = TextView(context).apply { setText(R.string.tap_text_press_type) }
+    val press = Spinner(context).apply {
+      adapter = ArrayAdapter(
+        context,
+        android.R.layout.simple_spinner_item,
+        arrayOf(
+          context.getString(R.string.tap_text_tap),
+          context.getString(R.string.tap_text_long_press),
+        ),
+      ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+      setSelection(if (parsed?.longPress == true) 1 else 0)
+    }
+
+    if (activeService != null) {
+      val recordButton = Button(context).apply {
+        setText(R.string.tap_text_record_steps)
+        setOnClickListener {
+          val existingLines =
+            label.text.toString().split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+          val wantLongPress = press.selectedItemPosition == 1
+          val startedFromActivity = context !is AccessibilityService
+          val sourceActivity = findActivity(context)
+          dialog.dismiss()
+          if (startedFromActivity) {
+            // Leave Settings cleanly so the user can open the target app immediately;
+            // recording won't auto-finish on Home until at least 1 step is captured.
+            activeService.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+          }
+          TapTextSequenceRunner.startRecordingAnywhere(activeService, targetPkg = null) { steps ->
+            val recorded = steps.mapNotNull { it.label.takeIf { s -> s.isNotBlank() } }
+            if (recorded.isEmpty()) {
+              say(activeService, activeService.getString(R.string.tap_text_record_empty))
+            } else {
+              val combined = existingLines + recorded
+              val composedInitial = TapTextActions.valueOf(combined, wantLongPress)
+              val safeSave = Consumer<String> { finalValue ->
+                val canUseOriginal =
+                  !startedFromActivity ||
+                    (sourceActivity != null && !sourceActivity.isFinishing && !sourceActivity.isDestroyed)
+                val delivered = if (canUseOriginal) {
+                  runCatching {
+                    onSave.accept(finalValue)
+                    true
+                  }.getOrDefault(false)
+                } else {
+                  false
+                }
+                if (!delivered) {
+                  val pkg = SmartContextGestures.currentPackage(activeService)
+                  chooseScopeAndSlot(activeService, pkg) { perApp, slot ->
+                    saveTapText(activeService, pkg, perApp, slot, finalValue)
+                  }
+                }
+              }
+              show(activeService, composedInitial, safeSave)
+            }
+          }
+        }
+      }
+      layout.addView(recordButton, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    val focused = activeService?.let { SmartContextGestures.focusedText(it) }.orEmpty()
     if (focused.isNotEmpty()) {
       val pick = Button(context).apply {
         setText(R.string.tap_text_pick_from_screen)
         setOnClickListener {
-          // Appends the picked text as another line, keeping the labels already there.
           val current = label.text.toString()
           if (current.isBlank()) {
             label.setText(focused)
@@ -90,23 +157,11 @@ object TapTextEditor {
       layout.addView(pick, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
-    val pressLabel = TextView(context).apply { setText(R.string.tap_text_press_type) }
     layout.addView(pressLabel)
-    val press = Spinner(context).apply {
-      adapter = ArrayAdapter(
-        context,
-        android.R.layout.simple_spinner_item,
-        arrayOf(
-          context.getString(R.string.tap_text_tap),
-          context.getString(R.string.tap_text_long_press),
-        ),
-      ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-      setSelection(if (parsed?.longPress == true) 1 else 0)
-    }
     layout.addView(press, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
     val scroll = ScrollView(context).apply { addView(layout) }
-    val dialog = MaterialAlertDialogBuilder(context)
+    dialog = MaterialComponentUtils.alertDialogBuilder(context)
       .setTitle(R.string.tap_text_title)
       .setView(scroll)
       .setPositiveButton(R.string.smart_context_save, null)
@@ -125,7 +180,6 @@ object TapTextEditor {
         dialog.dismiss()
       }
     }
-    // A dialog shown from the service is a system dialog, not an activity window.
     if (context is AccessibilityService) {
       dialog.window?.let(DialogUtils::setWindowTypeToDialog)
     }
@@ -135,24 +189,66 @@ object TapTextEditor {
   }
 
   /**
-   * Adds a "Tự nhấn trên màn hình" action from the app in front, following
-   * SmartContextGestureSettingsFragment.quickAdd: the label is taken from the node in focus on
-   * the current screen, so the user adds it while looking at the thing to tap. The scope is
-   * asked first (this app, or the whole device), then the gesture that runs it, then the
-   * labels: the dialog opens with the labels that gesture already has, and the focused text
-   * appended as another line, so adding to a gesture appends to its list instead of
-   * replacing it. With no node in focus, it only says so and does nothing.
+   * Quick-add from anywhere on the device:
+   * - If a recording session is active, finishes recording immediately and opens the editor.
+   * - When recording is chosen, starts recording immediately on the current screen (no upfront
+   *   scope/gesture popups); after recording finishes, opens the editor and then saves to the
+   *   chosen scope & gesture.
    */
   @JvmStatic
   fun quickAdd(service: TalkBackService) {
-    val text = SmartContextGestures.focusedText(service)
-    if (text.isBlank()) {
-      say(service, service.getString(R.string.tap_text_no_focused_item))
+    if (TapTextSequenceRunner.isRecording()) {
+      TapTextSequenceRunner.finishRecording()
       return
     }
+    val text = SmartContextGestures.focusedText(service)
     val packageName = SmartContextGestures.currentPackage(service)
-    // The scope is asked first. There is no app to save into when the current window has no
-    // package, so only the device-wide choice is offered then.
+    if (text.isBlank()) {
+      startImmediateQuickRecord(service, packageName)
+      return
+    }
+    val choices = arrayOf(
+      service.getString(R.string.tap_text_quick_record),
+      service.getString(R.string.tap_text_quick_single),
+    )
+    display(
+      service,
+      MaterialComponentUtils.alertDialogBuilder(service)
+        .setTitle(R.string.tap_text_add)
+        .setItems(choices) { _, which ->
+          if (which == 0) {
+            startImmediateQuickRecord(service, packageName)
+          } else {
+            chooseScopeAndSlot(service, packageName) { perApp, slot ->
+              show(service, initialForSlot(service, packageName, perApp, slot, text)) { composed ->
+                saveTapText(service, packageName, perApp, slot, composed)
+              }
+            }
+          }
+        },
+    )
+  }
+
+  private fun startImmediateQuickRecord(service: TalkBackService, originPackage: String) {
+    TapTextSequenceRunner.startRecordingAnywhere(service, targetPkg = null) { steps ->
+      val labels = steps.mapNotNull { it.label.takeIf { s -> s.isNotBlank() } }
+      if (labels.isEmpty()) {
+        say(service, service.getString(R.string.tap_text_record_empty))
+      } else {
+        show(service, TapTextActions.valueOf(labels, false)) { finalValue ->
+          chooseScopeAndSlot(service, originPackage) { perApp, slot ->
+            saveTapText(service, originPackage, perApp, slot, finalValue)
+          }
+        }
+      }
+    }
+  }
+
+  private fun chooseScopeAndSlot(
+    service: TalkBackService,
+    packageName: String,
+    then: (perApp: Boolean, slot: CommandBindings.GestureSlot) -> Unit,
+  ) {
     val scopes = ArrayList<Pair<String, Boolean>>()
     if (packageName.isNotEmpty()) {
       scopes.add(service.getString(R.string.tap_text_scope_current_app) to true)
@@ -164,16 +260,11 @@ object TapTextEditor {
         .setTitle(R.string.tap_text_add)
         .setItems(scopes.map { it.first }.toTypedArray()) { _, choice ->
           val perApp = scopes[choice].second
-          chooseSlot(service) { slot ->
-            show(service, initialForSlot(service, packageName, perApp, slot, text)) { composed ->
-              saveTapText(service, packageName, perApp, slot, composed)
-            }
-          }
+          chooseSlot(service) { slot -> then(perApp, slot) }
         },
     )
   }
 
-  /** Asks which gesture runs the new action, from the Gestures screen's own slots. */
   private fun chooseSlot(
     service: TalkBackService,
     then: (CommandBindings.GestureSlot) -> Unit,
@@ -192,11 +283,6 @@ object TapTextEditor {
     )
   }
 
-  /**
-   * The value the dialog opens with for [slot]: the labels that gesture already has, with
-   * the focused text appended as another line, keeping the gesture's press type. When the
-   * gesture has no "Tự nhấn trên màn hình" action yet, just the focused text, as a tap.
-   */
   private fun initialForSlot(
     service: TalkBackService,
     packageName: String,
@@ -212,10 +298,6 @@ object TapTextEditor {
     }
   }
 
-  /**
-   * The action [slot] currently runs: the app's value, or the active profile's row, or the
-   * base value when the profile has no override for it.
-   */
   private fun currentSlotValue(
     service: TalkBackService,
     packageName: String,
@@ -231,20 +313,16 @@ object TapTextEditor {
     if (activeId.isEmpty()) {
       return slot.value(service, prefs)
     }
-    // The profile's row overrides the base value when it is set; otherwise the gesture runs
-    // the base value, so that is the list the new label is appended to.
     return prefs.getString(GestureProfiles.rowKey(activeId, baseKey), null)
       ?: slot.value(service, prefs)
   }
 
-  /** The gestures that can be assigned, in the order of the Gestures screen. */
   private fun gestureSlots(service: TalkBackService): List<CommandBindings.GestureSlot> {
     val manager = PreferenceManager(service)
     val screen = manager.inflateFromResource(service, R.xml.gesture_preferences, null)
     return CommandBindings.gestures(service, screen)
   }
 
-  /** Saves the composed action under [slot], in the app or in the current gesture profile. */
   private fun saveTapText(
     service: TalkBackService,
     packageName: String,
@@ -263,8 +341,6 @@ object TapTextEditor {
         prefs,
         all + (packageName to AppGestures.App(name, gestures, app?.keys.orEmpty())),
       )
-      // AppGestures.write only writes the JSON; refresh the service's cache so the new
-      // gesture runs at once instead of waiting for the next reload.
       AppGestures.load(prefs)
     } else {
       val activeId = GestureProfiles.activeId(prefs)
@@ -273,7 +349,15 @@ object TapTextEditor {
     }
   }
 
-  /** Shows a dialog built for [context], as a system dialog when it runs in the service. */
+  private fun findActivity(context: Context): Activity? {
+    var current: Context? = context
+    while (current is ContextWrapper) {
+      if (current is Activity) return current
+      current = current.baseContext
+    }
+    return null
+  }
+
   private fun display(context: Context, builder: AlertDialog.Builder): AlertDialog {
     val dialog = builder.create()
     if (context is AccessibilityService) {

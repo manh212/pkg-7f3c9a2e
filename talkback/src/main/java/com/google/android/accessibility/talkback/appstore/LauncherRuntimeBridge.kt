@@ -28,6 +28,7 @@ import com.google.android.accessibility.talkback.commands.AppGestureFragment
 import com.google.android.accessibility.talkback.commands.Commands
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.directtouch.DirectTouchSettings
+import com.google.android.accessibility.talkback.gesture.TapTextSequenceRunner
 import com.google.android.accessibility.talkback.floatingkeys.LegacyFloatingKeyMigration
 import com.google.android.accessibility.talkback.labeling.LabelManagerPackageActivity
 import com.google.android.accessibility.talkback.pause.PauseController
@@ -132,7 +133,7 @@ object LauncherRuntimeBridge {
   }
 
   @JvmStatic
-  fun isRecording(): Boolean = recordingSafely(runtime)
+  fun isRecording(): Boolean = TapTextSequenceRunner.isRecording() || recordingSafely(runtime)
 
   private fun recordingSafely(active: MeridianLauncherRuntime?): Boolean =
     try {
@@ -164,6 +165,7 @@ object LauncherRuntimeBridge {
     runtime = null
     version = 0
     val wasRecording = recordingSafely(old)
+    TapTextSequenceRunner.stopAll()
     runCatching { old?.disconnect() }.onFailure { reportError(it) }
     setMacroFeedbackSuppressed(false)
     if (wasRecording) TalkBackService.getInstance()?.updateDoubleTapFlag()
@@ -353,21 +355,26 @@ object LauncherRuntimeBridge {
           if (receiver != null) sendResult(receiver, 0, null)
           return
         }
-        val active = ensureRuntime(context, true)
-        if (active == null) {
+        val service = TalkBackService.getInstance()
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        if (service == null || !TalkBackService.isServiceActive() || PauseController.isPaused() ||
+          LauncherLayoutReader.isImporting() || DeviceLicenseManager.restricted(service) ||
+          keyguard?.isKeyguardLocked == true
+        ) {
           if (receiver != null) sendResult(receiver, 0, null)
           return
         }
         val name = fields.getString(KEY_NAME).orEmpty().take(120)
         val ok = runCatching {
           if (command == RECORD) {
-            active.startRecording(packageName, name)
-            TalkBackService.getInstance()?.updateDoubleTapFlag()
+            TapTextSequenceRunner.startRecordingForLauncher(service, packageName, name)
+            true
           } else {
             val className = fields.getString(KEY_CLASS).orEmpty()
-            active.playMacro(packageName, className, name, fields.getString(KEY_STEPS).orEmpty().take(24_000))
+            val steps = fields.getString(KEY_STEPS).orEmpty().take(24_000)
+            TapTextSequenceRunner.playLauncherMacro(service, packageName, className, steps)
           }
-        }.onFailure { reportError(it) }.isSuccess
+        }.onFailure { reportError(it) }.getOrDefault(false)
         if (receiver != null) sendResult(receiver, if (ok) 1 else 0, null)
       }
     }
