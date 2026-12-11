@@ -818,11 +818,6 @@ public class VoiceCommandProcessor {
     if (!isPartialResult && handleParameterCommand(command, eventId)) {
       return true;
     }
-    // A message or a description to send runs before the catalog and before chaining:
-    // its text may hold a chain connector, and must not be split into commands.
-    if (!isPartialResult && handleMessageCommand(command, eventId)) {
-      return true;
-    }
     if (!isPartialResult && handleCatalogCommand(command, eventId)) {
       return true;
     }

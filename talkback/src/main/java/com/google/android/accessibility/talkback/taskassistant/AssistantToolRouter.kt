@@ -506,29 +506,77 @@ object AssistantToolRouter {
   // =========================================================================
 
   private fun routeSms(raw: String, clean: String): Route? {
+    // Không can thiệp câu gửi/nhắn tin qua nền tảng bên ngoài (Zalo, Messenger, WhatsApp, Telegram)
     if (Regex("\\b(?:qua|bang|tren)\\s+(?:zalo|messenger|whatsapp|telegram)\\b").containsMatchIn(clean)) return null
-    if (Regex("^(?:gui\\s+tin\\s+nhan|nhan\\s+tin|tra\\s+loi\\s+tin\\s+nhan)\\s+.+").matches(clean)
-      && !Regex("^tra\\s+loi\\s+nhanh\\s+tin\\s+nhan$").matches(clean)) {
-      return Route.AiToolOnly
-    }
+
+    // 1. Cửa sổ nổi chọn mã OTP & trả lời nhanh
     if (Regex("^(?:(?:mo|hien)\\s+)?(?:cua\\s+so\\s+(?:noi\\s+)?)?(?:chon\\s+ma\\s+otp|danh\\s+sach\\s+ma\\s+otp)$").matches(clean)) {
       return Route.DirectCall("tool:meridian_sms/open_overlay_otp", JSONObject())
     }
     if (Regex("^(?:(?:mo|hien)\\s+)?(?:cua\\s+so\\s+(?:noi\\s+)?)?(?:tra\\s+loi\\s+nhanh(?:\\s+tin\\s+nhan)?|gui\\s+tin\\s+mau\\s+nhanh)$").matches(clean)) {
       return Route.DirectCall("tool:meridian_sms/open_overlay_reply", JSONObject())
     }
-    if (Regex("^(?:(?:lay|doc|sao\\s+chep|copy|xem)\\s+)?(?:ma\\s+)?otp(?:\\s+(?:moi\\s+nhat|gan\\s+nhat|vua\\s+den))?$").matches(clean)) {
+
+    // 2. Trả lời tin nhắn mới nhất / gần đây nhất (không trùng VoiceCommandMessages)
+    val replyLatestMatch = Regex("^tra\\s+loi\\s+tin(?:\\s+nhan)?(?:\\s+(?:moi\\s+nhat|gan\\s+day(?:\\s+nhat)?|gan\\s+nhat|vua\\s+den|chua\\s+doc))?\\s+(?:la|rang|noi\\s+dung\\s+la|noi\\s+dung)?\\s*(.+)$").matchEntire(clean)
+    if (replyLatestMatch != null) {
+      val body = extractSuffixFromRaw(raw, clean, replyLatestMatch.groups[1]!!.range).trim()
+      if (body.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_sms/reply_latest", JSONObject().put("body", body))
+      }
+    }
+
+    // 3. Lấy / đọc / sao chép mã OTP mới nhất / gần đây nhất
+    if (Regex("^(?:(?:lay|doc(?:\\s+lai)?|sao\\s+chep|chep|copy|xem)\\s+)?(?:ma\\s+)?otp(?:\\s+(?:moi\\s+nhat|gan\\s+day(?:\\s+nhat)?|gan\\s+nhat|vua\\s+den|moi))?$").matches(clean)) {
       return Route.DirectCall("tool:meridian_sms/get_latest_otp", JSONObject().put("hours", 24).put("copy", true))
     }
-    if (Regex("^(?:(?:toi\\s+)?co\\s+bao\\s+nhieu\\s+tin(?:\\s+nhan)?\\s+chua\\s+doc|kiem\\s+tra\\s+tin(?:\\s+nhan)?\\s+(?:moi|chua\\s+doc)|co\\s+tin(?:\\s+nhan)?\\s+(?:moi|chua\\s+doc)\\s+(?:nao\\s+)?khong)$").matches(clean)) {
+
+    // 4. Kiểm tra số lượng tin chưa đọc
+    if (Regex("^(?:(?:toi\\s+)?co\\s+bao\\s+nhieu\\s+tin(?:\\s+nhan)?\\s+chua\\s+doc|kiem\\s+tra\\s+tin(?:\\s+nhan)?\\s+(?:moi|chua\\s+doc)|co\\s+tin(?:\\s+nhan)?\\s+(?:gi\\s+|nao\\s+)?(?:moi|chua\\s+doc)(?:\\s+(?:nao|gi))?\\s+khong)$").matches(clean)) {
       return Route.DirectCall("tool:meridian_sms/unread_count", JSONObject())
     }
-    val unreadMatch = Regex("^(?:doc|xem)\\s+(?:(\\d+)\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?\\s+chua\\s+doc(?:\\s+(?:moi\\s+nhat|gan\\s+nhat))?$").matchEntire(clean)
+
+    // 5. Đọc tin nhắn chưa đọc (kể cả "đọc hết tin nhắn chưa đọc", "tin nhắn chưa đọc mới nhất", "xem tin chưa đọc")
+    val unreadMatch = Regex("^(?:(?:doc(?:\\s+lai|\\s+het|\\s+toan\\s+bo|\\s+tat\\s+ca)?|xem)\\s+)?(?:(\\d+)\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?\\s+chua\\s+doc(?:\\s+(?:moi\\s+nhat|gan\\s+day(?:\\s+nhat)?|gan\\s+nhat|vua\\s+den))?$").matchEntire(clean)
     if (unreadMatch != null) {
-      val n = unreadMatch.groupValues[1].toIntOrNull() ?: 5
+      val n = unreadMatch.groupValues[1].toIntOrNull() ?: if (clean.contains("het") || clean.contains("toan bo") || clean.contains("tat ca")) 20 else 5
       return Route.DirectCall("tool:meridian_sms/read_unread", JSONObject().put("limit", n.coerceIn(1, 20)))
     }
-    val latestSenderMatch = Regex("^(?:doc|xem)\\s+(?:(\\d+)\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?(?:\\s+(?:moi\\s+nhat|gan\\s+nhat))?\\s+(?:cua|tu)\\s+(.+)$").matchEntire(clean)
+
+    // 6. Tóm tắt ngân hàng & biến động số dư (PHẢI đứng trước latestSenderMatch để "đọc tin nhắn của ngân hàng" không bị bắt nhầm sang sender="ngân hàng")
+    val bankMatch = Regex("^(?:(?:tom\\s+tat|doc(?:\\s+lai)?|xem|kiem\\s+tra)\\s+)?(?:tin(?:\\s+nhan)?\\s+(?:cua\\s+|tu\\s+)?ngan\\s+hang|bien\\s+dong\\s+so\\s+du(?:\\s+ngan\\s+hang)?|so\\s+du\\s+ngan\\s+hang)(?:\\s+(?:hom\\s+nay|gan\\s+day(?:\\s+nhat)?|gan\\s+nhat|moi\\s+nhat|(?:trong\\s+)?(\\d+)\\s+ngay(?:\\s+qua)?))?$").matchEntire(clean)
+    if (bankMatch != null) {
+      val days = bankMatch.groupValues[1].toIntOrNull() ?: 1
+      return Route.DirectCall("tool:meridian_sms/bank_summary", JSONObject().put("days", days.coerceIn(1, 30)))
+    }
+
+    // 7. Đọc tin nhắn theo phân loại thông minh (Cá nhân, Nhà mạng, Khuyến mãi, Mã OTP)
+    val catMatch = Regex("^(?:doc|xem)\\s+(?:(\\d+)\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?\\s+(?:nhom\\s+|loai\\s+|cua\\s+)?(ca\\s+nhan|nha\\s+mang|khuyen\\s+mai|quang\\s+cao|ma\\s+otp|otp)(?:\\s+(?:moi\\s+nhat|gan\\s+day(?:\\s+nhat)?|gan\\s+nhat))?$").matchEntire(clean)
+    if (catMatch != null) {
+      val n = catMatch.groupValues[1].toIntOrNull() ?: 5
+      val cat = when (catMatch.groupValues[2]) {
+        "ca nhan" -> "personal"
+        "nha mang" -> "carrier"
+        "khuyen mai", "quang cao" -> "promo"
+        else -> "otp"
+      }
+      return Route.DirectCall("tool:meridian_sms/read_category", JSONObject().put("category", cat).put("limit", n.coerceIn(1, 20)))
+    }
+
+    // 8. Đọc tin nhắn quan trọng
+    if (Regex("^(?:doc|xem|liet\\s+ke)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?\\s+quan\\s+trong$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/important_messages", JSONObject().put("limit", 10))
+    }
+
+    // 9. Đọc tin nhắn gần đây nhất / mới nhất / vừa đến (không nêu người gửi)
+    val latestMatch = Regex("^(?:(?:doc(?:\\s+lai)?|xem)\\s+)?(?:(\\d+)\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?\\s+(?:moi\\s+nhat|gan\\s+day(?:\\s+nhat)?|gan\\s+nhat|vua\\s+den|moi)$").matchEntire(clean)
+    if (latestMatch != null) {
+      val n = latestMatch.groupValues[1].toIntOrNull() ?: 5
+      return Route.DirectCall("tool:meridian_sms/read_latest", JSONObject().put("limit", n.coerceIn(1, 20)))
+    }
+
+    // 10. Đọc tin nhắn của / từ một người gửi cụ thể
+    val latestSenderMatch = Regex("^(?:doc(?:\\s+lai)?|xem)\\s+(?:(\\d+)\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?(?:\\s+(?:moi\\s+nhat|gan\\s+day(?:\\s+nhat)?|gan\\s+nhat|moi))?\\s+(?:cua|tu)\\s+(.+)$").matchEntire(clean)
     if (latestSenderMatch != null) {
       val n = latestSenderMatch.groupValues[1].toIntOrNull() ?: 5
       val sender = extractSuffixFromRaw(raw, clean, latestSenderMatch.groups[2]!!.range).trim()
@@ -536,16 +584,8 @@ object AssistantToolRouter {
         return Route.DirectCall("tool:meridian_sms/read_latest", JSONObject().put("limit", n.coerceIn(1, 20)).put("sender", sender))
       }
     }
-    val latestMatch = Regex("^(?:doc|xem)\\s+(?:(\\d+)\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?\\s+(?:moi\\s+nhat|gan\\s+nhat|vua\\s+den)$").matchEntire(clean)
-    if (latestMatch != null) {
-      val n = latestMatch.groupValues[1].toIntOrNull() ?: 5
-      return Route.DirectCall("tool:meridian_sms/read_latest", JSONObject().put("limit", n.coerceIn(1, 20)))
-    }
-    val bankMatch = Regex("^(?:(?:tom\\s+tat|doc|xem|kiem\\s+tra)\\s+)?(?:tin(?:\\s+nhan)?\\s+(?:cua\\s+)?ngan\\s+hang|bien\\s+dong\\s+so\\s+du|so\\s+du\\s+ngan\\s+hang)(?:\\s+(?:hom\\s+nay|gan\\s+nhat|moi\\s+nhat|(?:trong\\s+)?(\\d+)\\s+ngay(?:\\s+qua)?))?$").matchEntire(clean)
-    if (bankMatch != null) {
-      val days = bankMatch.groupValues[1].toIntOrNull() ?: 1
-      return Route.DirectCall("tool:meridian_sms/bank_summary", JSONObject().put("days", days.coerceIn(1, 30)))
-    }
+
+    // 11. Tìm kiếm tin nhắn
     val searchMatch = Regex("^(?:tim(?:\\s+kiem)?)\\s+tin(?:\\s+nhan)?\\s+(?:(?:co\\s+tu|chua\\s+tu|chua|ve|co)\\s+)?(.+)$").matchEntire(clean)
     if (searchMatch != null) {
       val q = extractSuffixFromRaw(raw, clean, searchMatch.groups[1]!!.range).trim()
@@ -553,6 +593,8 @@ object AssistantToolRouter {
         return Route.DirectCall("tool:meridian_sms/search_messages", JSONObject().put("query", q).put("limit", 10))
       }
     }
+
+    // 12. Đánh dấu đã đọc (tất cả hoặc theo người gửi)
     if (Regex("^danh\\s+dau\\s+(?:tat\\s+ca|het|toan\\s+bo)(?:\\s+tin(?:\\s+nhan)?)?\\s+(?:la\\s+)?da\\s+doc$").matches(clean)) {
       return Route.DirectCall("tool:meridian_sms/mark_all_read", JSONObject())
     }
@@ -563,7 +605,88 @@ object AssistantToolRouter {
         return Route.DirectCall("tool:meridian_sms/mark_thread_read", JSONObject().put("sender", sender))
       }
     }
-    if (Regex("^(?:xem|doc|liet\\s+ke)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?biet\\s+danh(?:\\s+doc(?:\\s+rieng)?)?$").matches(clean)) {
+
+    // 13. Ghim / bỏ ghim cuộc trò chuyện
+    val pinMatch = Regex("^(ghim|bo\\s+ghim)\\s+(?:cuoc\\s+tro\\s+chuyen|tin(?:\\s+nhan)?)\\s+(?:cua|voi)\\s+(.+)$").matchEntire(clean)
+    if (pinMatch != null) {
+      val pin = pinMatch.groupValues[1] == "ghim"
+      val sender = extractSuffixFromRaw(raw, clean, pinMatch.groups[2]!!.range).trim()
+      if (sender.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_sms/pin_thread", JSONObject().put("sender", sender).put("pin", pin))
+      }
+    }
+
+    // 14. Quản lý chặn số / người gửi / từ khóa / tin bị chặn
+    if (Regex("^(?:doc|xem|liet\\s+ke)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?(?:so|nguoi\\s+gui)\\s+(?:da\\s+|bi\\s+)?chan$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/manage_block", JSONObject().put("action", "list_senders"))
+    }
+    if (Regex("^(?:doc|xem|liet\\s+ke)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?tu\\s+khoa\\s+(?:da\\s+|bi\\s+)?chan$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/manage_block", JSONObject().put("action", "list_keywords"))
+    }
+    if (Regex("^(?:doc|xem)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?\\s+bi\\s+chan$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/manage_block", JSONObject().put("action", "list_blocked_messages"))
+    }
+    val blockKwMatch = Regex("^(chan|them\\s+tu\\s+khoa\\s+chan|bo\\s+chan|xoa)\\s+(?:tu\\s+khoa(?:\\s+chan)?\\s+)(.+)$").matchEntire(clean)
+    if (blockKwMatch != null) {
+      val action = if (blockKwMatch.groupValues[1].startsWith("chan") || blockKwMatch.groupValues[1].startsWith("them")) "add_keyword" else "remove_keyword"
+      val kw = extractSuffixFromRaw(raw, clean, blockKwMatch.groups[2]!!.range).trim()
+      if (kw.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_sms/manage_block", JSONObject().put("action", action).put("target", kw))
+      }
+    }
+    val blockSenderMatch = Regex("^(chan|bo\\s+chan)\\s+(?:so(?:\\s+dien\\s+thoai)?|nguoi\\s+gui|tin(?:\\s+nhan)?\\s+(?:cua|tu))\\s+(.+)$").matchEntire(clean)
+    if (blockSenderMatch != null) {
+      val action = if (blockSenderMatch.groupValues[1] == "chan") "block_sender" else "unblock_sender"
+      val target = extractSuffixFromRaw(raw, clean, blockSenderMatch.groups[2]!!.range).trim()
+      if (target.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_sms/manage_block", JSONObject().put("action", action).put("target", target))
+      }
+    }
+
+    // 15. Quản lý Thùng rác tin nhắn
+    if (Regex("^(?:thung\\s+rac\\s+tin(?:\\s+nhan)?\\s+co\\s+bao\\s+nhieu\\s+tin|kiem\\s+tra\\s+thung\\s+rac\\s+tin(?:\\s+nhan)?)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/manage_trash", JSONObject().put("action", "count"))
+    }
+    if (Regex("^(?:doc|xem)\\s+(?:cac\\s+)?tin(?:\\s+nhan)?\\s+(?:trong|o)\\s+thung\\s+rac$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/manage_trash", JSONObject().put("action", "list"))
+    }
+    if (Regex("^khoi\\s+phuc\\s+(?:tat\\s+ca|het|toan\\s+bo)\\s+tin(?:\\s+nhan)?\\s+(?:trong|tu)\\s+thung\\s+rac$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/manage_trash", JSONObject().put("action", "restore_all"))
+    }
+    if (Regex("^(?:don\\s+sach|xoa\\s+(?:het|tat\\s+ca|sach))\\s+thung\\s+rac\\s+tin(?:\\s+nhan)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/manage_trash", JSONObject().put("action", "empty"))
+    }
+
+    // 16. Quản lý Tin nhắn mẫu
+    if (Regex("^(?:doc|xem|liet\\s+ke)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?\\s+mau$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/manage_templates", JSONObject().put("action", "list"))
+    }
+    val addTplMatch = Regex("^them\\s+tin(?:\\s+nhan)?\\s+mau(?:\\s+la|\\s+moi)?\\s+(.+)$").matchEntire(clean)
+    if (addTplMatch != null) {
+      val text = extractSuffixFromRaw(raw, clean, addTplMatch.groups[1]!!.range).trim()
+      if (text.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_sms/manage_templates", JSONObject().put("action", "add").put("text", text))
+      }
+    }
+    val delTplMatch = Regex("^xoa\\s+tin(?:\\s+nhan)?\\s+mau\\s+(.+)$").matchEntire(clean)
+    if (delTplMatch != null) {
+      val text = extractSuffixFromRaw(raw, clean, delTplMatch.groups[1]!!.range).trim()
+      if (text.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_sms/manage_templates", JSONObject().put("action", "remove").put("text", text))
+      }
+    }
+
+    // 17. Tin nhắn hẹn giờ
+    if (Regex("^(?:doc|xem|liet\\s+ke|kiem\\s+tra)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?\\s+hen\\s+gio$").matches(clean)
+      || Regex("^co\\s+tin(?:\\s+nhan)?\\s+hen\\s+gio\\s+(?:nao\\s+)?khong$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/list_scheduled", JSONObject().put("action", "list"))
+    }
+    if (Regex("^huy\\s+(?:tat\\s+ca|het|toan\\s+bo)\\s+tin(?:\\s+nhan)?\\s+hen\\s+gio$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/list_scheduled", JSONObject().put("action", "cancel_all"))
+    }
+
+    // 18. Biệt danh đọc riêng (C6)
+    if (Regex("^(?:xem|doc|liet\\s+ke)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?biet\\s+danh(?:\\s+doc(?:\\s+rieng)?|\\s+tin(?:\\s+nhan)?)?$").matches(clean)) {
       return Route.DirectCall("tool:meridian_sms/list_aliases", JSONObject())
     }
     val setAliasMatch = Regex("^(?:dat|doi|luu)\\s+biet\\s+danh(?:\\s+doc(?:\\s+rieng)?)?(?:\\s+cho)?\\s+(\\S+)\\s+(?:la|thanh)\\s+(.+)$").matchEntire(clean)
@@ -578,14 +701,97 @@ object AssistantToolRouter {
     if (delAliasMatch != null) {
       return Route.DirectCall("tool:meridian_sms/set_alias", JSONObject().put("address", delAliasMatch.groupValues[1].trim()).put("alias", ""))
     }
+
+    // 19. Kiểm tra tài khoản nhà mạng (USSD)
     if (Regex("^(?:kiem\\s+tra\\s+(?:tai\\s+khoan\\s+nha\\s+mang|tien\\s+dien\\s+thoai|so\\s+du\\s+sim)|goi\\s+ma\\s+ussd)$").matches(clean)) {
       return Route.DirectCall("tool:meridian_sms/check_ussd", JSONObject())
     }
+
+    // 20. Cài đặt Tin nhắn Meridian (xem & bật/tắt trực tiếp)
+    if (Regex("^(?:xem|doc|kiem\\s+tra)\\s+cai\\s+dat\\s+tin(?:\\s+nhan)?(?:\\s+meridian)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/manage_settings", JSONObject().put("setting", "all"))
+    }
+    val toggleSettingMatch = Regex("^(bat|tat)\\s+(tu\\s+(?:dong\\s+)?(?:sao\\s+chep|chep)\\s+(?:ma\\s+)?otp|doc\\s+lai\\s+tin(?:\\s+nhan)?(?:\\s+truoc\\s+khi\\s+gui)?|am\\s+khi\\s+vuot(?:\\s+qua)?\\s+tin(?:\\s+nhan)?|am\\s+bao\\s+tin(?:\\s+nhan)?(?:\\s+moi)?)$").matchEntire(clean)
+    if (toggleSettingMatch != null) {
+      val enabled = toggleSettingMatch.groupValues[1] == "bat"
+      val target = toggleSettingMatch.groupValues[2]
+      val key = when {
+        target.contains("otp") -> "auto_copy_otp"
+        target.contains("doc lai") -> "read_back"
+        target.contains("vuot") -> "focus_sounds"
+        else -> "sounds"
+      }
+      return Route.DirectCall("tool:meridian_sms/manage_settings", JSONObject().put("setting", key).put("enabled", enabled))
+    }
+    val undoMatch = Regex("^(?:dat\\s+)?thoi\\s+gian\\s+huy\\s+gui(?:\\s+tin(?:\\s+nhan)?)?\\s+(?:la\\s+)?(\\d+)\\s+giay$").matchEntire(clean)
+    if (undoMatch != null) {
+      val secs = undoMatch.groupValues[1].toIntOrNull() ?: 0
+      return Route.DirectCall("tool:meridian_sms/manage_settings", JSONObject().put("setting", "undo_seconds").put("value", secs))
+    }
+    val cleanOtpMatch = Regex("^(?:bat\\s+|dat\\s+)?tu\\s+(?:dong\\s+)?xoa\\s+(?:ma\\s+)?otp\\s+sau\\s+(\\d+)\\s+ngay$").matchEntire(clean)
+    if (cleanOtpMatch != null) {
+      val days = cleanOtpMatch.groupValues[1].toIntOrNull() ?: 7
+      return Route.DirectCall("tool:meridian_sms/manage_settings", JSONObject().put("setting", "clean_otp_days").put("value", days))
+    }
+    if (Regex("^tat\\s+tu\\s+(?:dong\\s+)?xoa\\s+(?:ma\\s+)?otp$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/manage_settings", JSONObject().put("setting", "clean_otp_days").put("value", 0))
+    }
+    val cleanPromoMatch = Regex("^(?:bat\\s+|dat\\s+)?tu\\s+(?:dong\\s+)?xoa\\s+tin(?:\\s+nhan)?\\s+khuyen\\s+mai\\s+sau\\s+(\\d+)\\s+ngay$").matchEntire(clean)
+    if (cleanPromoMatch != null) {
+      val days = cleanPromoMatch.groupValues[1].toIntOrNull() ?: 30
+      return Route.DirectCall("tool:meridian_sms/manage_settings", JSONObject().put("setting", "clean_promo_days").put("value", days))
+    }
+    if (Regex("^tat\\s+tu\\s+(?:dong\\s+)?xoa\\s+tin(?:\\s+nhan)?\\s+khuyen\\s+mai$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/manage_settings", JSONObject().put("setting", "clean_promo_days").put("value", 0))
+    }
+
+    // 21. Mở trực tiếp mọi màn hình, tab và hộp thư phân loại trong Tin nhắn Meridian
     if (Regex("^(?:mo|vao)\\s+hop\\s+thu\\s+chua\\s+doc$").matches(clean)) {
       return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "unread"))
     }
     if (Regex("^(?:mo\\s+)?(?:soan|viet)\\s+tin(?:\\s+nhan)?(?:\\s+moi)?$").matches(clean)) {
       return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "compose"))
+    }
+    if (Regex("^(?:mo|vao)\\s+(?:tab\\s+|muc\\s+)?quan\\s+ly(?:\\s+va\\s+don\\s+dep)?\\s+tin(?:\\s+nhan)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "manage"))
+    }
+    if (Regex("^(?:mo|vao)\\s+cai\\s+dat\\s+tin(?:\\s+nhan)?(?:\\s+meridian)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "settings"))
+    }
+    if (Regex("^(?:mo|vao)\\s+thung\\s+rac\\s+tin(?:\\s+nhan)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "trash"))
+    }
+    if (Regex("^(?:mo|vao)\\s+(?:danh\\s+sach\\s+)?tin(?:\\s+nhan)?\\s+bi\\s+chan$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "blocked"))
+    }
+    if (Regex("^(?:mo|vao)\\s+(?:danh\\s+sach\\s+)?tin(?:\\s+nhan)?\\s+quan\\s+trong$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "important"))
+    }
+    if (Regex("^(?:mo|vao)\\s+(?:danh\\s+sach\\s+)?tin(?:\\s+nhan)?\\s+mau$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "templates"))
+    }
+    if (Regex("^(?:mo|vao)\\s+(?:danh\\s+sach\\s+)?tin(?:\\s+nhan)?\\s+hen\\s+gio$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "scheduled"))
+    }
+    if (Regex("^(?:mo|vao)\\s+(?:danh\\s+sach\\s+)?biet\\s+danh\\s+tin(?:\\s+nhan)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "aliases"))
+    }
+    if (Regex("^(?:mo\\s+)?sao\\s+luu\\s+tin(?:\\s+nhan)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "backup"))
+    }
+    if (Regex("^(?:mo\\s+)?khoi\\s+phuc\\s+tin(?:\\s+nhan)?(?:\\s+tu\\s+tep(?:\\s+sao\\s+luu)?)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "restore"))
+    }
+    val openBoxMatch = Regex("^(?:mo|vao)\\s+hop\\s+thu\\s+(ca\\s+nhan|ma\\s+otp|otp|ngan\\s+hang|nha\\s+mang|khuyen\\s+mai)$").matchEntire(clean)
+    if (openBoxMatch != null) {
+      val mode = when (openBoxMatch.groupValues[1]) {
+        "ca nhan" -> "box_personal"
+        "ma otp", "otp" -> "box_otp"
+        "ngan hang" -> "box_bank"
+        "nha mang" -> "box_carrier"
+        else -> "box_promo"
+      }
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", mode))
     }
     val openThreadMatch = Regex("^(?:mo|xem)\\s+(?:cuoc\\s+tro\\s+chuyen|tin\\s+nhan)\\s+(?:cua|voi)\\s+(.+)$").matchEntire(clean)
     if (openThreadMatch != null) {

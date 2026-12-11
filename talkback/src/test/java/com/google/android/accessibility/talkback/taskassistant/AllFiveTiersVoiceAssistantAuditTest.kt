@@ -120,8 +120,14 @@ class AllFiveTiersVoiceAssistantAuditTest {
       assertTrue("Expected DirectCall for '$utterance' but got $route", route is AssistantToolRouter.Route.DirectCall)
       assertEquals(expectedTool, (route as AssistantToolRouter.Route.DirectCall).toolId)
     }
+    // Đọc tin gần đây nhất & đọc tin nhắn của ngân hàng đi thẳng vào 1 tầng duy nhất (AssistantToolRouter -> meridian_sms)
+    val recentSms = AssistantToolRouter.route(null, "Đọc tin nhắn gần đây nhất") as AssistantToolRouter.Route.DirectCall
+    assertEquals("tool:meridian_sms/read_latest", recentSms.toolId)
+    val bankSms = AssistantToolRouter.route(null, "Đọc tin nhắn của ngân hàng hôm nay") as AssistantToolRouter.Route.DirectCall
+    assertEquals("tool:meridian_sms/bank_summary", bankSms.toolId)
+    // Gửi tin cơ bản (SMS/Zalo/Messenger...) nhường gọn cho tầng VoiceCommandMessages, không tạo nhánh trùng
     assertEquals(
-      AssistantToolRouter.Route.AiToolOnly,
+      AssistantToolRouter.Route.None,
       AssistantToolRouter.route(null, "Gửi tin nhắn cho anh Hùng bảo tối nay tôi về muộn"),
     )
   }
