@@ -50,6 +50,7 @@ class AssistantWakeService : Service() {
   @Volatile private var busyReason = ""
   private var wakeLock: PowerManager.WakeLock? = null
   @Volatile private var lastLock = 0L
+  @Volatile private var resumeCaptureAtMs = 0L
   private val monitor = object : Runnable {
     override fun run() {
       if (destroyed) return
@@ -68,11 +69,21 @@ class AssistantWakeService : Service() {
         if (audio?.isMicrophoneMute == true) add("microphone_muted")
       }
       busyReason = reasons.joinToString(",")
+      val now = SystemClock.elapsedRealtime()
       if (reasons.isNotEmpty()) {
+        if ("speech" in reasons) {
+          resumeCaptureAtMs = maxOf(resumeCaptureAtMs, now + SPEECH_RESUME_COOLDOWN_MS)
+        }
         trace("paused:$busyReason")
         stopCapture()
-      } else if (!decoding && recording == null) startCapture()
-      val now = SystemClock.elapsedRealtime()
+      } else if (!decoding && recording == null) {
+        if (now >= resumeCaptureAtMs) {
+          startCapture()
+        } else {
+          busyReason = "speech_cooldown"
+          trace("paused:speech_cooldown")
+        }
+      }
       if (recording != null && now - lastLock > 8 * 60_000) {
         wakeLock?.acquire(10 * 60_000L)
         lastLock = now
@@ -241,7 +252,10 @@ class AssistantWakeService : Service() {
     }
   }
 
-  private fun pauseForSpeech() = stopCapture()
+  private fun pauseForSpeech() {
+    resumeCaptureAtMs = maxOf(resumeCaptureAtMs, SystemClock.elapsedRealtime() + SPEECH_RESUME_COOLDOWN_MS)
+    stopCapture()
+  }
 
   private fun stopCapture() {
     val previous = synchronized(this) {
@@ -277,7 +291,8 @@ class AssistantWakeService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   companion object {
-    private const val CHANNEL = "assistant_wake"
+        private const val CHANNEL = "assistant_wake"
+    internal const val SPEECH_RESUME_COOLDOWN_MS = 1_500L
     private const val ID = 49103
     private const val STOP = "assistant.wake.STOP"
     @Volatile private var instance: AssistantWakeService? = null

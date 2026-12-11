@@ -904,7 +904,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     } == true
 
     @JvmStatic fun diagnostics(): String {
-      val controller = instance ?: return "Screen task controller not initialized\n" + AssistantRequestTrace.diagnostics()
+      val controller = instance ?: return "Screen task controller: idle (not started yet)\n" + AssistantRequestTrace.diagnostics()
       return "Request: ${controller.requestId}\nState: ${controller.engine?.state ?: TaskState.IDLE}\n" +
         "AI: ${controller.ai?.id} model=${controller.ai?.model}\n" +
         "Default assistant: ${MeridianVoiceInteractionService.isDefaultAssistant(controller.service)}\n" +

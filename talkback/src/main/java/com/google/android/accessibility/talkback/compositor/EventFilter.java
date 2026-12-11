@@ -26,7 +26,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
+import android.view.View;
 import android.view.accessibility.AccessibilityEvent;
+import java.util.Locale;
+import java.util.regex.Pattern;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -761,8 +764,11 @@ public class EventFilter {
       return false;
     }
     updatePreferredDirection(info);
+    boolean dynamicNode = isDynamicTimestampOrProgressNode(focusedNode);
     PreparedFocusSpeech.@Nullable Prepared prepared =
-        PreparedFocusSpeech.take(focusedNode, action.targetType, info.columnWrap);
+        dynamicNode
+            ? null
+            : PreparedFocusSpeech.take(focusedNode, action.targetType, info.columnWrap);
     AccessibilityNodeInfoCompat node;
     @Nullable EventFeedback preparedFeedback;
     @Nullable CharSequence preparedContainerTitle = null;
@@ -773,7 +779,7 @@ public class EventFilter {
       node = prepared.getNode();
       preparedFeedback = prepared.getFeedback();
       preparedContainerTitle = prepared.getContainerTitle();
-    } else if (TraversalTreeCache.holdsCurrent(focusedNode)) {
+    } else if (!dynamicNode && TraversalTreeCache.holdsCurrent(focusedNode)) {
       // Read from the app with the saved order, and nothing in its window has changed since, so a
       // second read would only wait for the app, which on a watch is often busy scrolling.
       node = focusedNode;
@@ -1381,7 +1387,9 @@ public class EventFilter {
   private void prepareFocusSpeech(
       AccessibilityNodeInfoCompat node, @TargetType int targetType, boolean prepareAudio,
       boolean storePreparedSpeech, int columnWrap, long changesAtRead) {
-    if (globalVariables.hasSkipFocusProcessing() || !shouldSpeakFocusEarly(node)) {
+    if (globalVariables.hasSkipFocusProcessing()
+        || !shouldSpeakFocusEarly(node)
+        || isDynamicTimestampOrProgressNode(node)) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.INELIGIBLE_NODE);
       return;
     }
@@ -1415,6 +1423,63 @@ public class EventFilter {
     } else {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.EMPTY_SPEECH);
     }
+  }
+
+  private static final Pattern RUNNING_TIME_PATTERN =
+      Pattern.compile("\\b\\d{1,2}:\\d{2}(?::\\d{2})?\\b");
+  private static final Pattern SPOKEN_TIME_VI_PATTERN =
+      Pattern.compile(
+          "(?:đã phát\\s+\\d+|\\d+\\s+phút\\s+\\d+\\s+giây|\\d+\\s+giờ\\s+\\d+\\s+phút)",
+          Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+  private static final String[] DYNAMIC_TIME_VIEW_ID_TOKENS = {
+      "timestamp", "time_bar", "time_current", "time_elapsed", "time_remaining",
+      "player_time", "chronometer", "elapsed_time", "current_time", "position_text",
+      "exo_position", "exo_progress", "seek_bar", "seekbar", "scrubber"
+  };
+
+  /**
+   * Returns true for live-updating playback timestamps, timers, progress bars, or live regions
+   * whose text/contentDescription can advance silently without emitting a structural window change.
+   * Those nodes must bypass cached snapshots and call {@link AccessibilityNodeInfoCompat#refresh()}.
+   */
+  static boolean isDynamicTimestampOrProgressNode(@Nullable AccessibilityNodeInfoCompat node) {
+    if (node == null) {
+      return false;
+    }
+    if (node.getLiveRegion() != View.ACCESSIBILITY_LIVE_REGION_NONE) {
+      return true;
+    }
+    int role = Role.getRole(node);
+    if (role == Role.ROLE_SEEK_CONTROL || role == Role.ROLE_PROGRESS_BAR) {
+      return true;
+    }
+    CharSequence className = node.getClassName();
+    if (className != null) {
+      String cls = className.toString();
+      if (cls.endsWith("Chronometer") || cls.endsWith("SeekBar") || cls.endsWith("ProgressBar")) {
+        return true;
+      }
+    }
+    String viewId = node.getViewIdResourceName();
+    if (!TextUtils.isEmpty(viewId)) {
+      int slash = viewId.lastIndexOf('/');
+      String idName = (slash >= 0 ? viewId.substring(slash + 1) : viewId).toLowerCase(Locale.ROOT);
+      for (String token : DYNAMIC_TIME_VIEW_ID_TOKENS) {
+        if (idName.contains(token)) {
+          return true;
+        }
+      }
+    }
+    return hasRunningTimeText(node.getContentDescription()) || hasRunningTimeText(node.getText());
+  }
+
+  private static boolean hasRunningTimeText(@Nullable CharSequence cs) {
+    if (TextUtils.isEmpty(cs)) {
+      return false;
+    }
+    String text = cs.toString();
+    return RUNNING_TIME_PATTERN.matcher(text).find()
+        || SPOKEN_TIME_VI_PATTERN.matcher(text).find();
   }
 
   /** Whether {@code feedback} says anything. */

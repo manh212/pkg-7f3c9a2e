@@ -23,14 +23,17 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 
 /** Gemini settings in Automatic descriptions: its API key and its model. */
 class GeminiSettingsFragment : TalkbackBaseFragment(R.xml.gemini_settings_preferences) {
-  private val prefs by lazy { SharedPreferencesUtils.getSharedPreferences(requireContext()) }
 
   override fun getTitle(): CharSequence =
     getString(R.string.title_ai_provider_settings, getString(R.string.ai_provider_gemini))
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     super.onCreatePreferences(savedInstanceState, rootKey)
-    GeminiApiKeyPreference.setUp(this) { AiProvider.afterSetUpChanged(prefs, AiProvider.GEMINI) }
+    val appContext = requireContext().applicationContext
+    GeminiApiKeyPreference.setUp(this) {
+      val prefs = SharedPreferencesUtils.getSharedPreferences(appContext)
+      AiProvider.afterSetUpChanged(prefs, AiProvider.GEMINI)
+    }
     GeminiModelPreference.setUp(this)
   }
 }

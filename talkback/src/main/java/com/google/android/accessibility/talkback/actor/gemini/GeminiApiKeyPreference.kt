@@ -92,7 +92,7 @@ object GeminiApiKeyPreference {
       }
       .setNeutralButton(R.string.gemini_api_key_get) { _, _ ->
         try {
-          fragment.startActivity(
+          context.startActivity(
             Intent(Intent.ACTION_VIEW, Uri.parse(GeminiApiKey.GET_KEY_URL))
               .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
           )
