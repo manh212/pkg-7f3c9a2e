@@ -54,6 +54,44 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
 
   fun isAvailable(): Boolean = AssistantVoicePrefs.isEnabled(appContext) && models.isInstalled()
 
+  fun isModelInstalled(): Boolean = models.isInstalled()
+
+  fun synthesizeToWavFile(
+    text: String,
+    outFile: File,
+    speed: Float = KokoroSynthesizer.DEFAULT_SPEED,
+  ): Boolean {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty() || !models.isInstalled()) return false
+    val sentences = KokoroPhonemes.splitForFastPlayback(trimmed)
+    if (sentences.isEmpty()) return false
+    cancelIdleUnload()
+    val future =
+      synthExecutor.submit<Boolean> {
+        try {
+          if (!synthesizer.ensureLoaded(models)) return@submit false
+          val safeSpeed = speed.coerceIn(0.6f, 1.8f)
+          val chunks = mutableListOf<ShortArray>()
+          for (sentence in sentences) {
+            val pcm = synthesizer.synthesizePcm16(sentence, safeSpeed)
+            if (pcm != null && pcm.isNotEmpty()) {
+              chunks.add(pcm)
+            }
+          }
+          if (chunks.isEmpty()) return@submit false
+          outFile.parentFile?.mkdirs()
+          writeWavAtomic(outFile, concatPcm(chunks))
+          outFile.isFile && outFile.length() > 44L
+        } catch (error: Exception) {
+          LogUtils.e("AssistantVoice", error, "synthesizeToWavFile failed")
+          false
+        } finally {
+          scheduleIdleUnload()
+        }
+      }
+    return runCatching { future.get() }.getOrDefault(false)
+  }
+
   private fun isInActiveCall(): Boolean {
     val mode = audioManager?.mode ?: return false
     return mode == AudioManager.MODE_IN_CALL ||

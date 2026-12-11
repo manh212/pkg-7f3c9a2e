@@ -732,6 +732,28 @@ public final class PluginHostBridge {
     return AssistantPluginCapabilities.placeCall(context, number);
   }
 
+  public static boolean isAssistantVoiceAvailable(@NonNull Context context) {
+    try {
+      return com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker.get(context)
+          .isModelInstalled();
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
+  public static boolean synthesizeAssistantVoiceToWav(
+      @NonNull Context context,
+      @NonNull String text,
+      @NonNull java.io.File outFile,
+      float speed) {
+    try {
+      return com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker.get(context)
+          .synthesizeToWavFile(text, outFile, speed);
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
   public static void showOverlayChooser(
       @NonNull Context context,
       @NonNull String title,
