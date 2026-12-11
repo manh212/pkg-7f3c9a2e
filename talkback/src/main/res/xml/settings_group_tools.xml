@@ -13,6 +13,9 @@
         android:key="pref_file_manager_tool"
         android:title="@string/file_manager_tool_title" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:key="pref_sms_tool"
+        android:title="@string/meridian_sms_title" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:key="pref_radio_tool"
         android:title="@string/radio_tool_title" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference

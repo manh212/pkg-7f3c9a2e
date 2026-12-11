@@ -34,6 +34,7 @@ internal object MeridianSmsIntegration {
 
   fun open(context: Context): Boolean {
     if (!isAvailable(context)) return false
+    syncSms(context)
     return runCatching {
       context.startActivity(
         Intent(context, MeridianSmsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

@@ -248,7 +248,10 @@ class PluginAppActivity : Activity() {
         when (pluginId) {
           VnspeakIntegration.PLUGIN_ID -> VnspeakSettingsActivity::class.java
           MeridianLauncherIntegration.PLUGIN_ID -> MeridianLauncherActivity::class.java
-          MeridianSmsIntegration.PLUGIN_ID -> MeridianSmsActivity::class.java
+          MeridianSmsIntegration.PLUGIN_ID -> {
+            MeridianSmsIntegration.syncSms(context)
+            MeridianSmsActivity::class.java
+          }
           else -> PluginAppActivity::class.java
         },
       ).apply {

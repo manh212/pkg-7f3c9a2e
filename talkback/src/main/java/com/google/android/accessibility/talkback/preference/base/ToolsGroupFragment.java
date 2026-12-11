@@ -41,6 +41,8 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   private static final String CALCULATOR_PLUGIN_ID = "casio_calculator";
   private static final String KEY_FILE_MANAGER = "pref_file_manager_tool";
   private static final String FILE_MANAGER_PLUGIN_ID = "meridian_file_manager";
+  private static final String KEY_SMS = "pref_sms_tool";
+  private static final String SMS_PLUGIN_ID = "meridian_sms";
   private static final String KEY_RADIO = "pref_radio_tool";
   private static final String RADIO_PLUGIN_ID = "meridian_radio";
 
@@ -59,6 +61,7 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
     bindTool(KEY_RECORDER, RECORDER_PLUGIN_ID);
     bindTool(KEY_CALCULATOR, CALCULATOR_PLUGIN_ID);
     bindTool(KEY_FILE_MANAGER, FILE_MANAGER_PLUGIN_ID);
+    bindTool(KEY_SMS, SMS_PLUGIN_ID);
     bindTool(KEY_RADIO, RADIO_PLUGIN_ID);
     refreshTools();
     Preference launcherPref = findPreference(KEY_LAUNCHER_SETTINGS);
@@ -93,6 +96,7 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
     refreshTool(KEY_RECORDER, RECORDER_PLUGIN_ID);
     refreshTool(KEY_CALCULATOR, CALCULATOR_PLUGIN_ID);
     refreshTool(KEY_FILE_MANAGER, FILE_MANAGER_PLUGIN_ID);
+    refreshTool(KEY_SMS, SMS_PLUGIN_ID);
     refreshTool(KEY_RADIO, RADIO_PLUGIN_ID);
   }
 

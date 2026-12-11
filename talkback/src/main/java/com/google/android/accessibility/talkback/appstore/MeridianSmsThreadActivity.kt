@@ -23,7 +23,11 @@ class MeridianSmsThreadActivity : Activity() {
       return
     }
     val created =
-      runCatching { MeridianSmsIntegration.getHost(this)?.createThreadDelegate() }
+      runCatching {
+        MeridianSmsIntegration.getHost(this)?.createThreadDelegate()?.also {
+          it.onCreate(this, savedInstanceState)
+        }
+      }
         .onFailure { LogUtils.e(TAG, it, "Failed to start meridian_sms thread") }
         .getOrNull()
     if (created == null) {
@@ -31,50 +35,51 @@ class MeridianSmsThreadActivity : Activity() {
       return
     }
     delegate = created
-    created.onCreate(this, savedInstanceState)
   }
 
   override fun onStart() {
     super.onStart()
-    delegate?.onStart()
+    dispatch("onStart", finishOnFailure = true) { it.onStart() }
   }
 
   override fun onResume() {
     super.onResume()
-    delegate?.onResume()
+    dispatch("onResume", finishOnFailure = true) { it.onResume() }
   }
 
   override fun onPause() {
-    delegate?.onPause()
+    dispatch("onPause") { it.onPause() }
     super.onPause()
   }
 
   override fun onStop() {
-    delegate?.onStop()
+    dispatch("onStop") { it.onStop() }
     super.onStop()
   }
 
   override fun onDestroy() {
-    delegate?.onDestroy()
+    dispatch("onDestroy") { it.onDestroy() }
     delegate = null
     super.onDestroy()
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
-    (delegate as? MeridianSmsHost.Delegate)?.onWindowFocusChanged(hasFocus)
+    dispatch("onWindowFocusChanged") {
+      (it as? MeridianSmsHost.Delegate)?.onWindowFocusChanged(hasFocus)
+    }
   }
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    delegate?.onNewIntent(intent)
+    dispatch("onNewIntent") { it.onNewIntent(intent) }
   }
 
   @Deprecated("Deprecated in Java")
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
     super.onActivityResult(requestCode, resultCode, data)
-    delegate?.onActivityResult(requestCode, resultCode, data)
+    dispatch("onActivityResult") { it.onActivityResult(requestCode, resultCode, data) }
   }
 
   override fun onRequestPermissionsResult(
@@ -83,18 +88,36 @@ class MeridianSmsThreadActivity : Activity() {
     grantResults: IntArray,
   ) {
     super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-    delegate?.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    dispatch("onRequestPermissionsResult") {
+      it.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
   }
 
   override fun onSaveInstanceState(outState: Bundle) {
     super.onSaveInstanceState(outState)
-    delegate?.onSaveInstanceState(outState)
+    dispatch("onSaveInstanceState") { it.onSaveInstanceState(outState) }
   }
 
   @Deprecated("Deprecated in Java")
   override fun onBackPressed() {
-    if (delegate?.onBackPressed() == true) return
-    super.onBackPressed()
+    val handled =
+      runCatching { delegate?.onBackPressed() == true }
+        .onFailure { LogUtils.e(TAG, it, "Failed meridian_sms onBackPressed") }
+        .getOrDefault(false)
+    if (!handled) super.onBackPressed()
+  }
+
+  private fun dispatch(
+    phase: String,
+    finishOnFailure: Boolean = false,
+    callback: (PluginActivityDelegate) -> Unit,
+  ) {
+    val current = delegate ?: return
+    runCatching { callback(current) }
+      .onFailure {
+        LogUtils.e(TAG, it, "Failed meridian_sms $phase")
+        if (finishOnFailure && !isFinishing) failAndFinish()
+      }
   }
 
   private fun failAndFinish() {

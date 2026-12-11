@@ -3,6 +3,7 @@ package com.google.android.accessibility.talkback.preference.base
 import androidx.fragment.app.FragmentActivity
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.MeridianSmsActivity
 import com.google.android.accessibility.talkback.appstore.PluginAppActivity
 import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.talkback.preference.TalkBackPreferenceFilter
@@ -33,6 +34,7 @@ class ToolsGroupFragmentTest {
     Tool("meridian_recorder", "pref_recorder_tool", "Ghi âm và quay video"),
     Tool("casio_calculator", "pref_calculator_tool", "Máy tính"),
     Tool("meridian_file_manager", "pref_file_manager_tool", "Quản lý tệp"),
+    Tool("meridian_sms", "pref_sms_tool", "Tin nhắn Meridian"),
     Tool("meridian_radio", "pref_radio_tool", "Radio Meridian"),
   )
 
@@ -61,12 +63,13 @@ class ToolsGroupFragmentTest {
     File(version, "classes.dex").writeBytes(byteArrayOf(0))
     File(version, "manifest.json").writeText(JSONObject()
       .put("schema", 1).put("id", tool.id).put("type", "app")
-      .put("versionCode", 14).put("minHostApi", 15)
+      .put("versionCode", 14).put("minHostApi", if (tool.id == "meridian_sms") 20 else 15)
       .put("dex", "classes.dex").put("dexSha256", "0".repeat(64))
       .put("entryClass", when (tool.id) {
         "meridian_recorder" -> "vn.ghiam.cuocgoi.MainActivity"
         "meridian_radio" -> "com.apk.radio.RadioPlugin"
         "meridian_file_manager" -> "com.lephuong.filemanager.FileManagerPlugin"
+        "meridian_sms" -> "com.ngocnhi.tinnhan.MeridianSmsPlugin"
         else -> "test.Calculator"
       })
       .toString())
@@ -100,7 +103,11 @@ class ToolsGroupFragmentTest {
       row.performClick()
       val intent = requireNotNull(shadowOf(activity).nextStartedActivity)
       assertEquals(
-        if (tool.id == "meridian_recorder") "vn.ghiam.cuocgoi.MainActivity" else PluginAppActivity::class.java.name,
+        when (tool.id) {
+          "meridian_recorder" -> "vn.ghiam.cuocgoi.MainActivity"
+          "meridian_sms" -> MeridianSmsActivity::class.java.name
+          else -> PluginAppActivity::class.java.name
+        },
         intent.component?.className,
       )
       if (tool.id != "meridian_recorder") assertEquals(tool.id, intent.getStringExtra(PluginAppActivity.EXTRA_PLUGIN_ID))
