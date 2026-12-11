@@ -552,6 +552,10 @@ public class GestureController {
         // toggling playback: the user types the exact percent the slider should go to.
         SliderValueDialog.show(service);
         result = true;
+      } else if (service.isPhoneCallActive()
+          && AnswerCall.answerOrEnd(
+              service, service.getVoiceActionMonitor().getCurrentCallState())) {
+        result = true;
       } else {
         result =
             pipeline.returnFeedback(
@@ -795,10 +799,16 @@ public class GestureController {
         }
       }
       if (!result) {
-        LogUtils.d(LOG_TAG, "Voice input failed, try media control instead.");
-        result =
-            pipeline.returnFeedback(
-                eventId, Feedback.systemAction(GLOBAL_ACTION_KEYCODE_HEADSETHOOK));
+        if (service.isPhoneCallActive()
+            && AnswerCall.answerOrEnd(
+                service, service.getVoiceActionMonitor().getCurrentCallState())) {
+          result = true;
+        } else {
+          LogUtils.d(LOG_TAG, "Voice input failed, try media control instead.");
+          result =
+              pipeline.returnFeedback(
+                  eventId, Feedback.systemAction(GLOBAL_ACTION_KEYCODE_HEADSETHOOK));
+        }
       }
     } else if (action.equals(service.getString(R.string.shortcut_value_smart_context_gesture_1))) {
       SmartContextGestures.perform(service, /* down= */ false);

@@ -22,6 +22,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.os.Build
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import android.util.Log
@@ -75,4 +76,42 @@ object AnswerCall {
   @JvmStatic
   fun isRinging(callState: Int, audioMode: Int): Boolean =
     callState == TelephonyManager.CALL_STATE_RINGING || audioMode == AudioManager.MODE_RINGTONE
+
+  @Suppress("DEPRECATION")
+  @JvmStatic
+  fun answerOrEnd(context: Context, callState: Int): Boolean {
+    if (
+      context.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) !=
+        PackageManager.PERMISSION_GRANTED
+    ) {
+      return false
+    }
+    val telecom = context.getSystemService(TelecomManager::class.java) ?: return false
+    val audioMode =
+      context.getSystemService(AudioManager::class.java)?.mode ?: AudioManager.MODE_NORMAL
+    return try {
+      if (isRinging(callState, audioMode)) {
+        telecom.acceptRingingCall()
+        true
+      } else if (
+        callState == TelephonyManager.CALL_STATE_OFFHOOK ||
+          audioMode == AudioManager.MODE_IN_CALL ||
+          audioMode == AudioManager.MODE_IN_COMMUNICATION
+      ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+          telecom.endCall()
+        } else {
+          false
+        }
+      } else {
+        false
+      }
+    } catch (e: SecurityException) {
+      Log.w(TAG, "Telecom refused answerOrEnd", e)
+      false
+    } catch (e: RuntimeException) {
+      Log.w(TAG, "Telecom answerOrEnd failed", e)
+      false
+    }
+  }
 }

@@ -779,4 +779,33 @@ public final class PluginHostBridge {
       return null;
     }
   }
+
+  public static boolean canUseFullScreenIntent(@NonNull Context context) {
+    if (android.os.Build.VERSION.SDK_INT < 34) {
+      return true;
+    }
+    try {
+      android.app.NotificationManager nm =
+          context.getSystemService(android.app.NotificationManager.class);
+      return nm == null || nm.canUseFullScreenIntent();
+    } catch (Throwable ignored) {
+      return true;
+    }
+  }
+
+  public static boolean requestFullScreenIntentPermission(@NonNull Activity activity) {
+    if (android.os.Build.VERSION.SDK_INT < 34) {
+      return false;
+    }
+    try {
+      Intent intent =
+          new Intent(
+              android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+              Uri.parse("package:" + activity.getPackageName()));
+      activity.startActivity(intent);
+      return true;
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
 }
