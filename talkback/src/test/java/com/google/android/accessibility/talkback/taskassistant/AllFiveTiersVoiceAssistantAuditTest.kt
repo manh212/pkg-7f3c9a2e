@@ -4,7 +4,10 @@ import com.google.android.accessibility.talkback.actor.voicecommands.VoiceComman
 import com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandMatcher
 import com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandMessages
 import com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandPoliteness
+import com.google.android.accessibility.talkback.plugins.runtime.OfflineCommandParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -154,4 +157,23 @@ class AllFiveTiersVoiceAssistantAuditTest {
     assertTrue(AssistantLanguage.informationQuestion("Hôm nay thứ mấy?"))
   }
 
+
+  @Test
+  fun tier5_offlineCommandParserFixesMediaAndToolDomainGuards() {
+    assertEquals(OfflineTaskCommand.Media(false), OfflineTaskCommand.parse("Tạm dừng nhạc"))
+    assertEquals(OfflineTaskCommand.Media(true), OfflineTaskCommand.parse("Phát nhạc"))
+    assertEquals(OfflineTaskCommand.Media(true), OfflineTaskCommand.parse("Tiếp tục phát nhạc"))
+
+    assertTrue(OfflineCommandParser.isToolDomainCommand("Bật chia sẻ tệp qua Wi-Fi"))
+    assertTrue(OfflineCommandParser.isToolDomainCommand("Mở kênh VOV1"))
+    assertTrue(OfflineCommandParser.isToolDomainCommand("Kênh VOV Giao thông hiện đang phát gì"))
+    assertTrue(OfflineCommandParser.isToolDomainCommand("Đọc tin nhắn chưa đọc"))
+    assertTrue(OfflineCommandParser.isToolDomainCommand("Tìm tin nhắn có từ tiền điện"))
+    assertNull(OfflineTaskCommand.parse("Mở kênh VOV1"))
+    assertNull(OfflineTaskCommand.parse("Tìm tin nhắn có từ tiền điện"))
+
+    assertFalse(OfflineCommandParser.isToolDomainCommand("Mở Zalo"))
+    assertEquals(OfflineTaskCommand.Open("Zalo"), OfflineTaskCommand.parse("Mở Zalo"))
+    assertEquals(OfflineTaskCommand.Open("Camera"), OfflineTaskCommand.parse("Mở Camera"))
+  }
 }
