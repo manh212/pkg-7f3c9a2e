@@ -41,6 +41,28 @@ class PluginAppActivity : Activity() {
       finish()
       return
     }
+    if (pluginId == PhoneIntegration.PLUGIN_ID) {
+      PhoneIntegration.syncPhone(this)
+      runCatching { startActivity(PhoneIntegration.createLaunchIntent(this)) }
+        .onFailure {
+          LogUtils.e(TAG, it, "Failed to launch meridian_phone MainActivity")
+          failAndFinish()
+          return
+        }
+      finish()
+      return
+    }
+    if (pluginId == RecorderIntegration.PLUGIN_ID) {
+      RecorderIntegration.syncRecorder(this)
+      runCatching { startActivity(RecorderIntegration.createLaunchIntent(this)) }
+        .onFailure {
+          LogUtils.e(TAG, it, "Failed to launch meridian_recorder MainActivity")
+          failAndFinish()
+          return
+        }
+      finish()
+      return
+    }
     val manifest = PluginManager.readManifest(this, pluginId)
     if (manifest == null) {
       finish()

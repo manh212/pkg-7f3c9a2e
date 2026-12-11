@@ -35,8 +35,16 @@ internal object PhoneIntegration {
 
   fun isAvailable(context: Context): Boolean = PluginManager.isInstalled(context, PLUGIN_ID)
 
-  fun createLaunchIntent(context: Context): Intent =
-    Intent().setClassName(context, ENTRY_ACTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+  fun createLaunchIntent(context: Context): Intent {
+    if (isAvailable(context)) {
+      val entry = ComponentName(context.packageName, ENTRY_ACTIVITY)
+      val state = runCatching { context.packageManager.getComponentEnabledSetting(entry) }.getOrNull()
+      if (state != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+        syncPhone(context)
+      }
+    }
+    return Intent().setClassName(context, ENTRY_ACTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+  }
 
   @JvmStatic
   fun syncPhone(context: Context) {

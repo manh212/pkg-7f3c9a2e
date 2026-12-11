@@ -156,6 +156,7 @@
 
     <activity
         android:name="com.khiemthi.dienthoai.MainActivity"
+        android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden"
         android:enabled="false"
         android:exported="true"
         android:label="Điện thoại Meridian"
@@ -177,6 +178,7 @@
     </activity>
     <activity
         android:name="com.khiemthi.dienthoai.CallActivity"
+        android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden"
         android:enabled="false"
         android:exported="false"
         android:launchMode="singleTask"
@@ -205,6 +207,7 @@
         tools:ignore="MissingClass" />
     <activity
         android:name="com.khiemthi.dienthoai.FakeCallActivity"
+        android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden"
         android:enabled="false"
         android:exported="false"
         android:launchMode="singleTask"

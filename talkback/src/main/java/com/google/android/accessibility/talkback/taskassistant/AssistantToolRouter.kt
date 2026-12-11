@@ -48,6 +48,7 @@ object AssistantToolRouter {
     val hasRadio = context == null || (PluginManager.isInstalled(context, "meridian_radio") &&
       PluginManager.installedVersion(context, "meridian_radio") >= 232)
     val hasSms = context == null || PluginManager.isInstalled(context, "meridian_sms")
+    val hasPhone = context == null || PluginManager.isInstalled(context, "meridian_phone")
     val hasFileManager = context == null || PluginManager.isInstalled(context, "meridian_file_manager")
     val hasCasio = context != null && PluginManager.isInstalled(context, "casio_calculator")
     val hasLauncher = context == null || PluginManager.isInstalled(context, "meridian_launcher")
@@ -60,6 +61,9 @@ object AssistantToolRouter {
 
     if (hasSms) {
       routeSms(raw, clean)?.let { return it }
+    }
+    if (hasPhone) {
+      routePhone(raw, clean)?.let { return it }
     }
 
     // 1. Công cụ Quản lý tệp (meridian_file_manager)
@@ -809,6 +813,125 @@ object AssistantToolRouter {
   // =========================================================================
   //  TIỆN ÍCH CHUẨN HÓA TIẾNG VIỆT
   // =========================================================================
+
+  private fun routePhone(raw: String, clean: String): Route? {
+    val rejectSmsMatch = Regex(
+      "^(?:tu\\s+choi(?:\\s+cuoc\\s+goi)?|khong\\s+nghe(?:\\s+may)?)\\s+(?:va|kem)(?:\\s+gui)?\\s+(?:tin\\s+nhan|nhan\\s+tin|nhan)\\s+(.+)$"
+    ).matchEntire(clean)
+    if (rejectSmsMatch != null) {
+      val body = extractSuffixFromRaw(raw, clean, rejectSmsMatch.groups[1]!!.range).trim()
+      if (body.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_phone/reject_call", JSONObject().put("sms_body", body))
+      }
+    }
+    if (Regex("^(?:nghe\\s+may|bat\\s+may|tra\\s+loi(?:\\s+cuoc\\s+goi|\\s+dien\\s+thoai)?|nhan\\s+cuoc\\s+goi|chap\\s+nhan\\s+cuoc\\s+goi|nghe\\s+dien\\s+thoai)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/answer_call", JSONObject())
+    }
+    if (Regex("^(?:tu\\s+choi\\s+(?:cuoc\\s+goi|dien\\s+thoai)|khong\\s+nghe\\s+may|bo\\s+qua\\s+cuoc\\s+goi|huy\\s+cuoc\\s+goi\\s+den)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/reject_call", JSONObject())
+    }
+    if (Regex("^(?:cup\\s+may|ket\\s+thuc\\s+(?:cuoc\\s+goi|tat\\s+ca\\s+cuoc\\s+goi)|ngat\\s+(?:cuoc\\s+goi|may)|tat\\s+cuoc\\s+goi|dong\\s+cuoc\\s+goi)$").matches(clean)) {
+      val all = clean.contains("tat ca")
+      val args = if (all) JSONObject().put("all", true) else JSONObject()
+      return Route.DirectCall("tool:meridian_phone/end_call", args)
+    }
+    if (Regex("^(?:bat|mo)\\s+loa\\s+ngoai(?:\\s+cuoc\\s+goi)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/set_speaker", JSONObject().put("enabled", true))
+    }
+    if (Regex("^(?:tat\\s+loa\\s+ngoai|(?:chuyen\\s+)?ve\\s+loa\\s+trong|bat\\s+loa\\s+trong)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/set_speaker", JSONObject().put("enabled", false))
+    }
+    if (Regex("^(?:tat\\s+(?:mic|micro|tieng\\s+mic|tieng\\s+micro|tieng\\s+cuoc\\s+goi))$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/set_mute", JSONObject().put("muted", true))
+    }
+    if (Regex("^(?:(?:bat|mo)\\s+(?:mic|micro)|bo\\s+tat\\s+tieng(?:\\s+(?:mic|micro))?)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/set_mute", JSONObject().put("muted", false))
+    }
+    if (Regex("^(?:ai\\s+dang\\s+goi(?:\\s+den)?|ai\\s+goi\\s+den|trang\\s+thai\\s+cuoc\\s+goi|dang\\s+goi\\s+(?:cho\\s+ai|voi\\s+ai)|kiem\\s+tra\\s+cuoc\\s+goi(?:\\s+hien\\s+tai)?)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/call_status", JSONObject())
+    }
+    if (Regex("^(?:giu\\s+may(?:\\s+nay)?\\s+va\\s+(?:nghe|tra\\s+loi)(?:\\s+(?:cuoc\\s+goi\\s+cho|nguoi\\s+moi))?)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/call_waiting", JSONObject().put("action", "hold_and_answer"))
+    }
+    if (Regex("^(?:(?:cup|ket\\s+thuc)\\s+(?:may|cuoc\\s+goi)(?:\\s+nay)?\\s+va\\s+(?:nghe|tra\\s+loi)(?:\\s+(?:cuoc\\s+goi\\s+cho|nguoi\\s+moi))?)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/call_waiting", JSONObject().put("action", "end_and_answer"))
+    }
+    if (Regex("^(?:tu\\s+choi\\s+(?:cuoc\\s+goi\\s+cho|nguoi\\s+moi))$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/call_waiting", JSONObject().put("action", "reject_waiting"))
+    }
+    if (Regex("^(?:doi\\s+cuoc\\s+goi|chuyen\\s+(?:sang\\s+)?cuoc\\s+goi(?:\\s+dang\\s+giu|\\s+kia)?|chuyen\\s+sang\\s+nguoi\\s+dang\\s+giu)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/call_waiting", JSONObject().put("action", "swap"))
+    }
+    if (Regex("^(?:gop\\s+cuoc\\s+goi|hop\\s+cuoc\\s+goi|goi\\s+nhom)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/call_waiting", JSONObject().put("action", "merge"))
+    }
+    if (Regex("^(?:(?:bat(?:\\s+dau)?|mo)\\s+)?ghi\\s+am\\s+cuoc\\s+goi$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/toggle_recording", JSONObject().put("action", "start"))
+    }
+    if (Regex("^(?:dung|tat|ngung)\\s+ghi\\s+am\\s+cuoc\\s+goi$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/toggle_recording", JSONObject().put("action", "stop"))
+    }
+    if (Regex("^(?:(?:kiem\\s+tra|xem|doc)\\s+)?(?:danh\\s+sach\\s+)?(?:cac\\s+)?cuoc\\s+goi\\s+nho(?:\\s+(?:hom\\s+nay|moi|gan\\s+nhat))?$|^(?:(?:toi\\s+)?co\\s+(?:bao\\s+nhieu\\s+)?cuoc\\s+goi\\s+nho(?:\\s+(?:nao\\s+)?khong|\\s+hom\\s+nay)?|co\\s+ai\\s+goi\\s+nho(?:\\s+hom\\s+nay)?\\s+khong)$").matches(clean)) {
+      val args = JSONObject()
+      if (clean.contains("hom nay")) args.put("today_only", true)
+      if (clean.contains("moi")) args.put("only_new", true)
+      return Route.DirectCall("tool:meridian_phone/missed_calls", args)
+    }
+    val historyWhoMatch = Regex("^(?:xem|doc|kiem\\s+tra|tra\\s+cuu)\\s+(?:lich\\s+su|nhat\\s+ky)\\s+cuoc\\s+goi\\s+(?:cua|voi|tu)\\s+(.+)$").matchEntire(clean)
+    if (historyWhoMatch != null) {
+      val who = extractSuffixFromRaw(raw, clean, historyWhoMatch.groups[1]!!.range).trim()
+      if (who.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_phone/call_history", JSONObject().put("query", who))
+      }
+    }
+    if (Regex("^(?:xem|doc|kiem\\s+tra|tom\\s+tat)\\s+(?:lich\\s+su|nhat\\s+ky)\\s+cuoc\\s+goi(?:\\s+(?:gan\\s+day|hom\\s+nay))?$").matches(clean)) {
+      val args = JSONObject()
+      if (clean.contains("hom nay")) args.put("days", 1)
+      return Route.DirectCall("tool:meridian_phone/call_history", args)
+    }
+    val contactSearchMatch = Regex("^(?:tim(?:\\s+kiem)?|tra\\s+cuu)\\s+(?:so\\s+dien\\s+thoai|so\\s+may|danh\\s+ba|lien\\s+he)(?:\\s+cua)?\\s+(.+)$").matchEntire(clean)
+    if (contactSearchMatch != null) {
+      val q = extractSuffixFromRaw(raw, clean, contactSearchMatch.groups[1]!!.range).trim()
+      if (q.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_phone/search_contacts", JSONObject().put("query", q))
+      }
+    }
+    if (Regex("^(?:mo|vao)\\s+(?:ung\\s+dung\\s+)?dien\\s+thoai(?:\\s+meridian)?$|^(?:mo|vao)\\s+ban\\s+phim\\s+(?:quay\\s+so|dien\\s+thoai)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/open_phone", JSONObject().put("tab", "keypad"))
+    }
+    if (Regex("^(?:mo|vao)\\s+(?:nhat\\s+ky|lich\\s+su)\\s+cuoc\\s+goi$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/open_phone", JSONObject().put("tab", "calls"))
+    }
+    if (Regex("^(?:mo|vao)\\s+danh\\s+ba(?:\\s+dien\\s+thoai)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/open_phone", JSONObject().put("tab", "contacts"))
+    }
+    if (Regex("^(?:mo|vao)\\s+cai\\s+dat\\s+dien\\s+thoai$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/open_phone", JSONObject().put("tab", "settings"))
+    }
+    if (Regex("^(?:mo|vao)\\s+(?:cuoc\\s+goi\\s+gia|tro\\s+ly\\s+goi)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/open_phone", JSONObject().put("tab", "fake"))
+    }
+    if (Regex("^(?:mo|vao)\\s+(?:goi\\s+)?(?:khan\\s+cap|sos)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_phone/open_phone", JSONObject().put("tab", "sos"))
+    }
+    if (Regex("^(?:goi\\s+lai(?:\\s+(?:cuoc\\s+goi\\s+nho|so\\s+vua\\s+goi|so\\s+gan\\s+nhat|nguoi\\s+vua\\s+goi))?)$").matches(clean)) {
+      return Route.AiToolOnly
+    }
+    if (Regex("^(?:goi\\s+(?:dien(?:\\s+thoai)?\\s+)?(?:cho|den|toi|so)|goi\\s+dien(?:\\s+thoai)?|quay\\s+so)\\s+.+").matches(clean)
+      && !Regex("^goi\\s+(?:mon|do\\s+an|xe|taxi|grab|be|xanh\\s+sm)\\b").containsMatchIn(clean)) {
+      return Route.AiToolOnly
+    }
+    if (Regex("^(?:chan|bo\\s+chan)\\s+(?:so(?:\\s+dien\\s+thoai)?|cuoc\\s+goi)\\b.*").matches(clean)) {
+      return Route.AiToolOnly
+    }
+    if (Regex("^(?:hen|tao|dat|len\\s+lich)\\s+cuoc\\s+goi\\s+gia\\b.*").matches(clean)) {
+      return Route.AiToolOnly
+    }
+    if (Regex("^(?:(?:luu|dat|them|xem|doc|xoa)\\s+)?ghi\\s+chu\\s+(?:cho\\s+|cua\\s+)?so\\s+.+").matches(clean)) {
+      return Route.AiToolOnly
+    }
+    return null
+  }
 
   private fun stripPoliteness(folded: String): String {
     var s = folded.trim().trimEnd('.', '!', '?').trim()
