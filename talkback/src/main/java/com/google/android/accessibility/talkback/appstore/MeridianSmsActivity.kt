@@ -1,6 +1,7 @@
 package com.google.android.accessibility.talkback.appstore
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -16,6 +17,9 @@ class MeridianSmsActivity : Activity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    runCatching {
+      setTaskDescription(ActivityManager.TaskDescription(getString(R.string.meridian_sms_title)))
+    }
     if (!MeridianSmsIntegration.isAvailable(this)) {
       MeridianSmsIntegration.syncSms(this)
       failAndFinish()

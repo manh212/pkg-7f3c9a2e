@@ -276,9 +276,10 @@
 
         <activity
             android:name="com.google.android.accessibility.talkback.appstore.PluginAppActivity"
+            android:documentLaunchMode="intoExisting"
             android:exported="false"
             android:process=":plugin_app"
-            android:taskAffinity=":plugin_app"
+            android:taskAffinity=".plugin_app"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <activity
@@ -321,6 +322,7 @@
             android:label="@string/meridian_sms_title"
             android:launchMode="singleTask"
             android:process=":meridian_sms"
+            android:taskAffinity=".meridian_sms"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -336,6 +338,7 @@
             android:exported="true"
             android:label="@string/meridian_sms_title"
             android:process=":meridian_sms"
+            android:taskAffinity=".meridian_sms"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -416,6 +419,7 @@
             android:exported="true"
             android:label="@string/vnspeak_title"
             android:process=":vnspeak_tts"
+            android:taskAffinity=".vnspeak_tts"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <service

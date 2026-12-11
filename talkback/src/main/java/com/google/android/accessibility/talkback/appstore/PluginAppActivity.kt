@@ -2,6 +2,8 @@ package com.google.android.accessibility.talkback.appstore
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
+import android.net.Uri
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -36,7 +38,9 @@ class PluginAppActivity : Activity() {
         cb,
       )
     }
-    val pluginId = intent.getStringExtra(EXTRA_PLUGIN_ID)?.trim().orEmpty()
+    val pluginId =
+      intent.getStringExtra(EXTRA_PLUGIN_ID)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: intent.data?.host?.trim().orEmpty()
     if (pluginId.isEmpty() || !PluginManager.isInstalled(this, pluginId)) {
       finish()
       return
@@ -68,7 +72,9 @@ class PluginAppActivity : Activity() {
       finish()
       return
     }
-    title = manifest.name ?: pluginId
+    val label = manifest.name ?: pluginId
+    title = label
+    runCatching { setTaskDescription(ActivityManager.TaskDescription(label)) }
 
     when (manifest.type) {
       PluginManager.TYPE_APP -> startNativeApp(pluginId, manifest, savedInstanceState)
@@ -268,8 +274,7 @@ class PluginAppActivity : Activity() {
       if (pluginId == PhoneIntegration.PLUGIN_ID && PhoneIntegration.isAvailable(context)) {
         return PhoneIntegration.createLaunchIntent(context)
       }
-      return Intent(
-        context,
+      val targetClass =
         when (pluginId) {
           VnspeakIntegration.PLUGIN_ID -> VnspeakSettingsActivity::class.java
           MeridianLauncherIntegration.PLUGIN_ID -> MeridianLauncherActivity::class.java
@@ -278,10 +283,14 @@ class PluginAppActivity : Activity() {
             MeridianSmsActivity::class.java
           }
           else -> PluginAppActivity::class.java
-        },
-      ).apply {
+        }
+      return Intent(context, targetClass).apply {
         putExtra(EXTRA_PLUGIN_ID, pluginId)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (targetClass == PluginAppActivity::class.java) {
+          data = Uri.parse("meridian-plugin://$pluginId")
+          addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+        }
       }
     }
   }
