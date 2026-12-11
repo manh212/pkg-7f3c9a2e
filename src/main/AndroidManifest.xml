@@ -161,9 +161,14 @@
         android:exported="true"
         android:label="Điện thoại Meridian"
         android:launchMode="singleTask"
+        android:process=":meridian_phone"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:windowSoftInputMode="adjustResize"
         tools:ignore="MissingClass">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
       <intent-filter>
         <action android:name="android.intent.action.DIAL" />
         <category android:name="android.intent.category.DEFAULT" />
@@ -193,6 +198,7 @@
         android:enabled="false"
         android:exported="false"
         android:label="Cài đặt Điện thoại"
+        android:process=":meridian_phone"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:windowSoftInputMode="adjustResize"
         tools:ignore="MissingClass" />
@@ -203,6 +209,7 @@
         android:excludeFromRecents="true"
         android:launchMode="singleTop"
         android:label="Gọi bằng giọng nói"
+        android:process=":meridian_phone"
         android:theme="@android:style/Theme.Material.NoActionBar"
         tools:ignore="MissingClass" />
     <activity
@@ -221,6 +228,7 @@
         android:name="com.khiemthi.dienthoai.FakeCallEditActivity"
         android:enabled="false"
         android:exported="false"
+        android:process=":meridian_phone"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:windowSoftInputMode="adjustResize"
         tools:ignore="MissingClass" />
@@ -228,6 +236,7 @@
         android:name="com.khiemthi.dienthoai.FakeLineActivity"
         android:enabled="false"
         android:exported="false"
+        android:process=":meridian_phone"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:windowSoftInputMode="adjustResize"
         tools:ignore="MissingClass" />
@@ -238,6 +247,7 @@
         android:launchMode="singleTask"
         android:taskAffinity=""
         android:label="SOS khẩn cấp"
+        android:process=":meridian_phone"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:windowSoftInputMode="adjustResize"
         tools:ignore="MissingClass" />

@@ -4,6 +4,9 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory android:key="@string/pref_category_group_tools_key">
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:key="pref_phone_tool"
+        android:title="@string/phone_tool_title" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:key="pref_recorder_tool"
         android:title="@string/recorder_tool_title" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference

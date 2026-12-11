@@ -315,6 +315,9 @@ public class TalkBackPreferenceFilter {
   }
 
   public boolean isSearchable(String key) {
+    if ("pref_phone_tool".equals(key)) {
+      return PluginManager.isInstalled(context, "meridian_phone");
+    }
     if ("pref_recorder_tool".equals(key)) {
       return PluginManager.isInstalled(context, "meridian_recorder");
     }

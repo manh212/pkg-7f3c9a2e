@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="phone_tool_title" tools:ignore="MissingTranslation">Điện thoại Meridian</string>
     <string name="recorder_tool_title" tools:ignore="MissingTranslation">Ghi âm và quay video</string>
     <string name="calculator_tool_title" tools:ignore="MissingTranslation">Máy tính</string>
     <string name="file_manager_tool_title" tools:ignore="MissingTranslation">Quản lý tệp</string>

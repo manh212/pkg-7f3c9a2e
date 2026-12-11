@@ -35,6 +35,8 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   private static final String ACTION_OPEN_LAUNCHER_SETTINGS =
       "com.ngocnhi.meridian.ACTION_OPEN_SETTINGS";
   private static final String LAUNCHER_PLUGIN_ID = "meridian_launcher";
+  private static final String KEY_PHONE = "pref_phone_tool";
+  private static final String PHONE_PLUGIN_ID = "meridian_phone";
   private static final String KEY_RECORDER = "pref_recorder_tool";
   private static final String RECORDER_PLUGIN_ID = "meridian_recorder";
   private static final String KEY_CALCULATOR = "pref_calculator_tool";
@@ -58,6 +60,7 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   @Override
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
     super.onCreatePreferences(savedInstanceState, rootKey);
+    bindTool(KEY_PHONE, PHONE_PLUGIN_ID);
     bindTool(KEY_RECORDER, RECORDER_PLUGIN_ID);
     bindTool(KEY_CALCULATOR, CALCULATOR_PLUGIN_ID);
     bindTool(KEY_FILE_MANAGER, FILE_MANAGER_PLUGIN_ID);
@@ -93,6 +96,7 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   }
 
   private void refreshTools() {
+    refreshTool(KEY_PHONE, PHONE_PLUGIN_ID);
     refreshTool(KEY_RECORDER, RECORDER_PLUGIN_ID);
     refreshTool(KEY_CALCULATOR, CALCULATOR_PLUGIN_ID);
     refreshTool(KEY_FILE_MANAGER, FILE_MANAGER_PLUGIN_ID);
