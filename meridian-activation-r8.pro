@@ -251,6 +251,8 @@
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.VnspeakEngine$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.PluginAppHost { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.MeridianLauncherHost { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.MeridianSmsHost { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.MeridianSmsHost$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.MeridianLauncherImportHost { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.MeridianLauncherRuntime { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.appstore.MeridianLauncherRuntimeHost { *; }

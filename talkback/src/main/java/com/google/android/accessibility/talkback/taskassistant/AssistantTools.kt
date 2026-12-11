@@ -282,6 +282,7 @@ class AssistantTools(private val context: Context) {
       "braille_keyboard" to "com.Braille.AssistantTools",
       "vietnamese_keyboard" to "com.google.android.accessibility.talkback.vietnameseime.AssistantTools",
       "meridian_radio" to "com.apk.radio.RadioAssistantTools",
+      "meridian_sms" to "com.ngocnhi.tinnhan.SmsAssistantTools",
     )
 
     fun resolveArguments(value: JSONObject, last: JSONObject?, history: Map<String, JSONObject> = emptyMap()): JSONObject {

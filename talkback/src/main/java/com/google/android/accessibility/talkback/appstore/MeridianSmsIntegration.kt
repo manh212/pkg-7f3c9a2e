@@ -16,7 +16,7 @@ import androidx.core.os.UserManagerCompat
 internal object MeridianSmsIntegration {
   const val PLUGIN_ID = "meridian_sms"
   const val ENTRY_CLASS = "com.ngocnhi.tinnhan.MeridianSmsPlugin"
-  const val MIN_HOST_API = 19
+  const val MIN_HOST_API = 20
 
   @Volatile private var cachedHost: MeridianSmsHost? = null
   @Volatile private var cachedVersion: Int = -1

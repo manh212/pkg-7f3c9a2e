@@ -47,6 +47,7 @@ object AssistantToolRouter {
 
     val hasRadio = context == null || (PluginManager.isInstalled(context, "meridian_radio") &&
       PluginManager.installedVersion(context, "meridian_radio") >= 232)
+    val hasSms = context == null || PluginManager.isInstalled(context, "meridian_sms")
     val hasFileManager = context == null || PluginManager.isInstalled(context, "meridian_file_manager")
     val hasCasio = context != null && PluginManager.isInstalled(context, "casio_calculator")
     val hasLauncher = context == null || PluginManager.isInstalled(context, "meridian_launcher")
@@ -55,6 +56,10 @@ object AssistantToolRouter {
 
     if (hasRadio) {
       routeRadio(raw, clean)?.let { return it }
+    }
+
+    if (hasSms) {
+      routeSms(raw, clean)?.let { return it }
     }
 
     // 1. Công cụ Quản lý tệp (meridian_file_manager)
@@ -180,12 +185,14 @@ object AssistantToolRouter {
       if (dayOffset != 0) args.put("dayOffset", dayOffset)
       return Route.DirectCall("tool:meridian_radio/radio_schedule_query", args)
     }
-    val whatIsOnMatch = Regex("^(?:(?:kenh|dai|tivi|tv)\\s+)?(.+?)\\s+(?:(?:hom\\s+nay|toi\\s+nay|ngay\\s+mai|bay\\s+gio|hien\\s+tai)\\s+)?(?:dang\\s+(?:phat|chieu)|chieu|phat)(?:\\s+(?:chuong\\s+trinh|phim))?\\s+gi$").matchEntire(clean)?.takeIf {
+    val whatIsOnMatch = Regex("^(?:(?:xem|nghe\\s+xem|kiem\\s+tra|hoi|cho\\s+biet)\\s+)?(?:(?:kenh|dai\\s+phat\\s+thanh|dai|tivi|tv|truyen\\s+hinh)\\s+)?(.+?)\\s+(?:(?:hom\\s+nay|toi\\s+nay|ngay\\s+mai|bay\\s+gio|hien\\s+tai|hien\\s+nay|luc\\s+nay|hien)\\s+)?(?:dang\\s+(?:phat|chieu)|chieu|phat)(?:\\s+(?:chuong\\s+trinh|phim))?\\s+gi(?:\\s+(?:bay\\s+gio|luc\\s+nay|hien\\s+tai|hom\\s+nay|toi\\s+nay))?$").matchEntire(clean)?.takeIf {
       knownBroadcastChannelStart.containsMatchIn(it.groupValues[1]) ||
-        Regex("^(?:kenh|dai|tivi|tv)\\s+").containsMatchIn(clean)
+        Regex("^(?:(?:xem|nghe\\s+xem|kiem\\s+tra|hoi|cho\\s+biet)\\s+)?(?:kenh|dai(?:\\s+phat\\s+thanh)?|tivi|tv|truyen\\s+hinh)\\s+").containsMatchIn(clean)
     }
     if (whatIsOnMatch != null) {
-      val chRaw = extractSuffixFromRaw(raw, clean, whatIsOnMatch.groups[1]!!.range).trim()
+      val chRaw = extractSuffixFromRaw(raw, clean, whatIsOnMatch.groups[1]!!.range)
+        .replace(Regex("\\s+(?:hiện\\s+tại|hiện\\s+nay|bây\\s+giờ|lúc\\s+này|hôm\\s+nay|tối\\s+nay|ngày\\s+mai|hiện)$", RegexOption.IGNORE_CASE), "")
+        .trim()
       if (chRaw.isNotEmpty()) {
         val dayOffset = if (clean.contains("ngay mai")) 1 else 0
         val args = JSONObject().put("query", chRaw)
@@ -237,15 +244,15 @@ object AssistantToolRouter {
     }
 
     val explicitChannelMatch = Regex(
-      "^(?:mo|bat|phat|nghe|xem|chuyen\\s+sang|doi\\s+sang|qua)\\s+(?:(kenh|dai|tivi|tv|truyen\\s+hinh|radio)\\s+)+(.+)$"
+      "^(?:mo|bat|phat|nghe|xem|chuyen\\s+sang|doi\\s+sang|qua)\\s+(?:(kenh|dai\\s+phat\\s+thanh|dai|tivi|tv|truyen\\s+hinh|radio)\\s+)+(.+)$"
     ).matchEntire(clean)
     if (explicitChannelMatch != null) {
       val kindWord = explicitChannelMatch.groupValues[1]
       val chRaw = extractSuffixFromRaw(raw, clean, explicitChannelMatch.groups[2]!!.range).trim()
-      if (chRaw.isNotEmpty() && !Regex("^(?:tiep(?:\\s+theo)?|truoc(?:\\s+do)?|dang\\s+(?:chon|tro)|vua\\s+nghe|gan\\s+nhat)$").matches(fold(chRaw))) {
+      if (chRaw.isNotEmpty() && !Regex("^(?:tiep(?:\\s+theo)?|truoc(?:\\s+do)?|dang\\s+(?:chon|tro)|vua\\s+nghe|gan\\s+nhat|yeu\\s+thich)$").matches(fold(chRaw))) {
         val args = JSONObject().put("query", chRaw)
         if (kindWord in setOf("tivi", "tv", "truyen hinh")) args.put("type", "tv")
-        else if (kindWord == "radio" || kindWord == "dai") args.put("type", "radio")
+        else if (kindWord in setOf("radio", "dai", "dai phat thanh")) args.put("type", "radio")
         return Route.DirectCall("tool:meridian_radio/radio_play_channel", args)
       }
     }
@@ -294,7 +301,7 @@ object AssistantToolRouter {
     }
 
     // 1d. Bật / tắt chép tệp qua Wi-Fi
-    val wifiMatch = Regex("^(bat|mo|tat|dung)\\s+(?:che\\s+do\\s+)?(?:chep|chia\\s+se|truyen)\\s+(?:tep\\s+|file\\s+)?qua\\s+wi\\s*fi$").matchEntire(clean)
+    val wifiMatch = Regex("^(bat|mo|tat|dung)\\s+(?:che\\s+do\\s+)?(?:chep|chia\\s+se|truyen)\\s+(?:tep\\s+|file\\s+)?qua\\s+wi[-\\s]*fi$").matchEntire(clean)
     if (wifiMatch != null) {
       val enable = wifiMatch.groupValues[1] in setOf("bat", "mo")
       return Route.DirectCall(
@@ -305,7 +312,7 @@ object AssistantToolRouter {
 
     // 1e. Mở thư mục cụ thể hoặc đường dẫn tự nhiên ("mở thư mục tải xuống", "vào bộ nhớ trong rồi vào thư mục video", "mở tải xuống")
     val openDirMatch = Regex(
-      "^(?:mo|vao)\\s+(?:thu\\s+muc\\s+)?((?:bo\\s+nho\\s+trong|the\\s+nho|usb|tai\\s+xuong|download|downloads|tai\\s+lieu|documents|hinh\\s+anh|anh|pictures|anh\\s+chup\\s+man\\s+hinh|screenshots|camera|may\\s+anh|video|movies|nhac|am\\s+nhac|music|ghi\\s+am|recordings|zalo|messenger|quan\\s+ly\\s+tep)(?:\\s+.*)?)$"
+      "^(?:mo|vao)\\s+(?:thu\\s+muc\\s+)?((?:bo\\s+nho\\s+trong|the\\s+nho|usb|tai\\s+xuong|download|downloads|documents|pictures|anh\\s+chup\\s+man\\s+hinh|screenshots|movies|recordings|quan\\s+ly\\s+tep)(?:\\s+.*)?)$"
     ).matchEntire(clean)
     if (openDirMatch != null) {
       val targetRaw = extractSuffixFromRaw(raw, clean, openDirMatch.groups[1]!!.range)
@@ -340,7 +347,16 @@ object AssistantToolRouter {
       }
     }
 
-    // 1g. Tìm tệp / tìm file
+    if (Regex("^(?:tim|liet\\s+ke|xem)\\s+(?:cac\\s+)?(?:tep\\s+tin|tep|file)\\s+(?:lon|nang)(?:\\s+nhat)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_file_manager/find_large_files", JSONObject().put("limit", 15))
+    }
+    if (Regex("^(?:tim|kiem\\s+tra)\\s+(?:cac\\s+)?(?:tep\\s+tin|tep|file)\\s+trung(?:\\s+lap)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_file_manager/find_duplicates", JSONObject())
+    }
+    if (Regex("^(?:xem|mo|liet\\s+ke)\\s+thung\\s+rac(?:\\s+quan\\s+ly\\s+tep)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_file_manager/trash_manage", JSONObject().put("action", "list"))
+    }
+
     val searchFileMatch = Regex("^tim(?:\\s+kiem)?\\s+(?:tep\\s+tin|tep|file|thu\\s+muc)\\s+(.+)$").matchEntire(clean)
     if (searchFileMatch != null) {
       val qRaw = extractSuffixFromRaw(raw, clean, searchFileMatch.groups[1]!!.range).trim()
@@ -350,17 +366,6 @@ object AssistantToolRouter {
           JSONObject().put("query", qRaw).put("limit", 20)
         )
       }
-    }
-
-    // 1h. Tìm tệp lớn / tệp trùng / thùng rác
-    if (Regex("^(?:tim|liet\\s+ke|xem)\\s+(?:cac\\s+)?(?:tep|file)\\s+(?:lon|nang)(?:\\s+nhat)?$").matches(clean)) {
-      return Route.DirectCall("tool:meridian_file_manager/find_large_files", JSONObject().put("limit", 15))
-    }
-    if (Regex("^(?:tim|kiem\\s+tra)\\s+(?:cac\\s+)?(?:tep|file)\\s+trung(?:\\s+lap)?$").matches(clean)) {
-      return Route.DirectCall("tool:meridian_file_manager/find_duplicates", JSONObject())
-    }
-    if (Regex("^(?:xem|mo|liet\\s+ke)\\s+thung\\s+rac(?:\\s+quan\\s+ly\\s+tep)?$").matches(clean)) {
-      return Route.DirectCall("tool:meridian_file_manager/trash_manage", JSONObject().put("action", "list"))
     }
 
     // 1i. Các lệnh chuyên sâu về tệp (PDF/EPUB/Excel/CSV/OCR/QR/Mô tả ảnh/Hỏi đáp thư mục/Giải nén) -> đẩy thẳng Tầng AI gọi công cụ
@@ -411,14 +416,14 @@ object AssistantToolRouter {
 
   private fun normalizeMathExpression(raw: String): String? {
     var s = fold(raw)
-      .replace("cong", "+")
-      .replace("tru", "-")
-      .replace("nhan", "*")
-      .replace("chia", "/")
-      .replace("mu", "^")
-      .replace("can bac hai cua", "sqrt(")
-      .replace("can bac hai", "sqrt(")
-      .replace("x", "*")
+      .replace(Regex("\\bcan\\s+bac\\s+hai\\s+cua\\b"), "sqrt(")
+      .replace(Regex("\\bcan\\s+bac\\s+hai\\b"), "sqrt(")
+      .replace(Regex("\\bcong\\b"), "+")
+      .replace(Regex("\\btru\\b"), "-")
+      .replace(Regex("\\bnhan(?:\\s+voi)?\\b"), "*")
+      .replace(Regex("\\bchia(?:\\s+cho)?\\b"), "/")
+      .replace(Regex("\\bmu\\b"), "^")
+      .replace(Regex("(?<=\\d|\\))\\s*x\\s*(?=\\d|\\()"), "*")
       .replace("×", "*")
       .replace("÷", "/")
       .replace(",", ".")
@@ -426,7 +431,10 @@ object AssistantToolRouter {
     if (s.contains("sqrt(") && !s.contains(")")) s += ")"
     val hasDigit = s.any { it.isDigit() }
     val hasOp = s.any { it in "+-*/^!%" } || s.contains("sqrt(") || s.contains("sin") || s.contains("cos") || s.contains("tan") || s.contains("log")
-    val validChars = s.all { it.isDigit() || it in "+-*/^!%.()abcdefghijklmnopqrstuvwxyz" }
+    val strippedKnown = s.replace(Regex("[a-z]+")) { match ->
+      if (match.value in setOf("sin", "cos", "tan", "log", "ln", "sqrt", "cbrt", "pi", "abs", "fact", "ncr", "npr")) "" else match.value
+    }
+    val validChars = strippedKnown.all { it.isDigit() || it in "+-*/^!%.()" }
     return if (hasDigit && hasOp && validChars) s else null
   }
 
@@ -490,6 +498,104 @@ object AssistantToolRouter {
   private fun routeDocuments(clean: String): Route? {
     if (Regex("^(?:xem|doc|liet\\s+ke)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?tai\\s+lieu(?:\\s+meridian|\\s+da\\s+luu|\\s+trong\\s+trinh\\s+soan\\s+thao)$").matches(clean)) {
       return Route.DirectCall("tool:documents/list", JSONObject())
+    }
+    return null
+  }
+
+  // =========================================================================
+  // =========================================================================
+
+  private fun routeSms(raw: String, clean: String): Route? {
+    if (Regex("\\b(?:qua|bang|tren)\\s+(?:zalo|messenger|whatsapp|telegram)\\b").containsMatchIn(clean)) return null
+    if (Regex("^(?:gui\\s+tin\\s+nhan|nhan\\s+tin|tra\\s+loi\\s+tin\\s+nhan)\\s+.+").matches(clean)
+      && !Regex("^tra\\s+loi\\s+nhanh\\s+tin\\s+nhan$").matches(clean)) {
+      return Route.AiToolOnly
+    }
+    if (Regex("^(?:(?:mo|hien)\\s+)?(?:cua\\s+so\\s+(?:noi\\s+)?)?(?:chon\\s+ma\\s+otp|danh\\s+sach\\s+ma\\s+otp)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_overlay_otp", JSONObject())
+    }
+    if (Regex("^(?:(?:mo|hien)\\s+)?(?:cua\\s+so\\s+(?:noi\\s+)?)?(?:tra\\s+loi\\s+nhanh(?:\\s+tin\\s+nhan)?|gui\\s+tin\\s+mau\\s+nhanh)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_overlay_reply", JSONObject())
+    }
+    if (Regex("^(?:(?:lay|doc|sao\\s+chep|copy|xem)\\s+)?(?:ma\\s+)?otp(?:\\s+(?:moi\\s+nhat|gan\\s+nhat|vua\\s+den))?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/get_latest_otp", JSONObject().put("hours", 24).put("copy", true))
+    }
+    if (Regex("^(?:(?:toi\\s+)?co\\s+bao\\s+nhieu\\s+tin(?:\\s+nhan)?\\s+chua\\s+doc|kiem\\s+tra\\s+tin(?:\\s+nhan)?\\s+(?:moi|chua\\s+doc)|co\\s+tin(?:\\s+nhan)?\\s+(?:moi|chua\\s+doc)\\s+(?:nao\\s+)?khong)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/unread_count", JSONObject())
+    }
+    val unreadMatch = Regex("^(?:doc|xem)\\s+(?:(\\d+)\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?\\s+chua\\s+doc(?:\\s+(?:moi\\s+nhat|gan\\s+nhat))?$").matchEntire(clean)
+    if (unreadMatch != null) {
+      val n = unreadMatch.groupValues[1].toIntOrNull() ?: 5
+      return Route.DirectCall("tool:meridian_sms/read_unread", JSONObject().put("limit", n.coerceIn(1, 20)))
+    }
+    val latestSenderMatch = Regex("^(?:doc|xem)\\s+(?:(\\d+)\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?(?:\\s+(?:moi\\s+nhat|gan\\s+nhat))?\\s+(?:cua|tu)\\s+(.+)$").matchEntire(clean)
+    if (latestSenderMatch != null) {
+      val n = latestSenderMatch.groupValues[1].toIntOrNull() ?: 5
+      val sender = extractSuffixFromRaw(raw, clean, latestSenderMatch.groups[2]!!.range).trim()
+      if (sender.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_sms/read_latest", JSONObject().put("limit", n.coerceIn(1, 20)).put("sender", sender))
+      }
+    }
+    val latestMatch = Regex("^(?:doc|xem)\\s+(?:(\\d+)\\s+)?(?:cac\\s+)?tin(?:\\s+nhan)?\\s+(?:moi\\s+nhat|gan\\s+nhat|vua\\s+den)$").matchEntire(clean)
+    if (latestMatch != null) {
+      val n = latestMatch.groupValues[1].toIntOrNull() ?: 5
+      return Route.DirectCall("tool:meridian_sms/read_latest", JSONObject().put("limit", n.coerceIn(1, 20)))
+    }
+    val bankMatch = Regex("^(?:(?:tom\\s+tat|doc|xem|kiem\\s+tra)\\s+)?(?:tin(?:\\s+nhan)?\\s+(?:cua\\s+)?ngan\\s+hang|bien\\s+dong\\s+so\\s+du|so\\s+du\\s+ngan\\s+hang)(?:\\s+(?:hom\\s+nay|gan\\s+nhat|moi\\s+nhat|(?:trong\\s+)?(\\d+)\\s+ngay(?:\\s+qua)?))?$").matchEntire(clean)
+    if (bankMatch != null) {
+      val days = bankMatch.groupValues[1].toIntOrNull() ?: 1
+      return Route.DirectCall("tool:meridian_sms/bank_summary", JSONObject().put("days", days.coerceIn(1, 30)))
+    }
+    val searchMatch = Regex("^(?:tim(?:\\s+kiem)?)\\s+tin(?:\\s+nhan)?\\s+(?:(?:co\\s+tu|chua\\s+tu|chua|ve|co)\\s+)?(.+)$").matchEntire(clean)
+    if (searchMatch != null) {
+      val q = extractSuffixFromRaw(raw, clean, searchMatch.groups[1]!!.range).trim()
+      if (q.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_sms/search_messages", JSONObject().put("query", q).put("limit", 10))
+      }
+    }
+    if (Regex("^danh\\s+dau\\s+(?:tat\\s+ca|het|toan\\s+bo)(?:\\s+tin(?:\\s+nhan)?)?\\s+(?:la\\s+)?da\\s+doc$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/mark_all_read", JSONObject())
+    }
+    val markOneMatch = Regex("^danh\\s+dau\\s+da\\s+doc\\s+(?:tin(?:\\s+nhan)?\\s+|cuoc\\s+tro\\s+chuyen\\s+)?(?:cua\\s+)?(.+)$").matchEntire(clean)
+    if (markOneMatch != null) {
+      val sender = extractSuffixFromRaw(raw, clean, markOneMatch.groups[1]!!.range).trim()
+      if (sender.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_sms/mark_thread_read", JSONObject().put("sender", sender))
+      }
+    }
+    if (Regex("^(?:xem|doc|liet\\s+ke)\\s+(?:danh\\s+sach\\s+)?(?:cac\\s+)?biet\\s+danh(?:\\s+doc(?:\\s+rieng)?)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/list_aliases", JSONObject())
+    }
+    val setAliasMatch = Regex("^(?:dat|doi|luu)\\s+biet\\s+danh(?:\\s+doc(?:\\s+rieng)?)?(?:\\s+cho)?\\s+(\\S+)\\s+(?:la|thanh)\\s+(.+)$").matchEntire(clean)
+    if (setAliasMatch != null) {
+      val addr = setAliasMatch.groupValues[1].trim()
+      val alias = extractSuffixFromRaw(raw, clean, setAliasMatch.groups[2]!!.range).trim()
+      if (addr.isNotEmpty() && alias.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_sms/set_alias", JSONObject().put("address", addr).put("alias", alias))
+      }
+    }
+    val delAliasMatch = Regex("^(?:xoa|bo)\\s+biet\\s+danh(?:\\s+doc(?:\\s+rieng)?)?(?:\\s+(?:cua|cho))?\\s+(\\S+)$").matchEntire(clean)
+    if (delAliasMatch != null) {
+      return Route.DirectCall("tool:meridian_sms/set_alias", JSONObject().put("address", delAliasMatch.groupValues[1].trim()).put("alias", ""))
+    }
+    if (Regex("^(?:kiem\\s+tra\\s+(?:tai\\s+khoan\\s+nha\\s+mang|tien\\s+dien\\s+thoai|so\\s+du\\s+sim)|goi\\s+ma\\s+ussd)$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/check_ussd", JSONObject())
+    }
+    if (Regex("^(?:mo|vao)\\s+hop\\s+thu\\s+chua\\s+doc$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "unread"))
+    }
+    if (Regex("^(?:mo\\s+)?(?:soan|viet)\\s+tin(?:\\s+nhan)?(?:\\s+moi)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "compose"))
+    }
+    val openThreadMatch = Regex("^(?:mo|xem)\\s+(?:cuoc\\s+tro\\s+chuyen|tin\\s+nhan)\\s+(?:cua|voi)\\s+(.+)$").matchEntire(clean)
+    if (openThreadMatch != null) {
+      val sender = extractSuffixFromRaw(raw, clean, openThreadMatch.groups[1]!!.range).trim()
+      if (sender.isNotEmpty()) {
+        return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("sender", sender))
+      }
+    }
+    if (Regex("^(?:mo|vao)\\s+(?:ung\\s+dung\\s+)?tin\\s+nhan(?:\\s+meridian)?$").matches(clean)) {
+      return Route.DirectCall("tool:meridian_sms/open_sms", JSONObject().put("mode", "inbox"))
     }
     return null
   }

@@ -135,6 +135,7 @@ ALLOWLIST_EXACT = {
     "com/google/android/accessibility/talkback/appstore/VnspeakEngine",
     "com/google/android/accessibility/talkback/appstore/PluginAppHost",
     "com/google/android/accessibility/talkback/appstore/MeridianLauncherHost",
+    "com/google/android/accessibility/talkback/appstore/MeridianSmsHost",
     "com/google/android/accessibility/talkback/appstore/MeridianLauncherImportHost",
     "com/google/android/accessibility/talkback/appstore/MeridianLauncherRuntime",
     "com/google/android/accessibility/talkback/appstore/MeridianLauncherRuntimeHost",
