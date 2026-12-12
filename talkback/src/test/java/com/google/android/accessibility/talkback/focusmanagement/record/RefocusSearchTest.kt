@@ -18,9 +18,11 @@ package com.google.android.accessibility.talkback.focusmanagement.record
 
 import android.os.SystemClock
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.google.android.accessibility.utils.FocusFinder
+import com.google.android.accessibility.utils.FormFactorUtils
 import com.google.android.accessibility.utils.AccessibilityNode
 import java.time.Duration
 import org.junit.Assert.assertEquals
@@ -476,6 +478,49 @@ class RefocusSearchTest {
       uniqueId = id
       isClickable = true
     }
+
+  @Test
+  fun aDelayedEventFromAReboundViewCannotInheritTheEarlierAction() {
+    FormFactorUtils.initialize(RuntimeEnvironment.getApplication())
+    val history = newHistory()
+    val item = chatRow("Open", "row-a")
+    val action = FocusActionInfo.builder().build()
+    val now = SystemClock.uptimeMillis()
+    history.onImmediateAccessibilityFocusAction(item, action, now, null)
+    val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED)
+    event.eventTime = now
+    assertEquals(action, history.reader.getFocusActionInfoFromEvent(event, item))
+    item.uniqueId = "row-b"
+    assertNull(history.reader.getFocusActionInfoFromEvent(event, item))
+  }
+
+  @Test
+  fun anOldNodeWithANewIdentityCannotWinTheRefreshOrPathFallback() {
+    val root = Node("root")
+    val item = chatRow("Open", "action-a")
+    root.add(item)
+    val saved = record(item)
+    assertEquals(item, seekDuringRefocus(newHistory(), root, saved))
+    item.uniqueId = "action-b"
+    assertTrue(!saved.describesNode(item))
+    assertNull(seekDuringRefocus(newHistory(), root, saved))
+    val moved = chatRow("Open", "action-a")
+    root.add(moved)
+    assertEquals(moved, seekDuringRefocus(newHistory(), root, saved))
+  }
+
+  @Test
+  fun aReboundCollectionRowWithTheSameLabelIsNotAUniqueTextFallback() {
+    val root = Node("root")
+    val list = chatList()
+    val item = chatRow("Open", "row-a")
+    root.add(list)
+    list.add(item)
+    val saved = record(item)
+    item.uniqueId = "row-b"
+    assertNull(saved.findMatchingCollectionItem(root))
+    assertNull(seekDuringRefocus(newHistory(), root, saved))
+  }
 
   @Test
   fun aRecycledCollectionRowIsNotReturnedByUniqueId() {

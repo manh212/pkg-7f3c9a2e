@@ -366,14 +366,21 @@ public class FocusActionRecord {
     }
     Deadline deadline = Deadline.afterSearchTimeLimit();
     NodePathDescription path = getNodePathDescription(deadline);
-    return isCollectionPath(path)
-        ? path.findUniqueCollectionItem(root, focusedNode.getPackageName(), deadline)
-        : null;
+    if (!isCollectionPath(path)) return null;
+    AccessibilityNodeInfoCompat item =
+        path.findUniqueCollectionItem(root, focusedNode.getPackageName(), deadline);
+    return item != null && !conflictsWithRecordedIdentity(item) ? item : null;
   }
 
   private boolean isCollectionPath(NodePathDescription path) {
     return collectionItem || (deferredPath != null && !deferredPath.addSiblingContext
         && path.hasCollectionItemAncestor());
+  }
+
+  boolean conflictsWithRecordedIdentity(AccessibilityNodeInfoCompat node) {
+    if (uniqueId == null) return false;
+    String currentId = compoundPackageNameAndUniqueId(node);
+    return currentId != null && !uniqueId.equals(currentId);
   }
 
   private static boolean isCachedNodeReusable(
@@ -481,7 +488,7 @@ public class FocusActionRecord {
         recovery.refreshed.put(recorded, refreshed ? AccessibilityNode.takeOwnership(lastFocusedNode) : null);
         recovery.confirmed.put(recorded, refreshed ? lastFocusedNode : null);
       }
-      if (refreshed
+      if (refreshed && !focusActionRecord.conflictsWithRecordedIdentity(lastFocusedNode)
           && AccessibilityNodeInfoUtils.shouldFocusNode(lastFocusedNode)
           && isCachedNodeReusable(focusActionRecord, lastFocusedNode, deadline)) {
         LogUtils.d(
@@ -505,12 +512,18 @@ public class FocusActionRecord {
       @Nullable AccessibilityNodeInfoCompat nodeAtSamePosition =
           nodePath.findNodeToRefocus(root, focusFinder, searchDeadline, recovery);
       stopped.set(siblingDeadline.stopped() || searchDeadline.stopped());
+      if (nodeAtSamePosition != null
+          && focusActionRecord.conflictsWithRecordedIdentity(nodeAtSamePosition)) {
+        nodeAtSamePosition = null;
+      }
       boolean collection = focusActionRecord.isCollectionPath(nodePath);
       if (collection && (nodeAtSamePosition == null || !nodePath.matchesLeafText(nodeAtSamePosition))) {
         AccessibilityNodeInfoCompat matchingItem =
             nodePath.findUniqueCollectionItem(
                 root, lastFocusedNode.getPackageName(), searchDeadline);
-        if (matchingItem != null) return matchingItem;
+        if (matchingItem != null && !focusActionRecord.conflictsWithRecordedIdentity(matchingItem)) {
+          return matchingItem;
+        }
       }
       if (nodeAtSamePosition != null
           && ((collection && !nodePath.matchesLeafText(nodeAtSamePosition))
@@ -785,7 +798,8 @@ public class FocusActionRecord {
     if (!recorded.refresh()) {
       return false;
     }
-    if (!recorded.equals(node)) {
+    if (!recorded.equals(node) || conflictsWithRecordedIdentity(node)
+        || conflictsWithRecordedIdentity(recorded)) {
       return false;
     }
     return isCachedNodeReusable(this, recorded, Deadline.afterSearchTimeLimit());

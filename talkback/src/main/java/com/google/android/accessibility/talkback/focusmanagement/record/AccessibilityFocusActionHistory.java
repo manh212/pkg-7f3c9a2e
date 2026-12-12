@@ -659,6 +659,7 @@ public final class AccessibilityFocusActionHistory {
           || (best != null && action <= best.getActionTime())) continue;
       AccessibilityNodeInfoCompat candidate = record.getFocusedNode();
       if (candidate.getWindowId() == node.getWindowId() && candidate.equals(node)
+          && !record.conflictsWithRecordedIdentity(node)
           && (candidate.getPackageName() == null || node.getPackageName() == null
               || TextUtils.equals(candidate.getPackageName(), node.getPackageName()))) {
         best = record;
