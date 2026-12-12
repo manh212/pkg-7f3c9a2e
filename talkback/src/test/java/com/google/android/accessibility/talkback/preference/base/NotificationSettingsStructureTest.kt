@@ -61,7 +61,6 @@ class NotificationSettingsStructureTest {
         "pref_notification_words_screen" to "NotificationWordsFragment",
         "pref_notification_rules_screen" to "NotificationRulesFragment",
         "pref_notification_reading_advanced_screen" to "NotificationReadingAdvancedFragment",
-        "pref_notification_automation_settings" to "NotificationAutomationFragment",
       ),
       rowsOf(R.xml.notification_group_advanced_preferences)
         .map { it.first to it.second?.substringAfterLast('.') },
@@ -136,10 +135,9 @@ class NotificationSettingsStructureTest {
   }
 
   @Test
-  fun automationAndMonitorGroup_holdsAutomationAndFullScreenMonitor() {
+  fun automationAndMonitorGroup_holdsOnlyFullScreenMonitor() {
     assertEquals(
       listOf(
-        "pref_notification_automation_settings" to "NotificationAutomationFragment",
         "pref_full_screen_monitor" to "FullScreenMonitorSettingsFragment",
       ),
       rowsOf(R.xml.notification_group_automation_monitor_preferences)

@@ -118,13 +118,19 @@ class ControlSoundsSettingsTest {
   }
 
   @Test
-  fun threeDWithHeadphonesByDefault() {
+  fun legacySpeakRolesPreferenceStaysOff() {
+    prefs.edit().putBoolean(ControlSoundsSettings.PREF_SPEAK_ROLES, true).apply()
+    assertFalse(ControlSoundsSettings.speakRoles(prefs))
+  }
+
+  @Test
+  fun legacySpatialPreferencesKeepStereo() {
     assertEquals(
-      FeedbackController.SPATIAL_3D_WITH_HEADPHONES,
+      FeedbackController.SPATIAL_STEREO,
       ControlSoundsSettings.spatialMode(prefs),
     )
     prefs.edit().putString(ControlSoundsSettings.PREF_3D, ControlSoundsSettings.VALUE_3D_ALWAYS).apply()
-    assertEquals(FeedbackController.SPATIAL_3D, ControlSoundsSettings.spatialMode(prefs))
+    assertEquals(FeedbackController.SPATIAL_STEREO, ControlSoundsSettings.spatialMode(prefs))
     prefs.edit().putString(ControlSoundsSettings.PREF_3D, ControlSoundsSettings.VALUE_3D_NEVER).apply()
     assertEquals(FeedbackController.SPATIAL_STEREO, ControlSoundsSettings.spatialMode(prefs))
   }

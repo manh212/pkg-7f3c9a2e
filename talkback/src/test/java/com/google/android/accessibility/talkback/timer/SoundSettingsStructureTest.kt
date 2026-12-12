@@ -22,7 +22,7 @@ class SoundSettingsStructureTest {
   private val context: Context = RuntimeEnvironment.getApplication()
 
   @Test
-  fun soundScreen_isSevenSubScreensInOrder() {
+  fun soundScreen_hasDuckingSliderAndSectionsInOrder() {
     val rows = rowsOf(R.xml.sound_and_vibration_preferences)
     assertEquals(
       listOf(
@@ -30,6 +30,7 @@ class SoundSettingsStructureTest {
         "pref_sound_feedback_screen",
         "pref_sound_output_screen",
         "pref_use_audio_focus",
+        "pref_audio_ducking_percent",
         "pref_proximity",
         "pref_sound_themes",
         "pref_individual_feedback",
@@ -43,6 +44,7 @@ class SoundSettingsStructureTest {
         null,
         "SoundFeedbackFragment",
         "SoundOutputFragment",
+        null,
         null,
         null,
         "SoundThemesFragment",
@@ -72,7 +74,6 @@ class SoundSettingsStructureTest {
     assertEquals(
       listOf(
         "pref_audio_output_device",
-        "pref_speaker_devices",
         "pref_low_latency_audio",
       ),
       rowsOf(R.xml.sound_output_preferences).map { it.first },
@@ -82,7 +83,7 @@ class SoundSettingsStructureTest {
   @Test
   fun duckingScreen_holdsDuckingAndMuting() {
     assertEquals(
-      listOf("pref_use_audio_focus", "pref_proximity"),
+      listOf("pref_use_audio_focus", "pref_audio_ducking_percent", "pref_proximity"),
       rowsOf(R.xml.sound_ducking_preferences).map { it.first },
     )
   }
@@ -153,6 +154,7 @@ class SoundSettingsStructureTest {
         "pref_sound_feedback_screen",
         "pref_sound_output_screen",
         "pref_use_audio_focus",
+        "pref_audio_ducking_percent",
         "pref_proximity",
         "pref_sound_themes",
         "pref_individual_feedback",

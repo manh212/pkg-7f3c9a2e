@@ -84,16 +84,13 @@ class ReadingSettingsStructureTest {
   }
 
   @Test
-  fun readingTextScreen_hasSevenVisibleRowsPlusHiddenPunctuationSwitch() {
+  fun readingTextScreen_excludesRetiredFormattingAndPhoneticOptions() {
     val rows = rowsOf(R.xml.settings_group_reading_text)
 
     assertEquals(
       listOf(
         "pref_speech_text_options",
         context.getString(R.string.pref_capital_letters_key),
-        context.getString(R.string.pref_phonetic_letters_mode_key),
-        context.getString(R.string.pref_formatting_inline_key),
-        context.getString(R.string.pref_formatting_inline_detail_key),
         context.getString(R.string.pref_punctuation_key),
         context.getString(R.string.pref_punctuation_verbosity),
         context.getString(R.string.pref_emoji_speech_key),

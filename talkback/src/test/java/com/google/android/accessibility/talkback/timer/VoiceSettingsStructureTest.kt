@@ -35,7 +35,6 @@ class VoiceSettingsStructureTest {
       listOf(
         "pref_category_group_voice_key",
         "pref_tts_voice_profiles",
-        "pref_voice_language_screen",
         "pref_speech_dictionary_screen",
         "pref_voice_feature_voices_screen",
         "pref_category_voice_general_key",
@@ -50,7 +49,6 @@ class VoiceSettingsStructureTest {
       listOf(
         null,
         "VoiceProfilesFragment",
-        "VoiceLanguageFragment",
         "SpeechDictionaryFragment",
         "VoiceFeatureVoicesFragment",
         null,

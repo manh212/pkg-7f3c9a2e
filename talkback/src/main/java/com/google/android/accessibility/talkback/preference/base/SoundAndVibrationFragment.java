@@ -15,6 +15,8 @@
  */
 package com.google.android.accessibility.talkback.preference.base;
 
+import android.content.SharedPreferences;
+import android.os.Bundle;
 import androidx.fragment.app.FragmentActivity;
 import androidx.preference.Preference;
 import androidx.preference.TwoStatePreference;
@@ -27,8 +29,36 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 /** The sound and vibration settings: a landing page over the sound sub-screens. */
 public class SoundAndVibrationFragment extends TalkbackBaseFragment {
 
+  private SharedPreferences duckingPrefs;
+  private final SharedPreferences.OnSharedPreferenceChangeListener duckingListener =
+      (sharedPrefs, key) -> {
+        if (isAdded() && SoundDuckingFragment.isDuckingKey(this, key)) {
+          SoundDuckingFragment.updateDuckingControls(this, duckingPrefs);
+        }
+      };
+
   public SoundAndVibrationFragment() {
     super(R.xml.sound_and_vibration_preferences);
+  }
+
+  @Override
+  public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
+    super.onCreatePreferences(savedInstanceState, rootKey);
+    duckingPrefs = SharedPreferencesUtils.getSharedPreferences(requireContext());
+    SoundDuckingFragment.bindDuckingControls(this, duckingPrefs);
+  }
+
+  @Override
+  public void onResume() {
+    super.onResume();
+    duckingPrefs.registerOnSharedPreferenceChangeListener(duckingListener);
+    SoundDuckingFragment.updateDuckingControls(this, duckingPrefs);
+  }
+
+  @Override
+  public void onPause() {
+    super.onPause();
+    duckingPrefs.unregisterOnSharedPreferenceChangeListener(duckingListener);
   }
 
   @Override

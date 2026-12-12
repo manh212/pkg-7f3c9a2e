@@ -69,7 +69,6 @@ class NavigationSettingsStructureTest {
       listOf(
         "pref_lift_to_activate_key",
         "pref_single_tap",
-        "pref_fix_stuck_touch_exploration",
         "pref_speak_nav_bar_buttons",
         "pref_touch_stops_speech_key",
       ),

@@ -22,6 +22,7 @@ import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.media.AudioManager;
 import android.os.Bundle;
 import android.text.TextUtils;
+import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.SeekBarPreference;
 import androidx.preference.TwoStatePreference;
 import com.google.android.accessibility.talkback.R;
@@ -39,10 +40,8 @@ public class SoundDuckingFragment extends TalkBackPreferenceFragment {
         if (!isAdded()) {
           return;
         }
-        if (TextUtils.equals(key, getString(R.string.pref_use_audio_focus_key))
-            || TextUtils.equals(key, getString(R.string.pref_speech_stream_key))
-            || TextUtils.equals(key, MediaStreamDucker.PREF_AUDIO_DUCKING_PERCENT_KEY)) {
-          updateDuckingControls();
+        if (isDuckingKey(this, key)) {
+          updateDuckingControls(this, prefs);
         }
       };
 
@@ -59,7 +58,31 @@ public class SoundDuckingFragment extends TalkBackPreferenceFragment {
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
     super.onCreatePreferences(savedInstanceState, rootKey);
     prefs = SharedPreferencesUtils.getSharedPreferences(getContext());
-    SeekBarPreference slider = findPreference(MediaStreamDucker.PREF_AUDIO_DUCKING_PERCENT_KEY);
+    bindDuckingControls(this, prefs);
+  }
+
+  @Override
+  public void onResume() {
+    super.onResume();
+    prefs.registerOnSharedPreferenceChangeListener(sharedPreferenceChangeListener);
+    updateDuckingControls(this, prefs);
+  }
+
+  @Override
+  public void onPause() {
+    super.onPause();
+    prefs.unregisterOnSharedPreferenceChangeListener(sharedPreferenceChangeListener);
+  }
+
+  static boolean isDuckingKey(PreferenceFragmentCompat fragment, String key) {
+    return TextUtils.equals(key, fragment.getString(R.string.pref_use_audio_focus_key))
+        || TextUtils.equals(key, fragment.getString(R.string.pref_speech_stream_key))
+        || TextUtils.equals(key, MediaStreamDucker.PREF_AUDIO_DUCKING_PERCENT_KEY);
+  }
+
+  static void bindDuckingControls(
+      PreferenceFragmentCompat fragment, SharedPreferences prefs) {
+    SeekBarPreference slider = fragment.findPreference(MediaStreamDucker.PREF_AUDIO_DUCKING_PERCENT_KEY);
     if (slider != null) {
       slider.setOnPreferenceChangeListener(
           (preference, newValue) -> {
@@ -69,24 +92,12 @@ public class SoundDuckingFragment extends TalkBackPreferenceFragment {
             return true;
           });
     }
-    updateDuckingControls();
+    updateDuckingControls(fragment, prefs);
   }
 
-  @Override
-  public void onResume() {
-    super.onResume();
-    prefs.registerOnSharedPreferenceChangeListener(sharedPreferenceChangeListener);
-    updateDuckingControls();
-  }
-
-  @Override
-  public void onPause() {
-    super.onPause();
-    prefs.unregisterOnSharedPreferenceChangeListener(sharedPreferenceChangeListener);
-  }
-
-  private void updateDuckingControls() {
-    Context context = getContext();
+  static void updateDuckingControls(
+      PreferenceFragmentCompat fragment, SharedPreferences prefs) {
+    Context context = fragment.getContext();
     if (context == null || prefs == null) {
       return;
     }
@@ -99,23 +110,25 @@ public class SoundDuckingFragment extends TalkBackPreferenceFragment {
             R.string.pref_use_audio_focus_key,
             R.bool.pref_use_audio_focus_default);
 
-    TwoStatePreference duckSwitch = findPreference(getString(R.string.pref_use_audio_focus_key));
+    TwoStatePreference duckSwitch =
+        fragment.findPreference(fragment.getString(R.string.pref_use_audio_focus_key));
     if (duckSwitch != null) {
       duckSwitch.setEnabled(isAccessibilityStream);
       duckSwitch.setChecked(isAccessibilityStream && duckEnabled);
       duckSwitch.setSummary(
           isAccessibilityStream
               ? null
-              : getString(R.string.summary_audio_ducking_accessibility_stream_only));
+              : fragment.getString(R.string.summary_audio_ducking_accessibility_stream_only));
     }
 
-    SeekBarPreference slider = findPreference(MediaStreamDucker.PREF_AUDIO_DUCKING_PERCENT_KEY);
+    SeekBarPreference slider = fragment.findPreference(MediaStreamDucker.PREF_AUDIO_DUCKING_PERCENT_KEY);
     if (slider != null) {
       int percent =
           prefs.getInt(
               MediaStreamDucker.PREF_AUDIO_DUCKING_PERCENT_KEY,
               MediaStreamDucker.DEFAULT_DUCKING_PERCENT);
-      slider.setEnabled(isAccessibilityStream && duckEnabled);
+      slider.setVisible(duckSwitch != null);
+      slider.setEnabled(duckSwitch != null && isAccessibilityStream && duckEnabled);
       slider.setSummary(percent + "%");
     }
   }

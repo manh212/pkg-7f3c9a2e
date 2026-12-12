@@ -155,7 +155,7 @@ class OrganizedSettingsTest {
   }
 
   @Test
-  fun phoneticLetterModeLivesWithReadingTextOptions() {
+  fun retiredPhoneticLetterModeIsNotExposed() {
     val key = activity.getString(R.string.pref_phonetic_letters_mode_key)
     val reading = ReadingTextFragment()
     open(reading)
@@ -164,7 +164,8 @@ class OrganizedSettingsTest {
       R.string.pref_verbosity_preset_value_custom,
       R.string.pref_phonetic_letters_mode_key,
     )
-    assertTrue(reading.findPreference<ListPreference>(customKey) != null)
+    assertNull(reading.findPreference<Preference>(customKey))
+    assertNull(reading.findPreference<Preference>(key))
 
     val voice = TextToSpeechSettingsFragment()
     open(voice)
@@ -428,6 +429,7 @@ class OrganizedSettingsTest {
         landing.findPreference<Preference>("pref_sound_vibration_screen")?.fragment)
     }
     assertTrue(landing.findPreference<Preference>(activity.getString(R.string.pref_use_audio_focus_key)) is TwoStatePreference)
+    assertTrue(landing.findPreference<Preference>("pref_audio_ducking_percent") is androidx.preference.SeekBarPreference)
     val proximity = landing.findPreference<Preference>(activity.getString(R.string.pref_proximity_key))
     if (FeatureSupport.supportProximitySensor(activity)) {
       assertTrue(proximity is TwoStatePreference)

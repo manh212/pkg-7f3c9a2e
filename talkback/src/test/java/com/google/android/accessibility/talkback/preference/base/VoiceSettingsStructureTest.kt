@@ -29,7 +29,7 @@ class VoiceSettingsStructureTest {
 
     // Core single-responsibility sections
     assertNotNull(fragment.findPreference<Preference>(activity.getString(R.string.pref_voice_profiles_screen_key)))
-    assertNotNull(fragment.findPreference<Preference>(activity.getString(R.string.pref_voice_language_screen_key)))
+    assertNull(fragment.findPreference<Preference>(activity.getString(R.string.pref_voice_language_screen_key)))
     assertNotNull(fragment.findPreference<Preference>("pref_speech_dictionary_screen"))
     assertNotNull(fragment.findPreference<Preference>(activity.getString(R.string.pref_voice_feature_voices_screen_key)))
 
