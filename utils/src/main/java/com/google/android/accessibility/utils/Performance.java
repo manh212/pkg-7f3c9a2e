@@ -303,6 +303,10 @@ public class Performance {
     return LatencyExperiments.Feature.TRACE.enabled() || navigationMeasurementActive;
   }
 
+  public boolean recordsNavigationStages() {
+    return computeStatsEnabled || navigationTraceEnabled();
+  }
+
   public boolean isMeasuringNavigation() {
     return navigationTraceEnabled();
   }
@@ -320,15 +324,19 @@ public class Performance {
   }
 
   public void onNavigationPcmCacheResult(String utterance, boolean hit) {
-    if (navigationTraceEnabled()) navigationLatency.cacheResult(utterance, hit);
+    if (recordsNavigationStages()) navigationLatency.cacheResult(utterance, hit);
   }
 
   public void onNavigationMotionEnd(EventId eventId, long uptimeMs) {
     if (navigationTrackingEnabled()) navigationLatency.motionEnd(eventId, uptimeMs);
   }
 
+  public void onCommandSoundSubmitted(EventId eventId, long uptimeMs) {
+    if (recordsNavigationStages()) navigationLatency.commandSoundSubmitted(eventId, uptimeMs);
+  }
+
   public void onNavigationStage(EventId eventId, String stage) {
-    if (navigationTraceEnabled()) {
+    if (recordsNavigationStages()) {
       navigationLatency.stage(eventId, NavigationLatency.Stage.valueOf(stage));
     }
   }
@@ -338,7 +346,7 @@ public class Performance {
   }
 
   public void onNavigationFailed(EventId eventId, String reason) {
-    if (navigationTraceEnabled()) navigationLatency.failed(eventId, reason);
+    if (recordsNavigationStages()) navigationLatency.failed(eventId, reason);
   }
 
   public long[] beginNavigationWork() {
@@ -358,19 +366,19 @@ public class Performance {
   }
 
   public void onFirstSoundPcm(String utterance, long uptimeMs) {
-    if (navigationTraceEnabled()) {
+    if (recordsNavigationStages()) {
       navigationLatency.audio(utterance, NavigationLatency.Stage.FIRST_SOUND_PCM, uptimeMs);
     }
   }
 
   public void onFirstSoundSubmitted(String utterance, long uptimeMs) {
-    if (navigationTraceEnabled()) {
+    if (recordsNavigationStages()) {
       navigationLatency.audio(utterance, NavigationLatency.Stage.SOUND_SUBMITTED, uptimeMs);
     }
   }
 
   public void onFirstSoundHeard(String utterance, long uptimeMs) {
-    if (navigationTraceEnabled()) {
+    if (recordsNavigationStages()) {
       navigationLatency.audio(utterance, NavigationLatency.Stage.SOUND_HEARD, uptimeMs);
     }
   }
@@ -481,7 +489,14 @@ public class Performance {
     FRAGMENTS_PREPARED,
     ITEMS_PREPARED,
     FRAGMENTS_SPOKEN,
-    ITEMS_SPOKEN
+    ITEMS_SPOKEN,
+    RECHECK_REUSED,
+    DIFFERENT_CONTEXT,
+    DIFFERENT_WRAP,
+    PREDICTION_SUPERSEDED,
+    LIVE_ADJACENT,
+    READER_FAILED,
+    SKIPPED_DYNAMIC
   }
 
   private final long[] preparedSpeechWork = new long[PreparedSpeechWork.values().length];

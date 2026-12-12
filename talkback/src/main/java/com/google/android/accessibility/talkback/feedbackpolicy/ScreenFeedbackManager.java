@@ -152,13 +152,12 @@ public class ScreenFeedbackManager
     private int window = WINDOW_ID_NONE;
     private long started = -1;
     private String title = "";
-    private @Nullable String item;
-    private int target;
+    private final java.util.Map<Integer, String> items = new java.util.LinkedHashMap<>();
 
     void clear() {
       started = -1;
       title = "";
-      item = null;
+      items.clear();
     }
 
     boolean active(int id, long now) {
@@ -175,7 +174,7 @@ public class ScreenFeedbackManager
       window = id;
       started = now;
       title = name.toString();
-      item = null;
+      items.clear();
       return true;
     }
 
@@ -185,9 +184,11 @@ public class ScreenFeedbackManager
         return false;
       }
       if (TextUtils.equals(title, speech)
-          || (target == node && TextUtils.equals(item, speech))) return true;
-      target = node;
-      item = speech.toString();
+          || TextUtils.equals(items.get(node), speech)) return true;
+      if (items.size() >= 8 && !items.containsKey(node)) {
+        items.remove(items.keySet().iterator().next());
+      }
+      items.put(node, speech.toString());
       return false;
     }
   }

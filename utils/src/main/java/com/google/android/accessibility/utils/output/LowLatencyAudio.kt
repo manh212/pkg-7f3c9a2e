@@ -75,6 +75,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   private val clips = ArrayList<PlayingClip>()
   private val streams = ArrayDeque<SpeechStream>()
   private val startingStreams = ArrayList<SpeechStream>()
+  private val startingCues = ArrayList<Performance.EventId>()
   private val soundStartingStreams = ArrayList<SpeechStream>()
   private val gapCounts = LongArray(SpeechGapTracker.Kind.values().size)
   private val gapTotalMs = LongArray(SpeechGapTracker.Kind.values().size)
@@ -251,7 +252,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     }
   }
 
-  private class PlayingClip(val clip: Clip, val left: Float, val right: Float, val step: Double) {
+  private class PlayingClip(val clip: Clip, val left: Float, val right: Float, val step: Double,
+      var cue: Performance.EventId?) {
     var position = 0.0
   }
 
@@ -270,14 +272,15 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   }
 
   /** Plays [clip] at [left] and [right] volumes from 0 to 1, and [rate], 1 for its own speed. */
-  fun play(clip: Clip, left: Float, right: Float, rate: Float) {
+  @JvmOverloads
+  fun play(clip: Clip, left: Float, right: Float, rate: Float, cue: Performance.EventId? = null) {
     // A clip made for a player at another rate, before this one replaced it, still plays in tune.
     // A NaN rate would never reach the clip's end, and a NaN volume would fill every burst.
     val speed = if (rate.isFinite()) rate.toDouble().coerceIn(0.25, 4.0) else 1.0
     val step = speed * clip.rate / sampleRate
     synchronized(lock) {
       if (released || broken) return
-      clips += PlayingClip(clip, finiteVolume(left), finiteVolume(right), step)
+      clips += PlayingClip(clip, finiteVolume(left), finiteVolume(right), step, cue)
       wake()
     }
   }
@@ -592,7 +595,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     /** Mixes this stream's next frames into [out], and returns whether it has more to play. */
     internal fun mixInto(out: FloatArray, frames: Int): Boolean {
       var written = 0
-      val traceOnset = Performance.getInstance().isMeasuringNavigation()
+      val traceOnset = Performance.getInstance().recordsNavigationStages()
       while (written < frames && pending.isNotEmpty()) {
         val head = pending.peekFirst()!!
         val available = head.size / 2 - headOffset
@@ -1202,10 +1205,12 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       val currentNative: NativeAAudioOutput?
       val output: AudioTrack?
       val starts: List<SpeechStream>
+      val cueStarts: List<Performance.EventId>
       val soundStarts: List<SpeechStream>
       val burstAudible: Boolean
       synchronized(lock) {
         startingStreams.clear()
+        startingCues.clear()
         soundStartingStreams.clear()
         currentNative = nativeOutput
         output = track
@@ -1303,6 +1308,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         }
         primed = true
         starts = startingStreams.toList()
+        cueStarts = startingCues.toList()
         soundStarts = soundStartingStreams.toList()
         burstAudible = buffer.any { it != 0f }
         if (idle) idleFrames += burstFrames
@@ -1317,6 +1323,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         consecutiveGiveUps = 0
         BatteryUsageTracker.onAudioBurstUs(burstAudible, burstFrames * 1_000_000L / sampleRate)
         val submittedAt = SystemClock.uptimeMillis()
+        for (cue in cueStarts) {
+          callbacks.execute { Performance.getInstance().onCommandSoundSubmitted(cue, submittedAt) }
+        }
         for (stream in starts) {
           callbacks.execute { stream.reportAudioSubmitted(submittedAt) }
         }
@@ -1853,9 +1862,17 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         val fraction = (position - index).toFloat()
         val at = index * channels
         val after = next * channels
-        out[i * 2] += (frames[at] * (1 - fraction) + frames[after] * fraction) * playing.left
-        out[i * 2 + 1] +=
+        val leftSample = (frames[at] * (1 - fraction) + frames[after] * fraction) * playing.left
+        val rightSample =
           (frames[at + right] * (1 - fraction) + frames[after + right] * fraction) * playing.right
+        val cue = playing.cue
+        if (cue != null && (leftSample != 0f || rightSample != 0f) &&
+            leftSample.isFinite() && rightSample.isFinite()) {
+          startingCues += cue
+          playing.cue = null
+        }
+        out[i * 2] += leftSample
+        out[i * 2 + 1] += rightSample
         playing.position += playing.step
       }
       if (!(playing.position < total)) iterator.remove()

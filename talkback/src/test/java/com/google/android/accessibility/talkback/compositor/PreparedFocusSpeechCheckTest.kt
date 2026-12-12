@@ -251,4 +251,28 @@ class PreparedFocusSpeechCheckTest {
     }
     assertNull(NodeFingerprint.of(compat(row)))
   }
+
+  @Test fun manualFocusPreservesVerifiedNeighborsAndRejectsRecycledRows() {
+    val feature = LatencyExperiments.Feature.SCOPED_CACHE
+    val previous = feature.enabled()
+    LatencyExperiments.setEnabled(feature, true)
+    try {
+      val window = android.view.accessibility.AccessibilityWindowInfo()
+      shadowOf(window).setId(72)
+      shadowOf(row).setAccessibilityWindowInfo(window)
+      shadowOf(list).setAccessibilityWindowInfo(window)
+      prepare()
+      PreparedFocusSpeech.onUnpreparedFocus(compat(list))
+      assertFalse(PreparedFocusSpeech.has(compat(row)))
+      assertNotNull(PreparedFocusSpeech.peek(compat(row)))
+      PreparedFocusSpeech.onUnpreparedFocus(compat(list))
+      title.text = "Bluetooth"
+      assertNull(PreparedFocusSpeech.take(compat(row)))
+      prepare()
+      PreparedFocusSpeech.onUnpreparedFocus(null)
+      assertNull(PreparedFocusSpeech.peek(compat(row)))
+    } finally {
+      LatencyExperiments.setEnabled(feature, previous)
+    }
+  }
 }

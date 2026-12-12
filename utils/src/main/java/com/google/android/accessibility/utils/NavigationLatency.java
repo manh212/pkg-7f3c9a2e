@@ -14,6 +14,7 @@ final class NavigationLatency {
   enum Stage {
     RESPONSE, COMPOSED, QUEUED, FIRST_PCM, AUDIO_SUBMITTED, TTS_START,
     PIVOT_READY, ORDER_READY, ACTION_RESULT, SCROLL_REQUEST, SCROLL_READY,
+    SCROLL_DEFERRED, SCROLL_RESUMED, SCROLL_TARGET, HAPTIC_SENT, CUE_SUBMITTED, CUE_POOL_ACCEPTED,
     FIRST_SOUND_PCM, SOUND_SUBMITTED, SOUND_HEARD, CUE_REQUEST, CUE_DISPATCHED
   }
   private static final int MAX_LINKS = 1024;
@@ -191,6 +192,10 @@ final class NavigationLatency {
     }
   }
 
+  synchronized void commandSoundSubmitted(EventId eventId, long uptimeMs) {
+    record(events.get(eventId), Stage.CUE_SUBMITTED, uptimeMs);
+  }
+
   synchronized void stage(EventId eventId, Stage stage) {
     record(events.get(eventId), stage, clock.getAsLong());
   }
@@ -301,7 +306,10 @@ final class NavigationLatency {
     if (!splitValues.isEmpty()) {
       logger.log("== Navigation latency split (Native vs WebView) ==");
       Stage[] keyStages = {
-        Stage.COMPOSED, Stage.QUEUED, Stage.FIRST_PCM, Stage.AUDIO_SUBMITTED, Stage.RESPONSE
+        Stage.COMPOSED, Stage.QUEUED, Stage.FIRST_PCM, Stage.AUDIO_SUBMITTED, Stage.RESPONSE,
+        Stage.SCROLL_DEFERRED, Stage.SCROLL_RESUMED, Stage.SCROLL_REQUEST, Stage.SCROLL_READY,
+        Stage.SCROLL_TARGET,
+        Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD
       };
       for (Map.Entry<String, Statistics[]> entry : splitValues.entrySet()) {
         for (Stage stage : keyStages) {

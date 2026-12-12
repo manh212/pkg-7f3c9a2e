@@ -1586,8 +1586,12 @@ public class TalkBackService extends AccessibilityServiceCompat
       AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
       if (source != null) {
         try {
-          if (TraversalTreeCache.orderForPrediction(source) == null) {
-            AsyncTraversalOrder.warm(event.getWindowId(), () -> rootOfWindow(event.getWindowId()));
+          int windowId = event.getWindowId();
+          if (!com.google.android.accessibility.utils.WebInterfaceUtils.supportsWebActions(source)
+              && !TraversalTreeCache.shouldUseLiveTraversal(windowId)
+              && !FocusProcessorForLogicalNavigation.swipeScrollPending()
+              && TraversalTreeCache.orderForPrediction(source) == null) {
+            AsyncTraversalOrder.warm(windowId, () -> rootOfWindow(windowId));
           }
         } finally {
           source.recycle();
@@ -2759,7 +2763,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       return;
     }
     performance.onNavigationStage(eventId, "CUE_REQUEST");
-    feedbackController.playAuditory(R.raw.focus, eventId);
+    feedbackController.playCommandSound(R.raw.focus, eventId);
     feedbackController.playHaptic(R.array.view_hovered_pattern, eventId);
     performance.onNavigationStage(eventId, "CUE_DISPATCHED");
   }

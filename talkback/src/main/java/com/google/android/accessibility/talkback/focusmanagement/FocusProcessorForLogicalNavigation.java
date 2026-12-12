@@ -328,6 +328,27 @@ public class FocusProcessorForLogicalNavigation {
     nativeScrollPosition = null;
   }
 
+  private record VisibleRange(
+      AccessibilityNodeInfoCompat list, int first, int last, int total, int x, int y) {}
+
+  private @Nullable VisibleRange priorRange;
+  private @Nullable VisibleRange observedRange;
+  private boolean observedRangeChange;
+
+  private void noteRange(AccessibilityEvent event, ScrollTrack track) {
+    if (scrollCallback != track.callback || event.getFromIndex() < 0
+        || event.getToIndex() < event.getFromIndex()
+        || event.getToIndex() >= event.getItemCount()) return;
+    VisibleRange range = new VisibleRange(track.scrollable, event.getFromIndex(), event.getToIndex(),
+        event.getItemCount(), event.getScrollX(), event.getScrollY());
+    if (observedRange != null && !observedRange.equals(range)) observedRangeChange = true;
+    observedRange = range;
+  }
+
+  static boolean repeatedStillRange(int attempt, boolean unchanged, int dy, boolean moved) {
+    return attempt > 0 && unchanged && dy == 0 && !moved;
+  }
+
   private @Nullable ScrollTrack waitingForItems;
 
   static boolean relevantListMotion(boolean knownOtherSource, int dx, int dy) {
@@ -337,11 +358,14 @@ public class FocusProcessorForLogicalNavigation {
   private boolean acceptsListMotion(AccessibilityEvent event, int dx, int dy) {
     ScrollTrack track = waitingForItems;
     if (track == null || track.callback != scrollCallback) return true;
+    if (event.getEventTime() > 0 && event.getEventTime() < scrollWindowSetUptime) return false;
     AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
     try {
       boolean other = source != null && !source.equals(track.scrollable)
           && !source.equals(track.itemParent);
-      return relevantListMotion(other, dx, dy);
+      if (!relevantListMotion(other, dx, dy)) return false;
+      if (source != null) noteRange(event, track);
+      return true;
     } finally {
       if (source != null) source.recycle();
     }
@@ -963,6 +987,7 @@ public class FocusProcessorForLogicalNavigation {
           if (intermediate == null || nextInSwipeBatch(intermediate, next.first, order) == null) {
             break;
           }
+          Performance.getInstance().onNavigationStage(next.second, "SCROLL_RESUMED");
           deferredNavigations.remove();
           pivot = intermediate;
           navigationAction = next.first;
@@ -1015,13 +1040,15 @@ public class FocusProcessorForLogicalNavigation {
       return false;
     }
     if (deferredNavigations.size() >= MAX_DEFERRED_NAVIGATIONS) {
+      Performance.getInstance().onNavigationFailed(eventId, "scroll_queue_full");
       LogUtils.d(TAG, "Dropping a swipe: %d swipes already wait.", MAX_DEFERRED_NAVIGATIONS);
       return true;
     }
     LogUtils.d(TAG, "Swipe waits for the list to show the item of the swipe before it.");
+    Performance.getInstance().onNavigationStage(eventId, "SCROLL_DEFERRED");
     deferredNavigations.add(Pair.create(navigationAction, eventId));
     if (deferredNavigations.size() == 1) {
-      earlyScrollCheckHandler.postDelayed(this::runDeferredNavigations, FRAME_MS);
+      scheduleQueuedSwipes(FRAME_MS);
     }
     return true;
   }
@@ -1035,20 +1062,29 @@ public class FocusProcessorForLogicalNavigation {
             || pendingScrollSearchSerial == navigationSerial);
   }
 
+  private final Runnable resumeQueuedSwipes = this::runDeferredNavigations;
+
+  private void scheduleQueuedSwipes(long delay) {
+    if (deferredNavigations.isEmpty()) return;
+    earlyScrollCheckHandler.removeCallbacks(resumeQueuedSwipes);
+    earlyScrollCheckHandler.postDelayed(resumeQueuedSwipes, delay);
+  }
+
   private void runDeferredNavigations() {
     if (deferredNavigations.isEmpty()) {
       return;
     }
     if (isSwipeScrollPending()) {
-      earlyScrollCheckHandler.postDelayed(this::runDeferredNavigations, FRAME_MS);
+      scheduleQueuedSwipes(FRAME_MS);
       return;
     }
     Pair<NavigationAction, EventId> next = deferredNavigations.poll();
+    Performance.getInstance().onNavigationStage(next.second, "SCROLL_RESUMED");
     LogUtils.d(TAG, "Running a swipe that waited for the list.");
     navigationSerial++;
     runNavigationAction(next.first, next.second, true);
     if (!deferredNavigations.isEmpty()) {
-      earlyScrollCheckHandler.postDelayed(this::runDeferredNavigations, FRAME_MS);
+      scheduleQueuedSwipes(FRAME_MS);
     }
   }
 
@@ -2446,15 +2482,18 @@ public class FocusProcessorForLogicalNavigation {
     if (traversalStrategy instanceof SimpleTraversalStrategy) {
       TraversalStrategy localOrder = traversalStrategy;
       long revision = TraversalTreeCache.revision();
+      long started = SystemClock.uptimeMillis();
       try {
-        target = TraversalBudget.run(SystemClock.uptimeMillis() + 100, () ->
+        target = TraversalBudget.run(started + 8, () ->
             TraversalStrategyUtils.searchFocus(localOrder, pivot, searchDirection,
                 Filter.node(node -> {
                   TraversalBudget.check();
                   return nodeFilter.accept(node);
                 })));
       } catch (CancellationException exhausted) {
-        slowPrediction = new SlowPrediction(pivot, searchDirection, targetType, revision);
+        if (SystemClock.uptimeMillis() - started >= 100) {
+          slowPrediction = new SlowPrediction(pivot, searchDirection, targetType, revision);
+        }
         noteNoTarget(PreparedSpeechWork.NO_TARGET_SEARCH_EMPTY);
         return null;
       }
@@ -4952,6 +4991,8 @@ public class FocusProcessorForLogicalNavigation {
     // Use SCROLL_TIMEOUT_LONG_MS since auto scroll may find some scrollable containers that request
     // a longer time to finish the scrolling action(like home screen), a short timeout will make
     // TalkBack detects the scroll action always fail, even through it's actually success.
+    Performance.getInstance().onNavigationDetail(
+        eventId, "scroll_attempt", navigationAction.autoScrollAttempt + 1);
     Performance.getInstance().onNavigationStage(eventId, "SCROLL_REQUEST");
     boolean scrolled =
         performScrollActionInternal(
@@ -5069,6 +5110,8 @@ public class FocusProcessorForLogicalNavigation {
     boolean roomBefore;
 
     long lastItemPoll = -1;
+    long lastFullSearch = -1;
+    boolean wakePosted;
     int polledEvents = -1;
 
     /** When the list's items were last read, in {@link SystemClock#uptimeMillis()}. */
@@ -5265,14 +5308,18 @@ public class FocusProcessorForLogicalNavigation {
       }
     }
     if (next == null) {
-      readListAgain(list);
-      // Prefetch can span frames; use the list's current child IDs for the reading order.
-      if (!list.refresh()) {
+      if (!movingListSearchDue(elapsed, track.lastFullSearch, childrenChanged)) return false;
+      track.lastFullSearch = elapsed;
+      if (!list.equals(track.itemParent) && !list.refresh()) return false;
+      TraversalStrategy localTraversalStrategy;
+      try {
+        localTraversalStrategy = TraversalBudget.run(
+            SystemClock.uptimeMillis() + POLL_FRAME_MS,
+            () -> TraversalStrategyUtils.getTraversalStrategy(
+                list, focusFinder, sourceAction.searchDirection));
+      } catch (CancellationException exhausted) {
         return false;
       }
-      TraversalStrategy localTraversalStrategy =
-          TraversalStrategyUtils.getTraversalStrategy(
-              list, focusFinder, sourceAction.searchDirection);
       Filter<AccessibilityNodeInfoCompat> nodeFilter =
           NavigationTarget.createNodeFilter(
               sourceAction.targetType, localTraversalStrategy.getSpeakingNodesCache());
@@ -5340,6 +5387,8 @@ public class FocusProcessorForLogicalNavigation {
     if (scrollCallback == track.callback) {
       scrollCallback = null;
     }
+    Performance.getInstance().onNavigationStage(track.eventId, "SCROLL_TARGET");
+    scheduleQueuedSwipes(0);
     int serial = navigationSerial;
     int startDeltaSum = scrollStartDeltaSumY;
     earlyScrollCheckHandler.postDelayed(
@@ -5870,13 +5919,18 @@ public class FocusProcessorForLogicalNavigation {
 
   private void scheduleTrackScroll(ScrollTrack track, long delayMs) {
     waitingForItems = track.watchItems ? track : null;
-    final Runnable tick = () -> trackScroll(track);
+    final Runnable tick = () -> {
+      track.wakePosted = false;
+      trackScroll(track);
+    };
     activeScrollWakeup =
         () -> {
           if (scrollCallback != track.callback) {
             activeScrollWakeup = null;
             return;
           }
+          if (track.wakePosted) return;
+          track.wakePosted = true;
           earlyScrollCheckHandler.removeCallbacks(tick);
           earlyScrollCheckHandler.post(tick);
         };
@@ -5890,6 +5944,10 @@ public class FocusProcessorForLogicalNavigation {
   static boolean shouldPollItemsWhileScrolling(
       @ListState int state, boolean pivotFillsList, int events) {
     return state == LIST_MOVING && !(pivotFillsList && events == 0);
+  }
+
+  static boolean movingListSearchDue(long elapsed, long last, boolean changed) {
+    return last < 0 || elapsed - last >= (changed ? LOOK_AGAIN_MS : 3 * LOOK_AGAIN_MS);
   }
 
   static boolean pollDue(long now, long last, int events, int previousEvents) {
@@ -5958,6 +6016,12 @@ public class FocusProcessorForLogicalNavigation {
         return;
       }
       int deltaY = scrollDeltaSumY - scrollStartDeltaSumY;
+      Performance.getInstance().onNavigationDetail(track.eventId, "scroll_events", events);
+      Performance.getInstance().onNavigationDetail(track.eventId, "scroll_delta_y", deltaY);
+      if (observedRange != null) {
+        Performance.getInstance().onNavigationDetail(track.eventId, "scroll_first", observedRange.first());
+        Performance.getInstance().onNavigationDetail(track.eventId, "scroll_last", observedRange.last());
+      }
       learnPage(
           track.scrollable,
           Math.abs(deltaY),
@@ -5973,7 +6037,7 @@ public class FocusProcessorForLogicalNavigation {
       listSettled = true;
       track.scrollable.refresh();
       readListAgain(track.scrollable);
-      onAutoScrolled(track.scrollable, track.eventId, /* scrollDeltaX= */ 0, deltaY != 0 ? deltaY : 1);
+      onAutoScrolled(track.scrollable, track.eventId, 0, deltaY);
       return;
     }
     long interval = TRACK_CHECK_MS;
@@ -7170,6 +7234,8 @@ public class FocusProcessorForLogicalNavigation {
         }
       } else if (setAccessibilityFocusInternal(candidate, callback.sourceAction, eventId)) {
         scrollCallback = null;
+        Performance.getInstance().onNavigationStage(eventId, "SCROLL_TARGET");
+        scheduleQueuedSwipes(0);
         return;
       }
     }
@@ -7230,8 +7296,7 @@ public class FocusProcessorForLogicalNavigation {
     if (scrollCallback != null) {
       AccessibilityNodeInfoCompat currentFocus =
           accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
-      final AutoScrollCallback autoScrollCallback = scrollCallback;
-      scrollCallback = null;
+      final AutoScrollCallback autoScrollCallback = detachScrollCallback();
       if (currentFocus == null
           || currentFocus.equals(autoScrollCallback.pivot)
           || fellToContainer(currentFocus, scrolledNode, autoScrollCallback.pivot)) {
@@ -7267,14 +7332,26 @@ public class FocusProcessorForLogicalNavigation {
     return false;
   }
 
+  private AutoScrollCallback detachScrollCallback() {
+    AutoScrollCallback previous = scrollCallback;
+    scrollCallback = null;
+    if (trackedCallback == previous) {
+      trackedCallback = null;
+      waitingForItems = null;
+      activeScrollWakeup = null;
+    }
+    scheduleQueuedSwipes(0);
+    return previous;
+  }
+
   /** Determines feedback for auto-scroll failure after directional-navigation action. */
   public void onAutoScrollFailed(@NonNull AccessibilityNodeInfoCompat scrolledNode) {
     if (scrollCallback != null && scrollCallback.indexedRowMove != null) {
       return;
     }
     if (scrollCallback != null) {
-      scrollCallback.onAutoScrollFailed(scrolledNode);
-      scrollCallback = null;
+      AutoScrollCallback failed = detachScrollCallback();
+      failed.onAutoScrollFailed(scrolledNode);
     } else {
       resetScrollRecord(EVENT_ID_UNTRACKED);
     }
@@ -7635,6 +7712,7 @@ public class FocusProcessorForLogicalNavigation {
         () -> {
           if (pendingScrollSearchSerial == serial) {
             pendingScrollSearchSerial = -1;
+            scheduleQueuedSwipes(0);
           }
           if (serial != navigationSerial) {
             return;
@@ -7726,10 +7804,12 @@ public class FocusProcessorForLogicalNavigation {
     // that was never focused. Declared here (outside the nodeToFocus == null block) because
     // the settle check and the final focus target below also use it as the pivot.
     AccessibilityNodeInfoCompat searchPivot = focusBeforeScroll;
+    boolean repeatedRange = repeatedStillRange(sourceAction.autoScrollAttempt,
+        observedRange != null && observedRange.equals(priorRange),
+        scrollDeltaSumY - scrollStartDeltaSumY, observedRangeChange || sourceAction.isPrevScrolled);
     boolean hadScrollMovementBeforeOrder =
-        sourceAction.isPrevScrolled
-            || (scrollDeltaSumY != scrollStartDeltaSumY)
-            || (scrollEventCount != scrollStartEventCount);
+        !repeatedRange && (sourceAction.isPrevScrolled
+            || scrollDeltaSumY != scrollStartDeltaSumY || scrollEventCount != scrollStartEventCount);
     boolean skipOrderBuild =
         nodeToFocus == null
             && validAccessibilityFocus
@@ -7845,10 +7925,7 @@ public class FocusProcessorForLogicalNavigation {
         long settleBudgetMs =
             pivotFillsList ? MAX_FILLS_LIST_SETTLE_MS : MAX_AUTO_SCROLL_SETTLE_MS;
         boolean withinSettleBudget = (nowUptime - lastAutoScrollUptime) < settleBudgetMs;
-        boolean hadScrollMovement =
-            sourceAction.isPrevScrolled
-                || (scrollDeltaSumY != scrollStartDeltaSumY)
-                || (scrollEventCount != scrollStartEventCount);
+        boolean hadScrollMovement = hadScrollMovementBeforeOrder;
         boolean pivotMoved = !previousRect.equals(newRect);
         boolean fillingListStillScrolling =
             !pivotMoved
@@ -7973,7 +8050,9 @@ public class FocusProcessorForLogicalNavigation {
       ensureOnScreenInternal(scrolledNode, nodeToFocus, eventId);
     }
 
-    setAccessibilityFocusInternal(nodeToFocus, navigationAction, eventId);
+    if (setAccessibilityFocusInternal(nodeToFocus, navigationAction, eventId)) {
+      Performance.getInstance().onNavigationStage(eventId, "SCROLL_TARGET");
+    }
   }
 
   @VisibleForTesting
@@ -8231,6 +8310,9 @@ public class FocusProcessorForLogicalNavigation {
       parent.checkOneEventScroll();
       // Each callback is created as its scroll starts. See listStillMoving().
       parent.lastAutoScrollUptime = SystemClock.uptimeMillis();
+      parent.priorRange = sourceAction.autoScrollAttempt > 0 ? parent.observedRange : null;
+      parent.observedRange = null;
+      parent.observedRangeChange = false;
       parent.scrollStartEventCount = scrollEventCount;
       parent.scrollStartDeltaSumY = scrollDeltaSumY;
       parent.listSettled = false;

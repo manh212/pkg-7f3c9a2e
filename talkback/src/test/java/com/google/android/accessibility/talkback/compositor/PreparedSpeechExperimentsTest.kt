@@ -92,4 +92,19 @@ class PreparedSpeechExperimentsTest {
     assertNull(PreparedFocusSpeech.peek(target, NavigationTarget.TARGET_DEFAULT))
     event.recycle()
   }
+
+  @Test fun predictedTextRequiresMatchingOriginGranularityAndWrap() {
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.FRESH_PREPARED, true)
+    val target = AccessibilityNodeInfoCompat.wrap(AccessibilityNodeInfo.obtain())
+    val origin = PreparedFocusSpeech.Origin(target.windowId, true, 3, "Inbox")
+    val heading = NavigationTarget.TARGET_HEADING
+    PreparedFocusSpeech.putSnapshot(target, EventFeedback.builder().build(), "", heading, 0,
+      PreparedFocusSpeech.changeCount(), NodeFingerprint.of(target), origin)
+    assertNull(PreparedFocusSpeech.takeForNavigation(target, heading, 0, origin.copy(title = "Sent")))
+    assertNull(PreparedFocusSpeech.takeForNavigation(target, heading, 0, origin.copy(inList = false)))
+    assertNull(PreparedFocusSpeech.takeForNavigation(target, NavigationTarget.TARGET_DEFAULT, 0, origin))
+    assertNull(PreparedFocusSpeech.takeForNavigation(target, heading, 1, origin))
+    assertNotNull(PreparedFocusSpeech.takeForNavigation(target, heading, 0, origin))
+    assertNull(PreparedFocusSpeech.takeForNavigation(target, heading, 0, origin))
+  }
 }

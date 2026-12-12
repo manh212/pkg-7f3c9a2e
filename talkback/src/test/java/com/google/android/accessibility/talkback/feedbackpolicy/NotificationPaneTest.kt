@@ -75,4 +75,15 @@ class NotificationPaneTest {
     assertTrue(cue.begin(100L, 2))
     assertTrue(cue.begin(101L, 2))
   }
+
+  @Test fun homeInterleavedAnnouncementsRespectNodeContentAndManualFocus() {
+    val speech = ScreenFeedbackManager.WindowSpeech()
+    assertTrue(speech.begin(1, "Home", 1000))
+    assertFalse(speech.repeat(1, 4, "Mail", false, 1001))
+    assertFalse(speech.repeat(1, 5, "Phone", false, 1020))
+    assertTrue(speech.repeat(1, 4, "Mail", false, 1030))
+    assertFalse(speech.repeat(1, 4, "Mail 2", false, 1050))
+    assertFalse(speech.repeat(1, 4, "Mail 2", true, 1060))
+    assertFalse(speech.repeat(1, 5, "Phone", false, 1070))
+  }
 }

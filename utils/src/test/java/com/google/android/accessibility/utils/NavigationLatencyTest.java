@@ -235,4 +235,30 @@ public class NavigationLatencyTest {
     performance.linkFeedbackEvent(focus, null);
     assertFalse(performance.hasNavigationCue(focus));
   }
+
+  @Test
+  public void delayedSwipeSeparatesDispatchFromResumptionAndTarget() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    now.set(1001);
+    latency.stage(gesture, NavigationLatency.Stage.CUE_DISPATCHED);
+    now.set(1004);
+    latency.stage(gesture, NavigationLatency.Stage.SCROLL_DEFERRED);
+    now.set(1060);
+    latency.stage(gesture, NavigationLatency.Stage.SCROLL_RESUMED);
+    now.set(1080);
+    latency.commandSoundSubmitted(gesture, 1013);
+    latency.commandSoundSubmitted(gesture, 1017);
+    latency.stage(gesture, NavigationLatency.Stage.SCROLL_TARGET);
+    String output = report();
+    assertTrue(output.contains("CUE_SUBMITTED\n    missing=0, count=1, mean=13ms"));
+    assertTrue(output.contains("CUE_DISPATCHED
+    missing=0, count=1, mean=1ms"));
+    assertTrue(output.contains("SCROLL_DEFERRED
+    missing=0, count=1, mean=4ms"));
+    assertTrue(output.contains("SCROLL_RESUMED
+    missing=0, count=1, mean=60ms"));
+    assertTrue(output.contains("SCROLL_TARGET
+    missing=0, count=1, mean=80ms"));
+  }
 }

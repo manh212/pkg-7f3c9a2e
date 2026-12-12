@@ -71,6 +71,8 @@ object PreparedFocusSpeech {
    * [containerTitle], the title of the container that working it out left focus in, which giving it
    * must leave focus in too.
    */
+  data class Origin(val window: Int, val inList: Boolean, val collection: Int, val title: String)
+
   class Prepared(
     val node: AccessibilityNodeInfoCompat,
     val feedback: EventFeedback,
@@ -79,6 +81,7 @@ object PreparedFocusSpeech {
     internal val fingerprint: List<Any?>?,
     val columnWrap: Int = ColumnWrap.NONE,
   ) {
+    internal var origin: Origin? = null
     internal var needsCheck = false
     var isCheckedAfterChange = false
       internal set
@@ -136,6 +139,47 @@ object PreparedFocusSpeech {
     node, feedback, containerTitle, targetType, fingerprintOf(node),
     columnWrap, checkBeforeUse = changesAtRead != changes,
   )
+
+  @JvmStatic
+  fun putSnapshot(
+    node: AccessibilityNodeInfoCompat, feedback: EventFeedback, containerTitle: CharSequence,
+    targetType: Int, columnWrap: Int, changesAtRead: Long, fingerprint: List<Any?>?, origin: Origin,
+  ) {
+    if (changesAtRead != changes && fingerprint == null) return
+    put(node, feedback, containerTitle, targetType, fingerprint, columnWrap, changesAtRead != changes)
+    prepared.last().origin = origin
+  }
+
+  @JvmStatic
+  fun onUnpreparedFocus(node: AccessibilityNodeInfoCompat?) {
+    if (node == null || node.windowId != windowId || windowId == NO_WINDOW_ID ||
+      !LatencyExperiments.Feature.SCOPED_CACHE.enabled()) {
+      clear()
+      return
+    }
+    prepared.removeAll { it.isFor(node) || it.fingerprint == null }
+    prepared.forEach { it.needsCheck = true }
+  }
+
+  @JvmStatic
+  fun peekCurrent(node: AccessibilityNodeInfoCompat, targetType: Int, origin: Origin): Prepared? =
+    find(node, targetType)?.takeIf { !it.needsCheck && (it.origin == null || it.origin == origin) }
+
+  @JvmStatic
+  fun takeForNavigation(
+    node: AccessibilityNodeInfoCompat, targetType: Int, columnWrap: Int, origin: Origin,
+  ): Prepared? {
+    val entry = find(node, targetType)
+    if (entry?.origin != null && entry.origin != origin) {
+      Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.DIFFERENT_CONTEXT)
+      return null
+    }
+    if (entry != null && entry.columnWrap != columnWrap) {
+      Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.DIFFERENT_WRAP)
+      return null
+    }
+    return takeForType(node, targetType, columnWrap)
+  }
 
   internal fun put(
     node: AccessibilityNodeInfoCompat,
@@ -421,6 +465,7 @@ object PreparedFocusSpeech {
     if (runCatching { node.refresh() }.getOrDefault(false) &&
       node.isVisibleToUser && entry.fingerprint != null && entry.fingerprint == fingerprintOf(node)) {
       entry.needsCheck = false
+      Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.RECHECK_REUSED)
       entry.isCheckedAfterChange = true
       return entry
     }

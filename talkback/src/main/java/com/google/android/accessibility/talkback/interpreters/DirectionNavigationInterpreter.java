@@ -24,6 +24,7 @@ import com.google.android.accessibility.talkback.ActorState;
 import com.google.android.accessibility.talkback.Interpretation;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.focusmanagement.action.NavigationAction;
+import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionRecord;
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo;
 import com.google.android.accessibility.utils.AccessibilityEventListener;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
@@ -79,7 +80,13 @@ public class DirectionNavigationInterpreter implements AccessibilityEventListene
           : age >= 2500 ? "late"
           : com.google.android.accessibility.utils.WebInterfaceUtils.supportsWebActions(sourceNode)
               ? "web" : "native";
-      LogUtils.w(TAG, "Unmatched focus kind=%s age=%d window=%d", reason, age, event.getWindowId());
+      FocusActionRecord previous = actorState.getFocusHistory().getLastFocusActionRecord();
+      LogUtils.w(TAG, "Unmatched focus kind=%s age=%d window=%d previousSource=%d"
+              + " previousWindow=%d actionToEventMs=%d",
+          reason, age, event.getWindowId(),
+          previous == null ? -1 : previous.getExtraInfo().sourceAction,
+          previous == null ? -1 : previous.getFocusedNode().getWindowId(),
+          previous == null || timestamp <= 0 ? -1 : timestamp - previous.getActionTime());
       return;
     }
 

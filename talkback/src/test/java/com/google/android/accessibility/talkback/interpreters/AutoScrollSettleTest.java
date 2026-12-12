@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.view.accessibility.AccessibilityEvent;
+import com.google.android.accessibility.utils.AccessibilityEventUtils;
+import com.google.android.accessibility.utils.output.ScrollActionRecord;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -46,5 +48,32 @@ public class AutoScrollSettleTest {
     assertEquals(start, AutoScrollInterpreter.AutoScrollHandler.rangeStart(start, 750, 1010));
     assertEquals(6, AutoScrollInterpreter.AutoScrollHandler.settleDelay(start, 1010, 120));
     assertEquals(-1, AutoScrollInterpreter.AutoScrollHandler.rangeStart(-1, 1100, 1000));
+  }
+
+  @Test
+  public void retryWithSameInstanceAndTimestampRejectsPreviousCompletion() {
+    ScrollActionRecord first = new ScrollActionRecord(
+        3, null, null, ScrollActionRecord.ACTION_AUTO_SCROLL, 1000, ScrollActionRecord.FOCUS);
+    ScrollActionRecord retry = new ScrollActionRecord(
+        3, null, null, ScrollActionRecord.ACTION_AUTO_SCROLL, 1000, ScrollActionRecord.FOCUS);
+    AutoScrollInterpreter.AutoScrollHandler handler =
+        new AutoScrollInterpreter.AutoScrollHandler(new AutoScrollInterpreter());
+    handler.prepareScroll(first, true);
+    assertTrue(handler.matchesPending(first));
+    assertFalse(handler.matchesPending(retry));
+    handler.prepareScroll(retry, true);
+    assertFalse(handler.matchesPending(first));
+    assertTrue(handler.matchesPending(retry));
+    assertFalse(AutoScrollInterpreter.belongsToAttempt(999, retry));
+    assertTrue(AutoScrollInterpreter.belongsToAttempt(1000, retry));
+    handler.removeHandleAutoScrollSuccessMessages();
+    assertFalse(handler.matchesPending(retry));
+  }
+
+  @Test
+  public void unknownDeltaCannotAccumulateAsMovement() {
+    assertEquals(12, AutoScrollInterpreter.AutoScrollHandler.addDelta(
+        12, AccessibilityEventUtils.DELTA_UNDEFINED));
+    assertEquals(0, AutoScrollInterpreter.AutoScrollHandler.addDelta(12, -12));
   }
 }

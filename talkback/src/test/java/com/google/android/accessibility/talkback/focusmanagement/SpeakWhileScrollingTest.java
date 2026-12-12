@@ -722,4 +722,22 @@ public final class SpeakWhileScrollingTest {
     assertTrue(FocusProcessorForLogicalNavigation.pollDue(116, 108, 2, 1));
     assertTrue(FocusProcessorForLogicalNavigation.pollDue(124, 108, 1, 1));
   }
+
+  @Test
+  public void movingListChecksNewItemsBeforeRepeatingTheSameFullSearch() {
+    assertTrue(FocusProcessorForLogicalNavigation.movingListSearchDue(0, -1, false));
+    assertFalse(FocusProcessorForLogicalNavigation.movingListSearchDue(8, 0, true));
+    assertTrue(FocusProcessorForLogicalNavigation.movingListSearchDue(16, 0, true));
+    assertFalse(FocusProcessorForLogicalNavigation.movingListSearchDue(32, 0, false));
+    assertTrue(FocusProcessorForLogicalNavigation.movingListSearchDue(48, 0, false));
+  }
+
+  @Test
+  public void onlyAnUnchangedKnownRangeWithoutMotionCanStopARetry() {
+    assertTrue(FocusProcessorForLogicalNavigation.repeatedStillRange(1, true, 0, false));
+    assertFalse(FocusProcessorForLogicalNavigation.repeatedStillRange(0, true, 0, false));
+    assertFalse(FocusProcessorForLogicalNavigation.repeatedStillRange(1, false, 0, false));
+    assertFalse(FocusProcessorForLogicalNavigation.repeatedStillRange(1, true, -1, false));
+    assertFalse(FocusProcessorForLogicalNavigation.repeatedStillRange(2, true, 0, true));
+  }
 }

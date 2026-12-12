@@ -45,4 +45,23 @@ class PreparedPcmStoreTest {
     assertSame(replacement, store.get("voice-b" to "text"))
     assertEquals(4, store.byteCount())
   }
+
+  @Test
+  fun oneTimePredictionsDoNotEvictReplayedClipsUntilTheyTooAgeOut() {
+    val store = PreparedPcmStore<Int>(16, 4)
+    val first = floatArrayOf(1f)
+    store.put(1, first)
+    assertSame(first, store.get(1))
+    for (i in 2..30) store.put(i, floatArrayOf(i.toFloat()))
+    assertSame(first, store.get(1))
+    assertEquals(16, store.byteCount())
+    store.get(29)
+    store.get(30)
+    for (i in 31..36) store.put(i, floatArrayOf(i.toFloat()))
+    assertNull(store.get(1))
+    assertEquals(16, store.byteCount())
+    assertTrue(store.put(37, FloatArray(4)))
+    assertEquals(16, store.byteCount())
+    assertNull(store.get(30))
+  }
 }

@@ -220,7 +220,8 @@ object WindowNodePrefetcher {
 
   @JvmStatic
   fun prefetchChildren(parents: List<AccessibilityNodeInfoCompat?>) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || running.get() >= THREADS) return
+    if (!enabled || LatencyExperiments.Feature.NONBLOCKING_PREFETCH.enabled() ||
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || running.get() >= THREADS) return
     val read = parents.asSequence().filterNotNull().filter { it.childCount > 1 }.take(32)
       .map { it.unwrap() }.toList()
     if (read.isEmpty() || !siblingPrefetchRunning.compareAndSet(false, true)) return

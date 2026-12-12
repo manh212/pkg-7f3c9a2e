@@ -98,6 +98,9 @@ public final class LatencyExperiments {
   private static volatile boolean touching;
   private static volatile boolean touchControllerReleased;
   private static volatile boolean preparationAllowed;
+  private static final java.util.concurrent.atomic.AtomicLong preparationSequence =
+      new java.util.concurrent.atomic.AtomicLong();
+  private static volatile java.util.function.LongConsumer focusListener;
   private static volatile Runnable inputListener;
   private static volatile int stationaryTouchDelayMs;
   private static volatile int predictiveSwipeDistanceDp;
@@ -246,7 +249,19 @@ public final class LatencyExperiments {
   }
 
   public static void setInputListener(Runnable listener) {
+    setInputListener(listener, null);
+  }
+
+  public static void setInputListener(Runnable listener, java.util.function.LongConsumer onFocus) {
+    focusListener = onFocus;
     inputListener = listener;
+  }
+
+  public static long beginFocusPreparation() {
+    long generation = preparationSequence.incrementAndGet();
+    java.util.function.LongConsumer listener = focusListener;
+    if (listener != null) listener.accept(generation);
+    return generation;
   }
 
   public static void onInput() {

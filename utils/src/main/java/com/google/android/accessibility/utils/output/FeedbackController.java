@@ -36,6 +36,7 @@ import android.util.SparseBooleanArray;
 import android.util.SparseIntArray;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.BatteryUsageTracker;
+import com.google.android.accessibility.utils.Performance;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.R;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
@@ -129,6 +130,7 @@ public class FeedbackController {
    * volumes and its rate. Each plays once loaded.
    */
   private final SparseArray<float[]> mPendingPlays = new SparseArray<>();
+  private final SparseArray<EventId> pendingCues = new SparseArray<>();
 
   /** Map from the resource IDs of loaded sounds to SoundPool sound IDs. */
   private final SparseIntArray mSoundIds = new SparseIntArray();
@@ -317,7 +319,10 @@ public class FeedbackController {
       activeHapticMs = patternArray[0];
     }
     BatteryUsageTracker.onHapticPlayed(activeHapticMs > 0L ? activeHapticMs : 15L);
-    VIBRATION_EXECUTOR.execute(() -> mVibrator.vibrate(effect));
+    VIBRATION_EXECUTOR.execute(() -> {
+      mVibrator.vibrate(effect);
+      if (eventId != null) Performance.getInstance().onNavigationStage(eventId, "HAPTIC_SENT");
+    });
 
     return true;
   }
@@ -443,7 +448,7 @@ public class FeedbackController {
       return;
     }
     float adjustedVolume = volume * mVolumeAdjustment;
-    playFromPool(-eventResId, originalResId, selected, rate, adjustedVolume, adjustedVolume);
+    playFromPool(-eventResId, originalResId, selected, rate, adjustedVolume, adjustedVolume, null);
   }
 
   /** The ringer can mute sound effects without silencing screen-reader speech. */
@@ -475,12 +480,22 @@ public class FeedbackController {
     return rawId != 0 ? rawId : resId;
   }
 
+  public void playCommandSound(int resId, EventId eventId) {
+    if (resId != 0) playSoundHaptic(resId, eventId);
+    playSound(resId, 1f, 1f, false, eventId, true);
+  }
+
+  private void playSound(int resId, float rate, float volume,
+      boolean ignoreVolumeAdjustment, @Nullable EventId eventId) {
+    playSound(resId, rate, volume, ignoreVolumeAdjustment, eventId, false);
+  }
+
   private void playSound(
       int resId,
       final float rate,
       float volume,
       boolean ignoreVolumeAdjustment,
-      @Nullable EventId eventId) {
+      @Nullable EventId eventId, boolean command) {
     if (feedbackSuppressed) return;
     resId = ownSoundResId(resId);
     if (!mAuditoryEnabled
@@ -493,7 +508,8 @@ public class FeedbackController {
     LogUtils.v(TAG, "playAuditory() resId=%d eventId=%s", resId, eventId);
 
     final float adjustedVolume = ignoreVolumeAdjustment ? volume : volume * mVolumeAdjustment;
-    playFromPool(resId, rate, adjustedVolume, adjustedVolume);
+    EventId cue = command && Performance.getInstance().recordsNavigationStages() ? eventId : null;
+    playFromPool(resId, resId, customSoundPath(resId), rate, adjustedVolume, adjustedVolume, cue);
   }
 
   /**
@@ -557,7 +573,7 @@ public class FeedbackController {
   }
 
   private void playFromPool(int resId, float rate, float leftVolume, float rightVolume) {
-    playFromPool(resId, resId, customSoundPath(resId), rate, leftVolume, rightVolume);
+    playFromPool(resId, resId, customSoundPath(resId), rate, leftVolume, rightVolume, null);
   }
 
   private void playFromPool(
@@ -566,7 +582,8 @@ public class FeedbackController {
       @Nullable String path,
       float rate,
       float leftVolume,
-      float rightVolume) {
+      float rightVolume,
+      @Nullable EventId cue) {
     // A NaN rate or volume makes noise in SoundPool, and filled the low-latency output with it.
     if (!Float.isFinite(rate) || !Float.isFinite(leftVolume) || !Float.isFinite(rightVolume)) {
       LogUtils.w(
@@ -577,20 +594,22 @@ public class FeedbackController {
     }
     if (mLowLatencyAudio
         && !LowLatencyAudio.isMicrophoneInUse()
-        && playLowLatency(playbackResId, path, rate, leftVolume, rightVolume)) {
+        && playLowLatency(playbackResId, path, rate, leftVolume, rightVolume, cue)) {
       return;
     }
     BatteryUsageTracker.onEarconPlayed();
     int soundId = mSoundIds.get(cacheKey);
     if (soundId != 0 && !TextUtils.equals(path, mLoadedPaths.get(cacheKey))) {
       // The user chose another sound since this one was loaded.
+      pendingCues.remove(soundId);
+      mPendingPlays.remove(soundId);
       mSoundPool.unload(soundId);
       mSoundIds.delete(cacheKey);
       soundId = 0;
     }
 
     if (soundId != 0) {
-      new EarconsPlayTask(mSoundPool, soundId, leftVolume, rightVolume, rate).execute();
+      new EarconsPlayTask(mSoundPool, soundId, leftVolume, rightVolume, rate, cue).execute();
     } else {
       // The sound could not be played from the cache. Start loading the sound into the
       // SoundPool for future use, and play it as soon as it has loaded.
@@ -598,6 +617,7 @@ public class FeedbackController {
       mSoundIds.put(cacheKey, soundId);
       mLoadedPaths.put(cacheKey, path);
       if (soundId != 0) {
+        if (cue != null) pendingCues.put(soundId, cue);
         mPendingPlays.put(soundId, new float[] {leftVolume, rightVolume, rate});
       }
     }
@@ -610,14 +630,16 @@ public class FeedbackController {
   private void listenForLoads(SoundPool soundPool) {
     soundPool.setOnLoadCompleteListener(
         (pool, sampleId, status) -> {
+          if (pool != mSoundPool) return;
+          EventId cue = pendingCues.get(sampleId);
+          pendingCues.remove(sampleId);
           float @Nullable [] play = mPendingPlays.get(sampleId);
           mPendingPlays.remove(sampleId);
           if (play != null
-              && pool == mSoundPool
               && mAuditoryEnabled
               && !muteSoundsWhileRingerSilent(mContext)
               && status == 0) {
-            new EarconsPlayTask(pool, sampleId, play[0], play[1], play[2]).execute();
+            new EarconsPlayTask(pool, sampleId, play[0], play[1], play[2], cue).execute();
           }
         });
   }
@@ -1001,6 +1023,7 @@ public class FeedbackController {
     mSoundPool.release();
     mSoundPool = createSoundPool();
     listenForLoads(mSoundPool);
+    pendingCues.clear();
     mPendingPlays.clear();
     mSoundIds.clear();
     mLoadedPaths.clear();
@@ -1014,7 +1037,8 @@ public class FeedbackController {
    * next time, and whenever it cannot be decoded.
    */
   private boolean playLowLatency(
-      int resId, @Nullable String path, float rate, float leftVolume, float rightVolume) {
+      int resId, @Nullable String path, float rate, float leftVolume, float rightVolume,
+      @Nullable EventId cue) {
     @Nullable LowLatencyAudio player = LowLatencyAudio.get(mContext, sFeedbackAttributes);
     if (player == null) {
       return false;
@@ -1030,7 +1054,7 @@ public class FeedbackController {
         return false;
       }
     }
-    player.play(clip, leftVolume, rightVolume, rate);
+    player.play(clip, leftVolume, rightVolume, rate, cue);
     return true;
   }
 

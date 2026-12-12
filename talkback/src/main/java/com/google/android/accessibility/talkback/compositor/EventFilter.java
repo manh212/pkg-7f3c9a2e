@@ -169,7 +169,7 @@ public class EventFilter {
   private int preferredDirectionIndex;
   private long lastDistinctFocusMs = -1;
   private long deferSecondUntil;
-  private long preparationGeneration;
+  private volatile long preparationGeneration;
   private int cachedWindowTypeId = -1;
   private boolean cachedWindowIsIme;
 
@@ -245,8 +245,7 @@ public class EventFilter {
     int targetTypeIndex;
     int directionIndex;
     int distance = 1;
-    @Nullable AccessibilityNodeInfoCompat firstAdjacent;
-    @Nullable AccessibilityNodeInfoCompat secondAdjacent;
+    final AccessibilityNodeInfoCompat[][] adjacent = new AccessibilityNodeInfoCompat[2][2];
     /**
      * Q10 (round 3): predictions that already failed in this pass. Cache failures for the
      * same pivot, direction and target type, without suppressing other reading controls.
@@ -288,28 +287,19 @@ public class EventFilter {
       if (distance == 1) {
         return focusedNode;
       }
-      return directionIndex == 0 ? firstAdjacent : secondAdjacent;
+      return adjacent[targetTypeIndex][directionIndex];
     }
 
     boolean advance(@Nullable AccessibilityNodeInfoCompat target) {
-      if (distance == 1) {
-        if (directionIndex == 0) {
-          firstAdjacent = target;
-        } else {
-          secondAdjacent = target;
-        }
-      }
-      if (++directionIndex < SWIPE_DIRECTIONS.length) {
-        return true;
-      }
+      if (distance == 1) adjacent[targetTypeIndex][directionIndex] = target;
+      if (++directionIndex < SWIPE_DIRECTIONS.length) return true;
       directionIndex = 0;
-      if (++distance <= maximumDistance) {
+      if (targetTypeIndex == 0 && controlTargetType != NavigationTarget.TARGET_DEFAULT) {
+        targetTypeIndex = 1;
         return true;
       }
-      firstAdjacent = null;
-      secondAdjacent = null;
-      distance = 1;
-      return targetTypeIndex++ == 0 && controlTargetType != NavigationTarget.TARGET_DEFAULT;
+      targetTypeIndex = 0;
+      return ++distance <= maximumDistance;
     }
   }
 
@@ -436,8 +426,7 @@ public class EventFilter {
     }
 
     if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
-      // The focus moved without being spoken early, so the prepared announcements are of no use.
-      PreparedFocusSpeech.clear();
+      PreparedFocusSpeech.onUnpreparedFocus(focusEventNode);
       @Nullable AccessibilityNodeInfoCompat focused = focusEventNode;
       if (focused != null) {
         onFocusMoved(focused);
@@ -709,12 +698,14 @@ public class EventFilter {
     }
     updatePreferredDirection(info);
     NavigationAction action = info.navigationAction;
-    PreparedFocusSpeech.@Nullable Prepared prepared = !touch && action != null
-        ? PreparedFocusSpeech.take(target, action.targetType, info.columnWrap) : null;
+    PreparedFocusSpeech.@Nullable Prepared prepared =
+        !touch && action != null && !isDynamicTimestampOrProgressNode(target)
+            ? PreparedFocusSpeech.takeForNavigation(
+                target, action.targetType, info.columnWrap, preparationOrigin()) : null;
     AccessibilityNodeInfoCompat node = target;
     if (prepared != null) {
       consecutivePreparedMisses = 0;
-      node = prepared.getNode();
+      node = prepared.isCheckedAfterChange() ? target : prepared.getNode();
     } else if (!touch && action != null) {
       if (consecutivePreparedMisses < SECOND_AHEAD_MISS_BACKOFF_THRESHOLD) {
         consecutivePreparedMisses++;
@@ -813,16 +804,14 @@ public class EventFilter {
     PreparedFocusSpeech.@Nullable Prepared prepared =
         dynamicNode
             ? null
-            : PreparedFocusSpeech.take(focusedNode, action.targetType, info.columnWrap);
+            : PreparedFocusSpeech.takeForNavigation(
+                focusedNode, action.targetType, info.columnWrap, preparationOrigin());
     AccessibilityNodeInfoCompat node;
     @Nullable EventFeedback preparedFeedback;
     @Nullable CharSequence preparedContainerTitle = null;
     if (prepared != null) {
       consecutivePreparedMisses = 0;
-      // Prepared from the node read again from the app, and thrown away had anything in its
-      // window changed since, even its text or state. So it needs no second read, which would
-      // wait for the app to finish drawing the focus it was just given.
-      node = prepared.getNode();
+      node = prepared.isCheckedAfterChange() ? focusedNode : prepared.getNode();
       preparedFeedback = prepared.getFeedback();
       preparedContainerTitle = prepared.getContainerTitle();
     } else if (!dynamicNode && TraversalTreeCache.holdsCurrent(focusedNode)) {
@@ -1081,6 +1070,13 @@ public class EventFilter {
     return false;
   }
 
+  private PreparedFocusSpeech.Origin preparationOrigin() {
+    return new PreparedFocusSpeech.Origin(
+        globalVariables.getCurrentWindowId(), globalVariables.currentFocusInScrollableNode(),
+        globalVariables.getCollectionRole(),
+        String.valueOf(EventTypeViewAccessibilityFocusedFeedbackRule.currentContainerTitle));
+  }
+
   /** Prepares the announcements of the nodes next to {@code node}, which focus just moved to. */
   private void onFocusMoved(AccessibilityNodeInfoCompat node) {
     if (!node.equals(lastFocusedNode)) {
@@ -1100,7 +1096,7 @@ public class EventFilter {
   }
 
   private void schedulePreparation() {
-    preparationGeneration++;
+    preparationGeneration = LatencyExperiments.beginFocusPreparation();
     // Q11 (round 3): a deferred preparation that dies here — focus moved again while it was
     // waiting for touch to end, or for input to go quiet — is counted, so the next round can
     // tell a delayed preparation from a lost one.
@@ -1165,13 +1161,13 @@ public class EventFilter {
       return;
     }
     PreparedFocusSpeech.Prepared cached =
-        storePreparedSpeech ? PreparedFocusSpeech.peek(pivot, targetType) : null;
+        storePreparedSpeech ? PreparedFocusSpeech.peekCurrent(pivot, targetType, preparationOrigin()) : null;
     if (cached == null) {
       // Q1 (round 3): the pivot just arrived in a live focus event, so it is current by
       // construction — it is never vetoed as stale, whatever the saved order says.
       prepareFocusSpeech(
           pivot, targetType, prepareAudio, storePreparedSpeech, ColumnWrap.NONE,
-          PreparedFocusSpeech.changeCount());
+          PreparedFocusSpeech.changeCount(), null);
     } else if (prepareAudio) {
       compositor.prepareNavigationFeedback(cached.getFeedback(), preparationGeneration);
     }
@@ -1183,6 +1179,33 @@ public class EventFilter {
    * speak one at once. Finding them also fetches them from the app, so that the swipe's own search
    * finds them already fetched.
    */
+  private boolean prepareLiveAdjacent(AccessibilityNodeInfoCompat pivot) {
+    TargetPredictor predictor = targetPredictor;
+    if (predictor == null || !LatencyExperiments.Feature.SCOPED_CACHE.enabled()
+        || (!prepareAdjacentSpeechEnabled && !LatencyExperiments.Feature.PCM_ADJACENT.enabled())
+        || TraversalTreeCache.orderForPrediction(pivot) == null
+        || LatencyExperiments.preparationInputIsActive(4)
+        || com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForLogicalNavigation
+            .swipeScrollPending()) return false;
+    int direction = SWIPE_DIRECTIONS[preferredDirectionIndex];
+    try {
+      int type = predictor.currentTargetType();
+      AccessibilityNodeInfoCompat target = type == NavigationTarget.TARGET_DEFAULT
+          ? predictor.predictTarget(pivot, direction)
+          : predictor.predictTarget(pivot, direction, type);
+      if (target == null || !target.isVisibleToUser() || target.getWindowId() != pivot.getWindowId()
+          || WebInterfaceUtils.supportsWebActions(target)
+          || TelegramChatCell.isDescribedOnFocus(target) || isDynamicTimestampOrProgressNode(target)
+          || target.isEditable() || target.isPassword()) return false;
+      Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.LIVE_ADJACENT);
+      prepareSwipeTarget(pivot, target, direction, type,
+          LatencyExperiments.Feature.PCM_ADJACENT.enabled(), prepareAdjacentSpeechEnabled);
+      return true;
+    } catch (RuntimeException failure) {
+      return false;
+    }
+  }
+
   private void prepareSwipeTargets() {
     if (!preparationEnabled()) {
       return;
@@ -1195,8 +1218,9 @@ public class EventFilter {
     }
     if (!PreparedFocusSpeech.shouldPrepare(pivot)
         || TraversalTreeCache.shouldUseLiveTraversal(pivot.getWindowId())) {
-      Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.SUPPRESSED_WINDOW);
-      // This window keeps churning or throwing preparations away unused, so preparation is paused.
+      if (!prepareLiveAdjacent(pivot)) {
+        Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.SUPPRESSED_WINDOW);
+      }
       return;
     }
     // Q3: also prepare the announcement of the focused item itself, not only the nodes a
@@ -1328,7 +1352,7 @@ public class EventFilter {
                 && !WebInterfaceUtils.supportsWebActions(target)
                 && PreparedFocusSpeech.shouldPrepare(target);
         PreparedFocusSpeech.Prepared cached =
-            storePreparedSpeech ? PreparedFocusSpeech.peek(target, targetType) : null;
+            storePreparedSpeech ? PreparedFocusSpeech.peekCurrent(target, targetType, preparationOrigin()) : null;
         if (cached == null) {
           if (currentPivot != null) {
             prepareSwipeTarget(
@@ -1382,7 +1406,7 @@ public class EventFilter {
       return;
     }
     boolean prepareAudio =
-        prepareAdjacentSpeechEnabled || LatencyExperiments.Feature.PCM_ADJACENT.enabled();
+        LatencyExperiments.Feature.PCM_ADJACENT.enabled();
     boolean storePreparedSpeech =
         prepareAdjacentSpeechEnabled
             && !WebInterfaceUtils.supportsWebActions(target)
@@ -1391,7 +1415,7 @@ public class EventFilter {
       return;
     }
     PreparedFocusSpeech.Prepared cached =
-        storePreparedSpeech ? PreparedFocusSpeech.peek(target, targetType) : null;
+        storePreparedSpeech ? PreparedFocusSpeech.peekCurrent(target, targetType, preparationOrigin()) : null;
     if (cached == null) {
       prepareSwipeTarget(pivot, target, direction, targetType, prepareAudio, storePreparedSpeech);
     } else if (prepareAudio) {
@@ -1407,23 +1431,30 @@ public class EventFilter {
     long changes = PreparedFocusSpeech.changeCount();
     boolean lightweightPrefetch = isDynamicChatPackage(node);
     TARGET_READER.execute(() -> {
+      if (generation != preparationGeneration) return;
+      java.util.List<Object> snapshot;
       try {
-        if (!readForAnnouncement(node, lightweightPrefetch)) {
+        if (!readForAnnouncement(node, lightweightPrefetch) || !node.isVisibleToUser()) {
+          Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.READER_FAILED);
           return;
         }
+        if (generation != preparationGeneration) return;
+        snapshot = storePreparedSpeech ? NodeFingerprint.of(node) : null;
       } catch (RuntimeException failure) {
         LogUtils.e(TAG, "Cannot read swipe target: %s", failure);
         return;
       }
       handler.post(() -> {
         if (generation != preparationGeneration || !preparationEnabled()
-            || fingerDown.getAsBoolean()) {
+            || LatencyExperiments.preparationTouchActive(fingerDown.getAsBoolean())) {
+          Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREDICTION_SUPERSEDED);
           return;
         }
         int columnWrap = ColumnWrap.detect(
             pivot, node, direction == TraversalStrategy.SEARCH_FOCUS_FORWARD,
             WindowUtils.isScreenLayoutRTL(context));
-        prepareFocusSpeech(node, targetType, prepareAudio, storePreparedSpeech, columnWrap, changes);
+        prepareFocusSpeech(
+            node, targetType, prepareAudio, storePreparedSpeech, columnWrap, changes, snapshot);
       });
     });
   }
@@ -1451,10 +1482,14 @@ public class EventFilter {
 
   private void prepareFocusSpeech(
       AccessibilityNodeInfoCompat node, @TargetType int targetType, boolean prepareAudio,
-      boolean storePreparedSpeech, int columnWrap, long changesAtRead) {
+      boolean storePreparedSpeech, int columnWrap, long changesAtRead,
+      @Nullable java.util.List<Object> snapshot) {
+    if (node.isPassword() || node.isEditable() || isDynamicTimestampOrProgressNode(node)) {
+      Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.SKIPPED_DYNAMIC);
+      return;
+    }
     if (globalVariables.hasSkipFocusProcessing()
-        || !shouldSpeakFocusEarly(node)
-        || isDynamicTimestampOrProgressNode(node)) {
+        || !shouldSpeakFocusEarly(node)) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.INELIGIBLE_NODE);
       return;
     }
@@ -1465,6 +1500,7 @@ public class EventFilter {
             .setColumnWrap(columnWrap)
             .build();
     // Working it out moves the focus state to the node, as a swipe would, so put it back after.
+    PreparedFocusSpeech.Origin origin = preparationOrigin();
     GlobalVariables.SavedFocusState saved = globalVariables.saveFocusState();
     EventFeedback feedback;
     CharSequence containerTitle;
@@ -1481,8 +1517,8 @@ public class EventFilter {
     }
     if (hasSpeech(feedback)) {
       if (storePreparedSpeech) {
-        PreparedFocusSpeech.putFromPrediction(
-            node, feedback, containerTitle, targetType, columnWrap, changesAtRead);
+        PreparedFocusSpeech.putSnapshot(
+            node, feedback, containerTitle, targetType, columnWrap, changesAtRead, snapshot, origin);
       }
       if (prepareAudio) compositor.prepareNavigationFeedback(feedback, preparationGeneration);
     } else {

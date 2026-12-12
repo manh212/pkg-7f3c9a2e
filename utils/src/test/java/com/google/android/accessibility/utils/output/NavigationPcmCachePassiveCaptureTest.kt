@@ -120,4 +120,32 @@ class NavigationPcmCachePassiveCaptureTest {
     assertNotNull(cache.find("Mục 0", "com.google.android.tts", Locale("vi", "VN"), p, 48000, 0, "v1"))
     assertNotNull(cache.find("Mục 63", "com.google.android.tts", Locale("vi", "VN"), p, 48000, 0, "v1"))
   }
+
+  @Test fun foregroundGuardOnlyShortensForAudioOfTheCurrentUtterance() {
+    val now = android.os.SystemClock.uptimeMillis()
+    cache.onForegroundSpeech("current")
+    cache.onForegroundAudio("old")
+    assertTrue(cache.foregroundWait(now + 60) > 0)
+    cache.onForegroundAudio("current")
+    assertEquals(0L, cache.foregroundWait(now + 60))
+    cache.onForegroundSpeech("new")
+    cache.onForegroundAudio("current")
+    assertTrue(cache.foregroundWait(now + 60) > 0)
+  }
+
+  @Test fun newFocusInvalidatesPredictionsEvenIfItDoesNotPrepareAnySpeech() {
+    val latest: AtomicLong = ReflectionHelpers.getField(cache, "latestGeneration")
+    LatencyExperiments.setInputListener(cache::onInput, cache::advanceGeneration)
+    try {
+      val first = LatencyExperiments.beginFocusPreparation()
+      repeat(5) { LatencyExperiments.onInput() }
+      assertEquals(first, latest.get())
+      val second = LatencyExperiments.beginFocusPreparation()
+      cache.advanceGeneration(first)
+      assertEquals(second, latest.get())
+      assertTrue(second > first)
+    } finally {
+      LatencyExperiments.setInputListener(null)
+    }
+  }
 }

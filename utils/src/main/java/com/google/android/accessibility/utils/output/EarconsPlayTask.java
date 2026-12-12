@@ -20,6 +20,9 @@ import static java.lang.Math.min;
 
 import android.media.SoundPool;
 import android.os.AsyncTask;
+import androidx.annotation.Nullable;
+import com.google.android.accessibility.utils.Performance;
+import com.google.android.accessibility.utils.Performance.EventId;
 
 /** Task to play earcons in background thread */
 public class EarconsPlayTask extends AsyncTask<Void, Integer, Boolean> {
@@ -27,6 +30,7 @@ public class EarconsPlayTask extends AsyncTask<Void, Integer, Boolean> {
   private int soundId;
   private float leftVolume;
   private float rightVolume;
+  private final @Nullable EventId cue;
   private float rate;
 
   public EarconsPlayTask(SoundPool soundPool, int soundId, float volume, float rate) {
@@ -35,6 +39,12 @@ public class EarconsPlayTask extends AsyncTask<Void, Integer, Boolean> {
 
   public EarconsPlayTask(
       SoundPool soundPool, int soundId, float leftVolume, float rightVolume, float rate) {
+    this(soundPool, soundId, leftVolume, rightVolume, rate, null);
+  }
+
+  EarconsPlayTask(SoundPool soundPool, int soundId, float leftVolume, float rightVolume,
+      float rate, @Nullable EventId cue) {
+    this.cue = cue;
     this.mSoundPool = soundPool;
     this.soundId = soundId;
     this.leftVolume = min(1.0f, leftVolume);
@@ -50,6 +60,8 @@ public class EarconsPlayTask extends AsyncTask<Void, Integer, Boolean> {
    */
   @Override
   protected Boolean doInBackground(Void... voids) {
-    return mSoundPool.play(soundId, leftVolume, rightVolume, 0, 0, rate) != 0;
+    boolean accepted = mSoundPool.play(soundId, leftVolume, rightVolume, 0, 0, rate) != 0;
+    if (cue != null && accepted) Performance.getInstance().onNavigationStage(cue, "CUE_POOL_ACCEPTED");
+    return accepted;
   }
 }

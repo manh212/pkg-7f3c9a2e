@@ -2303,7 +2303,8 @@ public class FailoverTextToSpeech {
     }
     if (navigationPcmCache == null) {
       navigationPcmCache = new NavigationPcmCache(context);
-      LatencyExperiments.setInputListener(navigationPcmCache::onInput);
+      LatencyExperiments.setInputListener(
+          navigationPcmCache::onInput, navigationPcmCache::advanceGeneration);
     }
     Bundle params = new Bundle();
     params.putInt(SpeechParam.PITCH, (int) (pitch * defaultPitch * 100));
@@ -2358,7 +2359,7 @@ public class FailoverTextToSpeech {
     long generation = chunkIndex == 0 ? speechGeneration.incrementAndGet() : speechGeneration.get();
     NavigationPcmCache cache = navigationPcmCache;
     if (cache != null) {
-      cache.onForegroundSpeech();
+      cache.onForegroundSpeech(utteranceId);
     }
     int requestedStream = bundle.getInt(Engine.KEY_PARAM_STREAM, getSpeechAudioStream(context));
     float requestedGain = floatParam(bundle, SpeechParam.VOLUME, 1f);
@@ -2383,7 +2384,8 @@ public class FailoverTextToSpeech {
     if (pcmCacheEligible && cache == null) {
       cache = new NavigationPcmCache(context);
       navigationPcmCache = cache;
-      LatencyExperiments.setInputListener(cache::onInput);
+      LatencyExperiments.setInputListener(cache::onInput, cache::advanceGeneration);
+      cache.onForegroundSpeech(utteranceId);
     }
     @Nullable String cacheVoiceName = null;
     @Nullable Locale cacheLocale = null;
@@ -2427,6 +2429,7 @@ public class FailoverTextToSpeech {
         Performance.getInstance().onFeedbackOutput(utteranceId, true);
         preparedAudioUtterances.add(utteranceId);
         stream.writePrepared(prepared);
+        cache.onForegroundAudio(utteranceId);
         if (queueMode != QUEUE_ADD && !unfinishedUtterances.isEmpty()) {
           unfinishedUtterances.clear();
           tts.speak("", SPEECH_FLUSH_ALL, null, null);
@@ -3157,6 +3160,8 @@ public class FailoverTextToSpeech {
           LowLatencyAudio.@Nullable SpeechStream stream = lowLatencyStreams.get(utteranceId);
           if (stream != null) {
             stream.write(audio);
+            NavigationPcmCache cache = navigationPcmCache;
+            if (cache != null && audio.length > 0) cache.onForegroundAudio(utteranceId);
           }
           utteranceProgressCallback.onAudioAvailable(reported, audio);
         }

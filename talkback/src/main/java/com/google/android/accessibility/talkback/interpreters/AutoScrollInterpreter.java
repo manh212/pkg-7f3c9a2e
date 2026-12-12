@@ -50,7 +50,7 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
   private final AutoScrollHandler autoScrollHandler;
 
   private ActorState actorState;
-  private long handledAutoScrollUptimeMs = 0;
+  private @Nullable ScrollActionRecord handledRecord;
 
   private Pipeline.InterpretationReceiver pipeline;
   private DirectionNavigationActor directionNavigationActor;
@@ -85,11 +85,11 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
         && (autoScrollRecordId() == interpretation.scrollInstanceId)
         && (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED)) {
       ScrollActionRecord record = getUnhandledAutoScrollRecord();
-      if (record == null) return;
+      if (record == null || !belongsToAttempt(event.getEventTime(), record)) return;
       Performance.getInstance().linkFeedbackEvent(eventId, record.originEventId);
       Performance.getInstance().onNavigationStage(record.originEventId, "SCROLL_READY");
       boolean focusScroll = ScrollActionRecord.FOCUS.equals(record.scrollSource);
-      autoScrollHandler.prepareScroll(record.scrollInstanceId, focusScroll);
+      autoScrollHandler.prepareScroll(record, focusScroll);
       if (focusScroll && hasVisibleItemRange(event)) {
         autoScrollHandler.noteVisibleRange(record.autoScrolledTime);
       }
@@ -139,14 +139,18 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
     return first >= 0 && last >= first && last < event.getItemCount();
   }
 
+  static boolean belongsToAttempt(long time, ScrollActionRecord record) {
+    return time <= 0 || time >= record.autoScrolledTime;
+  }
+
   public void handleAutoScrollFailed() {
-    autoScrollHandler.removeHandleAutoScrollSuccessMessages();
     @Nullable ScrollActionRecord record = getUnhandledAutoScrollFailRecord();
-    if (record == null) {
+    if (record == null || actorState.getScrollerState().get() != null) {
       return;
     }
+    autoScrollHandler.removeHandleAutoScrollSuccessMessages();
 
-    handledAutoScrollUptimeMs = record.autoScrolledTime;
+    handledRecord = record;
 
     record.refresh();
     if (record.scrollSource == ScrollActionRecord.FOCUS && record.scrolledNodeCompat != null) {
@@ -169,7 +173,7 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
     }
 
     autoScrollHandler.removeHandleAutoScrollSuccessMessages();
-    handledAutoScrollUptimeMs = record.autoScrolledTime;
+    handledRecord = record;
 
     record.refresh();
     if (record.scrollSource == ScrollActionRecord.FOCUS && record.scrolledNodeCompat != null) {
@@ -195,7 +199,7 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
   @Nullable
   private ScrollActionRecord getUnhandledAutoScrollRecord() {
     @Nullable ScrollActionRecord record = actorState.getScrollerState().get();
-    if ((record == null) || (record.autoScrolledTime <= handledAutoScrollUptimeMs)) {
+    if (record == null || record == handledRecord) {
       return null;
     }
     return record;
@@ -209,7 +213,7 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
   private ScrollActionRecord getUnhandledAutoScrollFailRecord() {
     @Nullable
     ScrollActionRecord record = actorState.getScrollerState().getFailedScrollActionRecord();
-    if ((record == null) || (record.autoScrolledTime <= handledAutoScrollUptimeMs)) {
+    if (record == null || record == handledRecord) {
       return null;
     }
     return record;
@@ -234,19 +238,27 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
     private int scrollDeltaSumX = 0;
     private int scrollDeltaSumY = 0;
     private long firstPendingAt = -1;
-    private int pendingInstanceId = UNKNOWN_SCROLL_INSTANCE_ID;
+    private @Nullable ScrollActionRecord pendingRecord;
     private boolean boundWait;
 
     AutoScrollHandler(AutoScrollInterpreter autoScrollInterpreter) {
       super(autoScrollInterpreter, Looper.myLooper());
     }
 
-    void prepareScroll(int instanceId, boolean boundWait) {
-      if (pendingInstanceId != instanceId) {
+    boolean matchesPending(@Nullable ScrollActionRecord record) {
+      return record != null && pendingRecord == record;
+    }
+
+    void prepareScroll(ScrollActionRecord record, boolean boundWait) {
+      if (!matchesPending(record)) {
         removeHandleAutoScrollSuccessMessages();
-        pendingInstanceId = instanceId;
+        pendingRecord = record;
       }
       this.boundWait = boundWait;
+    }
+
+    static int addDelta(int sum, int value) {
+      return value == AccessibilityEventUtils.DELTA_UNDEFINED ? sum : sum + value;
     }
 
     void noteVisibleRange(long requestedAt) {
@@ -268,32 +280,36 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
         EventId eventId, int scrollDeltaX, int scrollDeltaY, long delay) {
       long now = SystemClock.uptimeMillis();
       if (firstPendingAt < 0) firstPendingAt = now;
-      scrollDeltaSumX += scrollDeltaX;
-      scrollDeltaSumY += scrollDeltaY;
+      scrollDeltaSumX = addDelta(scrollDeltaSumX, scrollDeltaX);
+      scrollDeltaSumY = addDelta(scrollDeltaSumY, scrollDeltaY);
+      long remaining = boundWait ? settleDelay(firstPendingAt, now, delay) : delay;
+      if (remaining == 0) {
+        handleAutoScrollSuccess(eventId, 0, 0);
+        return;
+      }
       removeMessages(MSG_HANDLE_AUTO_SCROLL_SUCCESS);
-
       Message message =
           obtainMessage(MSG_HANDLE_AUTO_SCROLL_SUCCESS, scrollDeltaSumX, scrollDeltaSumY, eventId);
-      sendMessageDelayed(message, boundWait ? settleDelay(firstPendingAt, now, delay) : delay);
+      sendMessageDelayed(message, remaining);
     }
 
     /** Handles auto-scroll success immediately. */
     public void handleAutoScrollSuccess(EventId eventId, int scrollDeltaX, int scrollDeltaY) {
       LogUtils.d(TAG, "handleAutoScrollSuccess");
       AutoScrollInterpreter parent = getParent();
-      scrollDeltaSumX += scrollDeltaX;
-      scrollDeltaSumY += scrollDeltaY;
-      if (parent != null) {
+      scrollDeltaSumX = addDelta(scrollDeltaSumX, scrollDeltaX);
+      scrollDeltaSumY = addDelta(scrollDeltaSumY, scrollDeltaY);
+      if (parent != null && matchesPending(parent.getUnhandledAutoScrollRecord())) {
         parent.handleAutoScrollSuccess(eventId, scrollDeltaSumX, scrollDeltaSumY);
+      } else {
+        removeHandleAutoScrollSuccessMessages();
       }
-      scrollDeltaSumX = 0;
-      scrollDeltaSumY = 0;
     }
 
     public void removeHandleAutoScrollSuccessMessages() {
       removeMessages(MSG_HANDLE_AUTO_SCROLL_SUCCESS);
       firstPendingAt = -1;
-      pendingInstanceId = UNKNOWN_SCROLL_INSTANCE_ID;
+      pendingRecord = null;
       scrollDeltaSumX = 0;
       scrollDeltaSumY = 0;
     }
@@ -301,14 +317,12 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
     @Override
     protected void handleMessage(Message msg, AutoScrollInterpreter parent) {
       if (msg.what == MSG_HANDLE_AUTO_SCROLL_SUCCESS) {
-        if (pendingInstanceId != parent.autoScrollRecordId()) {
+        if (!matchesPending(parent.getUnhandledAutoScrollRecord())) {
           removeHandleAutoScrollSuccessMessages();
           return;
         }
         parent.handleAutoScrollSuccess(
             (EventId) msg.obj, /* scrollDeltaX= */ msg.arg1, /* scrollDeltaY= */ msg.arg2);
-        scrollDeltaSumX = 0;
-        scrollDeltaSumY = 0;
       }
     }
   }
