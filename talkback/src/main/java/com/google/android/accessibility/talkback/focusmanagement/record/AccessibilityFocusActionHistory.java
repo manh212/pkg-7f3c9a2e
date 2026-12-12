@@ -605,12 +605,20 @@ public final class AccessibilityFocusActionHistory {
             ? Math.min(700L, eventTime - rawEventTime)
             : 0L;
     long effectiveToleranceMs = timeoutToleranceMs + queueDelayMs;
+    final long maxQueuedMatchWindowMs = 2500L;
     Iterator<FocusActionRecord> immediateIterator =
         pendingImmediateFocusRecords.descendingIterator();
     while (immediateIterator.hasNext()) {
       FocusActionRecord record = immediateIterator.next();
       long timeDiff = eventTime - record.getActionTime();
-      boolean timeMatches = timeDiff >= -150 && timeDiff < effectiveToleranceMs;
+      long rawTimeDiff = rawEventTime > 0 ? (rawEventTime - record.getActionTime()) : Long.MAX_VALUE;
+      boolean timeMatches =
+          (timeDiff >= -150 && timeDiff < effectiveToleranceMs)
+              || (rawEventTime > 0
+                  && rawTimeDiff >= -150
+                  && rawTimeDiff < timeoutToleranceMs
+                  && timeDiff >= -150
+                  && timeDiff < maxQueuedMatchWindowMs);
       if (timeMatches && eventNode.equals(record.getFocusedNode())) {
         result = FocusActionRecord.copy(record);
         break;
@@ -622,8 +630,15 @@ public final class AccessibilityFocusActionHistory {
       while (iterator.hasNext()) {
         FocusActionRecord record = iterator.next();
         long timeDiff = eventTime - record.getActionTime();
+        long rawTimeDiff = rawEventTime > 0 ? (rawEventTime - record.getActionTime()) : Long.MAX_VALUE;
         AccessibilityNodeInfoCompat recordNode = record.getFocusedNode();
-        boolean timeMatches = timeDiff >= -150 && timeDiff < effectiveToleranceMs;
+        boolean timeMatches =
+            (timeDiff >= -150 && timeDiff < effectiveToleranceMs)
+                || (rawEventTime > 0
+                    && rawTimeDiff >= -150
+                    && rawTimeDiff < timeoutToleranceMs
+                    && timeDiff >= -150
+                    && timeDiff < maxQueuedMatchWindowMs);
         boolean nodeMatches = eventNode.equals(recordNode);
         if (nodeMatches) {
           if (timeMatches) {

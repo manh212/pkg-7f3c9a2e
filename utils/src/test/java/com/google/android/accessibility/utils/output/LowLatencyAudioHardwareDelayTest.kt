@@ -144,4 +144,47 @@ class LowLatencyAudioHardwareDelayTest {
       ),
     )
   }
+
+  @Test
+  fun computeGrowTargetFrames_growsByOneStepOnSingleUnderrunAndTwoStepsOnBurstUnderrun() {
+    // Single underrun: 512 -> 768 -> 1024, then stops at limit 1024.
+    assertEquals(
+      768,
+      LowLatencyAudio.computeGrowTargetFrames(
+        currentFrames = 512,
+        stepFrames = 256,
+        limitFrames = 1024,
+        newUnderruns = 1,
+      ),
+    )
+    assertEquals(
+      1024,
+      LowLatencyAudio.computeGrowTargetFrames(
+        currentFrames = 768,
+        stepFrames = 256,
+        limitFrames = 1024,
+        newUnderruns = 1,
+      ),
+    )
+    assertEquals(
+      0,
+      LowLatencyAudio.computeGrowTargetFrames(
+        currentFrames = 1024,
+        stepFrames = 256,
+        limitFrames = 1024,
+        newUnderruns = 1,
+      ),
+    )
+    // Multi-burst starvation (2+ underruns): jumps 512 -> 1024 immediately.
+    assertEquals(
+      1024,
+      LowLatencyAudio.computeGrowTargetFrames(
+        currentFrames = 512,
+        stepFrames = 256,
+        limitFrames = 1152,
+        newUnderruns = 2,
+      ),
+    )
+    assertEquals(1, LowLatencyAudio.SMALL_BUFFER_SHORTFALL_LIMIT)
+  }
 }

@@ -416,16 +416,14 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       val encoding = inEncoding
       val channels = inChannels
       val availableAt = SystemClock.uptimeMillis()
-      val samples = AudioDecoder.FloatList()
-      AudioDecoder.toFloats(ByteBuffer.wrap(audio), encoding, samples)
-      val floats = samples.toArray()
+      val floats = AudioDecoder.toFloatsArray(audio, encoding)
       val hasSound = floats.any { it != 0f }
       val firstSound = if (convertOutsideLock) {
         synchronized(decodeLock) {
           val current = resampler ?: return
           if (finished) return
           val dspStartNs = SystemClock.elapsedRealtimeNanos()
-          val converted = toStereo(current.process(filtered(floats)), channels)
+          val converted = current.processToStereo(filtered(floats))
           val dspUs = (SystemClock.elapsedRealtimeNanos() - dspStartNs) / 1000L
           synchronized(lock) {
             recordDspWrite(dspUs)
@@ -437,7 +435,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           val current = resampler ?: return
           if (finished) return
           val dspStartNs = SystemClock.elapsedRealtimeNanos()
-          val converted = toStereo(current.process(filtered(floats)), inChannels)
+          val converted = current.processToStereo(filtered(floats))
           val dspUs = (SystemClock.elapsedRealtimeNanos() - dspStartNs) / 1000L
           recordDspWrite(dspUs)
           appendDecoded(floats, converted, hasSound)
@@ -510,7 +508,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       var capturedTotal = 0
       if (convertOutsideLock) {
         synchronized(decodeLock) {
-          val tail = resampler?.let { toStereo(it.flush(), inChannels) }
+          val tail = resampler?.flushToStereo()
           synchronized(lock) {
             if (finished) return
             recordGap(gaps.close(SpeechGapTracker.Kind.TAIL, SystemClock.uptimeMillis()))
@@ -530,7 +528,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           recordGap(gaps.close(SpeechGapTracker.Kind.TAIL, SystemClock.uptimeMillis()))
           // A short utterance that is all silence, such as a pause or punctuation, says nothing
           // about whether the engine silenced its audio. Only SILENT_MS of silence does.
-          resampler?.let { add(toStereo(it.flush(), inChannels)) }
+          resampler?.let { add(it.flushToStereo()) }
           if (heardSound && captureChunks != null && captureFloatCount > 0) {
             capturedToDeliver = captureChunks
             capturedTotal = captureFloatCount
@@ -1448,6 +1446,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       }
       return
     }
+    val newUnderruns = count - underruns
     underruns = count
     cleanWritesSinceGrowth = 0
     lastBufferResizeUptimeMs = SystemClock.uptimeMillis()
@@ -1457,8 +1456,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       outgrewSmallBuffer = true
     }
     val limit = minOf(output.bufferCapacityInFrames, maxFastFrames(step))
-    if (size <= 0 || size >= limit) return
-    val grown = minOf(size + step, limit)
+    val grown = computeGrowTargetFrames(size, step, limit, newUnderruns)
+    if (grown <= 0) return
     val actual = output.setBufferSizeInFrames(grown)
     if (actual > 0) {
       sessionUnderrunEpisodes++
@@ -2319,6 +2318,18 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     internal const val AAUDIO_SHRINK_MIN_ELAPSED_MS = 30_000L
     private const val DENORMAL = 1e-20f
 
+    internal fun computeGrowTargetFrames(
+      currentFrames: Int,
+      stepFrames: Int,
+      limitFrames: Int,
+      newUnderruns: Int = 1,
+    ): Int {
+      if (currentFrames <= 0 || stepFrames <= 0 || currentFrames >= limitFrames) return 0
+      val steps = if (newUnderruns >= 2) 2 else 1
+      val grown = minOf(currentFrames + stepFrames * steps, limitFrames)
+      return if (grown > currentFrames) grown else 0
+    }
+
     internal fun computeShrinkTargetFrames(
       currentFrames: Int,
       baselineFrames: Int,
@@ -2380,7 +2391,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         field = value
         for (player in players()) player.refitBuffer()
       }
-    const val SMALL_BUFFER_SHORTFALL_LIMIT = 3
+    const val SMALL_BUFFER_SHORTFALL_LIMIT = 1
 
     @JvmStatic
     fun fastBufferFrames(burstFrames: Int, smallBuffer: Boolean, rememberedFrames: Int): Int =
@@ -2388,7 +2399,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     // Two periods of a typical mixer without the fast path.
     private const val SLOW_BUFFER_MS = 40
-    private const val MAX_FAST_BUFFER_MS = 20
+    private const val MAX_FAST_BUFFER_MS = 24
     // How long the audio thread waits for the engine's speech at a time, well within WRITE_STUCK_MS.
     private const val REST_MS = 100L
     private const val IDLE_MS = 180

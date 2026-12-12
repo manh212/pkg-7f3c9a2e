@@ -49,6 +49,8 @@ class NavigationPcmCache(context: Context) {
     val bytes = ByteArrayOutputStream()
     var file: File? = null
     var timeout: Runnable? = null
+    var startedAt = 0L
+    var lastProgressRefreshAt = 0L
     var rate = 0
     var encoding = 0
     var channels = 0
@@ -346,8 +348,13 @@ class NavigationPcmCache(context: Context) {
     }
   }
 
+  private fun isForegroundSpeechBusy(now: Long = SystemClock.uptimeMillis()): Boolean {
+    val started = foregroundStartedAt
+    return started > 0L && now >= started && now - started < FOREGROUND_SPEECH_QUIET_MS
+  }
+
   private fun shouldYield(): Boolean =
-    LatencyExperiments.preparationInputIsActive(INPUT_QUIET_MS)
+    LatencyExperiments.preparationInputIsActive(INPUT_QUIET_MS) || isForegroundSpeechBusy()
 
   private fun cancelActiveRequest() {
     val request = active ?: return
@@ -435,7 +442,14 @@ class NavigationPcmCache(context: Context) {
     val request = queue.peekFirst() ?: return
     if (shouldYield()) {
       note(Work.WAITING_FOR_INPUT)
-      schedule(if (LatencyExperiments.inputIsActive(0)) RETRY_TOUCH_MS else RETRY_MS)
+      val fgRemaining =
+        if (isForegroundSpeechBusy(now)) {
+          (FOREGROUND_SPEECH_QUIET_MS - (now - foregroundStartedAt)).coerceIn(RETRY_MS, FOREGROUND_SPEECH_QUIET_MS)
+        } else {
+          0L
+        }
+      val baseDelay = if (LatencyExperiments.inputIsActive(0)) RETRY_TOUCH_MS else RETRY_MS
+      schedule(maxOf(baseDelay, fgRemaining))
       return
     }
     // 1A: the background pump no longer waits for the foreground engine to finish speaking.
@@ -510,6 +524,8 @@ class NavigationPcmCache(context: Context) {
     val params = Bundle(request.params).apply {
       putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1f)
     }
+    request.startedAt = SystemClock.uptimeMillis()
+    request.lastProgressRefreshAt = request.startedAt
     val result = engine?.synthesizeToFile(request.key.text, params, file, request.id)
     if (result != TextToSpeech.SUCCESS) {
       finish(request.id, false, Work.FAILURE_SYNTH)
@@ -534,19 +550,35 @@ class NavigationPcmCache(context: Context) {
       handler.post {
         active?.takeIf { it.id == id }?.let {
           it.rate = rate; it.encoding = encoding; it.channels = channels
+          refreshActiveTimeout(it)
         }
       }
     }
     override fun onAudioAvailable(id: String, audio: ByteArray) {
       handler.post {
         active?.takeIf { it.id == id && it.epoch == epoch.get() }?.let {
-          if (it.bytes.size() + audio.size <= 2_000_000) it.bytes.write(audio)
-          else { engine?.stop(); finish(id, false, Work.FAILURE_OVERSIZE) }
+          if (it.bytes.size() + audio.size <= 2_000_000) {
+            it.bytes.write(audio)
+            refreshActiveTimeout(it)
+          } else {
+            engine?.stop(); finish(id, false, Work.FAILURE_OVERSIZE)
+          }
         }
       }
     }
     override fun onDone(id: String) { handler.post { finish(id, true) } }
     override fun onError(id: String) { handler.post { finish(id, false, Work.FAILURE_ON_ERROR) } }
+  }
+
+  private fun refreshActiveTimeout(request: Request) {
+    val timeout = request.timeout ?: return
+    val now = SystemClock.uptimeMillis()
+    if (now - request.lastProgressRefreshAt < PROGRESS_REFRESH_MIN_INTERVAL_MS) return
+    val remainingCap = (request.startedAt + MAX_TOTAL_SYNTHESIS_MS) - now
+    if (remainingCap <= 0L) return
+    request.lastProgressRefreshAt = now
+    handler.removeCallbacks(timeout)
+    handler.postDelayed(timeout, minOf(STREAMING_PROGRESS_TIMEOUT_MS, remainingCap))
   }
 
   private fun finish(id: String, success: Boolean, failureCause: Work? = null) {
@@ -624,6 +656,10 @@ class NavigationPcmCache(context: Context) {
     private const val BASE_SYNTHESIS_TIMEOUT_MS = 2_000L
     private const val SYNTHESIS_TIMEOUT_PER_CHAR_MS = 2L
     private const val MAX_SYNTHESIS_TIMEOUT_MS = 4_000L
+    private const val STREAMING_PROGRESS_TIMEOUT_MS = 2_000L
+    private const val MAX_TOTAL_SYNTHESIS_MS = 6_000L
+    private const val PROGRESS_REFRESH_MIN_INTERVAL_MS = 500L
+    internal const val FOREGROUND_SPEECH_QUIET_MS = 250L
     private const val ENGINE_INIT_TIMEOUT_MS = 5_000L
     internal const val MAX_CONSECUTIVE_TIMEOUTS = 2
     internal fun timeoutBackoffMs(previousResets: Int): Long =

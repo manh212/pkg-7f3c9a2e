@@ -258,11 +258,18 @@ public class LogUtils {
     if (!debugLogEnabled) {
       return;
     }
+    boolean lightLogging = LatencyExperiments.Feature.LIGHT_LOGGING.enabled();
+    boolean essentialLatencyTag =
+        tag.equals("GestureController")
+            || tag.equals("Performance")
+            || tag.equals("LatencyTrace")
+            || tag.equals("BacktalkStall");
+    if (lightLogging && priority <= Log.VERBOSE && !essentialLatencyTag) {
+      return;
+    }
     if (priority <= Log.DEBUG && LatencyExperiments.inputIsActive(250)
         && (tag.equals("AccessibilityNodeInfoUtils") || tag.equals("AutoScrollInterpreter")
-            || (LatencyExperiments.Feature.LIGHT_LOGGING.enabled()
-                && !tag.equals("GestureController") && !tag.equals("Performance")
-                && !tag.equals("LatencyTrace") && !tag.equals("BacktalkStall")))) {
+            || (lightLogging && !essentialLatencyTag))) {
       return;
     }
 

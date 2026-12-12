@@ -927,6 +927,11 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
     int reportedState = controllerState();
     int targetState = transitionTargetState;
     long requestedContactId = transitionContactId;
+    if (reportedState == targetState) {
+      finishTransition();
+      onStateChanged(reportedState);
+      return;
+    }
     LogUtils.w(TAG,
         "Recover touch after %s, state=%d, controllerState=%d, target=%d, pointers=%d, retry=%d, queued=%d",
         reason, state, reportedState, targetState, touchPointerCount, explorationRetries, queued.size());

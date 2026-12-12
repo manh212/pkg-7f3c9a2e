@@ -1883,8 +1883,6 @@
   <string name="selector_group_minimum_enabled_error">Phải bật ít nhất một nhóm điều hướng.</string>
   <string name="selector_group_item_count">%1$d mục</string>
   <string name="selector_group_item_announcement">%1$s, %2$s</string>
-    <string name="keycombo_shortcut_reading_group_previous">Chuyển đến nhóm điều khiển đọc trước</string>
-    <string name="keycombo_shortcut_reading_group_next">Chuyển đến nhóm điều khiển đọc tiếp theo</string>
     <string name="shortcut_value_choose_keyboard">choose_keyboard</string>
     <string name="shortcut_choose_keyboard">Chọn bàn phím</string>
     <string name="shortcut_value_switch_speech_stream">switch_speech_stream</string>

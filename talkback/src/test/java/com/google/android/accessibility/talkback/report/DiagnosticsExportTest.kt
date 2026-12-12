@@ -234,5 +234,50 @@ class DiagnosticsExportTest {
     assertTrue(crash.contains("IllegalArgumentException"))
     assertFalse(crash.contains("secret"))
   }
-}
 
+  @Test
+  fun redactRecentLog_preservesNonPiiTechnicalDiagnosticsAndRedactsSpeech() {
+    val raw =
+      listOf(
+        "13:16:50.947 I/talkback: FailoverTextToSpeech: Speak: Secret bank balance 12345",
+        "13:16:51.000 D/talkback: LowLatencyAudio: AAudio ran short, now 768 frames (episodes=1)",
+        "13:16:51.100 D/talkback: LowLatencyAudio: AAudio ran clean, shrunk to 512 frames",
+        "13:16:51.200 W/talkback: AccessibilityFocusActionHistory: node matches but timeDiff=152 not matches",
+        "13:16:51.300 D/talkback: Performance: Order cache: 12 reused, 3 built, 4 live answers",
+        "13:16:51.400 D/talkback: SpeechControllerImpl: Arbitrary screen text should be hidden",
+      ).joinToString("\n")
+
+    val redacted = DiagnosticsExport.redactRecentLog(raw)
+
+    assertTrue(redacted.contains("Speak: [redacted]"))
+    assertFalse(redacted.contains("Secret bank balance"))
+    assertTrue(redacted.contains("AAudio ran short, now 768 frames (episodes=1)"))
+    assertTrue(redacted.contains("AAudio ran clean, shrunk to 512 frames"))
+    assertTrue(redacted.contains("node matches but timeDiff=152 not matches"))
+    assertTrue(redacted.contains("Order cache: 12 reused, 3 built, 4 live answers"))
+    assertFalse(redacted.contains("Arbitrary screen text"))
+  }
+
+  @Test
+  fun lightLogging_suppressesNonEssentialVerboseLogsContinuously() {
+    val previousLight = LatencyExperiments.Feature.LIGHT_LOGGING.enabled()
+    try {
+      org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
+      LatencyExperiments.setEnabled(LatencyExperiments.Feature.LIGHT_LOGGING, true)
+      LogUtils.setLogFile(LogUtils.defaultLogFile(context))
+      LogUtils.clearLogFiles()
+      LogUtils.setEnabled(true)
+
+      LogUtils.v("FeedbackFragmentsIterator", "Noisy verbose line that should be dropped")
+      LogUtils.v("GestureController", "action: [NEXT]")
+      LogUtils.d("LowLatencyAudio", "AAudio ran short, now 768 frames (episodes=1)")
+
+      val text = DiagnosticsExport.build(context)
+      assertFalse(text.contains("FeedbackFragmentsIterator"))
+      assertTrue(text.contains("GestureController: action: [NEXT]") || text.contains("V/GestureController: action: [NEXT]"))
+      assertTrue(text.contains("AAudio ran short, now 768 frames (episodes=1)"))
+    } finally {
+      LatencyExperiments.setEnabled(LatencyExperiments.Feature.LIGHT_LOGGING, previousLight)
+    }
+  }
+}

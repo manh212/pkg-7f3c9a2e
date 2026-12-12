@@ -581,6 +581,8 @@
   <string name="keycombo_shortcut_global_play_pause_media">keycombo_shortcut_global_play_pause_media</string>
   <string name="keycombo_shortcut_global_scroll_forward_reading_menu">keycombo_shortcut_global_scroll_forward_reading_menu</string>
   <string name="keycombo_shortcut_global_scroll_backward_reading_menu">keycombo_shortcut_global_scroll_backward_reading_menu</string>
+  <string name="keycombo_shortcut_reading_group_previous">keycombo_shortcut_reading_group_previous</string>
+  <string name="keycombo_shortcut_reading_group_next">keycombo_shortcut_reading_group_next</string>
   <string name="keycombo_shortcut_global_adjust_reading_settings_previous">keycombo_shortcut_global_adjust_reading_settings_previous</string>
   <string name="keycombo_shortcut_global_adjust_reading_setting_next">keycombo_shortcut_global_adjust_reading_setting_next</string>
   <string name="keycombo_shortcut_global_hide_or_show_screen">keycombo_shortcut_global_hide_or_show_screen</string>

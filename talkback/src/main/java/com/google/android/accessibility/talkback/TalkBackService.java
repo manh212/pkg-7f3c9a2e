@@ -3017,6 +3017,39 @@ public class TalkBackService extends AccessibilityServiceCompat
    * to off, while screen curtain, arrow-key navigation, and settings-configured preferences keep
    * their saved state.
    */
+  private static final String PREF_CLEANED_LEGACY_LOCALIZED_KEYS =
+      "pref_cleaned_legacy_localized_keys_v1";
+
+  private static final String[] LEGACY_LOCALIZED_BOOLEAN_PREF_KEYS = {
+    "Bắt đầu hoặc kết thúc phương thức nhập bằng giọng nói",
+    "Chỉnh sửa chi tiết",
+    "Dịch câu vừa nói cuối cùng",
+    "Dịch tự động",
+    "In thống kê hiệu suất",
+    "Màn hình chính",
+    "Nhập bằng giọng nói",
+    "Sao chép cụm từ được nói gần đây nhất",
+    "Sao chép thêm",
+    "Sao chép tiêu điểm hiện tại",
+    "Đọc lại thông báo gần nhất",
+    "Đọc từ mục được đặt tiêu điểm",
+    "Ẩn hoặc hiện màn hình",
+  };
+
+  private static void cleanupLegacyLocalizedPrefKeys(SharedPreferences prefs) {
+    if (prefs.getBoolean(PREF_CLEANED_LEGACY_LOCALIZED_KEYS, false)) {
+      return;
+    }
+    java.util.Map<String, ?> all = prefs.getAll();
+    SharedPreferences.Editor editor = prefs.edit();
+    for (String legacyKey : LEGACY_LOCALIZED_BOOLEAN_PREF_KEYS) {
+      if (all.get(legacyKey) instanceof Boolean) {
+        editor.remove(legacyKey);
+      }
+    }
+    editor.putBoolean(PREF_CLEANED_LEGACY_LOCALIZED_KEYS, true).apply();
+  }
+
   private void resetTransientModesOnServiceStart() {
     if (prefs == null) {
       return;
@@ -3045,6 +3078,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     primesController.startTimer(TimerAction.START_UP);
 
     prefs = SharedPreferencesUtils.getSharedPreferences(this);
+    cleanupLegacyLocalizedPrefKeys(prefs);
     resetTransientModesOnServiceStart();
     GestureProfiles.load(prefs);
     VolumeKeyManager.migrate(this);

@@ -224,6 +224,55 @@ object AudioDecoder {
     return true
   }
 
+  private const val INV_SHORT = 1f / 32768f
+  private const val INV_128 = 1f / 128f
+
+  /**
+   * Decodes [audio] in [encoding] directly into an exact-sized float array without intermediate
+   * [FloatList] allocations or resizing copies.
+   */
+  @JvmStatic
+  fun toFloatsArray(audio: ByteArray, encoding: Int): FloatArray {
+    return when (encoding) {
+      AudioFormat.ENCODING_PCM_FLOAT -> {
+        val count = audio.size / 4
+        if (count == 0) return FloatArray(0)
+        val out = FloatArray(count)
+        ByteBuffer.wrap(audio).order(ByteOrder.nativeOrder()).asFloatBuffer().get(out)
+        out
+      }
+      AudioFormat.ENCODING_PCM_8BIT -> {
+        val count = audio.size
+        if (count == 0) return FloatArray(0)
+        val out = FloatArray(count)
+        for (i in 0 until count) {
+          out[i] = ((audio[i].toInt() and 0xFF) - 128) * INV_128
+        }
+        out
+      }
+      else -> {
+        val count = audio.size / 2
+        if (count == 0) return FloatArray(0)
+        val out = FloatArray(count)
+        if (ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN) {
+          var bi = 0
+          for (i in 0 until count) {
+            val lo = audio[bi].toInt() and 0xFF
+            val hi = audio[bi + 1].toInt() shl 8
+            out[i] = (hi or lo).toShort() * INV_SHORT
+            bi += 2
+          }
+        } else {
+          val shorts = ByteBuffer.wrap(audio).order(ByteOrder.nativeOrder()).asShortBuffer()
+          for (i in 0 until count) {
+            out[i] = shorts.get() * INV_SHORT
+          }
+        }
+        out
+      }
+    }
+  }
+
   /** Appends the samples in [buffer], in [encoding], to [out] as floats. */
   @JvmStatic
   fun toFloats(buffer: ByteBuffer, encoding: Int, out: FloatList) {

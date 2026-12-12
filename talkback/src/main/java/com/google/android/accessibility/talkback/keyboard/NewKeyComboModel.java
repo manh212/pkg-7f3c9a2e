@@ -81,6 +81,7 @@ public class NewKeyComboModel implements KeyComboModel {
       originalPersister = null;
     }
     moveBrowseModeToggle();
+    migrateLocalizedReadingGroupKeys();
     // A default new to this version doesn't take keys the user or an earlier version gave a command.
     for (String key : persister.keysStartingWith("")) {
       KeyCombo keyCombo = persister.getKeyCombo(key);
@@ -1591,6 +1592,27 @@ public class NewKeyComboModel implements KeyComboModel {
       persister.saveKeyCombo(key, new KeyCombo());
     }
     persister.remove(oldKey);
+  }
+
+  private void migrateLocalizedReadingGroupKeys() {
+    migrateLegacyLocalizedKey(
+        "Chuyển đến nhóm điều khiển đọc trước",
+        context.getString(R.string.keycombo_shortcut_reading_group_previous));
+    migrateLegacyLocalizedKey(
+        "Chuyển đến nhóm điều khiển đọc tiếp theo",
+        context.getString(R.string.keycombo_shortcut_reading_group_next));
+  }
+
+  private void migrateLegacyLocalizedKey(String legacyKey, String canonicalKey) {
+    if (legacyKey.equals(canonicalKey) || !persister.contains(legacyKey)) {
+      return;
+    }
+    KeyCombo legacyCombo = persister.getKeyCombo(legacyKey);
+    if (!persister.contains(canonicalKey)
+        && legacyCombo.getKeyComboCode() != KEY_COMBO_CODE_UNASSIGNED) {
+      persister.saveKeyCombo(canonicalKey, legacyCombo);
+    }
+    persister.remove(legacyKey);
   }
 
   private void addCommandShortcuts() {

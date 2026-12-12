@@ -95,4 +95,39 @@ class SincResamplerTest {
       0f,
     )
   }
+
+  @Test
+  fun processToStereoMatchesProcessThenToStereo() {
+    val input = FloatArray(3000) { sin(it * 0.07).toFloat() * 0.8f }
+    val expectedResampler = SincResampler(24000, 48000, 1)
+    val fusedResampler = SincResampler(24000, 48000, 1)
+    var expected = FloatArray(0)
+    var fused = FloatArray(0)
+    for (start in 0 until input.size step 419) {
+      val chunk = input.copyOfRange(start, minOf(input.size, start + 419))
+      expected += LowLatencyAudio.toStereo(expectedResampler.process(chunk), 1)
+      fused += fusedResampler.processToStereo(chunk)
+    }
+    expected += LowLatencyAudio.toStereo(expectedResampler.flush(), 1)
+    fused += fusedResampler.flushToStereo()
+    assertEquals(expected.size, fused.size)
+    assertArrayEquals(expected, fused, 0f)
+  }
+
+  @Test
+  fun audioDecoderToFloatsArrayMatchesToFloatsForPcm16AndPcm8() {
+    val pcm16 = byteArrayOf(0x00, 0x00, 0x00, 0x40, 0x00, 0xC0.toByte(), 0xFF.toByte(), 0x7F)
+    val expected16 = AudioDecoder.FloatList().also {
+      AudioDecoder.toFloats(java.nio.ByteBuffer.wrap(pcm16), android.media.AudioFormat.ENCODING_PCM_16BIT, it)
+    }.toArray()
+    val fast16 = AudioDecoder.toFloatsArray(pcm16, android.media.AudioFormat.ENCODING_PCM_16BIT)
+    assertArrayEquals(expected16, fast16, 1e-6f)
+
+    val pcm8 = byteArrayOf(0, 64, 128.toByte(), 255.toByte())
+    val expected8 = AudioDecoder.FloatList().also {
+      AudioDecoder.toFloats(java.nio.ByteBuffer.wrap(pcm8), android.media.AudioFormat.ENCODING_PCM_8BIT, it)
+    }.toArray()
+    val fast8 = AudioDecoder.toFloatsArray(pcm8, android.media.AudioFormat.ENCODING_PCM_8BIT)
+    assertArrayEquals(expected8, fast8, 1e-6f)
+  }
 }

@@ -16,6 +16,7 @@
 package com.google.android.accessibility.talkback.compositor.rule;
 
 import static com.google.android.accessibility.talkback.compositor.Compositor.EVENT_TYPE_NOTIFICATION_STATE_CHANGED;
+import static com.google.android.accessibility.utils.output.SpeechController.QUEUE_MODE_QUEUE;
 import static com.google.android.accessibility.utils.output.SpeechController.QUEUE_MODE_UNINTERRUPTIBLE_BY_NEW_SPEECH;
 
 import android.app.Notification;
@@ -108,14 +109,14 @@ public final class EventTypeNotificationStateChangedFeedbackRule {
                     StringBuilderUtils.optionalText(", role", Role.roleToString(role))));
           }
 
-          boolean isToastOrCall =
-              isToast
-                  || notificationCategory
-                      .toString()
-                      .equals(context.getString(R.string.notification_category_call));
+          boolean isCall =
+              notificationCategory
+                  .toString()
+                  .equals(context.getString(R.string.notification_category_call));
+          boolean isToastOrCall = isToast || isCall;
           return EventFeedback.builder()
               .setTtsOutput(Optional.of(ttsOutput))
-              .setQueueMode(QUEUE_MODE_UNINTERRUPTIBLE_BY_NEW_SPEECH)
+              .setQueueMode(isCall ? QUEUE_MODE_UNINTERRUPTIBLE_BY_NEW_SPEECH : QUEUE_MODE_QUEUE)
               .setTtsAddToHistory(true)
               .setForceFeedbackEvenIfAudioPlaybackActive(isToastOrCall)
               .setForceFeedbackEvenIfMicrophoneActive(isToastOrCall)

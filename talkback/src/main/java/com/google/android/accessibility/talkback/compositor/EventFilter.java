@@ -163,6 +163,9 @@ public class EventFilter {
   private boolean waitingForIdle;
   /** An order-build wait is already outstanding for this preparation round (Q5). */
   private boolean retriedMissingOrder;
+  private int consecutivePreparedMisses;
+  private int lastPreparedWindowId = -1;
+  private static final int SECOND_AHEAD_MISS_BACKOFF_THRESHOLD = 3;
   private int preferredDirectionIndex;
   private long preparationGeneration;
   private int cachedWindowTypeId = -1;
@@ -690,7 +693,18 @@ public class EventFilter {
         ? PreparedFocusSpeech.take(target, action.targetType, info.columnWrap) : null;
     AccessibilityNodeInfoCompat node = target;
     if (prepared != null) {
+      consecutivePreparedMisses = 0;
       node = prepared.getNode();
+    } else if (!touch && action != null) {
+      if (consecutivePreparedMisses < SECOND_AHEAD_MISS_BACKOFF_THRESHOLD) {
+        consecutivePreparedMisses++;
+      }
+      if (!TraversalTreeCache.holdsCurrent(target)) {
+        node = AccessibilityNodeInfoCompat.obtain(target);
+        if (!node.refresh()) {
+          return false;
+        }
+      }
     } else if (!touch && !TraversalTreeCache.holdsCurrent(target)) {
       node = AccessibilityNodeInfoCompat.obtain(target);
       if (!node.refresh()) {
@@ -784,6 +798,7 @@ public class EventFilter {
     @Nullable EventFeedback preparedFeedback;
     @Nullable CharSequence preparedContainerTitle = null;
     if (prepared != null) {
+      consecutivePreparedMisses = 0;
       // Prepared from the node read again from the app, and thrown away had anything in its
       // window changed since, even its text or state. So it needs no second read, which would
       // wait for the app to finish drawing the focus it was just given.
@@ -1064,6 +1079,9 @@ public class EventFilter {
     // tell a delayed preparation from a lost one.
     if (waitingForTouchEnd) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.TOUCH_DEFERRED_DIED);
+      if (consecutivePreparedMisses < SECOND_AHEAD_MISS_BACKOFF_THRESHOLD) {
+        consecutivePreparedMisses++;
+      }
     }
     if (waitingForIdle) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.IDLE_DEFERRED_DIED);
@@ -1199,8 +1217,15 @@ public class EventFilter {
       // targets when the build lands, correcting any local guess (a wrong guess only wastes
       // its prepared speech — the real swipe re-derives its target and never reads it).
     }
-    int maximumDistance = prepareSecondAheadSpeechEnabled
-        || LatencyExperiments.Feature.PCM_SECOND.enabled() ? 2 : 1;
+    int pivotWindowId = pivot.getWindowId();
+    if (pivotWindowId != lastPreparedWindowId) {
+      lastPreparedWindowId = pivotWindowId;
+      consecutivePreparedMisses = 0;
+    }
+    boolean allowSecondAhead =
+        (prepareSecondAheadSpeechEnabled || LatencyExperiments.Feature.PCM_SECOND.enabled())
+            && consecutivePreparedMisses < SECOND_AHEAD_MISS_BACKOFF_THRESHOLD;
+    int maximumDistance = allowSecondAhead ? 2 : 1;
     preparationPass =
         new PreparationPass(pivot, maximumDistance, targetPredictor.currentTargetType(),
             preferredDirectionIndex);

@@ -192,4 +192,38 @@ public class EventQueueTest {
     assertEquals(
         List.of("scroll2", "scroll3"), tagsOfType(events, AccessibilityEvent.TYPE_VIEW_SCROLLED));
   }
+
+  @Test
+  public void touchInteractionEvents_jumpAheadOfContentBacklogInFifoOrder() {
+    queue.enqueue(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, "content1"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, "hover1"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "touchStart"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END, "touchEnd"));
+
+    List<AccessibilityEvent> drained = drain();
+    assertEquals(4, drained.size());
+    assertEquals("touchStart", tagOf(drained.get(0)));
+    assertEquals("touchEnd", tagOf(drained.get(1)));
+    assertEquals("content1", tagOf(drained.get(2)));
+    assertEquals("hover1", tagOf(drained.get(3)));
+  }
+
+  @Test
+  public void nonTransitionWindowsChangedEvents_areCoalescedWhileTransitionsArePreserved() {
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
+    AccessibilityEvent b1 = event(AccessibilityEvent.TYPE_WINDOWS_CHANGED, "bounds1");
+    org.robolectric.util.ReflectionHelpers.callInstanceMethod(b1, "setWindowChanges", org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, AccessibilityEvent.WINDOWS_CHANGE_BOUNDS));
+    AccessibilityEvent b2 = event(AccessibilityEvent.TYPE_WINDOWS_CHANGED, "bounds2");
+    org.robolectric.util.ReflectionHelpers.callInstanceMethod(b2, "setWindowChanges", org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, AccessibilityEvent.WINDOWS_CHANGE_BOUNDS));
+    AccessibilityEvent active = event(AccessibilityEvent.TYPE_WINDOWS_CHANGED, "active");
+    org.robolectric.util.ReflectionHelpers.callInstanceMethod(active, "setWindowChanges", org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, AccessibilityEvent.WINDOWS_CHANGE_ACTIVE));
+
+    queue.enqueue(b1);
+    queue.enqueue(b2);
+    queue.enqueue(active);
+
+    List<AccessibilityEvent> drained = drain();
+    List<String> tags = tagsOfType(drained, AccessibilityEvent.TYPE_WINDOWS_CHANGED);
+    assertEquals(java.util.Arrays.asList("bounds2", "active"), tags);
+  }
 }

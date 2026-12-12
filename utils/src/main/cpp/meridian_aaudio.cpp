@@ -662,7 +662,8 @@ StreamHandle* tryOpenProfile(
     handle->ring.assign(static_cast<size_t>(handle->ringCapacityFrames) * kChannelCount, 0.0f);
     const int32_t maxRingQueue = static_cast<int32_t>(
         std::min<uint64_t>(static_cast<uint64_t>(INT32_MAX), handle->ringCapacityFrames - burst));
-    handle->maxQueuedFrames.store(std::clamp(actualBuf, burst, std::max(burst, maxRingQueue)),
+    const int32_t minRingQueue = std::min(std::max(burst, maxRingQueue), burst * 2);
+    handle->maxQueuedFrames.store(std::clamp(actualBuf, minRingQueue, std::max(minRingQueue, maxRingQueue)),
                                   std::memory_order_relaxed);
   }
 
@@ -1028,8 +1029,9 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeSetB
   if (h->useCallback && actual > 0 && h->ringCapacityFrames > static_cast<uint64_t>(burst)) {
     const int32_t maxRingQueue = static_cast<int32_t>(
         std::min<uint64_t>(static_cast<uint64_t>(INT32_MAX), h->ringCapacityFrames - burst));
+    const int32_t minRingQueue = std::min(std::max(burst, maxRingQueue), burst * 2);
     h->maxQueuedFrames.store(
-        std::clamp(actual, burst, std::max(burst, maxRingQueue)),
+        std::clamp(actual, minRingQueue, std::max(minRingQueue, maxRingQueue)),
         std::memory_order_relaxed);
   }
   return actual;

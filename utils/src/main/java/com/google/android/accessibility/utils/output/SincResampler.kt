@@ -55,23 +55,62 @@ class SincResampler(
   /** Converts [input], interleaved frames, and returns as many output frames as it can so far. */
   fun process(input: FloatArray): FloatArray {
     if (inRate == outRate) return input
+    if (input.isEmpty()) return EMPTY_FLOAT_ARRAY
     append(input)
-    return render()
+    return render(stereoFromMono = false)
+  }
+
+  /**
+   * Converts [input] directly to interleaved stereo output. For mono input at a different sample
+   * rate, this fuses resampling and mono-to-stereo expansion into a single exact-sized allocation.
+   */
+  fun processToStereo(input: FloatArray): FloatArray {
+    if (inRate == outRate) return LowLatencyAudio.toStereo(input, channels)
+    if (input.isEmpty()) return EMPTY_FLOAT_ARRAY
+    append(input)
+    return if (channels == 1) {
+      render(stereoFromMono = true)
+    } else {
+      LowLatencyAudio.toStereo(render(stereoFromMono = false), channels)
+    }
   }
 
   /** Returns the output frames still held back for the filter, after the last input. */
   fun flush(): FloatArray {
-    if (inRate == outRate) return FloatArray(0)
-    append(FloatArray(HALF_TAPS * channels))
-    return render()
+    if (inRate == outRate) return EMPTY_FLOAT_ARRAY
+    appendZeros(HALF_TAPS)
+    return render(stereoFromMono = false)
+  }
+
+  /** Flushes remaining filter frames directly into interleaved stereo output. */
+  fun flushToStereo(): FloatArray {
+    if (inRate == outRate) return EMPTY_FLOAT_ARRAY
+    appendZeros(HALF_TAPS)
+    return if (channels == 1) {
+      render(stereoFromMono = true)
+    } else {
+      LowLatencyAudio.toStereo(render(stereoFromMono = false), channels)
+    }
   }
 
   private fun append(input: FloatArray) {
     val frames = input.size / channels
-    if ((bufferFrames + frames) * channels > buffer.size) {
-      buffer = buffer.copyOf(maxOf(buffer.size * 2, (bufferFrames + frames) * channels))
+    if (frames <= 0) return
+    val required = (bufferFrames + frames) * channels
+    if (required > buffer.size) {
+      buffer = buffer.copyOf(maxOf(buffer.size * 2, required))
     }
     System.arraycopy(input, 0, buffer, bufferFrames * channels, frames * channels)
+    bufferFrames += frames
+  }
+
+  private fun appendZeros(frames: Int) {
+    val required = (bufferFrames + frames) * channels
+    if (required > buffer.size) {
+      buffer = buffer.copyOf(maxOf(buffer.size * 2, required))
+    } else {
+      buffer.fill(0f, bufferFrames * channels, required)
+    }
     bufferFrames += frames
   }
 
@@ -79,24 +118,71 @@ class SincResampler(
   private fun center(index: Long): Int = (HALF_TAPS + index * inRate / outRate - dropped).toInt()
 
   /** Renders every output frame whose filter fits in the buffer, then drops used input. */
-  private fun render(): FloatArray {
-    val out = AudioDecoder.FloatList()
-    while (center(outIndex) + HALF_TAPS < bufferFrames) {
-      val center = center(outIndex)
-      val phase = ((outIndex * inRate % outRate) * PHASES / outRate).toInt()
-      val taps = table[phase]
-      val first = center - HALF_TAPS + 1
-      for (c in 0 until channels) {
+  private fun render(stereoFromMono: Boolean): FloatArray {
+    val maxDiv = bufferFrames.toLong() - 2L * HALF_TAPS + dropped
+    if (maxDiv <= 0L) return EMPTY_FLOAT_ARRAY
+    val numerator = maxDiv * outRate - 1L
+    if (numerator < 0L) return EMPTY_FLOAT_ARRAY
+    val endOutIndex = numerator / inRate + 1L
+    val outFramesLong = endOutIndex - outIndex
+    if (outFramesLong <= 0L) return EMPTY_FLOAT_ARRAY
+    val outFrames = outFramesLong.toInt()
+
+    val buf = buffer
+    val tbl = table
+    val inR = inRate.toLong()
+    val outR = outRate.toLong()
+    val drop = dropped
+    var idx = outIndex
+    val out: FloatArray
+
+    if (channels == 1) {
+      out = FloatArray(if (stereoFromMono) outFrames * 2 else outFrames)
+      var outPos = 0
+      for (f in 0 until outFrames) {
+        val prod = idx * inR
+        val center = (HALF_TAPS + prod / outR - drop).toInt()
+        val phase = ((prod % outR) * PHASES / outR).toInt()
+        val taps = tbl[phase]
+        val first = center - HALF_TAPS + 1
         var sum = 0f
-        var index = first * channels + c
-        for (tap in taps) {
-          sum += tap * buffer[index]
-          index += channels
+        for (t in 0 until FULL_TAPS) {
+          sum += taps[t] * buf[first + t]
         }
-        out.add(sum)
+        if (stereoFromMono) {
+          out[outPos] = sum
+          out[outPos + 1] = sum
+          outPos += 2
+        } else {
+          out[outPos] = sum
+          outPos++
+        }
+        idx++
       }
-      outIndex++
+    } else {
+      val ch = channels
+      out = FloatArray(outFrames * ch)
+      var outPos = 0
+      for (f in 0 until outFrames) {
+        val prod = idx * inR
+        val center = (HALF_TAPS + prod / outR - drop).toInt()
+        val phase = ((prod % outR) * PHASES / outR).toInt()
+        val taps = tbl[phase]
+        val firstBase = (center - HALF_TAPS + 1) * ch
+        for (c in 0 until ch) {
+          var sum = 0f
+          var bufIndex = firstBase + c
+          for (t in 0 until FULL_TAPS) {
+            sum += taps[t] * buf[bufIndex]
+            bufIndex += ch
+          }
+          out[outPos++] = sum
+        }
+        idx++
+      }
     }
+    outIndex = idx
+
     // Keep only the history the next output frame needs.
     val keepFrom = center(outIndex) - HALF_TAPS + 1
     if (keepFrom > 0) {
@@ -104,11 +190,13 @@ class SincResampler(
       bufferFrames -= keepFrom
       dropped += keepFrom
     }
-    return out.toArray()
+    return out
   }
 
   companion object {
     private const val HALF_TAPS = 16
+    private const val FULL_TAPS = HALF_TAPS * 2
+    private val EMPTY_FLOAT_ARRAY = FloatArray(0)
     private const val PHASES = 256
     private const val CUTOFF = 0.95
     private const val KAISER_BETA = 8.0

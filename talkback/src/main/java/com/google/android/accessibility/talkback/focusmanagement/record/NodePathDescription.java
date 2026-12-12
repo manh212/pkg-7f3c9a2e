@@ -277,7 +277,7 @@ public final class NodePathDescription {
    * to find the node's position. The siblings beside the focused node have usually been read with
    * it, so reading them asks the app for nothing.
    */
-  static final int MAX_END_SIBLINGS_READ = 50;
+  static final int MAX_END_SIBLINGS_READ = 24;
 
   /**
    * Describes the path from {@code node} up to the root, like {@link #obtain}, but without the

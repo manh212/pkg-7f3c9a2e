@@ -17,6 +17,9 @@ public final class BackgroundEventGate {
     void accept(AccessibilityEvent event, long receivedAt);
   }
   private static final long INTERVAL_MS = 500;
+  private static final long FOREGROUND_SCROLL_INTERVAL_MS = 100;
+  private static final long SCROLL_INPUT_GRACE_MS = 50;
+  private static final long MAX_FOREGROUND_WAIT_MS = 600;
   private static final long INPUT_GRACE_MS = 150;
   private static final long RECENT_INPUT_MS = 500;
   private static final long FLING_CHAIN_GAP_MS = 250;
@@ -73,10 +76,13 @@ public final class BackgroundEventGate {
   private long lastInput;
   private long lastInteractiveScrollAt;
   private long lastDispatch = SystemClock.uptimeMillis();
+  private long lastScrollDispatch = SystemClock.uptimeMillis();
+  private long pendingForegroundScrollSince;
   private long pendingForegroundSince;
   private long pendingBackgroundSince;
   private int interactionWindowId = -1;
   private String interactionPackage;
+  private AccessibilityEvent pendingForegroundScroll;
   private AccessibilityEvent pendingForeground;
   private AccessibilityEvent pendingBackground;
 
@@ -216,6 +222,13 @@ public final class BackgroundEventGate {
       }
       pendingBackground = AccessibilityEvent.obtain(event);
       pendingBackgroundSince = receivedAt;
+    } else if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+      if (pendingForegroundScroll != null) {
+        EventProcessingStats.coalesced(pendingForegroundScroll);
+        pendingForegroundScroll.recycle();
+      }
+      pendingForegroundScroll = AccessibilityEvent.obtain(event);
+      pendingForegroundScrollSince = receivedAt;
     } else {
       if (pendingForeground != null) {
         EventProcessingStats.coalesced(pendingForeground);
@@ -425,7 +438,7 @@ public final class BackgroundEventGate {
   }
 
   private void schedulePending() {
-    if ((pendingForeground != null || pendingBackground != null)
+    if ((pendingForegroundScroll != null || pendingForeground != null || pendingBackground != null)
         && !touching
         && !releaseScheduled) {
       releaseScheduled = true;
@@ -467,18 +480,48 @@ public final class BackgroundEventGate {
         && !(type == AccessibilityEvent.TYPE_VIEW_SCROLLED && inputResponse.test(event));
   }
 
+  private long scrollDelay(long now) {
+    if (pendingForegroundScroll == null) {
+      return Long.MAX_VALUE;
+    }
+    if (now - pendingForegroundScrollSince >= MAX_FOREGROUND_WAIT_MS) {
+      return 0;
+    }
+    return Math.max(0,
+        Math.max(lastScrollDispatch + FOREGROUND_SCROLL_INTERVAL_MS - now,
+            lastInput + SCROLL_INPUT_GRACE_MS - now));
+  }
+
+  private long standardDelay(long now) {
+    if (pendingForeground == null && pendingBackground == null) {
+      return Long.MAX_VALUE;
+    }
+    if (pendingForeground != null && now - pendingForegroundSince >= MAX_FOREGROUND_WAIT_MS) {
+      return 0;
+    }
+    return Math.max(0,
+        Math.max(lastDispatch + INTERVAL_MS - now, lastInput + INPUT_GRACE_MS - now));
+  }
+
   private long nextDelay() {
     long now = SystemClock.uptimeMillis();
-    return Math.max(touching ? INPUT_GRACE_MS : 0,
-        Math.max(lastDispatch + INTERVAL_MS - now, lastInput + INPUT_GRACE_MS - now));
+    if (touching) {
+      return INPUT_GRACE_MS;
+    }
+    long delay = Math.min(scrollDelay(now), standardDelay(now));
+    return delay == Long.MAX_VALUE ? 0 : delay;
   }
 
   private void releasePending() {
     releaseScheduled = false;
-    if ((pendingForeground == null && pendingBackground == null) || touching) {
+    if ((pendingForegroundScroll == null && pendingForeground == null && pendingBackground == null)
+        || touching) {
       return;
     }
-    long delay = nextDelay();
+    long now = SystemClock.uptimeMillis();
+    long sDelay = scrollDelay(now);
+    long stdDelay = standardDelay(now);
+    long delay = Math.min(sDelay, stdDelay);
     if (delay > 0) {
       releaseScheduled = true;
       handler.postDelayed(releasePending, delay);
@@ -486,7 +529,13 @@ public final class BackgroundEventGate {
     }
     AccessibilityEvent event;
     long since;
-    if (pendingForeground != null) {
+    boolean isScrollSlot = false;
+    if (pendingForegroundScroll != null && sDelay == 0) {
+      event = pendingForegroundScroll;
+      since = pendingForegroundScrollSince;
+      pendingForegroundScroll = null;
+      isScrollSlot = true;
+    } else if (pendingForeground != null) {
       event = pendingForeground;
       since = pendingForegroundSince;
       pendingForeground = null;
@@ -495,18 +544,23 @@ public final class BackgroundEventGate {
       since = pendingBackgroundSince;
       pendingBackground = null;
     }
-    lastDispatch = SystemClock.uptimeMillis();
+    long dispatchedAt = SystemClock.uptimeMillis();
+    if (isScrollSlot) {
+      lastScrollDispatch = dispatchedAt;
+    } else {
+      lastDispatch = dispatchedAt;
+    }
     try {
       if (interactionWindowId >= 0 && event.getWindowId() == interactionWindowId
           && !LatencyExperiments.Feature.INPUT_PRIORITY.enabled()) {
         EventProcessingStats.dropped(event);
         return;
       }
-      EventProcessingStats.admitted(event, lastDispatch - since);
-      receiver.accept(event, lastDispatch);
+      EventProcessingStats.admitted(event, dispatchedAt - since);
+      receiver.accept(event, dispatchedAt);
     } finally {
       event.recycle();
-      if (pendingForeground != null || pendingBackground != null) {
+      if (pendingForegroundScroll != null || pendingForeground != null || pendingBackground != null) {
         schedulePending();
       }
     }
@@ -531,6 +585,11 @@ public final class BackgroundEventGate {
     touching = false;
     releaseScheduled = false;
     TraversalTreeCache.resetChurnTracking();
+    if (pendingForegroundScroll != null) {
+      EventProcessingStats.dropped(pendingForegroundScroll);
+      pendingForegroundScroll.recycle();
+      pendingForegroundScroll = null;
+    }
     if (pendingForeground != null) {
       EventProcessingStats.dropped(pendingForeground);
       pendingForeground.recycle();

@@ -485,4 +485,44 @@ class BackgroundEventGateTest {
     assertTrue(gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_VIEW_SCROLLED, "foreground", 1)))
     assertFalse(gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_VIEW_SCROLLED, "miui.helper", 8)))
   }
+
+  @Test
+  fun deferredForegroundScrollIsNotOverwrittenByContentChangedAndReleasesPromptly() {
+    gate.setProcessingLevel("low")
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true)
+    advance(600)
+    // Trigger foreground scroll burst: first 2 admitted, 3rd deferred to scroll slot.
+    gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "foreground", 1))
+    gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END, "foreground", 1))
+    assertTrue(gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_VIEW_SCROLLED, "foreground", 1)))
+    assertTrue(gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_VIEW_SCROLLED, "foreground", 1)))
+    assertFalse(gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_VIEW_SCROLLED, "foreground", 1)))
+    // Follow immediately with a non-structural foreground content update — must NOT overwrite scroll.
+    val textUpdate = event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, "foreground", 1).apply {
+      contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT
+    }
+    assertFalse(gate.onAccessibilityEvent(textUpdate))
+    // After 100 ms, the deferred scroll releases independently of the 500 ms standard interval.
+    advance(100)
+    assertEquals(listOf("foreground"), delivered)
+  }
+
+  @Test
+  fun deferredForegroundEventDoesNotStarveIndefinitelyUnderRepeatedUserInput() {
+    gate.setProcessingLevel("low")
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true)
+    advance(600)
+    val textUpdate = event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, "foreground", 1).apply {
+      contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT
+    }
+    gate.onUserInput()
+    assertFalse(gate.onAccessibilityEvent(textUpdate))
+    // Repeated user input every 100 ms must not starve pendingForeground past MAX_FOREGROUND_WAIT_MS (600 ms).
+    repeat(6) {
+      advance(100)
+      gate.onUserInput()
+    }
+    advance(100)
+    assertEquals(listOf("foreground"), delivered)
+  }
 }

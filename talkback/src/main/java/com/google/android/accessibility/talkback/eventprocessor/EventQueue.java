@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.eventprocessor;
 
+import android.os.Build;
 import android.util.SparseIntArray;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
@@ -68,6 +69,30 @@ class EventQueue {
   /** Repeatable event types subject to the selected per-type queue limit. */
   private static final int MASK_COALESCIBLE_EVENT_TYPES =
       AccessibilityEvent.TYPES_ALL_MASK & ~MASK_PRESERVED_EVENT_TYPES;
+
+  private static final int MASK_TOUCH_INTERACTION_EVENT_TYPES =
+      AccessibilityEvent.TYPE_TOUCH_INTERACTION_START
+          | AccessibilityEvent.TYPE_TOUCH_INTERACTION_END;
+
+  private static final int WINDOW_TRANSITION_CHANGES =
+      AccessibilityEvent.WINDOWS_CHANGE_ADDED
+          | AccessibilityEvent.WINDOWS_CHANGE_REMOVED
+          | AccessibilityEvent.WINDOWS_CHANGE_ACTIVE
+          | AccessibilityEvent.WINDOWS_CHANGE_FOCUSED
+          | AccessibilityEvent.WINDOWS_CHANGE_ACCESSIBILITY_FOCUSED
+          | AccessibilityEvent.WINDOWS_CHANGE_PIP;
+
+  private static boolean isCoalescible(AccessibilityEvent event) {
+    if (AccessibilityEventUtils.eventMatchesAnyType(event, MASK_COALESCIBLE_EVENT_TYPES)) {
+      return true;
+    }
+    if (event.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      int changes = event.getWindowChanges();
+      return changes != 0 && (changes & WINDOW_TRANSITION_CHANGES) == 0;
+    }
+    return false;
+  }
 
   /** The list responsible for maintaining events in the event queue. */
   private final ArrayList<AccessibilityEvent> eventQueue = new ArrayList<>();
@@ -169,7 +194,7 @@ class EventQueue {
     final AccessibilityEvent clone = AccessibilityEvent.obtain(event);
     final int eventType = clone.getEventType();
 
-    if (AccessibilityEventUtils.eventMatchesAnyType(clone, MASK_COALESCIBLE_EVENT_TYPES)) {
+    if (isCoalescible(clone)) {
       final int eventCountOfType = qualifyingEvents.get(eventType, 0);
       qualifyingEvents.put(eventType, (eventCountOfType + 1));
     }
@@ -192,14 +217,26 @@ class EventQueue {
     }
 
     int index = 0;
-    if ((focusPriorityEnabled || focusPriorityEnabledByProcessingLevel
-            || LatencyExperiments.Feature.INPUT_PRIORITY.enabled())
-        && consecutiveFocusJumps < (LatencyExperiments.Feature.INPUT_PRIORITY.enabled()
-            ? 6 : maxConsecutiveFocusJumps)) {
-      index =
-          jumpIndex(
-              eventQueue.get(0).getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED,
-              oldestFocusEventIndex());
+    boolean priorityEnabled =
+        focusPriorityEnabled
+            || focusPriorityEnabledByProcessingLevel
+            || LatencyExperiments.Feature.INPUT_PRIORITY.enabled();
+    boolean jumpedForTouch = false;
+    if (priorityEnabled) {
+      int headType = eventQueue.get(0).getEventType();
+      boolean headIsTouch =
+          (headType & MASK_TOUCH_INTERACTION_EVENT_TYPES) != 0;
+      int touchIndex = headIsTouch ? -1 : oldestTouchInteractionIndex();
+      if (touchIndex > 0) {
+        index = touchIndex;
+        jumpedForTouch = true;
+      } else if (consecutiveFocusJumps
+          < (LatencyExperiments.Feature.INPUT_PRIORITY.enabled() ? 6 : maxConsecutiveFocusJumps)) {
+        index =
+            jumpIndex(
+                headType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED,
+                oldestFocusEventIndex());
+      }
     }
     final AccessibilityEvent event = eventQueue.remove(index);
     Long enqueuedAt = enqueueTimes.remove(event);
@@ -208,15 +245,14 @@ class EventQueue {
           event, SystemClock.uptimeMillis() - enqueuedAt, eventQueue.size() + 1);
     }
 
-    if (index > 0) {
+    if (index > 0 && !jumpedForTouch) {
       consecutiveFocusJumps++;
       Performance.getInstance().onFocusEventQueueJump(eventQueue.size() + 1);
-    } else {
+    } else if (!jumpedForTouch) {
       consecutiveFocusJumps = 0;
     }
 
-    if (event != null
-        && AccessibilityEventUtils.eventMatchesAnyType(event, MASK_COALESCIBLE_EVENT_TYPES)) {
+    if (event != null && isCoalescible(event)) {
       final int eventType = event.getEventType();
       final int eventCountOfType = qualifyingEvents.get(eventType, 0);
       qualifyingEvents.put(eventType, (eventCountOfType - 1));
@@ -226,6 +262,15 @@ class EventQueue {
 
   static int jumpIndex(boolean headIsFocusEvent, int oldestFocusIndex) {
     return !headIsFocusEvent && oldestFocusIndex > 0 ? oldestFocusIndex : 0;
+  }
+
+  private int oldestTouchInteractionIndex() {
+    for (int i = 1; i < eventQueue.size(); i++) {
+      if ((eventQueue.get(i).getEventType() & MASK_TOUCH_INTERACTION_EVENT_TYPES) != 0) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   private int oldestFocusEventIndex() {
@@ -260,7 +305,7 @@ class EventQueue {
       iterator.remove();
       removed.add(next);
       enqueueTimes.remove(next);
-      if (AccessibilityEventUtils.eventMatchesAnyType(next, MASK_COALESCIBLE_EVENT_TYPES)) {
+      if (isCoalescible(next)) {
         final int eventType = next.getEventType();
         qualifyingEvents.put(eventType, qualifyingEvents.get(eventType, 0) - 1);
       }
@@ -310,7 +355,8 @@ class EventQueue {
       final AccessibilityEvent next = iterator.next();
 
       // Prune offending events
-      if (AccessibilityEventUtils.eventMatchesAnyType(next, eventTypesToPrune)) {
+      if (isCoalescible(next)
+          && AccessibilityEventUtils.eventMatchesAnyType(next, eventTypesToPrune)) {
         final int eventType = next.getEventType();
         int eventCountOfType = qualifyingEvents.get(eventType, 0);
         eventCountOfType--;
