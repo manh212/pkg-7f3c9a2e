@@ -225,4 +225,45 @@ public class FocusManagerInternalTest {
       monitor.stop();
     }
   }
+
+  private AccessibilityEvent webEvent(AccessibilityNodeInfoCompat target, long time) {
+    target.addAction(AccessibilityNodeInfoCompat.ACTION_NEXT_HTML_ELEMENT);
+    AccessibilityEvent event =
+        AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+    shadowOf(event).setSourceNode(target.unwrap());
+    event.setEventTime(time);
+    return event;
+  }
+
+  @Test
+  public void webMoveMatchesSameMillisecondEvenWhenMainThreadIsLate() {
+    long start = SystemClock.uptimeMillis();
+    AccessibilityNodeInfoCompat pivot = node();
+    pivot.addAction(AccessibilityNodeInfoCompat.ACTION_NEXT_HTML_ELEMENT);
+    focusManager.updateFocusHistory(pivot, actionInfo(), null, start);
+    assertNotNull(history.getPendingWebFocusActionInfo());
+    AccessibilityEvent event = webEvent(node(), start);
+    shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(900));
+    FocusActionRecord record = history.matchFocusActionRecordFromEvent(event);
+    assertNotNull(record);
+    assertEquals(start, record.getActionTime());
+    assertNull(history.getPendingWebFocusActionInfo());
+    assertNotNull(history.matchFocusActionRecordFromEvent(event));
+    event.recycle();
+  }
+
+  @Test
+  public void pendingWebMoveRejectsEarlierOrForeignEvents() {
+    shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
+    long start = SystemClock.uptimeMillis();
+    history.onPendingAccessibilityFocusActionOnWebElement(actionInfo(), start, null, null, node());
+    AccessibilityNodeInfoCompat foreign = node();
+    foreign.setPackageName("other.app");
+    assertNull(history.matchFocusActionRecordFromEvent(webEvent(foreign, start)));
+    assertNull(history.matchFocusActionRecordFromEvent(webEvent(node(), start - 1)));
+    assertNotNull(history.getPendingWebFocusActionInfo());
+    shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(2501));
+    assertNull(history.matchFocusActionRecordFromEvent(webEvent(node(), start)));
+    assertNull(history.getPendingWebFocusActionInfo());
+  }
 }

@@ -59,6 +59,8 @@ class EventQueue {
           | AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED
           | AccessibilityEvent.TYPE_VIEW_TEXT_TRAVERSED_AT_MOVEMENT_GRANULARITY
           | AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED
+          | AccessibilityEvent.TYPE_VIEW_HOVER_ENTER
+          | AccessibilityEvent.TYPE_VIEW_HOVER_EXIT
           | AccessibilityEvent.TYPE_TOUCH_INTERACTION_START
           | AccessibilityEvent.TYPE_TOUCH_INTERACTION_END
           | AccessibilityEvent.TYPE_TOUCH_EXPLORATION_GESTURE_START
@@ -72,7 +74,11 @@ class EventQueue {
 
   private static final int MASK_TOUCH_INTERACTION_EVENT_TYPES =
       AccessibilityEvent.TYPE_TOUCH_INTERACTION_START
-          | AccessibilityEvent.TYPE_TOUCH_INTERACTION_END;
+          | AccessibilityEvent.TYPE_TOUCH_INTERACTION_END
+          | AccessibilityEvent.TYPE_TOUCH_EXPLORATION_GESTURE_START
+          | AccessibilityEvent.TYPE_TOUCH_EXPLORATION_GESTURE_END
+          | AccessibilityEvent.TYPE_VIEW_HOVER_ENTER
+          | AccessibilityEvent.TYPE_VIEW_HOVER_EXIT;
 
   private static final int WINDOW_TRANSITION_CHANGES =
       AccessibilityEvent.WINDOWS_CHANGE_ADDED
@@ -230,7 +236,7 @@ class EventQueue {
       if (touchIndex > 0) {
         index = touchIndex;
         jumpedForTouch = true;
-      } else if (consecutiveFocusJumps
+      } else if (!headIsTouch && consecutiveFocusJumps
           < (LatencyExperiments.Feature.INPUT_PRIORITY.enabled() ? 6 : maxConsecutiveFocusJumps)) {
         index =
             jumpIndex(

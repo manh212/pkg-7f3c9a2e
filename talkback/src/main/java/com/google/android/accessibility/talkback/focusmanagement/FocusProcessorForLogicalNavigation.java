@@ -5874,10 +5874,10 @@ public class FocusProcessorForLogicalNavigation {
   }
 
   private void trackScroll(ScrollTrack track) {
-    activeScrollWakeup = null;
     if (scrollCallback != track.callback) {
       return;
     }
+    activeScrollWakeup = null;
     long uptime = SystemClock.uptimeMillis();
     long elapsed = uptime - lastAutoScrollUptime;
     if (track.firstRead) {
@@ -5956,7 +5956,7 @@ public class FocusProcessorForLogicalNavigation {
     if (track.node == null) {
       // Nothing to follow: the list's scroll events tell when it slows down.
       if (listStillMoving()) {
-        earlyScrollCheckHandler.postDelayed(() -> trackScroll(track), interval);
+        scheduleTrackScroll(track, interval);
         return;
       }
       trackedCallback = null;
@@ -5965,7 +5965,7 @@ public class FocusProcessorForLogicalNavigation {
     }
     // Steps are measured TRACK_CHECK_MS apart, also while items are watched every frame.
     if (elapsed - track.lastNodeCheck < TRACK_CHECK_MS - FRAME_MS / 2) {
-      earlyScrollCheckHandler.postDelayed(() -> trackScroll(track), interval);
+      scheduleTrackScroll(track, Math.max(1, TRACK_CHECK_MS - (elapsed - track.lastNodeCheck)));
       return;
     }
     track.lastNodeCheck = elapsed;
@@ -6010,7 +6010,7 @@ public class FocusProcessorForLogicalNavigation {
       return;
     }
     track.previousStep = step;
-    earlyScrollCheckHandler.postDelayed(() -> trackScroll(track), interval);
+    scheduleTrackScroll(track, interval);
   }
 
 

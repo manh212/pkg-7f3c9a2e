@@ -49,4 +49,20 @@ class NotificationPaneTest {
   fun withoutANotification_noPaneFollowsOne() {
     assertFalse(followsNotification(-1, -1, 10_000))
   }
+
+  @Test
+  fun openingHomeSkipsOnlyRepeatedAutomaticSpeech() {
+    val speech = ScreenFeedbackManager.WindowSpeech()
+    assertTrue(speech.begin(7, "Home", 1000))
+    assertFalse(speech.begin(7, "Home", 1040))
+    assertTrue(speech.repeat(7, 1, "Home", false, 1045))
+    assertFalse(speech.repeat(7, 2, "Phone", false, 1050))
+    assertTrue(speech.repeat(7, 2, "Phone", false, 1080))
+    assertFalse(speech.repeat(7, 3, "Phone", false, 1090))
+    assertFalse(speech.repeat(7, 3, "Phone", true, 1095))
+    assertTrue(speech.begin(7, "Home", 1100))
+    assertFalse(speech.repeat(8, 1, "Home", false, 1105))
+    assertTrue(speech.begin(7, "Home", 1200))
+    assertFalse(speech.repeat(7, 1, "Home", false, 1401))
+  }
 }

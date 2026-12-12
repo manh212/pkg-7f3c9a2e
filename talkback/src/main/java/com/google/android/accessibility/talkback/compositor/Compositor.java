@@ -29,6 +29,8 @@ import android.view.accessibility.AccessibilityEvent;
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.talkback.feedbackpolicy.ScreenFeedbackManager;
+import com.google.android.accessibility.talkback.focusmanagement.HomeScreenPages;
 import com.google.android.accessibility.talkback.compositor.roledescription.RoleDescriptionExtractor;
 import com.google.android.accessibility.talkback.compositor.rule.EventTypeViewClickedFeedbackRule;
 import com.google.android.accessibility.talkback.eventprocessor.ProcessorPhoneticLetters;
@@ -622,6 +624,22 @@ public class Compositor {
     if (scripted != null) {
       ttsOutput = scripted;
     }
+    boolean queueHomeItem = false;
+    if (event == EVENT_TYPE_VIEW_ACCESSIBILITY_FOCUSED && synthesizeResultNotifier == null
+        && options.sourceNode != null && !options.sourceNode.isPassword()
+        && !options.sourceNode.isEditable() && !TextUtils.isEmpty(ttsOutput)
+        && ScreenFeedbackManager.hasRecentWindowName(options.sourceNode.getWindowId())
+        && HomeScreenPages.isHomePackage(mContext, options.sourceNode.getPackageName())) {
+      AccessibilityFocusEventInterpretation focus = eventInterpretation == null
+          ? null : eventInterpretation.getAccessibilityFocusInterpretation();
+      boolean user = focus != null && focus.getIsNavigateByUser();
+      if (ScreenFeedbackManager.repeatedHomeSpeech(options.sourceNode.getWindowId(),
+          options.sourceNode.hashCode(), ttsOutput, user)) {
+        ttsOutput = "";
+      } else {
+        queueHomeItem = !user && !ScreenFeedbackManager.firstItemInterruptsWindowName();
+      }
+    }
     if (!TextUtils.isEmpty(ttsOutput)) {
       // Cleans up the TTS output if it is just 1 character long. This will announce single
       // symbols correctly.
@@ -629,7 +647,7 @@ public class Compositor {
       // various places in the code.
       ttsOutput = SpeechCleanupUtils.cleanUp(mContext, ttsOutput);
       // Compute queueing mode.
-      int queueMode = eventFeedback.queueMode();
+      int queueMode = queueHomeItem ? QUEUE_MODE_QUEUE : eventFeedback.queueMode();
       if (queueMode == QUEUE_MODE_INTERRUPTIBLE_IF_LONG) {
         queueMode =
             (ttsOutput.length() <= VERBOSE_UTTERANCE_THRESHOLD_CHARACTERS)

@@ -69,16 +69,19 @@ public class DirectionNavigationInterpreter implements AccessibilityEventListene
     if (actorState == null) {
       return;
     }
-    FocusActionInfo actionInfo = actorState.getFocusHistory().getFocusActionInfoFromEvent(event);
+    AccessibilityNodeInfoCompat sourceNode = AccessibilityNodeInfoUtils.toCompat(event.getSource());
+    FocusActionInfo actionInfo =
+        actorState.getFocusHistory().getFocusActionInfoFromEvent(event, sourceNode);
     if (actionInfo == null) {
-      LogUtils.w(
-          TAG,
-          "Accessibility focus is not assigned by TalkBack. Unable to find source action info for"
-              + " event: %s",
-          event);
+      long timestamp = event.getEventTime();
+      long age = timestamp > 0 ? android.os.SystemClock.uptimeMillis() - timestamp : -1;
+      String reason = sourceNode == null ? "no-node"
+          : age >= 2500 ? "late"
+          : com.google.android.accessibility.utils.WebInterfaceUtils.supportsWebActions(sourceNode)
+              ? "web" : "native";
+      LogUtils.w(TAG, "Unmatched focus kind=%s age=%d window=%d", reason, age, event.getWindowId());
       return;
     }
-    AccessibilityNodeInfoCompat sourceNode = AccessibilityNodeInfoUtils.toCompat(event.getSource());
 
     if (actionInfo.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION) {
       NavigationAction navigationAction = actionInfo.navigationAction;

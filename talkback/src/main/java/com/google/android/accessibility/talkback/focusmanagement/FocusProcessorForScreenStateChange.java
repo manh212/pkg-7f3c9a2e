@@ -202,16 +202,10 @@ public class FocusProcessorForScreenStateChange {
   }
 
   private boolean hasValidAccessibilityFocusInWindow(AccessibilityWindowInfo window) {
-    if (!window.isAccessibilityFocused()) {
-      LogUtils.w(
-          TAG,
-          "hasValidAccessibilityFocusInWindow: window %d not accessibilityFocused",
-          window.getId());
-      return false;
-    }
     AccessibilityNodeInfoCompat currentFocus =
         accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
     return (currentFocus != null)
+        && (window.isAccessibilityFocused() || currentFocus.isAccessibilityFocused())
         && AccessibilityNodeInfoUtils.isVisible(currentFocus)
         && (currentFocus.getWindowId() == window.getId());
   }

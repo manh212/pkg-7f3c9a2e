@@ -148,6 +148,65 @@ public class ScreenFeedbackManager
    */
   private static volatile boolean windowNamesSpoken = true;
 
+  static final class WindowSpeech {
+    private int window = WINDOW_ID_NONE;
+    private long started = -1;
+    private String title = "";
+    private @Nullable String item;
+    private int target;
+
+    void clear() {
+      started = -1;
+      title = "";
+      item = null;
+    }
+
+    boolean active(int id, long now) {
+      if (started < 0 || now < started || now - started > 200) {
+        clear();
+        return false;
+      }
+      return window == id;
+    }
+
+    boolean begin(int id, CharSequence name, long now) {
+      if (id == WINDOW_ID_NONE || TextUtils.isEmpty(name)) return true;
+      if (active(id, now) && TextUtils.equals(title, name)) return false;
+      window = id;
+      started = now;
+      title = name.toString();
+      item = null;
+      return true;
+    }
+
+    boolean repeat(int id, int node, CharSequence speech, boolean user, long now) {
+      if (user || !active(id, now)) {
+        clear();
+        return false;
+      }
+      if (TextUtils.equals(title, speech)
+          || (target == node && TextUtils.equals(item, speech))) return true;
+      target = node;
+      item = speech.toString();
+      return false;
+    }
+  }
+
+  private final android.os.Handler titleHandler =
+      new android.os.Handler(android.os.Looper.getMainLooper());
+  private static final WindowSpeech windowSpeech = new WindowSpeech();
+
+  private final Runnable expireWindowSpeech = windowSpeech::clear;
+
+  public static boolean hasRecentWindowName(int windowId) {
+    return windowSpeech.active(windowId, SystemClock.uptimeMillis());
+  }
+
+  public static boolean repeatedHomeSpeech(
+      int windowId, int node, CharSequence text, boolean user) {
+    return windowSpeech.repeat(windowId, node, text, user, SystemClock.uptimeMillis());
+  }
+
   /** Sets the Window names setting, one of {@link WindowNamesSetting}'s constants. */
   public static void setWindowNames(String windowNames) {
     firstItemInterruptsWindowName = windowNames.equals(WindowNamesSetting.UNTIL_FIRST_ITEM);
@@ -169,6 +228,7 @@ public class ScreenFeedbackManager
       FocusFinder focusFinder,
       GestureShortcutMapping gestureShortcutMapping,
       Pipeline.FeedbackReturner pipeline) {
+    windowSpeech.clear();
     this.interpreter = windowEventInterpreter;
     feedbackComposer = new FeedbackComposer(service, focusFinder, gestureShortcutMapping);
 
@@ -194,6 +254,7 @@ public class ScreenFeedbackManager
         return;
       }
       case AccessibilityEvent.TYPE_TOUCH_INTERACTION_START -> {
+        windowSpeech.clear();
         userInputTime = event.getEventTime();
         return;
       }
@@ -205,6 +266,7 @@ public class ScreenFeedbackManager
 
   /** Records a key press, after which a pane that appears is not taken to be a notification's. */
   public void onKeyPressed(KeyEvent keyEvent) {
+    windowSpeech.clear();
     userInputTime = keyEvent.getEventTime();
   }
 
@@ -250,6 +312,7 @@ public class ScreenFeedbackManager
    * announced, so that its title isn't spoken after the speech the key caused.
    */
   public void onSpeechStoppedByKey(KeyEvent keyEvent) {
+    windowSpeech.clear();
     speechStoppedByKeyTime = keyEvent.getEventTime();
   }
 
@@ -370,6 +433,18 @@ public class ScreenFeedbackManager
       if (!windowNamesSpoken && feedbackPart.isWindowName()) {
         droppedWindowName = true;
         continue;
+      }
+      if (feedbackPart.isWindowName()
+          && interpretation.getMainWindowsChanged()
+          && !interpretation.isWebDialogOpenedEvent()
+          && interpretation.getOtherActiveWindow().getId() == WINDOW_ID_NONE
+          && interpretation.getWindowB().getId() == WINDOW_ID_NONE) {
+        if (!windowSpeech.begin(interpretation.getWindowA().getId(), feedbackPart.getSpeech(),
+            SystemClock.uptimeMillis())) {
+          continue;
+        }
+        titleHandler.removeCallbacks(expireWindowSpeech);
+        titleHandler.postDelayed(expireWindowSpeech, 201);
       }
       boolean canInterrupt =
           feedbackPart.isInterruptible()

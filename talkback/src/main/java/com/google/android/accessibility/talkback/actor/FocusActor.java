@@ -680,8 +680,8 @@ public class FocusActor implements UserInputEventListener {
   /** Passes through to FocusManagerInternal.updateFocusHistory() */
   private void updateFocusHistory(
       @NonNull AccessibilityNodeInfoCompat pivot, @NonNull FocusActionInfo focusActionInfo,
-      @Nullable EventId eventId) {
-    focusManagerInternal.updateFocusHistory(pivot, focusActionInfo, eventId);
+      @Nullable EventId eventId, long actionTime) {
+    focusManagerInternal.updateFocusHistory(pivot, focusActionInfo, eventId, actionTime);
   }
 
   /**

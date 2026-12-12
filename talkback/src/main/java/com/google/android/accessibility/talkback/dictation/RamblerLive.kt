@@ -49,11 +49,15 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
   private val waiting = mutableListOf<ByteArray>()
   private var ready = false
   private var failed = false
+  private var ended = false
+  private var cancelled = false
+  private var transportClosed = false
+  private var failureReason = "unavailable"
   /** Whether a phrase was heard that has no final text yet. */
   private var pending = false
   private val phrases = mutableListOf<String>()
   private var onDone: ((String?) -> Unit)? = null
-  private val complete = Runnable { done(failedResult = false) }
+  private val complete = Runnable { done(failedResult = false, settling = true) }
 
   /** Whether a phrase was heard that has no final text yet. */
   @get:VisibleForTesting
@@ -91,23 +95,31 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
     val alreadyFailed: Boolean
     val waitForLast: Boolean
     synchronized(lock) {
+      if (ended || onDone != null) return
       onDone = result
       alreadyFailed = failed || !ready
       waitForLast = pending
     }
     if (alreadyFailed) {
-      done(failedResult = true)
+      done(failedResult = true, reason = synchronized(lock) { failureReason })
       return
     }
-    socket?.send(JSONObject().put("realtimeInput", JSONObject().put("audioStreamEnd", true)).toString())
+    val end = JSONObject().put("realtimeInput", JSONObject().put("audioStreamEnd", true))
+    if (socket?.send(end.toString()) != true) {
+      endEarly("send")
+      return
+    }
     main.postDelayed(::timeOut, FINISH_TIMEOUT_MS)
     // Text may still be on its way even when no phrase was heard since the last.
-    main.postDelayed(complete, if (waitForLast) FINISH_TIMEOUT_MS else SETTLE_MS)
+    if (!waitForLast) main.postDelayed(complete, SETTLE_MS)
   }
 
   /** Ends the session without a result, as when SandFly turns off. */
   fun cancel() {
     synchronized(lock) {
+      cancelled = true
+      ended = true
+      waiting.clear()
       failed = true
       onDone = null
     }
@@ -117,22 +129,28 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
 
   /** The last phrase took too long: when one was heard, the whole recording is sent instead. */
   private fun timeOut() {
-    LogUtils.w(TAG, "No final text in time")
-    done(failedResult = synchronized(lock) { pending })
+    done(failedResult = false, reason = "timeout")
   }
 
-  private fun done(failedResult: Boolean) {
-    main.removeCallbacksAndMessages(null)
-    val callback: ((String?) -> Unit)?
+  private fun done(failedResult: Boolean, settling: Boolean = false, reason: String = "unavailable") {
+    val callback: (String?) -> Unit
     val text: String?
     synchronized(lock) {
-      callback = onDone
+      if (ended || (settling && pending)) return
+      callback = onDone ?: return
       onDone = null
-      text = if (failedResult) null else phrases.joinToString(" ")
+      ended = true
+      waiting.clear()
+      text = if (failedResult || failed || pending || phrases.isEmpty()) null else phrases.joinToString(" ")
       failed = true
     }
+    main.removeCallbacksAndMessages(null)
+    if (text == null) LogUtils.w(TAG, "Dictation fallback reason=%s", reason)
     socket?.close(NORMAL_CLOSURE, null)
-    callback?.let { main.post { it(text) } }
+    main.post {
+      val deliver = synchronized(lock) { !cancelled }
+      if (deliver) callback(text)
+    }
   }
 
   private fun sendAudio(pcm: ByteArray) {
@@ -185,13 +203,12 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
       override fun onMessage(webSocket: WebSocket, bytes: ByteString) = handle(bytes.utf8())
 
       override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-        LogUtils.w(TAG, "Session failed: %s (HTTP %s)", t, response?.code())
-        endEarly()
+        endEarly("network")
       }
 
       override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-        LogUtils.w(TAG, "Session closed: %d %s", code, reason)
-        endEarly()
+        webSocket.close(NORMAL_CLOSURE, null)
+        endEarly("close-$code")
       }
     }
 
@@ -199,23 +216,29 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
    * The session ended by itself. Before [finish], or before the last phrase came, what was recorded
    * is sent the usual way.
    */
-  private fun endEarly() {
+  private fun endEarly(reason: String) {
     val finishing: Boolean
     val incomplete: Boolean
     synchronized(lock) {
+      if (ended || transportClosed) return
+      transportClosed = true
       finishing = onDone != null
       incomplete = pending || phrases.isEmpty()
-      if (!finishing) failed = true
+      if (!finishing) {
+        failureReason = reason
+        failed = true
+      }
     }
-    if (finishing) main.post { done(failedResult = incomplete) }
+    if (finishing) done(failedResult = incomplete, reason = reason)
   }
 
   private fun handle(message: String) {
+    if (synchronized(lock) { ended || transportClosed || failed }) return
     val json =
       try {
         JSONObject(message)
       } catch (e: JSONException) {
-        LogUtils.w(TAG, "Not JSON: %s", e)
+        LogUtils.w(TAG, "Invalid dictation frame")
         return
       }
     if (json.has("setupComplete")) {
@@ -229,18 +252,23 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
     }
     // The session ends soon, as after ten minutes.
     if (json.has("goAway")) {
-      endEarly()
+      endEarly("shutdown")
       return
     }
     val content = json.optJSONObject("serverContent") ?: return
     content.optJSONObject("interimInputTranscription")?.let {
-      synchronized(lock) { pending = true }
+      synchronized(lock) {
+        if (ended || transportClosed) return
+        pending = true
+        main.removeCallbacks(complete)
+      }
       onSpeechActivity()
     }
     content.optJSONObject("inputTranscription")?.optString("text")?.trim()?.let { text ->
       val finishing: Boolean
       synchronized(lock) {
-        if (text.isNotEmpty()) mergePhrase(text)
+        if (ended || transportClosed || text.isEmpty()) return
+        mergePhrase(text)
         pending = false
         finishing = onDone != null
       }

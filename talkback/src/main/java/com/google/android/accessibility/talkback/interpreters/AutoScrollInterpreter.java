@@ -88,8 +88,11 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
       if (record == null) return;
       Performance.getInstance().linkFeedbackEvent(eventId, record.originEventId);
       Performance.getInstance().onNavigationStage(record.originEventId, "SCROLL_READY");
-      autoScrollHandler.prepareScroll(
-          record.scrollInstanceId, ScrollActionRecord.FOCUS.equals(record.scrollSource));
+      boolean focusScroll = ScrollActionRecord.FOCUS.equals(record.scrollSource);
+      autoScrollHandler.prepareScroll(record.scrollInstanceId, focusScroll);
+      if (focusScroll && hasVisibleItemRange(event)) {
+        autoScrollHandler.noteVisibleRange(record.autoScrolledTime);
+      }
 
       // Cause AutoScrollActor.onScrollEvent() to cancel failure timeout.
       pipeline.input(eventId, event, new Interpretation.ID(SCROLL_CANCEL_TIMEOUT));
@@ -123,7 +126,8 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
             eventId,
             AccessibilityEventUtils.getScrollDeltaX(event),
             AccessibilityEventUtils.getScrollDeltaY(event),
-            TIMEOUT_MS_HANDLE_SCROLL_BY_GESTURE);
+            focusScroll && checker == null && hasVisibleItemRange(event)
+                ? 16L : TIMEOUT_MS_HANDLE_SCROLL_BY_GESTURE);
       }
     }
   }
@@ -243,6 +247,17 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
         pendingInstanceId = instanceId;
       }
       this.boundWait = boundWait;
+    }
+
+    void noteVisibleRange(long requestedAt) {
+      long now = SystemClock.uptimeMillis();
+      firstPendingAt = rangeStart(firstPendingAt, requestedAt, now);
+    }
+
+    static long rangeStart(long pending, long requestedAt, long now) {
+      if (requestedAt <= 0 || requestedAt > now) return pending;
+      long start = Math.max(requestedAt, now - (MAX_SCROLL_SETTLE_MS - 16));
+      return pending < 0 ? start : Math.min(start, pending);
     }
 
     static long settleDelay(long firstPendingAt, long now, long quietDelay) {

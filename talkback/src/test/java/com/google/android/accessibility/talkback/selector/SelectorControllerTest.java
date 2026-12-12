@@ -245,4 +245,27 @@ public class SelectorControllerTest {
     assertTrue(SelectorController.shouldRestoreOnWebEntry(SelectorController.Setting.ACTIONS, false, true));
     assertFalse(SelectorController.shouldRestoreOnWebEntry(SelectorController.Setting.ACTIONS, false, false));
   }
+
+  @Test
+  public void savedHeadingsTakePriorityOverAutomaticSmartContextOnlyInTheirScope() {
+    ReadingControlMemory memory = new ReadingControlMemory(
+        org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("headings", 0));
+    java.util.List<String> items = java.util.Arrays.asList("words", "headings", "smart");
+    memory.enter("a", "always");
+    memory.save("user", "headings");
+    memory.enter("b", "always");
+    assertTrue(memory.hasSavedChoice());
+    assertEquals("headings", memory.item("user", items));
+    memory.enter("a", "per_app");
+    assertFalse(memory.hasSavedChoice());
+    memory.save("user", "headings");
+    memory.enter("b", "per_app");
+    assertFalse(memory.hasSavedChoice());
+    memory.enter("a", "per_app");
+    assertTrue(memory.hasSavedChoice());
+    assertEquals("headings", memory.item("user", items));
+    memory.enter("a", "none");
+    assertFalse(memory.hasSavedChoice());
+    assertEquals("words", memory.item("user", items));
+  }
 }

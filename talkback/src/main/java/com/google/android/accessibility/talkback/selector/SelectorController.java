@@ -1457,7 +1457,22 @@ public class SelectorController implements UserInputEventListener {
 
     handler.removeCallbacks(restoreMessengerReplyFocus);
     if (nodeInfo != null) {
-      syncReadingControlForAppTransition(AccessibilityNodeInfoCompat.wrap(nodeInfo));
+      AccessibilityNodeInfoCompat node = AccessibilityNodeInfoCompat.wrap(nodeInfo);
+      syncReadingControlForAppTransition(node);
+      if ((smartContextAutomaticallySelected || smartContextSuspendedByElementSetting)
+          && keepsReadingControlInWebContent(nodeInfo)
+          && !isEditingContext(node)
+          && shouldRestoreOnWebEntry(
+              getCurrentSetting(context, prefs), smartContextAutomaticallySelected,
+              smartContextSuspendedByElementSetting)) {
+        handler.removeCallbacks(switchAfterTouch);
+        lastFocusedNode = null;
+        classifyingNode = null;
+        smartContextSuspendedByElementSetting = false;
+        smartContextAutomaticallySelected = false;
+        restoreSetting();
+        return;
+      }
     }
     FocusActionInfo focusActionInfo = axFocused.focusActionInfo();
     if (focusActionInfo == null) {
@@ -1617,17 +1632,13 @@ public class SelectorController implements UserInputEventListener {
     if (node == null) {
       return false;
     }
-    if (AccessibilityNodeInfoUtils.isSelfOrAncestorRoleWebView(node)
-        || WebInterfaceUtils.isWebContainer(node)
-        || !TextUtils.isEmpty(AccessibilityNodeInfoUtils.getChromeRole(node))) {
-      return true;
-    }
     return AccessibilityNodeInfoUtils.getSelfOrMatchingAncestor(
             node,
             com.google.android.accessibility.utils.Filter.node(
                 ancestor ->
-                    WebInterfaceUtils.isWebContainer(ancestor)
-                        || !TextUtils.isEmpty(AccessibilityNodeInfoUtils.getChromeRole(ancestor))))
+                    !TextUtils.isEmpty(AccessibilityNodeInfoUtils.getChromeRole(ancestor))
+                        || WebInterfaceUtils.isWebContainer(ancestor)
+                        || Role.getRole(ancestor) == Role.ROLE_WEB_VIEW))
         != null;
   }
 
@@ -1649,6 +1660,7 @@ public class SelectorController implements UserInputEventListener {
 
   private final ReadingControlWindows readingWindows = new ReadingControlWindows();
   private final ReadingControlMemory readingMemory;
+  private @Nullable AccessibilityNodeInfo restoredFocus;
   private @Nullable String suspendedGroupItem;
   private boolean updatingSelector;
 
@@ -1697,7 +1709,10 @@ public class SelectorController implements UserInputEventListener {
         prefs.getBoolean(com.google.android.accessibility.talkback.gesture.SmartContextGestures.PREF_AUTO_SWITCH, false);
     boolean autoSwitchSuppressed = isAutoSwitchSuppressed(focusedNode);
     boolean allowElementControls = autoSwitch && !autoSwitchSuppressed;
-    boolean allowSmartContext = smartAutoSwitch && !autoSwitchSuppressed;
+    boolean initialFocus = nodeInfo.equals(restoredFocus);
+    if (!initialFocus) restoredFocus = null;
+    boolean allowSmartContext =
+        smartAutoSwitch && !autoSwitchSuppressed && !initialFocus && !readingMemory.hasSavedChoice();
     Optional<ContextualSetting> contextualMenu =
         (allowElementControls || allowSmartContext)
             ? getMatchedContextualSettingForActivation(
@@ -2386,6 +2401,7 @@ public class SelectorController implements UserInputEventListener {
       return;
     }
     if (!readingMemory.enter(app, BrowseModeApps.mode(context))) return;
+    restoredFocus = node.unwrap();
     handler.removeCallbacks(switchAfterTouch);
     lastFocusedNode = null;
     classifyingNode = null;
@@ -2442,7 +2458,9 @@ public class SelectorController implements UserInputEventListener {
       String wanted, List<String> items, AccessibilityNodeInfoCompat node) {
     if (items.contains(wanted)) return;
     Setting setting = SelectorGroupManager.settingForItem(context, wanted);
-    if ((setting == Setting.GRANULARITY_LINKS || setting == Setting.GRANULARITY_CONTROLS)
+    if ((setting == Setting.GRANULARITY_LINKS
+            || setting == Setting.GRANULARITY_HEADINGS
+            || setting == Setting.GRANULARITY_CONTROLS)
         && !WebInterfaceUtils.hasNavigableWebContent(node)) {
       readingMemory.deferUntilPage();
     }

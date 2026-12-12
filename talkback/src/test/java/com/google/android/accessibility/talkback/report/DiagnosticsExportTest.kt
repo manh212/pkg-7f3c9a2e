@@ -244,6 +244,8 @@ class DiagnosticsExportTest {
         "13:16:51.100 D/talkback: LowLatencyAudio: AAudio ran clean, shrunk to 512 frames",
         "13:16:51.200 W/talkback: AccessibilityFocusActionHistory: node matches but timeDiff=152 not matches",
         "13:16:51.300 D/talkback: Performance: Order cache: 12 reused, 3 built, 4 live answers",
+        "13:16:51.350 W/talkback: RamblerLive: Dictation fallback reason=close-1006",
+        "13:16:51.355 W/talkback: RamblerLive: Dictation fallback reason=network hidden-text",
         "13:16:51.400 D/talkback: SpeechControllerImpl: Arbitrary screen text should be hidden",
       ).joinToString("\n")
 
@@ -255,6 +257,8 @@ class DiagnosticsExportTest {
     assertTrue(redacted.contains("AAudio ran clean, shrunk to 512 frames"))
     assertTrue(redacted.contains("node matches but timeDiff=152 not matches"))
     assertTrue(redacted.contains("Order cache: 12 reused, 3 built, 4 live answers"))
+    assertTrue(redacted.contains("Dictation fallback reason=close-1006"))
+    assertFalse(redacted.contains("hidden-text"))
     assertFalse(redacted.contains("Arbitrary screen text"))
   }
 

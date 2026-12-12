@@ -80,7 +80,7 @@ class BackgroundEventGateTest {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true)
     gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED))
     assertTrue(gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START)))
-    advance(2000)
+    advance(500)
     assertTrue(delivered.isEmpty())
     gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END))
     advance(149)
@@ -524,5 +524,27 @@ class BackgroundEventGateTest {
     }
     advance(100)
     assertEquals(listOf("foreground"), delivered)
+  }
+
+  @Test
+  fun continuousExplorationAndReplacementKeepOriginalDeadlines() {
+    gate.setProcessingLevel("low")
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true)
+    gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "foreground", 1))
+    repeat(10) {
+      gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, "foreground", 1))
+      assertFalse(gate.onAccessibilityEvent(
+        event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, "background$it", 2)))
+      assertFalse(gate.onAccessibilityEvent(
+        event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, "foreground", 1).apply {
+          contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT
+        }))
+      advance(100)
+      if (it == 5) assertEquals(listOf("foreground"), delivered)
+    }
+    assertEquals(listOf("foreground", "background9"), delivered)
+    gate.clear()
+    advance(3000)
+    assertEquals(2, delivered.size)
   }
 }

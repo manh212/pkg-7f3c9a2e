@@ -70,6 +70,10 @@ final class ReadingControlMemory {
     return available.contains(saved) ? saved : available.get(0);
   }
 
+  boolean hasSavedChoice() {
+    return !scope.isEmpty() && !preferred(group(""), "").isEmpty();
+  }
+
   String preferred(String group, String first) {
     return scope.isEmpty() ? first : preferences.getString(scope + "item/" + group, first);
   }

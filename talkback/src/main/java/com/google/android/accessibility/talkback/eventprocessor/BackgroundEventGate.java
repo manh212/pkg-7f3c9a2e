@@ -72,7 +72,9 @@ public final class BackgroundEventGate {
   private boolean strict;
   private boolean interactionPriorityEnabled;
   private boolean touching;
-  private boolean releaseScheduled;
+  private static final long MAX_BACKGROUND_WAIT_MS = 1000;
+  private static final long MAX_SCROLL_WAIT_MS = 200;
+  private long scheduledAt = Long.MAX_VALUE;
   private long lastInput;
   private long lastInteractiveScrollAt;
   private long lastDispatch = SystemClock.uptimeMillis();
@@ -107,6 +109,7 @@ public final class BackgroundEventGate {
       boolean wasTouching = touching;
       clear();
       touching = wasTouching;
+      if (touching) armTouchSafetyTimeout();
       strict = nextStrict;
       lastDispatch = SystemClock.uptimeMillis();
     }
@@ -159,8 +162,7 @@ public final class BackgroundEventGate {
     if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
       touching = true;
       onUserInput();
-      handler.removeCallbacks(releasePending);
-      releaseScheduled = false;
+      schedulePending();
       armTouchSafetyTimeout();
     } else if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END) {
       touching = false;
@@ -219,23 +221,26 @@ public final class BackgroundEventGate {
       if (pendingBackground != null) {
         EventProcessingStats.coalesced(pendingBackground);
         pendingBackground.recycle();
+      } else {
+        pendingBackgroundSince = receivedAt;
       }
       pendingBackground = AccessibilityEvent.obtain(event);
-      pendingBackgroundSince = receivedAt;
     } else if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
       if (pendingForegroundScroll != null) {
         EventProcessingStats.coalesced(pendingForegroundScroll);
         pendingForegroundScroll.recycle();
+      } else {
+        pendingForegroundScrollSince = receivedAt;
       }
       pendingForegroundScroll = AccessibilityEvent.obtain(event);
-      pendingForegroundScrollSince = receivedAt;
     } else {
       if (pendingForeground != null) {
         EventProcessingStats.coalesced(pendingForeground);
         pendingForeground.recycle();
+      } else {
+        pendingForegroundSince = receivedAt;
       }
       pendingForeground = AccessibilityEvent.obtain(event);
-      pendingForegroundSince = receivedAt;
     }
     EventProcessingStats.deferred(event);
     schedulePending();
@@ -437,13 +442,30 @@ public final class BackgroundEventGate {
         || (changes & (WINDOW_TRANSITIONS | AccessibilityEvent.WINDOWS_CHANGE_PIP)) != 0;
   }
 
+  private long dueAt(@androidx.annotation.Nullable AccessibilityEvent event, long since,
+      long maxWait, long earliest) {
+    if (event == null) return Long.MAX_VALUE;
+    return touching ? since + maxWait : Math.min(since + maxWait, earliest);
+  }
+
+  private long scrollDueAt() {
+    return dueAt(pendingForegroundScroll, pendingForegroundScrollSince, MAX_SCROLL_WAIT_MS,
+        Math.max(lastScrollDispatch + FOREGROUND_SCROLL_INTERVAL_MS, lastInput + SCROLL_INPUT_GRACE_MS));
+  }
+
+  private long standardDueAt(boolean foreground) {
+    long earliest = Math.max(lastDispatch + INTERVAL_MS, lastInput + INPUT_GRACE_MS);
+    return foreground
+        ? dueAt(pendingForeground, pendingForegroundSince, MAX_FOREGROUND_WAIT_MS, earliest)
+        : dueAt(pendingBackground, pendingBackgroundSince, MAX_BACKGROUND_WAIT_MS, earliest);
+  }
+
   private void schedulePending() {
-    if ((pendingForegroundScroll != null || pendingForeground != null || pendingBackground != null)
-        && !touching
-        && !releaseScheduled) {
-      releaseScheduled = true;
-      handler.postDelayed(releasePending, nextDelay());
-    }
+    long next = Math.min(scrollDueAt(), Math.min(standardDueAt(true), standardDueAt(false)));
+    if (next == scheduledAt) return;
+    if (scheduledAt != Long.MAX_VALUE) handler.removeCallbacks(releasePending);
+    scheduledAt = next;
+    if (next != Long.MAX_VALUE) handler.postAtTime(releasePending, next);
   }
 
   private boolean isBackgroundUpdate(AccessibilityEvent event) {
@@ -480,62 +502,26 @@ public final class BackgroundEventGate {
         && !(type == AccessibilityEvent.TYPE_VIEW_SCROLLED && inputResponse.test(event));
   }
 
-  private long scrollDelay(long now) {
-    if (pendingForegroundScroll == null) {
-      return Long.MAX_VALUE;
-    }
-    if (now - pendingForegroundScrollSince >= MAX_FOREGROUND_WAIT_MS) {
-      return 0;
-    }
-    return Math.max(0,
-        Math.max(lastScrollDispatch + FOREGROUND_SCROLL_INTERVAL_MS - now,
-            lastInput + SCROLL_INPUT_GRACE_MS - now));
-  }
-
-  private long standardDelay(long now) {
-    if (pendingForeground == null && pendingBackground == null) {
-      return Long.MAX_VALUE;
-    }
-    if (pendingForeground != null && now - pendingForegroundSince >= MAX_FOREGROUND_WAIT_MS) {
-      return 0;
-    }
-    return Math.max(0,
-        Math.max(lastDispatch + INTERVAL_MS - now, lastInput + INPUT_GRACE_MS - now));
-  }
-
-  private long nextDelay() {
-    long now = SystemClock.uptimeMillis();
-    if (touching) {
-      return INPUT_GRACE_MS;
-    }
-    long delay = Math.min(scrollDelay(now), standardDelay(now));
-    return delay == Long.MAX_VALUE ? 0 : delay;
-  }
-
   private void releasePending() {
-    releaseScheduled = false;
-    if ((pendingForegroundScroll == null && pendingForeground == null && pendingBackground == null)
-        || touching) {
-      return;
-    }
+    scheduledAt = Long.MAX_VALUE;
     long now = SystemClock.uptimeMillis();
-    long sDelay = scrollDelay(now);
-    long stdDelay = standardDelay(now);
-    long delay = Math.min(sDelay, stdDelay);
-    if (delay > 0) {
-      releaseScheduled = true;
-      handler.postDelayed(releasePending, delay);
+    long scroll = scrollDueAt();
+    long foreground = standardDueAt(true);
+    long background = standardDueAt(false);
+    long next = Math.min(scroll, Math.min(foreground, background));
+    if (next > now) {
+      schedulePending();
       return;
     }
     AccessibilityEvent event;
     long since;
     boolean isScrollSlot = false;
-    if (pendingForegroundScroll != null && sDelay == 0) {
+    if (pendingForegroundScroll != null && scroll == next) {
       event = pendingForegroundScroll;
       since = pendingForegroundScrollSince;
       pendingForegroundScroll = null;
       isScrollSlot = true;
-    } else if (pendingForeground != null) {
+    } else if (pendingForeground != null && foreground == next) {
       event = pendingForeground;
       since = pendingForegroundSince;
       pendingForeground = null;
@@ -583,7 +569,7 @@ public final class BackgroundEventGate {
     handler.removeCallbacks(releasePending);
     handler.removeCallbacks(clearStaleTouch);
     touching = false;
-    releaseScheduled = false;
+    scheduledAt = Long.MAX_VALUE;
     TraversalTreeCache.resetChurnTracking();
     if (pendingForegroundScroll != null) {
       EventProcessingStats.dropped(pendingForegroundScroll);

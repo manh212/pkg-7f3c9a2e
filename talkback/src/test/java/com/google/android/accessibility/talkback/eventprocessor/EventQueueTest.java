@@ -202,10 +202,10 @@ public class EventQueueTest {
 
     List<AccessibilityEvent> drained = drain();
     assertEquals(4, drained.size());
-    assertEquals("touchStart", tagOf(drained.get(0)));
-    assertEquals("touchEnd", tagOf(drained.get(1)));
-    assertEquals("content1", tagOf(drained.get(2)));
-    assertEquals("hover1", tagOf(drained.get(3)));
+    assertEquals("hover1", tagOf(drained.get(0)));
+    assertEquals("touchStart", tagOf(drained.get(1)));
+    assertEquals("touchEnd", tagOf(drained.get(2)));
+    assertEquals("content1", tagOf(drained.get(3)));
   }
 
   @Test
@@ -225,5 +225,24 @@ public class EventQueueTest {
     List<AccessibilityEvent> drained = drain();
     List<String> tags = tagsOfType(drained, AccessibilityEvent.TYPE_WINDOWS_CHANGED);
     assertEquals(java.util.Arrays.asList("bounds2", "active"), tags);
+  }
+
+  @Test
+  public void rapidExplorationPreservesEveryTargetBeforeTouchEnd() {
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
+    queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "start"));
+    for (int i = 0; i < 17; i++) {
+      queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, "in" + i));
+      queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, "out" + i));
+    }
+    queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END, "end"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "focus"));
+    assertEquals("start", tagOf(queue.dequeue()));
+    for (int i = 0; i < 17; i++) {
+      assertEquals("in" + i, tagOf(queue.dequeue()));
+      assertEquals("out" + i, tagOf(queue.dequeue()));
+    }
+    assertEquals("end", tagOf(queue.dequeue()));
+    assertEquals("focus", tagOf(queue.dequeue()));
   }
 }

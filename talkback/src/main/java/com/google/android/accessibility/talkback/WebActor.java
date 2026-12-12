@@ -43,7 +43,7 @@ public class WebActor {
   /** Interface for a update history method, used to update focus history. */
   public interface UpdateFocusHistory {
     void updateHistory(AccessibilityNodeInfoCompat start, FocusActionInfo focusActionInfo,
-        Performance.EventId eventId);
+        Performance.EventId eventId, long actionTime);
   }
 
   private final UpdateFocusHistory focusHistory;
@@ -72,6 +72,7 @@ public class WebActor {
    * FocusActionInfo.LOGICAL_NAVIGATION}
    */
   public boolean performAction(@NonNull WebAction webAction, Performance.EventId eventId) {
+    long actionTime = android.os.SystemClock.uptimeMillis();
     boolean result =
         PerformActionUtils.performAction(
             webAction.target(), webAction.nodeAction(), webAction.nodeActionArgs(), eventId);
@@ -83,7 +84,7 @@ public class WebActor {
           FocusActionInfo.builder()
               .setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION)
               .setNavigationAction(webAction.navigationAction())
-              .build(), eventId);
+              .build(), eventId, actionTime);
     }
     return result;
   }
@@ -126,6 +127,7 @@ public class WebActor {
             ? AccessibilityNodeInfoCompat.ACTION_NEXT_HTML_ELEMENT
             : AccessibilityNodeInfoCompat.ACTION_PREVIOUS_HTML_ELEMENT;
 
+    long actionTime = android.os.SystemClock.uptimeMillis();
     if (PerformActionUtils.performAction(start, action, args, eventId)) {
       if (focusHistory != null) {
         focusHistory.updateHistory(
@@ -133,7 +135,7 @@ public class WebActor {
             FocusActionInfo.builder()
                 .setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION)
                 .setNavigationAction(navigationAction)
-                .build(), eventId);
+                .build(), eventId, actionTime);
       }
       return true;
     } else {

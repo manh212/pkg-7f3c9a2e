@@ -403,11 +403,13 @@ public class GlobalVariables extends TimedFlags implements ParseTree.VariableDel
     if (eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       final AccessibilityNodeInfoCompat sourceNode =
           AccessibilityEventUtils.sourceCompat(event);
-      if (sourceNode != null) {
-        updateStateFromFocusedNode(sourceNode);
-        currentDisplayId = AccessibilityEventUtils.getDisplayId(event);
-      }
+      if (sourceNode != null) updateFocusEvent(event, sourceNode);
     }
+  }
+
+  void updateFocusEvent(AccessibilityEvent event, AccessibilityNodeInfoCompat source) {
+    updateStateFromFocusedNode(source);
+    currentDisplayId = AccessibilityEventUtils.getDisplayId(event);
   }
 
   /** Updates the state that follows accessibility focus, for focus that moved to {@code node}. */

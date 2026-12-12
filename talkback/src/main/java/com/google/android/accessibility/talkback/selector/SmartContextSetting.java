@@ -18,6 +18,7 @@ public final class SmartContextSetting implements SelectorController.ContextualS
   private String cachedPackage = "";
   private int cachedWindowId = -1;
   private long lastChecked;
+  private boolean cachedEditable;
   private boolean cachedMatch;
 
   @Override
@@ -46,12 +47,14 @@ public final class SmartContextSetting implements SelectorController.ContextualS
 
     int windowId = node.getWindowId();
     long now = SystemClock.uptimeMillis();
-    if (packageName.equals(cachedPackage) && windowId == cachedWindowId && now >= lastChecked
+    if (packageName.equals(cachedPackage) && windowId == cachedWindowId
+        && cachedEditable == node.isEditable() && now >= lastChecked
         && now - lastChecked < MATCH_CACHE_MS) return cachedMatch;
     cachedPackage = packageName;
     cachedWindowId = windowId;
     lastChecked = now;
-    cachedMatch = node.isEditable()
+    cachedEditable = node.isEditable();
+    cachedMatch = cachedEditable
         ? SmartContextGestures.matchesPriorityItem(service, SmartContextGestures.ITEM_TEXT_RULES)
         : SmartContextGestures.hasMatchingContext(service);
     return cachedMatch;

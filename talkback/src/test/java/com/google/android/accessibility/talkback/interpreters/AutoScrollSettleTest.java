@@ -38,4 +38,13 @@ public class AutoScrollSettleTest {
     assertFalse(AutoScrollInterpreter.hasVisibleItemRange(event));
     event.recycle();
   }
+
+  @Test
+  public void delayedScrollResponseOnlyWaitsForRemainingBudget() {
+    long start = AutoScrollInterpreter.AutoScrollHandler.rangeStart(-1, 750, 1000);
+    assertEquals(16, AutoScrollInterpreter.AutoScrollHandler.settleDelay(start, 1000, 120));
+    assertEquals(start, AutoScrollInterpreter.AutoScrollHandler.rangeStart(start, 750, 1010));
+    assertEquals(6, AutoScrollInterpreter.AutoScrollHandler.settleDelay(start, 1010, 120));
+    assertEquals(-1, AutoScrollInterpreter.AutoScrollHandler.rangeStart(-1, 1100, 1000));
+  }
 }

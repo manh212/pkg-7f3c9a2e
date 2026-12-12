@@ -438,7 +438,11 @@ public class EventFilter {
 
     // Update persistent state, unless the focus spoken early already did, but failed to speak.
     if (earlyFocus != EarlyFocusMatch.STATE_UPDATED) {
-      globalVariables.updateStateFromEvent(event);
+      if (rawType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED && focusEventNode != null) {
+        globalVariables.updateFocusEvent(event, focusEventNode);
+      } else {
+        globalVariables.updateStateFromEvent(event);
+      }
     }
 
     // Interpret event more specifically, and extract data from event.
@@ -550,7 +554,11 @@ public class EventFilter {
       globalVariables.setSuppressNextFocusNonSpeech(true);
     }
     try {
-      compositor.handleEvent(event, eventId, eventInterpreted);
+      if (rawType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED && focusEventNode != null) {
+        compositor.handleEvent(event, focusEventNode, eventId, eventInterpreted, null);
+      } else {
+        compositor.handleEvent(event, eventId, eventInterpreted);
+      }
     } finally {
       if (suppressNonSpeech) {
         globalVariables.setSuppressNextFocusNonSpeech(false);

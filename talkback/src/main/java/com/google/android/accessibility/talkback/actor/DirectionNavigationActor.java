@@ -758,8 +758,8 @@ public class DirectionNavigationActor implements UserInputEventListener, EventFi
 
     boolean success = cursorGranularityManager.setGranularityAt(current, granularity, eventId);
     String granularityString = service.getString(granularity.resourceId);
-    granularityUpdatedAnnouncement(granularityString, isFromUser, eventId);
     if (success) {
+      granularityUpdatedAnnouncement(granularityString, isFromUser, eventId);
       LogUtils.v(TAG, "setGranularity %s success on current=%s", granularityString, current);
     } else {
       LogUtils.w(

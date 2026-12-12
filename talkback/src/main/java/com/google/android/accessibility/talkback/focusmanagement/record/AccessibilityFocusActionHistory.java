@@ -93,6 +93,13 @@ public final class AccessibilityFocusActionHistory {
       return (record == null) ? null : record.getExtraInfo();
     }
 
+    public @Nullable FocusActionInfo getFocusActionInfoFromEvent(
+        AccessibilityEvent event, @Nullable AccessibilityNodeInfoCompat source) {
+      FocusActionRecord record =
+          AccessibilityFocusActionHistory.this.matchFocusActionRecordFromEvent(event, source);
+      return record == null ? null : record.getExtraInfo();
+    }
+
     public FocusActionRecord matchFocusActionRecordFromEvent(AccessibilityEvent event) {
       return AccessibilityFocusActionHistory.this.matchFocusActionRecordFromEvent(event);
     }
@@ -222,12 +229,11 @@ public final class AccessibilityFocusActionHistory {
 
   private @Nullable AccessibilityNodeInfoCompat cachedNodeToRestoreFocus;
 
-  private @Nullable FocusActionInfo pendingWebFocusActionInfo = null;
-  private @Nullable ScreenState pendingScreenState = null;
+  private record WebMove(FocusActionInfo info, long time, @Nullable ScreenState screen,
+      @Nullable EventId origin, int window, @Nullable String app) {}
 
+  private final Deque<WebMove> pendingWebMoves = new ArrayDeque<>();
   private boolean focusOnTalkBackUiBeforeWindowTransition = false;
-  private long pendingWebFocusActionTime = -1;
-  private @Nullable EventId pendingOriginEventId;
 
   private int refocusDepth = 0;
 
@@ -330,7 +336,8 @@ public final class AccessibilityFocusActionHistory {
         && currentScreenState != null
         && currentScreenState.getActiveWindow() != null
         && currentScreenState.getActiveWindow().getId() == windowId) {
-      FocusTargetFingerprint preCaptured = FocusTargetFingerprint.capture(node, actionTime);
+      FocusTargetFingerprint preCaptured = WebInterfaceUtils.supportsWebActions(node)
+          ? null : FocusTargetFingerprint.capture(node, actionTime);
       scheduleMemoryStoreRecord(
           AccessibilityNodeInfoCompat.obtain(node),
           preCaptured,
@@ -384,12 +391,14 @@ public final class AccessibilityFocusActionHistory {
             if (activeRoot == null) {
               return;
             }
+            FocusTargetFingerprint snapshot = preCaptured == null && WebInterfaceUtils.supportsWebActions(nodeCopy)
+                ? FocusTargetFingerprint.capture(nodeCopy, actionTime) : preCaptured;
             if (!nodeCopy.refresh() || !nodeCopy.isVisibleToUser()) {
-              if (preCaptured != null && ScreenFocusMemoryStore.isUserIntentionalSource(extraData)) {
+              if (snapshot != null && ScreenFocusMemoryStore.isUserIntentionalSource(extraData)) {
                 com.google.android.accessibility.talkback.focusmanagement.memory.SemanticScreenKey
                     recordedKey =
                         memoryStore.recordPreCaptured(
-                            activeRoot, preCaptured, currentScreenState, windowId, actionTime);
+                            activeRoot, snapshot, currentScreenState, windowId, actionTime);
                 if (recordedKey != null) {
                   restoreCoordinator.noteUserFocusedScreen(recordedKey);
                 }
@@ -461,10 +470,17 @@ public final class AccessibilityFocusActionHistory {
   public void onPendingAccessibilityFocusActionOnWebElement(
       FocusActionInfo extraData, long actionTime, ScreenState currentScreenState,
       @Nullable EventId originEventId) {
-    pendingWebFocusActionInfo = extraData;
-    pendingScreenState = currentScreenState;
-    pendingWebFocusActionTime = actionTime;
-    pendingOriginEventId = originEventId;
+    onPendingAccessibilityFocusActionOnWebElement(
+        extraData, actionTime, currentScreenState, originEventId, null);
+  }
+
+  public void onPendingAccessibilityFocusActionOnWebElement(
+      FocusActionInfo extraData, long actionTime, @Nullable ScreenState currentScreenState,
+      @Nullable EventId originEventId, @Nullable AccessibilityNodeInfoCompat pivot) {
+    CharSequence app = pivot == null ? null : pivot.getPackageName();
+    pendingWebMoves.offer(new WebMove(extraData, actionTime, currentScreenState, originEventId,
+        pivot == null ? -1 : pivot.getWindowId(), app == null ? null : app.toString()));
+    if (pendingWebMoves.size() > MAXIMUM_RECORD_QUEUE_SIZE) pendingWebMoves.pollFirst();
   }
 
   public @Nullable FocusActionRecord getLastFocusActionRecordInWindow(
@@ -586,16 +602,16 @@ public final class AccessibilityFocusActionHistory {
         event, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED)) {
       return null;
     }
-    AccessibilityNodeInfoCompat eventNode = AccessibilityNodeInfoUtils.toCompat(event.getSource());
-    if (eventNode == null) {
+    return matchFocusActionRecordFromEvent(event, AccessibilityNodeInfoUtils.toCompat(event.getSource()));
+  }
+
+  private @Nullable FocusActionRecord matchFocusActionRecordFromEvent(
+      AccessibilityEvent event, @Nullable AccessibilityNodeInfoCompat eventNode) {
+    if (eventNode == null || event.getEventType() != AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       return null;
     }
-    // We don't use the AccessibilityEvent.getEventTime() here because the potential race condition
-    // that the event could be earlier than the actionTime of
-    // onPendingAccessibilityFocusActionOnWebElement.
     long eventTime = SystemClock.uptimeMillis();
-
-    tryMatchingPendingFocusAction(eventNode, eventTime);
+    tryMatchingPendingFocusAction(eventNode, eventTime, event.getEventTime());
 
     FocusActionRecord result = null;
     int timeoutToleranceMs = getTimeoutToleranceMs(eventNode);
@@ -658,15 +674,28 @@ public final class AccessibilityFocusActionHistory {
   }
 
   private void tryMatchingPendingFocusAction(
-      @NonNull AccessibilityNodeInfoCompat focusedNode, long focusEventTime) {
-    if ((pendingWebFocusActionInfo != null)
-        && (focusEventTime - pendingWebFocusActionTime > 0)
-        && WebInterfaceUtils.supportsWebActions(focusedNode)
-        && (focusEventTime - pendingWebFocusActionTime < getTimeoutToleranceMs(focusedNode))) {
+      @NonNull AccessibilityNodeInfoCompat node, long now, long rawTime) {
+    if (pendingWebMoves.isEmpty()) return;
+    while (!pendingWebMoves.isEmpty() && now - pendingWebMoves.getFirst().time() >= 2500L) {
+      pendingWebMoves.removeFirst();
+    }
+    if (pendingWebMoves.isEmpty() || !WebInterfaceUtils.supportsWebActions(node)) return;
+    long eventTime = rawTime > 0 && rawTime <= now ? rawTime : now;
+    Iterator<WebMove> moves = pendingWebMoves.descendingIterator();
+    while (moves.hasNext()) {
+      WebMove move = moves.next();
+      long elapsed = eventTime - move.time();
+      if (elapsed < 0 || elapsed >= WEB_TIMEOUT_TOLERANCE_MS
+          || (move.window() >= 0 && move.window() != node.getWindowId())
+          || (move.app() != null && !TextUtils.equals(move.app(), node.getPackageName()))) {
+        continue;
+      }
+      moves.remove();
+      pendingWebMoves.removeIf(older -> older.window() == move.window()
+          && Objects.equals(older.app(), move.app()) && older.time() <= move.time());
       onAccessibilityFocusAction(
-          focusedNode, pendingWebFocusActionInfo, pendingWebFocusActionTime, pendingScreenState,
-          pendingOriginEventId);
-      clearPendingFocusAction();
+          node, move.info(), move.time(), move.screen(), move.origin());
+      return;
     }
   }
 
@@ -704,9 +733,7 @@ public final class AccessibilityFocusActionHistory {
   }
 
   private void clearPendingFocusAction() {
-    pendingWebFocusActionInfo = null;
-    pendingWebFocusActionTime = -1;
-    pendingOriginEventId = null;
+    pendingWebMoves.clear();
   }
 
   private int getTimeoutToleranceMs(AccessibilityNodeInfoCompat node) {
@@ -725,7 +752,7 @@ public final class AccessibilityFocusActionHistory {
   // onPendingAccessibilityFocusActionOnWebElement()
   @VisibleForTesting
   public FocusActionInfo getPendingWebFocusActionInfo() {
-    return pendingWebFocusActionInfo;
+    return pendingWebMoves.isEmpty() ? null : pendingWebMoves.getLast().info();
   }
 
   /** An identifier for essential accessibility data pertaining to a window. */

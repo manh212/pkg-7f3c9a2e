@@ -371,4 +371,27 @@ class RamblerLiveTest {
     val next = "Hôm nay chúng ta hãy cùng thử một tính năng hoàn toàn khác trên điện thoại."
     assertEquals("$first $next", transcribe(listOf(first, next)))
   }
+
+  @Test
+  fun repeatedFinishAndLateCancellationNeverDeliverTwoResults() {
+    val live = RamblerLive("key", "ws://127.0.0.1:1/ws")
+    var calls = 0
+    live.finish { calls++ }
+    live.finish { calls++ }
+    shadowOf(Looper.getMainLooper()).idle()
+    live.cancel()
+    live.finish { calls++ }
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(1, calls)
+  }
+
+  @Test
+  fun cancellationSuppressesPendingCallback() {
+    val live = RamblerLive("key", "ws://127.0.0.1:1/ws")
+    var calls = 0
+    live.finish { calls++ }
+    live.cancel()
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(0, calls)
+  }
 }
