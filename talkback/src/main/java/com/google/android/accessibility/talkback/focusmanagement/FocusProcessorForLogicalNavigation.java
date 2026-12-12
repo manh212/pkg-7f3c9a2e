@@ -407,6 +407,7 @@ public class FocusProcessorForLogicalNavigation {
   }
   private final ArrayDeque<PendingNavigation> orderQueue = new ArrayDeque<>();
   private boolean orderPending;
+  private boolean resumeLive;
   private boolean resumingOrder;
   private record PendingNavigation(NavigationAction action, EventId eventId) {}
 
@@ -2739,7 +2740,7 @@ public class FocusProcessorForLogicalNavigation {
         && pivot.equals(prediction.pivot()) && searchDirection == prediction.direction()
         && navigationAction.targetType == prediction.targetType();
     if (traversalStrategy == null && canUseLiveOrder && !readingWindowAgain && !buildAfterSlowPrediction
-        && TraversalTreeCache.shouldUseLiveTraversal(rootNode.getWindowId())) {
+        && (resumeLive || TraversalTreeCache.shouldUseLiveTraversal(rootNode.getWindowId()))) {
       traversalStrategy = new SimpleTraversalStrategy();
       TraversalTreeCache.noteLiveAnswer();
       Performance.getInstance().onNavigationDetail(eventId, "adaptive_live_order", 1);
@@ -2764,7 +2765,9 @@ public class FocusProcessorForLogicalNavigation {
       orderPending = true;
       boolean attemptedWebAction = htmlActionFailed;
       AccessibilityNodeInfoCompat savedPivot = AccessibilityNodeInfoCompat.obtain(pivot);
-      AsyncTraversalOrder.requestFresh(service, rootNode.getWindowId(), eventId, result -> {
+      boolean bounded = canUseLiveOrder && !ignoreDescendantsOfPivot && !htmlActionFailed
+          && !buildAfterSlowPrediction && TraversalTreeCache.getBurstLiveAnswerEnabled();
+      java.util.function.Consumer<AsyncTraversalOrder.Result> resume = result -> {
         orderPending = false;
         if (result == AsyncTraversalOrder.Result.CANCELLED) {
           orderQueue.clear();
@@ -2773,22 +2776,31 @@ public class FocusProcessorForLogicalNavigation {
           return;
         }
         resumingOrder = true;
+        resumeLive = bounded && result != AsyncTraversalOrder.Result.READY;
         try {
           Performance.getInstance().onNavigationDetail(eventId, "order_async_fallback",
               result == AsyncTraversalOrder.Result.READY ? 0 : 1);
           AccessibilityNodeInfoCompat resumePivot = result == AsyncTraversalOrder.Result.READY
               ? savedPivot : getPivotNodeForNavigationAction(navigationAction);
+          if (resumePivot != null && resumePivot.getWindowId() != savedPivot.getWindowId()) {
+            orderQueue.clear();
+            Performance.getInstance().onNavigationFailed(eventId, "order_window_changed");
+            return;
+          }
           if (resumePivot == null || !navigateToDefaultOrMacroGranularityTarget(
               resumePivot, ignoreDescendantsOfPivot, navigationAction,
               attemptedWebAction && resumePivot.equals(savedPivot), eventId)) {
             Performance.getInstance().onNavigationFailed(eventId, "no_target_after_order");
           }
         } finally {
+          resumeLive = false;
           resumingOrder = false;
           savedPivot.recycle();
           earlyScrollCheckHandler.post(this::drainOrderQueue);
         }
-      });
+      };
+      AsyncTraversalOrder.requestFresh(service, rootNode.getWindowId(), eventId,
+          bounded ? AsyncTraversalOrder.boundedSwipe(resume) : resume);
       return true;
     }
     if (traversalStrategy == null) {
@@ -4994,6 +5006,9 @@ public class FocusProcessorForLogicalNavigation {
     Performance.getInstance().onNavigationDetail(
         eventId, "scroll_attempt", navigationAction.autoScrollAttempt + 1);
     Performance.getInstance().onNavigationStage(eventId, "SCROLL_REQUEST");
+    if (navigationAction.autoScrollAttempt > 0) {
+      Performance.getInstance().onNavigationStage(eventId, "SCROLL_RETRY");
+    }
     boolean scrolled =
         performScrollActionInternal(
             ScrollActionRecord.ACTION_AUTO_SCROLL,
@@ -5182,9 +5197,14 @@ public class FocusProcessorForLogicalNavigation {
   }
 
   private static List<AccessibilityNodeInfoCompat> childrenOf(AccessibilityNodeInfoCompat node) {
+    return childrenOf(node, Long.MAX_VALUE);
+  }
+
+  private static List<AccessibilityNodeInfoCompat> childrenOf(
+      AccessibilityNodeInfoCompat node, long deadline) {
     int count = Math.min(node.getChildCount(), MAX_LIST_CHILDREN_CHECKED);
     List<AccessibilityNodeInfoCompat> children = new ArrayList<>(count);
-    for (int i = 0; i < count; i++) {
+    for (int i = 0; i < count && SystemClock.uptimeMillis() < deadline; i++) {
       AccessibilityNodeInfoCompat child = node.getChild(i);
       if (child != null) {
         children.add(child);
@@ -5200,13 +5220,14 @@ public class FocusProcessorForLogicalNavigation {
    * focused the next item.
    */
   @android.annotation.SuppressLint("InlinedApi")
-  private boolean focusNextItemIfShown(ScrollTrack track, long elapsed) {
+  private boolean focusNextItemIfShown(ScrollTrack track, long elapsed, boolean adjacentOnly) {
+    long deadline = SystemClock.uptimeMillis() + 12;
     AccessibilityNodeInfoCompat list = track.scrollable;
     boolean itemsRead = false;
     if (BuildVersionUtils.isAtLeastT()) {
       service.clearCachedSubtree(track.itemParent.unwrap());
     }
-    if (!track.itemParent.refresh()) {
+    if (!track.itemParent.refresh() || SystemClock.uptimeMillis() >= deadline) {
       return false;
     }
     if (BuildVersionUtils.isAtLeastT() && track.itemParent.getChildCount() > 0) {
@@ -5217,7 +5238,8 @@ public class FocusProcessorForLogicalNavigation {
         LogUtils.w(TAG, "Could not prefetch scrolled items: %s", failure);
       }
     }
-    List<AccessibilityNodeInfoCompat> children = childrenOf(track.itemParent);
+    List<AccessibilityNodeInfoCompat> children = childrenOf(track.itemParent, deadline);
+    if (SystemClock.uptimeMillis() >= deadline) return false;
     boolean childrenChanged = !children.equals(track.children);
     track.children = children;
     // An item already attached off screen comes on screen without changing the children; the
@@ -5236,7 +5258,7 @@ public class FocusProcessorForLogicalNavigation {
         childrenChanged
             || (room && (!track.roomBefore || now - track.lastLook >= LOOK_AGAIN_MS));
     track.roomBefore = room;
-    if (!look) {
+    if (now >= deadline || (!adjacentOnly && !look)) {
       return false;
     }
     track.lastLook = now;
@@ -5247,6 +5269,7 @@ public class FocusProcessorForLogicalNavigation {
     int nearestGap = Integer.MAX_VALUE;
     int pastItems = 0;
     for (AccessibilityNodeInfoCompat child : children) {
+      if (SystemClock.uptimeMillis() >= deadline) return false;
       if (child.equals(track.pivotItem)) {
         continue;
       }
@@ -5269,12 +5292,12 @@ public class FocusProcessorForLogicalNavigation {
         nearestBounds.set(bounds);
       }
     }
-    if (nearest == null) {
+    if (nearest == null || SystemClock.uptimeMillis() >= deadline) {
       return false;
     }
     if (!track.itemsComeBelow
         && nearestBounds.top <= track.listBounds.top + 1
-        && hasHiddenPartsTakingFocus(nearest)) {
+        && hasHiddenPartsTakingFocus(nearest, deadline)) {
       // Going back, the item before comes in from the top: its parts above the shown strip, such
       // as an overflow button, can come after the shown ones in reading order and would be skipped.
       LogUtils.d(TAG, "While scrolling: the item before is still coming on screen; waiting.");
@@ -5283,7 +5306,7 @@ public class FocusProcessorForLogicalNavigation {
     NavigationAction sourceAction = track.callback.sourceAction;
     AccessibilityNodeInfoCompat next = null;
     AccessibilityNodeInfoCompat shownItem =
-        fastPathItem(track, itemBounds, nearest, nearestBounds, pastItems);
+        fastPathItem(track, itemBounds, nearest, nearestBounds, pastItems, deadline);
     if (shownItem != null) {
       // The item next to the pivot's, which holds nothing else to focus, has come on screen: its
       // first part is the next stop. Reading only that item rather than the whole list kept the
@@ -5293,9 +5316,15 @@ public class FocusProcessorForLogicalNavigation {
       if (BuildVersionUtils.isAtLeastT()) {
         service.clearCachedSubtree(shownItem.unwrap());
       }
-      TraversalStrategy itemStrategy =
-          TraversalStrategyUtils.getTraversalStrategy(
-              shownItem, focusFinder, sourceAction.searchDirection);
+      if (SystemClock.uptimeMillis() >= deadline) return false;
+      TraversalStrategy itemStrategy;
+      try {
+        itemStrategy = TraversalBudget.run(deadline, () ->
+            TraversalStrategyUtils.getTraversalStrategy(
+                shownItem, focusFinder, sourceAction.searchDirection));
+      } catch (CancellationException exhausted) {
+        return false;
+      }
       next =
           TraversalStrategyUtils.findFirstFocusInNodeTree(
               itemStrategy,
@@ -5308,13 +5337,14 @@ public class FocusProcessorForLogicalNavigation {
       }
     }
     if (next == null) {
-      if (!movingListSearchDue(elapsed, track.lastFullSearch, childrenChanged)) return false;
+      if (adjacentOnly || SystemClock.uptimeMillis() >= deadline
+          || !movingListSearchDue(elapsed, track.lastFullSearch, childrenChanged)) return false;
       track.lastFullSearch = elapsed;
       if (!list.equals(track.itemParent) && !list.refresh()) return false;
       TraversalStrategy localTraversalStrategy;
       try {
         localTraversalStrategy = TraversalBudget.run(
-            SystemClock.uptimeMillis() + POLL_FRAME_MS,
+            deadline,
             () -> TraversalStrategyUtils.getTraversalStrategy(
                 list, focusFinder, sourceAction.searchDirection));
       } catch (CancellationException exhausted) {
@@ -5433,7 +5463,10 @@ public class FocusProcessorForLogicalNavigation {
   /** Whether a descendant of {@code item} takes focus when visible but isn't visible now. */
   @VisibleForTesting
   static boolean hasHiddenPartsTakingFocus(AccessibilityNodeInfoCompat item) {
-    long deadline = SystemClock.uptimeMillis() + MAX_ITEM_CHECK_MS;
+    return hasHiddenPartsTakingFocus(item, SystemClock.uptimeMillis() + MAX_ITEM_CHECK_MS);
+  }
+
+  static boolean hasHiddenPartsTakingFocus(AccessibilityNodeInfoCompat item, long deadline) {
     ArrayDeque<AccessibilityNodeInfoCompat> queue = new ArrayDeque<>();
     queue.add(item);
     int read = 0;
@@ -5446,8 +5479,8 @@ public class FocusProcessorForLogicalNavigation {
       }
       int children = node.getChildCount();
       for (int i = 0; i < children; i++) {
-        if (++read > MAX_ITEM_NODES_CHECKED || SystemClock.uptimeMillis() > deadline) {
-          return false;
+        if (++read > MAX_ITEM_NODES_CHECKED || SystemClock.uptimeMillis() >= deadline) {
+          return true;
         }
         AccessibilityNodeInfoCompat child = node.getChild(i);
         if (child != null) {
@@ -5611,8 +5644,9 @@ public class FocusProcessorForLogicalNavigation {
       @Nullable Rect itemBounds,
       AccessibilityNodeInfoCompat nearest,
       Rect nearestBounds,
-      int pastItems) {
-    if (itemBounds == null
+      int pastItems,
+      long deadline) {
+    if (itemBounds == null || SystemClock.uptimeMillis() >= deadline
         || track.itemCutAtStart
         || track.pivotItem == null
         || itemBounds.width() * 10 < track.listBounds.width() * 9
@@ -5629,7 +5663,8 @@ public class FocusProcessorForLogicalNavigation {
       service.clearCachedSubtree(item.unwrap());
     }
     if (!item.refresh()
-        || hasPartsTakingFocus(item, AccessibilityNodeInfoCompat.obtain(track.callback.pivot))) {
+        || !sameLabel(item, track.pivotItem)
+        || hasPartsTakingFocus(item, AccessibilityNodeInfoCompat.obtain(track.callback.pivot), deadline)) {
       return null;
     }
     return nearest;
@@ -6003,7 +6038,7 @@ public class FocusProcessorForLogicalNavigation {
             && pollDue(uptime, track.lastItemPoll, events, track.polledEvents)) {
           track.lastItemPoll = uptime;
           track.polledEvents = events;
-          if (focusNextItemIfShown(track, elapsed)) return;
+          if (focusNextItemIfShown(track, elapsed, false)) return;
         }
         scheduleTrackScroll(track, POLL_FRAME_MS);
         return;
@@ -6035,6 +6070,10 @@ public class FocusProcessorForLogicalNavigation {
           events,
           deltaY);
       listSettled = true;
+      Performance.getInstance().onNavigationStage(track.eventId, "SCROLL_SEARCH");
+      if (events > 0 && !track.itemCutAtStart && !track.pivotFillsList
+          && track.pivotItem != null && pollDue(uptime, track.lastItemPoll, events, track.polledEvents)
+          && focusNextItemIfShown(track, elapsed, true)) return;
       track.scrollable.refresh();
       readListAgain(track.scrollable);
       onAutoScrolled(track.scrollable, track.eventId, 0, deltaY);
@@ -6670,7 +6709,11 @@ public class FocusProcessorForLogicalNavigation {
   @VisibleForTesting
   static boolean hasPartsTakingFocus(
       AccessibilityNodeInfoCompat item, AccessibilityNodeInfoCompat pivot) {
-    long deadline = SystemClock.uptimeMillis() + MAX_ITEM_CHECK_MS;
+    return hasPartsTakingFocus(item, pivot, SystemClock.uptimeMillis() + MAX_ITEM_CHECK_MS);
+  }
+
+  private static boolean hasPartsTakingFocus(
+      AccessibilityNodeInfoCompat item, AccessibilityNodeInfoCompat pivot, long deadline) {
     ArrayDeque<AccessibilityNodeInfoCompat> queue = new ArrayDeque<>();
     queue.add(item);
     int read = 0;

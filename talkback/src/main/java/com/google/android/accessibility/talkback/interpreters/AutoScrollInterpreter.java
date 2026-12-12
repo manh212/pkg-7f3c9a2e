@@ -38,6 +38,7 @@ import com.google.android.accessibility.utils.Performance;
 import com.google.android.accessibility.utils.WeakReferenceHandler;
 import com.google.android.accessibility.utils.input.ScrollEventInterpreter.ScrollEventHandler;
 import com.google.android.accessibility.utils.input.ScrollEventInterpreter.ScrollEventInterpretation;
+import com.google.android.accessibility.talkback.focusmanagement.EnsureOnScreenSuccessChecker;
 import com.google.android.accessibility.utils.output.ScrollActionRecord;
 import com.google.android.accessibility.utils.output.ScrollActionRecord.AutoScrollSuccessChecker;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
@@ -87,7 +88,9 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
       ScrollActionRecord record = getUnhandledAutoScrollRecord();
       if (record == null || !belongsToAttempt(event.getEventTime(), record)) return;
       Performance.getInstance().linkFeedbackEvent(eventId, record.originEventId);
-      Performance.getInstance().onNavigationStage(record.originEventId, "SCROLL_READY");
+      Performance.getInstance().onNavigationStage(record.originEventId,
+          record.getAutoScrollSuccessChecker() instanceof EnsureOnScreenSuccessChecker
+              ? "SHOW_READY" : "SCROLL_READY");
       boolean focusScroll = ScrollActionRecord.FOCUS.equals(record.scrollSource);
       autoScrollHandler.prepareScroll(record, focusScroll);
       if (focusScroll && hasVisibleItemRange(event)) {

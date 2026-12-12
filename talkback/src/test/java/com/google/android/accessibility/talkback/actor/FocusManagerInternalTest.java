@@ -266,4 +266,27 @@ public class FocusManagerInternalTest {
     assertNull(history.matchFocusActionRecordFromEvent(webEvent(node(), start)));
     assertNull(history.getPendingWebFocusActionInfo());
   }
+
+  @Test
+  public void earlierEventCannotStealNewerActionForTheSameNode() {
+    AccessibilityNodeInfoCompat target = node();
+    shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
+    long earlier = SystemClock.uptimeMillis();
+    history.onAccessibilityFocusAction(target, actionInfo(), earlier, null, null);
+    shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(30));
+    long later = SystemClock.uptimeMillis();
+    history.onImmediateAccessibilityFocusAction(target, actionInfo(), later, null);
+    AccessibilityEvent event =
+        AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+    shadowOf(event).setSourceNode(target.unwrap());
+    event.setEventTime(earlier - 1);
+    assertNull(history.matchFocusActionRecordFromEvent(event));
+    event.setEventTime(earlier);
+    assertEquals(earlier, history.matchFocusActionRecordFromEvent(event).getActionTime());
+    event.setEventTime(later);
+    assertEquals(later, history.matchFocusActionRecordFromEvent(event).getActionTime());
+    shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(2501));
+    assertNull(history.matchFocusActionRecordFromEvent(event));
+    event.recycle();
+  }
 }

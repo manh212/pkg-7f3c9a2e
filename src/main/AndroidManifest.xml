@@ -169,7 +169,7 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:windowSoftInputMode="adjustResize"
         tools:ignore="MissingClass">
-      <intent-filter>
+      <intent-filter android:priority="-1">
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>

@@ -344,4 +344,45 @@ class AsyncTraversalOrderTest {
     }
     fail("Expected $expected build starts, got ${starts.get()}")
   }
+
+  @Test fun lateOrderCannotReplayTheSwipeAfterItsLocalFallback() {
+    val results = mutableListOf<AsyncTraversalOrder.Result>()
+    val callback = AsyncTraversalOrder.boundedSwipe { results.add(it) }
+    val main = shadowOf(Looper.getMainLooper())
+    main.idleFor(AsyncTraversalOrder.SWIPE_WAIT_MS - 1, TimeUnit.MILLISECONDS)
+    assertEquals(0, results.size)
+    main.idleFor(1, TimeUnit.MILLISECONDS)
+    callback.accept(AsyncTraversalOrder.Result.READY)
+    assertEquals(listOf(AsyncTraversalOrder.Result.FAILED), results)
+  }
+
+  @Test fun completedAndCancelledSwipesCannotAlsoTimeOut() {
+    val results = mutableListOf<AsyncTraversalOrder.Result>()
+    for (result in listOf(AsyncTraversalOrder.Result.READY, AsyncTraversalOrder.Result.CANCELLED)) {
+      val callback = AsyncTraversalOrder.boundedSwipe { results.add(it) }
+      callback.accept(result)
+    }
+    shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
+    assertEquals(listOf(AsyncTraversalOrder.Result.READY, AsyncTraversalOrder.Result.CANCELLED), results)
+  }
+
+  @Test fun repeatedRequestsShareThePendingBuildWithoutCancellingTheFirstSwipe() {
+    val release = CountDownLatch(1)
+    val first = AtomicReference<AsyncTraversalOrder.Result?>()
+    val second = AtomicReference<AsyncTraversalOrder.Result?>()
+    try {
+      AsyncTraversalOrder.warm(9, Supplier {
+        release.await(10, TimeUnit.SECONDS)
+        null
+      })
+      shadowOf(Looper.getMainLooper()).idle()
+      AsyncTraversalOrder.request(root(), null) { first.set(it) }
+      AsyncTraversalOrder.request(root(), null) { second.set(it) }
+      release.countDown()
+      assertEquals(AsyncTraversalOrder.Result.READY, await(first))
+      assertEquals(AsyncTraversalOrder.Result.READY, await(second))
+    } finally {
+      release.countDown()
+    }
+  }
 }

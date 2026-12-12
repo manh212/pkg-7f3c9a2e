@@ -43,6 +43,24 @@ object AsyncTraversalOrder {
     @Volatile var cancelled = false
   }
 
+  internal const val SWIPE_WAIT_MS = 24L
+
+  @JvmStatic
+  fun boundedSwipe(callback: Consumer<Result>): Consumer<Result> {
+    var target: Consumer<Result>? = callback
+    fun deliver(result: Result) {
+      val current = target ?: return
+      target = null
+      current.accept(result)
+    }
+    val timeout = Runnable { deliver(Result.FAILED) }
+    handler.postDelayed(timeout, SWIPE_WAIT_MS)
+    return Consumer {
+      handler.removeCallbacks(timeout)
+      deliver(it)
+    }
+  }
+
   private val handler = Handler(Looper.getMainLooper())
   private val executor = Executors.newSingleThreadExecutor { task ->
     Thread(
@@ -111,10 +129,23 @@ object AsyncTraversalOrder {
       running.callbacks += callback
       return
     }
+    val waiting = pending
+    if (waiting != null && !waiting.cancelled && !waiting.isWarm &&
+        waiting.windowId == windowId && waiting.revision == revision) {
+      discard?.run()
+      waiting.callbacks += callback
+      return
+    }
+    if (waiting != null && waiting.eventId != null && eventId == null) {
+      discard?.run()
+      callback.accept(Result.CANCELLED)
+      return
+    }
     val job = Job(windowId, revision, root, eventId, discard = discard)
     job.callbacks += callback
     if (active == null) start(job) else {
-      pending?.let { old ->
+      pending = job
+      waiting?.let { old ->
         old.discard?.run()
         // Q11f: the replaced pending build ends CANCELLED — once per job, not per
         // callback (a job's callbacks fire once each, so counting there would count
@@ -122,7 +153,6 @@ object AsyncTraversalOrder {
         Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.ORDER_BUILD_CANCELLED)
         old.callbacks.forEach { it.accept(Result.CANCELLED) }
       }
-      pending = job
     }
   }
 
@@ -161,7 +191,11 @@ object AsyncTraversalOrder {
       warmWindowId = null
       if (!LatencyExperiments.Feature.ASYNC_ORDER.enabled() ||
         NodeOverrides.hasSource() || !LatencyExperiments.preparationAllowed()) return@Runnable
-      val job = Job(windowId, TraversalTreeCache.revision(), root, null, isWarm = true)
+      val revision = TraversalTreeCache.revision()
+      if (pending?.let { !it.cancelled && it.windowId == windowId && it.revision == revision } == true) {
+        return@Runnable
+      }
+      val job = Job(windowId, revision, root, null, isWarm = true)
       if (active == null) {
         start(job)
       } else {
@@ -306,7 +340,14 @@ object AsyncTraversalOrder {
         val next = pending
         pending = null
         job.callbacks.toList().forEach { it.accept(result) }
-        if (next != null && active == null) start(next)
+        if (next != null) {
+          if (active == null) {
+            start(next)
+          } else {
+            next.discard?.run()
+            next.callbacks.toList().forEach { it.accept(Result.CANCELLED) }
+          }
+        }
       }
     }
   }

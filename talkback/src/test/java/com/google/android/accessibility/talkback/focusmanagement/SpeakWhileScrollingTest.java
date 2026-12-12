@@ -740,4 +740,14 @@ public final class SpeakWhileScrollingTest {
     assertFalse(FocusProcessorForLogicalNavigation.repeatedStillRange(1, true, -1, false));
     assertFalse(FocusProcessorForLogicalNavigation.repeatedStillRange(2, true, 0, true));
   }
+
+  @Test
+  public void incompleteBackwardScanCannotExcludeHiddenControls() {
+    AccessibilityNodeInfoCompat item = plainNode(null);
+    plainNode(item);
+    assertFalse(FocusProcessorForLogicalNavigation.hasHiddenPartsTakingFocus(item));
+    assertTrue(FocusProcessorForLogicalNavigation.hasHiddenPartsTakingFocus(item, 0L));
+    for (int i = 0; i < 100; i++) plainNode(item);
+    assertTrue(FocusProcessorForLogicalNavigation.hasHiddenPartsTakingFocus(item));
+  }
 }

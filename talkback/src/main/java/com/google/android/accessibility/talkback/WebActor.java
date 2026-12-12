@@ -128,7 +128,9 @@ public class WebActor {
             : AccessibilityNodeInfoCompat.ACTION_PREVIOUS_HTML_ELEMENT;
 
     long actionTime = android.os.SystemClock.uptimeMillis();
+    Performance.getInstance().onNavigationStage(eventId, "WEB_REQUEST");
     if (PerformActionUtils.performAction(start, action, args, eventId)) {
+      Performance.getInstance().onNavigationStage(eventId, "WEB_ACCEPTED");
       if (focusHistory != null) {
         focusHistory.updateHistory(
             start,

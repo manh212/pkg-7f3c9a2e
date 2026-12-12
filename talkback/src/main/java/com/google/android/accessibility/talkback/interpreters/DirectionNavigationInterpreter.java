@@ -80,7 +80,7 @@ public class DirectionNavigationInterpreter implements AccessibilityEventListene
           : age >= 2500 ? "late"
           : com.google.android.accessibility.utils.WebInterfaceUtils.supportsWebActions(sourceNode)
               ? "web" : "native";
-      FocusActionRecord previous = actorState.getFocusHistory().getLastFocusActionRecord();
+      FocusActionRecord previous = actorState.getFocusHistory().getLatestFocusActionRecordIncludingPending();
       LogUtils.w(TAG, "Unmatched focus kind=%s age=%d window=%d previousSource=%d"
               + " previousWindow=%d actionToEventMs=%d",
           reason, age, event.getWindowId(),

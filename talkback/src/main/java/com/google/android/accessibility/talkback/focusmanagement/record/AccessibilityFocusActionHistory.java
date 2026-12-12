@@ -336,11 +336,8 @@ public final class AccessibilityFocusActionHistory {
         && currentScreenState != null
         && currentScreenState.getActiveWindow() != null
         && currentScreenState.getActiveWindow().getId() == windowId) {
-      FocusTargetFingerprint preCaptured = WebInterfaceUtils.supportsWebActions(node)
-          ? null : FocusTargetFingerprint.capture(node, actionTime);
       scheduleMemoryStoreRecord(
           AccessibilityNodeInfoCompat.obtain(node),
-          preCaptured,
           extraData,
           currentScreenState,
           windowId,
@@ -369,7 +366,6 @@ public final class AccessibilityFocusActionHistory {
 
   private void scheduleMemoryStoreRecord(
       @NonNull AccessibilityNodeInfoCompat nodeCopy,
-      @Nullable FocusTargetFingerprint preCaptured,
       @NonNull FocusActionInfo extraData,
       @NonNull ScreenState currentScreenState,
       int windowId,
@@ -391,8 +387,7 @@ public final class AccessibilityFocusActionHistory {
             if (activeRoot == null) {
               return;
             }
-            FocusTargetFingerprint snapshot = preCaptured == null && WebInterfaceUtils.supportsWebActions(nodeCopy)
-                ? FocusTargetFingerprint.capture(nodeCopy, actionTime) : preCaptured;
+            FocusTargetFingerprint snapshot = FocusTargetFingerprint.capture(nodeCopy, actionTime);
             if (!nodeCopy.refresh() || !nodeCopy.isVisibleToUser()) {
               if (snapshot != null && ScreenFocusMemoryStore.isUserIntentionalSource(extraData)) {
                 com.google.android.accessibility.talkback.focusmanagement.memory.SemanticScreenKey
@@ -613,64 +608,37 @@ public final class AccessibilityFocusActionHistory {
     long eventTime = SystemClock.uptimeMillis();
     tryMatchingPendingFocusAction(eventNode, eventTime, event.getEventTime());
 
-    FocusActionRecord result = null;
-    int timeoutToleranceMs = getTimeoutToleranceMs(eventNode);
-    long rawEventTime = event.getEventTime();
-    long queueDelayMs =
-        (rawEventTime > 0 && eventTime > rawEventTime)
-            ? Math.min(700L, eventTime - rawEventTime)
-            : 0L;
-    long effectiveToleranceMs = timeoutToleranceMs + queueDelayMs;
-    final long maxQueuedMatchWindowMs = 2500L;
-    Iterator<FocusActionRecord> immediateIterator =
-        pendingImmediateFocusRecords.descendingIterator();
-    while (immediateIterator.hasNext()) {
-      FocusActionRecord record = immediateIterator.next();
-      long timeDiff = eventTime - record.getActionTime();
-      long rawTimeDiff = rawEventTime > 0 ? (rawEventTime - record.getActionTime()) : Long.MAX_VALUE;
-      boolean timeMatches =
-          (timeDiff >= -150 && timeDiff < effectiveToleranceMs)
-              || (rawEventTime > 0
-                  && rawTimeDiff >= -150
-                  && rawTimeDiff < timeoutToleranceMs
-                  && timeDiff >= -150
-                  && timeDiff < maxQueuedMatchWindowMs);
-      if (timeMatches && eventNode.equals(record.getFocusedNode())) {
-        result = FocusActionRecord.copy(record);
-        break;
-      }
-    }
-    if (result == null) {
-      // Iterate from the newest(last) record to the eldest(first) record.
-      Iterator<FocusActionRecord> iterator = focusActionRecordList.descendingIterator();
-      while (iterator.hasNext()) {
-        FocusActionRecord record = iterator.next();
-        long timeDiff = eventTime - record.getActionTime();
-        long rawTimeDiff = rawEventTime > 0 ? (rawEventTime - record.getActionTime()) : Long.MAX_VALUE;
-        AccessibilityNodeInfoCompat recordNode = record.getFocusedNode();
-        boolean timeMatches =
-            (timeDiff >= -150 && timeDiff < effectiveToleranceMs)
-                || (rawEventTime > 0
-                    && rawTimeDiff >= -150
-                    && rawTimeDiff < timeoutToleranceMs
-                    && timeDiff >= -150
-                    && timeDiff < maxQueuedMatchWindowMs);
-        boolean nodeMatches = eventNode.equals(recordNode);
-        if (nodeMatches) {
-          if (timeMatches) {
-            result = FocusActionRecord.copy(record);
-            break;
-          } else {
-            LogUtils.w(TAG, "node matches but timeDiff=%d not matches", timeDiff);
-          }
-        }
-      }
-    }
+    int tolerance = getTimeoutToleranceMs(eventNode);
+    long rawTime = event.getEventTime();
+    long occurred = rawTime > 0 && rawTime <= eventTime ? rawTime : eventTime;
+    FocusActionRecord best = newestMatch(
+        pendingImmediateFocusRecords, eventNode, occurred, eventTime, tolerance, null);
+    best = newestMatch(focusActionRecordList, eventNode, occurred, eventTime, tolerance, best);
+    FocusActionRecord result = best == null ? null : FocusActionRecord.copy(best);
     if (result != null) {
       Performance performance = Performance.getInstance();
       performance.linkFeedbackEvent(performance.toEventId(event), result.getOriginEventId());
     }
     return result;
+  }
+
+  private static @Nullable FocusActionRecord newestMatch(
+      Deque<FocusActionRecord> records, AccessibilityNodeInfoCompat node, long occurred,
+      long delivered, int tolerance, @Nullable FocusActionRecord best) {
+    Iterator<FocusActionRecord> iterator = records.descendingIterator();
+    while (iterator.hasNext()) {
+      FocusActionRecord record = iterator.next();
+      long action = record.getActionTime();
+      if (action > occurred || occurred - action >= tolerance || delivered - action >= 2500L
+          || (best != null && action <= best.getActionTime())) continue;
+      AccessibilityNodeInfoCompat candidate = record.getFocusedNode();
+      if (candidate.getWindowId() == node.getWindowId() && candidate.equals(node)
+          && (candidate.getPackageName() == null || node.getPackageName() == null
+              || TextUtils.equals(candidate.getPackageName(), node.getPackageName()))) {
+        best = record;
+      }
+    }
+    return best;
   }
 
   private void tryMatchingPendingFocusAction(
@@ -690,6 +658,7 @@ public final class AccessibilityFocusActionHistory {
           || (move.app() != null && !TextUtils.equals(move.app(), node.getPackageName()))) {
         continue;
       }
+      Performance.getInstance().onNavigationStage(move.origin(), "WEB_FOCUS");
       moves.remove();
       pendingWebMoves.removeIf(older -> older.window() == move.window()
           && Objects.equals(older.app(), move.app()) && older.time() <= move.time());

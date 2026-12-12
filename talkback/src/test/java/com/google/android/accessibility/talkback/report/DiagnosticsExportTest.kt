@@ -284,4 +284,16 @@ class DiagnosticsExportTest {
       LatencyExperiments.setEnabled(LatencyExperiments.Feature.LIGHT_LOGGING, previousLight)
     }
   }
+
+  @Test fun focusHistoryKeepsOnlyNumericProvenance() {
+    val prefix = "18:56:12.962 W/talkback: DirectionNavigationInterpreter: "
+    val old = "Unmatched focus kind=web age=23 window=9"
+    val current = "$old previousSource=4 previousWindow=8 actionToEventMs=-6"
+    val safe = DiagnosticsExport.redactRecentLog(prefix + old + "\n" + prefix + current)
+    assertTrue(safe.contains(current))
+    assertTrue(safe.contains(old + "\n"))
+    val unsafe = DiagnosticsExport.redactRecentLog(prefix + current + " label=hidden")
+    assertFalse(unsafe.contains("hidden"))
+    assertFalse(unsafe.contains("previousSource"))
+  }
 }

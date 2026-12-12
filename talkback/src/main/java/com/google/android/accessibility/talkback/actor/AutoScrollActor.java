@@ -206,6 +206,8 @@ public class AutoScrollActor {
     }
 
     long currentTime = SystemClock.uptimeMillis();
+    com.google.android.accessibility.utils.Performance.getInstance()
+        .onNavigationStage(eventId, "SHOW_REQUEST");
     boolean result =
         feedbackReturner.returnFeedback(
             eventId, Feedback.nodeAction(actionNodeCompat, ACTION_SHOW_ON_SCREEN.getId()));

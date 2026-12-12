@@ -80,10 +80,11 @@ class NavigationPcmCache(context: Context) {
   @Volatile private var closed = false
   private data class Foreground(val id: String?, val start: Long, val hasAudio: Boolean)
   private val foregroundState = java.util.concurrent.atomic.AtomicReference<Foreground?>()
+  private var selectedVoice: Voice? = null
   private var engine: TextToSpeech? = null
   private var engineName: String? = null
   private var ready = false
-  private var pendingGeneration = Long.MIN_VALUE
+  @Volatile private var pendingGeneration = Long.MIN_VALUE
   private val latestGeneration = AtomicLong(0L)
   @Volatile private var active: Request? = null
   private val failures = AtomicLong()
@@ -183,11 +184,12 @@ class NavigationPcmCache(context: Context) {
         note(Work.DIFFERENT_LANGUAGE)
         return@post
       }
-      if (requestedConfiguration != configuration.get()) {
+      if (requestedConfiguration != configuration.get() || requestedEpoch != epoch.get()) {
         // Q11d: the second epoch/configuration guard site — same counter as the first.
         Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREPARE_DROP_EPOCH)
         return@post
       }
+      if (generation < latestGeneration.get()) return@post
       val current = Identity(engineName, voice.name, locale.toLanguageTag(), outputRate, requestedConfiguration)
       if (identity != current) {
         cache.clear()
@@ -291,7 +293,7 @@ class NavigationPcmCache(context: Context) {
   }
 
   fun onInput() {
-    if (closed || active == null) return
+    if (closed || active == null || latestGeneration.get() <= pendingGeneration) return
     handler.post { if (!closed) discardSuperseded(latestGeneration.get()) }
   }
 
@@ -465,6 +467,7 @@ class NavigationPcmCache(context: Context) {
       initTimeout = null
       runCatching { engine?.shutdown() }
       ready = false
+      selectedVoice = null
       consecutiveTimeouts = 0
       engineName = request.key.identity.engine
       val generation = ++engineGeneration
@@ -504,12 +507,15 @@ class NavigationPcmCache(context: Context) {
       return
     }
     queue.removeFirst()
-    if (runCatching { engine?.setVoice(request.voice) }.getOrNull() != TextToSpeech.SUCCESS) {
+    if (selectedVoice != request.voice &&
+      runCatching { engine?.setVoice(request.voice) }.getOrNull() != TextToSpeech.SUCCESS) {
+      selectedVoice = null
       note(Work.FAILURE_SYNTH)
       failures.incrementAndGet()
       schedule(0)
       return
     }
+    selectedVoice = request.voice
     val file = try { File.createTempFile("nav-pcm-", ".wav", appContext.cacheDir) }
       catch (failure: java.io.IOException) { schedule(0); return }
     request.file = file

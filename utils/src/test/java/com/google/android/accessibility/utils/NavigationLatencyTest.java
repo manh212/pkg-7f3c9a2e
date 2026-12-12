@@ -257,4 +257,30 @@ public class NavigationLatencyTest {
     assertTrue(output.contains("SCROLL_RESUMED\n    missing=0, count=1, mean=60ms"));
     assertTrue(output.contains("SCROLL_TARGET\n    missing=0, count=1, mean=80ms"));
   }
+
+  @Test
+  public void separatesWebPcmFromNativeAndRevealFromSearch() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.markWeb(gesture);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_REQUEST);
+    latency.queued(gesture, "one");
+    latency.cacheResult("one#chunk0", false);
+    latency.cacheResult("one", true);
+    EventId next = new EventId(1001, Performance.EVENT_TYPE_GESTURE,
+        AccessibilityService.GESTURE_SWIPE_LEFT);
+    now.set(1010);
+    latency.start(next);
+    latency.navigationAction(next);
+    latency.stage(next, NavigationLatency.Stage.SHOW_READY);
+    latency.queued(next, "two");
+    latency.cacheResult("two", true);
+    String output = report();
+    assertTrue(output.contains("native=1/1 web=0/1"));
+    assertTrue(output.contains("NAVIGATION_WEB/WEB_REQUEST"));
+    assertTrue(output.contains("NAVIGATION_NATIVE/SHOW_READY"));
+    assertFalse(output.contains("NAVIGATION_NATIVE/SCROLL_READY"));
+    latency.reset();
+    assertTrue(report().contains("native=0/0 web=0/0"));
+  }
 }

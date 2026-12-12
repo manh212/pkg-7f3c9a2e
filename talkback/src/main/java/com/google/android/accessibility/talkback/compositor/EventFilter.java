@@ -1239,9 +1239,12 @@ public class EventFilter {
         // build is active. Only when no window root can be found at all, or the order cache
         // is off, is there nothing to register on, and the single 48 ms retry is kept for
         // that case.
+        int windowId = pivot.getWindowId();
+        boolean fresh = TraversalTreeCache.getEnabled() && context instanceof AccessibilityService
+            && windowId >= 0;
         @Nullable AccessibilityNodeInfoCompat root =
-            TraversalTreeCache.getEnabled() ? AccessibilityNodeInfoUtils.getRoot(pivot) : null;
-        if (root != null) {
+            !fresh && TraversalTreeCache.getEnabled() ? AccessibilityNodeInfoUtils.getRoot(pivot) : null;
+        if (fresh || root != null) {
           long generation = preparationGeneration;
           java.util.function.Consumer<AsyncTraversalOrder.Result> onOrder = result -> {
             if (result == AsyncTraversalOrder.Result.READY
@@ -1253,8 +1256,8 @@ public class EventFilter {
               handler.post(prepareSwipeTargets);
             }
           };
-          if (context instanceof AccessibilityService service) {
-            AsyncTraversalOrder.requestFresh(service, root.getWindowId(), null, onOrder);
+          if (fresh && context instanceof AccessibilityService service) {
+            AsyncTraversalOrder.requestFresh(service, windowId, null, onOrder);
           } else {
             AsyncTraversalOrder.request(root, null, onOrder);
           }

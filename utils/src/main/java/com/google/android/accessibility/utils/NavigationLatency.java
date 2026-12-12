@@ -14,6 +14,7 @@ final class NavigationLatency {
   enum Stage {
     RESPONSE, COMPOSED, QUEUED, FIRST_PCM, AUDIO_SUBMITTED, TTS_START,
     PIVOT_READY, ORDER_READY, ACTION_RESULT, SCROLL_REQUEST, SCROLL_READY,
+    WEB_REQUEST, WEB_ACCEPTED, WEB_FOCUS, SHOW_REQUEST, SHOW_READY, SCROLL_RETRY, SCROLL_SEARCH,
     SCROLL_DEFERRED, SCROLL_RESUMED, SCROLL_TARGET, HAPTIC_SENT, CUE_SUBMITTED, CUE_POOL_ACCEPTED,
     FIRST_SOUND_PCM, SOUND_SUBMITTED, SOUND_HEARD, CUE_REQUEST, CUE_DISPATCHED
   }
@@ -26,6 +27,7 @@ final class NavigationLatency {
   private final Map<String, long[][]> violations = new TreeMap<>();
   private final ArrayDeque<Trace> traces = new ArrayDeque<>();
   private final ArrayDeque<String> stalls = new ArrayDeque<>();
+  private int nativePcmHits, nativePcmRequests, webPcmHits, webPcmRequests;
   private long sessionStarted;
   private boolean measurementActive;
 
@@ -147,7 +149,15 @@ final class NavigationLatency {
 
   synchronized void cacheResult(String utterance, boolean hit) {
     Trace trace = utteranceTrace(utterance);
-    if (trace != null) trace.details.put("pcm_cache_hit", hit ? 1L : 0L);
+    if (trace == null || trace.details.putIfAbsent("pcm_cache_hit", hit ? 1L : 0L) != null
+        || !trace.navigation) return;
+    if (trace.web) {
+      webPcmRequests++;
+      if (hit) webPcmHits++;
+    } else {
+      nativePcmRequests++;
+      if (hit) nativePcmHits++;
+    }
   }
 
   synchronized void composed(EventId eventId) {
@@ -250,7 +260,10 @@ final class NavigationLatency {
     List<String> rows = new ArrayList<>();
     List<String> capturedStalls;
     long started;
+    String pcm;
     synchronized (this) {
+      pcm = "Navigation PCM hits/requests native=" + nativePcmHits + "/" + nativePcmRequests
+          + " web=" + webPcmHits + "/" + webPcmRequests;
       started = sessionStarted;
       for (Map.Entry<String, Statistics[]> entry : statistics.entrySet()) {
         Statistics[] copy = new Statistics[Stage.values().length];
@@ -289,6 +302,7 @@ final class NavigationLatency {
       capturedStalls = new ArrayList<>(stalls);
     }
     logger.log("== Linked gesture response latency (uptime milliseconds) ==");
+    logger.log("%s", pcm);
     logger.log("Measurement session uptime: %d", started);
     for (Map.Entry<String, Statistics[]> entry : values.entrySet()) {
       for (Stage stage : Stage.values()) {
@@ -308,7 +322,8 @@ final class NavigationLatency {
       Stage[] keyStages = {
         Stage.COMPOSED, Stage.QUEUED, Stage.FIRST_PCM, Stage.AUDIO_SUBMITTED, Stage.RESPONSE,
         Stage.SCROLL_DEFERRED, Stage.SCROLL_RESUMED, Stage.SCROLL_REQUEST, Stage.SCROLL_READY,
-        Stage.SCROLL_TARGET,
+        Stage.SCROLL_TARGET, Stage.SCROLL_RETRY, Stage.SCROLL_SEARCH, Stage.SHOW_REQUEST,
+        Stage.SHOW_READY, Stage.WEB_REQUEST, Stage.WEB_ACCEPTED, Stage.WEB_FOCUS,
         Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD
       };
       for (Map.Entry<String, Statistics[]> entry : splitValues.entrySet()) {
@@ -338,6 +353,7 @@ final class NavigationLatency {
   synchronized void reset() {
     clearLinks();
     statistics.clear();
+    nativePcmHits = nativePcmRequests = webPcmHits = webPcmRequests = 0;
     splitStatistics.clear();
     violations.clear();
     traces.clear();
