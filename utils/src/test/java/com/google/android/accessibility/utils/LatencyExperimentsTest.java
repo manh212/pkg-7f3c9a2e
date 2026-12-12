@@ -51,7 +51,10 @@ public class LatencyExperimentsTest {
       LatencyExperiments.Feature.LIVE_EDGE_REUSE,
       LatencyExperiments.Feature.NONBLOCKING_PREFETCH,
       LatencyExperiments.Feature.SCOPED_CACHE,
-      LatencyExperiments.Feature.TOAST_FILTER);
+      LatencyExperiments.Feature.TOAST_FILTER,
+      LatencyExperiments.Feature.DETAILED_METRICS,
+      LatencyExperiments.Feature.HOVER_NODE_MATCH,
+      LatencyExperiments.Feature.HOVER_QUEUE_COALESCE);
 
   @Test
   public void persistedSwitchesAreIndependentAndMissingSwitchesUseTheirDefaults() {
