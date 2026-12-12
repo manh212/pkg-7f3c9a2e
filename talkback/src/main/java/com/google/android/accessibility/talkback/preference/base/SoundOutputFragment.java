@@ -49,8 +49,6 @@ public class SoundOutputFragment extends TalkBackPreferenceFragment {
       (sharedPrefs, key) -> {
         if (TextUtils.equals(key, getString(R.string.pref_audio_output_device_key))) {
           updateAudioOutputPreference();
-        } else if (TextUtils.equals(key, getString(R.string.pref_speaker_devices_key))) {
-          updateSpeakerDevicesPreference();
         }
       };
 
@@ -59,13 +57,11 @@ public class SoundOutputFragment extends TalkBackPreferenceFragment {
         @Override
         public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
           updateAudioOutputPreference();
-          updateSpeakerDevicesPreference();
         }
 
         @Override
         public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
           updateAudioOutputPreference();
-          updateSpeakerDevicesPreference();
         }
       };
 
@@ -90,7 +86,6 @@ public class SoundOutputFragment extends TalkBackPreferenceFragment {
     FragmentActivity activity = getActivity();
     prefs.registerOnSharedPreferenceChangeListener(sharedPreferenceChangeListener);
     updateAudioOutputPreference();
-    updateSpeakerDevicesPreference();
     Preference audioPref =
         PreferenceSettingsUtils.findPreference(
             activity, getString(R.string.pref_audio_output_device_key));

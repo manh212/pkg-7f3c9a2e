@@ -25,8 +25,8 @@
     <string name="vietnamese_ime_explore_speech_delay">Chờ đọc khi rê vào phím</string>
     <string name="vietnamese_ime_release_speech_delay">Chờ đọc sau khi nhấc tay</string>
     <string name="vietnamese_ime_direct_input_delay">Chờ nhập khi nhấc tay ở chế độ nhập phím trực tiếp</string>
-    <string name="vietnamese_ime_double_tap_timeout">Khoảng tối đa giữa hai lần nhấn đúp</string>
-    <string name="vietnamese_ime_tap_hold_timeout">Thời gian giữ tối đa cho một lần nhấn đúp</string>
+    <string name="vietnamese_ime_double_tap_timeout">Khoảng tối đa giữa hai lần chạm hai lần</string>
+    <string name="vietnamese_ime_tap_hold_timeout">Thời gian giữ tối đa cho một lần chạm hai lần</string>
     <string name="vietnamese_ime_milliseconds">%1$d mili giây</string>
     <string name="vietnamese_ime_layout">Bố cục bàn phím</string>
     <string name="vietnamese_ime_layout_phone">Điện thoại</string>
@@ -62,7 +62,7 @@
     <string name="vietnamese_ime_voice_input">Nhập bằng giọng nói</string>
     <string name="vietnamese_ime_voice_input_stopped">Đã dừng nhập bằng giọng nói</string>
     <string name="vietnamese_ime_quick_telex">Gõ Telex cải tiến</string>
-    <string name="vietnamese_ime_show_language">Hiển thị nút chuyển Việt/Anh</string>
+    <string name="vietnamese_ime_show_language">Hiển thị công tắc Việt/Anh</string>
     <string name="vietnamese_ime_switch_to_english">Chuyển sang gõ tiếng Anh</string>
     <string name="vietnamese_ime_switch_to_vietnamese">Chuyển sang gõ tiếng Việt</string>
     <string name="vietnamese_ime_shortcuts">Bảng gõ tắt</string>
@@ -90,9 +90,9 @@
     <string name="vietnamese_ime_symbols_page_1">Trang ký hiệu 1</string>
     <string name="vietnamese_ime_symbols_page_2">Trang ký hiệu 2</string>
     <string name="vietnamese_ime_word_suggestions">Gợi ý từ tiếng Việt</string>
-    <string name="vietnamese_ime_word_suggestions_summary">Hiển thị từ gợi ý ngay đầu danh sách Thao tác của hộp chỉnh sửa và tự học theo thói quen của bạn</string>
+    <string name="vietnamese_ime_word_suggestions_summary">Hiển thị từ gợi ý ngay đầu danh sách Thao tác của ô nhập và tự học theo thói quen của bạn</string>
     <string name="vietnamese_ime_spell_check">Kiểm tra chính tả tiếng Việt</string>
-    <string name="vietnamese_ime_spell_check_summary">Thêm nút đi đến lỗi chính tả tiếp theo, trước đó và gợi ý sửa lỗi trong Thao tác của hộp chỉnh sửa</string>
+    <string name="vietnamese_ime_spell_check_summary">Thêm nút đi đến lỗi chính tả tiếp theo, trước đó và gợi ý sửa lỗi trong Thao tác của ô nhập</string>
     <string name="vietnamese_ime_action_word_suggestion">Gợi ý: %1$s</string>
     <string name="vietnamese_ime_action_fix_spelling">Sửa thành: %1$s</string>
     <string name="vietnamese_ime_action_replaced_with">Đã sửa thành %1$s</string>

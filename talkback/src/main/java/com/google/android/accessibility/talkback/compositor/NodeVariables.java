@@ -251,7 +251,7 @@ class NodeVariables implements ParseTree.VariableDelegate {
     return switch (variableId) {
       case NODE_WINDOW_ID -> mNode.getWindowId();
       case NODE_VISIBLE_CHILD_COUNT -> AccessibilityNodeInfoUtils.countVisibleChildren(mNode);
-      case NODE_TYPO_COUNT -> AccessibilityNodeInfoUtils.getTypoCount(mContext, mNode);
+      case NODE_TYPO_COUNT -> 0;
       default -> mParentVariables.getInteger(variableId);
     };
   }

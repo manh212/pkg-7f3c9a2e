@@ -110,15 +110,7 @@ public class NodeRoleHint {
     // Prepare long-clickable hint.
     joinList.add(longClickableHint.getHint(node));
 
-    // Prepare typo hint.
-    int typoCount = AccessibilityNodeInfoUtils.getTypoCount(context, node);
-    if (typoCount > 0 && TalkbackFeatureSupport.supportTextSuggestion()) {
-      joinList.add(
-          context.getString(
-              R.string.template_hint_edit_text_containing_typo,
-              typoCount,
-              globalVariables.getGestureStringForReadingMenuNextSetting()));
-    }
+    // Legacy TalkBack typo hint removed; spell checking is handled by Vietnamese IME.
 
     return CompositorUtils.joinCharSequences(joinList, CompositorUtils.getSeparator(), PRUNE_EMPTY);
   }

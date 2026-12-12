@@ -268,19 +268,7 @@ public final class InputTextFeedbackRules {
       CharSequence pastedTextAndHint =
           SpannableUtils.getSpannedFormattedString(
               context.getString(R.string.template_text_pasted), pastedText);
-      ImmutableList<SuggestionSpan> suggestionSpans =
-          AccessibilityNodeInfoUtils.getSuggestionSpans(
-              context,
-              pastedText,
-              eventOptions.sourceNode == null ? TYPE_NULL : eventOptions.sourceNode.getInputType());
-      if (!suggestionSpans.isEmpty()) {
-        CharSequence hint =
-            context.getString(
-                R.string.template_hint_edit_text_containing_typo,
-                suggestionSpans.size(),
-                globalVariables.getGestureStringForReadingMenuNextSetting());
-        pastedTextAndHint = joinCharSequences(pastedTextAndHint, hint);
-      }
+      // Legacy TalkBack typo hint on paste removed; spell checking is handled by Vietnamese IME.
       changedText = pastedTextAndHint;
     } else if (!isInitialWordEmpty) {
       changedText = initialWord;

@@ -24,7 +24,7 @@
   <string name="mtut_ch1_s1_nudge">Vuốt sang phải để chuyển mục, vuốt sang trái để quay lại, rồi chạm hai lần vào đồng hồ, ly cà phê, chìa khóa và điện thoại.</string>
   <string name="mtut_ch1_s1_done">Bạn đã chọn đủ bốn món.</string>
   <string name="mtut_ch1_s2_prompt">Bây giờ bạn vuốt tới Chiếc điện thoại rồi chạm hai lần ở bất kỳ đâu trên màn hình để mở.</string>
-  <string name="mtut_ch1_s2_nudge">Đưa tiêu điểm về Chiếc điện thoại rồi chạm hai lần để kích hoạt.</string>
+  <string name="mtut_ch1_s2_nudge">Chuyển về Chiếc điện thoại rồi chạm hai lần để kích hoạt.</string>
   <string name="mtut_ch1_s2_done">Đúng rồi.</string>
   <string name="mtut_ch1_outro">Bạn đã nắm thao tác vuốt phải, vuốt trái và chạm hai lần để mở mục. Mình sang chặng 2.</string>
   <string name="mtut_item_clock">Đồng hồ báo thức</string>
@@ -49,7 +49,7 @@
   <string name="mtut_ch3_s1_prompt">Bên dưới có hai tiêu đề tin tức. Bạn có thể chuyển sang chế độ Tiêu đề rồi vuốt lên xuống, hoặc vuốt phải tới từng tiêu đề và chạm hai lần để chọn cả hai.</string>
   <string name="mtut_ch3_s1_nudge">Vuốt tới Tiêu đề 1 và Tiêu đề 2 bên dưới rồi chạm hai lần vào từng mục.</string>
   <string name="mtut_ch3_s1_done">Bạn đã chọn xong hai tiêu đề.</string>
-  <string name="mtut_ch3_s2_prompt">Khi muốn nghe liền mạch cả trang mà không phải vuốt từng đoạn, bạn mở Trình đơn Meridian và chọn Đọc từ mục tiếp theo. Giờ bấm nút Nghe đọc liên tục bên dưới để hoàn thành chặng này.</string>
+  <string name="mtut_ch3_s2_prompt">Khi muốn nghe liền mạch cả trang mà không phải vuốt từng đoạn, bạn mở Menu Meridian và chọn Đọc từ mục tiếp theo. Giờ bấm nút Nghe đọc liên tục bên dưới để hoàn thành chặng này.</string>
   <string name="mtut_ch3_s2_nudge">Chạm hai lần vào nút Nghe đọc liên tục bên dưới.</string>
   <string name="mtut_ch3_s2_done">Xong bước này.</string>
   <string name="mtut_ch3_outro">Nhắc lại ngắn gọn: vuốt lên xuống dùng để nhảy theo chế độ đọc đang chọn, còn vuốt lên rồi xuống hoặc xuống rồi lên dùng để đổi sang chế độ đọc khác.</string>
@@ -59,28 +59,28 @@
 
   <string name="mtut_ch4_title">Thanh trượt và cuộn danh sách</string>
   <string name="mtut_ch4_intro">Khi đứng trên thanh trượt, bạn vuốt một ngón lên để tăng giá trị và vuốt một ngón xuống để giảm giá trị. Khi cần cuộn danh sách dài, bạn dùng hai ngón vuốt lên xuống để cuộn dọc, hai ngón vuốt trái phải để cuộn ngang, hoặc một ngón vuốt phải rồi trái để lật trang tới và trái rồi phải để lật trang lùi.</string>
-  <string name="mtut_ch4_s1_prompt">Bạn đưa tiêu điểm vào Thanh trượt âm lượng bên dưới rồi vuốt lên hoặc vuốt xuống để thay đổi mức.</string>
+  <string name="mtut_ch4_s1_prompt">Bạn di chuyển đến Thanh trượt âm lượng bên dưới rồi vuốt lên hoặc vuốt xuống để thay đổi mức.</string>
   <string name="mtut_ch4_s1_nudge">Chọn Thanh trượt âm lượng, sau đó vuốt một ngón lên để tăng hoặc xuống để giảm.</string>
   <string name="mtut_ch4_s1_done">Đã chỉnh được thanh trượt.</string>
   <string name="mtut_ch4_s2_prompt">Tiếp theo, bạn vuốt xuống danh sách nhạc bên dưới và chạm hai lần vào một mục bất kỳ.</string>
   <string name="mtut_ch4_s2_nudge">Chọn một bài trong danh sách bên dưới rồi chạm hai lần.</string>
   <string name="mtut_ch4_s2_done">Hoàn thành.</string>
-  <string name="mtut_ch4_outro">Tiếp theo là các cử chỉ điều hướng hệ thống và Trình đơn Meridian.</string>
+  <string name="mtut_ch4_outro">Tiếp theo là các cử chỉ điều hướng hệ thống và Menu Meridian.</string>
   <string name="mtut_slider_label">Thanh trượt âm lượng</string>
   <string name="mtut_song_1">Nhạc không lời buổi sáng</string>
   <string name="mtut_song_2">Bản tin tổng hợp trong ngày</string>
   <string name="mtut_song_3">Sách nói kỹ năng sống</string>
 
-  <string name="mtut_ch5_title">Điều hướng hệ thống và Trình đơn Meridian</string>
+  <string name="mtut_ch5_title">Điều hướng hệ thống và Menu Meridian</string>
   <string name="mtut_ch5_intro">Thay vì tìm các nút điều hướng ở mép dưới màn hình, bạn có thể dùng cử chỉ chữ L một ngón hoặc cử chỉ ba và bốn ngón.</string>
   <string name="mtut_ch5_s1_prompt">Bạn chạm hai lần lần lượt vào hai mục bên dưới để nghe chi tiết từng cử chỉ mà không bị thoát khỏi bài học.</string>
-  <string name="mtut_ch5_s1_nudge">Chạm vào cả hai mục Điều hướng hệ thống và Trình đơn Meridian.</string>
+  <string name="mtut_ch5_s1_nudge">Chạm vào cả hai mục Điều hướng hệ thống và Menu Meridian.</string>
   <string name="mtut_ch5_s1_done">Bạn đã nắm bộ cử chỉ cơ bản.</string>
   <string name="mtut_ch5_outro">Từ chặng 6 trở đi là các tính năng điều khiển mở rộng của Meridian.</string>
   <string name="mtut_sys_nav_btn">Điều hướng hệ thống (Quay lại, Màn hình chính, Tổng quan)</string>
   <string name="mtut_sys_nav_demo">Quay lại: vuốt xuống rồi sang trái, hoặc chạm một lần bốn ngón, hoặc chà hai ngón. Màn hình chính: vuốt lên rồi sang trái, hoặc chạm hai lần bốn ngón. Ứng dụng gần đây: vuốt trái rồi lên, hoặc chạm ba lần bốn ngón. Bảng thông báo: vuốt phải rồi xuống. Tìm trên màn hình: vuốt trái rồi xuống.</string>
-  <string name="mtut_sys_menu_btn">Trình đơn Meridian và phím tắt ba ngón</string>
-  <string name="mtut_sys_menu_demo">Mở Trình đơn Meridian bằng cách chạm một lần ba ngón, hoặc vuốt xuống rồi sang phải. Ngoài ra: chạm hai lần ba ngón để bật tắt giọng nói, chạm ba lần ba ngón để sao chép câu vừa đọc, chạm bốn lần ba ngón để bật tắt màn hình riêng tư, và chạm giữ ba ngón để chuyển cử chỉ tiếp theo trực tiếp cho ứng dụng.</string>
+  <string name="mtut_sys_menu_btn">Menu Meridian và phím tắt ba ngón</string>
+  <string name="mtut_sys_menu_demo">Mở Menu Meridian bằng cách chạm một lần ba ngón, hoặc vuốt xuống rồi sang phải. Ngoài ra: chạm hai lần ba ngón để bật tắt giọng nói, chạm ba lần ba ngón để sao chép câu vừa đọc, chạm bốn lần ba ngón để bật tắt màn hình riêng tư, và chạm giữ ba ngón để chuyển cử chỉ tiếp theo trực tiếp cho ứng dụng.</string>
 
   <string name="mtut_ch6_title">Cử chỉ cạnh màn hình, gõ mặt lưng và phím cứng</string>
   <string name="mtut_ch6_intro">Ngoài cử chỉ vuốt chuẩn, Meridian hỗ trợ gõ mặt lưng, vuốt cạnh màn hình, phím âm lượng và phím nổi để thao tác bằng một tay.</string>
@@ -97,16 +97,16 @@
   <string name="mtut_trick_floating">Phím nổi trên màn hình</string>
   <string name="mtut_trick_floating_demo">Hiển thị các nút nổi cố định để bạn chạm trực tiếp vào các lệnh thường dùng nhất.</string>
 
-  <string name="mtut_ch7_title">Nhóm điều hướng và Nhớ tiêu điểm</string>
-  <string name="mtut_ch7_intro">Nhóm điều hướng giúp bạn gom các chế độ đọc theo chủ đề, còn Nhớ tiêu điểm giữ nguyên vị trí đọc khi bạn chuyển qua lại giữa các màn hình.</string>
+  <string name="mtut_ch7_title">Nhóm điều hướng và Nhớ mục đang chọn</string>
+  <string name="mtut_ch7_intro">Nhóm điều hướng giúp bạn gom các chế độ đọc theo chủ đề, còn Nhớ mục đang chọn giữ nguyên vị trí đọc khi bạn chuyển qua lại giữa các màn hình.</string>
   <string name="mtut_ch7_s1_prompt">Bạn chạm hai lần vào cả hai mục bên dưới để nghe cách dùng.</string>
-  <string name="mtut_ch7_s1_nudge">Chọn Nhóm điều hướng và Nhớ tiêu điểm bên dưới.</string>
+  <string name="mtut_ch7_s1_nudge">Chọn Nhóm điều hướng và Nhớ mục đang chọn bên dưới.</string>
   <string name="mtut_ch7_s1_done">Rõ ràng rồi.</string>
-  <string name="mtut_ch7_outro">Ngoài ra, bạn có thể vuốt bốn ngón lên xuống để chuyển cửa sổ và vuốt bốn ngón trái phải để nhảy giữa các vùng chứa lớn.</string>
+  <string name="mtut_ch7_outro">Ngoài ra, bạn có thể vuốt bốn ngón lên xuống để chuyển cửa sổ và vuốt bốn ngón trái phải để nhảy giữa các nhóm mục lớn.</string>
   <string name="mtut_nav_group_btn">Nhóm điều hướng tùy biến</string>
   <string name="mtut_nav_group_demo">Vuốt ba ngón sang trái hoặc sang phải để đổi giữa các Nhóm điều hướng. Trong mỗi nhóm, bạn tự chọn những chế độ đọc cần dùng như Tiêu đề, Liên kết hay Tốc độ nói, rồi dùng cử chỉ vuốt lên xuống để điều khiển.</string>
-  <string name="mtut_focus_mem_btn">Nhớ tiêu điểm</string>
-  <string name="mtut_focus_mem_demo">Khi bạn mở một mục trong danh sách rồi bấm Quay lại, Meridian tự đưa tiêu điểm về đúng vị trí bạn vừa rời đi thay vì nhảy lên đầu trang.</string>
+  <string name="mtut_focus_mem_btn">Nhớ mục đang chọn</string>
+  <string name="mtut_focus_mem_demo">Khi bạn mở một mục trong danh sách rồi bấm Quay lại, Meridian tự chuyển về đúng vị trí bạn vừa rời đi thay vì nhảy lên đầu trang.</string>
 
   <string name="mtut_ch8_title">Tiện ích hằng ngày</string>
   <string name="mtut_ch8_intro">Meridian tích hợp sẵn màn hình riêng tư, lịch sử bộ nhớ tạm, đọc phụ đề trực tiếp và hồ sơ cài đặt.</string>
@@ -124,9 +124,9 @@
   <string name="mtut_tool_profiles_demo">Lưu nhiều bộ cấu hình tốc độ đọc, âm thanh và cử chỉ khác nhau để chuyển đổi theo hoàn cảnh như ở nhà hoặc khi ra ngoài.</string>
 
   <string name="mtut_ch9_title">Thao tác nhanh trên ứng dụng Việt</string>
-  <string name="mtut_ch9_intro">Với các ứng dụng phổ biến như Zalo, Facebook, Shopee, Grab và YouTube, Meridian hỗ trợ gom gọn thông tin thẻ và gắn sẵn Thao tác nhanh. Khi đứng trên một thẻ có thao tác nhanh, bạn chọn chế độ Thao tác rồi vuốt lên hoặc vuốt xuống để chọn lệnh, hoặc mở Trình đơn Meridian rồi vào mục Thao tác.</string>
+  <string name="mtut_ch9_intro">Với các ứng dụng phổ biến như Zalo, Facebook, Shopee, Grab và YouTube, Meridian hỗ trợ gom gọn thông tin thẻ và gắn sẵn Thao tác nhanh. Khi đứng trên một thẻ có thao tác nhanh, bạn chọn chế độ Thao tác rồi vuốt lên hoặc vuốt xuống để chọn lệnh, hoặc mở Menu Meridian rồi vào mục Thao tác.</string>
   <string name="mtut_ch9_s1_prompt">Bên dưới là thẻ tin nhắn Zalo mô phỏng. Bạn vuốt lên xuống ở chế độ Thao tác để chọn Thả tim, hoặc chạm hai lần trực tiếp vào thẻ.</string>
-  <string name="mtut_ch9_s1_nudge">Đưa tiêu điểm vào thẻ tin nhắn của Minh rồi dùng thao tác Thả tim hoặc chạm hai lần.</string>
+  <string name="mtut_ch9_s1_nudge">Di chuyển đến thẻ tin nhắn của Minh rồi dùng thao tác Thả tim hoặc chạm hai lần.</string>
   <string name="mtut_ch9_s1_done">Đã thả tim tin nhắn.</string>
   <string name="mtut_ch9_s2_prompt">Tương tự, bạn chọn thẻ món ăn bên dưới và dùng thao tác Tăng số lượng hoặc chạm hai lần.</string>
   <string name="mtut_ch9_s2_nudge">Chọn thẻ Cà phê sữa đá rồi thực hiện thao tác Tăng số lượng.</string>
@@ -188,11 +188,11 @@
 
   <string name="mtut_tour_welcome">Bạn đang ở trong Cài đặt thật của Meridian. Vuốt phải hoặc trái qua các mục để nghe giải thích ngắn, xong bấm Quay lại để về bài hướng dẫn.</string>
   <string name="mtut_tour_voice">Cài đặt giọng nói cho phép chọn bộ đọc, chỉnh tốc độ, tự đổi giọng theo ngôn ngữ và thêm từ điển phát âm riêng.</string>
-  <string name="mtut_tour_reading_content">Nội dung đọc giúp chỉnh độ chi tiết, lọc nhãn thừa và cách đọc chữ hoa hay dấu câu.</string>
-  <string name="mtut_tour_navigation">Điều hướng chứa chế độ chạm một lần kích hoạt, chạm trực tiếp và nhớ tiêu điểm.</string>
+  <string name="mtut_tour_reading_content">Nội dung đọc giúp chỉnh mức độ đọc chi tiết, lọc nhãn thừa và cách đọc chữ hoa hay dấu câu.</string>
+  <string name="mtut_tour_navigation">Điều hướng chứa chế độ chạm một lần kích hoạt, chạm trực tiếp và nhớ mục đang chọn.</string>
   <string name="mtut_tour_commands">Lệnh và cử chỉ là nơi tùy chỉnh toàn bộ cử chỉ chạm theo thói quen của bạn.</string>
   <string name="mtut_tour_input">Cài đặt đầu vào gồm gõ mặt lưng, cử chỉ cạnh màn hình, phím nổi, phím âm lượng và cử chỉ riêng cho từng ứng dụng.</string>
-  <string name="mtut_tour_selector_menu">Nhóm điều hướng và trình đơn giúp bạn sắp xếp các chế độ đọc và nút lệnh vào trình đơn nhanh.</string>
+  <string name="mtut_tour_selector_menu">Nhóm điều hướng và menu giúp bạn sắp xếp các chế độ đọc và nút lệnh vào menu nhanh.</string>
   <string name="mtut_tour_sound">Âm thanh và rung cho phép tùy chỉnh hiệu ứng, tự hạ âm lượng nhạc khi đọc và tách kênh âm thanh đầu ra.</string>
   <string name="mtut_tour_notifications">Thông báo giúp lọc thông báo không cần thiết, hẹn lịch im lặng và xem lịch sử tóm tắt thông báo.</string>
   <string name="mtut_tour_typing">Nhập liệu là nơi cấu hình bàn phím và các phương thức gõ.</string>

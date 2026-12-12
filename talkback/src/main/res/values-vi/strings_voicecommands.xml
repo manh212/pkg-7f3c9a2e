@@ -26,7 +26,7 @@
   <string name="voice_commands_search_for">Tìm kiếm</string>
   <string name="voice_commands_next_heading">Tiêu đề tiếp theo</string>
   <string name="voice_commands_next_control">Điều khiển tiếp theo</string>
-  <string name="voice_commands_next_link">Đường liên kết tiếp theo</string>
+  <string name="voice_commands_next_link">Liên kết tiếp theo</string>
   <string name="voice_commands_next_landmark">Mốc tiếp theo</string>
   <string name="voice_commands_select">Chọn</string>
   <string name="voice_commands_start_select">Bắt đầu chọn</string>
@@ -59,9 +59,9 @@
   <string name="voice_commands_paste">@android:string/paste</string>
   <string name="voice_commands_notification">Thông báo</string>
   <string name="voice_commands_notifications">Thông báo</string>
-  <string name="voice_commands_verbosity_parameter">Độ chi tiết %s</string>
-  <string name="voice_commands_parameter_verbosity">Độ chi tiết %s</string>
-  <string name="voice_commands_change_verbosity_to_parameter">Thay đổi độ chi tiết thành %s</string>
+  <string name="voice_commands_verbosity_parameter">Mức độ đọc chi tiết %s</string>
+  <string name="voice_commands_parameter_verbosity">Mức độ đọc chi tiết %s</string>
+  <string name="voice_commands_change_verbosity_to_parameter">Thay đổi mức độ đọc chi tiết thành %s</string>
   <string name="voice_commands_navigation_by_parameter">Di chuyển theo %s</string>
   <string name="voice_commands_parameter_navigation">Di chuyển %s</string>
   <string name="voice_commands_parameter_granularity">Điều hướng theo %s</string>
@@ -91,22 +91,22 @@
   <string name="voice_commands_label_saved">Đã lưu nhãn</string>
   <string name="voice_commands_no_actions_feedback">Không có sẵn thao tác nào</string>
   <string name="voice_commands_no_next_heading_feedback">Không có tiêu đề tiếp theo</string>
-  <string name="voice_commands_no_next_link_feedback">Không có đường liên kết tiếp theo</string>
-  <string name="voice_commands_no_next_control_feedback">Không có tùy chọn điều khiển tiếp theo</string>
+  <string name="voice_commands_no_next_link_feedback">Không có liên kết tiếp theo</string>
+  <string name="voice_commands_no_next_control_feedback">Không có tùy chọn điều khiển tiếp theo</string>
   <string name="voice_commands_no_next_landmark_feedback">Không có mốc tiếp theo</string>
   <string name="voice_commands_help_title">Trợ giúp Trợ lý Meridian</string>
   <string name="voice_commands_help_description">Để dùng lệnh thoại, hãy vuốt sang phải rồi vuốt lên, hoặc dùng thao tác bạn đã gán cho lệnh thoại. Hãy nói \"%1$s\" hoặc \"nói gì\" bất cứ lúc nào để xem lại danh sách này. Không cần nói đúng từng chữ: nói gần đúng, hoặc nói không dấu, Meridian vẫn hiểu.</string>
   <string name="voice_commands_help_hint">Mỗi trang sau liệt kê một nhóm lệnh kèm cách nói mẫu. Bạn cũng có thể tự đổi cách nói của từng lệnh trong Cài đặt, ở trang Lệnh thoại.</string>
-  <string name="voice_command_screen_locked_hint">Bạn không thể dùng các lệnh thoại khi màn hình bị khóa. Để dùng trình đơn Meridian, hãy <xliff:g id="gesture" example="Swipe right then up">%1$s</xliff:g>.</string>
+  <string name="voice_command_screen_locked_hint">Bạn không thể dùng các lệnh thoại khi màn hình bị khóa. Để dùng menu Meridian, hãy <xliff:g id="gesture" example="Swipe right then up">%1$s</xliff:g>.</string>
   <string name="voice_commands_during_setup_hint">Lệnh thoại không có sẵn trong khi thiết lập.</string>
   <string name="voice_commands_help_reading_controls_title">@string/shortcut_title_reading_control</string>
   <string name="voice_commands_help_reading_controls_description">Thay đổi cách bạn đọc nội dung trên màn hình hiện tại</string>
   <string name="voice_commands_help_next">[Tiêu đề] tiếp theo</string>
   <string name="voice_commands_help_navigation">Di chuyển theo [từ]</string>
   <string name="voice_commands_help_speech_rate">Tốc độ đọc [120 phần trăm]</string>
-  <string name="voice_commands_help_verbosity">Độ chi tiết [thấp]</string>
+  <string name="voice_commands_help_verbosity">Mức độ đọc chi tiết [thấp]</string>
   <string name="voice_commands_help_next_description">Chuyển đến tiêu đề, điều khiển, liên kết hoặc mốc tiếp theo</string>
-  <string name="voice_commands_help_navigation_description">Di chuyển theo từ, ký tự, dòng, đoạn, tiêu đề, các thành phần điều khiển và nhiều tuỳ chọn khác</string>
+  <string name="voice_commands_help_navigation_description">Di chuyển theo từ, ký tự, dòng, đoạn, tiêu đề, các mục điều khiển và nhiều tuỳ chọn khác</string>
   <string name="voice_commands_help_speech_rate_description">Cũng nói được \"nhanh hơn\", \"chậm hơn\", \"tăng tốc độ đọc\" hoặc \"giảm tốc độ đọc\"</string>
   <string name="voice_commands_help_verbosity_description">Thay đổi thành thấp, cao hoặc tuỳ chỉnh</string>
   <string name="voice_commands_help_first_description">Chuyển đến mục đầu tiên trên màn hình hiện tại</string>
@@ -333,7 +333,7 @@
   <string name="voice_fixed_next_control">Điều khiển tiếp theo</string>
   <string name="voice_fixed_next_link">Liên kết tiếp theo</string>
   <string name="voice_fixed_next_landmark">Mốc tiếp theo</string>
-  <string name="voice_fixed_verbosity">Đặt độ chi tiết</string>
+  <string name="voice_fixed_verbosity">Đặt mức độ đọc chi tiết</string>
   <string name="voice_fixed_granularity">Di chuyển theo đơn vị</string>
   <string name="voice_fixed_find">Tìm chữ trên màn hình</string>
   <string name="voice_fixed_screen_search">Tìm kiếm trên màn hình</string>

@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_use_audio_focus_default"
       android:key="@string/pref_use_audio_focus_key"
       android:title="@string/title_pref_use_audio_focus" />
+  <com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference
+      android:defaultValue="30"
+      android:key="pref_audio_ducking_percent"
+      android:max="90"
+      android:title="@string/title_pref_audio_ducking_percent"
+      app:min="0"
+      app:seekBarIncrement="5"
+      app:showSeekBarValue="true" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_proximity_default"
       android:key="@string/pref_proximity_key"

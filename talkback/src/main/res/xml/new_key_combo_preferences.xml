@@ -219,9 +219,6 @@
         <com.google.android.accessibility.talkback.preference.base.KeyboardShortcutDialogPreference
             android:key="@string/keycombo_shortcut_global_refocus_current_node"
             android:title="@string/keycombo_menu_global_refocus_current_node" />
-        <com.google.android.accessibility.talkback.preference.base.KeyboardShortcutDialogPreference
-            android:key="@string/keycombo_shortcut_global_announce_rich_text_description"
-            android:title="@string/title_text_formatting_menu" />
     </PreferenceCategory>
     <PreferenceCategory
         android:key="@string/pref_other_actions_category_key"

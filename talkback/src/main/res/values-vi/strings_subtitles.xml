@@ -22,7 +22,7 @@
   <string name="subtitle_requires_android">Đọc phụ đề cần Android 11 trở lên</string>
   <string name="subtitle_model_missing">Hãy tải mô hình trong thiết lập Đọc phụ đề bằng OCR</string>
   <string name="subtitle_no_window">Không xác định được cửa sổ cần đọc phụ đề</string>
-  <string name="subtitle_no_focus">Không xác định được vùng tiêu điểm hiện tại</string>
+  <string name="subtitle_no_focus">Không xác định được vùng mục đang chọn hiện tại</string>
   <string name="subtitle_failed">Đã dừng vì không nhận dạng được phụ đề</string>
   <string name="subtitle_downloading">Đang tải mô hình</string>
   <string name="subtitle_model_ready">Đã tải mô hình</string>
@@ -49,7 +49,7 @@
     <item>Phía trên màn hình</item>
     <item>Giữa màn hình</item>
     <item>Phía dưới màn hình</item>
-    <item>Tiêu điểm hiện tại</item>
+    <item>Mục đang chọn hiện tại</item>
     <item>Vùng tùy chỉnh</item>
     <item>Toàn màn hình</item>
   </string-array>

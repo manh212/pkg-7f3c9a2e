@@ -34,16 +34,11 @@ object ControlSoundsSettings {
 
   /** Whether to still say "button" and the like when a control's sound plays. */
   @JvmStatic
-  fun speakRoles(prefs: SharedPreferences): Boolean = prefs.getBoolean(PREF_SPEAK_ROLES, false)
+  fun speakRoles(prefs: SharedPreferences): Boolean = false
 
   /** How control sounds are placed, as a [FeedbackController] spatial mode. */
   @JvmStatic
-  fun spatialMode(prefs: SharedPreferences): Int =
-    when (prefs.getString(PREF_3D, VALUE_3D_WITH_HEADPHONES)) {
-      VALUE_3D_ALWAYS -> FeedbackController.SPATIAL_3D
-      VALUE_3D_NEVER -> FeedbackController.SPATIAL_STEREO
-      else -> FeedbackController.SPATIAL_3D_WITH_HEADPHONES
-    }
+  fun spatialMode(prefs: SharedPreferences): Int = FeedbackController.SPATIAL_STEREO
 
   /**
    * The control sounds that play, which are none while control sounds or sound feedback are off.

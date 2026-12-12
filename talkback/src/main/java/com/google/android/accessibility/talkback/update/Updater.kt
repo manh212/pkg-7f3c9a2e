@@ -58,7 +58,6 @@ import com.google.android.accessibility.utils.FormFactorUtils
 import com.google.android.accessibility.utils.PreferenceSettingsUtils
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.material.A11yAlertDialogWrapper
-import com.google.android.accessibility.talkback.shizuku.PlayInstaller
 import com.google.android.accessibility.talkback.shizuku.ShizukuShell
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.io.File
@@ -630,7 +629,7 @@ object Updater {
         }
 
         if (appUpdate != null) {
-          val throughShizuku = PlayInstaller.isEnabled(appContext) && ShizukuShell.isAllowed()
+          val throughShizuku = false
           if (!throughShizuku && !appContext.packageManager.canRequestPackageInstalls()) {
             mainHandler.post {
               val intent =
@@ -728,7 +727,7 @@ object Updater {
     }
     // With the Play-installer setting on and Shizuku, the shell installs the update, so Meridian
     // doesn't need permission to install apps itself.
-    val throughShizuku = PlayInstaller.isEnabled(appContext) && ShizukuShell.isAllowed()
+    val throughShizuku = false
     if (!throughShizuku && !appContext.packageManager.canRequestPackageInstalls()) {
       val intent =
         Intent(
@@ -925,26 +924,6 @@ object Updater {
     // the normal install.
     if (kind == AppIdMove.InstallKind.UPDATE) {
       UpdateProcessManager.prepareForSelfUpdate(context)
-    }
-    if (kind == AppIdMove.InstallKind.UPDATE &&
-      PlayInstaller.isEnabled(context) &&
-      ShizukuShell.isAllowed()) {
-      val installed = CountDownLatch(1)
-      val worked = AtomicBoolean(false)
-      PlayInstaller.installUpdateAsPlay(
-        context,
-        apk,
-        { ok ->
-          worked.set(ok)
-          installed.countDown()
-        },
-      )
-      // On success Meridian restarts before this returns, so the await just times out.
-      installed.await(INSTALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-      if (worked.get()) {
-        return false
-      }
-      LogUtils.w(TAG, "Installing the update through Shizuku failed; installing normally")
     }
     // For same-package self-updates, hand the APK directly to the system package installer via
     // ACTION_VIEW instead of committing a PackageInstaller session whose STATUS_SUCCESS

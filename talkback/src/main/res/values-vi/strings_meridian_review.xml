@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-  <string name="keycombo_menu_navigate_next_focusable">Chuyển đến mục có thể nhận tiêu điểm tiếp theo</string>
-  <string name="keycombo_menu_navigate_previous_focusable">Chuyển đến mục có thể nhận tiêu điểm trước</string>
+  <string name="keycombo_menu_navigate_next_focusable">Chuyển đến mục có thể chọn tiếp theo</string>
+  <string name="keycombo_menu_navigate_previous_focusable">Chuyển đến mục có thể chọn trước</string>
   <string name="keycombo_menu_object_parent">Xem đối tượng cha</string>
   <string name="keycombo_menu_object_first_child">Xem đối tượng con đầu tiên</string>
   <string name="keycombo_menu_object_next">Xem đối tượng cùng cấp tiếp theo</string>
@@ -21,8 +21,8 @@
   <string name="keycombo_menu_review_line_end">Đưa con trỏ đọc đến cuối dòng</string>
   <string name="keycombo_menu_review_click">Kích hoạt mục đang đọc</string>
   <string name="keycombo_menu_review_long_click">Nhấn giữ mục đang đọc</string>
-  <string name="keycombo_menu_review_move_to_focus">Đưa con trỏ đọc đến tiêu điểm Meridian</string>
-  <string name="keycombo_menu_focus_review_cursor">Đưa tiêu điểm Meridian đến mục đang đọc</string>
+  <string name="keycombo_menu_review_move_to_focus">Đưa con trỏ đọc đến mục đang chọn Meridian</string>
+  <string name="keycombo_menu_focus_review_cursor">Đưa con trỏ đọc của Meridian đến vị trí đang xem</string>
   <string name="keycombo_menu_review_cursor_on">Bật con trỏ đọc riêng</string>
   <string name="keycombo_menu_review_cursor_off">Tắt con trỏ đọc riêng</string>
   <string name="commands_category_object_navigation">Điều hướng theo cấu trúc màn hình</string>
@@ -39,7 +39,7 @@
   <string name="object_navigation_no_child">Không có đối tượng con</string>
   <string name="object_navigation_no_next">Không có đối tượng cùng cấp tiếp theo</string>
   <string name="object_navigation_no_previous">Không có đối tượng cùng cấp trước</string>
-  <string name="no_focusable_item">Không có mục nhận tiêu điểm</string>
+  <string name="no_focusable_item">Không có mục nhận mục đang chọn</string>
   <string name="review_object">Đối tượng, %1$d mục con</string>
   <plurals name="object_navigation_group"><item quantity="other">Nhóm, %d mục</item></plurals>
   <string name="manage_models_download">Tải xuống</string>

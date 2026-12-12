@@ -36,7 +36,6 @@ import com.google.android.accessibility.talkback.notificationlist.NotificationLi
 
 import com.google.android.accessibility.talkback.permission.PermissionUtils
 import com.google.android.accessibility.talkback.selector.ScreenBrightness
-import com.google.android.accessibility.talkback.shizuku.PlayInstaller
 import com.google.android.accessibility.talkback.shizuku.ShizukuGrants
 import com.google.android.accessibility.talkback.shizuku.ShizukuShell
 import com.google.android.accessibility.talkback.utils.ClipboardUtils
@@ -262,10 +261,7 @@ object TimerPermissionChecks {
    * may install packages itself, or the install goes through Shizuku and needs no such leave.
    */
   fun installStatus(context: Context): Status =
-    if (
-      context.packageManager.canRequestPackageInstalls() ||
-        (PlayInstaller.isEnabled(context) && ShizukuShell.isAllowed())
-    ) {
+    if (context.packageManager.canRequestPackageInstalls()) {
       Status.GRANTED
     } else {
       Status.MISSING

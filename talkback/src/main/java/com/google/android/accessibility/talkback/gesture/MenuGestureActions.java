@@ -34,7 +34,6 @@ public final class MenuGestureActions {
       new Entry(R.id.speech_history, R.string.menu_gesture_speech_history, "speech_history", R.string.shortcut_value_speech_history),
       new Entry(R.id.favorites, R.string.menu_gesture_favorites, "favorites", R.string.shortcut_value_favorites),
       new Entry(R.id.clipboard_history, R.string.menu_gesture_clipboard_history, "clipboard_history", R.string.shortcut_value_clipboard_history),
-      new Entry(R.id.text_formatting, R.string.menu_gesture_text_formatting, "text_formatting", 0),
       new Entry(R.id.keyboard_echo_on_screen_menu, R.string.menu_gesture_keyboard_echo_on_screen_menu, "keyboard_echo_on_screen_menu", 0),
       new Entry(R.id.keyboard_echo_physical_menu, R.string.menu_gesture_keyboard_echo_physical_menu, "keyboard_echo_physical_menu", 0),
       new Entry(R.id.verbosity, R.string.menu_gesture_verbosity, "verbosity", 0),

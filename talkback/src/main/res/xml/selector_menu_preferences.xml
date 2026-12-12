@@ -29,11 +29,6 @@
             android:key="@string/pref_selector_repeat_translate_key"
             android:title="@string/title_selector_repeat_translate" />
         <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_typo_default"
-            android:key="@string/pref_selector_granularity_typo_key"
-            android:title="@string/title_pref_selector_typo_granularity"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
             android:defaultValue="@bool/pref_selector_clipboard_history_default"
             android:key="@string/pref_selector_clipboard_history_key"
             android:title="@string/title_clipboard_history"/>
@@ -146,11 +141,6 @@
             android:defaultValue="@bool/pref_selector_keyboard_echo_default"
             android:key="@string/pref_selector_keyboard_echo_physical_key"
             android:title="@string/title_keyboard_echo_physical"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_text_formatting_inline_default"
-            android:key="@string/pref_selector_text_formatting_inline_key"
-            android:title="@string/title_switch_text_formatting"/>
         <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
             android:layout="@layout/listitem_2texts"
             android:defaultValue="@bool/pref_selector_language_default"

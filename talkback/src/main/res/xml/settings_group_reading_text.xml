@@ -8,25 +8,7 @@
         android:entryValues="@array/pref_capital_letters_values"
         android:key="@string/pref_capital_letters_key"
         android:summary="%s"
-        android:title="@string/title_pref_capital_letters" />
-    <ListPreference
-        android:defaultValue="@string/pref_phonetic_letters_mode_default"
-        android:dialogTitle="@string/title_pref_phonetic_letters_mode"
-        android:entries="@array/pref_phonetic_letters_mode_entries"
-        android:entryValues="@array/pref_phonetic_letters_mode_values"
-        android:key="@string/pref_phonetic_letters_mode_key"
-        android:summary="%s"
-        android:title="@string/title_pref_phonetic_letters_mode" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-        android:defaultValue="@bool/pref_formatting_inline_default"
-        android:key="@string/pref_formatting_inline_key"
-        android:title="@string/title_text_formatting_inline" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_formatting_inline_detail_key"
-        android:dependency="@string/pref_formatting_inline_key"
-        android:title="@string/title_text_formatting_verbosity_options"
-        android:fragment="com.google.android.accessibility.talkback.preference.base.TextFormattingDetailFragment" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:title="@string/title_pref_capital_letters" />    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
         android:defaultValue="@bool/pref_punctuation_default"
         android:key="@string/pref_punctuation_key"
         android:visibility="invisible"

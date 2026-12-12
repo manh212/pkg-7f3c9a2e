@@ -1288,14 +1288,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
                   TYPE_ACTION_ITEM));
     }
 
-    if (!FormFactorUtils.isAndroidWear()) {
-      builder.add(
-          new ActionItem(
-              resources.getString(R.string.shortcut_practice_gestures),
-              resources.getString(R.string.shortcut_value_practice_gestures),
-              TYPE_ACTION_ITEM));
-    }
-
     if (GestureReporter.ENABLED && SettingsUtils.allowLinksOutOfSettings(getContext())) {
       builder.add(
           new ActionItem(

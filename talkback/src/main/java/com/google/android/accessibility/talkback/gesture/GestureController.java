@@ -935,12 +935,6 @@ public class GestureController {
       result = menuManager.showMenu(LANGUAGE, eventId);
     } else if (action.equals(service.getString(R.string.shortcut_value_voice_profiles))) {
       result = menuManager.showMenu(VOICE_PROFILE, eventId, R.string.no_voice_profiles);
-    } else if (action.equals(service.getString(R.string.shortcut_value_next_engine_voice))
-        || action.equals(service.getString(R.string.shortcut_value_previous_engine_voice))) {
-      String name = service.getSpeechController().getFailoverTts().cycleVoice(
-          action.equals(service.getString(R.string.shortcut_value_next_engine_voice)));
-      result = pipeline.returnFeedback(eventId,
-          Feedback.speech(name == null ? service.getString(R.string.voice_switch_unavailable) : name));
     } else if (action.equals(service.getString(R.string.shortcut_value_previous_voice_profile))) {
       selectorController.changeVoiceProfile(eventId, /* isNext= */ false);
     } else if (action.equals(service.getString(R.string.shortcut_value_next_voice_profile))) {
@@ -1197,8 +1191,6 @@ public class GestureController {
                   .setSpeech(Feedback.Speech.create(lastUtteranceCopyAction(fromCustomMenu))));
     } else if (action.equals(service.getString(R.string.shortcut_value_tutorial))) {
       pipeline.returnFeedback(eventId, Feedback.triggerIntent(Action.TRIGGER_TUTORIAL));
-    } else if (action.equals(service.getString(R.string.shortcut_value_practice_gestures))) {
-      pipeline.returnFeedback(eventId, Feedback.triggerIntent(Action.TRIGGER_PRACTICE_GESTURE));
     } else if (action.equals(service.getString(R.string.shortcut_value_report_gesture))) {
       result = pipeline.returnFeedback(eventId, Feedback.reportGesture());
     } else if (action.equals(service.getString(R.string.shortcut_value_screen_overview))) {
@@ -1255,33 +1247,6 @@ public class GestureController {
       SharedPreferencesUtils.putBooleanPref(
           prefs, service.getResources(), R.string.pref_speak_time_key, !enabledTellTime);
       pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.complete));
-    } else if (action.equals(service.getString(R.string.shortcut_value_control_text_formatting))) {
-      SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(service);
-      boolean enabledTextFormatting =
-          SharedPreferencesUtils.getBooleanPref(
-              prefs,
-              service.getResources(),
-              R.string.pref_formatting_inline_key,
-              R.bool.pref_formatting_inline_default);
-      boolean toggleTextFormatting = !enabledTextFormatting;
-      analytics.onManuallyChangeSetting(
-          service.getString(R.string.pref_formatting_inline_key), TalkBackAnalytics.TYPE_GESTURE);
-      SharedPreferencesUtils.putBooleanPref(
-          prefs, service.getResources(), R.string.pref_formatting_inline_key, toggleTextFormatting);
-      pipeline.returnFeedback(
-          EVENT_ID_UNTRACKED,
-          Feedback.speech(
-              service.getString(
-                  R.string.text_formatting_state,
-                  toggleTextFormatting
-                      ? service.getString(R.string.value_on)
-                      : service.getString(R.string.value_off))));
-    } else if (action.equals(service.getString(R.string.shortcut_value_describe_text_formatting))) {
-      result =
-          RuleTextFormatting.describeTextFormatting(
-              service,
-              accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false),
-              pipeline);
     } else if (FeatureFlagReader.enableAnnounceCurrentTimeAndDate(service)
         && action.equals(
             service.getString(R.string.shortcut_value_announce_current_time_and_date))) {
@@ -1345,17 +1310,6 @@ public class GestureController {
       result =
           pipeline.returnFeedback(
               eventId, Feedback.requestedSpeech(screenState.getActiveWindowTitle()));
-    } else if (FeatureFlagReader.enableAnnouncePhoneticPronunciation(service)
-        && action.equals(
-            service.getString(R.string.shortcut_value_announce_phonetic_pronunciation))) {
-      result =
-          pipeline.returnFeedback(
-              eventId,
-              Feedback.requestedSpeech(
-                  processorPhoneticLetters.getPhoneticText(
-                      AccessibilityNodeInfoUtils.getNodeText(
-                          accessibilityFocusMonitor.getAccessibilityFocus(
-                              /* useInputFocusIfEmpty= */ false)))));
     } else if (action.equals(
         service.getString(R.string.shortcut_value_repeat_last_spoken_phrase))) {
       result =

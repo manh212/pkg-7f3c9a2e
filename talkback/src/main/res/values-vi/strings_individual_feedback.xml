@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
   <string name="title_pref_individual_feedback">Âm thanh và rung riêng lẻ</string>
-  <string name="summary_pref_individual_feedback">Tắt từng âm thanh và kiểu rung. Để nghe hoặc cảm nhận một mục, hãy dùng thao tác Xem trước trên nút chuyển của mục đó.</string>
+  <string name="summary_pref_individual_feedback">Tắt từng âm thanh và kiểu rung. Để nghe hoặc cảm nhận một mục, hãy dùng thao tác Xem trước trên công tắc của mục đó.</string>
   <string name="individual_feedback_sounds_category">Âm thanh</string>
   <string name="individual_feedback_vibrations_category">Rung</string>
   <string name="individual_feedback_action_preview">Xem trước</string>
@@ -16,13 +16,13 @@
   <string name="individual_sound_complete">Thao tác hoàn tất hoặc đã đến cuối</string>
   <string name="individual_sound_window_state">Thay đổi cửa sổ</string>
   <string name="individual_sound_typo">Lỗi chính tả</string>
-  <string name="individual_sound_hyperlink">Đường liên kết</string>
+  <string name="individual_sound_hyperlink">Liên kết</string>
   <string name="individual_sound_formatting">Văn bản được định dạng</string>
   <string name="individual_sound_screen_off">Màn hình tắt</string>
   <string name="individual_sound_loading">Đang tải</string>
   <string name="individual_sound_browse_mode_on">Bật chế độ duyệt</string>
   <string name="individual_sound_browse_mode_off">Tắt chế độ duyệt</string>
-  <string name="individual_sound_radial_menu">Trình đơn hình tròn</string>
+  <string name="individual_sound_radial_menu">Menu hình tròn</string>
   <string name="individual_vibration_focus">Tập trung vào một mục</string>
   <string name="individual_vibration_focus_actionable">Tập trung vào một mục có thể thao tác</string>
   <string name="individual_vibration_clicked">Nhấp</string>
@@ -30,8 +30,8 @@
   <string name="individual_vibration_window_state">Thay đổi cửa sổ</string>
   <string name="individual_vibration_typo">Lỗi chính tả</string>
   <string name="individual_vibration_notification">Thông báo</string>
-    <string name="individual_sound_next_reading_control">Chế độ điều khiển chức năng đọc tiếp theo</string>
-    <string name="individual_sound_previous_reading_control">Chế độ điều khiển chức năng đọc trước</string>
+    <string name="individual_sound_next_reading_control">Bộ điều hướng tiếp theo</string>
+    <string name="individual_sound_previous_reading_control">Bộ điều hướng trước</string>
     <string name="individual_sound_edge_gesture_bottom">Cử chỉ ở cạnh: điểm bắt đầu</string>
     <string name="individual_sound_edge_gesture_middle">Cử chỉ ở cạnh: giai đoạn thứ nhất</string>
     <string name="individual_sound_edge_gesture_top">Cử chỉ ở cạnh: giai đoạn thứ hai</string>

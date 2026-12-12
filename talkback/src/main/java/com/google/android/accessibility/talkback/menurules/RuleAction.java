@@ -53,7 +53,6 @@ public class RuleAction extends NodeMenuRule {
           ? null
           : KeyboardIntegration.vietnameseTextActions(
               context, pipeline, actorState, accessibilityFocusMonitor),
-      new TypoSuggestionMenu(pipeline, actorState, accessibilityFocusMonitor),
       new CustomActionMenu(pipeline, analytics),
       new CollapsedItemActions(pipeline, analytics),
       new SettingsQuickActions(pipeline, analytics),

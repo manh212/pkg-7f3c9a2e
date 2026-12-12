@@ -53,7 +53,6 @@ public class TutorialAndHelpFragment extends TalkbackBaseFragment {
     super.onCreatePreferences(savedInstanceState, rootKey);
 
     assignTutorialIntent();
-    assignPracticeGesturesIntent();
     assignFeedbackIntentToPreference();
   }
 

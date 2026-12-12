@@ -42,10 +42,6 @@ object NotificationSettingsEntries {
       postTest(fragment.requireContext())
       true
     }
-    fragment.findPreference<Preference>("pref_notification_automation")?.setOnPreferenceClickListener {
-      showAutomation(fragment)
-      true
-    }
   }
 
   /** Posts a notification after a few seconds, so the settings can be heard with the screen off. */

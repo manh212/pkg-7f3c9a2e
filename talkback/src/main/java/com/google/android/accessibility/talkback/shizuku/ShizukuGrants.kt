@@ -231,8 +231,6 @@ object ShizukuGrants {
         requestAll(context, wantedAtStart(context, prefs)) { granted ->
           LogUtils.i(TAG, "Granted at start through Shizuku: %s", granted)
         }
-        // Puts Google Play back as the installer if the user wants it and an update dropped it.
-        PlayInstaller.reapplyIfNeeded(context)
       }
     }
   }
@@ -242,15 +240,7 @@ object ShizukuGrants {
    * touch exploration fixes, and DUMP and usage access for the quick settings panel's tiles.
    */
   private fun wantedAtStart(context: Context, prefs: SharedPreferences): List<Grant> {
-    val fixStuckTouch =
-      SharedPreferencesUtils.getBooleanPref(
-        prefs,
-        context.resources,
-        R.string.pref_fix_stuck_touch_exploration_key,
-        R.bool.pref_fix_stuck_touch_exploration_default,
-      )
     val wanted = ArrayList<Grant>()
-    if (fixStuckTouch) wanted += Grant.DUMP
     if (QuickSettingsItems.isEnabled(context)) wanted += SystemTiles.GRANTS
     return wanted.distinct().filterNot { it.isGranted(context) }
   }

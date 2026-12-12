@@ -273,7 +273,6 @@ import com.google.android.accessibility.talkback.speech.VoiceProfileNames;
 import com.google.android.accessibility.talkback.speechbubble.DisableTalkBackDialog;
 import com.google.android.accessibility.talkback.migration.AppIdHandOver;
 import com.google.android.accessibility.talkback.status.StatusReader;
-import com.google.android.accessibility.talkback.stucktouch.StuckTouchController;
 import com.google.android.accessibility.talkback.training.OnboardingInitiator;
 import com.google.android.accessibility.talkback.training.TutorialInitiator;
 import com.google.android.accessibility.talkback.trainingcommon.PageConfig;
@@ -872,7 +871,6 @@ public class TalkBackService extends AccessibilityServiceCompat
   private static final long POST_UPDATE_TOUCH_RESET_RESTORE_DELAY_MS = 250L;
   private final Handler postUpdateTouchResetHandler = new Handler(Looper.getMainLooper());
   private @Nullable Runnable postUpdateTouchResetRunnable;
-  private StuckTouchController stuckTouchController;
   private PauseController pauseController;
   private AudioDeviceRouter audioDeviceRouter;
   private @Nullable ScriptHost scriptHost;
@@ -1230,11 +1228,6 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
 
     cancelPostUpdateTouchExplorationReset();
-    if (stuckTouchController != null) {
-      stuckTouchController.shutdown();
-      stuckTouchController = null;
-    }
-
     if (scriptHost != null) {
       Scripts.setHost(null);
       scriptHost.shutdown();
@@ -1654,9 +1647,6 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
     if (singleTapTypingController != null) {
       singleTapTypingController.onAccessibilityEvent(event);
-    }
-    if (stuckTouchController != null) {
-      stuckTouchController.onAccessibilityEvent(event);
     }
     if (gestureController != null) {
       gestureController.onAccessibilityEvent(event);
@@ -3278,6 +3268,8 @@ public class TalkBackService extends AccessibilityServiceCompat
             FeatureFlagReader.catchIndexOutOfBounds(this),
             "TALKBACK",
             FeatureFlagReader.hasLocalCacheCapability(this));
+    speechController.setBeforeSelfVolumeChangeListener(
+        () -> ignoreSelfVolumeChange(AudioManager.STREAM_MUSIC));
 
     bilingualParallelSpeaker = new BilingualParallelSpeaker(this);
     SpeechControllerImpl.setParallelBilingualVoice(bilingualParallelSpeaker);
@@ -3906,28 +3898,6 @@ public class TalkBackService extends AccessibilityServiceCompat
       ringerModeAndScreenMonitor.addScreenChangedListener(directTouchController);
       displayMonitor.addDisplayStateChangedListener(directTouchController);
     }
-
-    stuckTouchController =
-        new StuckTouchController(
-            this,
-            prefs,
-            pipeline.getFeedbackReturner(),
-            new StuckTouchController.TouchExploration() {
-              @Override
-              public boolean isOn() {
-                return Boolean.TRUE.equals(isTouchExplorationEnabled());
-              }
-
-              @Override
-              public void turnOff() {
-                requestTouchExploration(false);
-              }
-
-              @Override
-              public void restore() {
-                applyTouchExplorationPreference();
-              }
-            });
 
     universalSearchManager =
         new UniversalSearchManager(
@@ -4930,8 +4900,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
     int formattingOptions = TextFormattingUtils.OPTION_NONE;
     int formattingFeedbackMode = TextFormattingUtils.FEEDBACK_MODE_NONE;
-    boolean enableInlineSettings =
-        getBooleanPref(R.string.pref_formatting_inline_key, R.bool.pref_formatting_inline_default);
+    boolean enableInlineSettings = false;
     if (FeatureFlagReader.enableTextFormattingInline(getApplicationContext())
         && enableInlineSettings) {
       if (getBooleanPref(
@@ -5050,8 +5019,12 @@ public class TalkBackService extends AccessibilityServiceCompat
       backTapCommands.reload(prefs);
     }
 
+    boolean isAccessibilityStream =
+        FailoverTextToSpeech.getSpeechAudioStream(this) == AudioManager.STREAM_ACCESSIBILITY;
     boolean useAudioFocus =
-        getBooleanPref(R.string.pref_use_audio_focus_key, R.bool.pref_use_audio_focus_default);
+        isAccessibilityStream
+            && getBooleanPref(
+                R.string.pref_use_audio_focus_key, R.bool.pref_use_audio_focus_default);
     pipeline.setUseAudioFocus(useAudioFocus);
 
     pipeline.setSpeechVolume(userSpeechVolume());
@@ -5220,7 +5193,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       globalVariables.setUsageHintMode(UsageHintMode.read(prefs, res));
 
       // Update preference: speak phonetic letters.
-      globalVariables.setPhoneticLetterMode(PhoneticLetterMode.read(prefs, res));
+      globalVariables.setPhoneticLetterMode(PhoneticLetterMode.OFF);
 
       // Update preference: count repeated symbols.
       boolean countrepeatedSymbols =

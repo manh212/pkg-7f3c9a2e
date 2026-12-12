@@ -10,9 +10,6 @@
       android:key="@string/pref_two_finger_rotation_key"
       android:title="@string/two_finger_rotation_title"
       android:summary="@string/two_finger_rotation_summary" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:title="@string/practice_gestures_title"
-      android:key="@string/pref_practice_gestures_entry_point_key" />
   <ListPreference
       android:key="@string/pref_gesture_set_key"
       android:title="@string/pref_gesture_set_key_title"

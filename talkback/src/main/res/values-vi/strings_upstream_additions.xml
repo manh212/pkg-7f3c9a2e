@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" xmlns:tools="http://schemas.android.com/tools">
-  <string name="title_pref_category_manage_focus_indicator">Chỉ báo lấy tiêu điểm</string>
+  <string name="title_pref_category_manage_focus_indicator">Khung viền mục đang chọn</string>
   <string name="title_pref_show_exit_watermark">Hiện hướng dẫn tắt Meridian</string>
   <string name="summary_pref_show_exit_watermark">Khi Meridian bật, hiện cách tắt Meridian</string>
-  <string name="talkback_exit_watermark_text">Meridian đang bật. Giữ 2 ngón tay trên màn hình trong 5 giây để tắt. Nếu muốn ngừng hiện thông báo này, hãy nhấn bằng 3 ngón tay để mở trình đơn Meridian.</string>
+  <string name="talkback_exit_watermark_text">Meridian đang bật. Giữ 2 ngón tay trên màn hình trong 5 giây để tắt. Nếu muốn ngừng hiện thông báo này, hãy nhấn bằng 3 ngón tay để mở menu Meridian.</string>
   <string name="talkback_exit_watermark_hint_text">Hiện biểu ngữ cho biết Meridian đang bật. Để tắt Meridian, hãy giữ 2 ngón tay trên màn hình trong 5 giây. Để xoá biểu ngữ này, hãy chuyển đến phần Cài đặt Meridian.</string>
   <string name="keycombo_menu_other_report_issue">Gửi phản hồi</string>
   <string name="title_pref_brailledisplay">Màn hình chữ nổi</string>
   <string name="title_pref_brailleime">Bàn phím chữ nổi</string>
   <string name="summary_pref_brailleime_disabled">Thiết bị của bạn không hỗ trợ bàn phím chữ nổi</string>
-  <string name="title_pref_touch_explore_timeout">Độ trễ tiêu điểm khi nhập</string>
-  <string name="title_pref_touch_focus_timeout">Độ trễ tiêu điểm</string>
+  <string name="title_pref_touch_explore_timeout">Độ trễ chọn mục khi nhập</string>
+  <string name="title_pref_touch_focus_timeout">Độ trễ chọn mục</string>
   <string name="title_pref_talkback_gesture_detection">Điều khiển cử chỉ trong Meridian</string>
   <string name="toast_pref_talkback_gesture_detection">Tắt Meridian rồi bật lại để kích hoạt cài đặt.</string>
   <string name="shortcut_print_performance_stats">In thống kê hiệu suất</string>
@@ -21,11 +21,11 @@
   <string name="shortcut_toggle_braille_on_screen_overlay">Hiện/ẩn chữ nổi trên màn hình cho màn hình chữ nổi đã kết nối</string>
   <string name="title_show_braille_display_settings">Cài đặt màn hình chữ nổi</string>
   <string name="summary_braile_display_preferences">Mở phần cài đặt màn hình chữ nổi</string>
-  <string name="summary_support_change_touch_explore_latency">Tăng hoặc giảm độ trễ tiêu điểm khi nhập</string>
-  <string name="summary_support_change_touch_focus_latency">Tăng hoặc giảm độ trễ tiêu điểm</string>
+  <string name="summary_support_change_touch_explore_latency">Tăng hoặc giảm độ trễ chọn mục khi nhập</string>
+  <string name="summary_support_change_touch_focus_latency">Tăng hoặc giảm độ trễ chọn mục</string>
   <string name="gesture_name_2finger_tap_hold">Nhấn và giữ bằng 2 ngón tay</string>
-  <string name="title_pref_touch_explore_latency">Độ trễ tiêu điểm khi nhập</string>
-  <string name="title_pref_touch_focus_latency">Độ trễ tiêu điểm</string>
+  <string name="title_pref_touch_explore_latency">Độ trễ chọn mục khi nhập</string>
+  <string name="title_pref_touch_focus_latency">Độ trễ chọn mục</string>
   <string name="message_pref_typing_method_postfix">Bạn cũng có thể dùng tính năng nhấn bằng 2 ngón tay để nhập bất cứ lúc nào. Để thực hiện, hãy giữ một ngón tay để chọn phím bất kỳ rồi dùng một ngón tay khác để nhấn vào màn hình.</string>
   <string name="switch_to_braille_keyboard_failure_msg">Bàn phím chữ nổi chưa được bật. Hãy chuyển đến mục cài đặt Meridian, thiết lập bàn phím chữ nổi rồi thử lại.</string>
   <string name="braille_display_settings_link">Cài đặt màn hình chữ nổi</string>
@@ -33,12 +33,12 @@
   <string name="reading_web_emails_title">Đọc các trang web và email</string>
   <string name="reading_web_emails_text">Chế độ đọc giúp bạn thao tác, nghe và đọc nội dung dài dễ dàng hơn. Bạn có thể thay đổi cỡ chữ và độ tương phản, yêu cầu đọc to văn bản cũng như thực hiện nhiều thao tác khác.</string>
   <string name="get_the_app_button">Tải ứng dụng</string>
-  <string name="reading_web_emails_tips">Sau khi cài đặt Chế độ đọc:\n\n1. Chuyển đến phần Cài đặt &gt; Hỗ trợ tiếp cận &gt; Chế độ đọc\n2. Bật phím tắt\n3. Truy cập vào một ứng dụng hoặc trang web và sử dụng phím tắt để mở Chế độ đọc</string>
-  <string name="reading_web_emails_tips_tts">Sau khi cài đặt Chế độ đọc:\n\n1. Chuyển đến phần Cài đặt &gt; Hỗ trợ tiếp cận &gt; Chế độ đọc\n2. Bật phím tắt\n3. Truy cập vào một ứng dụng hoặc trang web và dùng phím tắt đó để mở Chế độ đọc</string>
+  <string name="reading_web_emails_tips">Sau khi cài đặt Chế độ đọc:\n\n1. Chuyển đến phần Cài đặt &gt; Trợ năng &gt; Chế độ đọc\n2. Bật phím tắt\n3. Truy cập vào một ứng dụng hoặc trang web và sử dụng phím tắt để mở Chế độ đọc</string>
+  <string name="reading_web_emails_tips_tts">Sau khi cài đặt Chế độ đọc:\n\n1. Chuyển đến phần Cài đặt &gt; Trợ năng &gt; Chế độ đọc\n2. Bật phím tắt\n3. Truy cập vào một ứng dụng hoặc trang web và dùng phím tắt đó để mở Chế độ đọc</string>
   <string name="lookout_title">Khám phá các mục và văn bản xung quanh bạn</string>
   <string name="lookout_text">Lookout sử dụng máy ảnh của bạn để xem thông tin chi tiết về các vật thể, hình ảnh và văn bản xung quanh bạn.  Bạn có thể dùng ứng dụng này để đọc bảng hiệu, sắp xếp thư và làm nhiều việc khác.</string>
   <string name="lookout_tips">Ứng dụng Lookout cung cấp một số chế độ, tuỳ theo tác vụ mà bạn đang thực hiện. Ví dụ: để quét một trang văn bản, hãy chọn chế độ tài liệu.</string>
-  <string name="wear_training_welcome_paragraph">Khi được bật, Meridian sẽ nói mục mà bạn lấy làm tiêu điểm trên màn hình.\n\nVuốt sang phải để chuyển sang mục tiếp theo. Vuốt sang trái để chuyển sang mục trước.\n\nBây giờ, hãy vuốt sang phải cho đến khi bạn tìm được nút tiếp theo.</string>
+  <string name="wear_training_welcome_paragraph">Khi được bật, Meridian sẽ nói mục đang chọn trên màn hình.\n\nVuốt sang phải để chuyển sang mục tiếp theo. Vuốt sang trái để chuyển sang mục trước.\n\nBây giờ, hãy vuốt sang phải cho đến khi bạn tìm được nút tiếp theo.</string>
   <string name="wear_training_scroll_text" tools:ignore="PluralsCandidate">Vuốt lên hoặc xuống bằng %1$d ngón tay.</string>
   <string name="wear_training_go_back_title">Quay lại</string>
   <string name="wear_training_go_back_text" tools:ignore="PluralsCandidate">Khi bạn muốn quay lại, hãy vuốt sang phải từ cạnh màn hình bằng %1$d ngón tay.</string>
@@ -48,8 +48,8 @@
   <string name="wear_training_volume_up_text">Vuốt sang phải rồi vuốt lên</string>
   <string name="wear_training_volume_down_title">Giảm âm lượng</string>
   <string name="wear_training_volume_down_text">Vuốt sang phải rồi vuốt xuống</string>
-  <string name="wear_training_open_talkback_menu_title">Mở trình đơn Meridian</string>
-  <string name="wear_training_open_talkback_menu_text">Để mở phần cài đặt và các chế độ điều khiển mà bạn có thể thường xuyên cần đến, hãy vuốt xuống rồi vuốt sang phải</string>
+  <string name="wear_training_open_talkback_menu_title">Mở menu Meridian</string>
+  <string name="wear_training_open_talkback_menu_text">Để mở phần cài đặt và các mục điều khiển mà bạn có thể thường xuyên cần đến, hãy vuốt xuống rồi vuốt sang phải</string>
   <string name="wear_training_typing_title">Nhập</string>
   <string name="wear_training_typing_text1">Để nhập bằng bàn phím, hãy di chuyển ngón tay trên bàn phím. Khi bạn nghe thấy chữ cái mình muốn nhập, hãy nhấc ngón tay lên.</string>
   <string name="wear_training_typing_text2">Để ẩn bàn phím và xem nội dung bạn đã nhập, hãy dùng 2 ngón tay vuốt xuống từ đầu màn hình.</string>
@@ -102,12 +102,12 @@
   <string name="tablet_held_up_faces_away_off">Đã tắt máy tính bảng giơ lên quay ra ngoài</string>
   <string name="title_keyboard_echo_braille_keyboard">Đọc phím trên bàn phím chữ nổi</string>
   <string name="title_keyboard_echo_braille_display">Đọc phím trên màn hình chữ nổi</string>
-  <string name="shortcut_write_reading_control">Viết chữ cái của một chế độ điều khiển chức năng đọc</string>
+  <string name="shortcut_write_reading_control">Viết chữ cái của một bộ điều hướng</string>
   <string name="title_pref_reading_control_letters">Chữ cái viết tay</string>
   <string name="reading_control_letter_none">Không có</string>
   <string name="handwriting_prompt">Viết một chữ cái</string>
   <string name="handwriting_closed">Đã đóng tính năng viết tay</string>
-  <string name="handwriting_no_match">Không có chế độ điều khiển chức năng đọc nào bắt đầu bằng <xliff:g id="letter" example="Q">%1$s</xliff:g></string>
+  <string name="handwriting_no_match">Không có bộ điều hướng nào bắt đầu bằng <xliff:g id="letter" example="Q">%1$s</xliff:g></string>
   <string name="shortcut_write_app_name">Viết tên ứng dụng để mở ứng dụng đó</string>
   <string name="handwriting_app_prompt">Viết tên ứng dụng</string>
   <string name="handwriting_no_app">Không có ứng dụng nào bắt đầu bằng <xliff:g id="letters" example="WHA">%1$s</xliff:g></string>
@@ -171,7 +171,7 @@
   <string name="speech_control_ask_text">Ứng dụng này có thể đọc văn bản bằng giọng nói Meridian của bạn. Bạn có thể thay đổi tùy chọn này trong phần Cài đặt, Lời nói, Cho phép ứng dụng khác đọc.</string>
   <string name="talkback_exit_watermark_text_no_menu_gesture">Meridian đang bật. Giữ 2 ngón tay trên màn hình trong 5 giây để tắt. Nếu muốn ngừng hiện thông báo này, hãy tắt Cài đặt Meridian &gt; Tạm dừng và tắt &gt; Hiện hướng dẫn tắt Meridian.</string>
   <string name="shortcut_add_to_clipboard">Nối thêm vào bộ nhớ tạm</string>
-  <string name="template_text_added_to_clipboard">đã thêm vào khay nhớ tạm, <xliff:g id="text">%1$s</xliff:g></string>
+  <string name="template_text_added_to_clipboard">đã thêm vào bộ nhớ tạm, <xliff:g id="text">%1$s</xliff:g></string>
   <string name="title_pref_speech_dictionary">Từ điển giọng nói</string>
   <string name="speech_dictionary_all_apps">Tất cả ứng dụng</string>
   <string name="speech_dictionary_not_said">Không đọc <xliff:g id="text" example="#">%1$s</xliff:g></string>

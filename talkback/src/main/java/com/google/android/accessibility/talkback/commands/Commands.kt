@@ -103,7 +103,6 @@ object Commands {
   private val READING_CONTROL_VALUE_SETTINGS: List<Pair<Setting, Int>> =
     listOf(
       Setting.ACTIONS to R.string.command_rc_actions,
-      Setting.GRANULARITY_TYPO to R.string.command_rc_typo,
       Setting.GRANULARITY_SEARCH to R.string.command_rc_screen_search,
       Setting.ADJUSTABLE_WIDGET to R.string.command_rc_adjustable_widget,
       Setting.SCROLLING_SEQUENTIAL to R.string.command_rc_page_scroll,
@@ -632,7 +631,6 @@ object Commands {
         navigationActions(0)
         gesture(R.string.edge_gesture_value_previous_sentence, R.string.edge_gesture_previous_sentence)
         gesture(R.string.edge_gesture_value_next_sentence, R.string.edge_gesture_next_sentence)
-        readingControlPair(Setting.GRANULARITY_TYPO, R.string.command_rc_typo)
       }
 
     private fun elementNavigation() =
@@ -749,12 +747,6 @@ object Commands {
           R.string.shortcut_value_spell_last_spoken_phrase,
           R.string.title_spell_last_spoken_phrase,
         )
-        gesture(
-          R.string.shortcut_value_announce_phonetic_pronunciation,
-          R.string.shortcut_announce_phonetic_pronunciation,
-          Key.ANNOUNCE_PHONETIC_PRONUNCIATION,
-          available = FeatureFlagReader.enableAnnouncePhoneticPronunciation(context),
-        )
         gesture(R.string.shortcut_value_text_statistics, R.string.shortcut_text_statistics)
         gesture(R.string.shortcut_value_read_current_location, R.string.shortcut_read_current_location)
         gesture(R.string.shortcut_value_announce_status, R.string.shortcut_announce_status)
@@ -823,8 +815,6 @@ object Commands {
           R.string.shortcut_voice_profiles,
           Key.SHOW_VOICE_PROFILES,
         )
-        gesture(R.string.shortcut_value_next_engine_voice, R.string.shortcut_next_engine_voice)
-        gesture(R.string.shortcut_value_previous_engine_voice, R.string.shortcut_previous_engine_voice)
         gesture(
           R.string.shortcut_value_next_voice_profile,
           R.string.shortcut_next_voice_profile,
@@ -1115,11 +1105,6 @@ object Commands {
         gesture(R.string.shortcut_value_turn_off_sandfly, R.string.turn_off_talkback)
         menuAction("talkback_settings", Key.OPEN_TALKBACK_SETTINGS)
         gesture(R.string.shortcut_value_tutorial, R.string.shortcut_tutorial, Key.SHOW_TUTORIAL)
-        gesture(
-          R.string.shortcut_value_practice_gestures,
-          R.string.shortcut_practice_gestures,
-          available = !wear,
-        )
         keyboard(
           Key.SHOW_LEARN_MODE_PAGE,
           available = FeatureFlagReader.enableKeyboardLearnModePage(context),
@@ -1134,22 +1119,11 @@ object Commands {
         menuAction("sound_feedback", Key.TOGGLE_SOUND_FEEDBACK)
         menuAction("vibration_feedback")
         menuAction("emoji_menu")
-        gesture(
-          R.string.shortcut_value_describe_text_formatting,
-          R.string.title_text_formatting_menu,
-          Key.ANNOUNCE_RICH_TEXT_DESCRIPTION,
-          available = FeatureFlagReader.enableTextFormattingSummary(context),
-        )
         menuAction("verbosity")
         keyboard(Key.CYCLE_PUNCTUATION_VERBOSITY)
         keyboard(Key.CYCLE_TYPING_ECHO)
         menuAction("keyboard_echo_on_screen_menu")
         menuAction("keyboard_echo_physical_menu")
-        gesture(
-          R.string.shortcut_value_control_text_formatting,
-          R.string.title_switch_text_formatting,
-        )
-        menuAction("text_formatting")
       }
 
     private fun clipboardAndCopy() =

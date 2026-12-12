@@ -329,6 +329,7 @@ public class SpeechControllerImpl implements SpeechController {
 
   /** The audio manager, used to query ringer volume. */
   private final AudioManager audioManager;
+  private final MediaStreamDucker mediaStreamDucker;
 
   /** The feedback controller, used for playing auditory icons and vibration */
   private final FeedbackController feedbackController;
@@ -539,6 +540,7 @@ public class SpeechControllerImpl implements SpeechController {
 
     FormFactorUtils.initialize(mContext);
     audioManager = (AudioManager) mContext.getSystemService(Context.AUDIO_SERVICE);
+    mediaStreamDucker = new MediaStreamDucker(mContext, audioManager, mHandler, this::isSpeaking);
 
     failoverTts = failOverTts;
     failoverTtsListener = createFailoverTtsListener();
@@ -787,15 +789,14 @@ public class SpeechControllerImpl implements SpeechController {
     observers.remove(observer);
   }
 
+  public void setBeforeSelfVolumeChangeListener(@Nullable Runnable listener) {
+    mediaStreamDucker.setBeforeVolumeChangeListener(listener);
+  }
+
   public void setUseAudioFocus(boolean useAudioFocus) {
     this.useAudioFocus = useAudioFocus;
     if (!this.useAudioFocus) {
-      LogUtils.v(TAG, "Abandon Audio Focus.");
-      if (BuildVersionUtils.isAtLeastO()) {
-        audioManager.abandonAudioFocusRequest(mAudioFocusRequest);
-      } else {
-        audioManager.abandonAudioFocus(mAudioFocusListener);
-      }
+      mediaStreamDucker.restoreNow();
     }
   }
 
@@ -2682,6 +2683,7 @@ public class SpeechControllerImpl implements SpeechController {
   @Override
   public void shutdown() {
     interrupt(false /* stopTtsSpeechCompletely */);
+    mediaStreamDucker.restoreNow();
 
     failoverTts.shutdown();
     blockingExternalSpeech.clear();
@@ -3187,13 +3189,7 @@ public class SpeechControllerImpl implements SpeechController {
     }
 
     if (useAudioFocus) {
-      LogUtils.v(TAG, "Request Audio Focus.");
-      if (BuildVersionUtils.isAtLeastO()) {
-        audioManager.requestAudioFocus(mAudioFocusRequest);
-      } else {
-        audioManager.requestAudioFocus(
-            mAudioFocusListener, DEFAULT_STREAM, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
-      }
+      mediaStreamDucker.duck();
     }
 
     if (mIsSpeaking) {
@@ -3244,13 +3240,7 @@ public class SpeechControllerImpl implements SpeechController {
       }
     }
 
-    if (useAudioFocus) {
-      if (BuildVersionUtils.isAtLeastO()) {
-        audioManager.abandonAudioFocusRequest(mAudioFocusRequest);
-      } else {
-        audioManager.abandonAudioFocus(mAudioFocusListener);
-      }
-    }
+    mediaStreamDucker.scheduleRestore();
 
     mIsSpeaking = false;
   }

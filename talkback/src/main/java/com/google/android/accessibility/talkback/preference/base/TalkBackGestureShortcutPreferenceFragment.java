@@ -147,14 +147,6 @@ public class TalkBackGestureShortcutPreferenceFragment extends TalkbackBaseFragm
         });
     getPreferenceScreen().addPreference(search);
 
-    // Launches Practice gestures page.
-    @Nullable
-    Preference practiceGesturesPreference =
-        findPreference(getString(R.string.pref_practice_gestures_entry_point_key));
-    if (practiceGesturesPreference != null) {
-      practiceGesturesPreference.setIntent(TutorialInitiator.createPracticeGesturesIntent(context));
-    }
-
     boolean gestureSetEnabled =
         GestureShortcutMapping.isGestureSetEnabled(
             context,

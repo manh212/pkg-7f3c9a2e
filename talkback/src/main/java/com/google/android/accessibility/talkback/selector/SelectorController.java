@@ -695,7 +695,6 @@ public class SelectorController implements UserInputEventListener {
   // This index of GRANULARITY_XXX is used in granularity voice command array.
   public static final ImmutableList<Setting> SELECTOR_SETTINGS =
       ImmutableList.of(
-          Setting.GRANULARITY_TYPO,
           Setting.CLIPBOARD_HISTORY,
           Setting.SMART_CONTEXT_GESTURES,
           Setting.ACTIONS,
@@ -904,8 +903,9 @@ public class SelectorController implements UserInputEventListener {
 
     // Initialize hidden Setting List. (no Setting should be hidden by v13.1).
     ImmutableList.Builder<Setting> hiddenSettingsBuilder = ImmutableList.builder();
+    // Legacy TalkBack typo granularity removed; spell checking is handled by Vietnamese IME.
+    hiddenSettingsBuilder.add(GRANULARITY_TYPO);
     if (FormFactorUtils.isAndroidWear()) {
-      hiddenSettingsBuilder.add(GRANULARITY_TYPO);
       hiddenSettingsBuilder.add(Setting.KEYBOARD_ECHO_PHYSICAL);
     } else if (!FeatureSupport.doesServiceHandleDoubleTap()) {
       hiddenSettingsBuilder.add(ACTIONS);
@@ -917,9 +917,7 @@ public class SelectorController implements UserInputEventListener {
         || FormFactorUtils.isAndroidWear()) {
       hiddenSettingsBuilder.add(GRANULARITY_SEARCH);
     }
-    if (!FeatureFlagReader.enableTextFormattingInline(context)) {
-      hiddenSettingsBuilder.add(FORMATTING);
-    }
+    hiddenSettingsBuilder.add(FORMATTING);
     hiddenSettings = hiddenSettingsBuilder.build();
 
     // Initialize contextual Setting List by priority. The earlier the setting is added, the higher
@@ -930,7 +928,6 @@ public class SelectorController implements UserInputEventListener {
     contextualSettingsBuilder.add(new AdjustableWidgetSetting());
     contextualSettingsBuilder.add(new ActionsSetting(nodeMenuCreator, accessibilityFocusMonitor));
     contextualSettingsBuilder.add(new SmartContextSetting());
-    contextualSettingsBuilder.add(new TypoGranularity(accessibilityFocusMonitor));
     clipboardHistorySetting = new ClipboardHistorySetting(accessibilityFocusMonitor);
     contextualSettingsBuilder.add(clipboardHistorySetting);
     contextualSettings = contextualSettingsBuilder.build();
@@ -1018,7 +1015,7 @@ public class SelectorController implements UserInputEventListener {
 
   /** Gets the default Setting. */
   private static Setting getDefaultSetting() {
-    return SELECTOR_SETTINGS.get(0);
+    return Setting.GRANULARITY_CHARACTERS;
   }
 
   /** Updates the current setting in preference. */
@@ -1922,7 +1919,7 @@ public class SelectorController implements UserInputEventListener {
       String remembered = SelectorGroupManager.rememberedItem(context, group.id);
       String selectedItem = availableItems.contains(remembered)
           ? remembered
-          : (isNext ? availableItems.get(0) : availableItems.get(availableItems.size() - 1));
+          : availableItems.get(0);
       pipeline.returnFeedback(
           eventId,
           Feedback.sound(isNext ? R.id.next_reading_control : R.id.previous_reading_control));
@@ -2378,6 +2375,24 @@ public class SelectorController implements UserInputEventListener {
     if (BROWSE_MODE_REMEMBER_NONE.equals(rememberMode)) {
       settingToRestore = null;
       actionsSettingActivatedForEditText = false;
+      if (SelectorGroupManager.isSupported()) {
+        SelectorGroupManager.Group group = SelectorGroupManager.currentGroup(context);
+        if (group != null && group.enabled) {
+          List<String> availableItems = availableGroupItems(group);
+          if (!availableItems.isEmpty()) {
+            String firstItem = availableItems.get(0);
+            if (!TextUtils.equals(firstItem, currentItemId())) {
+              selectGroupItem(
+                  EVENT_ID_UNTRACKED,
+                  group,
+                  firstItem,
+                  /* announceType= */ AnnounceType.SILENCE,
+                  /* showOverlay= */ false);
+            }
+            return getCurrentSetting(context, prefs);
+          }
+        }
+      }
       Setting fallback = resolveDefaultNoRememberSetting(focusedNode);
       if (fallback != null && fallback != currentSetting) {
         setCurrentSetting(
@@ -2403,15 +2418,13 @@ public class SelectorController implements UserInputEventListener {
 
   private @Nullable Setting resolveDefaultNoRememberSetting(
       AccessibilityNodeInfoCompat focusedNode) {
-    if (allowedSetting(ACTIONS) && !isContextualSettingNotSupported(ACTIONS, focusedNode)) {
-      return ACTIONS;
+    List<Setting> settings = getFilteredSettings();
+    if (!settings.isEmpty()) {
+      return firstAutomaticSetting(settings);
     }
     Setting defaultSetting = getDefaultSetting();
     if (defaultSetting != null && allowedSetting(defaultSetting)) {
       return defaultSetting;
-    }
-    if (allowedSetting(GRANULARITY_CHARACTERS)) {
-      return GRANULARITY_CHARACTERS;
     }
     return null;
   }
@@ -2613,11 +2626,7 @@ public class SelectorController implements UserInputEventListener {
         return adjustableWidget.get().isNodeSupportSetting(context, node);
       }
       case GRANULARITY_TYPO -> {
-        Optional<ContextualSetting> typoGranularity = findContextualSetting(GRANULARITY_TYPO);
-        if (typoGranularity.isEmpty()) {
-          return false;
-        }
-        return typoGranularity.get().isNodeSupportSetting(context, node);
+        return false;
       }
       case CLIPBOARD_HISTORY -> {
         // The history can hold private text.
@@ -3684,6 +3693,14 @@ public class SelectorController implements UserInputEventListener {
 
   /** Switch on or off audio ducking. */
   private void switchOnOrOffAudioDucking(EventId eventId) {
+    if (com.google.android.accessibility.utils.output.FailoverTextToSpeech.getSpeechAudioStream(context)
+        != android.media.AudioManager.STREAM_ACCESSIBILITY) {
+      announceSetting(
+          eventId,
+          context.getString(R.string.summary_audio_ducking_accessibility_stream_only),
+          null);
+      return;
+    }
     Resources res = context.getResources();
     boolean audioFocusOn =
         SharedPreferencesUtils.getBooleanPref(

@@ -1722,9 +1722,7 @@ public class FailoverTextToSpeech {
   }
 
   private static void readLanguageSwitches(SharedPreferences prefs) {
-    LanguageSwitch.setSwitches(
-        prefs.getBoolean(PREF_SWITCH_LANGUAGES_KEY, SWITCH_LANGUAGES_DEFAULT),
-        prefs.getBoolean(PREF_SWITCH_DIALECTS_KEY, SWITCH_DIALECTS_DEFAULT));
+    LanguageSwitch.setSwitches(false, false);
   }
 
   /** Returns the language to speak text marked as {@code locale} in, by the language switches. */

@@ -18,7 +18,7 @@
     <string name="notification_url_omit">Bỏ qua</string>
     <string name="notification_url_replace">Đọc văn bản bên dưới</string>
     <string name="notification_url_domain">Chỉ đọc tên trang web</string>
-    <string name="notification_url_full">Đọc toàn bộ đường liên kết</string>
+    <string name="notification_url_full">Đọc toàn bộ liên kết</string>
     <string name="notification_category_title">Thông báo</string>
     <string name="notification_reading_title">Đọc thông báo</string>
     <string name="notification_apps_title">Thông báo theo ứng dụng</string>
@@ -56,8 +56,8 @@
     <string name="notification_separate_digits_title">Đọc số dài từng chữ số</string>
     <string name="notification_separate_digits_summary">Chẳng hạn như mã và số điện thoại</string>
     <string name="notification_min_digits_title">Số dài có ít nhất</string>
-    <string name="notification_urls_title">Đường liên kết</string>
-    <string name="notification_url_text_title">Câu đọc thay cho đường liên kết</string>
+    <string name="notification_urls_title">Liên kết</string>
+    <string name="notification_url_text_title">Câu đọc thay cho liên kết</string>
     <string name="notification_skip_empty_title">Bỏ qua thông báo không có văn bản</string>
     <string name="notification_category_length">Độ dài</string>
     <string name="notification_max_words_title">Số từ tối đa</string>
@@ -584,8 +584,8 @@
     <string name="notification_private_preset_app_time">Tên ứng dụng và thời gian</string>
     <string name="notification_url_preset_link">liên kết</string>
     <string name="notification_url_preset_address">đường dẫn</string>
-    <string name="notification_url_preset_contains">có đường liên kết</string>
-    <string name="notification_url_text_message">Câu đọc thay thế khi mục Đường liên kết đang chọn chế độ thay thế. Ví dụ: “liên kết”.</string>
+    <string name="notification_url_preset_contains">có liên kết</string>
+    <string name="notification_url_text_message">Câu đọc thay thế khi mục Liên kết đang chọn chế độ thay thế. Ví dụ: “liên kết”.</string>
     <string name="notification_summary_name_message">Dùng để gọi tên chào bạn khi đọc tóm tắt thông báo hằng ngày (có thể để trống).</string>
     <string name="notification_summary_name_empty">Chưa đặt (không bắt buộc)</string>
     <string name="notification_words_suggestions_title">Gợi ý thêm nhanh</string>

@@ -30,12 +30,6 @@ class InputGesturesSettingsFragment :
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     super.onCreatePreferences(savedInstanceState, rootKey)
-    val context = requireContext()
-    findPreference<Preference>(getString(R.string.pref_practice_gestures_entry_point_key))
-      ?.setOnPreferenceClickListener {
-        startActivity(TutorialInitiator.createPracticeGesturesIntent(context))
-        true
-      }
   }
 }
 

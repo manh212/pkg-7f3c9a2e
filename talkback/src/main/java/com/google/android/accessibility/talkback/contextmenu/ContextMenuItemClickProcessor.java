@@ -157,10 +157,18 @@ public class ContextMenuItemClickProcessor {
       intent.putExtra(FRAGMENT_NAME, SpeechGroupFragment.class.getName());
       service.startActivity(intent);
     } else if (itemId == R.id.audio_ducking) {
-      switchValueAndEcho(
-          R.string.audio_focus_state,
-          R.string.pref_use_audio_focus_key,
-          R.bool.pref_use_audio_focus_default);
+      if (com.google.android.accessibility.utils.output.FailoverTextToSpeech.getSpeechAudioStream(service)
+          != android.media.AudioManager.STREAM_ACCESSIBILITY) {
+        pipeline.returnFeedback(
+            EVENT_ID_UNTRACKED,
+            Feedback.speech(
+                service.getString(R.string.summary_audio_ducking_accessibility_stream_only)));
+      } else {
+        switchValueAndEcho(
+            R.string.audio_focus_state,
+            R.string.pref_use_audio_focus_key,
+            R.bool.pref_use_audio_focus_default);
+      }
     } else if (itemId == R.id.sound_feedback) {
       switchValueAndEcho(
           R.string.sound_feedback_state,

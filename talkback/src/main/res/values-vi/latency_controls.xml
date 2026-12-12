@@ -22,7 +22,7 @@
   <string name="title_pref_split_control_speech">Tách lời đọc điều khiển và nội dung</string>
   <string name="summary_pref_event_processing_level">
     Rất thấp nhận ít loại sự kiện hơn. Cập nhật nền chỉ làm mới dữ liệu giao diện khi cần.
-    Vẫn đọc thông báo mới và phản hồi chạm, tiêu điểm, nhập liệu và cuộn. Các mức khác giữ
+    Vẫn đọc thông báo mới và phản hồi chạm, mục đang chọn, nhập liệu và cuộn. Các mức khác giữ
     lần lượt một, hai, bốn hoặc tám cập nhật chờ cho mỗi loại có thể gộp.
   </string>
   <string-array name="pref_event_processing_level_entries">

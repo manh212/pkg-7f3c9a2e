@@ -18,14 +18,11 @@ package com.google.android.accessibility.talkback.preference.base;
 
 import static com.google.android.accessibility.utils.SettingsUtils.isTouchExplorationEnabled;
 
-import android.Manifest;
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
 import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.TalkBackService;
-import com.google.android.accessibility.talkback.shizuku.ShizukuGrants;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 
 /** Settings for how touches focus and activate items. */
@@ -49,40 +46,6 @@ public class TouchActivationFragment extends TalkbackBaseFragment {
   public void onResume() {
     super.onResume();
     updateSingleTap();
-    updateStuckTouchPreference();
-  }
-
-  /**
-   * Without the DUMP permission, fixing stuck touch exploration can only warn, so the setting says
-   * how to grant it and has an action that copies the command.
-   */
-  private void updateStuckTouchPreference() {
-    Context context = getContext();
-    Preference preference =
-        findPreference(getString(R.string.pref_fix_stuck_touch_exploration_key));
-    if (context == null || preference == null) {
-      return;
-    }
-    boolean canFix =
-        context.checkSelfPermission(Manifest.permission.DUMP) == PackageManager.PERMISSION_GRANTED;
-    preference.setSummary(
-        canFix
-            ? null
-            : getString(
-                R.string.summary_pref_fix_stuck_touch_exploration_no_dump,
-                context.getPackageName()));
-    if (preference instanceof CommandSwitchPreference) {
-      CommandSwitchPreference commandPreference = (CommandSwitchPreference) preference;
-      commandPreference.setCommand(
-          canFix ? null : "adb shell pm grant " + context.getPackageName() + " android.permission.DUMP");
-      commandPreference.setGrant(ShizukuGrants.Grant.DUMP);
-      commandPreference.setOnGrantFinished(
-          () -> {
-            if (isAdded()) {
-              updateStuckTouchPreference();
-            }
-          });
-    }
   }
 
   /**

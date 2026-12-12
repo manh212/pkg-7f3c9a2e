@@ -37,7 +37,6 @@ import com.google.android.accessibility.talkback.monitor.FullScreenMonitorSettin
 import com.google.android.accessibility.talkback.notifications.NotificationAppFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationAppsFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationAppsWordsFragment;
-import com.google.android.accessibility.talkback.notifications.NotificationAutomationFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationAutomationMonitorFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationHistoryFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationListSettingsFragment;
@@ -99,7 +98,6 @@ import com.google.android.accessibility.talkback.preference.base.TypingInterrupt
 import com.google.android.accessibility.talkback.preference.base.TypingMethodPrefFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceEngineFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceFeatureVoicesFragment;
-import com.google.android.accessibility.talkback.preference.base.VoiceLanguageFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceProfileFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceProfilesFragment;
 import com.google.android.accessibility.talkback.preference.base.VoicePronunciationFragment;
@@ -158,7 +156,6 @@ public final class QuickActionSections {
         VoiceEngineFragment.class,
         VoiceProfilesFragment.class,
         VoiceProfileFragment.class,
-        VoiceLanguageFragment.class,
         VoicePronunciationFragment.class,
         VoiceFeatureVoicesFragment.class,
         SpeechDictionaryFragment.class,
@@ -182,8 +179,7 @@ public final class QuickActionSections {
         ScreenAnnouncementsFragment.class,
         StatusReadoutFragment.class,
         NavigationFeedbackFragment.class,
-        ItemDetailsOrderFragment.class,
-        TextFormattingDetailFragment.class);
+        ItemDetailsOrderFragment.class);
     map(
         Section.NAVIGATION,
         NavigationGroupFragment.class,
@@ -219,8 +215,7 @@ public final class QuickActionSections {
         NotificationSchedulesFragment.class,
         NotificationHistoryFragment.class,
         NotificationListSettingsFragment.class,
-        NotificationAutomationMonitorFragment.class,
-        NotificationAutomationFragment.class);
+        NotificationAutomationMonitorFragment.class);
     map(
         Section.TYPING,
         TypingGroupFragment.class,
@@ -343,12 +338,7 @@ public final class QuickActionSections {
             Section.VOICE,
             R.string.title_pref_voice_profiles,
             VoiceProfiles.PREF_ACTIVE,
-            QuickActionPerformer.PERFORMER_VOICE_PROFILE),
-        QuickAction.toggle(
-            Section.VOICE,
-            R.string.title_pref_switch_languages,
-            "pref_switch_languages",
-            false));
+            QuickActionPerformer.PERFORMER_VOICE_PROFILE));
   }
 
   private static List<QuickAction> readingActions() {

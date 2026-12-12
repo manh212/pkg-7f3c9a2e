@@ -252,30 +252,6 @@ class SoundThemesFragment : TalkbackBaseFragment() {
       }
     )
     settings.addPreference(
-      AccessibilitySuiteSwitchPreference(context).apply {
-        key = "pref_control_sounds_speak_roles"
-        setDefaultValue(false)
-        setTitle(R.string.title_pref_control_sounds_speak_roles)
-        setSummary(R.string.summary_pref_control_sounds_speak_roles)
-        isIconSpaceReserved = false
-      }
-    )
-    settings.addPreference(
-      AccessibilitySuiteListPreference(context).apply {
-        key = ControlSoundsSettings.PREF_3D
-        setDefaultValue(ControlSoundsSettings.VALUE_3D_WITH_HEADPHONES)
-        setTitle(R.string.title_pref_control_sounds_3d)
-        setDialogTitle(R.string.title_pref_control_sounds_3d)
-        setEntries(R.array.pref_control_sounds_3d_entries)
-        setEntryValues(R.array.pref_control_sounds_3d_values)
-        summary = "%s"
-        isIconSpaceReserved = false
-      }
-    )
-    // Placed sounds only play with control sounds on.
-    settings.findPreference<Preference>(ControlSoundsSettings.PREF_3D)?.dependency =
-      ControlSoundsSettings.PREF_ON
-    settings.addPreference(
       AccessibilitySuitePreference(context).apply {
         fragment = ThemeSoundsFragment::class.java.name
         key = "pref_sound_theme_sounds"

@@ -11,7 +11,7 @@
     <string name="smart_context_add_app">Thêm ứng dụng</string>
     <string name="smart_context_current_app">Ứng dụng hiện tại</string>
     <string name="smart_context_nearest_slider">Điều khiển thanh trượt gần nhất</string>
-    <string name="smart_context_nearest_slider_summary">Khi bật, vuốt lên hoặc xuống trong cử chỉ thông minh để tìm và điều chỉnh thanh trượt gần tiêu điểm nhất trên màn hình. Đọc giá trị sau mỗi lần chỉnh.</string>
+    <string name="smart_context_nearest_slider_summary">Khi bật, vuốt lên hoặc xuống trong cử chỉ thông minh để tìm và điều chỉnh thanh trượt gần mục đang chọn nhất trên màn hình. Đọc giá trị sau mỗi lần chỉnh.</string>
     <string name="smart_context_slider_not_found">Không tìm thấy thanh trượt có thể điều chỉnh trên màn hình</string>
     <string name="smart_context_slider_value">Giá trị %1$s</string>
     <string name="smart_context_slider_value_unknown">Không đọc được giá trị của thanh trượt</string>
@@ -73,7 +73,7 @@
     <string name="smart_context_action">Hành động khi tìm thấy</string>
     <string name="smart_context_action_click">Bấm</string>
     <string name="smart_context_action_long_click">Nhấn giữ</string>
-    <string name="smart_context_action_focus">Chuyển tiêu điểm tới</string>
+    <string name="smart_context_action_focus">Chuyển mục đang chọn tới</string>
     <string name="smart_context_match_id">Khớp theo ID giao diện</string>
     <string name="smart_context_clickable_only">Chỉ tìm phần tử bấm được</string>
     <string name="smart_context_no_scroll">Không tự động cuộn để tìm</string>

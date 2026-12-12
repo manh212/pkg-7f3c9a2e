@@ -91,11 +91,6 @@ object UnifiedCommandBindings {
         R.bool.pref_show_context_menu_custom_action_default,
       ),
       BuiltinMenuMapping(
-        R.string.shortcut_value_describe_text_formatting,
-        R.string.pref_show_context_menu_text_formatting_setting_key,
-        R.bool.pref_show_context_menu_text_formatting_default,
-      ),
-      BuiltinMenuMapping(
         R.string.shortcut_value_describe_image,
         R.string.pref_show_context_menu_image_caption_setting_key,
         R.bool.pref_show_context_menu_image_caption_default,

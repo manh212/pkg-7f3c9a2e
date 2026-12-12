@@ -12,10 +12,6 @@
       android:defaultValue="@bool/pref_single_tap_default"
       android:key="@string/pref_single_tap_key"
       android:title="@string/title_pref_single_tap" />
-  <com.google.android.accessibility.talkback.preference.base.CommandSwitchPreference
-      android:defaultValue="@bool/pref_fix_stuck_touch_exploration_default"
-      android:key="@string/pref_fix_stuck_touch_exploration_key"
-      android:title="@string/title_pref_fix_stuck_touch_exploration" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="true"
       android:key="pref_speak_nav_bar_buttons"

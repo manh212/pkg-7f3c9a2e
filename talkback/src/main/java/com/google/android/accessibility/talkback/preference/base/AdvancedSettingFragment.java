@@ -16,10 +16,7 @@
 
 package com.google.android.accessibility.talkback.preference.base;
 
-import android.content.Context;
-import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
-import com.google.android.accessibility.talkback.shizuku.PlayInstaller;
 
 /**
  * Settings that most people never change. Touch and activation, navigation and the settings for
@@ -40,43 +37,5 @@ public class AdvancedSettingFragment extends TalkBackPreferenceFragment {
     return getText(R.string.title_pref_advanced_settings);
   }
 
-  @Override
-  public void onResume() {
-    super.onResume();
-    updatePlayInstaller();
-  }
 
-  /**
-   * The "Appear installed from Google Play" switch shows whether the user has turned it on, runs
-   * the change through Shizuku when toggled, and offers the adb command for someone without
-   * Shizuku. When it is on but Android doesn't record Google Play yet, which it can't without
-   * Shizuku, the summary says so.
-   */
-  private void updatePlayInstaller() {
-    Context context = getContext();
-    Preference preference = findPreference(getString(R.string.pref_play_installer_key));
-    if (context == null || !(preference instanceof CommandSwitchPreference)) {
-      return;
-    }
-    CommandSwitchPreference commandPreference = (CommandSwitchPreference) preference;
-    boolean wanted = PlayInstaller.INSTANCE.isWanted(context);
-    boolean isPlay = PlayInstaller.INSTANCE.isPlay(context);
-    commandPreference.setChecked(wanted);
-    commandPreference.setSummary(
-        wanted && !isPlay
-            ? getString(R.string.summary_pref_play_installer_pending)
-            : getString(R.string.summary_pref_play_installer));
-    commandPreference.setCommand(PlayInstaller.INSTANCE.command(context, !isPlay));
-    commandPreference.setOnToggle(
-        (checked, done) ->
-            PlayInstaller.INSTANCE.set(
-                context,
-                checked,
-                worked -> {
-                  done.accept(worked);
-                  if (isAdded()) {
-                    updatePlayInstaller();
-                  }
-                }));
-  }
 }

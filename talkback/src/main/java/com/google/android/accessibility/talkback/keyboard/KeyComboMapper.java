@@ -756,15 +756,7 @@ public class KeyComboMapper {
           result =
               pipeline.returnFeedback(
                   eventId, Feedback.requestedSpeech(screenState.getActiveWindowTitle()));
-      case ANNOUNCE_PHONETIC_PRONUNCIATION ->
-          result =
-              pipeline.returnFeedback(
-                  eventId,
-                  Feedback.requestedSpeech(
-                      processorPhoneticLetters.getPhoneticText(
-                          AccessibilityNodeInfoUtils.getNodeText(
-                              accessibilityFocusMonitor.getAccessibilityFocus(
-                                  /* useInputFocusIfEmpty= */ false)))));
+      case ANNOUNCE_PHONETIC_PRONUNCIATION -> result = false;
       case ANNOUNCE_COLUMN_HEADER -> {
         CharSequence columnHeader =
             CollectionStateFeedbackUtils.getCurrentTableItemColumnHeader(
@@ -777,19 +769,7 @@ public class KeyComboMapper {
                         ? accessibilityService.getString(R.string.announce_no_column_header)
                         : columnHeader)));
       }
-      case ANNOUNCE_RICH_TEXT_DESCRIPTION -> {
-        final List<SpannableWithOffset> spannableStrings = new ArrayList<>();
-        SpannableTraversalUtils.getSpannableStringsWithTargetCharacterStyleInNodeTree(
-            accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true),
-            TextFormattingUtils.getFormattingSpanClasses(),
-            spannableStrings);
-        CharSequence textFormattingString =
-            TextFormattingUtils.getTextFormattingSummary(accessibilityService, spannableStrings);
-
-        if (!TextUtils.isEmpty(textFormattingString)) {
-          result = pipeline.returnFeedback(eventId, Feedback.speech(textFormattingString));
-        }
-      }
+      case ANNOUNCE_RICH_TEXT_DESCRIPTION -> result = false;
       case ANNOUNCE_ROW_HEADER -> {
         CharSequence rowHeader =
             CollectionStateFeedbackUtils.getCurrentTableItemRowHeader(

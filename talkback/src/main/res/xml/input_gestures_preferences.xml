@@ -17,7 +17,4 @@
       android:key="@string/pref_two_finger_rotation_key"
       android:summary="@string/two_finger_rotation_summary"
       android:title="@string/two_finger_rotation_title" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:key="@string/pref_practice_gestures_entry_point_key"
-      android:title="@string/practice_gestures_title" />
 </PreferenceScreen>

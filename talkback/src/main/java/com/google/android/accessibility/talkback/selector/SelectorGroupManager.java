@@ -175,10 +175,15 @@ public final class SelectorGroupManager {
         String name = object.optString("name", "").trim();
         JSONArray itemArray = object.optJSONArray("items");
         ArrayList<String> items = new ArrayList<>();
+        String legacyTypoItemId = itemId(context, SelectorController.Setting.GRANULARITY_TYPO);
+        String legacyFormattingItemId = itemId(context, SelectorController.Setting.FORMATTING);
         if (itemArray != null) {
           for (int itemIndex = 0; itemIndex < itemArray.length(); itemIndex++) {
             String item = itemArray.optString(itemIndex, "");
-            if (!TextUtils.isEmpty(item) && !items.contains(item)) {
+            if (!TextUtils.isEmpty(item)
+                && !TextUtils.equals(item, legacyTypoItemId)
+                && !TextUtils.equals(item, legacyFormattingItemId)
+                && !items.contains(item)) {
               items.add(item);
             }
           }
@@ -696,13 +701,7 @@ public final class SelectorGroupManager {
       target = new Group(GROUP_READING, context.getString(R.string.selector_group_reading), true, new ArrayList<>());
       groups.add(target);
     }
-    String typoId = itemId(context, SelectorController.Setting.GRANULARITY_TYPO);
-    int typoIndex = target.items.indexOf(typoId);
-    if (typoIndex >= 0) {
-      target.items.add(typoIndex + 1, id);
-    } else {
-      target.items.add(id);
-    }
+    target.items.add(id);
     saveGroups(context, groups);
   }
 

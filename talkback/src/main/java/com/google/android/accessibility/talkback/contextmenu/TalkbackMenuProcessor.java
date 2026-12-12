@@ -188,10 +188,6 @@ public class TalkbackMenuProcessor {
           menu, R.id.summarize_view_menu, R.string.title_summarize_view, ORDER_SUMMARIZE_VIEW);
     }
 
-    // Text formatting
-    addItemOrSubMenuForCurrentNode(
-        menu, R.id.text_formatting, R.string.title_text_formatting_menu, ORDER_TEXT_FORMATTING);
-
     // Keyboard echo, added before context_menu.xml so that it comes before Verbosity, as it does
     // in the menu settings, which sort items with the same order by title.
     addKeyboardEchoMenuIfValid(
@@ -437,7 +433,6 @@ public class TalkbackMenuProcessor {
     {R.string.pref_show_context_menu_translate_last_spoken_phrase_setting_key, R.id.translate_last_utterance},
     {R.string.pref_show_context_menu_speech_history_key, R.id.speech_history},
     {R.string.pref_show_context_menu_favorites_key, R.id.favorites},
-    {R.string.pref_show_context_menu_text_formatting_setting_key, R.id.text_formatting},
     {
       R.string.pref_show_context_menu_keyboard_echo_on_screen_setting_key,
       R.id.keyboard_echo_on_screen_menu

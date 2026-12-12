@@ -4712,4 +4712,6 @@
   <string name="dictation_zipformer_download_ready">Offline voice input model downloaded. You can start speaking now.</string>
   <string name="dictation_zipformer_download_low_space">Not enough storage space to download the offline voice input model.</string>
   <string name="dictation_zipformer_download_failed">Could not download the offline voice input model. Check your connection and try again.</string>
+  <string name="title_pref_audio_ducking_percent">Background volume level when ducking</string>
+  <string name="summary_audio_ducking_accessibility_stream_only">Only available when speech uses the Accessibility volume stream</string>
 </resources>

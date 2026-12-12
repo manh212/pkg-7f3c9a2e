@@ -95,7 +95,7 @@ class AudioDeviceRouter @JvmOverloads constructor(
   // The target routing follows: the phone speaker while an output chosen for it is connected, such
   // as a Bluetooth speaker, otherwise the chosen target.
   private val currentTarget: AudioTarget
-    get() = if (speakerDeviceConnected) AudioTarget.PhoneSpeaker else chosenTarget
+    get() = chosenTarget
   private var isMonitoring: Boolean = false
   private var audioDeviceCallback: AudioDeviceCallback? = null
   private var communicationDeviceListener: Any? = null
