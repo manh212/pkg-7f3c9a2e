@@ -698,6 +698,35 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
         interpretation.getInputMethod());
   }
 
+  private static final java.util.concurrent.atomic.AtomicLong NEXT_TRANSITION_ID =
+      new java.util.concurrent.atomic.AtomicLong(0L);
+  private static volatile long currentTransitionId = 0L;
+
+  public static long getCurrentTransitionId() {
+    return currentTransitionId;
+  }
+
+  public static String classifyWindowScenario(EventInterpretation interpretation) {
+    if (interpretation == null) {
+      return "other";
+    }
+    if (interpretation.getShouldAnnounceInputMethodChange()
+        || interpretation.getInputMethod().idOrTitleChanged()) {
+      return "keyboard";
+    }
+    if (interpretation.getWindowB().getId() != WINDOW_ID_NONE) {
+      return "split_screen";
+    }
+    if (interpretation.getOtherActiveWindow().idOrTitleChanged()
+        || interpretation.getAnchorNodeRole() != Role.ROLE_NONE) {
+      return "dialog";
+    }
+    if (interpretation.getMainWindowsChanged()) {
+      return "main_window";
+    }
+    return "other";
+  }
+
   public int navigationWindow() {
     return !interpreting && !Boolean.FALSE.equals(defaultDisplayOn)
             && pendingWindowRoles == null && screenTransitionStartTime == 0
@@ -746,6 +775,10 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     stableTransitionStartMs = started;
     stableTransitionDelayMs = 0;
     setRoles(roles);
+    if (eventId != null) {
+      Performance.getInstance().onNavigationDetail(
+          eventId, "window_ready_ms", Math.max(0L, SystemClock.uptimeMillis() - started));
+    }
     notifyInterpretationListeners(update, eventId);
     return true;
   }
@@ -1230,6 +1263,20 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
   /** Send event interpretation to each listener. */
   private void notifyInterpretationListeners(
       EventInterpretation interpretation, @Nullable EventId eventId) {
+    if (interpretation.areWindowsStable()
+        && (interpretation.getMainWindowsChanged()
+            || interpretation.getShouldAnnounceInputMethodChange()
+            || interpretation.getOtherActiveWindow().idOrTitleChanged())) {
+      long transitionId = NEXT_TRANSITION_ID.incrementAndGet();
+      currentTransitionId = transitionId;
+      if (eventId != null) {
+        Performance.getInstance()
+            .onNavigationDetail(eventId, "transition_id", transitionId);
+        Performance.getInstance()
+            .onNavigationDetail(
+                eventId, "window_scenario_" + classifyWindowScenario(interpretation), 1L);
+      }
+    }
 
     if (DISPLAY_PERFORMANCE && interpretation.windowsStable) {
       statisticsAboutDelay.increment(interpretation.getTotalDelayMs());

@@ -860,7 +860,9 @@ object TraversalTreeCache {
     // in-flight build when no order is saved yet, for genuinely structural changes.
     if (WindowCachePolicy.isNonStructuralContent(event)) return
     if ((!cacheOnly && !LatencyExperiments.Feature.SCOPED_CACHE.enabled()) ||
-      WindowCachePolicy.affectsOrder(event, trackedWindow)) revisionCounter.incrementAndGet()
+      WindowCachePolicy.affectsOrder(event, trackedWindow)) {
+      AsyncTraversalOrder.markStale(revisionCounter.incrementAndGet())
+    }
   }
 
   @JvmStatic

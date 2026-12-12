@@ -145,9 +145,10 @@ object PreparedFocusSpeech {
     node: AccessibilityNodeInfoCompat, feedback: EventFeedback, containerTitle: CharSequence,
     targetType: Int, columnWrap: Int, changesAtRead: Long, fingerprint: List<Any?>?, origin: Origin,
   ) {
+    if (node.isPassword) return
     if (changesAtRead != changes && fingerprint == null) return
     put(node, feedback, containerTitle, targetType, fingerprint, columnWrap, changesAtRead != changes)
-    prepared.last().origin = origin
+    prepared.lastOrNull()?.origin = origin
   }
 
   @JvmStatic
@@ -190,6 +191,7 @@ object PreparedFocusSpeech {
     columnWrap: Int = ColumnWrap.NONE,
     checkBeforeUse: Boolean = false,
   ) {
+    if (node.isPassword) return
     if (node.windowId != windowId) {
       clear()
       windowId = node.windowId

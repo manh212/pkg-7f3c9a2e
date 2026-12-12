@@ -41,6 +41,7 @@ object AsyncTraversalOrder {
     val isWarm: Boolean = false,
   ) {
     @Volatile var cancelled = false
+    @Volatile var stale = false
   }
 
   internal const val SWIPE_WAIT_MS = 24L
@@ -241,6 +242,14 @@ object AsyncTraversalOrder {
   }
 
   @JvmStatic
+  fun markStale(currentRevision: Long) {
+    val running = active
+    if (running != null && !running.cancelled && running.revision != currentRevision) {
+      running.stale = true
+    }
+  }
+
+  @JvmStatic
   fun cancel() {
     if (Looper.myLooper() != Looper.getMainLooper()) {
       active?.cancelled = true
@@ -285,14 +294,15 @@ object AsyncTraversalOrder {
       var root: AccessibilityNodeInfoCompat? = null
       var budgetExceeded = false
       val strategy = try {
-        if (job.cancelled) {
+        if (job.cancelled || job.stale) {
           job.discard?.run()
         } else {
           root = job.root.get()
         }
         val budgetMs = if (job.isWarm) WARM_BUDGET_MS else REQUEST_BUDGET_MS
         root?.takeIf {
-          it.windowId == job.windowId && job.revision == TraversalTreeCache.revision()
+          !job.cancelled && !job.stale
+            && it.windowId == job.windowId && job.revision == TraversalTreeCache.revision()
         }?.let { value ->
           TraversalBudget.run(started + budgetMs, Supplier { OrderedTraversalStrategy(value) })
         }
@@ -317,7 +327,7 @@ object AsyncTraversalOrder {
         val result = when {
           job.cancelled || !LatencyExperiments.Feature.ASYNC_ORDER.enabled() -> Result.CANCELLED
           NodeOverrides.hasSource() -> Result.STALE
-          job.revision != TraversalTreeCache.revision() -> Result.STALE
+          job.stale || job.revision != TraversalTreeCache.revision() -> Result.STALE
           strategy == null || resolvedRoot == null -> Result.FAILED
           else -> {
             TraversalTreeCache.put(resolvedRoot, strategy)

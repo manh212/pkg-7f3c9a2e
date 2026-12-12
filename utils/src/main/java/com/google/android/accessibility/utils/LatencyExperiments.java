@@ -74,7 +74,10 @@ public final class LatencyExperiments {
     AUDIO_RESAMPLE("audio_resample", true),
     AUDIO_KEEP_WARM("audio_keep_warm", true),
     MOTION_PREPREPARE("motion_preprepare"),
-    PREDICTIVE_SWIPE("predictive_swipe");
+    PREDICTIVE_SWIPE("predictive_swipe"),
+    DETAILED_METRICS("detailed_metrics", true),
+    HOVER_NODE_MATCH("hover_node_match", true),
+    HOVER_QUEUE_COALESCE("hover_queue_coalesce", true);
 
     public final String key;
     public final boolean defaultEnabled;

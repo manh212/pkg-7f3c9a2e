@@ -296,6 +296,7 @@ public class Performance {
 
   private boolean navigationTrackingEnabled() {
     return computeStatsEnabled || LatencyExperiments.Feature.TRACE.enabled()
+        || LatencyExperiments.Feature.DETAILED_METRICS.enabled()
         || LatencyExperiments.Feature.IMMEDIATE_SPEECH.enabled() || navigationMeasurementActive;
   }
 
@@ -304,7 +305,8 @@ public class Performance {
   }
 
   public boolean recordsNavigationStages() {
-    return computeStatsEnabled || navigationTraceEnabled();
+    return computeStatsEnabled || navigationTraceEnabled()
+        || LatencyExperiments.Feature.DETAILED_METRICS.enabled();
   }
 
   public boolean isMeasuringNavigation() {
@@ -321,6 +323,27 @@ public class Performance {
 
   public void onNavigationWeb(EventId eventId) {
     if (navigationTrackingEnabled()) navigationLatency.markWeb(eventId);
+  }
+
+  public void onNavigationContext(
+      @Nullable EventId eventId,
+      @Nullable CharSequence sourcePackage,
+      int windowId,
+      int actionType,
+      int searchDirection) {
+    if (recordsNavigationStages()) {
+      navigationLatency.setContext(eventId, sourcePackage, windowId, actionType, searchDirection);
+    }
+  }
+
+  public void onNavigationTarget(
+      @Nullable EventId eventId,
+      @Nullable CharSequence targetPackage,
+      int windowId,
+      int focusSource) {
+    if (recordsNavigationStages()) {
+      navigationLatency.setTarget(eventId, targetPackage, windowId, focusSource);
+    }
   }
 
   public void onNavigationPcmCacheResult(String utterance, boolean hit) {

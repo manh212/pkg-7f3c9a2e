@@ -31,12 +31,14 @@ import static com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRAC
 import android.os.Build;
 import com.google.android.accessibility.talkback.TouchInteractionMonitor;
 import com.google.android.accessibility.talkback.collapse.CollapseEngine;
+import com.google.android.accessibility.talkback.eventprocessor.EventProcessingStats;
 import com.google.android.accessibility.talkback.focusmanagement.HomeScreenPages;
 import com.google.android.accessibility.talkback.focusmanagement.action.TouchExplorationAction;
 import com.google.android.accessibility.talkback.screenelements.ScreenElements;
 import com.google.android.accessibility.utils.AccessibilityEventListener;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.FeatureSupport;
+import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.WeakReferenceHandler;
 import com.google.android.accessibility.utils.monitor.InputModeTracker;
@@ -101,6 +103,10 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
   private @Nullable AccessibilityEvent pendingHover;
 
   private @Nullable EventId pendingHoverEventId;
+  private @Nullable AccessibilityNodeInfoCompat pendingHoverSource;
+  private long pendingHoverSessionId = -1L;
+  private long touchSessionId;
+  private int touchEventSeq;
   private final Handler mainHandler = new Handler(Looper.getMainLooper());
   private boolean pendingHoverPosted;
   private final Runnable handlePendingHoverLater =
@@ -263,16 +269,44 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
         }
       }
       case AccessibilityEvent.TYPE_VIEW_HOVER_EXIT -> {
-        if (pendingHover != null && completesHover(pendingHover, event)) handlePendingHover();
-        result = handleHoverExitEvent(event, eventId);
+        int seq = ++touchEventSeq;
+        long totalStart = SystemClock.uptimeMillis();
+        long srcStart = totalStart;
+        AccessibilityNodeInfoCompat exitSource =
+            AccessibilityNodeInfoUtils.toCompat(event.getSource());
+        long sourceMs = SystemClock.uptimeMillis() - srcStart;
+        long flushMs = -1L;
+        if (pendingHover != null) {
+          boolean shouldFlush =
+              LatencyExperiments.Feature.HOVER_NODE_MATCH.enabled()
+                  ? completesHover(
+                      pendingHover,
+                      event,
+                      pendingHoverSessionId,
+                      touchSessionId,
+                      pendingHoverSource,
+                      exitSource)
+                  : completesHover(pendingHover, event);
+          if (shouldFlush) {
+            long flushStart = SystemClock.uptimeMillis();
+            handlePendingHover();
+            flushMs = SystemClock.uptimeMillis() - flushStart;
+          } else if (LatencyExperiments.Feature.HOVER_NODE_MATCH.enabled()) {
+            EventProcessingStats.hoverExitMismatchSkipped();
+          }
+        }
+        result =
+            handleHoverExitEvent(
+                event, eventId, exitSource, seq, sourceMs, flushMs, totalStart);
       }
       default -> {
+        int seq = ++touchEventSeq;
         if (SystemClock.uptimeMillis() - event.getEventTime() > LATE_HOVER_MS) {
           setHoverAside(event, eventId);
           result = false;
         } else {
           discardPendingHover();
-          result = handleHoverEnterEvent(event, eventId);
+          result = handleHoverEnterEvent(event, eventId, /* preloadedSource= */ null, seq, "enter");
         }
       }
     }
@@ -288,6 +322,11 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
     if (pendingHover != null) pendingHover.recycle();
     pendingHover = AccessibilityEvent.obtain(event);
     pendingHoverEventId = eventId;
+    pendingHoverSessionId = touchSessionId;
+    pendingHoverSource =
+        LatencyExperiments.Feature.HOVER_NODE_MATCH.enabled()
+            ? AccessibilityNodeInfoUtils.toCompat(event.getSource())
+            : null;
     if (!pendingHoverPosted) {
       pendingHoverPosted = true;
       mainHandler.post(handlePendingHoverLater);
@@ -300,10 +339,31 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
         && android.text.TextUtils.equals(enter.getPackageName(), exit.getPackageName());
   }
 
+  static boolean completesHover(
+      AccessibilityEvent enter,
+      AccessibilityEvent exit,
+      long enterSessionId,
+      long currentSessionId,
+      @Nullable AccessibilityNodeInfoCompat enterSource,
+      @Nullable AccessibilityNodeInfoCompat exitSource) {
+    if (enterSessionId != currentSessionId) {
+      return false;
+    }
+    if (!completesHover(enter, exit)) {
+      return false;
+    }
+    if (enterSource == null || exitSource == null) {
+      return false;
+    }
+    return enterSource.equals(exitSource);
+  }
+
   private void discardPendingHover() {
     if (pendingHover != null) pendingHover.recycle();
     pendingHover = null;
     pendingHoverEventId = null;
+    pendingHoverSource = null;
+    pendingHoverSessionId = -1L;
     if (pendingHoverPosted) {
       mainHandler.removeCallbacks(handlePendingHoverLater);
       pendingHoverPosted = false;
@@ -313,11 +373,14 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
   private void handlePendingHover() {
     AccessibilityEvent event = pendingHover;
     EventId id = pendingHoverEventId;
+    AccessibilityNodeInfoCompat cachedSource = pendingHoverSource;
     if (event == null) return;
     pendingHover = null;
     discardPendingHover();
     try {
-      if (handleHoverEnterEvent(event, id)) setInputTouchMode();
+      if (handleHoverEnterEvent(event, id, cachedSource, touchEventSeq, "pending_flush")) {
+        setInputTouchMode();
+      }
     } finally {
       event.recycle();
     }
@@ -325,6 +388,8 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
 
   /** @return {@code true} if any accessibility action is successfully performed. */
   private boolean handleTouchInteractionStartEvent(EventId eventId) {
+    touchSessionId++;
+    touchEventSeq = 0;
     postDelayHandler.executePendingTouchEndAction();
     discardPendingHover();
     setLastTouchedNode(/*touchedNode= */ null);
@@ -358,13 +423,27 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
   }
 
   /** @return {@code true} if any accessibility action is successfully performed. */
-  private boolean handleHoverEnterEvent(AccessibilityEvent event, EventId eventId) {
-    final AccessibilityNodeInfoCompat touchedNode =
-        AccessibilityNodeInfoUtils.toCompat(event.getSource());
+  private boolean handleHoverEnterEvent(
+      AccessibilityEvent event,
+      EventId eventId,
+      @Nullable AccessibilityNodeInfoCompat preloadedSource,
+      int seq,
+      String phase) {
+    long totalStart = SystemClock.uptimeMillis();
+    long sourceMs = 0L;
+    final AccessibilityNodeInfoCompat touchedNode;
+    if (preloadedSource != null) {
+      touchedNode = preloadedSource;
+    } else {
+      long srcStart = totalStart;
+      touchedNode = AccessibilityNodeInfoUtils.toCompat(event.getSource());
+      sourceMs = SystemClock.uptimeMillis() - srcStart;
+    }
     if (touchedNode == null) {
       // Invalid event.
       return false;
     }
+    int nodeHash = touchedNode.hashCode();
     if (touchedNode.equals(lastTouchedNode)) {
       if (overlayResolver.isActive()) {
         int x = TouchInteractionMonitor.getLastTouchX();
@@ -391,10 +470,12 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
     AccessibilityNodeInfoCompat itemUnderFinger =
         firstHover ? OverlayTouchTargetResolver.resolveEmptyContainer(touchedNode) : null;
 
+    long resolveStart = SystemClock.uptimeMillis();
     final AccessibilityNodeInfoCompat touchedFocusableNode =
         CollapseEngine.touchTarget(
             context, itemUnderFinger != null
                 ? itemUnderFinger : AccessibilityNodeInfoUtils.findFocusFromHover(touchedNode));
+    long resolveMs = SystemClock.uptimeMillis() - resolveStart;
     lastTouchedFocusableNode = touchedFocusableNode;
     LogUtils.v(
         TAG,
@@ -425,38 +506,105 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
       postDelayHandler.cancelPendingEmptyTouchAction(/* dispatchPendingActionImmediately= */ false);
       LogUtils.v(
           TAG, "handleHoverEnterEvent: HOVER_ENTER, touchedFocusableNode=%s", resolvedNode);
-      return dispatchTouchExplorationAction(
-          new TouchExplorationAction(TouchExplorationAction.HOVER_ENTER, resolvedNode),
-          eventId);
+      long dispatchStart = SystemClock.uptimeMillis();
+      boolean dispatched =
+          dispatchTouchExplorationAction(
+              new TouchExplorationAction(TouchExplorationAction.HOVER_ENTER, resolvedNode),
+              eventId);
+      long now = SystemClock.uptimeMillis();
+      EventProcessingStats.recordHoverTiming(
+          event.getPackageName(),
+          event.getWindowId(),
+          touchSessionId,
+          seq,
+          phase,
+          nodeHash,
+          sourceMs,
+          resolveMs,
+          /* flushMs= */ -1L,
+          now - dispatchStart,
+          now - totalStart);
+      return dispatched;
     }
+    long now = SystemClock.uptimeMillis();
+    EventProcessingStats.recordHoverTiming(
+        event.getPackageName(),
+        event.getWindowId(),
+        touchSessionId,
+        seq,
+        phase,
+        nodeHash,
+        sourceMs,
+        resolveMs,
+        /* flushMs= */ -1L,
+        /* dispatchMs= */ -1L,
+        now - totalStart);
     return false;
   }
 
   /** @return {@code true} if any accessibility action is successfully performed. */
-  private boolean handleHoverExitEvent(AccessibilityEvent event, EventId eventId) {
-    final AccessibilityNodeInfoCompat touchedNode =
-        AccessibilityNodeInfoUtils.toCompat(event.getSource());
+  private boolean handleHoverExitEvent(
+      AccessibilityEvent event,
+      EventId eventId,
+      @Nullable AccessibilityNodeInfoCompat touchedNode,
+      int seq,
+      long sourceMs,
+      long flushMs,
+      long totalStart) {
     if (touchedNode == null) {
       // Invalid event.
       return false;
     }
+    int nodeHash = touchedNode.hashCode();
+    long resolveMs = 0L;
     final AccessibilityNodeInfoCompat touchedFocusableNode;
     if (touchedNode.equals(lastTouchedNode)) {
       // Reuse the focusable target already resolved during HOVER_ENTER (zero IPC).
       touchedFocusableNode = lastTouchedFocusableNode;
     } else if (SystemClock.uptimeMillis() - event.getEventTime() > LATE_HOVER_MS) {
       // Finger already moved past this older node; skip expensive hover tree climb.
+      long now = SystemClock.uptimeMillis();
+      EventProcessingStats.recordHoverTiming(
+          event.getPackageName(),
+          event.getWindowId(),
+          touchSessionId,
+          seq,
+          "exit_late_skip",
+          nodeHash,
+          sourceMs,
+          /* resolveMs= */ -1L,
+          flushMs,
+          /* dispatchMs= */ -1L,
+          now - totalStart);
       return false;
     } else {
+      long resolveStart = SystemClock.uptimeMillis();
       touchedFocusableNode =
           CollapseEngine.touchTarget(
               context, AccessibilityNodeInfoUtils.findFocusFromHover(touchedNode));
+      resolveMs = SystemClock.uptimeMillis() - resolveStart;
     }
     // Unlike hover enter, the exit is never set aside: it is the only signal that arrives as the
     // finger lifts, instead of one double-tap timeout later like the touch interaction end.
-    return dispatchTouchExplorationAction(
-        new TouchExplorationAction(TouchExplorationAction.HOVER_EXIT, touchedFocusableNode),
-        eventId);
+    long dispatchStart = SystemClock.uptimeMillis();
+    boolean dispatched =
+        dispatchTouchExplorationAction(
+            new TouchExplorationAction(TouchExplorationAction.HOVER_EXIT, touchedFocusableNode),
+            eventId);
+    long now = SystemClock.uptimeMillis();
+    EventProcessingStats.recordHoverTiming(
+        event.getPackageName(),
+        event.getWindowId(),
+        touchSessionId,
+        seq,
+        "exit",
+        nodeHash,
+        sourceMs,
+        resolveMs,
+        flushMs,
+        now - dispatchStart,
+        now - totalStart);
+    return dispatched;
   }
 
   /** @return {@code true} if any accessibility action is successfully performed. */

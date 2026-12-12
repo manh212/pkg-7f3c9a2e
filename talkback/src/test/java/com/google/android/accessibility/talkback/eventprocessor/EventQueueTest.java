@@ -56,6 +56,7 @@ public class EventQueueTest {
   @Before
   public void setUp() {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, false);
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.HOVER_QUEUE_COALESCE, false);
     EventQueue.setProcessingLevel("medium");
     EventQueue.focusPriorityEnabled = true;
   }
@@ -63,6 +64,7 @@ public class EventQueueTest {
   @After
   public void tearDown() {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.HOVER_QUEUE_COALESCE, false);
     EventQueue.focusPriorityEnabled = true;
   }
 
@@ -279,5 +281,41 @@ public class EventQueueTest {
     assertEquals("in", tagOf(queue.dequeue()));
     assertEquals("new", tagOf(queue.dequeue()));
     assertEquals(true, queue.isEmpty());
+  }
+
+  @Test
+  public void hoverQueueCoalesceOn_prunesSupersededHoversUnderOverloadAndPreservesBoundaries() {
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.HOVER_QUEUE_COALESCE, true);
+    queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "start"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, "enterA"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, "exitA"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, "enterB"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, "exitB"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, "enterC"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, "exitC"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END, "end"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, "win"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED, "kbd"));
+
+    List<AccessibilityEvent> events = drain();
+    assertEquals(List.of("enterC"), tagsOfType(events, AccessibilityEvent.TYPE_VIEW_HOVER_ENTER));
+    assertEquals(List.of("exitC"), tagsOfType(events, AccessibilityEvent.TYPE_VIEW_HOVER_EXIT));
+    assertEquals(List.of("start"), tagsOfType(events, AccessibilityEvent.TYPE_TOUCH_INTERACTION_START));
+    assertEquals(List.of("end"), tagsOfType(events, AccessibilityEvent.TYPE_TOUCH_INTERACTION_END));
+    assertEquals(List.of("win"), tagsOfType(events, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED));
+    assertEquals(List.of("kbd"), tagsOfType(events, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED));
+  }
+
+  @Test
+  public void hoverQueueCoalesceOn_keepsNormalPathUntouchedBelowThreshold() {
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.HOVER_QUEUE_COALESCE, true);
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, "enter1"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, "exit1"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, "enter2"));
+
+    List<AccessibilityEvent> events = drain();
+    assertEquals(
+        List.of("enter1", "enter2"), tagsOfType(events, AccessibilityEvent.TYPE_VIEW_HOVER_ENTER));
+    assertEquals(List.of("exit1"), tagsOfType(events, AccessibilityEvent.TYPE_VIEW_HOVER_EXIT));
   }
 }

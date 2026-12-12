@@ -108,6 +108,7 @@ public class NavigationLatencyTest {
   @After
   public void resetExperiments() {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.TRACE, false);
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.DETAILED_METRICS, false);
   }
 
   @Test
@@ -351,5 +352,65 @@ public class NavigationLatencyTest {
     assertTrue(output.contains("NAVIGATION_WEB/WEB_INTERPRETED"));
     assertTrue(output.contains("NAVIGATION_WEB/WEB_RULE"));
     assertFalse(output.contains("NAVIGATION_NATIVE/WEB_"));
+  }
+
+  @Test
+  public void detailedMetrics_splitsByAppBucketWithAndWithoutGoogle_andNeverGuessesUnknown() {
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.DETAILED_METRICS, true);
+
+    EventId googleSwipe = new EventId(1000, Performance.EVENT_TYPE_GESTURE,
+        AccessibilityService.GESTURE_SWIPE_RIGHT);
+    latency.start(googleSwipe);
+    latency.navigationAction(googleSwipe);
+    latency.setContext(googleSwipe, "com.google.android.googlequicksearchbox", 10, 1, 2);
+    latency.queued(googleSwipe, "g1");
+    latency.audio("g1", NavigationLatency.Stage.AUDIO_SUBMITTED, 1300);
+
+    EventId nekoSwipe = new EventId(2000, Performance.EVENT_TYPE_GESTURE,
+        AccessibilityService.GESTURE_SWIPE_RIGHT);
+    latency.start(nekoSwipe);
+    latency.navigationAction(nekoSwipe);
+    latency.setContext(nekoSwipe, "tw.nekomimi.nekogram", 11, 1, 2);
+    latency.queued(nekoSwipe, "n1");
+    latency.audio("n1", NavigationLatency.Stage.AUDIO_SUBMITTED, 2040);
+
+    EventId unknownSwipe = new EventId(3000, Performance.EVENT_TYPE_GESTURE,
+        AccessibilityService.GESTURE_SWIPE_RIGHT);
+    latency.start(unknownSwipe);
+    latency.navigationAction(unknownSwipe);
+    latency.queued(unknownSwipe, "u1");
+    latency.audio("u1", NavigationLatency.Stage.AUDIO_SUBMITTED, 3050);
+
+    String output = report();
+    assertTrue(output.contains("== Navigation latency by app bucket (with/without Google) =="));
+    assertTrue(output.contains("APP_google/AUDIO_SUBMITTED: count=1"));
+    assertTrue(output.contains("APP_nekogram/AUDIO_SUBMITTED: count=1"));
+    assertTrue(output.contains("APP_unknown/AUDIO_SUBMITTED: count=1"));
+    assertTrue(output.contains("APP_ALL_WITH_GOOGLE/AUDIO_SUBMITTED: count=3"));
+    assertTrue(output.contains("APP_ALL_WITHOUT_GOOGLE/AUDIO_SUBMITTED: count=2"));
+    assertTrue(output.contains("== Slow navigation turns (>= 250 ms, max 24) =="));
+    assertTrue(output.contains("src=google dst=google"));
+  }
+
+  @Test
+  public void detailedMetrics_boundsSlowTurnRingBufferTo24Entries() {
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.DETAILED_METRICS, true);
+    for (int i = 0; i < 30; i++) {
+      long base = 10_000L + i * 1000L;
+      EventId swipe = new EventId(base, Performance.EVENT_TYPE_GESTURE,
+          AccessibilityService.GESTURE_SWIPE_RIGHT);
+      latency.start(swipe);
+      latency.navigationAction(swipe);
+      latency.queued(swipe, "slow_" + i);
+      latency.audio("slow_" + i, NavigationLatency.Stage.AUDIO_SUBMITTED, base + 300L);
+    }
+    String output = report();
+    int slowCount = 0;
+    for (String line : output.split("\n")) {
+      if (line.startsWith("uptime=")) slowCount++;
+    }
+    assertEquals(24, slowCount);
+    latency.reset();
+    assertFalse(report().contains("== Slow navigation turns"));
   }
 }

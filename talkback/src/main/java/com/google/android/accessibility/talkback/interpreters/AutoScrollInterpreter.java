@@ -91,6 +91,8 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
       Performance.getInstance().onNavigationStage(record.originEventId,
           record.getAutoScrollSuccessChecker() instanceof EnsureOnScreenSuccessChecker
               ? "SHOW_READY" : "SCROLL_READY");
+      long scrollWaitMs = Math.max(0L, SystemClock.uptimeMillis() - record.autoScrolledTime);
+      Performance.getInstance().onNavigationDetail(record.originEventId, "scroll_wait_ms", scrollWaitMs);
       boolean focusScroll = ScrollActionRecord.FOCUS.equals(record.scrollSource);
       autoScrollHandler.prepareScroll(record, focusScroll);
       if (focusScroll && hasVisibleItemRange(event)) {
@@ -154,6 +156,9 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
     autoScrollHandler.removeHandleAutoScrollSuccessMessages();
 
     handledRecord = record;
+    if (record.originEventId != null) {
+      Performance.getInstance().onNavigationFailed(record.originEventId, "scroll_timeout");
+    }
 
     record.refresh();
     if (record.scrollSource == ScrollActionRecord.FOCUS && record.scrolledNodeCompat != null) {

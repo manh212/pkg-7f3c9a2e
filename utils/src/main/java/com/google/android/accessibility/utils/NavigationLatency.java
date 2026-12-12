@@ -1,11 +1,13 @@
 package com.google.android.accessibility.utils;
 
+import androidx.annotation.Nullable;
 import com.google.android.accessibility.utils.Performance.EventId;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.LongSupplier;
@@ -21,13 +23,27 @@ final class NavigationLatency {
     FIRST_SOUND_PCM, SOUND_SUBMITTED, SOUND_HEARD, CUE_REQUEST, CUE_DISPATCHED
   }
   private static final int MAX_LINKS = 1024;
+  private static final int MAX_SLOW_TURNS = 24;
+  private static final long SLOW_TURN_THRESHOLD_MS = 250L;
+  private static final Stage[] APP_BUCKET_STAGES = {
+    Stage.ACTION_RESULT,
+    Stage.RESPONSE,
+    Stage.COMPOSED,
+    Stage.AUDIO_SUBMITTED,
+    Stage.FIRST_SOUND_PCM,
+    Stage.SOUND_SUBMITTED,
+    Stage.SOUND_HEARD
+  };
   private final LongSupplier clock;
   private final Map<EventId, Trace> events = boundedMap();
   private final Map<String, Trace> utterances = boundedMap();
   private final Map<String, Statistics[]> statistics = new TreeMap<>();
   private final Map<String, Statistics[]> splitStatistics = new TreeMap<>();
+  private final Map<String, Statistics[]> appStatistics = new TreeMap<>();
+  private final Map<String, long[][]> appThresholds = new TreeMap<>();
   private final Map<String, long[][]> violations = new TreeMap<>();
   private final ArrayDeque<Trace> traces = new ArrayDeque<>();
+  private final ArrayDeque<String> slowTurns = new ArrayDeque<>();
   private final ArrayDeque<String> stalls = new ArrayDeque<>();
   private int nativePcmHits, nativePcmRequests, webPcmHits, webPcmRequests;
   private long sessionStarted;
@@ -95,6 +111,14 @@ final class NavigationLatency {
     boolean interrupted;
     boolean navigation;
     boolean web;
+    boolean slowRecorded;
+    @Nullable String sourcePackage;
+    @Nullable String targetPackage;
+    int sourceWindowId = -1;
+    int targetWindowId = -1;
+    int actionType = -1;
+    int searchDirection = -1;
+    int focusSource = -1;
     long motionEnd = -1;
     Trace(EventId origin) {
       this.origin = origin;
@@ -142,6 +166,122 @@ final class NavigationLatency {
   synchronized void markWeb(EventId eventId) {
     Trace trace = events.get(eventId);
     if (trace != null) trace.web = true;
+  }
+
+  synchronized void setContext(
+      @Nullable EventId eventId,
+      @Nullable CharSequence sourcePackage,
+      int windowId,
+      int actionType,
+      int searchDirection) {
+    Trace trace = events.get(eventId);
+    if (trace == null) return;
+    if (sourcePackage != null && sourcePackage.length() > 0) {
+      trace.sourcePackage = sourcePackage.toString();
+    }
+    if (windowId >= 0) {
+      trace.sourceWindowId = windowId;
+    }
+    trace.actionType = actionType;
+    trace.searchDirection = searchDirection;
+  }
+
+  synchronized void setTarget(
+      @Nullable EventId eventId,
+      @Nullable CharSequence targetPackage,
+      int windowId,
+      int focusSource) {
+    Trace trace = events.get(eventId);
+    if (trace == null) return;
+    if (targetPackage != null && targetPackage.length() > 0) {
+      trace.targetPackage = targetPackage.toString();
+    }
+    if (windowId >= 0) {
+      trace.targetWindowId = windowId;
+    }
+    trace.focusSource = focusSource;
+  }
+
+  static String appBucket(@Nullable CharSequence packageName) {
+    if (packageName == null || packageName.length() == 0) {
+      return "unknown";
+    }
+    String pkg = packageName.toString().toLowerCase(Locale.ROOT);
+    if ("com.google.android.googlequicksearchbox".equals(pkg)) {
+      return "google";
+    }
+    if (pkg.contains("nekogram") || pkg.contains("nekox")) {
+      return "nekogram";
+    }
+    if (pkg.startsWith("com.android.chrome") || pkg.startsWith("com.chrome.")) {
+      return "chrome";
+    }
+    if (pkg.contains("meridian") || pkg.contains("talkback") || pkg.contains("sandfly")) {
+      return "meridian";
+    }
+    if ("com.android.systemui".equals(pkg) || "android".equals(pkg) || pkg.startsWith("com.android.")) {
+      return "systemui";
+    }
+    return "other";
+  }
+
+  private static boolean isAppBucketStage(Stage stage) {
+    for (Stage candidate : APP_BUCKET_STAGES) {
+      if (candidate == stage) return true;
+    }
+    return false;
+  }
+
+  private void recordAppBucket(String bucket, Stage stage, long elapsed) {
+    Statistics[] bucketStats = appStatistics.computeIfAbsent(bucket, unused -> {
+      Statistics[] created = new Statistics[Stage.values().length];
+      for (int i = 0; i < created.length; i++) created[i] = new Statistics();
+      return created;
+    });
+    bucketStats[stage.ordinal()].increment(elapsed);
+    long[][] thresholds = appThresholds.computeIfAbsent(bucket, unused -> new long[Stage.values().length][3]);
+    if (elapsed > 250) thresholds[stage.ordinal()][0]++;
+    if (elapsed > 500) thresholds[stage.ordinal()][1]++;
+    if (elapsed > 1000) thresholds[stage.ordinal()][2]++;
+  }
+
+  private void recordSlowTurnIfNeeded(Trace trace, Stage stage, long elapsed) {
+    if (trace.slowRecorded || elapsed < SLOW_TURN_THRESHOLD_MS) return;
+    if (!(LatencyExperiments.Feature.DETAILED_METRICS.enabled()
+        || LatencyExperiments.Feature.TRACE.enabled())) {
+      return;
+    }
+    if (stage != Stage.AUDIO_SUBMITTED
+        && stage != Stage.SOUND_SUBMITTED
+        && stage != Stage.SOUND_HEARD
+        && stage != Stage.ACTION_RESULT) {
+      return;
+    }
+    trace.slowRecorded = true;
+    StringBuilder row = new StringBuilder();
+    row.append("uptime=").append(trace.origin.getEventTimeMs())
+        .append(" gesture=").append(AccessibilityServiceCompatUtils.gestureIdToString(trace.origin.getEventSubtype()))
+        .append(" src=").append(appBucket(trace.sourcePackage))
+        .append(" dst=").append(appBucket(trace.targetPackage != null ? trace.targetPackage : trace.sourcePackage))
+        .append(" win=").append(trace.sourceWindowId).append("->").append(trace.targetWindowId)
+        .append(" action=").append(trace.actionType)
+        .append(" dir=").append(trace.searchDirection)
+        .append(" focus_src=").append(trace.focusSource)
+        .append(" web=").append(trace.web)
+        .append(" outcome=").append(trace.outcome)
+        .append(" trigger=").append(stage)
+        .append(" elapsed_ms=").append(elapsed);
+    if (trace.motionEnd >= 0) {
+      row.append(" input_to_callback_ms=").append(trace.origin.getEventTimeMs() - trace.motionEnd);
+    }
+    for (Stage s : APP_BUCKET_STAGES) {
+      long val = trace.elapsed[s.ordinal()];
+      if (val >= 0) {
+        row.append(' ').append(s).append('=').append(val);
+      }
+    }
+    if (slowTurns.size() == MAX_SLOW_TURNS) slowTurns.removeFirst();
+    slowTurns.addLast(row.toString());
   }
 
   synchronized boolean hasNavigation(EventId eventId) {
@@ -262,6 +402,17 @@ final class NavigationLatency {
         return created;
       });
       splitValues[stage.ordinal()].increment(elapsed);
+      if (isAppBucketStage(stage)) {
+        String effectivePackage =
+            trace.targetPackage != null ? trace.targetPackage : trace.sourcePackage;
+        String app = appBucket(effectivePackage);
+        recordAppBucket(app, stage, elapsed);
+        recordAppBucket("ALL_WITH_GOOGLE", stage, elapsed);
+        if (!"google".equals(app)) {
+          recordAppBucket("ALL_WITHOUT_GOOGLE", stage, elapsed);
+        }
+      }
+      recordSlowTurnIfNeeded(trace, stage, elapsed);
     }
     if (LatencyExperiments.Feature.TRACE.enabled()) {
       long[][] counts = violations.computeIfAbsent(label, unused -> new long[Stage.values().length][2]);
@@ -273,9 +424,13 @@ final class NavigationLatency {
   void display(Logger logger) {
     Map<String, Statistics[]> values = new TreeMap<>();
     Map<String, Statistics[]> splitValues = new TreeMap<>();
+    Map<String, Statistics[]> appValues = new TreeMap<>();
+    Map<String, long[][]> appOverThresholds = new TreeMap<>();
     Map<String, long[][]> budgets = new TreeMap<>();
     List<String> rows = new ArrayList<>();
+    List<String> capturedSlowTurns = new ArrayList<>();
     List<String> capturedStalls;
+    boolean detailedEnabled = LatencyExperiments.Feature.DETAILED_METRICS.enabled();
     long started;
     String pcm;
     synchronized (this) {
@@ -295,6 +450,20 @@ final class NavigationLatency {
         Statistics[] copy = new Statistics[Stage.values().length];
         for (int i = 0; i < copy.length; i++) copy[i] = entry.getValue()[i].snapshot();
         splitValues.put(entry.getKey(), copy);
+      }
+      if (detailedEnabled) {
+        for (Map.Entry<String, Statistics[]> entry : appStatistics.entrySet()) {
+          Statistics[] copy = new Statistics[Stage.values().length];
+          for (int i = 0; i < copy.length; i++) copy[i] = entry.getValue()[i].snapshot();
+          appValues.put(entry.getKey(), copy);
+          long[][] counts = appThresholds.getOrDefault(entry.getKey(), new long[Stage.values().length][3]);
+          long[][] countsCopy = new long[counts.length][3];
+          for (int i = 0; i < counts.length; i++) countsCopy[i] = counts[i].clone();
+          appOverThresholds.put(entry.getKey(), countsCopy);
+        }
+      }
+      if (detailedEnabled || LatencyExperiments.Feature.TRACE.enabled()) {
+        capturedSlowTurns.addAll(slowTurns);
       }
       if (LatencyExperiments.Feature.TRACE.enabled()) {
         for (Trace trace : traces) {
@@ -359,6 +528,34 @@ final class NavigationLatency {
       logger.log("== Per-gesture latency trace (latest %d gestures) ==", rows.size());
       for (String row : rows) logger.log("%s", row);
     }
+    if (!appValues.isEmpty()) {
+      logger.log("== Navigation latency by app bucket (with/without Google) ==");
+      for (Map.Entry<String, Statistics[]> entry : appValues.entrySet()) {
+        long[][] thresholds = appOverThresholds.get(entry.getKey());
+        for (Stage stage : APP_BUCKET_STAGES) {
+          Statistics value = entry.getValue()[stage.ordinal()];
+          if (value.getCount() == 0) continue;
+          long[] over = thresholds[stage.ordinal()];
+          logger.log(
+              "APP_%s/%s: count=%d p50=%dms p90=%dms p99=%dms max=%dms >250=%d >500=%d >1000=%d",
+              entry.getKey(),
+              stage,
+              value.getCount(),
+              value.getPercentile(50),
+              value.getPercentile(90),
+              value.getPercentile(99),
+              value.getMaximum(),
+              over[0],
+              over[1],
+              over[2]);
+        }
+      }
+    }
+    if (!capturedSlowTurns.isEmpty()) {
+      logger.log("== Slow navigation turns (>= %d ms, max %d) ==",
+          SLOW_TURN_THRESHOLD_MS, MAX_SLOW_TURNS);
+      for (String slow : capturedSlowTurns) logger.log("%s", slow);
+    }
     if (!capturedStalls.isEmpty()) {
       logger.log("== Captured main-thread stalls ==");
       for (String stall : capturedStalls) logger.log("%s", stall);
@@ -375,8 +572,11 @@ final class NavigationLatency {
     statistics.clear();
     nativePcmHits = nativePcmRequests = webPcmHits = webPcmRequests = 0;
     splitStatistics.clear();
+    appStatistics.clear();
+    appThresholds.clear();
     violations.clear();
     traces.clear();
+    slowTurns.clear();
     stalls.clear();
     measurementActive = false;
     sessionStarted = clock.getAsLong();

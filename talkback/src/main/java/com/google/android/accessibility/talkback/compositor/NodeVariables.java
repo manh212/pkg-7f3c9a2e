@@ -37,7 +37,9 @@ import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.traversal.ReorderedChildrenIterator;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -140,6 +142,12 @@ class NodeVariables implements ParseTree.VariableDelegate {
   private final @Nullable Locale mUserPreferredLocale;
   private final GlobalVariables globalVariables;
 
+  // Per-event immutable node query caches (discarded automatically when NodeVariables ends).
+  private static final Object NULL_STRING_SENTINEL = new Object();
+  private @Nullable Map<Integer, Boolean> booleanCache;
+  private @Nullable Map<Integer, Integer> intCache;
+  private @Nullable Map<Integer, Object> stringCache;
+
   /**
    * Constructs a NodeVariables, which contains context variables to help generate feedback for an
    * accessibility event.
@@ -197,63 +205,102 @@ class NodeVariables implements ParseTree.VariableDelegate {
 
   @Override
   public boolean getBoolean(int variableId) {
-    return switch (variableId) {
-      case NODE_CHECKABLE -> mNode.isCheckable();
-      case NODE_ALLOW_WINDOW_CONTENT_CHANGE_ANNOUNCEMENT ->
-          WindowContentChangeAnnouncementFilter.shouldAnnounce(
-              mNode,
-              globalVariables.getTextChangeRateUnlimited(),
-              globalVariables.getEnableShortAndLongDurationsForSpecificApps());
-      case NODE_CHECKED -> mNode.isChecked();
-      case NODE_IS_VISIBLE -> AccessibilityNodeInfoUtils.isVisible(mNode);
+    if (variableId == NODE_ALLOW_WINDOW_CONTENT_CHANGE_ANNOUNCEMENT) {
+      return WindowContentChangeAnnouncementFilter.shouldAnnounce(
+          mNode,
+          globalVariables.getTextChangeRateUnlimited(),
+          globalVariables.getEnableShortAndLongDurationsForSpecificApps());
+    }
+    if (booleanCache != null) {
+      Boolean cached = booleanCache.get(variableId);
+      if (cached != null) {
+        return cached;
+      }
+    }
+    boolean value;
+    switch (variableId) {
+      case NODE_CHECKABLE -> value = mNode.isCheckable();
+      case NODE_CHECKED -> value = mNode.isChecked();
+      case NODE_IS_VISIBLE -> value = AccessibilityNodeInfoUtils.isVisible(mNode);
       case NODE_IS_ACCESSIBILITY_FOCUSABLE ->
-          AccessibilityNodeInfoUtils.isAccessibilityFocusable(mNode);
-      case NODE_IS_FOCUSED -> mNode.isFocused();
-      case NODE_IS_SHOWING_HINT -> mNode.isShowingHintText();
-      case NODE_IS_ACCESSIBILITY_FOCUSED -> mNode.isAccessibilityFocused();
+          value = AccessibilityNodeInfoUtils.isAccessibilityFocusable(mNode);
+      case NODE_IS_FOCUSED -> value = mNode.isFocused();
+      case NODE_IS_SHOWING_HINT -> value = mNode.isShowingHintText();
+      case NODE_IS_ACCESSIBILITY_FOCUSED -> value = mNode.isAccessibilityFocused();
       case NODE_SUPPORTS_ACTION_SET_SELECTION ->
-          AccessibilityNodeInfoUtils.supportsAction(
-              mNode, AccessibilityNodeInfoCompat.ACTION_SET_SELECTION);
-      case NODE_IS_PASSWORD -> mNode.isPassword();
+          value =
+              AccessibilityNodeInfoUtils.supportsAction(
+                  mNode, AccessibilityNodeInfoCompat.ACTION_SET_SELECTION);
+      case NODE_IS_PASSWORD -> value = mNode.isPassword();
       case NODE_SUPPORTS_ACTION_SELECT ->
-          AccessibilityNodeInfoUtils.supportsAction(
-              mNode, AccessibilityNodeInfoCompat.ACTION_SELECT);
-      case NODE_IS_ACTIONABLE -> AccessibilityNodeInfoUtils.isActionableForAccessibility(mNode);
-      case NODE_IS_ENABLED -> mNode.isEnabled();
-      case NODE_IS_SELECTED -> mNode.isSelected();
-      case NODE_IS_EXPANDABLE -> AccessibilityNodeInfoUtils.isExpandable(mNode);
-      case NODE_IS_COLLAPSIBLE -> AccessibilityNodeInfoUtils.isCollapsible(mNode);
+          value =
+              AccessibilityNodeInfoUtils.supportsAction(
+                  mNode, AccessibilityNodeInfoCompat.ACTION_SELECT);
+      case NODE_IS_ACTIONABLE ->
+          value = AccessibilityNodeInfoUtils.isActionableForAccessibility(mNode);
+      case NODE_IS_ENABLED -> value = mNode.isEnabled();
+      case NODE_IS_SELECTED -> value = mNode.isSelected();
+      case NODE_IS_EXPANDABLE -> value = AccessibilityNodeInfoUtils.isExpandable(mNode);
+      case NODE_IS_COLLAPSIBLE -> value = AccessibilityNodeInfoUtils.isCollapsible(mNode);
       case NODE_SUPPORTS_ACTION_SCROLL_BACKWARD ->
-          AccessibilityNodeInfoUtils.supportsAction(
-              mNode, AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD);
+          value =
+              AccessibilityNodeInfoUtils.supportsAction(
+                  mNode, AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD);
       case NODE_SUPPORTS_ACTION_SCROLL_FORWARD ->
-          AccessibilityNodeInfoUtils.supportsAction(
-              mNode, AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD);
-      case NODE_IS_CLICKABLE -> AccessibilityNodeInfoUtils.isClickable(mNode);
-      case NODE_IS_LONG_CLICKABLE -> AccessibilityNodeInfoUtils.isLongClickable(mNode);
-      case NODE_IS_HEADING -> AccessibilityNodeInfoUtils.isHeading(mNode);
-      case NODE_IS_CONTENT_INVALID -> mNode.isContentInvalid();
-      case NODE_IS_WEB_CONTAINER -> WebInterfaceUtils.isWebContainer(mNode);
-      case NODE_NEEDS_LABEL -> imageContents != null && imageContents.needsLabel(mNode);
+          value =
+              AccessibilityNodeInfoUtils.supportsAction(
+                  mNode, AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD);
+      case NODE_IS_CLICKABLE -> value = AccessibilityNodeInfoUtils.isClickable(mNode);
+      case NODE_IS_LONG_CLICKABLE -> value = AccessibilityNodeInfoUtils.isLongClickable(mNode);
+      case NODE_IS_HEADING -> value = AccessibilityNodeInfoUtils.isHeading(mNode);
+      case NODE_IS_CONTENT_INVALID -> value = mNode.isContentInvalid();
+      case NODE_IS_WEB_CONTAINER -> value = WebInterfaceUtils.isWebContainer(mNode);
+      case NODE_NEEDS_LABEL -> value = imageContents != null && imageContents.needsLabel(mNode);
       case NODE_IS_WITHIN_ACCESSIBILITY_FOCUS ->
-          AccessibilityNodeInfoUtils.isSelfOrAncestorFocused(mNode);
-      case NODE_WINDOW_IS_IME -> AccessibilityNodeInfoUtils.isKeyboard(mNode);
-      case NODE_LIFTS_TO_TYPE -> globalVariables != null && globalVariables.liftsToType(mNode);
+          value = AccessibilityNodeInfoUtils.isSelfOrAncestorFocused(mNode);
+      case NODE_WINDOW_IS_IME -> value = AccessibilityNodeInfoUtils.isKeyboard(mNode);
+      case NODE_LIFTS_TO_TYPE ->
+          value = globalVariables != null && globalVariables.liftsToType(mNode);
       case NODE_HAS_SPELLING_SUGGESTIONS ->
-          SpellChecker.withoutWaiting(
-              () -> !AccessibilityNodeInfoUtils.getSpellingSuggestions(mContext, mNode).isEmpty());
-      default -> mParentVariables.getBoolean(variableId);
-    };
+          value =
+              SpellChecker.withoutWaiting(
+                  () ->
+                      !AccessibilityNodeInfoUtils.getSpellingSuggestions(mContext, mNode)
+                          .isEmpty());
+      default -> {
+        return mParentVariables.getBoolean(variableId);
+      }
+    }
+    if (booleanCache == null) {
+      booleanCache = new HashMap<>(8);
+    }
+    booleanCache.put(variableId, value);
+    return value;
   }
 
   @Override
   public int getInteger(int variableId) {
-    return switch (variableId) {
-      case NODE_WINDOW_ID -> mNode.getWindowId();
-      case NODE_VISIBLE_CHILD_COUNT -> AccessibilityNodeInfoUtils.countVisibleChildren(mNode);
-      case NODE_TYPO_COUNT -> 0;
-      default -> mParentVariables.getInteger(variableId);
-    };
+    if (intCache != null) {
+      Integer cached = intCache.get(variableId);
+      if (cached != null) {
+        return cached;
+      }
+    }
+    int value;
+    switch (variableId) {
+      case NODE_WINDOW_ID -> value = mNode.getWindowId();
+      case NODE_VISIBLE_CHILD_COUNT ->
+          value = AccessibilityNodeInfoUtils.countVisibleChildren(mNode);
+      case NODE_TYPO_COUNT -> value = 0;
+      default -> {
+        return mParentVariables.getInteger(variableId);
+      }
+    }
+    if (intCache == null) {
+      intCache = new HashMap<>(4);
+    }
+    intCache.put(variableId, value);
+    return value;
   }
 
   @Override
@@ -278,57 +325,89 @@ class NodeVariables implements ParseTree.VariableDelegate {
 
   @Override
   public @Nullable CharSequence getString(int variableId) {
+    if (stringCache != null && stringCache.containsKey(variableId)) {
+      Object cached = stringCache.get(variableId);
+      return cached == NULL_STRING_SENTINEL ? null : (CharSequence) cached;
+    }
     CharSequence result;
-    return switch (variableId) {
+    switch (variableId) {
       case NODE_TEXT ->
-          AccessibilityNodeFeedbackUtils.getNodeText(mNode, mContext, globalVariables);
-      case NODE_HINT_DESCRIPTION -> AccessibilityNodeFeedbackUtils.getHintDescription(mNode);
+          result = AccessibilityNodeFeedbackUtils.getNodeText(mNode, mContext, globalVariables);
+      case NODE_HINT_DESCRIPTION ->
+          result = AccessibilityNodeFeedbackUtils.getHintDescription(mNode);
       case NODE_ERROR_TEXT ->
-          AccessibilityNodeFeedbackUtils.getAccessibilityNodeErrorText(mNode, mContext);
+          result = AccessibilityNodeFeedbackUtils.getAccessibilityNodeErrorText(mNode, mContext);
       case NODE_UNIQUE_TOOLTIP_TEXT ->
-          AccessibilityNodeFeedbackUtils.getUniqueTooltipText(mNode, mContext, globalVariables);
+          result =
+              AccessibilityNodeFeedbackUtils.getUniqueTooltipText(
+                  mNode, mContext, globalVariables);
       case NODE_CONTENT_DESCRIPTION ->
-          AccessibilityNodeFeedbackUtils.getNodeContentDescription(
-              mNode, mContext, globalVariables);
+          result =
+              AccessibilityNodeFeedbackUtils.getNodeContentDescription(
+                  mNode, mContext, globalVariables);
       case NODE_ROLE_DESCRIPTION ->
-          AccessibilityNodeFeedbackUtils.getNodeRoleDescription(mNode, mContext, globalVariables);
-      case NODE_ROLE_NAME -> AccessibilityNodeFeedbackUtils.getNodeRoleName(mNode, mContext);
-      case NODE_LABEL_TEXT -> AccessibilityNodeFeedbackUtils.getNodeLabelText(mNode, imageContents);
-      case NODE_VIEW_ID_TEXT -> AccessibilityNodeInfoUtils.getViewIdText(mNode);
-      case NODE_SELECTED_PAGE_TITLE -> AccessibilityNodeInfoUtils.getSelectedPageTitle(mNode);
+          result =
+              AccessibilityNodeFeedbackUtils.getNodeRoleDescription(
+                  mNode, mContext, globalVariables);
+      case NODE_ROLE_NAME ->
+          result = AccessibilityNodeFeedbackUtils.getNodeRoleName(mNode, mContext);
+      case NODE_LABEL_TEXT ->
+          result = AccessibilityNodeFeedbackUtils.getNodeLabelText(mNode, imageContents);
+      case NODE_VIEW_ID_TEXT -> result = AccessibilityNodeInfoUtils.getViewIdText(mNode);
+      case NODE_SELECTED_PAGE_TITLE ->
+          result = AccessibilityNodeInfoUtils.getSelectedPageTitle(mNode);
       case NODE_HINT_FOR_NODE_ACTIONS_HIGH_VERBOSITY ->
-          AccessibilityNodeFeedbackUtils.getHintForNodeActions(mNode, mContext, globalVariables);
+          result =
+              AccessibilityNodeFeedbackUtils.getHintForNodeActions(
+                  mNode, mContext, globalVariables);
       case NODE_STATE_DESCRIPTION ->
-          AccessibilityNodeFeedbackUtils.getNodeStateDescription(mNode, mContext, globalVariables);
+          result =
+              AccessibilityNodeFeedbackUtils.getNodeStateDescription(
+                  mNode, mContext, globalVariables);
       case NODE_CAPTION_TEXT ->
-          AccessibilityNodeFeedbackUtils.getNodeCaptionText(
-              mNode, mContext, imageContents, globalVariables);
+          result =
+              AccessibilityNodeFeedbackUtils.getNodeCaptionText(
+                  mNode, mContext, imageContents, globalVariables);
       case NODE_EDIT_TEXT_STATE ->
-          EditTextDescription.stateDescription(mNode, mContext, globalVariables);
+          result = EditTextDescription.stateDescription(mNode, mContext, globalVariables);
       case NODE_EDIT_TEXT_TEXT ->
-          EditTextDescription.nameDescription(mNode, mContext, imageContents, globalVariables);
+          result =
+              EditTextDescription.nameDescription(mNode, mContext, imageContents, globalVariables);
       case NODE_PAGER_PAGE_ROLE_DESCRIPTION ->
-          AccessibilityNodeFeedbackUtils.getPagerPageRoleDescription(
-              mNode, mContext, globalVariables);
+          result =
+              AccessibilityNodeFeedbackUtils.getPagerPageRoleDescription(
+                  mNode, mContext, globalVariables);
       case NODE_NOTIFY_DISABLED ->
-          AccessibilityNodeFeedbackUtils.getDisabledStateText(mNode, mContext);
+          result = AccessibilityNodeFeedbackUtils.getDisabledStateText(mNode, mContext);
       case NODE_NOTIFY_SELECTED ->
-          AccessibilityNodeFeedbackUtils.getSelectedStateText(mNode, mContext, globalVariables);
+          result =
+              AccessibilityNodeFeedbackUtils.getSelectedStateText(
+                  mNode, mContext, globalVariables);
       case NODE_NOTIFY_COLLAPSED_OR_EXPANDED ->
-          AccessibilityNodeFeedbackUtils.getCollapsedOrExpandedStateText(mNode, mContext);
+          result = AccessibilityNodeFeedbackUtils.getCollapsedOrExpandedStateText(mNode, mContext);
       case NODE_TEXT_OR_LABEL ->
-          AccessibilityNodeFeedbackUtils.getNodeTextOrLabelDescription(
-              mNode, mContext, imageContents, globalVariables);
+          result =
+              AccessibilityNodeFeedbackUtils.getNodeTextOrLabelDescription(
+                  mNode, mContext, imageContents, globalVariables);
       case NODE_TEXT_OR_LABEL_OR_ID ->
-          AccessibilityNodeFeedbackUtils.getNodeTextOrLabelOrIdDescription(
-              mNode, mContext, imageContents, globalVariables);
+          result =
+              AccessibilityNodeFeedbackUtils.getNodeTextOrLabelOrIdDescription(
+                  mNode, mContext, imageContents, globalVariables);
       case NODE_UNLABELLED_DESCRIPTION ->
-          AccessibilityNodeFeedbackUtils.getUnlabelledNodeDescription(
-              mRole, mNode, mContext, imageContents, globalVariables);
+          result =
+              AccessibilityNodeFeedbackUtils.getUnlabelledNodeDescription(
+                  mRole, mNode, mContext, imageContents, globalVariables);
       case NODE_ENABLED_STATE ->
-          AccessibilityNodeFeedbackUtils.getAccessibilityEnabledState(mNode, mContext);
-      default -> mParentVariables.getString(variableId);
-    };
+          result = AccessibilityNodeFeedbackUtils.getAccessibilityEnabledState(mNode, mContext);
+      default -> {
+        return mParentVariables.getString(variableId);
+      }
+    }
+    if (stringCache == null) {
+      stringCache = new HashMap<>(8);
+    }
+    stringCache.put(variableId, result == null ? NULL_STRING_SENTINEL : result);
+    return result;
   }
 
   @Override
@@ -341,7 +420,18 @@ class NodeVariables implements ParseTree.VariableDelegate {
         return mNode.getLiveRegion();
       }
       case NODE_WINDOW_TYPE -> {
-        return AccessibilityNodeInfoUtils.getWindowType(mNode);
+        if (intCache != null) {
+          Integer cached = intCache.get(NODE_WINDOW_TYPE);
+          if (cached != null) {
+            return cached;
+          }
+        }
+        int windowType = AccessibilityNodeInfoUtils.getWindowType(mNode);
+        if (intCache == null) {
+          intCache = new HashMap<>(4);
+        }
+        intCache.put(NODE_WINDOW_TYPE, windowType);
+        return windowType;
       }
       case NODE_RANGE_INFO_TYPE -> {
         RangeInfoCompat rangeInfo = mNode.getRangeInfo();

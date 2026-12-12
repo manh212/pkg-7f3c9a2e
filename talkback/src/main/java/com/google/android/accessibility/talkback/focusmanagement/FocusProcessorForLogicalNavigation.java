@@ -239,6 +239,88 @@ public class FocusProcessorForLogicalNavigation {
   private static final long MAX_FILLS_LIST_SETTLE_MS = 32L;
   private int navigationSerial;
 
+  /**
+   * Tracks desired rapid-swipe steps versus Android-confirmed focus steps within a single window
+   * and direction, resetting immediately on direction reversal or window change.
+   */
+  @VisibleForTesting
+  static final class SwipeStepTracker {
+    static final long SESSION_TIMEOUT_MS = 1200L;
+
+    private int windowId = -1;
+    private int direction = TraversalStrategy.SEARCH_FOCUS_UNKNOWN;
+    private int desiredSteps = 0;
+    private int confirmedSteps = 0;
+    private long lastEventTimeMs = 0L;
+
+    int recordSwipe(int currentWindowId, int searchDirection, long nowMs) {
+      if (currentWindowId != windowId
+          || direction != searchDirection
+          || (lastEventTimeMs > 0L && nowMs >= lastEventTimeMs
+              && (nowMs - lastEventTimeMs) > SESSION_TIMEOUT_MS)) {
+        windowId = currentWindowId;
+        direction = searchDirection;
+        desiredSteps = 0;
+        confirmedSteps = 0;
+      }
+      desiredSteps++;
+      lastEventTimeMs = nowMs;
+      return pendingSteps();
+    }
+
+    void confirmStep(int targetWindowId, int searchDirection, long nowMs) {
+      if (targetWindowId != windowId) {
+        windowId = targetWindowId;
+        direction = searchDirection;
+        desiredSteps = 0;
+        confirmedSteps = 0;
+        lastEventTimeMs = nowMs;
+        return;
+      }
+      if (direction == searchDirection && confirmedSteps < desiredSteps) {
+        confirmedSteps++;
+        lastEventTimeMs = nowMs;
+      }
+    }
+
+    static boolean isOpposite(int firstDirection, int secondDirection) {
+      return (firstDirection == TraversalStrategy.SEARCH_FOCUS_FORWARD
+              && secondDirection == TraversalStrategy.SEARCH_FOCUS_BACKWARD)
+          || (firstDirection == TraversalStrategy.SEARCH_FOCUS_BACKWARD
+              && secondDirection == TraversalStrategy.SEARCH_FOCUS_FORWARD)
+          || (firstDirection == TraversalStrategy.SEARCH_FOCUS_UP
+              && secondDirection == TraversalStrategy.SEARCH_FOCUS_DOWN)
+          || (firstDirection == TraversalStrategy.SEARCH_FOCUS_DOWN
+              && secondDirection == TraversalStrategy.SEARCH_FOCUS_UP)
+          || (firstDirection == TraversalStrategy.SEARCH_FOCUS_LEFT
+              && secondDirection == TraversalStrategy.SEARCH_FOCUS_RIGHT)
+          || (firstDirection == TraversalStrategy.SEARCH_FOCUS_RIGHT
+              && secondDirection == TraversalStrategy.SEARCH_FOCUS_LEFT);
+    }
+
+    boolean isStaleCallback(int callbackWindowId, int callbackDirection) {
+      if (windowId != -1 && callbackWindowId != -1 && callbackWindowId != windowId) {
+        return true;
+      }
+      return direction != TraversalStrategy.SEARCH_FOCUS_UNKNOWN
+          && isOpposite(direction, callbackDirection);
+    }
+
+    int pendingSteps() {
+      return Math.max(0, desiredSteps - confirmedSteps);
+    }
+
+    void reset() {
+      windowId = -1;
+      direction = TraversalStrategy.SEARCH_FOCUS_UNKNOWN;
+      desiredSteps = 0;
+      confirmedSteps = 0;
+      lastEventTimeMs = 0L;
+    }
+  }
+
+  private final SwipeStepTracker swipeStepTracker = new SwipeStepTracker();
+
   // A consumed scroll callback can still have its focus search posted for the next frame.
 
   /** The serial of a scroll search still to run, or -1. */
@@ -952,6 +1034,22 @@ public class FocusProcessorForLogicalNavigation {
         Performance.getInstance().onNavigationFailed(eventId, "order_queue_full");
         return false;
       }
+      if (navigationAction != null
+          && navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
+          && !orderQueue.isEmpty()
+          && orderQueue.peekLast().action() != null
+          && isOppositeDirection(
+              orderQueue.peekLast().action().searchDirection, navigationAction.searchDirection)) {
+        while (!orderQueue.isEmpty()
+            && orderQueue.peekLast().action() != null
+            && isOppositeDirection(
+                orderQueue.peekLast().action().searchDirection, navigationAction.searchDirection)) {
+          PendingNavigation dropped = orderQueue.removeLast();
+          Performance.getInstance().onNavigationFailed(dropped.eventId(), "direction_reversed");
+        }
+        swipeStepTracker.reset();
+        Performance.getInstance().onNavigationDetail(eventId, "direction_reversal", 1);
+      }
       orderQueue.addLast(new PendingNavigation(navigationAction, eventId));
       Performance.getInstance().onNavigationDetail(eventId, "order_queue_depth", orderQueue.size());
       return true;
@@ -973,6 +1071,21 @@ public class FocusProcessorForLogicalNavigation {
       Performance.getInstance().onNavigationFailed(eventId, "no_pivot");
       LogUtils.w(TAG, "Cannot find pivot node for %s", navigationAction);
       return false;
+    }
+    Performance.getInstance().onNavigationContext(
+        eventId,
+        pivot.getPackageName(),
+        pivot.getWindowId(),
+        navigationAction.actionType,
+        navigationAction.searchDirection);
+    if (navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION) {
+      int pendingSteps =
+          swipeStepTracker.recordSwipe(
+              pivot.getWindowId(), navigationAction.searchDirection, SystemClock.uptimeMillis());
+      if (pendingSteps > 0) {
+        Performance.getInstance()
+            .onNavigationDetail(eventId, "swipe_pending_steps", pendingSteps);
+      }
     }
     if (isMoveToNextOrPreviousItem(navigationAction)
         && TraversalStrategyUtils.getLogicalDirection(
@@ -1051,6 +1164,20 @@ public class FocusProcessorForLogicalNavigation {
         || (deferredNavigations.isEmpty() && !isSwipeScrollPending())) {
       return false;
     }
+    if (!deferredNavigations.isEmpty()
+        && isOppositeDirection(
+            deferredNavigations.peekLast().first.searchDirection,
+            navigationAction.searchDirection)) {
+      while (!deferredNavigations.isEmpty()
+          && isOppositeDirection(
+              deferredNavigations.peekLast().first.searchDirection,
+              navigationAction.searchDirection)) {
+        Pair<NavigationAction, EventId> dropped = deferredNavigations.removeLast();
+        Performance.getInstance().onNavigationFailed(dropped.second, "direction_reversed");
+      }
+      swipeStepTracker.reset();
+      Performance.getInstance().onNavigationDetail(eventId, "direction_reversal", 1);
+    }
     if (deferredNavigations.size() >= MAX_DEFERRED_NAVIGATIONS) {
       Performance.getInstance().onNavigationFailed(eventId, "scroll_queue_full");
       LogUtils.d(TAG, "Dropping a swipe: %d swipes already wait.", MAX_DEFERRED_NAVIGATIONS);
@@ -1063,6 +1190,16 @@ public class FocusProcessorForLogicalNavigation {
       scheduleQueuedSwipes(FRAME_MS);
     }
     return true;
+  }
+
+  @VisibleForTesting
+  static boolean isOppositeDirection(int firstDirection, int secondDirection) {
+    return (firstDirection == SEARCH_FOCUS_FORWARD && secondDirection == SEARCH_FOCUS_BACKWARD)
+        || (firstDirection == SEARCH_FOCUS_BACKWARD && secondDirection == SEARCH_FOCUS_FORWARD)
+        || (firstDirection == SEARCH_FOCUS_LEFT && secondDirection == SEARCH_FOCUS_RIGHT)
+        || (firstDirection == SEARCH_FOCUS_RIGHT && secondDirection == SEARCH_FOCUS_LEFT)
+        || (firstDirection == SEARCH_FOCUS_UP && secondDirection == SEARCH_FOCUS_DOWN)
+        || (firstDirection == SEARCH_FOCUS_DOWN && secondDirection == SEARCH_FOCUS_UP);
   }
 
   /** Whether a swipe's scroll is still to focus the next item. */
@@ -2777,8 +2914,9 @@ public class FocusProcessorForLogicalNavigation {
       orderPending = true;
       boolean attemptedWebAction = htmlActionFailed;
       AccessibilityNodeInfoCompat savedPivot = AccessibilityNodeInfoCompat.obtain(pivot);
-      boolean bounded = canUseLiveOrder && !ignoreDescendantsOfPivot && !htmlActionFailed
-          && !buildAfterSlowPrediction && TraversalTreeCache.getBurstLiveAnswerEnabled()
+      boolean canFallbackLive = canUseLiveOrder && !ignoreDescendantsOfPivot && !htmlActionFailed
+          && !buildAfterSlowPrediction;
+      boolean bounded = canFallbackLive && TraversalTreeCache.getBurstLiveAnswerEnabled()
           && TraversalTreeCache.inNavigationBurst();
       int initialWindow = activeNavigationWindow();
       java.util.function.Consumer<AsyncTraversalOrder.Result> resume = result -> {
@@ -2793,10 +2931,14 @@ public class FocusProcessorForLogicalNavigation {
           return;
         }
         resumingOrder = true;
-        resumeLive = bounded && result != AsyncTraversalOrder.Result.READY;
+        // Avoid waiting on an async order build and then blocking the main thread with a second
+        // full-tree rebuild in the same turn when live traversal can answer safely.
+        resumeLive = canFallbackLive && result != AsyncTraversalOrder.Result.READY;
         try {
           Performance.getInstance().onNavigationDetail(eventId, "order_async_fallback",
               result == AsyncTraversalOrder.Result.READY ? 0 : 1);
+          Performance.getInstance().onNavigationDetail(eventId, "order_async_live_fallback",
+              resumeLive ? 1 : 0);
           AccessibilityNodeInfoCompat resumePivot = result == AsyncTraversalOrder.Result.READY
               ? savedPivot : getPivotNodeForNavigationAction(navigationAction);
           if (resumePivot != null && resumePivot.getWindowId() != savedPivot.getWindowId()) {
@@ -4413,6 +4555,13 @@ public class FocusProcessorForLogicalNavigation {
       // Should the focused item go away, the next swipe goes on from its place, not from the place
       // of the item this swipe started from.
       TraversalTreeCache.rememberPivot(target);
+      if (navigationAction != null
+          && navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION) {
+        swipeStepTracker.confirmStep(
+            target != null ? target.getWindowId() : -1,
+            navigationAction.searchDirection,
+            SystemClock.uptimeMillis());
+      }
     }
     return focused;
   }
@@ -5439,6 +5588,7 @@ public class FocusProcessorForLogicalNavigation {
       scrollCallback = null;
     }
     Performance.getInstance().onNavigationStage(track.eventId, "SCROLL_TARGET");
+    Performance.getInstance().onNavigationDetail(track.eventId, "scroll_fast_target_ms", elapsed);
     scheduleQueuedSwipes(0);
     int serial = navigationSerial;
     int startDeltaSum = scrollStartDeltaSumY;

@@ -20,8 +20,18 @@ final class NavigationProbe {
   private static final int[] CHECKS_MS = {24, 72, 156, 272};
   private static final AtomicInteger windows = new AtomicInteger();
   private static final AtomicInteger ready = new AtomicInteger();
+  private static final AtomicInteger winCancelled = new AtomicInteger();
+  private static final AtomicInteger winTimeout = new AtomicInteger();
+  private static final AtomicInteger winNotProbing = new AtomicInteger();
+  private static final AtomicInteger winConfirmRejected = new AtomicInteger();
+  private static final AtomicInteger winConfirmTotalMs = new AtomicInteger();
   private static final AtomicInteger web = new AtomicInteger();
   private static final AtomicInteger warmed = new AtomicInteger();
+  private static final AtomicInteger webCancelled = new AtomicInteger();
+  private static final AtomicInteger webNoFocus = new AtomicInteger();
+  private static final AtomicInteger webNotNew = new AtomicInteger();
+  private static final AtomicInteger webExpired = new AtomicInteger();
+  private static final AtomicInteger webWarmTotalMs = new AtomicInteger();
   private static final AtomicInteger failed = new AtomicInteger();
   private final Handler main = new Handler(Looper.getMainLooper());
   private volatile int generation;
@@ -29,7 +39,14 @@ final class NavigationProbe {
 
   static String summary() {
     return "Window probes=" + windows + " confirmed=" + ready
-        + " web probes=" + web + " warmed=" + warmed + " failures=" + failed;
+        + " (cancelled=" + winCancelled + " timeout=" + winTimeout
+        + " not_probing=" + winNotProbing + " rejected=" + winConfirmRejected
+        + " confirm_ms=" + winConfirmTotalMs + ")"
+        + " web probes=" + web + " warmed=" + warmed
+        + " (cancelled=" + webCancelled + " no_focus=" + webNoFocus
+        + " not_new=" + webNotNew + " expired=" + webExpired
+        + " warm_ms=" + webWarmTotalMs + ")"
+        + " failures=" + failed;
   }
 
   void cancel() {
@@ -64,10 +81,33 @@ final class NavigationProbe {
     worker.execute(() -> {
       AccessibilityNodeInfo focus = null;
       try {
-        if (!current(token, generation, SystemClock.uptimeMillis() - started, 28)) return;
+        long preElapsed = SystemClock.uptimeMillis() - started;
+        if (token != generation) {
+          webCancelled.incrementAndGet();
+          return;
+        }
+        if (preElapsed < 0 || preElapsed >= 28) {
+          webExpired.incrementAndGet();
+          return;
+        }
         focus = service.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
-        if (focus == null || !current(token, generation, SystemClock.uptimeMillis() - started, 35)
-            || !isNewWebFocus(copy, AccessibilityNodeInfoCompat.wrap(focus))) return;
+        long postElapsed = SystemClock.uptimeMillis() - started;
+        if (token != generation) {
+          webCancelled.incrementAndGet();
+          return;
+        }
+        if (focus == null) {
+          webNoFocus.incrementAndGet();
+          return;
+        }
+        if (postElapsed < 0 || postElapsed >= 35) {
+          webExpired.incrementAndGet();
+          return;
+        }
+        if (!isNewWebFocus(copy, AccessibilityNodeInfoCompat.wrap(focus))) {
+          webNotNew.incrementAndGet();
+          return;
+        }
         if (Build.VERSION.SDK_INT >= 33) {
           AccessibilityNodeInfo parent = focus.getParent(AccessibilityNodeInfo.FLAG_PREFETCH_ANCESTORS);
           if (parent != null) parent.recycle();
@@ -79,7 +119,12 @@ final class NavigationProbe {
             if (child != null) child.recycle();
           }
         }
-        if (token == generation) warmed.incrementAndGet();
+        if (token == generation) {
+          warmed.incrementAndGet();
+          webWarmTotalMs.addAndGet((int) Math.max(0L, SystemClock.uptimeMillis() - started));
+        } else {
+          webCancelled.incrementAndGet();
+        }
       } catch (RuntimeException unavailable) {
         failed.incrementAndGet();
       } finally {
@@ -98,10 +143,25 @@ final class NavigationProbe {
 
   private void check(TalkBackService service, int previous, long started, EventId eventId,
       int token, int step) {
-    if (step == CHECKS_MS.length || token != generation) return;
+    if (token != generation) {
+      winCancelled.incrementAndGet();
+      return;
+    }
+    if (step == CHECKS_MS.length) {
+      winTimeout.incrementAndGet();
+      return;
+    }
     long delay = Math.max(0L, started + CHECKS_MS[step] - SystemClock.uptimeMillis());
     worker.schedule(() -> {
-      if (!current(token, generation, SystemClock.uptimeMillis() - started, 320)) return;
+      long workerElapsed = SystemClock.uptimeMillis() - started;
+      if (token != generation) {
+        winCancelled.incrementAndGet();
+        return;
+      }
+      if (workerElapsed < 0 || workerElapsed >= 320) {
+        winTimeout.incrementAndGet();
+        return;
+      }
       int found = -1;
       AccessibilityNodeInfo root = null;
       try {
@@ -115,11 +175,26 @@ final class NavigationProbe {
       }
       final int candidate = found;
       main.post(() -> {
-        if (!current(token, generation, SystemClock.uptimeMillis() - started, 350)
-            || !service.probingWindow(previous)) return;
-        if (candidate >= 0 && service.confirmWindow(previous, candidate, started, eventId)) {
-          ready.incrementAndGet();
+        long mainElapsed = SystemClock.uptimeMillis() - started;
+        if (token != generation) {
+          winCancelled.incrementAndGet();
           return;
+        }
+        if (mainElapsed < 0 || mainElapsed >= 350) {
+          winTimeout.incrementAndGet();
+          return;
+        }
+        if (!service.probingWindow(previous)) {
+          winNotProbing.incrementAndGet();
+          return;
+        }
+        if (candidate >= 0) {
+          if (service.confirmWindow(previous, candidate, started, eventId)) {
+            ready.incrementAndGet();
+            winConfirmTotalMs.addAndGet((int) Math.max(0L, SystemClock.uptimeMillis() - started));
+            return;
+          }
+          winConfirmRejected.incrementAndGet();
         }
         check(service, previous, started, eventId, token, step + 1);
       });

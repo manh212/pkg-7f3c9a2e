@@ -249,8 +249,86 @@ public class ScreenFeedbackManager
     }
   }
 
+  static final class TransitionSpeechDeduplicator {
+    static final long DEDUP_WINDOW_MS = 600L;
+
+    private long lastTransitionId = 0L;
+    private int lastWindowId = WINDOW_ID_NONE;
+    private String lastNormalizedText = "";
+    private long lastSpokenTimeMs = -1L;
+
+    void clear() {
+      lastTransitionId = 0L;
+      lastWindowId = WINDOW_ID_NONE;
+      lastNormalizedText = "";
+      lastSpokenTimeMs = -1L;
+    }
+
+    static String normalize(@Nullable CharSequence text) {
+      if (text == null) {
+        return "";
+      }
+      StringBuilder sb = new StringBuilder(text.length());
+      boolean prevSpace = true;
+      for (int i = 0; i < text.length(); i++) {
+        char ch = text.charAt(i);
+        if (Character.isWhitespace(ch) || Character.isSpaceChar(ch)) {
+          if (!prevSpace) {
+            sb.append(' ');
+            prevSpace = true;
+          }
+        } else if (Character.getType(ch) != Character.FORMAT) {
+          sb.append(Character.toLowerCase(ch));
+          prevSpace = false;
+        }
+      }
+      int len = sb.length();
+      if (len > 0 && sb.charAt(len - 1) == ' ') {
+        sb.setLength(len - 1);
+      }
+      return sb.toString();
+    }
+
+    boolean shouldSuppress(
+        long transitionId,
+        int windowId,
+        @Nullable CharSequence text,
+        boolean userInitiated,
+        boolean importantAlert,
+        long nowMs) {
+      if (userInitiated || importantAlert) {
+        if (userInitiated) {
+          clear();
+        }
+        return false;
+      }
+      if (transitionId <= 0L || windowId == WINDOW_ID_NONE) {
+        return false;
+      }
+      String normalized = normalize(text);
+      if (normalized.isEmpty()) {
+        return false;
+      }
+      if (transitionId == lastTransitionId
+          && windowId == lastWindowId
+          && lastSpokenTimeMs >= 0L
+          && nowMs >= lastSpokenTimeMs
+          && (nowMs - lastSpokenTimeMs) <= DEDUP_WINDOW_MS
+          && normalized.equals(lastNormalizedText)) {
+        return true;
+      }
+      lastTransitionId = transitionId;
+      lastWindowId = windowId;
+      lastNormalizedText = normalized;
+      lastSpokenTimeMs = nowMs;
+      return false;
+    }
+  }
+
   private final WindowCue windowCue = new WindowCue();
   private static final WindowSpeech windowSpeech = new WindowSpeech();
+  private static final TransitionSpeechDeduplicator transitionSpeechDeduplicator =
+      new TransitionSpeechDeduplicator();
 
   private final Runnable expireWindowSpeech = windowSpeech::clear;
 
@@ -265,10 +343,29 @@ public class ScreenFeedbackManager
   private static volatile int manualHomeFocus;
   private static volatile int automaticHomeFocus;
   private static volatile int repeatedHomeFocus;
+  private static volatile int transitionDedupSuppressed;
 
   public static String homeSpeechSummary() {
     return "Home transition focus manual=" + manualHomeFocus
-        + " automatic=" + automaticHomeFocus + " suppressed=" + repeatedHomeFocus;
+        + " automatic=" + automaticHomeFocus
+        + " suppressed=" + repeatedHomeFocus
+        + " transition_dedup_suppressed=" + transitionDedupSuppressed;
+  }
+
+  public static boolean shouldSuppressTransitionDuplicate(
+      int windowId, @Nullable CharSequence text, boolean userInitiated, boolean importantAlert) {
+    boolean suppressed =
+        transitionSpeechDeduplicator.shouldSuppress(
+            WindowEventInterpreter.getCurrentTransitionId(),
+            windowId,
+            text,
+            userInitiated,
+            importantAlert,
+            SystemClock.uptimeMillis());
+    if (suppressed) {
+      transitionDedupSuppressed++;
+    }
+    return suppressed;
   }
 
   public static boolean repeatedHomeSpeech(
@@ -296,6 +393,7 @@ public class ScreenFeedbackManager
 
   public void onWindowCommand(long started, @Nullable EventId eventId) {
     windowSpeech.clear();
+    transitionSpeechDeduplicator.clear();
     if (pipeline.returnFeedback(eventId,
         com.google.android.accessibility.talkback.Feedback.sound(
                 com.google.android.accessibility.utils.R.raw.window_state)
@@ -338,6 +436,7 @@ public class ScreenFeedbackManager
       }
       case AccessibilityEvent.TYPE_TOUCH_INTERACTION_START -> {
         windowSpeech.clear();
+        transitionSpeechDeduplicator.clear();
         windowCue.cancelCommand();
         userInputTime = event.getEventTime();
         return;

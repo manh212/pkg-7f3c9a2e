@@ -644,6 +644,13 @@ public final class AccessibilityFocusActionHistory {
     if (result != null) {
       Performance performance = Performance.getInstance();
       performance.linkFeedbackEvent(performance.toEventId(event), result.getOriginEventId());
+      CharSequence targetPackage =
+          event.getPackageName() != null ? event.getPackageName() : eventNode.getPackageName();
+      performance.onNavigationTarget(
+          result.getOriginEventId(),
+          targetPackage,
+          event.getWindowId(),
+          result.getExtraInfo().sourceAction);
     }
     return result;
   }

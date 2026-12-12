@@ -166,4 +166,65 @@ public class AutoScrollActorRecordTest {
 
     assertEquals(firstRecord, actor.stateReader.getFinishedScrollActionRecord());
   }
+
+  @Test
+  public void duplicateZeroAttemptFocusScrollWhileActiveIsDeduplicated() {
+    ShadowSystemClock.advanceBy(30_000, TimeUnit.MILLISECONDS);
+    AutoScrollActor actor = new AutoScrollActor();
+    int[] feedbackCount = {0};
+    actor.setPipeline(feedback -> {
+      feedbackCount[0]++;
+      return true;
+    });
+
+    AccessibilityNodeInfo listRaw = AccessibilityNodeInfo.obtain();
+    listRaw.setScrollable(true);
+    AccessibilityNodeInfoCompat list = AccessibilityNodeInfoCompat.wrap(listRaw);
+
+    assertTrue(
+        actor.scroll(
+            ScrollActionRecord.ACTION_AUTO_SCROLL,
+            /* node= */ null,
+            list,
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,
+            ScrollActionRecord.FOCUS,
+            ScrollTimeout.SCROLL_TIMEOUT_LONG,
+            /* autoScrollAttempt= */ 0,
+            Bundle.EMPTY,
+            /* autoScrollChecker= */ null,
+            /* eventId= */ null));
+    assertEquals(1, feedbackCount[0]);
+
+    // A duplicate zero-attempt focus scroll on the same list within 250 ms while still active
+    // must be deduplicated without sending a second framework scroll action.
+    ShadowSystemClock.advanceBy(40, TimeUnit.MILLISECONDS);
+    assertTrue(
+        actor.scroll(
+            ScrollActionRecord.ACTION_AUTO_SCROLL,
+            /* node= */ null,
+            list,
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,
+            ScrollActionRecord.FOCUS,
+            ScrollTimeout.SCROLL_TIMEOUT_LONG,
+            /* autoScrollAttempt= */ 0,
+            Bundle.EMPTY,
+            /* autoScrollChecker= */ null,
+            /* eventId= */ null));
+    assertEquals(1, feedbackCount[0]);
+
+    // An explicit retry (autoScrollAttempt=1) is still allowed.
+    assertTrue(
+        actor.scroll(
+            ScrollActionRecord.ACTION_AUTO_SCROLL,
+            /* node= */ null,
+            list,
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,
+            ScrollActionRecord.FOCUS,
+            ScrollTimeout.SCROLL_TIMEOUT_LONG,
+            /* autoScrollAttempt= */ 1,
+            Bundle.EMPTY,
+            /* autoScrollChecker= */ null,
+            /* eventId= */ null));
+    assertEquals(2, feedbackCount[0]);
+  }
 }

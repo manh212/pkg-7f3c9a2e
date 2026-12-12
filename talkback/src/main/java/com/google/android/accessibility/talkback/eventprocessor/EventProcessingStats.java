@@ -2,10 +2,14 @@ package com.google.android.accessibility.talkback.eventprocessor;
 
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
+import androidx.annotation.Nullable;
+import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.Performance;
+import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 public final class EventProcessingStats {
   private static final int MAX_ROWS = 128;
@@ -13,10 +17,132 @@ public final class EventProcessingStats {
   private static long startedAt = SystemClock.uptimeMillis();
   private static int maximumQueueDepth;
 
+  private static final int MAX_SLOW_HOVERS = 24;
+  private static final long SLOW_HOVER_THRESHOLD_MS = 100L;
+
   private static long webFocusCount;
   private static long precedingCount;
   private static long precedingMs;
   private static long precedingMaxMs;
+
+  private static long hoverSourceCount;
+  private static long hoverSourceTotalMs;
+  private static long hoverSourceMaxMs;
+  private static long hoverResolveCount;
+  private static long hoverResolveTotalMs;
+  private static long hoverResolveMaxMs;
+  private static long hoverPendingFlushCount;
+  private static long hoverPendingFlushTotalMs;
+  private static long hoverPendingFlushMaxMs;
+  private static long hoverDispatchCount;
+  private static long hoverDispatchTotalMs;
+  private static long hoverDispatchMaxMs;
+  private static long hoverExitMismatchSkipped;
+  private static long hoverQueueDroppedOverload;
+  private static final ArrayDeque<String> slowHovers = new ArrayDeque<>();
+
+  private static final class QueueSummary {
+    long dequeued;
+    long waitTotalMs;
+    long waitMaxMs;
+    long serviceMaxMs;
+  }
+
+  private static boolean hoverStatsEnabled() {
+    return Performance.getInstance().getComputeStatsEnabled()
+        || LatencyExperiments.Feature.DETAILED_METRICS.enabled();
+  }
+
+  private static String packageBucket(@Nullable CharSequence packageName) {
+    if (packageName == null || packageName.length() == 0 || "null".contentEquals(packageName)) {
+      return "unknown";
+    }
+    String pkg = packageName.toString().toLowerCase(Locale.ROOT);
+    if ("com.google.android.googlequicksearchbox".equals(pkg)) {
+      return "google";
+    }
+    if (pkg.contains("nekogram") || pkg.contains("nekox")) {
+      return "nekogram";
+    }
+    if (pkg.startsWith("com.android.chrome") || pkg.startsWith("com.chrome.")) {
+      return "chrome";
+    }
+    if (pkg.contains("meridian") || pkg.contains("talkback") || pkg.contains("sandfly")) {
+      return "meridian";
+    }
+    if ("com.android.systemui".equals(pkg) || "android".equals(pkg) || pkg.startsWith("com.android.")) {
+      return "systemui";
+    }
+    return "other";
+  }
+
+  public static synchronized void recordHoverTiming(
+      @Nullable CharSequence packageName,
+      int windowId,
+      long sessionId,
+      int seq,
+      String phase,
+      int nodeHash,
+      long sourceMs,
+      long resolveMs,
+      long flushMs,
+      long dispatchMs,
+      long totalMs) {
+    if (!hoverStatsEnabled()) return;
+    if (sourceMs >= 0) {
+      hoverSourceCount++;
+      hoverSourceTotalMs += sourceMs;
+      hoverSourceMaxMs = Math.max(hoverSourceMaxMs, sourceMs);
+    }
+    if (resolveMs >= 0) {
+      hoverResolveCount++;
+      hoverResolveTotalMs += resolveMs;
+      hoverResolveMaxMs = Math.max(hoverResolveMaxMs, resolveMs);
+    }
+    if (flushMs >= 0) {
+      hoverPendingFlushCount++;
+      hoverPendingFlushTotalMs += flushMs;
+      hoverPendingFlushMaxMs = Math.max(hoverPendingFlushMaxMs, flushMs);
+    }
+    if (dispatchMs >= 0) {
+      hoverDispatchCount++;
+      hoverDispatchTotalMs += dispatchMs;
+      hoverDispatchMaxMs = Math.max(hoverDispatchMaxMs, dispatchMs);
+    }
+    if (totalMs >= SLOW_HOVER_THRESHOLD_MS) {
+      String entry = String.format(
+          Locale.ROOT,
+          "uptime=%d app=%s win=%d session=%d seq=%d phase=%s node=#%08x total=%dms src=%d resolve=%d flush=%d dispatch=%d",
+          SystemClock.uptimeMillis(),
+          packageBucket(packageName),
+          windowId,
+          sessionId,
+          seq,
+          phase,
+          nodeHash,
+          totalMs,
+          Math.max(0L, sourceMs),
+          Math.max(0L, resolveMs),
+          Math.max(0L, flushMs),
+          Math.max(0L, dispatchMs));
+      if (slowHovers.size() == MAX_SLOW_HOVERS) {
+        slowHovers.removeFirst();
+      }
+      slowHovers.addLast(entry);
+    }
+  }
+
+  public static synchronized void hoverExitMismatchSkipped() {
+    if (hoverStatsEnabled()) {
+      hoverExitMismatchSkipped++;
+    }
+  }
+
+  public static synchronized void hoverQueueDroppedOverload() {
+    if (hoverStatsEnabled()) {
+      hoverQueueDroppedOverload++;
+    }
+  }
 
   public static synchronized void beforeWebFocus(int count, long duration) {
     if (!Performance.getInstance().getComputeStatsEnabled()) return;
@@ -126,6 +252,13 @@ public final class EventProcessingStats {
     startedAt = SystemClock.uptimeMillis();
     webFocusCount = precedingCount = precedingMs = precedingMaxMs = 0;
     maximumQueueDepth = 0;
+    hoverSourceCount = hoverSourceTotalMs = hoverSourceMaxMs = 0;
+    hoverResolveCount = hoverResolveTotalMs = hoverResolveMaxMs = 0;
+    hoverPendingFlushCount = hoverPendingFlushTotalMs = hoverPendingFlushMaxMs = 0;
+    hoverDispatchCount = hoverDispatchTotalMs = hoverDispatchMaxMs = 0;
+    hoverExitMismatchSkipped = 0;
+    hoverQueueDroppedOverload = 0;
+    slowHovers.clear();
   }
 
   public static synchronized String snapshot() {
@@ -152,6 +285,79 @@ public final class EventProcessingStats {
           v.gateWaitTotalMs, v.gateWaitMaxMs, v.serviceTotalMs, v.serviceMaxMs,
           v.dequeued, v.queueWaitTotalMs, v.queueWaitMaxMs, v.compositorTotalMs, v.entryTotalMs, v.entryMaxMs));
     }
+    appendQueueSummary(out);
+    appendTouchBreakdown(out);
     return out.append('\n').toString();
+  }
+
+  private static void appendQueueSummary(StringBuilder out) {
+    Map<String, QueueSummary> hoverSummary = new TreeMap<>();
+    for (Map.Entry<String, Row> entry : rows.entrySet()) {
+      String key = entry.getKey();
+      int slash = key.indexOf('/');
+      if (slash < 0) continue;
+      String pkg = key.substring(0, slash);
+      String type = key.substring(slash + 1);
+      if (!"TYPE_VIEW_HOVER_ENTER".equals(type) && !"TYPE_VIEW_HOVER_EXIT".equals(type)) {
+        continue;
+      }
+      Row row = entry.getValue();
+      if (row.dequeued == 0 && row.serviceMaxMs == 0) continue;
+      String bucket = packageBucket(pkg);
+      accumulateSummary(hoverSummary, bucket + "/" + type, row);
+      accumulateSummary(hoverSummary, "ALL_WITH_GOOGLE/" + type, row);
+      if (!"google".equals(bucket)) {
+        accumulateSummary(hoverSummary, "ALL_WITHOUT_GOOGLE/" + type, row);
+      }
+    }
+    if (hoverSummary.isEmpty()) return;
+    out.append("== Event queue wait summary (hover, with/without Google) ==\n");
+    for (Map.Entry<String, QueueSummary> entry : hoverSummary.entrySet()) {
+      QueueSummary s = entry.getValue();
+      long avgWait = s.dequeued > 0 ? s.waitTotalMs / s.dequeued : 0;
+      out.append(String.format(Locale.ROOT,
+          "%s: dequeued=%d avg_wait=%dms max_wait=%dms service_max=%dms%n",
+          entry.getKey(), s.dequeued, avgWait, s.waitMaxMs, s.serviceMaxMs));
+    }
+  }
+
+  private static void accumulateSummary(Map<String, QueueSummary> map, String key, Row row) {
+    QueueSummary summary = map.computeIfAbsent(key, unused -> new QueueSummary());
+    summary.dequeued += row.dequeued;
+    summary.waitTotalMs += row.queueWaitTotalMs;
+    summary.waitMaxMs = Math.max(summary.waitMaxMs, row.queueWaitMaxMs);
+    summary.serviceMaxMs = Math.max(summary.serviceMaxMs, row.serviceMaxMs);
+  }
+
+  private static void appendTouchBreakdown(StringBuilder out) {
+    boolean hasData = hoverSourceCount > 0 || hoverResolveCount > 0
+        || hoverPendingFlushCount > 0 || hoverDispatchCount > 0
+        || hoverExitMismatchSkipped > 0 || hoverQueueDroppedOverload > 0
+        || !slowHovers.isEmpty();
+    if (!hasData) return;
+    out.append("== Touch exploration breakdown ==\n");
+    out.append(String.format(Locale.ROOT,
+        "hover_source: count=%d total=%dms max=%dms%n",
+        hoverSourceCount, hoverSourceTotalMs, hoverSourceMaxMs));
+    out.append(String.format(Locale.ROOT,
+        "hover_resolve: count=%d total=%dms max=%dms%n",
+        hoverResolveCount, hoverResolveTotalMs, hoverResolveMaxMs));
+    out.append(String.format(Locale.ROOT,
+        "hover_pending_flush: count=%d total=%dms max=%dms%n",
+        hoverPendingFlushCount, hoverPendingFlushTotalMs, hoverPendingFlushMaxMs));
+    out.append(String.format(Locale.ROOT,
+        "hover_dispatch: count=%d total=%dms max=%dms%n",
+        hoverDispatchCount, hoverDispatchTotalMs, hoverDispatchMaxMs));
+    out.append(String.format(Locale.ROOT,
+        "hover_exit_mismatch_skipped=%d hover_queue_dropped_overload=%d%n",
+        hoverExitMismatchSkipped, hoverQueueDroppedOverload));
+    if (!slowHovers.isEmpty()) {
+      out.append(String.format(Locale.ROOT,
+          "== Slow hover events (>= %d ms, max %d) ==%n",
+          SLOW_HOVER_THRESHOLD_MS, MAX_SLOW_HOVERS));
+      for (String slow : slowHovers) {
+        out.append(slow).append('\n');
+      }
+    }
   }
 }

@@ -58,6 +58,7 @@ public class AutoScrollActor {
   private static final String TAG = "AutoScrollActor";
 
   public static final int UNKNOWN_SCROLL_INSTANCE_ID = -1;
+  private static final long DUPLICATE_FOCUS_SCROLL_WINDOW_MS = 250L;
 
   ///////////////////////////////////////////////////////////////////////////////////////
   // Read-only interface
@@ -166,9 +167,23 @@ public class AutoScrollActor {
     }
     long currentTime = SystemClock.uptimeMillis();
     boolean navigation = ScrollActionRecord.FOCUS.equals(scrollSource);
+    if (navigation
+        && autoScrollAttempt == 0
+        && scrollActionRecord != null
+        && ScrollActionRecord.FOCUS.equals(scrollActionRecord.scrollSource)
+        && nodeCompat != null
+        && nodeCompat.equals(scrollActionRecord.scrolledNodeCompat)
+        && currentTime - scrollActionRecord.autoScrolledTime < DUPLICATE_FOCUS_SCROLL_WINDOW_MS) {
+      Performance.getInstance().onNavigationDetail(eventId, "scroll_dedup_skipped", 1);
+      return true;
+    }
     if (navigation) {
       Performance.getInstance().onNavigationStage(eventId, "SCROLL_REQUEST");
+      Performance.getInstance().onNavigationDetail(eventId, "scroll_kind", 1);
+      Performance.getInstance().onNavigationDetail(eventId, "scroll_user_action", userAction);
       if (autoScrollAttempt > 0) Performance.getInstance().onNavigationStage(eventId, "SCROLL_RETRY");
+    } else if (ScrollActionRecord.SCROLL_AHEAD.equals(scrollSource)) {
+      Performance.getInstance().onNavigationDetail(eventId, "scroll_kind", 3);
     }
     boolean result =
         (node != null
@@ -216,6 +231,7 @@ public class AutoScrollActor {
 
     long currentTime = SystemClock.uptimeMillis();
     Performance.getInstance().onNavigationStage(eventId, "SHOW_REQUEST");
+    Performance.getInstance().onNavigationDetail(eventId, "scroll_kind", 2);
     boolean result =
         feedbackReturner.returnFeedback(
             eventId, Feedback.nodeAction(actionNodeCompat, ACTION_SHOW_ON_SCREEN.getId()));

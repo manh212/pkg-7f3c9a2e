@@ -659,6 +659,24 @@ public class Compositor {
         queueHomeItem = !user && !ScreenFeedbackManager.firstItemInterruptsWindowName()
             && ScreenFeedbackManager.hasSpokenWindowTitle(options.sourceNode.getWindowId());
       }
+    } else if (event == EVENT_TYPE_VIEW_ACCESSIBILITY_FOCUSED
+        && synthesizeResultNotifier == null
+        && options.sourceNode != null
+        && !options.sourceNode.isPassword()
+        && !options.sourceNode.isEditable()
+        && !TextUtils.isEmpty(ttsOutput)) {
+      AccessibilityFocusEventInterpretation focus =
+          eventInterpretation == null
+              ? null
+              : eventInterpretation.getAccessibilityFocusInterpretation();
+      boolean user = focus != null && focus.getIsNavigateByUser();
+      if (ScreenFeedbackManager.shouldSuppressTransitionDuplicate(
+          options.sourceNode.getWindowId(),
+          ttsOutput,
+          /* userInitiated= */ user,
+          /* importantAlert= */ false)) {
+        ttsOutput = "";
+      }
     }
     if (!TextUtils.isEmpty(ttsOutput)) {
       // Cleans up the TTS output if it is just 1 character long. This will announce single

@@ -446,6 +446,7 @@ public class EventFilter {
 
     boolean webFocus = focusSource != null && rawType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
         && WebInterfaceUtils.supportsWebActions(focusSource);
+    long webStateAt = webFocus ? SystemClock.uptimeMillis() : 0L;
     if (webFocus) Performance.getInstance().onNavigationStage(eventId, "WEB_STATE");
 
     // Interpret event more specifically, and extract data from event.
@@ -464,7 +465,11 @@ public class EventFilter {
 
     eventInterpreted.setReadOnly();
 
-    if (webFocus) Performance.getInstance().onNavigationStage(eventId, "WEB_INTERPRETED");
+    if (webFocus) {
+      Performance.getInstance().onNavigationStage(eventId, "WEB_INTERPRETED");
+      Performance.getInstance().onNavigationDetail(
+          eventId, "web_interpret_ms", Math.max(0L, SystemClock.uptimeMillis() - webStateAt));
+    }
     int eventType = eventInterpreted.getEvent();
     if (eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       // Drop accessibility-focus events based on EventState.
@@ -557,6 +562,7 @@ public class EventFilter {
     if (suppressNonSpeech) {
       globalVariables.setSuppressNextFocusNonSpeech(true);
     }
+    long webComposeAt = webFocus ? SystemClock.uptimeMillis() : 0L;
     try {
       if (rawType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED && focusEventNode != null) {
         compositor.handleEvent(event, focusEventNode, eventId, eventInterpreted, null);
@@ -564,6 +570,11 @@ public class EventFilter {
         compositor.handleEvent(event, eventId, eventInterpreted);
       }
     } finally {
+      if (webFocus) {
+        Performance.getInstance()
+            .onNavigationDetail(
+                eventId, "web_compose_ms", Math.max(0L, SystemClock.uptimeMillis() - webComposeAt));
+      }
       if (suppressNonSpeech) {
         globalVariables.setSuppressNextFocusNonSpeech(false);
       }
