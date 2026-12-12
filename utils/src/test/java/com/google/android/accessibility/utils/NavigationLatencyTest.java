@@ -252,13 +252,9 @@ public class NavigationLatencyTest {
     latency.stage(gesture, NavigationLatency.Stage.SCROLL_TARGET);
     String output = report();
     assertTrue(output.contains("CUE_SUBMITTED\n    missing=0, count=1, mean=13ms"));
-    assertTrue(output.contains("CUE_DISPATCHED
-    missing=0, count=1, mean=1ms"));
-    assertTrue(output.contains("SCROLL_DEFERRED
-    missing=0, count=1, mean=4ms"));
-    assertTrue(output.contains("SCROLL_RESUMED
-    missing=0, count=1, mean=60ms"));
-    assertTrue(output.contains("SCROLL_TARGET
-    missing=0, count=1, mean=80ms"));
+    assertTrue(output.contains("CUE_DISPATCHED\n    missing=0, count=1, mean=1ms"));
+    assertTrue(output.contains("SCROLL_DEFERRED\n    missing=0, count=1, mean=4ms"));
+    assertTrue(output.contains("SCROLL_RESUMED\n    missing=0, count=1, mean=60ms"));
+    assertTrue(output.contains("SCROLL_TARGET\n    missing=0, count=1, mean=80ms"));
   }
 }
