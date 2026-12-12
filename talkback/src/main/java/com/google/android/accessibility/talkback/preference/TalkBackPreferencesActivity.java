@@ -79,6 +79,19 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
   private HatsSurveyRequester hatsSurveyRequester;
   private boolean createShortcutDown;
 
+  private static volatile int infoOpens;
+  private static volatile int launcherOpens;
+
+  private static void recordSettingsOpen(@Nullable Intent intent) {
+    if (intent == null || !Intent.ACTION_MAIN.equals(intent.getAction())) return;
+    if (intent.hasCategory(Intent.CATEGORY_INFO)) infoOpens++;
+    else if (intent.hasCategory(Intent.CATEGORY_LAUNCHER)) launcherOpens++;
+  }
+
+  public static String launchSummary() {
+    return "Settings MAIN info=" + infoOpens + " launcher=" + launcherOpens;
+  }
+
   private void assignSearchFragment(Intent intent) {
     if (TalkBackSearchIndexablesProvider.isFromSearchIndexablesContract(intent)) {
       TalkBackSearchIndexablesProvider.assignToFragmentFromSearch(intent);
@@ -107,6 +120,7 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
             },
             /* recursive= */ false);
     super.onCreate(savedInstanceState);
+    if (savedInstanceState == null) recordSettingsOpen(getIntent());
     getWindow()
         .setSoftInputMode(
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
@@ -403,7 +417,10 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
   @Override
   protected void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
-    assignSearchFragment(getIntent());
+    setIntent(intent);
+    recordSettingsOpen(intent);
+    assignSearchFragment(intent);
+    fillDefaultFragmentNameIfNecessary();
 
     String fragmentName = intent.getStringExtra(FRAGMENT_NAME);
     PreferenceFragmentCompat fragment = getFragmentByName(fragmentName);

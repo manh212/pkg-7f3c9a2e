@@ -699,8 +699,9 @@ public class EventFilter {
     }
     updatePreferredDirection(info);
     NavigationAction action = info.navigationAction;
+    boolean dynamic = !touch && action != null && isDynamicTimestampOrProgressNode(target);
     PreparedFocusSpeech.@Nullable Prepared prepared =
-        !touch && action != null && !isDynamicTimestampOrProgressNode(target)
+        !touch && action != null && !dynamic
             ? PreparedFocusSpeech.takeForNavigation(
                 target, action.targetType, info.columnWrap, preparationOrigin()) : null;
     AccessibilityNodeInfoCompat node = target;
@@ -711,7 +712,7 @@ public class EventFilter {
       if (consecutivePreparedMisses < SECOND_AHEAD_MISS_BACKOFF_THRESHOLD) {
         consecutivePreparedMisses++;
       }
-      if (!TraversalTreeCache.holdsCurrent(target)) {
+      if (dynamic || !TraversalTreeCache.holdsCurrent(target)) {
         node = AccessibilityNodeInfoCompat.obtain(target);
         if (!node.refresh()) {
           return false;
@@ -1184,8 +1185,9 @@ public class EventFilter {
     TargetPredictor predictor = targetPredictor;
     if (predictor == null || !LatencyExperiments.Feature.SCOPED_CACHE.enabled()
         || (!prepareAdjacentSpeechEnabled && !LatencyExperiments.Feature.PCM_ADJACENT.enabled())
-        || TraversalTreeCache.orderForPrediction(pivot) == null
         || LatencyExperiments.preparationInputIsActive(4)
+        || (TraversalTreeCache.orderForPrediction(pivot) == null
+            && LatencyExperiments.preparationInputIsActive(60))
         || com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForLogicalNavigation
             .swipeScrollPending()) return false;
     int direction = SWIPE_DIRECTIONS[preferredDirectionIndex];
@@ -1196,7 +1198,9 @@ public class EventFilter {
           : predictor.predictTarget(pivot, direction, type);
       if (target == null || !target.isVisibleToUser() || target.getWindowId() != pivot.getWindowId()
           || WebInterfaceUtils.supportsWebActions(target)
-          || TelegramChatCell.isDescribedOnFocus(target) || isDynamicTimestampOrProgressNode(target)
+          || TelegramChatCell.isDescribedOnFocus(target)
+          || (isDynamicTimestampOrProgressNode(target)
+              && !(LatencyExperiments.Feature.PCM_ADJACENT.enabled() && chatAudioOnly(target)))
           || target.isEditable() || target.isPassword()) return false;
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.LIVE_ADJACENT);
       prepareSwipeTarget(pivot, target, direction, type,
@@ -1430,6 +1434,12 @@ public class EventFilter {
   private void prepareSwipeTarget(
       AccessibilityNodeInfoCompat pivot, AccessibilityNodeInfoCompat target,
       int direction, int targetType, boolean prepareAudio, boolean storePreparedSpeech) {
+    if (target.isPassword() || target.isEditable()
+        || (isDynamicTimestampOrProgressNode(target)
+            && !(prepareAudio && chatAudioOnly(target)))) {
+      Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.SKIPPED_DYNAMIC);
+      return;
+    }
     AccessibilityNodeInfoCompat node = AccessibilityNodeInfoCompat.obtain(target);
     long generation = preparationGeneration;
     long changes = PreparedFocusSpeech.changeCount();
@@ -1443,7 +1453,9 @@ public class EventFilter {
           return;
         }
         if (generation != preparationGeneration) return;
-        snapshot = storePreparedSpeech ? NodeFingerprint.of(node) : null;
+        if (node.isPassword() || node.isEditable()) return;
+        snapshot = storePreparedSpeech && !isDynamicTimestampOrProgressNode(node)
+            ? NodeFingerprint.of(node) : null;
       } catch (RuntimeException failure) {
         LogUtils.e(TAG, "Cannot read swipe target: %s", failure);
         return;
@@ -1488,7 +1500,8 @@ public class EventFilter {
       AccessibilityNodeInfoCompat node, @TargetType int targetType, boolean prepareAudio,
       boolean storePreparedSpeech, int columnWrap, long changesAtRead,
       @Nullable List<Object> snapshot) {
-    if (node.isPassword() || node.isEditable() || isDynamicTimestampOrProgressNode(node)) {
+    boolean dynamic = isDynamicTimestampOrProgressNode(node);
+    if (node.isPassword() || node.isEditable() || (dynamic && !(prepareAudio && chatAudioOnly(node)))) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.SKIPPED_DYNAMIC);
       return;
     }
@@ -1520,7 +1533,7 @@ public class EventFilter {
       globalVariables.restoreFocusState(saved);
     }
     if (hasSpeech(feedback)) {
-      if (storePreparedSpeech) {
+      if (storePreparedSpeech && !dynamic) {
         PreparedFocusSpeech.putSnapshot(
             node, feedback, containerTitle, targetType, columnWrap, changesAtRead, snapshot, origin);
       }
@@ -1551,6 +1564,31 @@ public class EventFilter {
     if (node == null) {
       return false;
     }
+    return dynamicControl(node) || hasRunningTimeText(node.getContentDescription())
+        || hasRunningTimeText(node.getText());
+  }
+
+  static boolean chatAudioOnly(AccessibilityNodeInfoCompat node) {
+    if (!isDynamicChatPackage(node) || node.isPassword() || node.isEditable()
+        || dynamicControl(node) || TelegramChatCell.isDescribedOnFocus(node)) return false;
+    CharSequence description = node.getContentDescription();
+    CharSequence text = node.getText();
+    return (embeddedTimestamp(description) || embeddedTimestamp(text))
+        && (description == null || !SPOKEN_TIME_VI_PATTERN.matcher(description).find())
+        && (text == null || !SPOKEN_TIME_VI_PATTERN.matcher(text).find());
+  }
+
+  private static boolean embeddedTimestamp(@Nullable CharSequence value) {
+    if (TextUtils.isEmpty(value)) return false;
+    java.util.regex.Matcher time = RUNNING_TIME_PATTERN.matcher(value);
+    if (!time.find() || time.group().length() > 5 || time.find()) return false;
+    for (int i = 0; i < value.length(); i++) {
+      if (Character.isLetter(value.charAt(i))) return true;
+    }
+    return false;
+  }
+
+  private static boolean dynamicControl(AccessibilityNodeInfoCompat node) {
     if (node.getLiveRegion() != View.ACCESSIBILITY_LIVE_REGION_NONE) {
       return true;
     }
@@ -1575,7 +1613,7 @@ public class EventFilter {
         }
       }
     }
-    return hasRunningTimeText(node.getContentDescription()) || hasRunningTimeText(node.getText());
+    return false;
   }
 
   private static boolean hasRunningTimeText(@Nullable CharSequence cs) {

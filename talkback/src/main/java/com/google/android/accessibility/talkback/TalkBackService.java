@@ -1500,7 +1500,11 @@ public class TalkBackService extends AccessibilityServiceCompat
   private void handleAccessibilityEvent(AccessibilityEvent event, long receivedAt) {
     long startedAt = SystemClock.uptimeMillis();
     try {
-      dispatchAccessibilityEvent(event, receivedAt);
+      if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
+        FocusEventSource.dispatch(event, () -> dispatchAccessibilityEvent(event, receivedAt));
+      } else {
+        dispatchAccessibilityEvent(event, receivedAt);
+      }
     } finally {
       EventProcessingStats.handled(event, SystemClock.uptimeMillis() - startedAt);
     }
@@ -1577,13 +1581,13 @@ public class TalkBackService extends AccessibilityServiceCompat
     EventId eventId = perf.onEventReceived(event, receivedAt);
     if (eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
         && SettingsProfiles.watchesFocus()) {
-      SettingsProfiles.onFocused(AccessibilityEventUtils.sourceCompat(event));
+      SettingsProfiles.onFocused(FocusEventSource.read(event));
     }
     // 2C: start building the reading order at once on focus change, so it is usually ready
     // when the 30 ms prepare timer fires. Only when no usable order is cached for the
     // focused node; warm() itself is a no-op while a build is active.
     if (eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED && latencyExtrasEnabled) {
-      AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
+      AccessibilityNodeInfoCompat source = FocusEventSource.read(event);
       if (source != null) {
         try {
           int windowId = event.getWindowId();

@@ -219,7 +219,7 @@ class BackgroundEventGateTest {
     assertFalse(gate.onAccessibilityEvent(update))
     assertEquals(1, invalidated)
     assertTrue(gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "foreground", 1)))
-    advance(499)
+    advance(149)
     assertTrue(delivered.isEmpty())
     advance(1)
     assertEquals(listOf("foreground"), delivered)
@@ -459,9 +459,9 @@ class BackgroundEventGateTest {
     assertFalse(gate.onAccessibilityEvent(update))
     assertFalse(gate.onAccessibilityEvent(
       event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, "background", 2)))
-    advance(500)
+    advance(150)
     assertEquals(listOf("foreground"), delivered)
-    advance(500)
+    advance(350)
     assertEquals(listOf("foreground", "background"), delivered)
   }
 
@@ -517,7 +517,6 @@ class BackgroundEventGateTest {
     }
     gate.onUserInput()
     assertFalse(gate.onAccessibilityEvent(textUpdate))
-    // Repeated user input every 100 ms must not starve pendingForeground past MAX_FOREGROUND_WAIT_MS (600 ms).
     repeat(6) {
       advance(100)
       gate.onUserInput()
@@ -540,11 +539,24 @@ class BackgroundEventGateTest {
           contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT
         }))
       advance(100)
-      if (it == 5) assertEquals(listOf("foreground"), delivered)
+      if (it == 1) assertEquals(listOf("foreground"), delivered)
+      if (it == 5) assertEquals(3, delivered.size)
     }
-    assertEquals(listOf("foreground", "background9"), delivered)
+    assertEquals(listOf("foreground", "foreground", "foreground", "background6",
+      "foreground", "foreground"), delivered)
     gate.clear()
     advance(3000)
-    assertEquals(2, delivered.size)
+    assertEquals(6, delivered.size)
+  }
+
+  @Test fun transitionsBypassBackgroundAndGeometryThrottles() {
+    gate.setProcessingLevel("low")
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true)
+    repeat(5) {
+      val change = event(AccessibilityEvent.TYPE_WINDOWS_CHANGED, "newApp", 7)
+      ReflectionHelpers.callInstanceMethod<Any>(change, "setWindowChanges",
+        ClassParameter.from(Int::class.javaPrimitiveType, AccessibilityEvent.WINDOWS_CHANGE_PIP))
+      assertTrue(gate.onAccessibilityEvent(change))
+    }
   }
 }

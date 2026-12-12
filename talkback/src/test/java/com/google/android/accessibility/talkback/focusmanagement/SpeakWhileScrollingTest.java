@@ -760,4 +760,13 @@ public final class SpeakWhileScrollingTest {
     assertEquals(1, FocusProcessorForLogicalNavigation.missingPivotChecks(12, 468, false, 0));
     assertEquals(0, FocusProcessorForLogicalNavigation.missingPivotChecks(0, 468, true, 90));
   }
+
+  @Test
+  public void indexedScrollWakesOnceForTheCurrentWindowAfterTheAction() {
+    assertTrue(FocusProcessorForLogicalNavigation.indexedScrollCanWake(2, 2, 100, 101, false));
+    assertFalse(FocusProcessorForLogicalNavigation.indexedScrollCanWake(2, 3, 100, 101, false));
+    assertFalse(FocusProcessorForLogicalNavigation.indexedScrollCanWake(2, 2, 100, 99, false));
+    assertFalse(FocusProcessorForLogicalNavigation.indexedScrollCanWake(2, 2, 100, 101, true));
+    assertFalse(FocusProcessorForLogicalNavigation.indexedScrollCanWake(-1, -1, 100, 101, false));
+  }
 }

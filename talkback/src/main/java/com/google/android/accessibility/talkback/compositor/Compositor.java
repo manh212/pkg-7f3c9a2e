@@ -642,7 +642,7 @@ public class Compositor {
     if (event == EVENT_TYPE_VIEW_ACCESSIBILITY_FOCUSED && synthesizeResultNotifier == null
         && options.sourceNode != null && !options.sourceNode.isPassword()
         && !options.sourceNode.isEditable() && !TextUtils.isEmpty(ttsOutput)
-        && ScreenFeedbackManager.hasRecentWindowName(options.sourceNode.getWindowId())
+        && ScreenFeedbackManager.hasRecentWindowTransition(options.sourceNode.getWindowId())
         && HomeScreenPages.isHomePackage(mContext, options.sourceNode.getPackageName())) {
       AccessibilityFocusEventInterpretation focus = eventInterpretation == null
           ? null : eventInterpretation.getAccessibilityFocusInterpretation();
@@ -651,7 +651,8 @@ public class Compositor {
           options.sourceNode.hashCode(), ttsOutput, user)) {
         ttsOutput = "";
       } else {
-        queueHomeItem = !user && !ScreenFeedbackManager.firstItemInterruptsWindowName();
+        queueHomeItem = !user && !ScreenFeedbackManager.firstItemInterruptsWindowName()
+            && ScreenFeedbackManager.hasSpokenWindowTitle(options.sourceNode.getWindowId());
       }
     }
     if (!TextUtils.isEmpty(ttsOutput)) {

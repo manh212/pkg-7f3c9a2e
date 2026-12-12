@@ -86,4 +86,18 @@ class NotificationPaneTest {
     assertFalse(speech.repeat(1, 4, "Mail 2", true, 1060))
     assertFalse(speech.repeat(1, 5, "Phone", false, 1070))
   }
+
+  @Test fun homeFocusMayPrecedeTheTitleOrHaveNoVisibleTitle() {
+    val speech = ScreenFeedbackManager.WindowSpeech()
+    assertTrue(speech.arm(7, 1000))
+    assertFalse(speech.repeat(7, 2, "Phone", false, 1002))
+    assertFalse(speech.arm(7, 1004))
+    assertFalse(speech.begin(7, "\u200B ", 1007))
+    assertFalse(speech.begin(7, "Phone", 1010))
+    assertTrue(speech.begin(7, "Home", 1012))
+    assertTrue(speech.repeat(7, 2, "Phone", false, 1014))
+    assertFalse(speech.repeat(7, 3, "Phone", false, 1016))
+    assertFalse(speech.repeat(7, 2, "Phone", true, 1018))
+    assertFalse(speech.active(7, 1020))
+  }
 }

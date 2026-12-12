@@ -141,6 +141,7 @@ public class WebActor {
       }
       return true;
     } else {
+      Performance.getInstance().onNavigationStage(eventId, "WEB_REJECTED");
       if (navigationAction.targetType == NavigationTarget.TARGET_DEFAULT) {
         // A swipe past the page's last item goes on outside the page; "No next Default" said
         // nothing useful.

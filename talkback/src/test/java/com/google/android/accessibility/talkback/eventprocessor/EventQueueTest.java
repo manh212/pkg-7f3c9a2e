@@ -245,4 +245,39 @@ public class EventQueueTest {
     assertEquals("end", tagOf(queue.dequeue()));
     assertEquals("focus", tagOf(queue.dequeue()));
   }
+
+  @Test
+  public void explorationKeepsEachFocusBetweenHoverAndExitAheadOfBacklog() {
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
+    queue.enqueue(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, "noise"));
+    for (int i = 0; i < 27; i++) {
+      queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, "in" + i));
+      queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "item" + i));
+      queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, "out" + i));
+    }
+    queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END, "end"));
+    for (int i = 0; i < 27; i++) {
+      assertEquals("in" + i, tagOf(queue.dequeue()));
+      assertEquals("item" + i, tagOf(queue.dequeue()));
+      assertEquals("out" + i, tagOf(queue.dequeue()));
+    }
+    assertEquals("end", tagOf(queue.dequeue()));
+    assertEquals("noise", tagOf(queue.dequeue()));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "old"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "new"));
+    assertEquals("new", tagOf(queue.dequeue()));
+    assertEquals(true, queue.isEmpty());
+  }
+
+  @Test
+  public void missingExplorationEndCannotDisableFocusCoalescingIndefinitely() {
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, "in"));
+    org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(301));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "old"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "new"));
+    assertEquals("in", tagOf(queue.dequeue()));
+    assertEquals("new", tagOf(queue.dequeue()));
+    assertEquals(true, queue.isEmpty());
+  }
 }

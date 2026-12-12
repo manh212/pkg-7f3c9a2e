@@ -175,6 +175,17 @@ class NavigationPcmCache(context: Context) {
         Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREPARE_DROP_EPOCH)
         return@post
       }
+      fun duplicate(request: Request): Boolean =
+        request.foreground === foreground && request.generation == generation &&
+          request.epoch == requestedEpoch && request.key.identity.configuration == requestedConfiguration &&
+          request.key.identity.engine == engineName && request.key.identity.locale == locale.toLanguageTag() &&
+          request.key.identity.outputRate == outputRate && request.key.text == spoken &&
+          request.key.pitch == parameters.getInt("pitch", 100) &&
+          request.key.rate == parameters.getInt("rate", 100)
+      if (active?.let { duplicate(it) } == true || queue.any { duplicate(it) }) {
+        Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREPARE_DROP_DEDUP)
+        return@post
+      }
       val voice = try { foreground.voice } catch (failure: RuntimeException) { null }
       if (voice == null) {
         note(Work.NO_VOICE)

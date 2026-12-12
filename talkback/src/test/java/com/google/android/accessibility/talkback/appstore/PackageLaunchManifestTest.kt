@@ -36,6 +36,10 @@ class PackageLaunchManifestTest {
     val alias = main("INFO").single().parentNode as Element
     assertEquals(settings, alias.attr("name"))
     assertEquals("true", alias.attr("exported"))
+    val phoneActivity = main("LAUNCHER").single { (it.parentNode as Element).attr("name") == phone }
+      .parentNode as Element
+    assertTrue(phoneActivity.attr("taskAffinity").endsWith(".meridian_phone"))
+    assertTrue(phoneActivity.attr("taskAffinity") != alias.attr("taskAffinity"))
     assertTrue(alias.attr("enabled") != "false")
     assertEquals("com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity",
       alias.attr("targetActivity"))

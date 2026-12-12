@@ -168,13 +168,33 @@ public class ScreenFeedbackManager
       return window == id;
     }
 
-    boolean begin(int id, CharSequence name, long now) {
-      if (id == WINDOW_ID_NONE || TextUtils.isEmpty(name)) return true;
-      if (active(id, now) && TextUtils.equals(title, name)) return false;
+    boolean arm(int id, long now) {
+      if (id == WINDOW_ID_NONE || active(id, now)) return false;
+      clear();
       window = id;
       started = now;
+      return true;
+    }
+
+    static boolean visible(CharSequence name) {
+      if (name == null) return false;
+      for (int i = 0; i < name.length(); i++) {
+        char ch = name.charAt(i);
+        if (!Character.isWhitespace(ch) && !Character.isSpaceChar(ch)
+            && Character.getType(ch) != Character.FORMAT) return true;
+      }
+      return false;
+    }
+
+    boolean begin(int id, CharSequence name, long now) {
+      if (!visible(name)) return false;
+      if (id == WINDOW_ID_NONE) return true;
+      if (!arm(id, now)) {
+        if (TextUtils.equals(title, name) || items.containsValue(name.toString())) return false;
+        if (!title.isEmpty()) items.clear();
+      }
+      started = now;
       title = name.toString();
-      items.clear();
       return true;
     }
 
@@ -216,13 +236,30 @@ public class ScreenFeedbackManager
 
   private final Runnable expireWindowSpeech = windowSpeech::clear;
 
-  public static boolean hasRecentWindowName(int windowId) {
+  public static boolean hasSpokenWindowTitle(int windowId) {
+    return !windowSpeech.title.isEmpty() && hasRecentWindowTransition(windowId);
+  }
+
+  public static boolean hasRecentWindowTransition(int windowId) {
     return windowSpeech.active(windowId, SystemClock.uptimeMillis());
+  }
+
+  private static volatile int manualHomeFocus;
+  private static volatile int automaticHomeFocus;
+  private static volatile int repeatedHomeFocus;
+
+  public static String homeSpeechSummary() {
+    return "Home transition focus manual=" + manualHomeFocus
+        + " automatic=" + automaticHomeFocus + " suppressed=" + repeatedHomeFocus;
   }
 
   public static boolean repeatedHomeSpeech(
       int windowId, int node, CharSequence text, boolean user) {
-    return windowSpeech.repeat(windowId, node, text, user, SystemClock.uptimeMillis());
+    boolean duplicate = windowSpeech.repeat(windowId, node, text, user, SystemClock.uptimeMillis());
+    if (user) manualHomeFocus++;
+    else if (duplicate) repeatedHomeFocus++;
+    else automaticHomeFocus++;
+    return duplicate;
   }
 
   /** Sets the Window names setting, one of {@link WindowNamesSetting}'s constants. */
@@ -421,6 +458,15 @@ public class ScreenFeedbackManager
     boolean doFeedback = customHandle(interpretation, eventId);
     long transition = interpretation.getEventStartTime();
     int applicationId = interpretation.getWindowA().getId();
+    if (interpretation.isOriginalEvent() && interpretation.getMainWindowsChanged()
+        && interpretation.isAllowAnnounce()
+        && interpretation.getOtherActiveWindow().getId() == WINDOW_ID_NONE
+        && interpretation.getWindowB().getId() == WINDOW_ID_NONE
+        && !interpretation.isWebDialogOpenedEvent()
+        && windowSpeech.arm(applicationId, SystemClock.uptimeMillis())) {
+      titleHandler.removeCallbacks(expireWindowSpeech);
+      titleHandler.postDelayed(expireWindowSpeech, 201);
+    }
     if (interpretation.isOriginalEvent() && interpretation.hasConfirmedApplication()
         && interpretation.getMainWindowsChanged() && interpretation.isAllowAnnounce()
         && !speechStoppedByKeySince(interpretation) && windowCue.begin(transition, applicationId)) {
@@ -462,7 +508,8 @@ public class ScreenFeedbackManager
     boolean firstPart = true;
     boolean droppedWindowName = false;
     for (FeedbackPart feedbackPart : feedback.getParts()) {
-      if (!windowNamesSpoken && feedbackPart.isWindowName()) {
+      if (feedbackPart.isWindowName()
+          && (!windowNamesSpoken || !WindowSpeech.visible(feedbackPart.getSpeech()))) {
         droppedWindowName = true;
         continue;
       }

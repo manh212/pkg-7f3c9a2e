@@ -25,6 +25,7 @@ import android.view.accessibility.AccessibilityEvent;
 import androidx.annotation.VisibleForTesting;
 import androidx.collection.LruCache;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.talkback.FocusEventSource;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenState;
 import com.google.android.accessibility.talkback.focusmanagement.memory.FocusRestoreCoordinator;
 import com.google.android.accessibility.talkback.focusmanagement.memory.FocusTargetFingerprint;
@@ -622,7 +623,7 @@ public final class AccessibilityFocusActionHistory {
         event, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED)) {
       return null;
     }
-    return matchFocusActionRecordFromEvent(event, AccessibilityNodeInfoUtils.toCompat(event.getSource()));
+    return matchFocusActionRecordFromEvent(event, FocusEventSource.read(event));
   }
 
   private @Nullable FocusActionRecord matchFocusActionRecordFromEvent(

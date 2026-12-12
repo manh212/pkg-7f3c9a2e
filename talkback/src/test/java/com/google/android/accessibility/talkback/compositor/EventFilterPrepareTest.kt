@@ -499,4 +499,26 @@ class EventFilterPrepareTest {
     assertEquals(pattern, Compositor.remainingHaptic(false, pattern))
     assertEquals(77, Compositor.remainingHaptic(true, 77))
   }
+
+  @Test fun onlyStaticChatBodiesWithAnEmbeddedTimeQualifyForAudioOnly() {
+    val node = AccessibilityNodeInfoCompat.obtain()
+    node.packageName = "com.zing.zalo"
+    node.className = "android.widget.TextView"
+    node.text = "Chào bạn 14:05"
+    assertTrue(EventFilter.isDynamicTimestampOrProgressNode(node))
+    assertTrue(EventFilter.chatAudioOnly(node))
+    node.isPassword = true
+    assertEquals(false, EventFilter.chatAudioOnly(node))
+    node.isPassword = false
+    node.liveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    assertEquals(false, EventFilter.chatAudioOnly(node))
+    node.liveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
+    node.text = "14:05"
+    assertEquals(false, EventFilter.chatAudioOnly(node))
+    node.text = "Đã phát 14:05 / 14:10"
+    assertEquals(false, EventFilter.chatAudioOnly(node))
+    node.text = "Chào bạn 14:05"
+    node.packageName = "example.player"
+    assertEquals(false, EventFilter.chatAudioOnly(node))
+  }
 }

@@ -20,6 +20,7 @@ import android.os.Message;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import androidx.annotation.VisibleForTesting;
+import com.google.android.accessibility.talkback.FocusEventSource;
 import com.google.android.accessibility.talkback.compositor.Compositor;
 import com.google.android.accessibility.talkback.compositor.EventFilter;
 import com.google.android.accessibility.utils.AccessibilityEventListener;
@@ -106,11 +107,12 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
   @Override
   public void onAccessibilityEvent(AccessibilityEvent event, EventId eventId) {
     if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
-      AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
+      AccessibilityNodeInfoCompat source = FocusEventSource.read(event);
       if (WebInterfaceUtils.supportsWebActions(source)) {
         processWebFocus(event, eventId, source);
         return;
       }
+      if (source != null) source.recycle();
     }
 
     synchronized (eventQueue) {
@@ -241,7 +243,12 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
      */
     public void postSpeak() {
       if (!hasMessages(WHAT_SPEAK)) {
-        sendEmptyMessage(WHAT_SPEAK);
+        Message next = obtainMessage(WHAT_SPEAK);
+        if (LatencyExperiments.Feature.INPUT_PRIORITY.enabled()
+            && LatencyExperiments.inputIsActive(150)) {
+          next.setAsynchronous(true);
+        }
+        sendMessage(next);
       }
     }
   }

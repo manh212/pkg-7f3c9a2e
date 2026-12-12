@@ -19,7 +19,7 @@ public final class BackgroundEventGate {
   private static final long INTERVAL_MS = 500;
   private static final long FOREGROUND_SCROLL_INTERVAL_MS = 100;
   private static final long SCROLL_INPUT_GRACE_MS = 50;
-  private static final long MAX_FOREGROUND_WAIT_MS = 600;
+  private static final long MAX_FOREGROUND_WAIT_MS = 180;
   private static final long INPUT_GRACE_MS = 150;
   private static final long RECENT_INPUT_MS = 500;
   private static final long FLING_CHAIN_GAP_MS = 250;
@@ -72,11 +72,12 @@ public final class BackgroundEventGate {
   private boolean strict;
   private boolean interactionPriorityEnabled;
   private boolean touching;
-  private static final long MAX_BACKGROUND_WAIT_MS = 1000;
+  private static final long MAX_BACKGROUND_WAIT_MS = 650;
   private static final long MAX_SCROLL_WAIT_MS = 200;
   private long scheduledAt = Long.MAX_VALUE;
   private long lastInput;
   private long lastInteractiveScrollAt;
+  private long lastForegroundDispatch = SystemClock.uptimeMillis();
   private long lastDispatch = SystemClock.uptimeMillis();
   private long lastScrollDispatch = SystemClock.uptimeMillis();
   private long pendingForegroundScrollSince;
@@ -111,7 +112,7 @@ public final class BackgroundEventGate {
       touching = wasTouching;
       if (touching) armTouchSafetyTimeout();
       strict = nextStrict;
-      lastDispatch = SystemClock.uptimeMillis();
+      lastForegroundDispatch = lastDispatch = SystemClock.uptimeMillis();
     }
   }
 
@@ -281,10 +282,7 @@ public final class BackgroundEventGate {
 
   private boolean isForegroundStormOrPassiveScroll(AccessibilityEvent event, long receivedAt) {
     int type = event.getEventType();
-    if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-        && (event.getWindowChanges() & (WINDOW_TRANSITIONS | AccessibilityEvent.WINDOWS_CHANGE_PIP))
-            == 0) {
+    if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED && !isWindowTransition(event)) {
       if (receivedAt < fgWindowsBurstWindowStartMs
           || receivedAt - fgWindowsBurstWindowStartMs > FOREGROUND_WINDOWS_STORM_WINDOW_MS) {
         fgWindowsBurstWindowStartMs = receivedAt;
@@ -298,23 +296,21 @@ public final class BackgroundEventGate {
       return false;
     }
     if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-      if (!isRecentInteraction(event) && !inputResponse.test(event)) {
+      if (inputResponse.test(event)) return false;
+      if (!isRecentInteraction(event)) {
         TraversalTreeCache.notePassiveScroll(event.getWindowId());
         return true;
       }
-      if (!inputResponse.test(event)) {
-        // Gộp bão sự kiện cuộn liên tiếp (ví dụ Gemini bắn 15-20 Manual scrolling trong ~25 ms)
-        // để giữ hàng đợi thoáng cho cử chỉ vuốt mà không ảnh hưởng các cuộn có kỳ vọng.
-        if (receivedAt < fgScrollBurstWindowStartMs
-            || receivedAt - fgScrollBurstWindowStartMs > FOREGROUND_SCROLL_STORM_WINDOW_MS) {
-          fgScrollBurstWindowStartMs = receivedAt;
-          fgScrollBurstCount = 1;
-          return false;
-        }
-        fgScrollBurstCount++;
-        return fgScrollBurstCount >= FOREGROUND_SCROLL_STORM_THRESHOLD;
+      // Gộp bão sự kiện cuộn liên tiếp (ví dụ Gemini bắn 15-20 Manual scrolling trong ~25 ms)
+      // để giữ hàng đợi thoáng cho cử chỉ vuốt mà không ảnh hưởng các cuộn có kỳ vọng.
+      if (receivedAt < fgScrollBurstWindowStartMs
+          || receivedAt - fgScrollBurstWindowStartMs > FOREGROUND_SCROLL_STORM_WINDOW_MS) {
+        fgScrollBurstWindowStartMs = receivedAt;
+        fgScrollBurstCount = 1;
+        return false;
       }
-      return false;
+      fgScrollBurstCount++;
+      return fgScrollBurstCount >= FOREGROUND_SCROLL_STORM_THRESHOLD;
     }
     if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
       // Preserve structural subtree updates needed during active accessibility navigation.
@@ -454,7 +450,9 @@ public final class BackgroundEventGate {
   }
 
   private long standardDueAt(boolean foreground) {
-    long earliest = Math.max(lastDispatch + INTERVAL_MS, lastInput + INPUT_GRACE_MS);
+    long earliest = Math.max(
+        foreground ? lastForegroundDispatch + INPUT_GRACE_MS : lastDispatch + INTERVAL_MS,
+        lastInput + INPUT_GRACE_MS);
     return foreground
         ? dueAt(pendingForeground, pendingForegroundSince, MAX_FOREGROUND_WAIT_MS, earliest)
         : dueAt(pendingBackground, pendingBackgroundSince, MAX_BACKGROUND_WAIT_MS, earliest);
@@ -473,9 +471,7 @@ public final class BackgroundEventGate {
     if ((type & UPDATE_TYPES) == 0) {
       return false;
     }
-    if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        && (Build.VERSION.SDK_INT < Build.VERSION_CODES.P
-            || (event.getWindowChanges() & WINDOW_TRANSITIONS) != 0)) {
+    if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED && isWindowTransition(event)) {
       return false;
     }
     // 6A: updates from the window the user is interacting with are never held by the gate.
@@ -533,6 +529,8 @@ public final class BackgroundEventGate {
     long dispatchedAt = SystemClock.uptimeMillis();
     if (isScrollSlot) {
       lastScrollDispatch = dispatchedAt;
+    } else if (foreground == next) {
+      lastForegroundDispatch = dispatchedAt;
     } else {
       lastDispatch = dispatchedAt;
     }

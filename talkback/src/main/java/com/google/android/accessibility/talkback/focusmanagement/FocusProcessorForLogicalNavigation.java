@@ -400,6 +400,7 @@ public class FocusProcessorForLogicalNavigation {
     }
     previousScrollStep = lastScrollStep;
     lastScrollStep = step;
+    if (current != null) current.wakeIndexedRow(event);
     Runnable wakeup = activeScrollWakeup;
     if (wakeup != null) {
       wakeup.run();
@@ -5021,10 +5022,6 @@ public class FocusProcessorForLogicalNavigation {
     // TalkBack detects the scroll action always fail, even through it's actually success.
     Performance.getInstance().onNavigationDetail(
         eventId, "scroll_attempt", navigationAction.autoScrollAttempt + 1);
-    Performance.getInstance().onNavigationStage(eventId, "SCROLL_REQUEST");
-    if (navigationAction.autoScrollAttempt > 0) {
-      Performance.getInstance().onNavigationStage(eventId, "SCROLL_RETRY");
-    }
     boolean scrolled =
         performScrollActionInternal(
             ScrollActionRecord.ACTION_AUTO_SCROLL,
@@ -7246,14 +7243,50 @@ public class FocusProcessorForLogicalNavigation {
     AutoScrollCallback callback = scrollCallback;
     if (callback == null) return false;
     callback.indexedRowMove = move;
-    earlyScrollCheckHandler.postDelayed(
-        () -> checkIndexedRowMove(callback, eventId, 7), SETTLE_CHECK_MS);
+    callback.indexedOrigin = eventId;
+    scheduleIndexedRowCheck(callback, eventId, 7);
     return true;
+  }
+
+  private void scheduleIndexedRowCheck(AutoScrollCallback callback, EventId eventId, int checksLeft) {
+    Runnable check = () -> {
+      if (callback != scrollCallback || callback.indexedCheck == null) return;
+      callback.indexedCheck = null;
+      checkIndexedRowMove(callback, eventId, checksLeft);
+    };
+    callback.indexedCheck = check;
+    earlyScrollCheckHandler.postDelayed(check, SETTLE_CHECK_MS);
+  }
+
+  static boolean indexedScrollCanWake(
+      int listId, int eventId, long started, long occurred, boolean woken) {
+    return !woken && listId >= 0 && listId == eventId && occurred >= started && occurred > 0;
+  }
+
+  private void wakeIndexedRow(AccessibilityEvent event) {
+    AutoScrollCallback pending = scrollCallback;
+    if (pending == null || pending.indexedRowMove == null || pending.indexedCheck == null
+        || pending.indexedWoken) return;
+    AccessibilityNodeInfoCompat list = pending.indexedRowMove.scrollable().getNode();
+    if (!indexedScrollCanWake(list.getWindowId(), event.getWindowId(), lastAutoScrollUptime,
+        event.getEventTime(), pending.indexedWoken)) return;
+    AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
+    if (source == null) return;
+    try {
+      if (!source.equals(list)) return;
+      pending.indexedWoken = true;
+      Performance.getInstance().onNavigationStage(pending.indexedOrigin, "SCROLL_READY");
+      earlyScrollCheckHandler.removeCallbacks(pending.indexedCheck);
+      earlyScrollCheckHandler.post(pending.indexedCheck);
+    } finally {
+      source.recycle();
+    }
   }
 
   private void checkIndexedRowMove(AutoScrollCallback callback, EventId eventId, int checksLeft) {
     if (scrollCallback != callback || callback.indexedRowMove == null) return;
     IndexedRowMove move = callback.indexedRowMove;
+    Performance.getInstance().onNavigationStage(eventId, "SCROLL_SEARCH");
     AccessibilityNodeInfoCompat list = move.scrollable().getNode();
     AccessibilityNodeInfoCompat focus = accessibilityFocusMonitor.getAccessibilityFocus(false);
     int row = move.restoring() ? move.from() : move.to();
@@ -7304,8 +7337,7 @@ public class FocusProcessorForLogicalNavigation {
       }
     }
     if (checksLeft > 0) {
-      earlyScrollCheckHandler.postDelayed(
-          () -> checkIndexedRowMove(callback, eventId, checksLeft - 1), SETTLE_CHECK_MS);
+      scheduleIndexedRowCheck(callback, eventId, checksLeft - 1);
       return;
     }
     scrollCallback = null;
@@ -8368,6 +8400,9 @@ public class FocusProcessorForLogicalNavigation {
     private boolean assumeScrollSuccess;
 
     private @Nullable IndexedRowMove indexedRowMove;
+    private @Nullable Runnable indexedCheck;
+    private @Nullable EventId indexedOrigin;
+    private boolean indexedWoken;
     private boolean indexedRevealRequested;
 
     AutoScrollCallback(

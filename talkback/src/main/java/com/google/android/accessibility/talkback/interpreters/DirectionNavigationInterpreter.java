@@ -20,6 +20,7 @@ package com.google.android.accessibility.talkback.interpreters;
 import android.content.Context;
 import android.view.accessibility.AccessibilityEvent;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.talkback.FocusEventSource;
 import com.google.android.accessibility.talkback.ActorState;
 import com.google.android.accessibility.talkback.Interpretation;
 import com.google.android.accessibility.talkback.Pipeline;
@@ -70,7 +71,7 @@ public class DirectionNavigationInterpreter implements AccessibilityEventListene
     if (actorState == null) {
       return;
     }
-    AccessibilityNodeInfoCompat sourceNode = AccessibilityNodeInfoUtils.toCompat(event.getSource());
+    AccessibilityNodeInfoCompat sourceNode = FocusEventSource.read(event);
     FocusActionInfo actionInfo =
         actorState.getFocusHistory().getFocusActionInfoFromEvent(event, sourceNode);
     if (actionInfo == null) {

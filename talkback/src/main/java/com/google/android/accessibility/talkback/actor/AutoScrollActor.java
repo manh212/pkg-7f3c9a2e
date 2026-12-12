@@ -35,6 +35,7 @@ import com.google.android.accessibility.talkback.interpreters.AutoScrollInterpre
 import com.google.android.accessibility.utils.AccessibilityNode;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.DelayHandler;
+import com.google.android.accessibility.utils.Performance;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.Performance.EventIdAnd;
 import com.google.android.accessibility.utils.Supplier;
@@ -164,7 +165,11 @@ public class AutoScrollActor {
       return false;
     }
     long currentTime = SystemClock.uptimeMillis();
-
+    boolean navigation = ScrollActionRecord.FOCUS.equals(scrollSource);
+    if (navigation) {
+      Performance.getInstance().onNavigationStage(eventId, "SCROLL_REQUEST");
+      if (autoScrollAttempt > 0) Performance.getInstance().onNavigationStage(eventId, "SCROLL_RETRY");
+    }
     boolean result =
         (node != null
                 && feedbackReturner.returnFeedback(
@@ -172,6 +177,10 @@ public class AutoScrollActor {
             || (nodeCompat != null
                 && feedbackReturner.returnFeedback(
                     eventId, Feedback.nodeAction(nodeCompat, scrollAccessibilityAction, bundle)));
+    if (navigation) {
+      Performance.getInstance().onNavigationStage(eventId,
+          result ? "SCROLL_ACCEPTED" : "SCROLL_REJECTED");
+    }
     if (result) {
       setScrollRecord(
           userAction,
@@ -206,8 +215,7 @@ public class AutoScrollActor {
     }
 
     long currentTime = SystemClock.uptimeMillis();
-    com.google.android.accessibility.utils.Performance.getInstance()
-        .onNavigationStage(eventId, "SHOW_REQUEST");
+    Performance.getInstance().onNavigationStage(eventId, "SHOW_REQUEST");
     boolean result =
         feedbackReturner.returnFeedback(
             eventId, Feedback.nodeAction(actionNodeCompat, ACTION_SHOW_ON_SCREEN.getId()));

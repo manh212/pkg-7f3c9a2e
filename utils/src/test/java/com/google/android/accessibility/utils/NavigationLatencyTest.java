@@ -283,4 +283,35 @@ public class NavigationLatencyTest {
     latency.reset();
     assertTrue(report().contains("native=0/0 web=0/0"));
   }
+
+  @Test
+  public void earlyWebStagesAreWebEvenBeforeTheActorReturns() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_REQUEST);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_ACCEPTED);
+    latency.markWeb(gesture);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_FOCUS);
+    String output = report();
+    assertTrue(output.contains("NAVIGATION_WEB/WEB_REQUEST"));
+    assertTrue(output.contains("NAVIGATION_WEB/WEB_ACCEPTED"));
+    assertTrue(output.contains("NAVIGATION_WEB/WEB_FOCUS"));
+    assertFalse(output.contains("NAVIGATION_NATIVE/WEB_"));
+  }
+
+  @Test
+  public void rejectedWebAttemptDoesNotMisclassifyNativeFallback() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_REQUEST);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_REJECTED);
+    latency.stage(gesture, NavigationLatency.Stage.SCROLL_REQUEST);
+    latency.stage(gesture, NavigationLatency.Stage.SCROLL_ACCEPTED);
+    latency.composed(gesture);
+    String output = report();
+    assertTrue(output.contains("NAVIGATION_WEB/WEB_REJECTED"));
+    assertTrue(output.contains("NAVIGATION_NATIVE/SCROLL_ACCEPTED"));
+    assertTrue(output.contains("NAVIGATION_NATIVE/COMPOSED"));
+    assertFalse(output.contains("NAVIGATION_WEB/COMPOSED"));
+  }
 }

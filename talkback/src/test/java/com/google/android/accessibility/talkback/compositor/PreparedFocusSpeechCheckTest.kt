@@ -275,4 +275,27 @@ class PreparedFocusSpeechCheckTest {
       LatencyExperiments.setEnabled(feature, previous)
     }
   }
+
+  @Test fun textChangeWithoutCachedOrderRequiresMatchingFreshFingerprint() {
+    val feature = LatencyExperiments.Feature.SCOPED_CACHE
+    val previous = feature.enabled()
+    LatencyExperiments.setEnabled(feature, true)
+    try {
+      val window = android.view.accessibility.AccessibilityWindowInfo()
+      shadowOf(window).setId(72)
+      shadowOf(row).setAccessibilityWindowInfo(window)
+      val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+      shadowOf(event).setWindowId(72)
+      event.contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT
+      prepare()
+      PreparedFocusSpeech.onAccessibilityEvent(event)
+      assertFalse(PreparedFocusSpeech.has(compat(row)))
+      assertNotNull(PreparedFocusSpeech.peek(compat(row)))
+      title.text = "Bluetooth"
+      PreparedFocusSpeech.onAccessibilityEvent(event)
+      assertNull(PreparedFocusSpeech.take(compat(row)))
+    } finally {
+      LatencyExperiments.setEnabled(feature, previous)
+    }
+  }
 }

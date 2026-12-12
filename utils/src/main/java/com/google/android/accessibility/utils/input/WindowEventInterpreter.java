@@ -44,7 +44,6 @@ import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.utils.AccessibilityEventUtils;
-import com.google.android.accessibility.utils.AccessibilityNode;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.AccessibilityServiceCompatUtils;
 import com.google.android.accessibility.utils.AccessibilityWindowInfoUtils;
@@ -648,7 +647,6 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     interpretation.setWindowsStable(delayMs == 0);
     interpretation.setMaxDelay(delayMs);
     interpretation.setAllowAnnounce(allowEvent);
-    interpretation.setSourceNode(event.getSource());
     LogDepth.log(TAG, depth, "interpret() delayMs=%s, interpretation=%s", delayMs, interpretation);
     interpretation.setEventStartTime(screenTransitionStartTime);
 
@@ -683,13 +681,14 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     EventInterpretation interpretation = new EventInterpretation();
     interpretation.setEventType(event.getEventType());
     interpretation.setOriginalEvent(true);
+    interpretation.setSourceNode(event.getSource());
     interpretation.setWindowIdFromEvent(AccessibilityEventUtils.getWindowId(event));
     if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
       if (BuildVersionUtils.isAtLeastP()) {
         interpretation.setContentChangeTypes(event.getContentChangeTypes());
       }
       // Update anchor node role for feedback announcement.
-      updateAnchorNodeRole(event, interpretation);
+      updateAnchorNodeRole(interpretation);
     } else if (event.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
       if (BuildVersionUtils.isAtLeastP()) {
         interpretation.setWindowChangeTypes(event.getWindowChanges());
@@ -700,7 +699,7 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     interpretation.setDisplayId(displayId);
 
     // Sets the bounds of the source node when the source node of the event is available
-    AccessibilityNode sourceNode = AccessibilityNode.takeOwnership(event.getSource());
+    AccessibilityNodeInfo sourceNode = interpretation.getSourceNode();
     if (sourceNode != null) {
       Rect rect = new Rect();
       sourceNode.getBoundsInScreen(rect);
@@ -1209,10 +1208,10 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
   }
 
   /** Updates anchor node role for interpretation if the source window has an anchor node. */
-  private void updateAnchorNodeRole(AccessibilityEvent event, EventInterpretation interpretation) {
+  private void updateAnchorNodeRole(EventInterpretation interpretation) {
     // incompatible argument for parameter node of getWindow.
     @SuppressWarnings("nullness:argument")
-    AccessibilityWindowInfo sourceWindow = AccessibilityNodeInfoUtils.getWindow(event.getSource());
+    AccessibilityWindowInfo sourceWindow = AccessibilityNodeInfoUtils.getWindow(interpretation.getSourceNode());
     if (sourceWindow == null) {
       return;
     }
@@ -1262,7 +1261,7 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
           }
 
           if (isPaneContentChangeTypes(event.getContentChangeTypes())) {
-            updateWindowTitleFromPane(event, depth);
+            updateWindowTitleFromPane(event, interpretation.getSourceNode(), depth);
             return;
           }
           int windowId = AccessibilityEventUtils.getWindowId(event);
@@ -1355,14 +1354,14 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
    * AccessibilityEvent#getText()}.
    */
   private static @Nullable CharSequence getAccessibilityPaneTitleFromEvent(
-      AccessibilityEvent event) {
+      AccessibilityEvent event, @Nullable AccessibilityNodeInfo source) {
     if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         || !isPaneContentChangeTypes(event.getContentChangeTypes())) {
       return null;
     }
     CharSequence accessibilityPaneTitle = null;
     AccessibilityNodeInfoCompat accessibilityNodeInfoCompat =
-        AccessibilityNodeInfoUtils.toCompat(event.getSource());
+        AccessibilityNodeInfoUtils.toCompat(source);
     if (accessibilityNodeInfoCompat != null) {
       accessibilityPaneTitle = accessibilityNodeInfoCompat.getPaneTitle();
     }
@@ -1377,8 +1376,9 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     return (changeTypes & PANE_CONTENT_CHANGE_TYPES) != 0;
   }
 
-  private void updateWindowTitleFromPane(AccessibilityEvent event, int depth) {
-    CharSequence accessibilityPaneTitle = getAccessibilityPaneTitleFromEvent(event);
+  private void updateWindowTitleFromPane(
+      AccessibilityEvent event, @Nullable AccessibilityNodeInfo source, int depth) {
+    CharSequence accessibilityPaneTitle = getAccessibilityPaneTitleFromEvent(event, source);
     if (TextUtils.isEmpty(accessibilityPaneTitle)) {
       return;
     }

@@ -88,7 +88,12 @@ class EventQueue {
           | AccessibilityEvent.WINDOWS_CHANGE_ACCESSIBILITY_FOCUSED
           | AccessibilityEvent.WINDOWS_CHANGE_PIP;
 
-  private static boolean isCoalescible(AccessibilityEvent event) {
+  private long explorationUntil = -1;
+  private int explorationWindow = -1;
+  private final IdentityHashMap<AccessibilityEvent, Boolean> explorationFocus = new IdentityHashMap<>();
+
+  private boolean isCoalescible(AccessibilityEvent event) {
+    if (explorationFocus.containsKey(event)) return false;
     if (AccessibilityEventUtils.eventMatchesAnyType(event, MASK_COALESCIBLE_EVENT_TYPES)) {
       return true;
     }
@@ -200,6 +205,22 @@ class EventQueue {
     final AccessibilityEvent clone = AccessibilityEvent.obtain(event);
     final int eventType = clone.getEventType();
 
+    if (eventType == AccessibilityEvent.TYPE_TOUCH_EXPLORATION_GESTURE_START
+        || eventType == AccessibilityEvent.TYPE_VIEW_HOVER_ENTER) {
+      explorationUntil = SystemClock.uptimeMillis() + 300;
+      explorationWindow = clone.getWindowId();
+    } else if (eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START
+        || eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END
+        || eventType == AccessibilityEvent.TYPE_TOUCH_EXPLORATION_GESTURE_END
+        || eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+      explorationUntil = -1;
+    } else if (eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
+        && SystemClock.uptimeMillis() <= explorationUntil
+        && (explorationWindow < 0 || clone.getWindowId() == explorationWindow)
+        && LatencyExperiments.Feature.INPUT_PRIORITY.enabled()) {
+      explorationFocus.put(clone, true);
+    }
+
     if (isCoalescible(clone)) {
       final int eventCountOfType = qualifyingEvents.get(eventType, 0);
       qualifyingEvents.put(eventType, (eventCountOfType + 1));
@@ -231,7 +252,8 @@ class EventQueue {
     if (priorityEnabled) {
       int headType = eventQueue.get(0).getEventType();
       boolean headIsTouch =
-          (headType & MASK_TOUCH_INTERACTION_EVENT_TYPES) != 0;
+          (headType & MASK_TOUCH_INTERACTION_EVENT_TYPES) != 0
+              || explorationFocus.containsKey(eventQueue.get(0));
       int touchIndex = headIsTouch ? -1 : oldestTouchInteractionIndex();
       if (touchIndex > 0) {
         index = touchIndex;
@@ -263,6 +285,7 @@ class EventQueue {
       final int eventCountOfType = qualifyingEvents.get(eventType, 0);
       qualifyingEvents.put(eventType, (eventCountOfType - 1));
     }
+    explorationFocus.remove(event);
     return event;
   }
 
@@ -272,7 +295,8 @@ class EventQueue {
 
   private int oldestTouchInteractionIndex() {
     for (int i = 1; i < eventQueue.size(); i++) {
-      if ((eventQueue.get(i).getEventType() & MASK_TOUCH_INTERACTION_EVENT_TYPES) != 0) {
+      if ((eventQueue.get(i).getEventType() & MASK_TOUCH_INTERACTION_EVENT_TYPES) != 0
+          || explorationFocus.containsKey(eventQueue.get(i))) {
         return i;
       }
     }
@@ -315,6 +339,7 @@ class EventQueue {
         final int eventType = next.getEventType();
         qualifyingEvents.put(eventType, qualifyingEvents.get(eventType, 0) - 1);
       }
+      explorationFocus.remove(next);
     }
     return removed;
   }
@@ -326,6 +351,8 @@ class EventQueue {
       event.recycle();
     }
     eventQueue.clear();
+    explorationUntil = -1;
+    explorationFocus.clear();
     enqueueTimes.clear();
     qualifyingEvents.clear();
     consecutiveFocusJumps = 0;
