@@ -31,6 +31,7 @@ class ToolsGroupFragmentTest {
   private lateinit var activity: FragmentActivity
   private data class Tool(val id: String, val key: String, val title: String)
   private val tools = listOf(
+    Tool("meridian_phone", "pref_phone_tool", "Điện thoại Meridian"),
     Tool("meridian_recorder", "pref_recorder_tool", "Ghi âm và quay video"),
     Tool("casio_calculator", "pref_calculator_tool", "Máy tính"),
     Tool("meridian_file_manager", "pref_file_manager_tool", "Quản lý tệp"),
@@ -53,7 +54,7 @@ class ToolsGroupFragmentTest {
   }
 
   private fun root(tool: Tool): File = File(
-    if (tool.id == "meridian_recorder") activity.noBackupFilesDir else activity.filesDir,
+    if (tool.id in setOf("meridian_phone", "meridian_recorder")) activity.noBackupFilesDir else activity.filesDir,
     "meridian-plugins/${tool.id}",
   )
 
@@ -66,6 +67,7 @@ class ToolsGroupFragmentTest {
       .put("versionCode", 14).put("minHostApi", if (tool.id == "meridian_sms") 20 else 15)
       .put("dex", "classes.dex").put("dexSha256", "0".repeat(64))
       .put("entryClass", when (tool.id) {
+        "meridian_phone" -> "com.khiemthi.dienthoai.MainActivity"
         "meridian_recorder" -> "vn.ghiam.cuocgoi.MainActivity"
         "meridian_radio" -> "com.apk.radio.RadioPlugin"
         "meridian_file_manager" -> "com.lephuong.filemanager.FileManagerPlugin"
@@ -82,6 +84,47 @@ class ToolsGroupFragmentTest {
     activity.supportFragmentManager.beginTransaction()
       .replace(android.R.id.content, fragment).commitNow()
     return fragment
+  }
+
+  @Test fun declaredToolsRefreshIndependentlyOfHomeAndIgnoreFeatures() {
+    val extra = Tool("sample_app", "pref_store_app_sample_app", "Ví dụ")
+    val legacy = tools.first { it.id == "meridian_sms" }
+    val fragment = open()
+    fun configure(tool: Tool, type: String, home: Boolean, inTools: Boolean) {
+      val file = File(root(tool), "v14/manifest.json")
+      file.writeText(JSONObject(file.readText()).put("type", type).put("name", tool.title)
+        .put("showOnHome", home).put("showInTools", inTools).toString())
+    }
+    try {
+      controller.pause()
+      install(extra)
+      install(legacy)
+      assertTrue(PluginManager.launcherApps(activity).containsKey(legacy.id))
+      assertFalse(PluginManager.launcherApps(activity).containsKey(extra.id))
+      configure(extra, "app", false, true)
+      configure(legacy, "app", true, false)
+      controller.resume()
+      val row = requireNotNull(fragment.findPreference<Preference>(extra.key))
+      assertEquals(extra.title, row.title)
+      assertTrue(TalkBackPreferenceFilter(activity).isSearchable(extra.key))
+      assertFalse(requireNotNull(fragment.findPreference<Preference>(legacy.key)).isVisible)
+      assertFalse(TalkBackPreferenceFilter(activity).isSearchable(legacy.key))
+      assertFalse(PluginManager.launcherApps(activity).containsKey(extra.id))
+      row.performClick()
+      assertEquals(extra.id, requireNotNull(shadowOf(activity).nextStartedActivity).getStringExtra(PluginAppActivity.EXTRA_PLUGIN_ID))
+      controller.pause()
+      configure(extra, "app", true, false)
+      controller.resume()
+      assertNull(fragment.findPreference<Preference>(extra.key))
+      assertEquals(extra.title, PluginManager.launcherApps(activity)[extra.id])
+      controller.pause()
+      configure(extra, "feature", true, true)
+      controller.resume()
+      assertNull(fragment.findPreference<Preference>(extra.key))
+      assertFalse(PluginManager.launcherApps(activity).containsKey(extra.id))
+    } finally {
+      root(extra).deleteRecursively()
+    }
   }
 
   @Test fun missingToolsAreHiddenFromToolsAndSettingsSearch() {
@@ -104,13 +147,14 @@ class ToolsGroupFragmentTest {
       val intent = requireNotNull(shadowOf(activity).nextStartedActivity)
       assertEquals(
         when (tool.id) {
+          "meridian_phone" -> "com.khiemthi.dienthoai.MainActivity"
           "meridian_recorder" -> "vn.ghiam.cuocgoi.MainActivity"
           "meridian_sms" -> MeridianSmsActivity::class.java.name
           else -> PluginAppActivity::class.java.name
         },
         intent.component?.className,
       )
-      if (tool.id != "meridian_recorder") assertEquals(tool.id, intent.getStringExtra(PluginAppActivity.EXTRA_PLUGIN_ID))
+      if (tool.id !in setOf("meridian_phone", "meridian_recorder")) assertEquals(tool.id, intent.getStringExtra(PluginAppActivity.EXTRA_PLUGIN_ID))
       assertNull(intent.action)
     }
   }

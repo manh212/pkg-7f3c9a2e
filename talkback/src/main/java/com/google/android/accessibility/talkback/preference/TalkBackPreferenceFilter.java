@@ -23,7 +23,7 @@ import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceScreen;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.appstore.KeyboardModule;
-import com.google.android.accessibility.talkback.appstore.PluginManager;
+import com.google.android.accessibility.talkback.appstore.StoreApps;
 import com.google.android.accessibility.talkback.actor.ImageCaptioner;
 import com.google.android.accessibility.talkback.actor.gemini.GeminiConfiguration;
 import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
@@ -315,24 +315,8 @@ public class TalkBackPreferenceFilter {
   }
 
   public boolean isSearchable(String key) {
-    if ("pref_phone_tool".equals(key)) {
-      return PluginManager.isInstalled(context, "meridian_phone");
-    }
-    if ("pref_recorder_tool".equals(key)) {
-      return PluginManager.isInstalled(context, "meridian_recorder");
-    }
-    if ("pref_calculator_tool".equals(key)) {
-      return PluginManager.isInstalled(context, "casio_calculator");
-    }
-    if ("pref_file_manager_tool".equals(key)) {
-      return PluginManager.isInstalled(context, "meridian_file_manager");
-    }
-    if ("pref_sms_tool".equals(key)) {
-      return PluginManager.isInstalled(context, "meridian_sms");
-    }
-    if ("pref_radio_tool".equals(key)) {
-      return PluginManager.isInstalled(context, "meridian_radio");
-    }
+    String tool = StoreApps.toolId(key);
+    if (tool != null) return StoreApps.isTool(context, tool);
     return !hideKey(key);
   }
 

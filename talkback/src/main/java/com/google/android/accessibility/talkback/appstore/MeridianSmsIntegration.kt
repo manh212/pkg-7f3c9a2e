@@ -85,8 +85,12 @@ internal object MeridianSmsIntegration {
       MeridianSmsRespondService::class.java,
     )) {
       val component = ComponentName(context, cls)
-      if (manager.getComponentEnabledSetting(component) != next) {
-        manager.setComponentEnabledSetting(component, next, PackageManager.DONT_KILL_APP)
+      runCatching {
+        if (manager.getComponentEnabledSetting(component) != next) {
+          manager.setComponentEnabledSetting(component, next, PackageManager.DONT_KILL_APP)
+        }
+      }.onFailure {
+        android.util.Log.w("MeridianSms", "Cannot synchronize ${cls.name}", it)
       }
     }
   }

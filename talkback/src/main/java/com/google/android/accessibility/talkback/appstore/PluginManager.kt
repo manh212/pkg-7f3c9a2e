@@ -107,7 +107,12 @@ object PluginManager {
     val packagePrefixes: List<String> = emptyList(),
     val menuProviderClass: String? = null,
     val diagnosticsClass: String? = null,
-  )
+  ) {
+    var showOnHome: Boolean = false
+      internal set
+    var showInTools: Boolean = false
+      internal set
+  }
 
   private data class SlotState(
     val active: Int,
@@ -137,6 +142,13 @@ object PluginManager {
     }
     return result
   }
+
+  @JvmStatic
+  fun launcherApps(context: Context): Map<String, String> = StoreApps.installed(context, true)
+
+  @JvmStatic
+  fun launcherIntent(context: Context, pluginId: String): android.content.Intent =
+    PluginAppActivity.createIntent(context, pluginId)
 
   @JvmStatic
   fun pluginIdForClass(className: String): String? {
@@ -621,7 +633,13 @@ object PluginManager {
         } ?: emptyList(),
       menuProviderClass = obj.optString("menuProviderClass", "").trim().ifEmpty { null },
       diagnosticsClass = obj.optString("diagnosticsClass", "").trim().ifEmpty { null },
-    )
+    ).apply {
+      val standalone = (type == TYPE_APP && entryClass != null || type == TYPE_WEBAPP) &&
+        id != MeridianLauncherIntegration.PLUGIN_ID && id != VnspeakIntegration.PLUGIN_ID
+      val legacy = id in StoreApps.toolKeys
+      showOnHome = standalone && (obj.opt("showOnHome") ?: legacy) == true
+      showInTools = standalone && (obj.opt("showInTools") ?: legacy) == true
+    }
   }
 
 

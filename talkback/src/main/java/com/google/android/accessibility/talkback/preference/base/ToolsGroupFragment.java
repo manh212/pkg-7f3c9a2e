@@ -22,11 +22,17 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.widget.Toast;
 import androidx.preference.Preference;
+import androidx.preference.PreferenceGroup;
+import com.google.android.accessibility.material.preference.AccessibilitySuitePreference;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment;
 import com.google.android.accessibility.talkback.appstore.MeridianLauncherActivity;
 import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.talkback.appstore.PluginAppActivity;
+import com.google.android.accessibility.talkback.appstore.StoreApps;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Main settings group holding tools including clock, translation, text editor, and launcher settings. */
 public class ToolsGroupFragment extends TalkBackPreferenceFragment {
@@ -35,18 +41,7 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   private static final String ACTION_OPEN_LAUNCHER_SETTINGS =
       "com.ngocnhi.meridian.ACTION_OPEN_SETTINGS";
   private static final String LAUNCHER_PLUGIN_ID = "meridian_launcher";
-  private static final String KEY_PHONE = "pref_phone_tool";
-  private static final String PHONE_PLUGIN_ID = "meridian_phone";
-  private static final String KEY_RECORDER = "pref_recorder_tool";
-  private static final String RECORDER_PLUGIN_ID = "meridian_recorder";
-  private static final String KEY_CALCULATOR = "pref_calculator_tool";
-  private static final String CALCULATOR_PLUGIN_ID = "casio_calculator";
-  private static final String KEY_FILE_MANAGER = "pref_file_manager_tool";
-  private static final String FILE_MANAGER_PLUGIN_ID = "meridian_file_manager";
-  private static final String KEY_SMS = "pref_sms_tool";
-  private static final String SMS_PLUGIN_ID = "meridian_sms";
-  private static final String KEY_RADIO = "pref_radio_tool";
-  private static final String RADIO_PLUGIN_ID = "meridian_radio";
+  private final Map<String, Preference> extraTools = new HashMap<>();
 
   public ToolsGroupFragment() {
     super(R.xml.settings_group_tools);
@@ -60,12 +55,10 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   @Override
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
     super.onCreatePreferences(savedInstanceState, rootKey);
-    bindTool(KEY_PHONE, PHONE_PLUGIN_ID);
-    bindTool(KEY_RECORDER, RECORDER_PLUGIN_ID);
-    bindTool(KEY_CALCULATOR, CALCULATOR_PLUGIN_ID);
-    bindTool(KEY_FILE_MANAGER, FILE_MANAGER_PLUGIN_ID);
-    bindTool(KEY_SMS, SMS_PLUGIN_ID);
-    bindTool(KEY_RADIO, RADIO_PLUGIN_ID);
+    extraTools.clear();
+    for (Map.Entry<String, String> tool : StoreApps.toolKeys.entrySet()) {
+      bindTool(tool.getValue(), tool.getKey());
+    }
     refreshTools();
     Preference launcherPref = findPreference(KEY_LAUNCHER_SETTINGS);
     if (launcherPref != null) {
@@ -96,27 +89,40 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
   }
 
   private void refreshTools() {
-    refreshTool(KEY_PHONE, PHONE_PLUGIN_ID);
-    refreshTool(KEY_RECORDER, RECORDER_PLUGIN_ID);
-    refreshTool(KEY_CALCULATOR, CALCULATOR_PLUGIN_ID);
-    refreshTool(KEY_FILE_MANAGER, FILE_MANAGER_PLUGIN_ID);
-    refreshTool(KEY_SMS, SMS_PLUGIN_ID);
-    refreshTool(KEY_RADIO, RADIO_PLUGIN_ID);
-  }
-
-  private void refreshTool(String key, String pluginId) {
-    Preference preference = findPreference(key);
     Context context = getContext();
-    if (preference != null) {
-      preference.setVisible(
-          context != null && PluginManager.isInstalled(context, pluginId));
+    if (context == null) return;
+    PreferenceGroup group = findPreference(getString(R.string.pref_category_group_tools_key));
+    if (group == null) return;
+    Map<String, String> installed = StoreApps.installed(context, false);
+    for (Map.Entry<String, String> tool : StoreApps.toolKeys.entrySet()) {
+      Preference row = findPreference(tool.getValue());
+      if (row != null) row.setVisible(installed.containsKey(tool.getKey()));
+    }
+    for (String id : new ArrayList<>(extraTools.keySet())) {
+      if (!installed.containsKey(id)) group.removePreference(extraTools.remove(id));
+    }
+    for (Map.Entry<String, String> tool : installed.entrySet()) {
+      String id = tool.getKey();
+      if (StoreApps.toolKeys.containsKey(id)) continue;
+      Preference row = extraTools.get(id);
+      if (row == null) {
+        row = new AccessibilitySuitePreference(group.getContext());
+        row.setKey(StoreApps.TOOL_PREFIX + id);
+        row.setPersistent(false);
+        row.setOnPreferenceClickListener(preference -> openTool(id));
+        row.setTitle(tool.getValue());
+        group.addPreference(row);
+        extraTools.put(id, row);
+      } else {
+        row.setTitle(tool.getValue());
+      }
     }
   }
 
   private boolean openTool(String pluginId) {
     Context context = getContext();
     if (context == null) return true;
-    if (!PluginManager.isInstalled(context, pluginId)) {
+    if (!StoreApps.isTool(context, pluginId)) {
       refreshTools();
       return true;
     }
