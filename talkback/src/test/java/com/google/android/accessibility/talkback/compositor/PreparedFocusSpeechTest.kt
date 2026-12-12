@@ -126,22 +126,6 @@ class PreparedFocusSpeechKeyingTest {
   }
 
   @Test
-  fun passwordAndReboundRowsCannotReusePreparedAnnouncements() {
-    val row = node()
-    row.uniqueId = "old"
-    PreparedFocusSpeech.put(row, feedback(), "")
-    assertTrue(PreparedFocusSpeech.has(row))
-    row.uniqueId = "new"
-    assertFalse(PreparedFocusSpeech.has(row))
-    PreparedFocusSpeech.put(row, feedback(), "")
-    row.isPassword = true
-    assertFalse(PreparedFocusSpeech.has(row))
-    PreparedFocusSpeech.put(row, feedback(), "")
-    row.isPassword = false
-    assertFalse(PreparedFocusSpeech.has(row))
-  }
-
-  @Test
   fun headingEntry_doesNotStandInForTheDefaultEntry() {
     val node = node()
 

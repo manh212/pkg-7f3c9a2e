@@ -91,6 +91,38 @@ class PreparedFocusSpeechCheckTest {
   }
 
   @Test
+  fun passwordAndReboundRowsCannotReusePreparedAnnouncements() {
+    val target = compat(row)
+    target.uniqueId = "old"
+    PreparedFocusSpeech.put(target, feedback, "")
+    assertTrue(PreparedFocusSpeech.has(target))
+    target.uniqueId = "new"
+    assertFalse(PreparedFocusSpeech.has(target))
+    PreparedFocusSpeech.put(target, feedback, "")
+    target.isPassword = true
+    assertFalse(PreparedFocusSpeech.has(target))
+    PreparedFocusSpeech.put(target, feedback, "")
+    target.isPassword = false
+    assertFalse(PreparedFocusSpeech.has(target))
+  }
+
+  @Test
+  fun earlySpeechForThePreviousConversationCannotSilenceAReboundRow() {
+    val target = compat(row)
+    target.uniqueId = "old"
+    val early = EarlyFocusSpeech { 1200L }
+    early.addSpoken(target, 1000L)
+    target.uniqueId = "new"
+    val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED)
+    event.eventTime = 1100L
+    shadowOf(event).setSourceNode(row)
+    assertEquals(EarlyFocusMatch.NONE, early.consume(event))
+    early.addSpoken(target, 1090L)
+    assertEquals(EarlyFocusMatch.SPOKEN, early.consume(event))
+    assertEquals(EarlyFocusMatch.NONE, early.consume(event))
+  }
+
+  @Test
   fun withoutChange_preparedIsUsedAsIs() {
     prepare()
     assertTrue(PreparedFocusSpeech.has(compat(row)))
