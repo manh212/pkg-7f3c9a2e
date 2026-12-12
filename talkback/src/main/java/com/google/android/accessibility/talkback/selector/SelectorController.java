@@ -117,6 +117,7 @@ import com.google.android.accessibility.talkback.volume.VolumeFeedback;
 import com.google.android.accessibility.talkback.recognition.LiveRecognition;
 import com.google.android.accessibility.talkback.scripting.ScriptReadingControl;
 import com.google.android.accessibility.talkback.scripting.Scripts;
+import com.google.android.accessibility.talkback.keyboard.BrowseModeApps;
 import com.google.android.accessibility.talkback.selector.SelectorController.Setting.DescriptionAndHint;
 import com.google.android.accessibility.talkback.speech.VoiceProfileNames;
 import com.google.android.accessibility.talkback.translation.TranslationSettings;
@@ -853,20 +854,18 @@ public class SelectorController implements UserInputEventListener {
       VolumeMonitor volumeMonitor,
       CollectionState collectionState) {
     this.context = context;
+    prefs = SharedPreferencesUtils.getSharedPreferences(context);
+    readingMemory = new ReadingControlMemory(prefs);
+    readingWindows.register(context);
     sharedPreferenceChangeListener =
         (prefs, key) -> {
           cachedAdjustSelectedSettingGestureNames = null;
           if (TextUtils.equals(key, NavigationMode.PREF_KEY)
-              && NavigationMode.isModeTwo(context)) {
+              || TextUtils.equals(key, BrowseModeApps.PREF_MODE)) {
             handler.removeCallbacks(switchAfterTouch);
             lastFocusedNode = null;
-            settingToRestore = null;
-            actionsSettingActivatedForEditText = false;
-            setCurrentSetting(
-                EVENT_ID_UNTRACKED,
-                Setting.GRANULARITY_DEFAULT,
-                AnnounceType.SILENCE,
-                false);
+            readingMemory.invalidate();
+            syncReadingControlForAppTransition(accessibilityFocusMonitor.getAccessibilityFocus(false));
           }
           if (TextUtils.equals(key, context.getString(R.string.pref_selector_smart_context_key))
               && !prefs.getBoolean(key, false)) {
@@ -934,7 +933,6 @@ public class SelectorController implements UserInputEventListener {
 
     resetActionMenuToDefault();
 
-    prefs = SharedPreferencesUtils.getSharedPreferences(context);
     SelectorGroupManager.ensureInitialized(context);
     prefs.registerOnSharedPreferenceChangeListener(sharedPreferenceChangeListener);
     if (SelectorGroupManager.isSupported()) {
@@ -1014,7 +1012,15 @@ public class SelectorController implements UserInputEventListener {
   }
 
   /** Gets the default Setting. */
-  private static Setting getDefaultSetting() {
+  private static Setting getDefaultSetting(Context context) {
+    if (SelectorGroupManager.isSupported()) {
+      for (String item : SelectorGroupManager.currentGroupItems(context)) {
+        Setting candidate = SelectorGroupManager.settingForItem(context, item);
+        if (candidate != null && !(candidate == ACTIONS && NavigationMode.isModeTwo(context))) {
+          return candidate;
+        }
+      }
+    }
     return Setting.GRANULARITY_CHARACTERS;
   }
 
@@ -1317,14 +1323,7 @@ public class SelectorController implements UserInputEventListener {
       lastUserReadingControl = previousSetting;
     }
     updateSettingPref(context, newSetting);
-    if (SelectorGroupManager.isSupported()
-        && !(announceType == AnnounceType.SILENCE && isContextualSetting(newSetting))) {
-      String groupId = SelectorGroupManager.currentGroupId(context);
-      String itemId = SelectorGroupManager.itemId(context, newSetting);
-      if (SelectorGroupManager.currentGroupContains(context, itemId)) {
-        SelectorGroupManager.rememberItem(context, groupId, itemId);
-      }
-    }
+
     DescriptionAndHint descriptionAndHint = getSettingActionDescriptionAndHint(newSetting, eventId);
 
     // There's no setting needed to handle double-tap by default, reset it once setting changed.
@@ -1389,7 +1388,7 @@ public class SelectorController implements UserInputEventListener {
                 context.getString(R.string.pref_selector_setting_default)));
     // Verbosity is no longer a reading control, and one saved from before would do nothing.
     return currentSetting == null || currentSetting == Setting.VERBOSITY
-        ? getDefaultSetting()
+        ? getDefaultSetting(context)
         : currentSetting;
   }
 
@@ -1448,6 +1447,9 @@ public class SelectorController implements UserInputEventListener {
     resetActionMenuToDefault();
 
     handler.removeCallbacks(restoreMessengerReplyFocus);
+    if (nodeInfo != null) {
+      syncReadingControlForAppTransition(AccessibilityNodeInfoCompat.wrap(nodeInfo));
+    }
     FocusActionInfo focusActionInfo = axFocused.focusActionInfo();
     if (focusActionInfo == null) {
       handleUntrackedMessengerFocus(nodeInfo);
@@ -1630,20 +1632,9 @@ public class SelectorController implements UserInputEventListener {
         && Role.getRole(compat) != Role.ROLE_EDIT_TEXT;
   }
 
-  private static final String PREF_BROWSE_MODE_REMEMBER_MODE = "pref_browse_mode_remember_mode";
-  private static final String BROWSE_MODE_REMEMBER_ALWAYS = "always";
-  private static final String BROWSE_MODE_REMEMBER_PER_APP = "per_app";
-  private static final String BROWSE_MODE_REMEMBER_NONE = "none";
-  private static final int MAX_REMEMBERED_APPS = 64;
-
-  private final java.util.LinkedHashMap<String, Setting> perAppReadingControls =
-      new java.util.LinkedHashMap<String, Setting>(16, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(java.util.Map.Entry<String, Setting> eldest) {
-          return size() > MAX_REMEMBERED_APPS;
-        }
-      };
-  private @Nullable String lastReadingControlPackage;
+  private final ReadingControlWindows readingWindows = new ReadingControlWindows();
+  private final ReadingControlMemory readingMemory;
+  private @Nullable String suspendedGroupItem;
 
   private void switchCurrentSetting(AccessibilityNodeInfo nodeInfo) {
     if (NavigationMode.isModeTwo(context)) {
@@ -1678,7 +1669,6 @@ public class SelectorController implements UserInputEventListener {
       }
       return;
     }
-    currentSetting = syncReadingControlForAppTransition(focusedNode, currentSetting);
     if (isTextReadingControl(currentSetting)
         && Role.getRole(focusedNode) != Role.ROLE_EDIT_TEXT
         && accessibilityFocusMonitor.getEditingNodeFromFocusedKeyboard(focusedNode) != null) {
@@ -1713,6 +1703,9 @@ public class SelectorController implements UserInputEventListener {
                 && currentSetting == Setting.SMART_CONTEXT_GESTURES
                 && newSetting != Setting.SMART_CONTEXT_GESTURES;
         if (!(suspendingSmartContext && settingToRestore != null)) {
+          if (scriptControlKey != null || customControlId != null) {
+            suspendedGroupItem = currentItemId();
+          }
           settingToRestore = currentSetting;
         }
         actionsSettingActivatedForEditText =
@@ -1785,12 +1778,17 @@ public class SelectorController implements UserInputEventListener {
 
   public void applyPendingSwitch() {
     handler.removeCallbacks(switchAfterTouch);
+    if (lastFocusedNode == null) {
+      syncReadingControlForAppTransition(accessibilityFocusMonitor.getAccessibilityFocus(false));
+    }
     if (lastFocusedNode != null) {
       switchCurrentSetting(lastFocusedNode);
     }
   }
 
   public void shutdown() {
+    readingWindows.unregister(context);
+    prefs.unregisterOnSharedPreferenceChangeListener(sharedPreferenceChangeListener);
     handler.removeCallbacks(restoreMessengerReplyFocus);
     pendingMessengerReplyPlaceholder = null;
     messengerReplyEditorFocusedAt = -1L;
@@ -1847,21 +1845,7 @@ public class SelectorController implements UserInputEventListener {
     settingToRestore = null;
     suppressSmartContextForCurrentWindow();
     // Change the selected setting.
-    // If the current settings is not valid, the index (-1) will fall-back to 0 or settingsSize - 1
-    // depending on isNext
-    if (isNext) {
-      index++;
-      if (index >= settingsSize || index < 0) {
-        // User has reached end of list so wrap to start of list.
-        index = 0;
-      }
-    } else { // Choose previous setting.
-      index--;
-      if (index >= settingsSize || index < 0) {
-        // User has reached start of list so wrap to end of list.
-        index = settingsSize - 1;
-      }
-    }
+    index = ReadingControlMemory.nextIndex(index, settingsSize, isNext);
     pipeline.returnFeedback(
         eventId,
         Feedback.sound(isNext ? R.id.next_reading_control : R.id.previous_reading_control));
@@ -1871,6 +1855,8 @@ public class SelectorController implements UserInputEventListener {
       selectScriptControl(
           eventId, controls.get(index - settings.size()), announceType, showOverlay);
     }
+    suspendedGroupItem = null;
+    readingMemory.save("", currentItemId());
     return true;
   }
 
@@ -1882,6 +1868,7 @@ public class SelectorController implements UserInputEventListener {
 
   private boolean selectPreviousOrNextGroup(
       EventId eventId, AnnounceType announceType, boolean isNext) {
+    applyPendingSwitch();
     smartContextAutomaticallySelected = false;
     smartContextSuspendedByElementSetting = false;
     settingToRestore = null;
@@ -1916,15 +1903,12 @@ public class SelectorController implements UserInputEventListener {
       if (availableItems.isEmpty()) {
         continue;
       }
-      String remembered = SelectorGroupManager.rememberedItem(context, group.id);
-      String selectedItem = availableItems.contains(remembered)
-          ? remembered
-          : availableItems.get(0);
+      String selectedItem = readingMemory.item(group.id, availableItems);
       pipeline.returnFeedback(
           eventId,
           Feedback.sound(isNext ? R.id.next_reading_control : R.id.previous_reading_control));
       SelectorGroupManager.setCurrentGroup(context, group.id);
-      selectGroupItem(eventId, group, selectedItem, AnnounceType.SILENCE, false);
+      selectGroupItem(eventId, group, selectedItem, AnnounceType.SILENCE, false, true);
       if (announceType != AnnounceType.SILENCE) {
         String announcement = group.name;
         announceSetting(eventId, announcement, null);
@@ -1950,19 +1934,20 @@ public class SelectorController implements UserInputEventListener {
       return false;
     }
     int index = availableItems.indexOf(currentItemId());
-    int nextIndex = index < 0
-        ? (isNext ? 0 : availableItems.size() - 1)
-        : (index + (isNext ? 1 : -1) + availableItems.size()) % availableItems.size();
+    int nextIndex = ReadingControlMemory.nextIndex(index, availableItems.size(), isNext);
     pipeline.returnFeedback(
         eventId,
         Feedback.sound(isNext ? R.id.next_reading_control : R.id.previous_reading_control));
-    return selectGroupItem(eventId, group, availableItems.get(nextIndex), announceType, showOverlay);
+    return selectGroupItem(eventId, group, availableItems.get(nextIndex), announceType, showOverlay, true);
   }
 
   private List<String> availableGroupItems(SelectorGroupManager.Group group) {
+    return availableGroupItems(group, accessibilityFocusMonitor.getAccessibilityFocus(false));
+  }
+
+  private List<String> availableGroupItems(
+      SelectorGroupManager.Group group, @Nullable AccessibilityNodeInfoCompat node) {
     ArrayList<String> availableItems = new ArrayList<>();
-    @Nullable AccessibilityNodeInfoCompat node =
-        accessibilityFocusMonitor.getAccessibilityFocus(false);
     for (String itemId : group.items) {
       Setting setting = SelectorGroupManager.settingForItem(context, itemId);
       if (setting != null) {
@@ -2008,7 +1993,7 @@ public class SelectorController implements UserInputEventListener {
       AnnounceType announceType,
       boolean showOverlay) {
     return selectGroupItem(
-        eventId, group, itemId, announceType, showOverlay, /* userInitiated= */ true);
+        eventId, group, itemId, announceType, showOverlay, false);
   }
 
   private boolean selectGroupItem(
@@ -2017,6 +2002,17 @@ public class SelectorController implements UserInputEventListener {
       String itemId,
       AnnounceType announceType,
       boolean showOverlay,
+      boolean userInitiated) {
+    boolean selected = applyGroupItem(eventId, itemId, announceType, showOverlay, userInitiated);
+    if (selected && userInitiated) {
+      suspendedGroupItem = null;
+      readingMemory.save(group.id, itemId);
+    }
+    return selected;
+  }
+
+  private boolean applyGroupItem(
+      EventId eventId, String itemId, AnnounceType announceType, boolean showOverlay,
       boolean userInitiated) {
     Setting setting = SelectorGroupManager.settingForItem(context, itemId);
     if (setting != null) {
@@ -2117,13 +2113,7 @@ public class SelectorController implements UserInputEventListener {
     requestServiceHandlesDoubleTap(EVENT_ID_UNTRACKED, false);
     customControlId = null;
     scriptControlKey = control.getKey();
-    if (SelectorGroupManager.isSupported()) {
-      String groupId = SelectorGroupManager.currentGroupId(context);
-      String itemId = "script:" + control.getKey();
-      if (SelectorGroupManager.currentGroupContains(context, itemId)) {
-        SelectorGroupManager.rememberItem(context, groupId, itemId);
-      }
-    }
+
     if (announceType == AnnounceType.DESCRIPTION) {
       announceSetting(eventId, control.getTitle(), null);
     } else if (announceType == AnnounceType.DESCRIPTION_AND_HINT) {
@@ -2156,13 +2146,7 @@ public class SelectorController implements UserInputEventListener {
     requestServiceHandlesDoubleTap(EVENT_ID_UNTRACKED, false);
     scriptControlKey = null;
     customControlId = control.getId();
-    if (SelectorGroupManager.isSupported()) {
-      String groupId = SelectorGroupManager.currentGroupId(context);
-      String itemId = control.getItemId();
-      if (SelectorGroupManager.currentGroupContains(context, itemId)) {
-        SelectorGroupManager.rememberItem(context, groupId, itemId);
-      }
-    }
+
     if (announceType == AnnounceType.DESCRIPTION) {
       announceSetting(eventId, control.getName(), null);
     } else if (announceType == AnnounceType.DESCRIPTION_AND_HINT) {
@@ -2304,6 +2288,15 @@ public class SelectorController implements UserInputEventListener {
         return;
       }
     }
+    if (suspendedGroupItem != null) {
+      String item = suspendedGroupItem;
+      suspendedGroupItem = null;
+      if (applyGroupItem(EVENT_ID_UNTRACKED, item, AnnounceType.SILENCE, false, false)) {
+        settingToRestore = null;
+        actionsSettingActivatedForEditText = false;
+        return;
+      }
+    }
     if (settingToRestore != null && allowedSetting(settingToRestore)) {
       setCurrentSetting(
           EVENT_ID_UNTRACKED,
@@ -2330,123 +2323,69 @@ public class SelectorController implements UserInputEventListener {
         || accessibilityFocusMonitor.getEditingNodeFromFocusedKeyboard(node) != null;
   }
 
-  private Setting syncReadingControlForAppTransition(
-      AccessibilityNodeInfoCompat focusedNode, Setting currentSetting) {
-    CharSequence pkgSeq = focusedNode.getPackageName();
-    if (pkgSeq == null || pkgSeq.length() == 0) {
-      return currentSetting;
+  private void syncReadingControlForAppTransition(@Nullable AccessibilityNodeInfoCompat node) {
+    if (node == null || TextUtils.isEmpty(node.getPackageName())) {
+      return;
     }
-    String newPackage = pkgSeq.toString();
-    // Bỏ qua cửa sổ của chính Meridian hoặc bàn phím đang nhập liệu để không làm xáo trộn
-    // điều khiển đọc của ứng dụng nền.
-    if (newPackage.equals(context.getPackageName())
-        || (Role.getRole(focusedNode) != Role.ROLE_EDIT_TEXT
-            && accessibilityFocusMonitor.getEditingNodeFromFocusedKeyboard(focusedNode) != null)) {
-      return currentSetting;
+    String app = node.getPackageName().toString();
+    if (app.equals(context.getPackageName())) {
+      String plugin = readingWindows.appForWindow(node.getWindowId());
+      if (plugin.isEmpty()) return;
+      app += ":" + plugin;
     }
-
-    String rememberMode =
-        prefs.getString(PREF_BROWSE_MODE_REMEMBER_MODE, BROWSE_MODE_REMEMBER_ALWAYS);
-    Setting stableSetting = resolveStableReadingControl(currentSetting);
-
-    if (newPackage.equals(lastReadingControlPackage)) {
-      if (BROWSE_MODE_REMEMBER_PER_APP.equals(rememberMode) && stableSetting != null) {
-        perAppReadingControls.put(newPackage, stableSetting);
-      }
-      return currentSetting;
+    if (readingMemory.isCurrent(app)) return;
+    androidx.core.view.accessibility.AccessibilityWindowInfoCompat window = node.getWindow();
+    if (window != null
+        && window.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) {
+      return;
     }
-
-    String previousPackage = lastReadingControlPackage;
-    lastReadingControlPackage = newPackage;
-
-    if (BROWSE_MODE_REMEMBER_ALWAYS.equals(rememberMode)) {
-      return currentSetting;
+    if (Role.getRole(node) != Role.ROLE_EDIT_TEXT
+        && accessibilityFocusMonitor.getEditingNodeFromFocusedKeyboard(node) != null) {
+      return;
     }
-
-    if (BROWSE_MODE_REMEMBER_PER_APP.equals(rememberMode)) {
-      if (previousPackage != null && stableSetting != null) {
-        perAppReadingControls.put(previousPackage, stableSetting);
-      }
-      Setting remembered = perAppReadingControls.get(newPackage);
-      if (remembered != null && allowedSetting(remembered)) {
-        settingToRestore = null;
-        actionsSettingActivatedForEditText = false;
-        if (remembered != currentSetting) {
-          setCurrentSetting(
-              EVENT_ID_UNTRACKED,
-              remembered,
-              /* announceType= */ AnnounceType.SILENCE,
-              /* showOverlay= */ false);
-        }
-        return remembered;
-      }
-      return currentSetting;
-    }
-
-    if (BROWSE_MODE_REMEMBER_NONE.equals(rememberMode)) {
-      settingToRestore = null;
-      actionsSettingActivatedForEditText = false;
-      clearSmartContextSuppression();
-      if (SelectorGroupManager.isSupported()) {
-        SelectorGroupManager.Group group = SelectorGroupManager.currentGroup(context);
-        if (group != null && group.enabled) {
-          List<String> availableItems = availableGroupItems(group);
-          if (!availableItems.isEmpty()) {
-            String firstItem = availableItems.get(0);
-            for (String candidate : availableItems) {
-              Setting candidateSetting = SelectorGroupManager.settingForItem(context, candidate);
-              if (candidateSetting == null || !isContextualSetting(candidateSetting)) {
-                firstItem = candidate;
-                break;
-              }
-            }
-            if (!TextUtils.equals(firstItem, currentItemId())) {
-              selectGroupItem(
-                  EVENT_ID_UNTRACKED,
-                  group,
-                  firstItem,
-                  /* announceType= */ AnnounceType.SILENCE,
-                  /* showOverlay= */ false,
-                  /* userInitiated= */ false);
-            }
-            return getCurrentSetting(context, prefs);
+    if (!readingMemory.enter(app, BrowseModeApps.mode(context))) return;
+    settingToRestore = null;
+    lastUserReadingControl = null;
+    suspendedGroupItem = null;
+    actionsSettingActivatedForEditText = false;
+    smartContextAutomaticallySelected = false;
+    smartContextSuspendedByElementSetting = false;
+    clearSmartContextSuppression();
+    if (SelectorGroupManager.isSupported()) {
+      String current = SelectorGroupManager.currentGroupId(context);
+      String preferred = readingMemory.group(current);
+      List<SelectorGroupManager.Group> groups = SelectorGroupManager.getGroups(context);
+      for (int pass = 0; pass < 3; pass++) {
+        for (SelectorGroupManager.Group group : groups) {
+          int priority = group.id.equals(preferred) ? 0 : group.id.equals(current) ? 1 : 2;
+          if (!group.enabled || priority != pass) continue;
+          List<String> items = availableGroupItems(group, node);
+          if (items.isEmpty()) continue;
+          String item = readingMemory.item(group.id, items);
+          if (!group.id.equals(current)) {
+            SelectorGroupManager.setCurrentGroup(context, group.id);
           }
+          selectGroupItem(EVENT_ID_UNTRACKED, group, item, AnnounceType.SILENCE, false);
+          return;
         }
       }
-      Setting fallback = resolveDefaultNoRememberSetting(focusedNode);
-      if (fallback != null && fallback != currentSetting) {
-        setCurrentSetting(
-            EVENT_ID_UNTRACKED,
-            fallback,
-            /* announceType= */ AnnounceType.SILENCE,
-            /* showOverlay= */ false);
-        return fallback;
+      readingMemory.invalidate();
+      return;
+    }
+    List<String> items = new ArrayList<>();
+    for (Setting setting : getFilteredSettings()) {
+      if (!(NavigationMode.isModeTwo(context) && setting == ACTIONS)) {
+        items.add(SelectorGroupManager.itemId(context, setting));
       }
     }
-    return currentSetting;
-  }
-
-  private @Nullable Setting resolveStableReadingControl(Setting currentSetting) {
-    if (actionsSettingActivatedForEditText && currentSetting == ACTIONS) {
-      return settingToRestore;
+    for (ScriptReadingControl control : Scripts.readingControls()) {
+      items.add("script:" + control.getKey());
     }
-    if (isContextualSetting(currentSetting)) {
-      return settingToRestore;
+    if (!items.isEmpty()) {
+      applyGroupItem(EVENT_ID_UNTRACKED, readingMemory.item("", items), AnnounceType.SILENCE, false, false);
+    } else {
+      readingMemory.invalidate();
     }
-    return currentSetting;
-  }
-
-  private @Nullable Setting resolveDefaultNoRememberSetting(
-      AccessibilityNodeInfoCompat focusedNode) {
-    List<Setting> settings = getFilteredSettings();
-    if (!settings.isEmpty()) {
-      return firstAutomaticSetting(settings);
-    }
-    Setting defaultSetting = getDefaultSetting();
-    if (defaultSetting != null && allowedSetting(defaultSetting)) {
-      return defaultSetting;
-    }
-    return null;
   }
 
   private static boolean isTextReadingControl(Setting setting) {
@@ -2509,6 +2448,8 @@ public class SelectorController implements UserInputEventListener {
         SelectorGroupManager.setCurrentGroup(context, groupId);
         setCurrentSetting(EVENT_ID_UNTRACKED, setting, AnnounceType.SILENCE, false);
         if (announceType != AnnounceType.SILENCE) {
+          suspendedGroupItem = null;
+          readingMemory.save(groupId, itemId);
           announceGroupItem(EVENT_ID_UNTRACKED, groupId, itemId);
           if (showOverlay) {
             showQuickMenuOverlay(EVENT_ID_UNTRACKED, groupItemAnnouncement(groupId, itemId));
@@ -2519,6 +2460,12 @@ public class SelectorController implements UserInputEventListener {
     }
 
     setCurrentSetting(EVENT_ID_UNTRACKED, setting, announceType, showOverlay);
+    if (announceType != AnnounceType.SILENCE) {
+      suspendedGroupItem = null;
+      readingMemory.save(
+          SelectorGroupManager.isSupported() ? SelectorGroupManager.currentGroupId(context) : "",
+          currentItemId());
+    }
     return true;
   }
 
@@ -4253,15 +4200,13 @@ public class SelectorController implements UserInputEventListener {
     resetSelectorFilterValue(context);
   }
 
-  /** Resets the selected setting to characters, then allows to read by character. */
   private static void resetSelectedSetting(Context context) {
-    Setting defaultGranularitySetting = Setting.GRANULARITY_CHARACTERS;
+    Setting defaultGranularitySetting = getDefaultSetting(context);
     SharedPreferencesUtils.getSharedPreferences(context)
         .edit()
         .putString(
             context.getString(R.string.pref_current_selector_setting_key),
             context.getString(defaultGranularitySetting.prefValueResId))
-        .putBoolean(context.getString(defaultGranularitySetting.prefKeyResId), true)
         .apply();
   }
 

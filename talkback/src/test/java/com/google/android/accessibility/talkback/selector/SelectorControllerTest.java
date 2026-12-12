@@ -17,6 +17,7 @@
 package com.google.android.accessibility.talkback.selector;
 
 import static com.google.android.accessibility.talkback.selector.SelectorController.keepsReadingControlInWebContent;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -123,6 +124,58 @@ public class SelectorControllerTest {
     editor.setPackageName("com.other.app");
     assertFalse(
         SelectorController.shouldRecoverMessengerReplyFocus(target, target, input, 150L, windowId));
+  }
+
+  @Test
+  public void appMemorySeparatesWebAndRestoresGroupAfterRestart() {
+    android.content.SharedPreferences prefs = org.robolectric.RuntimeEnvironment.getApplication()
+        .getSharedPreferences("readingApps", 0);
+    ReadingControlMemory memory = new ReadingControlMemory(prefs);
+    assertTrue(memory.enter("a", "per_app"));
+    memory.save("custom", "script:words");
+    assertTrue(keepsReadingControlInWebContent(webChildNode()));
+    assertTrue(memory.enter("browser", "per_app"));
+    assertEquals("line", memory.item("custom", java.util.Arrays.asList("line", "script:words")));
+    memory.save("web", "links");
+    assertFalse(memory.enter("browser", "per_app"));
+    assertTrue(memory.enter("a", "per_app"));
+    assertEquals("custom", memory.group("web"));
+    assertEquals("script:words", memory.item("custom", java.util.Arrays.asList("line", "script:words")));
+    memory = new ReadingControlMemory(prefs);
+    assertTrue(memory.enter("browser", "per_app"));
+    assertEquals("web", memory.group("custom"));
+    assertEquals("links", memory.item("web", java.util.Arrays.asList("heading", "links")));
+    assertEquals("heading", memory.item("web", java.util.Arrays.asList("heading", "button")));
+  }
+
+  @Test
+  public void sharedSelectionFollowsAppsAndNoneUsesFirstItemInEitherDirection() {
+    ReadingControlMemory memory = new ReadingControlMemory(
+        org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("readingShared", 0));
+    java.util.List<String> items = java.util.Arrays.asList("actions", "words", "lines");
+    memory.enter("a", "always");
+    memory.save("group", "words");
+    memory.enter("b", "always");
+    assertEquals("words", memory.item("group", items));
+    memory.save("group", "lines");
+    memory.enter("a", "always");
+    assertEquals("lines", memory.item("group", items));
+    assertTrue(memory.enter("a", "none"));
+    memory.save("group", "words");
+    assertFalse(memory.enter("a", "none"));
+    assertTrue(memory.enter("b", "none"));
+    assertEquals("actions", memory.item("group", items));
+    assertEquals(0, ReadingControlMemory.nextIndex(-1, 3, false));
+    assertEquals(0, ReadingControlMemory.nextIndex(-1, 3, true));
+    assertEquals(2, ReadingControlMemory.nextIndex(0, 3, false));
+  }
+
+  @Test
+  public void integratedAppsHaveSeparateIdentitiesAndIgnoreOverlays() {
+    assertEquals("meridian_sms", ReadingControlWindows.appId("host.MeridianSmsActivity", null));
+    assertEquals("meridian_phone", ReadingControlWindows.appId("com.khiemthi.dienthoai.CallActivity", null));
+    assertEquals("files", ReadingControlWindows.appId("host.PluginAppActivity", "files"));
+    assertEquals("", ReadingControlWindows.appId("host.Overlay", null));
   }
 
   private static AccessibilityNodeInfo messengerNode(String className) {
