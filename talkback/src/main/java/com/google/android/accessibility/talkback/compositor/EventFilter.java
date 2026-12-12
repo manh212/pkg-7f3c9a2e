@@ -68,6 +68,7 @@ import com.google.android.accessibility.utils.traversal.TraversalStrategy.Search
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 import com.google.android.accessibility.utils.output.Utterance;
 import com.google.android.accessibility.utils.output.SpeechController.SpeakOptions;
 import com.google.android.accessibility.utils.XiaomiRecentsAccessibilityHelper;
@@ -1432,7 +1433,7 @@ public class EventFilter {
     boolean lightweightPrefetch = isDynamicChatPackage(node);
     TARGET_READER.execute(() -> {
       if (generation != preparationGeneration) return;
-      java.util.List<Object> snapshot;
+      List<Object> snapshot;
       try {
         if (!readForAnnouncement(node, lightweightPrefetch) || !node.isVisibleToUser()) {
           Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.READER_FAILED);
@@ -1483,7 +1484,7 @@ public class EventFilter {
   private void prepareFocusSpeech(
       AccessibilityNodeInfoCompat node, @TargetType int targetType, boolean prepareAudio,
       boolean storePreparedSpeech, int columnWrap, long changesAtRead,
-      @Nullable java.util.List<Object> snapshot) {
+      @Nullable List<Object> snapshot) {
     if (node.isPassword() || node.isEditable() || isDynamicTimestampOrProgressNode(node)) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.SKIPPED_DYNAMIC);
       return;
