@@ -189,15 +189,15 @@ class DiagnosticsExportTest {
     LogUtils.setLogFile(LogUtils.defaultLogFile(context))
     LogUtils.clearLogFiles()
     LogUtils.setEnabled(true)
-    repeat(300) { LogUtils.d("ExportFlush", "queued line %d", it) }
+    repeat(300) { LogUtils.d("Performance", "Prepared speech navigation moves: %d", it) }
 
     val text =
       if (export) DiagnosticsExport.buildForExport(context) else DiagnosticsExport.build(context)
 
-    assertTrue(text.contains("D/ExportFlush: queued line 0"))
-    assertTrue(text.contains("D/ExportFlush: queued line 299"))
+    assertTrue(text.contains("D/Performance: Prepared speech navigation moves: 0"))
+    assertTrue(text.contains("D/Performance: Prepared speech navigation moves: 299"))
     assertTrue(
-      text.indexOf("D/ExportFlush: queued line 0") < text.indexOf("D/ExportFlush: queued line 299")
+      text.indexOf("D/Performance: Prepared speech navigation moves: 0") < text.indexOf("D/Performance: Prepared speech navigation moves: 299")
     )
   }
   @Test
@@ -209,6 +209,30 @@ class DiagnosticsExportTest {
 
     assertTrue(section.contains("== Captured main-thread stalls =="))
     assertTrue(section.contains("blocked_ms=80 captured-test-stack"))
+  }
+
+  @Test
+  fun exportedEventsKeepTimingAndActionsWithoutSpeechNodesOrContinuations() {
+    val safe = DiagnosticsExport.redactRecentLog(
+      "12:26:01.002 I/talkback: FailoverTextToSpeech: Speak: secret-message\n" +
+        "private continuation\n" +
+        "12:26:01.004 D/talkback: FocusMemoryV2Coord: Resolved restore on private-label\n" +
+        "12:26:01.005 V/talkback: GestureController: private-label action: [NEXT]\n" +
+        "12-12 12:26:01.006  134  169 D Pipeline: text=secret\n" +
+        "12:26:01.007 V/talkback: Pipeline: TYPE_VIEW_FOCUSED text=private"
+    )
+    assertTrue(safe.contains("12:26:01.002 I/talkback: FailoverTextToSpeech: Speak: [redacted]"))
+    assertTrue(safe.contains("action: [NEXT]"))
+    assertTrue(safe.contains("TYPE_VIEW_FOCUSED"))
+    assertFalse(safe.contains("secret"))
+    assertFalse(safe.contains("private"))
+    val crash = DiagnosticsExport.redactCrash(
+      "java.lang.RuntimeException: secret\n  at example.Main.run(Main.java:4)\n" +
+        "Caused by: java.lang.IllegalArgumentException: secret"
+    )
+    assertTrue(crash.contains("Main.java:4"))
+    assertTrue(crash.contains("IllegalArgumentException"))
+    assertFalse(crash.contains("secret"))
   }
 }
 

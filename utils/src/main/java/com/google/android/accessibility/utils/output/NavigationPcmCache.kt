@@ -84,6 +84,13 @@ class NavigationPcmCache(context: Context) {
   private val failures = AtomicLong()
   private var consecutiveTimeouts = 0
   private var disabledUntil = 0L
+  private var timeoutResets = 0
+
+  private fun resetAfterTimeout() {
+    queue.clear()
+    resetBackgroundEngine(timeoutBackoffMs(timeoutResets))
+    timeoutResets = (timeoutResets + 1).coerceAtMost(4)
+  }
   private var engineGeneration = 0L
   private var initTimeout: Runnable? = null
   private val pump = Runnable { startNext() }
@@ -146,7 +153,7 @@ class NavigationPcmCache(context: Context) {
       // Q11d: the guard below used to return silently for every cause. Split it so each
       // drop is counted once, by its first matching cause: a closed cache or a disabled
       // feature is never counted; a passed generation beats an epoch mismatch.
-      if (closed || !LatencyExperiments.preparePcm()) return@post
+      if (closed || !LatencyExperiments.preparePcm() || SystemClock.uptimeMillis() < disabledUntil) return@post
       // Skip background synthesis for long chat/article utterances so they never clog the
       // single-threaded TTS engine queue while the user is swiping rapidly.
       if (spoken.length > MAX_PREFETCH_TEXT_CHARS) return@post
@@ -446,8 +453,7 @@ class NavigationPcmCache(context: Context) {
         if (!closed && generation == engineGeneration && !ready) {
           failures.incrementAndGet()
           note(Work.FAILURE_TIMEOUT)
-          queue.clear()
-          resetBackgroundEngine(TIMEOUT_REBIND_BACKOFF_MS)
+          resetAfterTimeout()
         }
       }
       initTimeout = watchdog
@@ -557,11 +563,12 @@ class NavigationPcmCache(context: Context) {
         consecutiveTimeouts++
         if (consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS) {
           LogUtils.w(TAG, "Background TTS timed out %d times in a row; rebinding engine", consecutiveTimeouts)
-          resetBackgroundEngine(TIMEOUT_REBIND_BACKOFF_MS)
+          resetAfterTimeout()
         }
       }
     } else {
       consecutiveTimeouts = 0
+      timeoutResets = 0
     }
     try {
       if (success && request.epoch == epoch.get() && !closed &&
@@ -619,7 +626,8 @@ class NavigationPcmCache(context: Context) {
     private const val MAX_SYNTHESIS_TIMEOUT_MS = 4_000L
     private const val ENGINE_INIT_TIMEOUT_MS = 5_000L
     internal const val MAX_CONSECUTIVE_TIMEOUTS = 2
-    private const val TIMEOUT_REBIND_BACKOFF_MS = 5_000L
+    internal fun timeoutBackoffMs(previousResets: Int): Long =
+      (5_000L shl previousResets.coerceIn(0, 4)).coerceAtMost(60_000L)
     private const val ORPHAN_TEMP_FILE_AGE_MS = 10_000L
 
     fun synthesisTimeoutMs(textLength: Int): Long =

@@ -213,4 +213,18 @@ public final class FocusMemoryV2Test {
     assertFalse(coordinator.shouldSuppressInputFocusSync(508, 10_000L));
     assertFalse(coordinator.isGuardedEditTextHijack(chatKey, 508, 10_000L));
   }
+
+  @Test
+  public void activeReplyEditorSurvivesChangingButtonsWithoutExtendingHijackGuard() {
+    FocusRestoreCoordinator coordinator = new FocusRestoreCoordinator(new ScreenFocusMemoryStore());
+    SemanticScreenKey chat = new SemanticScreenKey("chat", "", "", "top:reply", -1);
+    SemanticScreenKey reply = new SemanticScreenKey("chat", "", "", "top:cancel", -1);
+    coordinator.markRestored(chat, 9, 10000L);
+    assertFalse(coordinator.keepEditingFocus(chat, 9, 10100L, true, true));
+    assertTrue(coordinator.keepEditingFocus(reply, 9, 10100L, true, true));
+    assertFalse(coordinator.shouldSuppressInputFocusSync(9, 10101L));
+    assertTrue(coordinator.keepEditingFocus(reply, 9, 10102L, true, true));
+    assertFalse(coordinator.keepEditingFocus(reply, 9, 10103L, false, true));
+    assertFalse(coordinator.keepEditingFocus(reply, 9, 10104L, true, false));
+  }
 }

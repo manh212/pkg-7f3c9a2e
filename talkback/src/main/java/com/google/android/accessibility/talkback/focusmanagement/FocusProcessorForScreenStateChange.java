@@ -33,7 +33,6 @@ import com.google.android.accessibility.talkback.focusmanagement.record.FocusAct
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionRecord;
 import com.google.android.accessibility.talkback.interpreters.AccessibilityFocusInterpreter;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
-import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.input.WindowEventInterpreter;
 import com.google.android.accessibility.utils.input.WindowTransitionPolicy;
@@ -118,9 +117,7 @@ public class FocusProcessorForScreenStateChange {
     }
     if (windowEventInterpreterDelayTimeMs <= 0
         || windowEventInterpreterDelayTimeMs >= windowChangeDelayMs) {
-      if (LatencyExperiments.Feature.FAST_WINDOW_TRANSITIONS.enabled()) {
-        screenStateDelayer.removeCallbacksAndMessages(null);
-      }
+      screenStateDelayer.removeCallbacksAndMessages(null);
       FocusResult result = onScreenStateChangedInternal(screenState, eventId);
       LogUtils.d(TAG, "Screen state changed with result=%s", result);
       return (result == FocusResult.SUCCESS);
@@ -157,6 +154,14 @@ public class FocusProcessorForScreenStateChange {
       // REFERTO. Initial focus will be skipped if user interacts on old window. So we
       // only skip initial focus if the interaction is happened on active window to ensure it can
       // grant focus.
+      FocusActionRecord recent = history.getLatestFocusActionRecordIncludingPending();
+      if (recent != null && recent.getActionTime() >= screenState.getScreenTransitionStartTime()
+          && recent.getFocusedNode() != null
+          && recent.getFocusedNode().getWindowId() == currentActiveWindow.getId()
+          && (recent.getExtraInfo().sourceAction == FocusActionInfo.TOUCH_EXPLORATION
+              || recent.getExtraInfo().sourceAction == FocusActionInfo.LOGICAL_NAVIGATION)) {
+        return FocusResult.FAIL_HAS_INTERACTION;
+      }
       FocusActionRecord lastRecordOnActiveWindow =
           history.getLastFocusActionRecordInWindow(windowIdentifier);
       if ((lastRecordOnActiveWindow != null)

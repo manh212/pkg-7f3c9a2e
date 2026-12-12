@@ -236,4 +236,13 @@ public class SelectorControllerTest {
     }
     return node;
   }
+
+  @Test
+  public void enteringWebRestoresTemporarySmartContextButKeepsManualChoice() {
+    SelectorController.Setting smart = SelectorController.Setting.SMART_CONTEXT_GESTURES;
+    assertTrue(SelectorController.shouldRestoreOnWebEntry(smart, true, false));
+    assertFalse(SelectorController.shouldRestoreOnWebEntry(smart, false, false));
+    assertTrue(SelectorController.shouldRestoreOnWebEntry(SelectorController.Setting.ACTIONS, false, true));
+    assertFalse(SelectorController.shouldRestoreOnWebEntry(SelectorController.Setting.ACTIONS, false, false));
+  }
 }

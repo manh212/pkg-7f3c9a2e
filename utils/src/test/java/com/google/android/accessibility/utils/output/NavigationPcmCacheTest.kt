@@ -111,4 +111,12 @@ class NavigationPcmCacheTest {
       assertTrue(PreparedSpeechWork.valueOf(name).ordinal >= existing.size)
     }
   }
+
+  @Test
+  fun repeatedEngineTimeoutsAreRateLimited() {
+    assertEquals(5_000L, NavigationPcmCache.timeoutBackoffMs(0))
+    assertEquals(10_000L, NavigationPcmCache.timeoutBackoffMs(1))
+    assertEquals(40_000L, NavigationPcmCache.timeoutBackoffMs(3))
+    assertEquals(60_000L, NavigationPcmCache.timeoutBackoffMs(Int.MAX_VALUE))
+  }
 }

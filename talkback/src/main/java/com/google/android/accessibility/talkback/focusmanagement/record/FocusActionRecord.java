@@ -423,6 +423,7 @@ public class FocusActionRecord {
       @NonNull AtomicBoolean stopped) {
     stopped.set(false);
     Deadline deadline = timeLimited ? Deadline.afterSearchTimeLimit() : Deadline.none();
+    boolean partialIdentitySearch = false;
     NodePathDescription.Recovery recovery = new NodePathDescription.Recovery();
     try {
       AccessibilityNodeInfoCompat recorded = focusActionRecord.getFocusedNode();
@@ -454,11 +455,14 @@ public class FocusActionRecord {
             searchRoot = findRecordedDocument(root, document, deadline, recovery);
             LogUtils.d(TAG, "Historical web document %s found=%s", documentId, searchRoot != null);
           }
+          long reserve = timeLimited && document != null ? deadline.remainingMs() / 2 : 0;
           uniqueIdNode = searchWithinDeadline(searchRoot, new Filter<>() {
             @Override public boolean accept(AccessibilityNodeInfoCompat node) {
               return uniqueId.equals(compoundPackageNameAndUniqueId(node));
             }
-          }, null, deadline);
+          }, null, deadline, reserve);
+          partialIdentitySearch =
+              reserve > 0 && uniqueIdNode == null && deadline.remainingMs() <= reserve;
         }
         if (uniqueIdNode != null
             && AccessibilityNodeInfoUtils.shouldFocusNode(uniqueIdNode)
@@ -526,7 +530,7 @@ public class FocusActionRecord {
       }
       return null;
     } finally {
-      stopped.set(deadline.shouldStop());
+      stopped.set(deadline.shouldStop() || partialIdentitySearch);
     }
   }
 
@@ -574,27 +578,30 @@ public class FocusActionRecord {
           public boolean accept(AccessibilityNodeInfoCompat node) {
             return WebInterfaceUtils.supportsWebActions(node) && !matchesDocument.accept(node);
           }
-        }, deadline);
+        }, deadline, 0);
   }
 
   /** Checks the budget before every child IPC, including a wide node's children. */
-  private static @Nullable AccessibilityNodeInfoCompat searchWithinDeadline(
+  static @Nullable AccessibilityNodeInfoCompat searchWithinDeadline(
       @Nullable AccessibilityNodeInfoCompat root, Filter<AccessibilityNodeInfoCompat> matches,
-      @Nullable Filter<AccessibilityNodeInfoCompat> prune, Deadline deadline) {
+      @Nullable Filter<AccessibilityNodeInfoCompat> prune, Deadline deadline, long reserveMs) {
     if (root == null || deadline.shouldStop()) return null;
+    if (matches.accept(root)) return root;
     ArrayDeque<AccessibilityNodeInfoCompat> pending = new ArrayDeque<>();
     HashSet<AccessibilityNodeInfoCompat> seen = new HashSet<>();
     pending.add(root);
-    while (!pending.isEmpty() && !deadline.shouldStop()) {
+    seen.add(root);
+    while (!pending.isEmpty() && deadline.remainingMs() > reserveMs) {
       AccessibilityNodeInfoCompat node = pending.removeFirst();
-      if (!seen.add(node)) continue;
-      if (matches.accept(node)) return node;
       if (prune != null && prune.accept(node)) continue;
-      for (int i = 0; i < node.getChildCount() && !deadline.shouldStop(); i++) {
+      for (int i = 0; i < node.getChildCount() && deadline.remainingMs() > reserveMs; i++) {
         // A scoped document lookup must not implicitly prefetch the unrelated web page
         // that its prune filter deliberately refuses to enter.
         AccessibilityNodeInfoCompat child = prune == null ? node.getChild(i) : node.getChild(i, 0);
-        if (child != null && !seen.contains(child)) pending.addLast(child);
+        if (child == null || !seen.add(child)) continue;
+        if (deadline.shouldStop()) return null;
+        if (matches.accept(child)) return child;
+        pending.addLast(child);
       }
     }
     return null;

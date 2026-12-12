@@ -202,6 +202,18 @@ class EventFilterPrepareTest {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.CACHED_TEXT, true)
   }
 
+  @Test
+  fun webPivotDoesNotQueueNativeSpeechPreparation() {
+    val web = AccessibilityNodeInfoCompat.obtain()
+    web.addAction(AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT)
+    web.addAction(AccessibilityNodeInfo.ACTION_PREVIOUS_HTML_ELEMENT)
+    web.text = "web item"
+    eventFilter.setTargetPredictor(Predictor(local = false))
+    moveFocusTo(web)
+    runMainQueueFor(100)
+    assertNull(PreparedFocusSpeech.peek(web, NavigationTarget.TARGET_DEFAULT))
+  }
+
   /** Q3: the focused item is prepared on focus move, as well as the swipe targets. */
   @Test
   fun focusedItemIsPreparedOnFocusMove() {

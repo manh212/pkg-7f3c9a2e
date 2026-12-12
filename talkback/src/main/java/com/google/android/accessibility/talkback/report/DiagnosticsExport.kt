@@ -102,7 +102,7 @@ object DiagnosticsExport {
     )
     out.append(buildSnapshotSections(appContext))
     out.append(buildPerformanceStatsSection())
-    val log = readLog(appContext, logMaxChars)
+    val log = readLog(appContext, logMaxChars)?.let(::redactRecentLog)
     out.append("== Recent log of the Meridian process ==\n")
     if (log == null) {
       out.append("The log could not be read.\n")
@@ -149,7 +149,7 @@ object DiagnosticsExport {
       .append(com.google.android.accessibility.talkback.taskassistant.AssistantWakeService.diagnostics(appContext))
     audioSnapshot(appContext, out)
     out.append("== Last crash ==\n")
-    out.append(CrashLog.read(appContext) ?: "None recorded in the last 7 days.")
+    out.append(CrashLog.read(appContext)?.let(::redactCrash) ?: "None recorded in the last 7 days.")
     out.append("\n\n")
     preferencesDigest(appContext, out)
     latencyControls(appContext, out)
@@ -684,5 +684,57 @@ object DiagnosticsExport {
       process.destroy()
     }
   }
+
+  private val logHeader = Regex(
+    """^((?:\d\d-\d\d )?\d\d:\d\d:\d\d\.\d{3}\s+(?:\d+\s+\d+\s+)?[VDIWEF][ /][\w.$-]+\s*:\s*)(.*)$"""
+  )
+  private val component = Regex("""^([A-Za-z][A-Za-z0-9_.$-]{0,75}): (.*)$""")
+  private val action = Regex("""\baction: \[([A-Z_0-9]{1,64})]""")
+  private val eventType = Regex("""\b(?:TYPE|ACTION|EVENT_TYPE)_[A-Z_]{2,80}\b""")
+  private val safeLogLine = Regex(
+    """(?:Stopped the focus path search at its time limit|Background TTS timed out \d+ times in a row; rebinding engine|Historical web document [\w.]+:\d+ found=(?:true|false)|Prepared speech: \d+ hits, \d+ misses|Prepared speech navigation moves: \d+)"""
+  )
+
+  internal fun redactRecentLog(log: String): String = buildString {
+    for (line in log.lineSequence()) {
+      val header = logHeader.matchEntire(line) ?: continue
+      val message = header.groupValues[2]
+      val tagged =
+        if (header.groupValues[1].trimEnd().endsWith("talkback:")) component.matchEntire(message)
+        else null
+      val body = tagged?.groupValues?.get(2) ?: message
+      append(header.groupValues[1])
+      if (tagged != null) append(tagged.groupValues[1]).append(": ")
+      when {
+        message.startsWith("Speak: ") -> append("Speak: [redacted]")
+        body.startsWith("Speak: ") -> append("Speak: [redacted]")
+        message.startsWith("GestureController: ") ->
+          append(action.find(body)?.value ?: "[gesture]")
+        safeLogLine.matches(body) -> append(body)
+        body.startsWith("Resolved restore on ") -> append("Resolved restore [redacted]")
+        body.startsWith("Armed pending restore ") -> append("Armed pending restore [redacted]")
+        else -> {
+          eventType.find(body)?.let { append(it.value).append(' ') }
+          append("[redacted]")
+        }
+      }
+      append('\n')
+    }
+  }
+
+  private val stackFrame = Regex("""at [\w.$/<>-]+\((?:[\w.$-]+(?::\d+)?|Native Method|Unknown Source)\)""")
+
+  internal fun redactCrash(trace: String): String =
+    trace.lineSequence().mapIndexedNotNull { index, line ->
+      val trimmed = line.trimStart()
+      when {
+        index < 2 && (trimmed.startsWith("Meridian ") ||
+          trimmed.matches(Regex("""\d\d-\d\d \d\d:\d\d:\d\d\.\d+ process [\w.]+ pid \d+ thread [\w.-]+"""))) -> line
+        stackFrame.matches(trimmed) -> line
+        trimmed.startsWith("Caused by: ") -> "Caused by: " + trimmed.removePrefix("Caused by: ").substringBefore(':')
+        trimmed.substringBefore(':').matches(Regex("""[\w.$]+(?:Exception|Error)""")) -> trimmed.substringBefore(':')
+        else -> null
+      }
+    }.joinToString("\n")
 }
 

@@ -159,9 +159,12 @@ object VerboseDiagnosticsLogger {
     if (!Performance.getInstance().computeStatsEnabled) {
       return
     }
-    // Forwards to the log under the Performance tag, exactly as Performance's own displays do.
-    DiagnosticsExport.displayPerformanceStats(
-      Logger { format, args -> LogUtils.v(PERFORMANCE_TAG, format, *(args ?: emptyArray())) }
+    Performance.getInstance().displayPreparedSpeechStats(
+      Logger { format, args ->
+        if (format.startsWith("Prepared speech:") || format.startsWith("Prepared speech navigation moves:")) {
+          LogUtils.v(PERFORMANCE_TAG, format, *(args ?: emptyArray()))
+        }
+      }
     )
   }
 

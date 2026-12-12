@@ -256,14 +256,8 @@ public final class FocusRestoreCoordinator {
       markRestored(currentKey, windowId, now);
       return null;
     }
-    boolean storedTargetEditable = entry != null && entry.fingerprint.isEditable();
-    if (pendingRestore == null
-        && (!isPaneTransition || storedTargetEditable)
-        && currentFocus != null
-        && currentFocus.isEditable()
-        && currentFocus.isFocused()
-        && !isGuardedEditTextHijack(currentKey, windowId, now)) {
-      markRestored(currentKey, windowId, now);
+    if (currentFocus != null
+        && keepEditingFocus(currentKey, windowId, now, currentFocus.isEditable(), currentFocus.isFocused())) {
       return null;
     }
     boolean isEditTextHijack =
@@ -310,5 +304,16 @@ public final class FocusRestoreCoordinator {
 
   private static long resolveNow(long nowUptimeMs) {
     return nowUptimeMs > 0L ? nowUptimeMs : SystemClock.uptimeMillis();
+  }
+
+  synchronized boolean keepEditingFocus(
+      SemanticScreenKey key, int windowId, long now, boolean editable, boolean focused) {
+    if (!editable || !focused || isGuardedEditTextHijack(key, windowId, now)) {
+      return false;
+    }
+    cancelOnUserInteraction();
+    lastCompletedScreenKey = key;
+    lastRestoredWindowId = windowId;
+    return true;
   }
 }

@@ -104,6 +104,7 @@ public class EventFilter {
   private final @NonNull TouchMonitor touchMonitor;
   private AccessibilityNodeInfoCompat lastHoverEnteredNode = null;
   private final EarlyFocusSpeech earlyFocusSpeech;
+  private long lastFocusEventTime;
   private @Nullable AccessibilityNodeInfoCompat focusEventNode;
   private @Nullable CharSequence lastFocusEventContentDescription;
   private @Nullable AccessibilityNodeInfoCompat failedFocusNode;
@@ -390,7 +391,17 @@ public class EventFilter {
       return;
     }
     if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
-      focusEventNode = AccessibilityEventUtils.sourceCompat(event);
+      long time = event.getEventTime();
+      if (time > 0 && time < lastFocusEventTime) return;
+      AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
+      if (time > 0 && time == lastFocusEventTime && source != null && focusEventNode != null
+          && source.equals(focusEventNode)
+          && TextUtils.equals(source.getText(), focusEventNode.getText())
+          && TextUtils.equals(source.getContentDescription(), focusEventNode.getContentDescription())) {
+        return;
+      }
+      if (time > 0) lastFocusEventTime = time;
+      focusEventNode = source;
       lastFocusEventContentDescription =
           !TextUtils.isEmpty(event.getContentDescription())
               ? event.getContentDescription()
@@ -1064,7 +1075,7 @@ public class EventFilter {
     handler.removeCallbacks(prepareSwipeTargets);
     handler.removeCallbacks(prepareNextSwipeTarget);
     if (preparationEnabled() && lastFocusedNode != null
-        && targetPredictor != null) {
+        && targetPredictor != null && !WebInterfaceUtils.supportsWebActions(lastFocusedNode)) {
       long delayMs =
           isDynamicChatPackage(lastFocusedNode) ? PREPARE_CHAT_DELAY_MS : PREPARE_DELAY_MS;
       handler.postDelayed(prepareSwipeTargets, delayMs);
@@ -1132,7 +1143,8 @@ public class EventFilter {
       return;
     }
     @Nullable AccessibilityNodeInfoCompat pivot = lastFocusedNode;
-    if (pivot == null || targetPredictor == null || waitForTouchEnd()) {
+    if (pivot == null || targetPredictor == null || WebInterfaceUtils.supportsWebActions(pivot)
+        || waitForTouchEnd()) {
       // A swipe may be starting, and must not wait for this.
       return;
     }

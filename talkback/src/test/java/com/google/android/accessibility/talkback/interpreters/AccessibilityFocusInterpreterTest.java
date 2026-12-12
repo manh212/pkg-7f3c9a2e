@@ -177,4 +177,23 @@ public class AccessibilityFocusInterpreterTest {
     return ManualScrollInterpretation.create(
         /* eventId= */ null, event, TraversalStrategy.SEARCH_FOCUS_FORWARD, false);
   }
+
+  @Test
+  public void skipsOnlyAnUnlabelledNoninteractiveWebBullet() {
+    AccessibilityNodeInfoCompat node = AccessibilityNodeInfoCompat.obtain();
+    node.setText("•");
+    assertTrue(!AccessibilityFocusInterpreter.isDecorativeWebMarker(node));
+    node.getExtras().putString("AccessibilityNodeInfo.chromeRole", "listMarker");
+    assertTrue(AccessibilityFocusInterpreter.isDecorativeWebMarker(node));
+    node.setClickable(true);
+    assertTrue(!AccessibilityFocusInterpreter.isDecorativeWebMarker(node));
+    node.setClickable(false);
+    node.setContentDescription("Label");
+    assertTrue(!AccessibilityFocusInterpreter.isDecorativeWebMarker(node));
+    node.setContentDescription(null);
+    node.setText("1.");
+    assertTrue(!AccessibilityFocusInterpreter.isDecorativeWebMarker(node));
+    node.setText(".");
+    assertTrue(!AccessibilityFocusInterpreter.isDecorativeWebMarker(node));
+  }
 }

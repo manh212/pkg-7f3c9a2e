@@ -1631,6 +1631,12 @@ public class SelectorController implements UserInputEventListener {
         != null;
   }
 
+  static boolean shouldRestoreOnWebEntry(
+      Setting current, boolean automaticSmartContext, boolean suspendedSmartContext) {
+    return suspendedSmartContext
+        || (automaticSmartContext && current == Setting.SMART_CONTEXT_GESTURES);
+  }
+
   static boolean keepsReadingControlInWebContent(@Nullable AccessibilityNodeInfo nodeInfo) {
     if (nodeInfo == null) {
       return false;
@@ -1665,10 +1671,9 @@ public class SelectorController implements UserInputEventListener {
       currentSetting = getCurrentSetting(context, prefs);
     }
     if (keepsReadingControlInWebContent(nodeInfo) && !isEditingContext(focusedNode)) {
-      if (smartContextAutomaticallySelected
-          && currentSetting == Setting.SMART_CONTEXT_GESTURES
-          && !findContextualSetting(Setting.SMART_CONTEXT_GESTURES)
-              .map(setting -> setting.shouldActivateSetting(context, focusedNode)).orElse(false)) {
+      if (shouldRestoreOnWebEntry(
+          currentSetting, smartContextAutomaticallySelected, smartContextSuspendedByElementSetting)) {
+        smartContextSuspendedByElementSetting = false;
         smartContextAutomaticallySelected = false;
         restoreSetting();
         return;

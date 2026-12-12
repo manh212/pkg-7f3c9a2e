@@ -935,6 +935,10 @@ public class FocusManagerInternal {
           semanticTarget, FocusActionInfo.RESTORED_LAST_FOCUS, state, eventId);
     }
 
+    if (currentFocus.isEditable() && currentFocus.isFocused()) {
+      paneIdentifierLastCheckedForRestore = currentPane;
+      return false;
+    }
     if (currentPane.equals(paneIdentifierLastCheckedForRestore)) {
       return false;
     }

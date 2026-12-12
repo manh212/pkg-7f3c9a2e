@@ -3571,6 +3571,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       addEventListener(speechCacheController);
     }
 
+    accessibilityFocusInterpreter.setNavigationFeedback(pipeline.getFeedbackReturner());
     voiceCommandProcessor.setActorState(pipeline.getActorState());
     voiceCommandProcessor.setPipeline(pipeline.getFeedbackReturner());
     TutorialHooks.setFeedback(pipeline.getFeedbackReturner());

@@ -28,6 +28,7 @@ import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.ActorState;
+import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Interpretation;
 import com.google.android.accessibility.talkback.Interpretation.ManualScroll;
 import com.google.android.accessibility.talkback.Pipeline;
@@ -107,6 +108,26 @@ public class AccessibilityFocusInterpreter
   private final ScreenStateMonitor.State screenState;
   private final TouchMonitor touchMonitor;
   private final Context context;
+
+  private Pipeline.@Nullable FeedbackReturner navigationFeedback;
+  private boolean continuingPastMarker;
+
+  public void setNavigationFeedback(Pipeline.FeedbackReturner feedback) {
+    navigationFeedback = feedback;
+  }
+
+  static boolean isDecorativeWebMarker(AccessibilityNodeInfoCompat node) {
+    if (node == null || node.isClickable() || node.isLongClickable() || node.isFocusable()
+        || node.isEditable() || node.isCheckable() || node.getChildCount() != 0
+        || !android.text.TextUtils.isEmpty(node.getContentDescription())) {
+      return false;
+    }
+    CharSequence role = AccessibilityNodeInfoUtils.getChromeRole(node);
+    if (!android.text.TextUtils.equals(role, "listMarker")) return false;
+    CharSequence value = node.getText();
+    String text = value == null ? "" : value.toString().trim();
+    return text.equals("•") || text.equals("◦") || text.equals("▪");
+  }
 
   private Pipeline.InterpretationReceiver pipelineInterpretations;
   private ActorState actorState;
@@ -828,6 +849,25 @@ public class AccessibilityFocusInterpreter
     // caption.
     if (event.getEventType() == TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       AccessibilityNodeInfoCompat node = AccessibilityNodeInfoUtils.toCompat(event.getSource());
+      boolean alreadyContinued = continuingPastMarker;
+      continuingPastMarker = false;
+      if (!alreadyContinued && !forceMuteFeedback && navigationFeedback != null
+          && info != null && info.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
+          && WebScrollFocus.isPlainTouchNavigation(info.navigationAction)
+          && node != null && WebInterfaceUtils.supportsWebActions(node)
+          && node.isAccessibilityFocused() && isDecorativeWebMarker(node)) {
+        continuingPastMarker = true;
+        ColumnWrap.takeWebFocus(event);
+        if (navigationFeedback.returnFeedback(
+            Performance.getInstance().onEventReceivedIfAbsent(event),
+            Feedback.webDirectionHtml(node, info.navigationAction))) {
+          AccessibilityFocusEventInterpretation muted =
+              new AccessibilityFocusEventInterpretation(Compositor.toCompositorEvent(event));
+          muted.setShouldMuteFeedback(true);
+          return muted;
+        }
+        continuingPastMarker = false;
+      }
       // Skips caption if the view has already been labeled.
       boolean needsCaption =
           !forceMuteFeedback

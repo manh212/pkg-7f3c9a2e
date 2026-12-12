@@ -520,4 +520,29 @@ class RefocusSearchTest {
 
     assertNull(seekDuringRefocus(newHistory(), root, record))
   }
+
+  @Test fun identityMatchDoesNotWaitForEveryChildOfAWideDocument() {
+    val document = document("browser", "page").apply {
+      add(*Array(150) { Node("item-$it", web = true) })
+      answerMs = 20
+    }
+    val first = document.children.first()
+    val found = FocusActionRecord.searchWithinDeadline(
+      document, com.google.android.accessibility.utils.Filter.node { it == first },
+      null, NodePathDescription.Deadline.afterSearchTimeLimit(), 60L)
+    assertEquals(first, found)
+    assertEquals(1, document.childReads)
+  }
+
+  @Test fun missingIdentityLeavesTimeToRecoverByPosition() {
+    val document = document("browser", "page").apply {
+      add(*Array(150) { Node("item-$it", web = true) })
+      answerMs = 20
+    }
+    val deadline = NodePathDescription.Deadline.afterSearchTimeLimit()
+    assertNull(FocusActionRecord.searchWithinDeadline(
+      document, com.google.android.accessibility.utils.Filter.node { false }, null, deadline, 60L))
+    assertEquals(3, document.childReads)
+    assertTrue(deadline.remainingMs() >= 60)
+  }
 }
