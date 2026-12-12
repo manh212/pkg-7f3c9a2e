@@ -14,7 +14,7 @@ final class NavigationLatency {
   enum Stage {
     RESPONSE, COMPOSED, QUEUED, FIRST_PCM, AUDIO_SUBMITTED, TTS_START,
     PIVOT_READY, ORDER_READY, ACTION_RESULT, SCROLL_REQUEST, SCROLL_READY,
-    WEB_REQUEST, WEB_ACCEPTED, WEB_REJECTED, WEB_EVENT, WEB_RECEIVED, WEB_FOCUS,
+    WEB_REQUEST, WEB_ACCEPTED, WEB_REJECTED, WEB_EVENT, WEB_RECEIVED, WEB_FOCUS, WEB_STATE, WEB_INTERPRETED, WEB_RULE,
     SHOW_REQUEST, SHOW_READY, SCROLL_RETRY,
     SCROLL_SEARCH, SCROLL_ACCEPTED, SCROLL_REJECTED,
     SCROLL_DEFERRED, SCROLL_RESUMED, SCROLL_TARGET, HAPTIC_SENT, CUE_SUBMITTED, CUE_POOL_ACCEPTED,
@@ -253,7 +253,8 @@ final class NavigationLatency {
     if (trace.navigation) {
       boolean webStage = stage == Stage.WEB_REQUEST || stage == Stage.WEB_ACCEPTED
           || stage == Stage.WEB_REJECTED || stage == Stage.WEB_EVENT
-          || stage == Stage.WEB_RECEIVED || stage == Stage.WEB_FOCUS;
+          || stage == Stage.WEB_RECEIVED || stage == Stage.WEB_FOCUS
+          || stage == Stage.WEB_STATE || stage == Stage.WEB_INTERPRETED || stage == Stage.WEB_RULE;
       String bucket = trace.web || webStage ? "WEB" : "NATIVE";
       Statistics[] splitValues = splitStatistics.computeIfAbsent(bucket, unused -> {
         Statistics[] created = new Statistics[Stage.values().length];
@@ -342,6 +343,7 @@ final class NavigationLatency {
         Stage.SCROLL_ACCEPTED, Stage.SCROLL_REJECTED, Stage.SHOW_READY,
         Stage.WEB_REQUEST, Stage.WEB_ACCEPTED, Stage.WEB_REJECTED, Stage.WEB_EVENT,
         Stage.WEB_RECEIVED, Stage.WEB_FOCUS,
+        Stage.WEB_STATE, Stage.WEB_INTERPRETED, Stage.WEB_RULE,
         Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD
       };
       for (Map.Entry<String, Statistics[]> entry : splitValues.entrySet()) {

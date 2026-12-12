@@ -159,4 +159,11 @@ class NavigationPcmCachePassiveCaptureTest {
     assertNotNull(cache.find("Next", "tts", Locale.US, params(), 48000, 0, "new"))
     assertNull(cache.find("Next", "tts", Locale.US, params(), 48000, 0, "old"))
   }
+
+  @Test fun pendingAudioRequiresCurrentEpochAndUnexpiredAgeAfterRemovingCachedHead() {
+    assertTrue(NavigationPcmCache.validPending(5, 5, 1200))
+    assertFalse(NavigationPcmCache.validPending(4, 5, 10))
+    assertFalse(NavigationPcmCache.validPending(5, 5, 1201))
+    assertFalse(NavigationPcmCache.validPending(5, 5, -1))
+  }
 }

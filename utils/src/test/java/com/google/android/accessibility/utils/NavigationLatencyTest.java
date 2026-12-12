@@ -338,4 +338,18 @@ public class NavigationLatencyTest {
     assertFalse(output.contains("WEB_RECEIVED"));
     assertTrue(output.contains("NAVIGATION_WEB/WEB_FOCUS"));
   }
+
+  @Test
+  public void webStagesSeparateStateInterpretationAndFeedbackComputation() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_STATE);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_INTERPRETED);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_RULE);
+    String output = report();
+    assertTrue(output.contains("NAVIGATION_WEB/WEB_STATE"));
+    assertTrue(output.contains("NAVIGATION_WEB/WEB_INTERPRETED"));
+    assertTrue(output.contains("NAVIGATION_WEB/WEB_RULE"));
+    assertFalse(output.contains("NAVIGATION_NATIVE/WEB_"));
+  }
 }

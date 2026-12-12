@@ -827,6 +827,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   private final InputModeTracker inputModeTracker = new InputModeTracker();
   private WindowEventInterpreter windowEventInterpreter;
+  private final NavigationProbe navigationProbe = new NavigationProbe();
   private ScreenFeedbackManager processorScreen;
 
   // Values of the "Interrupt speech when typing" setting.
@@ -1072,6 +1073,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   @Override
   public boolean onUnbind(Intent intent) {
+    navigationProbe.cancel();
     AccessibilityBindingDiagnostics.onServiceUnbind();
     PerformanceHintHelper.close();
     unregisterBatteryStateReceiver();
@@ -1154,6 +1156,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   @Override
   public void onDestroy() {
+    navigationProbe.cancel();
     AccessibilityBindingDiagnostics.onServiceDestroy();
     recentAppSwitcher.close();
     unregisterBatteryStateReceiver();
@@ -1376,6 +1379,11 @@ public class TalkBackService extends AccessibilityServiceCompat
   @Override
   public void onAccessibilityEvent(AccessibilityEvent event) {
     long receivedAt = SystemClock.uptimeMillis();
+    if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
+      navigationProbe.cancel();
+    } else if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
+      navigationProbe.focusReceived();
+    }
     if (yieldingToOtherScreenReader) {
       com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.stop();
       return;
@@ -2760,6 +2768,42 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
+  public void cancelNavigationProbe() {
+    navigationProbe.cancel();
+  }
+
+  public void onWindowNavigation(long started, @Nullable EventId eventId) {
+    if (!latencyExtrasEnabled || !LatencyExperiments.Feature.FAST_WINDOW_TRANSITIONS.enabled()
+        || processorScreen == null || windowEventInterpreter == null || !canReadScreenMonitor()
+        || yieldingToOtherScreenReader) return;
+    processorScreen.onWindowCommand(started, eventId);
+    if (Build.VERSION.SDK_INT >= 28) {
+      navigationProbe.window(this, windowEventInterpreter.navigationWindow(), started, eventId);
+    }
+  }
+
+  boolean probingWindow(int previous) {
+    return windowEventInterpreter != null && windowEventInterpreter.navigationWindow() == previous
+        && !yieldingToOtherScreenReader && canReadScreenMonitor();
+  }
+
+  boolean confirmWindow(int previous, int candidate, long started, EventId eventId) {
+    setRootDirty(true);
+    return windowEventInterpreter.confirmNavigationWindow(previous, candidate, started, eventId);
+  }
+
+  public static String navigationProbeSummary() {
+    return NavigationProbe.summary();
+  }
+
+  void warmWebFocus(AccessibilityNodeInfoCompat pivot) {
+    if (latencyExtrasEnabled && LatencyExperiments.Feature.ASYNC_ORDER.enabled()
+        && !yieldingToOtherScreenReader && canReadScreenMonitor()
+        && pivot.getWindowId() >= 0 && !pivot.isPassword() && !pivot.isEditable()) {
+      navigationProbe.web(this, pivot);
+    }
+  }
+
   public void playNavigationCue(@Nullable EventId eventId) {
     Performance performance = Performance.getInstance();
     if (feedbackController == null || !feedbackController.navigationFeedbackEnabled()
@@ -2907,6 +2951,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   @Override
   public void onInterrupt() {
+    navigationProbe.cancel();
     interruptAllFeedback(/* stopTtsSpeechCompletely= */ false);
   }
 

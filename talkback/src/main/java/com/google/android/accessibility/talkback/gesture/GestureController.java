@@ -419,6 +419,7 @@ public class GestureController {
       boolean doubleTap) {
     boolean move = action.equals(service.getString(R.string.shortcut_value_previous))
         || action.equals(service.getString(R.string.shortcut_value_next));
+    service.cancelNavigationProbe();
     if (move) service.playNavigationCue(eventId);
     if (eventId != null && eventId.getEventType() == Performance.EVENT_TYPE_GESTURE
         && accessibilityFocusInterpreter != null) {
@@ -889,9 +890,11 @@ public class GestureController {
       result = MediaSeek.seek(service, /* forward= */ true);
     } else if (action.equals(service.getString(R.string.shortcut_value_back))) {
       screenRecognitionController.stop();
+      long requested = android.os.SystemClock.uptimeMillis();
       result =
           pipeline.returnFeedback(
               eventId, Feedback.systemAction(AccessibilityService.GLOBAL_ACTION_BACK));
+      if (result) service.onWindowNavigation(requested, eventId);
     } else if (action.equals(service.getString(R.string.shortcut_value_home))) {
       // Dismiss overlays such as TalkBack menu, Gemini bottom sheet dialog and screen search.
       menuManager.dismissAll();
@@ -899,9 +902,11 @@ public class GestureController {
           eventId, Feedback.geminiAction(GeminiRequest.Action.DISMISS_BOTTOM_SHEET));
       pipeline.returnFeedback(eventId, Feedback.universalSearch(CANCEL_SEARCH));
 
+      long requested = android.os.SystemClock.uptimeMillis();
       result =
           pipeline.returnFeedback(
               eventId, Feedback.systemAction(AccessibilityService.GLOBAL_ACTION_HOME));
+      if (result) service.onWindowNavigation(requested, eventId);
     } else if (action.equals(service.getString(R.string.shortcut_value_voice_commands))) {
       result =
           pipeline.returnFeedback(

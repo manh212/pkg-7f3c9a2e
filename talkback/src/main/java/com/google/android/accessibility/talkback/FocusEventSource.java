@@ -14,9 +14,15 @@ public final class FocusEventSource {
     this.event = event;
   }
 
-  static void dispatch(AccessibilityEvent event, Runnable work) {
+  public static void dispatch(AccessibilityEvent event, Runnable work) {
+    dispatch(event, null, work);
+  }
+
+  public static void dispatch(AccessibilityEvent event, @Nullable AccessibilityNodeInfoCompat snapshot,
+      Runnable work) {
     FocusEventSource outer = current.get();
     FocusEventSource scope = new FocusEventSource(event);
+    if (snapshot != null) scope.source = AccessibilityNodeInfoCompat.obtain(snapshot);
     current.set(scope);
     try {
       work.run();

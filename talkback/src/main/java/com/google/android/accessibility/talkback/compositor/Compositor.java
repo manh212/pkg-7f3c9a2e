@@ -562,6 +562,11 @@ public class Compositor {
         (options.preparedFeedback != null)
             ? options.preparedFeedback
             : getEventFeedback(event, options);
+    if (event == EVENT_TYPE_VIEW_ACCESSIBILITY_FOCUSED && options.sourceNode != null
+        && Performance.getInstance().recordsNavigationStages()
+        && com.google.android.accessibility.utils.WebInterfaceUtils.supportsWebActions(options.sourceNode)) {
+      Performance.getInstance().onNavigationStage(eventId, "WEB_RULE");
+    }
     if (options.eventObject != null) {
       eventFeedback =
           clickFeedback.filter(event, options.eventObject, options.sourceNode, eventFeedback);

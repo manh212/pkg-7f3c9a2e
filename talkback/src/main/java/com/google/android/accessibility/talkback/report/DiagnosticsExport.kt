@@ -153,6 +153,8 @@ object DiagnosticsExport {
     out.append("\n\n")
     preferencesDigest(appContext, out)
     latencyControls(appContext, out)
+    out.append(com.google.android.accessibility.talkback.TalkBackService.navigationProbeSummary())
+      .append('\n')
     out.append(EventProcessingStats.snapshot()).append('\n')
     out.append(com.google.android.accessibility.talkback.feedbackpolicy.ScreenFeedbackManager.homeSpeechSummary())
       .append('\n')
@@ -695,7 +697,7 @@ object DiagnosticsExport {
   private val action = Regex("""\baction: \[([A-Z_0-9]{1,64})]""")
   private val eventType = Regex("""\b(?:TYPE|ACTION|EVENT_TYPE)_[A-Z_]{2,80}\b""")
   private val safeLogLine = Regex(
-    """(?:Unmatched focus kind=(?:no-node|late|web|native) age=-?\d+ window=-?\d+(?: previousSource=-?\d+ previousWindow=-?\d+ actionToEventMs=-?\d+)?|Dictation fallback reason=(?:unavailable|send|network|timeout|shutdown|close-\d{4})|Invalid dictation frame|Stopped the focus path search at its time limit|Background TTS timed out \d+ times in a row; rebinding engine|Historical web document [\w.]+:\d+ found=(?:true|false)|Prepared speech: \d+ hits, \d+ misses|Prepared speech navigation moves: \d+|AAudio ran short, now \d+ frames \(episodes=\d+\)|AAudio ran clean, shrunk to \d+ frames|AAudio write result=-?\d+ frames=\d+ device=\d+|Using native AAudio: usage=\d+, \d+ Hz, burst=\d+, buffer=\d+/\d+, mmap=(?:true|false)|node matches but timeDiff=-?\d+ not matches|Order cache: \d+ reused, \d+ built, \d+ live answers|Navigation PCM cache: .*)"""
+    """(?:Unmatched focus kind=(?:no-node|late|web|native) age=-?\d+ window=-?\d+(?: relation=(?:no-record|no-node|different-window|event-before-action|different-node|same-node))?(?: previousSource=-?\d+ previousWindow=-?\d+ actionToEventMs=-?\d+)?|Delayed hover id=\d+ (?:delivery=-?\d+ composed=-?\d+ queued=\d+|output=\d+)|Dictation fallback reason=(?:unavailable|send|network|timeout|shutdown|close-\d{4})|Invalid dictation frame|Stopped the focus path search at its time limit|Background TTS timed out \d+ times in a row; rebinding engine|Historical web document [\w.]+:\d+ found=(?:true|false)|Prepared speech: \d+ hits, \d+ misses|Prepared speech navigation moves: \d+|AAudio ran short, now \d+ frames \(episodes=\d+\)|AAudio ran clean, shrunk to \d+ frames|AAudio write result=-?\d+ frames=\d+ device=\d+|Using native AAudio: usage=\d+, \d+ Hz, burst=\d+, buffer=\d+/\d+, mmap=(?:true|false)|node matches but timeDiff=-?\d+ not matches|Order cache: \d+ reused, \d+ built, \d+ live answers|Navigation PCM cache: .*)"""
   )
 
   internal fun redactRecentLog(log: String): String = buildString {

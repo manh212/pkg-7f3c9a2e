@@ -356,6 +356,16 @@ class NavigationPcmCache(context: Context) {
     if (everQueuedKeys.size >= MAX_EVER_QUEUED_KEYS) everQueuedKeys.clear()
     everQueuedKeys.add(key.hashCode())
     captured.incrementAndGet()
+    val running = active
+    if (running != null && running.key == key) {
+      handler.post {
+        if (!closed && active === running && cache.contains(key)) {
+          note(Work.CAPTURED_WHILE_PENDING)
+          cancelActiveRequest()
+          schedule(0)
+        }
+      }
+    }
     return true
   }
 
@@ -459,14 +469,16 @@ class NavigationPcmCache(context: Context) {
     if (SystemClock.uptimeMillis() < disabledUntil) { queue.clear(); return }
     discardSuperseded(latestGeneration.get())
     val now = SystemClock.uptimeMillis()
-    while (queue.peekFirst()?.let { it.epoch != epoch.get() || now - it.queuedAt > MAX_PENDING_AGE_MS } == true) {
-      queue.removeFirst()
-      note(Work.EXPIRED)
-      BatteryUsageTracker.onPcmPrefetchWasted("expired")
-    }
-    while (queue.peekFirst()?.let { cache.contains(it.key) } == true) {
-      queue.removeFirst()
-      note(Work.CAPTURED_WHILE_PENDING)
+    while (queue.isNotEmpty()) {
+      val head = queue.peekFirst() ?: break
+      if (!validPending(head.epoch, epoch.get(), now - head.queuedAt)) {
+        queue.removeFirst()
+        note(Work.EXPIRED)
+        BatteryUsageTracker.onPcmPrefetchWasted("expired")
+      } else if (cache.contains(head.key)) {
+        queue.removeFirst()
+        note(Work.CAPTURED_WHILE_PENDING)
+      } else break
     }
     val request = queue.peekFirst() ?: return
     if (shouldYield()) {
@@ -703,6 +715,9 @@ class NavigationPcmCache(context: Context) {
     // Q11a: bound for everQueuedKeys (see the field). Cleared on identity change and
     // when it reaches this size, so a long session cannot grow it without limit.
     private const val MAX_EVER_QUEUED_KEYS = 8192
+    internal fun validPending(epoch: Long, activeEpoch: Long, age: Long): Boolean =
+      epoch == activeEpoch && age in 0L..MAX_PENDING_AGE_MS
+
     private const val MAX_PENDING_AGE_MS = 1_200L
     /** Maximum utterance length eligible for background PCM prefetch. */
     const val MAX_PREFETCH_TEXT_CHARS = 320

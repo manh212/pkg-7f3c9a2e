@@ -51,4 +51,63 @@ public final class FocusEventSourceTest {
     source(a, "next");
     assertEquals("next", FocusEventSource.read(a).getText());
   }
+
+  @Test
+  public void queueCopyUsesTheCapturedWebSourceOnlyDuringDispatch() {
+    AccessibilityEvent event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+    source(event, "later");
+    AccessibilityNodeInfoCompat captured = AccessibilityNodeInfoCompat.obtain();
+    captured.setText("captured");
+    FocusEventSource.dispatch(event, captured, () -> {
+      AccessibilityNodeInfoCompat first = FocusEventSource.read(event);
+      assertNotSame(captured.unwrap(), first.unwrap());
+      assertEquals("captured", first.getText());
+      assertEquals("captured", FocusEventSource.read(event).getText());
+    });
+    assertEquals("later", FocusEventSource.read(event).getText());
+    assertEquals("captured", captured.getText());
+  }
+
+  @Test
+  public void newerNavigationAndExpiredProbesCannotCommit() {
+    assertEquals(true, NavigationProbe.current(5, 5, 20, 28));
+    assertEquals(false, NavigationProbe.current(4, 5, 20, 28));
+    assertEquals(false, NavigationProbe.current(5, 5, 28, 28));
+    assertEquals(false, NavigationProbe.current(5, 5, -1, 28));
+  }
+
+  @Test
+  public void webReadAheadRequiresVisibleNewFocusInTheSameWindowAndPackage() {
+    AccessibilityNodeInfoCompat pivot = webNode(8, 1);
+    AccessibilityNodeInfoCompat next = webNode(8, 2);
+    assertEquals(true, NavigationProbe.isNewWebFocus(pivot, next));
+    assertEquals(false, NavigationProbe.isNewWebFocus(pivot, pivot));
+    assertEquals(false, NavigationProbe.isNewWebFocus(pivot, webNode(7, 2)));
+    next.setPassword(true);
+    assertEquals(false, NavigationProbe.isNewWebFocus(pivot, next));
+    next.setPassword(false);
+    next.setEditable(true);
+    assertEquals(false, NavigationProbe.isNewWebFocus(pivot, next));
+    next.setEditable(false);
+    next.setAccessibilityFocused(false);
+    assertEquals(false, NavigationProbe.isNewWebFocus(pivot, next));
+    next.setAccessibilityFocused(true);
+    next.setPackageName("elsewhere");
+    assertEquals(false, NavigationProbe.isNewWebFocus(pivot, next));
+  }
+
+  private static AccessibilityNodeInfoCompat webNode(int windowId, long id) {
+    AccessibilityNodeInfo raw = AccessibilityNodeInfo.obtain();
+    android.view.accessibility.AccessibilityWindowInfo window =
+        android.view.accessibility.AccessibilityWindowInfo.obtain();
+    shadowOf(window).setId(windowId);
+    shadowOf(raw).setAccessibilityWindowInfo(window);
+    org.robolectric.util.ReflectionHelpers.setField(raw, "mWindowId", windowId);
+    org.robolectric.util.ReflectionHelpers.setField(raw, "mSourceNodeId", id);
+    raw.setAccessibilityFocused(true);
+    raw.setVisibleToUser(true);
+    raw.addAction(AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT);
+    raw.setPackageName("browser");
+    return AccessibilityNodeInfoCompat.wrap(raw);
+  }
 }

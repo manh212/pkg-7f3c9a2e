@@ -145,7 +145,8 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
     long startedAt = SystemClock.uptimeMillis();
     try {
       EventProcessingStats.beforeWebFocus(earlier.size(), startedAt - queuedAt);
-      eventProcessor.accept(webFocusCopy, eventId, source);
+      FocusEventSource.dispatch(webFocusCopy, source,
+          () -> eventProcessor.accept(webFocusCopy, eventId, source));
     } finally {
       EventProcessingStats.compositorHandled(webFocusCopy, SystemClock.uptimeMillis() - startedAt);
       webFocusCopy.recycle();
@@ -169,7 +170,11 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
     if (event == null) {
       return;
     }
-    eventProcessor.accept(event, eventId, null);
+    if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
+      FocusEventSource.dispatch(event, () -> eventProcessor.accept(event, eventId, null));
+    } else {
+      eventProcessor.accept(event, eventId, null);
+    }
   }
 
   private static final int WHAT_SPEAK = 1;

@@ -219,6 +219,24 @@ public class ScreenFeedbackManager
     private long transition = -1;
     private int window = WINDOW_ID_NONE;
 
+    private long command = -1;
+
+    void commanded(long now) {
+      command = now;
+    }
+
+    void cancelCommand() {
+      command = -1;
+    }
+
+    boolean claimCommand(long start, long now, int id) {
+      if (command < 0 || id == WINDOW_ID_NONE || start < command
+          || now < start || now - command > 750) return false;
+      command = -1;
+      begin(start, id);
+      return true;
+    }
+
     boolean matches(long start, int id) {
       return id != WINDOW_ID_NONE && transition == start && window == id;
     }
@@ -276,6 +294,16 @@ public class ScreenFeedbackManager
     return windowNamesSpoken;
   }
 
+  public void onWindowCommand(long started, @Nullable EventId eventId) {
+    windowSpeech.clear();
+    if (pipeline.returnFeedback(eventId,
+        com.google.android.accessibility.talkback.Feedback.sound(
+                com.google.android.accessibility.utils.R.raw.window_state)
+            .vibration(com.google.android.accessibility.utils.R.array.window_state_pattern))) {
+      windowCue.commanded(started);
+    }
+  }
+
   public ScreenFeedbackManager(
       AccessibilityService service,
       @NonNull WindowEventInterpreter windowEventInterpreter,
@@ -310,6 +338,7 @@ public class ScreenFeedbackManager
       }
       case AccessibilityEvent.TYPE_TOUCH_INTERACTION_START -> {
         windowSpeech.clear();
+        windowCue.cancelCommand();
         userInputTime = event.getEventTime();
         return;
       }
@@ -322,6 +351,7 @@ public class ScreenFeedbackManager
   /** Records a key press, after which a pane that appears is not taken to be a notification's. */
   public void onKeyPressed(KeyEvent keyEvent) {
     windowSpeech.clear();
+    windowCue.cancelCommand();
     userInputTime = keyEvent.getEventTime();
   }
 
@@ -466,6 +496,9 @@ public class ScreenFeedbackManager
         && windowSpeech.arm(applicationId, SystemClock.uptimeMillis())) {
       titleHandler.removeCallbacks(expireWindowSpeech);
       titleHandler.postDelayed(expireWindowSpeech, 201);
+    }
+    if (interpretation.getMainWindowsChanged() && interpretation.isAllowAnnounce()) {
+      windowCue.claimCommand(transition, SystemClock.uptimeMillis(), applicationId);
     }
     if (interpretation.isOriginalEvent() && interpretation.hasConfirmedApplication()
         && interpretation.getMainWindowsChanged() && interpretation.isAllowAnnounce()

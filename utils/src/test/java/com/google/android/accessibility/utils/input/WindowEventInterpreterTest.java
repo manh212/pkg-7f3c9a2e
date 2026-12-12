@@ -899,4 +899,32 @@ public class WindowEventInterpreterTest {
       line.append(' ').append(name);
     }
   }
+
+  @Test
+  public void confirmedNavigationPublishesOnceAndOnlyWithTheLiveDestination() {
+    openSettings();
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.FAST_WINDOW_TRANSITIONS, true);
+    List<EventInterpretation> events = new ArrayList<>();
+    interpreter.addListener((interpretation, eventId) -> events.add(interpretation));
+    long now = android.os.SystemClock.uptimeMillis();
+    assertEquals(SETTINGS, interpreter.navigationWindow());
+    assertFalse(interpreter.confirmNavigationWindow(SETTINGS, WIFI, now, null));
+    AccessibilityWindowInfo wifi = app(WIFI, "Wi-Fi").active().build();
+    setWindows(statusBar(), navigationBar(), wifi);
+    assertFalse(interpreter.confirmNavigationWindow(SETTINGS, WIFI, now, null));
+    AccessibilityNodeInfo root = new AccessibilityNodeInfo();
+    root.setVisibleToUser(true);
+    root.setFocusable(true);
+    shadowOf(wifi).setRoot(root);
+    assertFalse(interpreter.confirmNavigationWindow(SETTINGS, WIFI, now - 351, null));
+    assertTrue(events.isEmpty());
+    assertTrue(interpreter.confirmNavigationWindow(SETTINGS, WIFI, now, null));
+    assertTrue(events.get(0).hasConfirmedApplication());
+    assertTrue(events.get(0).areWindowsStable());
+    assertFalse(interpreter.confirmNavigationWindow(SETTINGS, WIFI, now, null));
+    interpret(stateChanged(WIFI, "Wi-Fi", SETTINGS_PACKAGE));
+    interpret(windowsChanged(SETTINGS, WINDOWS_CHANGE_REMOVED));
+    waitMs(600);
+    assertEquals(1, events.stream().filter(EventInterpretation::getMainWindowsChanged).count());
+  }
 }

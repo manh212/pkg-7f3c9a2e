@@ -296,4 +296,26 @@ class DiagnosticsExportTest {
     assertFalse(unsafe.contains("hidden"))
     assertFalse(unsafe.contains("previousSource"))
   }
+
+  @Test fun focusRelationKeepsOnlyKnownValuesAndRejectsFreeText() {
+    val prefix = "18:56:12.962 W/talkback: DirectionNavigationInterpreter: "
+    val start = "Unmatched focus kind=native age=5 window=12 relation="
+    val end = " previousSource=4 previousWindow=8 actionToEventMs=-6"
+    for (relation in listOf("no-record", "no-node", "different-window", "event-before-action",
+      "different-node", "same-node")) {
+      val line = prefix + start + relation + end
+      assertTrue(DiagnosticsExport.redactRecentLog(line).contains(start + relation + end))
+      assertFalse(DiagnosticsExport.redactRecentLog("$line label=private").contains("relation="))
+    }
+    assertFalse(DiagnosticsExport.redactRecentLog(prefix + start + "private" + end).contains("private"))
+  }
+
+  @Test fun hoverTimingHasNoFreeText() {
+    val prefix = "18:56:12.962 W/talkback: Performance: "
+    for (row in listOf("Delayed hover id=194 delivery=80 composed=-1 queued=2147",
+        "Delayed hover id=194 output=2160")) {
+      assertTrue(DiagnosticsExport.redactRecentLog(prefix + row).contains(row))
+      assertFalse(DiagnosticsExport.redactRecentLog(prefix + row + " private").contains(row))
+    }
+  }
 }

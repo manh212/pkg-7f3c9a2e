@@ -100,4 +100,18 @@ class NotificationPaneTest {
     assertFalse(speech.repeat(7, 2, "Phone", true, 1018))
     assertFalse(speech.active(7, 1020))
   }
+
+  @Test fun windowCommandCueIsClaimedByOnlyOneMatchingTransition() {
+    val cue = ScreenFeedbackManager.WindowCue()
+    cue.commanded(1000)
+    assertFalse(cue.claimCommand(999, 1010, 2))
+    assertTrue(cue.claimCommand(1001, 1012, 2))
+    assertFalse(cue.begin(1001, 2))
+    assertFalse(cue.claimCommand(1015, 1020, 3))
+    cue.commanded(2000)
+    assertFalse(cue.claimCommand(2002, 2751, 4))
+    cue.commanded(3000)
+    cue.cancelCommand()
+    assertFalse(cue.claimCommand(3002, 3050, 5))
+  }
 }

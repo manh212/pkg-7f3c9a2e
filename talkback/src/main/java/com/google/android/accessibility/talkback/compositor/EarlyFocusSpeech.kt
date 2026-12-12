@@ -19,7 +19,7 @@ package com.google.android.accessibility.talkback.compositor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
-import com.google.android.accessibility.utils.AccessibilityEventUtils
+import com.google.android.accessibility.talkback.FocusEventSource
 
 /** What Backtalk already did for an app's focus event before it arrived. */
 enum class EarlyFocusMatch {
@@ -90,7 +90,7 @@ class EarlyFocusSpeech(clock: () -> Long = SystemClock::uptimeMillis) {
       return EarlyFocusMatch.NONE
     }
     // Only ask the event for its source, a round trip to the app, when a node could match it.
-    val source = if (records.isEmpty()) null else AccessibilityEventUtils.sourceCompat(event)
+    val source = if (records.isEmpty()) null else FocusEventSource.read(event)
     return records.match(source, event.eventTime, consume)
   }
 

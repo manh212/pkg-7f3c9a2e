@@ -675,6 +675,81 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     notifyInterpretationListeners(interpretation, eventId);
   }
 
+  private void copyPreviousWindows(EventInterpretation interpretation) {
+    setOldWindowInterpretation(
+        windowRoles.eventSourceWindowId,
+        windowRoles.eventSourceWindowTitle,
+        interpretation.getEventSourceWindow());
+    setOldWindowInterpretation(
+        windowRoles.windowIdA, windowRoles.windowTitleA, interpretation.getWindowA());
+    setOldWindowInterpretation(
+        windowRoles.windowIdB, windowRoles.windowTitleB, interpretation.getWindowB());
+    setOldWindowInterpretation(
+        windowRoles.otherActiveWindowId,
+        windowRoles.otherActiveWindowTitle,
+        interpretation.getOtherActiveWindow());
+    setOldWindowInterpretation(
+        windowRoles.picInPicWindowId,
+        windowRoles.picInPicWindowTitle,
+        interpretation.getPicInPic());
+    setOldWindowInterpretation(
+        windowRoles.inputMethodWindowId,
+        windowRoles.inputMethodWindowTitle,
+        interpretation.getInputMethod());
+  }
+
+  public int navigationWindow() {
+    return !interpreting && !Boolean.FALSE.equals(defaultDisplayOn)
+            && pendingWindowRoles == null && screenTransitionStartTime == 0
+            && windowRoles.windowIdB == WINDOW_ID_NONE
+            && windowRoles.otherActiveWindowId == WINDOW_ID_NONE
+            && windowRoles.inputMethodWindowId == WINDOW_ID_NONE
+            && windowRoles.picInPicWindowId == WINDOW_ID_NONE
+        ? windowRoles.windowIdA : WINDOW_ID_NONE;
+  }
+
+  public boolean confirmNavigationWindow(int previous, int candidate, long started,
+      @Nullable EventId eventId) {
+    if (!BuildVersionUtils.isAtLeastP()
+        || !LatencyExperiments.Feature.FAST_WINDOW_TRANSITIONS.enabled()
+        || previous < 0 || candidate < 0 || previous == candidate || navigationWindow() != previous
+        || started <= 0 || started > SystemClock.uptimeMillis()
+        || SystemClock.uptimeMillis() - started > 350) return false;
+    EventInterpretation update = new EventInterpretation();
+    update.setDisplayId(Display.DEFAULT_DISPLAY);
+    update.setOriginalEvent(true);
+    update.setEventType(AccessibilityEvent.TYPE_WINDOWS_CHANGED);
+    update.setWindowIdFromEvent(candidate);
+    update.setWindowChangeTypes(AccessibilityEvent.WINDOWS_CHANGE_ACTIVE);
+    update.setEventStartTime(started);
+    copyPreviousWindows(update);
+    WindowRoles roles = new WindowRoles();
+    cachedWindowsOnAllDisplays = null;
+    interpreting = true;
+    try {
+      updateWindowRoles(update, service, roles, 0);
+      if (roles.windowIdA != candidate || roles.windowIdB != WINDOW_ID_NONE
+          || roles.inputMethodWindowId != WINDOW_ID_NONE
+          || roles.otherActiveWindowId != WINDOW_ID_NONE
+          || roles.picInPicWindowId != WINDOW_ID_NONE) return false;
+      setWindowTitles(roles);
+      detectWindowChanges(roles, update, 0);
+      AccessibilityWindowInfo window = findReadyApplicationWindow(update);
+      if (window == null || SystemClock.uptimeMillis() - started > 350) return false;
+      update.readyApplicationWindow = window;
+    } finally {
+      interpreting = false;
+    }
+    update.setAllowAnnounce(true);
+    update.setWindowsStable(true);
+    update.setMaxDelay(0);
+    stableTransitionStartMs = started;
+    stableTransitionDelayMs = 0;
+    setRoles(roles);
+    notifyInterpretationListeners(update, eventId);
+    return true;
+  }
+
   private InterpretationAndRoles interpretInternal(AccessibilityEvent event, int depth) {
     LogDepth.log(TAG, depth, "interpret() windowRoles=%s", windowRoles);
     // Create event interpretation.
@@ -707,26 +782,7 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     }
 
     // Collect old window information into interpretation.
-    setOldWindowInterpretation(
-        windowRoles.eventSourceWindowId,
-        windowRoles.eventSourceWindowTitle,
-        interpretation.getEventSourceWindow());
-    setOldWindowInterpretation(
-        windowRoles.windowIdA, windowRoles.windowTitleA, interpretation.getWindowA());
-    setOldWindowInterpretation(
-        windowRoles.windowIdB, windowRoles.windowTitleB, interpretation.getWindowB());
-    setOldWindowInterpretation(
-        windowRoles.otherActiveWindowId,
-        windowRoles.otherActiveWindowTitle,
-        interpretation.getOtherActiveWindow());
-    setOldWindowInterpretation(
-        windowRoles.picInPicWindowId,
-        windowRoles.picInPicWindowTitle,
-        interpretation.getPicInPic());
-    setOldWindowInterpretation(
-        windowRoles.inputMethodWindowId,
-        windowRoles.inputMethodWindowTitle,
-        interpretation.getInputMethod());
+    copyPreviousWindows(interpretation);
     updateFirstTimeInterpretationWhenWakeUp(interpretation, depth + 1);
 
     // Update stored windows for titles.

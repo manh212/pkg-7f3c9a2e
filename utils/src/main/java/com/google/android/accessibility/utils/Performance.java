@@ -945,6 +945,16 @@ public class Performance {
 
     // Compute stage latency.
     long now = getTime();
+    if (computeStatsEnabled && eventId.getEventType() == EVENT_TYPE_ACCESSIBILITY
+        && eventId.getEventSubtype() == AccessibilityEvent.TYPE_VIEW_HOVER_ENTER) {
+      long elapsed = getUptime() - eventData.uptimeReceivedAtTalkback;
+      if (elapsed >= 150) {
+        long composed = eventData.getTimeFeedbackComposed();
+        LogUtils.w(TAG, "Delayed hover id=%d delivery=%d composed=%d queued=%d",
+            eventId.getEventTimeMs(), eventData.uptimeReceivedAtTalkback - eventId.getEventTimeMs(),
+            composed > 0 ? composed - eventData.timeReceivedAtTalkback : -1, elapsed);
+      }
+    }
     eventData.setFeedbackQueued(now, utteranceId, utteranceInfo);
     indexRecentUtterance(utteranceId, eventId);
     if (!computeStatsEnabled) {
@@ -997,6 +1007,12 @@ public class Performance {
     if (eventData.getTimeFeedbackOutput() <= 0) {
       // Compute stage latency.
       long now = getTime();
+      if (computeStatsEnabled && eventId.getEventType() == EVENT_TYPE_ACCESSIBILITY
+          && eventId.getEventSubtype() == AccessibilityEvent.TYPE_VIEW_HOVER_ENTER
+          && eventData.getTimeFeedbackQueued() - eventData.timeReceivedAtTalkback >= 150) {
+        LogUtils.w(TAG, "Delayed hover id=%d output=%d",
+            eventId.getEventTimeMs(), getUptime() - eventData.uptimeReceivedAtTalkback);
+      }
       eventData.setFeedbackOutput(now, localCache);
       notifyLatencyTracker(latencyTracker -> latencyTracker.onFeedbackOutput(eventData));
       if (computeStatsEnabled) {

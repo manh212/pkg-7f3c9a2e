@@ -33,6 +33,7 @@ import java.util.regex.Pattern;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.talkback.FocusEventSource;
 import com.google.android.accessibility.talkback.compositor.rule.EventTypeViewAccessibilityFocusedFeedbackRule;
 import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
 import com.google.android.accessibility.talkback.focusmanagement.AsyncTraversalOrder;
@@ -395,7 +396,7 @@ public class EventFilter {
       long time = event.getEventTime();
       if (time > 0 && time < lastFocusEventTime) return;
       AccessibilityNodeInfoCompat source =
-          focusSource != null ? focusSource : AccessibilityEventUtils.sourceCompat(event);
+          focusSource != null ? focusSource : FocusEventSource.read(event);
       if (time > 0 && time == lastFocusEventTime && source != null && focusEventNode != null
           && source.equals(focusEventNode)
           && TextUtils.equals(source.getText(), focusEventNode.getText())
@@ -443,6 +444,10 @@ public class EventFilter {
       }
     }
 
+    boolean webFocus = focusSource != null && rawType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
+        && WebInterfaceUtils.supportsWebActions(focusSource);
+    if (webFocus) Performance.getInstance().onNavigationStage(eventId, "WEB_STATE");
+
     // Interpret event more specifically, and extract data from event.
     EventInterpretation eventInterpreted =
         new EventInterpretation(Compositor.toCompositorEvent(event));
@@ -459,6 +464,7 @@ public class EventFilter {
 
     eventInterpreted.setReadOnly();
 
+    if (webFocus) Performance.getInstance().onNavigationStage(eventId, "WEB_INTERPRETED");
     int eventType = eventInterpreted.getEvent();
     if (eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       // Drop accessibility-focus events based on EventState.
@@ -1228,10 +1234,6 @@ public class EventFilter {
       }
       return;
     }
-    // Q3: also prepare the announcement of the focused item itself, not only the nodes a
-    // swipe would reach. It needs no traversal order — it is the pivot — so it is prepared
-    // here, before the order check below, and is ready even while the order is still building.
-    prepareFocusedItem(pivot);
     if (TraversalTreeCache.orderForPrediction(pivot) == null) {
       TraversalTreeCache.rememberPivot(pivot);
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.MISSING_ORDER);
@@ -1289,7 +1291,15 @@ public class EventFilter {
     preparationPass =
         new PreparationPass(pivot, maximumDistance, targetPredictor.currentTargetType(),
             preferredDirectionIndex);
+    long originGeneration = preparationGeneration;
     prepareNextSwipeTarget.run();
+    handler.post(() -> {
+      if (originGeneration == preparationGeneration && preparationEnabled()
+          && Objects.equals(pivot, lastFocusedNode)
+          && !LatencyExperiments.preparationTouchActive(fingerDown.getAsBoolean())) {
+        prepareFocusedItem(pivot);
+      }
+    });
   }
 
   /** Prepares one predicted node at a time, yielding to input between synchronous app queries. */
@@ -1434,6 +1444,7 @@ public class EventFilter {
   private void prepareSwipeTarget(
       AccessibilityNodeInfoCompat pivot, AccessibilityNodeInfoCompat target,
       int direction, int targetType, boolean prepareAudio, boolean storePreparedSpeech) {
+    if (!prepareAudio && !storePreparedSpeech) return;
     if (target.isPassword() || target.isEditable()
         || (isDynamicTimestampOrProgressNode(target)
             && !(prepareAudio && chatAudioOnly(target)))) {

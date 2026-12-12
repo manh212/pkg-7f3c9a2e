@@ -27,6 +27,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.talkback.FocusEventSource;
 import com.google.android.accessibility.talkback.ActorState;
 import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Interpretation;
@@ -920,7 +921,7 @@ public class AccessibilityFocusInterpreter
     // For user interface interaction (such as quick menu to handle slider/number-picker) and image
     // caption.
     if (event.getEventType() == TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
-      AccessibilityNodeInfoCompat node = AccessibilityNodeInfoUtils.toCompat(event.getSource());
+      AccessibilityNodeInfoCompat node = FocusEventSource.read(event);
       boolean alreadyContinued = continuingPastMarker;
       continuingPastMarker = false;
       if (!alreadyContinued && !forceMuteFeedback && navigationFeedback != null
@@ -1072,7 +1073,7 @@ public class AccessibilityFocusInterpreter
     if (lastNode == null || lastNode.getWindowId() != event.getWindowId()) {
       return false;
     }
-    AccessibilityNodeInfoCompat eventNode = AccessibilityNodeInfoUtils.toCompat(event.getSource());
+    AccessibilityNodeInfoCompat eventNode = FocusEventSource.read(event);
     if (eventNode == null || eventNode.equals(lastNode)) {
       return false;
     }

@@ -154,7 +154,7 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
     }
     Runnable startTask =
         () -> {
-          pendingHover = null;
+          discardPendingHover();
           postDelayHandler.executePendingTouchEndAction();
           postDelayHandler.cancelPendingEmptyTouchAction(
               /* dispatchPendingActionImmediately= */ false);
@@ -262,14 +262,16 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
           result = handleTouchInteractionEndEvent(eventId);
         }
       }
-      case AccessibilityEvent.TYPE_VIEW_HOVER_EXIT ->
-          result = handleHoverExitEvent(event, eventId);
+      case AccessibilityEvent.TYPE_VIEW_HOVER_EXIT -> {
+        if (pendingHover != null && completesHover(pendingHover, event)) handlePendingHover();
+        result = handleHoverExitEvent(event, eventId);
+      }
       default -> {
         if (SystemClock.uptimeMillis() - event.getEventTime() > LATE_HOVER_MS) {
           setHoverAside(event, eventId);
           result = false;
         } else {
-          pendingHover = null;
+          discardPendingHover();
           result = handleHoverEnterEvent(event, eventId);
         }
       }
@@ -283,6 +285,7 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
   @SuppressWarnings("deprecation") // AccessibilityEvent(AccessibilityEvent) needs Android 11.
   private void setHoverAside(AccessibilityEvent event, EventId eventId) {
     // The event is recycled after this call, so keep a copy.
+    if (pendingHover != null) pendingHover.recycle();
     pendingHover = AccessibilityEvent.obtain(event);
     pendingHoverEventId = eventId;
     if (!pendingHoverPosted) {
@@ -291,22 +294,39 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
     }
   }
 
-  /** Handles the hover set aside, if there is one. */
-  private void handlePendingHover() {
-    @Nullable AccessibilityEvent event = pendingHover;
-    if (event == null) {
-      return;
-    }
+  static boolean completesHover(AccessibilityEvent enter, AccessibilityEvent exit) {
+    return enter.getWindowId() == exit.getWindowId()
+        && exit.getEventTime() >= enter.getEventTime()
+        && android.text.TextUtils.equals(enter.getPackageName(), exit.getPackageName());
+  }
+
+  private void discardPendingHover() {
+    if (pendingHover != null) pendingHover.recycle();
     pendingHover = null;
-    if (handleHoverEnterEvent(event, pendingHoverEventId)) {
-      setInputTouchMode();
+    pendingHoverEventId = null;
+    if (pendingHoverPosted) {
+      mainHandler.removeCallbacks(handlePendingHoverLater);
+      pendingHoverPosted = false;
+    }
+  }
+
+  private void handlePendingHover() {
+    AccessibilityEvent event = pendingHover;
+    EventId id = pendingHoverEventId;
+    if (event == null) return;
+    pendingHover = null;
+    discardPendingHover();
+    try {
+      if (handleHoverEnterEvent(event, id)) setInputTouchMode();
+    } finally {
+      event.recycle();
     }
   }
 
   /** @return {@code true} if any accessibility action is successfully performed. */
   private boolean handleTouchInteractionStartEvent(EventId eventId) {
-    pendingHover = null;
     postDelayHandler.executePendingTouchEndAction();
+    discardPendingHover();
     setLastTouchedNode(/*touchedNode= */ null);
     lastTouchedFocusableNode = null;
     postDelayHandler.cancelPendingEmptyTouchAction(/* dispatchPendingActionImmediately= */ false);
@@ -521,6 +541,7 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
     }
 
     void postDelayTouchEndAction(EventId eventId) {
+      removeMessages(MSG_TOUCH_END_ACTION);
       touchEndEventId = eventId;
       sendMessageDelayed(obtainMessage(MSG_TOUCH_END_ACTION), TOUCH_END_DELAY_MS);
     }
