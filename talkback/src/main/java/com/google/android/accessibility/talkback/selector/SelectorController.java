@@ -2007,6 +2007,17 @@ public class SelectorController implements UserInputEventListener {
       String itemId,
       AnnounceType announceType,
       boolean showOverlay) {
+    return selectGroupItem(
+        eventId, group, itemId, announceType, showOverlay, /* userInitiated= */ true);
+  }
+
+  private boolean selectGroupItem(
+      EventId eventId,
+      SelectorGroupManager.Group group,
+      String itemId,
+      AnnounceType announceType,
+      boolean showOverlay,
+      boolean userInitiated) {
     Setting setting = SelectorGroupManager.settingForItem(context, itemId);
     if (setting != null) {
       if (NavigationMode.isModeTwo(context) && setting == ACTIONS) {
@@ -2015,7 +2026,7 @@ public class SelectorController implements UserInputEventListener {
       smartContextAutomaticallySelected = false;
       smartContextSuspendedByElementSetting = false;
       settingToRestore = null;
-      if (setting == Setting.SMART_CONTEXT_GESTURES) {
+      if (setting == Setting.SMART_CONTEXT_GESTURES || !userInitiated) {
         clearSmartContextSuppression();
       } else {
         suppressSmartContextForCurrentWindow();
@@ -2375,19 +2386,28 @@ public class SelectorController implements UserInputEventListener {
     if (BROWSE_MODE_REMEMBER_NONE.equals(rememberMode)) {
       settingToRestore = null;
       actionsSettingActivatedForEditText = false;
+      clearSmartContextSuppression();
       if (SelectorGroupManager.isSupported()) {
         SelectorGroupManager.Group group = SelectorGroupManager.currentGroup(context);
         if (group != null && group.enabled) {
           List<String> availableItems = availableGroupItems(group);
           if (!availableItems.isEmpty()) {
             String firstItem = availableItems.get(0);
+            for (String candidate : availableItems) {
+              Setting candidateSetting = SelectorGroupManager.settingForItem(context, candidate);
+              if (candidateSetting == null || !isContextualSetting(candidateSetting)) {
+                firstItem = candidate;
+                break;
+              }
+            }
             if (!TextUtils.equals(firstItem, currentItemId())) {
               selectGroupItem(
                   EVENT_ID_UNTRACKED,
                   group,
                   firstItem,
                   /* announceType= */ AnnounceType.SILENCE,
-                  /* showOverlay= */ false);
+                  /* showOverlay= */ false,
+                  /* userInitiated= */ false);
             }
             return getCurrentSetting(context, prefs);
           }
