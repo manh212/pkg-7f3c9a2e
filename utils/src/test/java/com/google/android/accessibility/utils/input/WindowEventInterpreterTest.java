@@ -209,6 +209,7 @@ public class WindowEventInterpreterTest {
 
     EventInterpretation ready = events.get(0);
     assertTrue(ready.areWindowsStable());
+    assertTrue(ready.hasConfirmedApplication());
     assertEquals(WIFI, ready.getReadyApplicationWindow().getId());
     assertEquals(0, WindowEventInterpreter.getStableTransitionDelayMs(ready.getEventStartTime()));
     interpret(stateChanged(WIFI, "Wi-Fi", SETTINGS_PACKAGE));
@@ -240,6 +241,7 @@ public class WindowEventInterpreterTest {
 
     interpret(windowsChanged(WIFI, WINDOWS_CHANGE_ADDED));
 
+    assertTrue(events.get(0).hasConfirmedApplication());
     assertFalse(events.get(0).areWindowsStable());
     waitMs(600);
     assertTrue(events.get(events.size() - 1).areWindowsStable());

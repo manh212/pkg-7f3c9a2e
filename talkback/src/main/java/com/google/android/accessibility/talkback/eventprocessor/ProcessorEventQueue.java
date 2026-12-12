@@ -30,6 +30,7 @@ import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.WeakReferenceHandler;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.input.TextEventInterpreter;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import java.util.List;
 import java.util.function.BiConsumer;
 
@@ -60,14 +61,21 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
    */
   private final EventQueue eventQueue = new EventQueue();
 
-  private final BiConsumer<AccessibilityEvent, EventId> eventProcessor;
+  private interface EventProcessor {
+    void accept(AccessibilityEvent event, EventId eventId, AccessibilityNodeInfoCompat source);
+  }
+
+  private final EventProcessor eventProcessor;
 
   public ProcessorEventQueue(EventFilter eventFilter, TextEventInterpreter textEventInterpreter) {
-    this(
-        (event, eventId) -> {
-          eventFilter.sendEvent(event, eventId);
-          textEventInterpreter.interpret(event, eventId);
-        });
+    eventProcessor = (event, eventId, source) -> {
+      if (source == null) {
+        eventFilter.sendEvent(event, eventId);
+      } else {
+        eventFilter.sendEvent(event, eventId, source);
+      }
+      textEventInterpreter.interpret(event, eventId);
+    };
     textEventInterpreter.addListener(eventFilter::accept);
   }
 
@@ -87,7 +95,7 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
 
   @VisibleForTesting
   ProcessorEventQueue(BiConsumer<AccessibilityEvent, EventId> eventProcessor) {
-    this.eventProcessor = eventProcessor;
+    this.eventProcessor = (event, id, source) -> eventProcessor.accept(event, id);
   }
 
   @Override
@@ -97,9 +105,12 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
 
   @Override
   public void onAccessibilityEvent(AccessibilityEvent event, EventId eventId) {
-    if (isWebFocus(event)) {
-      processWebFocus(event, eventId);
-      return;
+    if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
+      AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
+      if (WebInterfaceUtils.supportsWebActions(source)) {
+        processWebFocus(event, eventId, source);
+        return;
+      }
     }
 
     synchronized (eventQueue) {
@@ -108,12 +119,9 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
     }
   }
 
-  private static boolean isWebFocus(AccessibilityEvent event) {
-    return event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
-        && WebInterfaceUtils.supportsWebActions(AccessibilityEventUtils.sourceCompat(event));
-  }
-
-  private void processWebFocus(AccessibilityEvent event, EventId eventId) {
+  private void processWebFocus(AccessibilityEvent event, EventId eventId,
+      AccessibilityNodeInfoCompat source) {
+    long queuedAt = SystemClock.uptimeMillis();
     List<AccessibilityEvent> earlier;
     synchronized (eventQueue) {
       earlier =
@@ -134,7 +142,8 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
     AccessibilityEvent webFocusCopy = AccessibilityEvent.obtain(event);
     long startedAt = SystemClock.uptimeMillis();
     try {
-      processEvent(webFocusCopy, eventId);
+      EventProcessingStats.beforeWebFocus(earlier.size(), startedAt - queuedAt);
+      eventProcessor.accept(webFocusCopy, eventId, source);
     } finally {
       EventProcessingStats.compositorHandled(webFocusCopy, SystemClock.uptimeMillis() - startedAt);
       webFocusCopy.recycle();
@@ -158,7 +167,7 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
     if (event == null) {
       return;
     }
-    eventProcessor.accept(event, eventId);
+    eventProcessor.accept(event, eventId, null);
   }
 
   private static final int WHAT_SPEAK = 1;

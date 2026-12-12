@@ -829,6 +829,7 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
         || !window.isActive() || !window.isFocused()) {
       return null;
     }
+    interpretation.confirmedApplicationId = windowId;
     AccessibilityNodeInfo root = AccessibilityWindowInfoUtils.getRoot(window);
     if (root == null) {
       return null;
@@ -1780,6 +1781,12 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     private boolean interpretFirstTimeWhenWakeUp = false;
     private @Nullable AccessibilityNodeInfo sourceNode = null;
     private @Nullable AccessibilityWindowInfo readyApplicationWindow;
+
+    private int confirmedApplicationId = WINDOW_ID_NONE;
+
+    public boolean hasConfirmedApplication() {
+      return confirmedApplicationId != WINDOW_ID_NONE && confirmedApplicationId == getWindowA().getId();
+    }
 
     /** Bitmask of getContentChangeTypes() from the window state changed event. */
     private int contentChangeTypes = 0;

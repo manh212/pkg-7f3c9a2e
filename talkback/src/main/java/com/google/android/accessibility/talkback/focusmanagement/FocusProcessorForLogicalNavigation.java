@@ -328,12 +328,34 @@ public class FocusProcessorForLogicalNavigation {
     nativeScrollPosition = null;
   }
 
+  private @Nullable ScrollTrack waitingForItems;
+
+  static boolean relevantListMotion(boolean knownOtherSource, int dx, int dy) {
+    return !knownOtherSource && !(dx != 0 && dx != DELTA_UNDEFINED && dy == 0);
+  }
+
+  private boolean acceptsListMotion(AccessibilityEvent event, int dx, int dy) {
+    ScrollTrack track = waitingForItems;
+    if (track == null || track.callback != scrollCallback) return true;
+    AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
+    try {
+      boolean other = source != null && !source.equals(track.scrollable)
+          && !source.equals(track.itemParent);
+      return relevantListMotion(other, dx, dy);
+    } finally {
+      if (source != null) source.recycle();
+    }
+  }
+
   /** Records a scroll event, which tells whether a list scrolled by navigation still moves. */
   public static void onScrollEventReceived(AccessibilityEvent event) {
     if (isOtherWindowScroll(
         event.getWindowId(), scrollWindowId, scrollWindowSetUptime, SystemClock.uptimeMillis())) {
       return;
     }
+    int deltaX = AccessibilityEventUtils.getScrollDeltaX(event);
+    int deltaY = AccessibilityEventUtils.getScrollDeltaY(event);
+    if (current != null && !current.acceptsListMotion(event, deltaX, deltaY)) return;
     lastScrollEventUptime = SystemClock.uptimeMillis();
     int y = event.getScrollY();
     int maxY = event.getMaxScrollY();
@@ -345,8 +367,6 @@ public class FocusProcessorForLogicalNavigation {
       }
     }
     scrollEventCount++;
-    int deltaX = AccessibilityEventUtils.getScrollDeltaX(event);
-    int deltaY = AccessibilityEventUtils.getScrollDeltaY(event);
     int step = 0;
     if (deltaY != DELTA_UNDEFINED && deltaY != 0) {
       step = Math.abs(deltaY);
@@ -5048,6 +5068,9 @@ public class FocusProcessorForLogicalNavigation {
     /** Whether the pivot's item left room past it at the last frame. */
     boolean roomBefore;
 
+    long lastItemPoll = -1;
+    int polledEvents = -1;
+
     /** When the list's items were last read, in {@link SystemClock#uptimeMillis()}. */
     long lastLook;
 
@@ -5146,9 +5169,7 @@ public class FocusProcessorForLogicalNavigation {
     if (BuildVersionUtils.isAtLeastT() && track.itemParent.getChildCount() > 0) {
       try {
         itemsRead = track.itemParent.unwrap().getChild(0,
-            AccessibilityNodeInfo.FLAG_PREFETCH_SIBLINGS
-                | AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID
-                | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE) != null;
+            AccessibilityNodeInfo.FLAG_PREFETCH_SIBLINGS) != null;
       } catch (RuntimeException failure) {
         LogUtils.w(TAG, "Could not prefetch scrolled items: %s", failure);
       }
@@ -5848,6 +5869,7 @@ public class FocusProcessorForLogicalNavigation {
   }
 
   private void scheduleTrackScroll(ScrollTrack track, long delayMs) {
+    waitingForItems = track.watchItems ? track : null;
     final Runnable tick = () -> trackScroll(track);
     activeScrollWakeup =
         () -> {
@@ -5863,9 +5885,6 @@ public class FocusProcessorForLogicalNavigation {
 
   /**
    * Whether {@link #trackScroll} should poll the list's children for the next item on screen.
-   * Skipping the uninterruptible descendant prefetch once the list has already stopped or failed to
-   * scroll, or while a viewport-filling pivot has not yet emitted its first scroll event, avoids
-   * blocking the main thread right before {@link #onAutoScrolled} or a retry runs.
    */
   @VisibleForTesting
   static boolean shouldPollItemsWhileScrolling(
@@ -5873,7 +5892,13 @@ public class FocusProcessorForLogicalNavigation {
     return state == LIST_MOVING && !(pivotFillsList && events == 0);
   }
 
+  static boolean pollDue(long now, long last, int events, int previousEvents) {
+    if (last < 0 || (previousEvents == 0 && events > 0)) return true;
+    return now - last >= (events != previousEvents ? POLL_FRAME_MS : LOOK_AGAIN_MS);
+  }
+
   private void trackScroll(ScrollTrack track) {
+    if (waitingForItems == track) waitingForItems = null;
     if (scrollCallback != track.callback) {
       return;
     }
@@ -5896,9 +5921,6 @@ public class FocusProcessorForLogicalNavigation {
     }
     if (track.watchItems) {
       int events = scrollEventCount - scrollStartEventCount;
-      // Evaluate scroll state first (pure local math) before polling the list with an
-      // uninterruptible descendant prefetch, so we never stall the main thread right when the list
-      // has already stopped, failed to scroll, or not yet emitted a tall pivot's first event.
       @ListState
       int state =
           watchedListState(
@@ -5920,8 +5942,10 @@ public class FocusProcessorForLogicalNavigation {
       }
       if (state == LIST_MOVING) {
         if (shouldPollItemsWhileScrolling(state, track.pivotFillsList, events)
-            && focusNextItemIfShown(track, elapsed)) {
-          return;
+            && pollDue(uptime, track.lastItemPoll, events, track.polledEvents)) {
+          track.lastItemPoll = uptime;
+          track.polledEvents = events;
+          if (focusNextItemIfShown(track, elapsed)) return;
         }
         scheduleTrackScroll(track, POLL_FRAME_MS);
         return;

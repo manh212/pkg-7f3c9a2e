@@ -228,7 +228,34 @@ public class Performance {
     }
   }
 
+  private final java.util.Map<EventId, Boolean> navigationCues =
+      java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<EventId, Boolean>() {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<EventId, Boolean> eldest) {
+          return size() > 64;
+        }
+      });
+
+  public boolean beginNavigationCue(@Nullable EventId eventId) {
+    if (eventId == null || (eventId.getEventType() != EVENT_TYPE_GESTURE
+        && eventId.getEventType() != EVENT_TYPE_KEY_COMBO)) {
+      return false;
+    }
+    return navigationCues.put(eventId, true) == null;
+  }
+
+  public boolean hasNavigationCue(@Nullable EventId eventId) {
+    return eventId != null && navigationCues.get(eventId) != null;
+  }
+
   public void linkFeedbackEvent(@Nullable EventId feedback, @Nullable EventId origin) {
+    if (feedback != null && !feedback.equals(origin)) {
+      if (hasNavigationCue(origin)) {
+        navigationCues.put(feedback, true);
+      } else {
+        navigationCues.remove(feedback);
+      }
+    }
     if (navigationTrackingEnabled()) navigationLatency.link(feedback, origin);
   }
 

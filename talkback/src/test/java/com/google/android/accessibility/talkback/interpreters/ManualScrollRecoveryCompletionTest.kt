@@ -58,7 +58,8 @@ class ManualScrollRecoveryCompletionTest {
       TraversalStrategy.SEARCH_FOCUS_FORWARD, true)
   }
 
-  private fun checkCompletion(outcome: Int, focusSucceeded: Boolean, shouldRetry: Boolean) {
+  private fun checkCompletion(outcome: Int, focusSucceeded: Boolean, shouldRetry: Boolean,
+      queued: Boolean = false, suspend: Boolean = false) {
     FormFactorUtils.initialize(context)
     val source = node(false)
     val focus = AccessibilityNodeInfoCompat.wrap(node(false))
@@ -97,6 +98,22 @@ class ManualScrollRecoveryCompletionTest {
     ReflectionHelpers.setField(interpreter, "webFocusRecoveryScroll", original)
     ReflectionHelpers.setField(interpreter, "webFocusRecoveryFocusTime", 1L)
     ReflectionHelpers.setField(interpreter, "webFocusRecoveryStartTime", SystemClock.uptimeMillis())
+    if (queued) {
+      val work = java.util.concurrent.FutureTask<Boolean> { true }
+      ReflectionHelpers.setField(interpreter, "webFocusRecoveryWork", work)
+      val commands = mutableListOf<Int>()
+      val id = com.google.android.accessibility.utils.Performance.EventId(
+        50, com.google.android.accessibility.utils.Performance.EVENT_TYPE_GESTURE, 4)
+      assertTrue(interpreter.deferWebNavigation(id) { commands.add(1) })
+      assertTrue(interpreter.deferWebNavigation(id) { commands.add(2) })
+      assertTrue(commands.isEmpty())
+      if (suspend) interpreter.onSuspendInfrastructure()
+      shadowOf(android.os.Looper.getMainLooper()).idleFor(32, java.util.concurrent.TimeUnit.MILLISECONDS)
+      assertEquals(if (suspend) emptyList<Int>() else listOf(1, 2), commands)
+      assertEquals(0, focusCalls)
+      assertFalse(interpreter.isWebScrollFocusPending)
+      return
+    }
     ReflectionHelpers.callInstanceMethod<Unit>(interpreter, "runWebFocusRecovery",
       ClassParameter.from(Boolean::class.javaPrimitiveType, true))
     assertEquals(if (outcome == WebFocusRecovery.FOUND) 1 else 0, focusCalls)
@@ -124,4 +141,10 @@ class ManualScrollRecoveryCompletionTest {
 
   @Test fun aUserSelectedTabStillFollowsThePageScrollingItSideways() =
     checkCompletion(WebFocusRecovery.IN_VIEW, focusSucceeded = true, shouldRetry = true)
+
+  @Test fun pendingWorkerYieldsToConsecutiveCommandsInOrder() =
+    checkCompletion(WebFocusRecovery.FOUND, true, false, queued = true)
+
+  @Test fun suspensionDropsPendingCommandsAndRecovery() =
+    checkCompletion(WebFocusRecovery.FOUND, true, false, queued = true, suspend = true)
 }

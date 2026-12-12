@@ -167,6 +167,8 @@ public class EventFilter {
   private int lastPreparedWindowId = -1;
   private static final int SECOND_AHEAD_MISS_BACKOFF_THRESHOLD = 3;
   private int preferredDirectionIndex;
+  private long lastDistinctFocusMs = -1;
+  private long deferSecondUntil;
   private long preparationGeneration;
   private int cachedWindowTypeId = -1;
   private boolean cachedWindowIsIme;
@@ -385,6 +387,11 @@ public class EventFilter {
   }
 
   public void sendEvent(AccessibilityEvent event, @Nullable EventId eventId) {
+    sendEvent(event, eventId, null);
+  }
+
+  public void sendEvent(AccessibilityEvent event, @Nullable EventId eventId,
+      @Nullable AccessibilityNodeInfoCompat focusSource) {
     int rawType = event.getEventType();
     if (rawType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
         || rawType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
@@ -396,7 +403,8 @@ public class EventFilter {
     if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       long time = event.getEventTime();
       if (time > 0 && time < lastFocusEventTime) return;
-      AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
+      AccessibilityNodeInfoCompat source =
+          focusSource != null ? focusSource : AccessibilityEventUtils.sourceCompat(event);
       if (time > 0 && time == lastFocusEventTime && source != null && focusEventNode != null
           && source.equals(focusEventNode)
           && TextUtils.equals(source.getText(), focusEventNode.getText())
@@ -636,13 +644,17 @@ public class EventFilter {
             globalVariables.currentFocusInScrollableNode(),
             currentInScrollable,
             globalVariables.getCurrentWindowId());
-    if (!nonSpeech.hasAnyFeedback()) {
+    boolean acknowledged = Performance.getInstance().hasNavigationCue(eventId);
+    int earcon = Compositor.remainingEarcon(
+        acknowledged, nonSpeech.earcon(), nonSpeech.secondEarcon());
+    int haptic = Compositor.remainingHaptic(acknowledged, nonSpeech.haptic());
+    if (earcon == -1 && haptic == -1) {
       return;
     }
     SpeakOptions speakOptions = SpeakOptions.create();
-    if (nonSpeech.earcon() != -1) {
+    if (earcon != -1) {
       Set<Integer> earcons = new LinkedHashSet<>();
-      earcons.add(nonSpeech.earcon());
+      earcons.add(earcon);
       if (nonSpeech.secondEarcon() != -1) {
         earcons.add(nonSpeech.secondEarcon());
       }
@@ -658,9 +670,9 @@ public class EventFilter {
       }
       speakOptions.setNonSpeechParams(nonSpeechParams);
     }
-    if (nonSpeech.haptic() != -1) {
+    if (haptic != -1) {
       Set<Integer> haptics = new HashSet<>();
-      haptics.add(nonSpeech.haptic());
+      haptics.add(haptic);
       speakOptions.setHaptics(haptics);
     }
     compositor.playNonSpeech(eventId, speakOptions);
@@ -1071,6 +1083,13 @@ public class EventFilter {
 
   /** Prepares the announcements of the nodes next to {@code node}, which focus just moved to. */
   private void onFocusMoved(AccessibilityNodeInfoCompat node) {
+    if (!node.equals(lastFocusedNode)) {
+      long now = SystemClock.uptimeMillis();
+      if (lastDistinctFocusMs >= 0 && now - lastDistinctFocusMs < 100) {
+        deferSecondUntil = now + 100;
+      }
+      lastDistinctFocusMs = now;
+    }
     lastFocusedNode = node;
     schedulePreparation();
   }
@@ -1232,7 +1251,8 @@ public class EventFilter {
     }
     boolean allowSecondAhead =
         (prepareSecondAheadSpeechEnabled || LatencyExperiments.Feature.PCM_SECOND.enabled())
-            && consecutivePreparedMisses < SECOND_AHEAD_MISS_BACKOFF_THRESHOLD;
+            && consecutivePreparedMisses < SECOND_AHEAD_MISS_BACKOFF_THRESHOLD
+            && SystemClock.uptimeMillis() >= deferSecondUntil;
     int maximumDistance = allowSecondAhead ? 2 : 1;
     preparationPass =
         new PreparationPass(pivot, maximumDistance, targetPredictor.currentTargetType(),

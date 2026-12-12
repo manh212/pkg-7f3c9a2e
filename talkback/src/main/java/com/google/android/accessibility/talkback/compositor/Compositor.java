@@ -39,6 +39,8 @@ import com.google.android.accessibility.talkback.scripting.Scripts;
 import com.google.android.accessibility.talkback.translation.TranslationSettings;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.AccessibilityEventUtils;
+import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.utils.Performance;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.input.TextEventInterpretation;
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech.SpeechParam;
@@ -534,6 +536,16 @@ public class Compositor {
     handleEvent(event, eventId, options, null);
   }
 
+  static int remainingEarcon(boolean acknowledged, int sound, int second) {
+    return acknowledged && (sound == R.raw.focus || sound == R.raw.lib_new_focus1)
+        ? second : sound;
+  }
+
+  static int remainingHaptic(boolean acknowledged, int haptic) {
+    return acknowledged && (haptic == R.array.view_actionable_pattern
+        || haptic == R.array.view_hovered_pattern) ? -1 : haptic;
+  }
+
   private void handleEvent(
       int event,
       @Nullable EventId eventId,
@@ -563,7 +575,9 @@ public class Compositor {
 
     // Compose earcons.
     SpeakOptions speakOptions = null;
-    int earcon = eventFeedback.earcon();
+    boolean acknowledged = event == EVENT_TYPE_VIEW_ACCESSIBILITY_FOCUSED
+        && synthesizeResultNotifier == null && Performance.getInstance().hasNavigationCue(eventId);
+    int earcon = remainingEarcon(acknowledged, eventFeedback.earcon(), eventFeedback.secondEarcon());
     if (earcon != -1) {
       if (speakOptions == null) {
         speakOptions = SpeakOptions.create();
@@ -596,7 +610,7 @@ public class Compositor {
     }
 
     // Compose haptics.
-    int haptic = eventFeedback.haptic();
+    int haptic = remainingHaptic(acknowledged, eventFeedback.haptic());
     if (haptic != -1) {
       if (speakOptions == null) {
         speakOptions = SpeakOptions.create();

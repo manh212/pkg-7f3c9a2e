@@ -215,4 +215,24 @@ public class NavigationLatencyTest {
     assertEquals(-1L, samples.get(0).inputToCallbackMs);
     assertEquals(-1L, samples.get(1).inputToCallbackMs);
   }
+
+  @Test
+  public void navigationCueFollowsOnlyItsFocusEvenWithoutTracing() {
+    Performance performance = new Performance();
+    EventId focus = new EventId(1020, Performance.EVENT_TYPE_ACCESSIBILITY,
+        AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+    assertFalse(performance.beginNavigationCue(null));
+    assertFalse(performance.beginNavigationCue(focus));
+    assertTrue(performance.beginNavigationCue(gesture));
+    assertFalse(performance.beginNavigationCue(gesture));
+    performance.linkFeedbackEvent(focus, gesture);
+    assertTrue(performance.hasNavigationCue(new EventId(1020, Performance.EVENT_TYPE_ACCESSIBILITY,
+        AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED)));
+    assertFalse(performance.hasNavigationCue(new EventId(1020, Performance.EVENT_TYPE_ACCESSIBILITY,
+        AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, 1)));
+    assertTrue(performance.beginNavigationCue(new EventId(1001, Performance.EVENT_TYPE_GESTURE,
+        AccessibilityService.GESTURE_SWIPE_RIGHT)));
+    performance.linkFeedbackEvent(focus, null);
+    assertFalse(performance.hasNavigationCue(focus));
+  }
 }

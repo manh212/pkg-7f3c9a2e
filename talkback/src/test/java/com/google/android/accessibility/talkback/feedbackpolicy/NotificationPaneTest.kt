@@ -65,4 +65,14 @@ class NotificationPaneTest {
     assertTrue(speech.begin(7, "Home", 1200))
     assertFalse(speech.repeat(7, 1, "Home", false, 1401))
   }
+
+  @Test fun windowCueIsSharedOnlyWithinOneApplicationTransition() {
+    val cue = ScreenFeedbackManager.WindowCue()
+    assertTrue(cue.begin(100L, 1))
+    assertFalse(cue.begin(100L, 1))
+    assertTrue(cue.matches(100L, 1))
+    assertFalse(cue.matches(100L, 2))
+    assertTrue(cue.begin(100L, 2))
+    assertTrue(cue.begin(101L, 2))
+  }
 }

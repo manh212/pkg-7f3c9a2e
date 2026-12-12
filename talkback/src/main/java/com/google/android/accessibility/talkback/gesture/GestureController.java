@@ -417,6 +417,31 @@ public class GestureController {
       @Nullable AccessibilityNodeInfoCompat menuTarget,
       boolean fromCustomMenu,
       boolean doubleTap) {
+    boolean move = action.equals(service.getString(R.string.shortcut_value_previous))
+        || action.equals(service.getString(R.string.shortcut_value_next));
+    if (move) service.playNavigationCue(eventId);
+    if (eventId != null && eventId.getEventType() == Performance.EVENT_TYPE_GESTURE
+        && accessibilityFocusInterpreter != null) {
+      if (move && accessibilityFocusInterpreter.deferWebNavigation(eventId, () -> {
+        if (TalkBackService.isServiceActive()
+            && !com.google.android.accessibility.talkback.pause.PauseController.isPaused()) {
+          performActionNow(action, eventId, menuTarget, fromCustomMenu, doubleTap);
+        }
+      })) {
+        return true;
+      }
+      accessibilityFocusInterpreter.finishWebScrollFocus();
+      if (move) Performance.getInstance().onNavigationDetail(eventId, "web_recovery_wait_ms", 0);
+    }
+    return performActionNow(action, eventId, menuTarget, fromCustomMenu, doubleTap);
+  }
+
+  private boolean performActionNow(
+      String action,
+      EventId eventId,
+      @Nullable AccessibilityNodeInfoCompat menuTarget,
+      boolean fromCustomMenu,
+      boolean doubleTap) {
     RecentUserInput.mark();
     NotificationReader.onUserAction();
     selectorController.applyPendingSwitch();

@@ -1375,6 +1375,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   @Override
   public void onAccessibilityEvent(AccessibilityEvent event) {
+    long receivedAt = SystemClock.uptimeMillis();
     if (yieldingToOtherScreenReader) {
       com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.stop();
       return;
@@ -1398,7 +1399,9 @@ public class TalkBackService extends AccessibilityServiceCompat
             event.getPackageName().toString(), first.toString());
       }
     }
-    long receivedAt = SystemClock.uptimeMillis();
+    if (Performance.getInstance().getComputeStatsEnabled()) {
+      EventProcessingStats.entryWork(event, SystemClock.uptimeMillis() - receivedAt);
+    }
     if (pipeline != null) {
       fullScreenMonitor.onEvent(event, pipeline.getFeedbackReturner());
       progressBarAnnouncer.onEvent(event);
@@ -2664,9 +2667,6 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
     // Return before feedback, training, menus and gesture recording. Both callback overloads
     // use this entry point; ignoring an action in GestureController still reports it as handled.
-    if (accessibilityFocusInterpreter != null) {
-      accessibilityFocusInterpreter.finishWebScrollFocus();
-    }
     Performance perf = Performance.getInstance();
     EventId eventId = perf.onGestureEventReceived(gestureId, callbackUptimeMs);
     perf.onNavigationMotionEnd(eventId, motionEnd);
@@ -2750,6 +2750,18 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (eventFilter != null) {
       eventFilter.onTouchInteractionEnded();
     }
+  }
+
+  public void playNavigationCue(@Nullable EventId eventId) {
+    Performance performance = Performance.getInstance();
+    if (feedbackController == null || !feedbackController.navigationFeedbackEnabled()
+        || !performance.beginNavigationCue(eventId)) {
+      return;
+    }
+    performance.onNavigationStage(eventId, "CUE_REQUEST");
+    feedbackController.playAuditory(R.raw.focus, eventId);
+    feedbackController.playHaptic(R.array.view_hovered_pattern, eventId);
+    performance.onNavigationStage(eventId, "CUE_DISPATCHED");
   }
 
   public FeedbackController getFeedbackController() {
@@ -5100,6 +5112,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     feedbackController.setCustomSounds(customSounds);
     Map<String, int[]> themeVibrations = soundTheme.vibrationsPlaying(mutedVibrations);
     feedbackController.setThemeVibrations(themeVibrations);
+    feedbackController.preloadNavigationSounds(
+        R.raw.focus, R.raw.lib_new_focus1, R.raw.lib_new_focus4, R.raw.lib_new_focus0,
+        com.google.android.accessibility.utils.R.raw.window_state);
     // For direct touch, which plays its own sounds and vibrations.
     ThemeVibrations.set(themeVibrations);
     feedbackController.setSpatialMode(ControlSoundsSettings.spatialMode(prefs));

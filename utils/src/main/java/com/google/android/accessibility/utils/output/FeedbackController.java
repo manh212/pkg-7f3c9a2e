@@ -900,6 +900,24 @@ public class FeedbackController {
     decodeCustomSounds();
   }
 
+  public void preloadNavigationSounds(int... ids) {
+    if (!mLowLatencyAudio || !mAuditoryEnabled) return;
+    @Nullable LowLatencyAudio player = LowLatencyAudio.get(mContext, sFeedbackAttributes);
+    if (player == null) return;
+    for (int id : ids) {
+      if (isMuted(mMutedAuditoryNames, id) || customSoundPath(id) != null || !hasSound(id)) {
+        continue;
+      }
+      synchronized (mClips) {
+        decodeLater(player, "res:" + id, id, null);
+      }
+    }
+  }
+
+  public boolean navigationFeedbackEnabled() {
+    return !feedbackSuppressed && (mAuditoryEnabled || mHapticEnabled);
+  }
+
   /**
    * Decodes the sounds the user chose for {@link LowLatencyAudio} now, so that none has to wait
    * for its first play to be decoded, and play the slower usual way meanwhile.

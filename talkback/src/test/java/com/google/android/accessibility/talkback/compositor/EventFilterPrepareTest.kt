@@ -485,4 +485,18 @@ class EventFilterPrepareTest {
     const val WINDOW_ID = 1
     const val APP_PACKAGE = "com.example.app"
   }
+
+  @Test fun commandCueLeavesListControlAndWrapFeedbackIntact() {
+    val focus = com.google.android.accessibility.talkback.R.raw.focus
+    val list = com.google.android.accessibility.talkback.R.raw.lib_new_focus4
+    val pattern = com.google.android.accessibility.talkback.R.array.view_hovered_pattern
+    assertEquals(focus, Compositor.remainingEarcon(false, focus, -1))
+    assertEquals(-1, Compositor.remainingEarcon(true, focus, -1))
+    assertEquals(list, Compositor.remainingEarcon(true, list, -1))
+    assertEquals(77, Compositor.remainingEarcon(true, focus, 77))
+    assertEquals(88, Compositor.remainingEarcon(true, 88, -1))
+    assertEquals(-1, Compositor.remainingHaptic(true, pattern))
+    assertEquals(pattern, Compositor.remainingHaptic(false, pattern))
+    assertEquals(77, Compositor.remainingHaptic(true, 77))
+  }
 }

@@ -13,7 +13,28 @@ public final class EventProcessingStats {
   private static long startedAt = SystemClock.uptimeMillis();
   private static int maximumQueueDepth;
 
+  private static long webFocusCount;
+  private static long precedingCount;
+  private static long precedingMs;
+  private static long precedingMaxMs;
+
+  public static synchronized void beforeWebFocus(int count, long duration) {
+    if (!Performance.getInstance().getComputeStatsEnabled()) return;
+    webFocusCount++;
+    precedingCount += count;
+    precedingMs += duration;
+    precedingMaxMs = Math.max(precedingMaxMs, duration);
+  }
+
+  public static synchronized void entryWork(AccessibilityEvent event, long duration) {
+    Row values = row(event);
+    values.entryTotalMs += duration;
+    values.entryMaxMs = Math.max(values.entryMaxMs, duration);
+  }
+
   private static final class Row {
+    long entryTotalMs;
+    long entryMaxMs;
     long received;
     long deferred;
     long coalesced;
@@ -103,6 +124,7 @@ public final class EventProcessingStats {
   public static synchronized void reset() {
     rows.clear();
     startedAt = SystemClock.uptimeMillis();
+    webFocusCount = precedingCount = precedingMs = precedingMaxMs = 0;
     maximumQueueDepth = 0;
   }
 
@@ -116,16 +138,19 @@ public final class EventProcessingStats {
         .append('\n');
     out.append("Counts start at service entry; Android can still deliver suppressed events.\n");
     out.append("Admitted passes the early gate; later filters may still drop it.\n");
+    out.append("Web focus count/preceding events/total ms/max ms: ")
+        .append(webFocusCount).append('/').append(precedingCount).append('/')
+        .append(precedingMs).append('/').append(precedingMaxMs).append('\n');
     out.append("Maximum compositor queue depth: ").append(maximumQueueDepth).append('\n');
     out.append("source/type: received deferred coalesced dropped cache_only admitted gate_wait_total/max_ms "
-        + "service_total/max_ms dequeued queue_wait_total/max_ms compositor_total_ms\n");
+        + "service_total/max_ms dequeued queue_wait_total/max_ms compositor_total_ms entry_total/max_ms\n");
     for (Map.Entry<String, Row> entry : rows.entrySet()) {
       Row v = entry.getValue();
       out.append(String.format(Locale.ROOT,
-          "%s: %d %d %d %d %d %d %d/%d %d/%d %d %d/%d %d%n", entry.getKey(),
+          "%s: %d %d %d %d %d %d %d/%d %d/%d %d %d/%d %d %d/%d%n", entry.getKey(),
           v.received, v.deferred, v.coalesced, v.dropped, v.cacheOnly, v.admitted,
           v.gateWaitTotalMs, v.gateWaitMaxMs, v.serviceTotalMs, v.serviceMaxMs,
-          v.dequeued, v.queueWaitTotalMs, v.queueWaitMaxMs, v.compositorTotalMs));
+          v.dequeued, v.queueWaitTotalMs, v.queueWaitMaxMs, v.compositorTotalMs, v.entryTotalMs, v.entryMaxMs));
     }
     return out.append('\n').toString();
   }

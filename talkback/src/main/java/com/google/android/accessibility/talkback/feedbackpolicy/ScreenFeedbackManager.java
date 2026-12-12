@@ -194,6 +194,23 @@ public class ScreenFeedbackManager
 
   private final android.os.Handler titleHandler =
       new android.os.Handler(android.os.Looper.getMainLooper());
+  static final class WindowCue {
+    private long transition = -1;
+    private int window = WINDOW_ID_NONE;
+
+    boolean matches(long start, int id) {
+      return id != WINDOW_ID_NONE && transition == start && window == id;
+    }
+
+    boolean begin(long start, int id) {
+      if (id == WINDOW_ID_NONE || matches(start, id)) return false;
+      transition = start;
+      window = id;
+      return true;
+    }
+  }
+
+  private final WindowCue windowCue = new WindowCue();
   private static final WindowSpeech windowSpeech = new WindowSpeech();
 
   private final Runnable expireWindowSpeech = windowSpeech::clear;
@@ -349,14 +366,14 @@ public class ScreenFeedbackManager
       int queueMode) {
     speak(utterance, hint, eventId, forceFeedbackEvenIfAudioPlaybackActive,
         forceFeedbackEvenIfMicrophoneActive, forceFeedbackEvenIfSsbActive,
-        sourceIsVolumeControl, queueMode, false);
+        sourceIsVolumeControl, queueMode, false, false);
   }
 
   private void speak(
       CharSequence utterance, @Nullable CharSequence hint, EventId eventId,
       boolean forceFeedbackEvenIfAudioPlaybackActive,
       boolean forceFeedbackEvenIfMicrophoneActive, boolean forceFeedbackEvenIfSsbActive,
-      boolean sourceIsVolumeControl, int queueMode, boolean windowName) {
+      boolean sourceIsVolumeControl, int queueMode, boolean windowName, boolean cuePlayed) {
     if (sourceIsVolumeControl && service instanceof TalkBackService talkBack
         && !talkBack.canAnnounceVolumeChange()) {
       return;
@@ -385,11 +402,12 @@ public class ScreenFeedbackManager
             .setQueueMode(queueMode)
             .setFlags(flags);
 
-    pipeline.returnFeedback(
-        eventId,
-        com.google.android.accessibility.talkback.Feedback.speech(utterance, speakOptions)
-            .sound(com.google.android.accessibility.utils.R.raw.window_state)
-            .vibration(com.google.android.accessibility.utils.R.array.window_state_pattern));
+    var speech = com.google.android.accessibility.talkback.Feedback.speech(utterance, speakOptions);
+    if (!cuePlayed) {
+      speech.sound(com.google.android.accessibility.utils.R.raw.window_state)
+          .vibration(com.google.android.accessibility.utils.R.array.window_state_pattern);
+    }
+    pipeline.returnFeedback(eventId, speech);
   }
 
   @Override
@@ -400,9 +418,22 @@ public class ScreenFeedbackManager
     }
 
     boolean doFeedback = customHandle(interpretation, eventId);
+    long transition = interpretation.getEventStartTime();
+    int applicationId = interpretation.getWindowA().getId();
+    if (interpretation.isOriginalEvent() && interpretation.hasConfirmedApplication()
+        && interpretation.getMainWindowsChanged() && interpretation.isAllowAnnounce()
+        && !speechStoppedByKeySince(interpretation) && windowCue.begin(transition, applicationId)) {
+      pipeline.returnFeedback(
+          eventId,
+          com.google.android.accessibility.talkback.Feedback.sound(
+                  com.google.android.accessibility.utils.R.raw.window_state)
+              .vibration(com.google.android.accessibility.utils.R.array.window_state_pattern));
+    }
     if (!doFeedback) {
       return;
     }
+    boolean cuePlayed = interpretation.getMainWindowsChanged()
+        && windowCue.matches(transition, applicationId);
 
     // Generate feedback from interpreted event.
     boolean notificationPane = isNotificationPane(interpretation);
@@ -463,11 +494,11 @@ public class ScreenFeedbackManager
           feedbackPart.getForceFeedbackEvenIfMicrophoneActive(),
           feedbackPart.getForceFeedbackEvenIfSsbActive(),
           sourceIsVolumeControl,
-          queueMode, feedbackPart.isWindowName());
+          queueMode, feedbackPart.isWindowName(), cuePlayed && feedbackPart.isWindowName());
       firstPart = false;
     }
     // The window name was the only speech: still play the window sound and vibration.
-    if (droppedWindowName && firstPart) {
+    if (droppedWindowName && firstPart && !cuePlayed) {
       pipeline.returnFeedback(
           eventId,
           com.google.android.accessibility.talkback.Feedback.sound(

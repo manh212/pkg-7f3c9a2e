@@ -704,4 +704,22 @@ public final class SpeakWhileScrollingTest {
     assertTrue(FocusProcessorForLogicalNavigation.shouldPollItemsWhileScrolling(moving, false, 2));
     assertTrue(FocusProcessorForLogicalNavigation.shouldPollItemsWhileScrolling(moving, true, 1));
   }
+
+  @Test
+  public void observedListIgnoresSiblingCarouselsAndAcceptsUnknownMovement() {
+    assertFalse(FocusProcessorForLogicalNavigation.relevantListMotion(true, 0, 80));
+    assertFalse(FocusProcessorForLogicalNavigation.relevantListMotion(false, -35, 0));
+    assertTrue(FocusProcessorForLogicalNavigation.relevantListMotion(false, 0, 0));
+    assertTrue(FocusProcessorForLogicalNavigation.relevantListMotion(false, 4, -40));
+  }
+
+  @Test
+  public void listPollRespondsToFirstEventThenCoalescesUntilNextFrame() {
+    assertTrue(FocusProcessorForLogicalNavigation.pollDue(100, -1, 0, -1));
+    assertFalse(FocusProcessorForLogicalNavigation.pollDue(108, 100, 0, 0));
+    assertTrue(FocusProcessorForLogicalNavigation.pollDue(108, 100, 1, 0));
+    assertFalse(FocusProcessorForLogicalNavigation.pollDue(110, 108, 2, 1));
+    assertTrue(FocusProcessorForLogicalNavigation.pollDue(116, 108, 2, 1));
+    assertTrue(FocusProcessorForLogicalNavigation.pollDue(124, 108, 1, 1));
+  }
 }

@@ -579,7 +579,11 @@ public class AccessibilityFocusInterpreter
     }
     Future<Boolean> work = webFocusRecoveryWork;
     if (work != null) {
-      if (yieldToInput && !work.isDone()) {
+      if (!work.isDone()) {
+        if (!yieldToInput) {
+          cancelWebFocusRecovery();
+          return;
+        }
         if (SystemClock.uptimeMillis() - webFocusRecoveryStartTime
             >= WEB_FOCUS_RECOVERY_TIME_LIMIT_MS) {
           LogUtils.w(TAG, "Stopped waiting for the web scroll recovery at its time limit");
@@ -590,11 +594,7 @@ public class AccessibilityFocusInterpreter
         return;
       }
       try {
-        // A gesture must start from the item in view. Waiting here uses only what is left
-        // of this recovery's original deadline; it never starts a second time budget.
-        long left = Math.max(0, WEB_FOCUS_RECOVERY_TIME_LIMIT_MS
-            - (SystemClock.uptimeMillis() - webFocusRecoveryStartTime));
-        if (!work.get(left, TimeUnit.MILLISECONDS)) {
+        if (!work.get(0, TimeUnit.MILLISECONDS)) {
           cancelWebFocusRecovery();
           return;
         }
@@ -616,7 +616,11 @@ public class AccessibilityFocusInterpreter
           recovery.stop();
           break;
         }
-        if (yieldToInput && now >= sliceEnd) {
+        if (!yieldToInput) {
+          cancelWebFocusRecovery();
+          return;
+        }
+        if (now >= sliceEnd) {
           // Posted behind the motion events and other messages that arrived meanwhile.
           handler.post(continueWebFocusRecovery);
           return;
@@ -678,16 +682,83 @@ public class AccessibilityFocusInterpreter
         || (pendingManualScroll != null && pendingManualScroll == webScroll);
   }
 
+  private final java.util.ArrayDeque<Runnable> webCommands = new java.util.ArrayDeque<>();
+  private final Runnable resumeWebCommands = this::resumeWebNavigation;
+  private long commandDeadline;
+  private @Nullable ScreenState commandScreen;
+
+  public boolean deferWebNavigation(EventId eventId, Runnable command) {
+    if ((webCommands.isEmpty() && !isWebScrollFocusPending())
+        || FormFactorUtils.isAndroidWear() || !screenState.areMainWindowsStable()) return false;
+    long now = SystemClock.uptimeMillis();
+    if (webCommands.isEmpty()) {
+      commandScreen = screenState.getStableScreenState();
+      commandDeadline = now + WEB_FOCUS_RECOVERY_SLICE_MS;
+      handler.post(resumeWebCommands);
+    }
+    webCommands.addLast(() -> {
+      Performance.getInstance().onNavigationDetail(
+          eventId, "web_recovery_wait_ms", SystemClock.uptimeMillis() - now);
+      command.run();
+    });
+    return true;
+  }
+
+  private void cancelWebCommands() {
+    handler.removeCallbacks(resumeWebCommands);
+    commandScreen = null;
+    webCommands.clear();
+  }
+
+  private void resumeWebNavigation() {
+    if (!screenState.areMainWindowsStable() || commandScreen != screenState.getStableScreenState()) {
+      cancelWebCommands();
+      cancelWebFocusRecovery();
+      return;
+    }
+    if (pendingManualScroll != null && pendingManualScroll == webScroll) {
+      handler.removeCallbacks(handlePendingManualScroll);
+      if (!touchMonitor.isUserTouchingScreen()) {
+        handlePendingManualScroll.run();
+      } else {
+        pendingManualScroll = null;
+        pageScrolledFocusStrip = false;
+      }
+    }
+    long remaining = commandDeadline - SystemClock.uptimeMillis();
+    if (remaining > 0 && webFocusRecoveryWork != null && !webFocusRecoveryWork.isDone()) {
+      handler.postDelayed(resumeWebCommands, Math.min(4, remaining));
+      return;
+    }
+    completeReadyRecovery();
+    Runnable next = webCommands.pollFirst();
+    if (next != null) next.run();
+    if (webCommands.isEmpty()) {
+      commandScreen = null;
+    } else {
+      handler.post(resumeWebCommands);
+    }
+  }
+
   public void finishWebScrollFocus() {
-    if (FormFactorUtils.isAndroidWear()) {
+    if (!webCommands.isEmpty()) cancelWebCommands();
+    if (!isWebScrollFocusPending() || FormFactorUtils.isAndroidWear()) {
       return;
     }
     if (pendingManualScroll != null && pendingManualScroll == webScroll) {
       handler.removeCallbacks(handlePendingManualScroll);
       handlePendingManualScroll.run();
     }
+    completeReadyRecovery();
+  }
+
+  private void completeReadyRecovery() {
     if (webFocusRecovery != null) {
-      runWebFocusRecovery(/* yieldToInput= */ false);
+      if (webFocusRecoveryWork == null) {
+        cancelWebFocusRecovery();
+      } else {
+        runWebFocusRecovery(/* yieldToInput= */ false);
+      }
     }
   }
 
@@ -745,6 +816,7 @@ public class AccessibilityFocusInterpreter
   }
 
   public void onSuspendInfrastructure() {
+    cancelWebCommands();
     handler.removeCallbacks(handlePendingManualScroll);
     cancelWebFocusRecovery();
     pendingManualScroll = null;
