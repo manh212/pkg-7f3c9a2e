@@ -825,30 +825,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
             R.string.shortcut_title_reading_control,
             R.array.shortcut_reading_control,
             R.array.shortcut_value_reading_control);
-    if (FeatureFlagReader.enableTextFormattingInline(getContext())) {
-      Resources resources = getContext().getResources();
-      builder.add(
-          new ActionItem(
-              resources.getString(R.string.title_switch_text_formatting),
-              resources.getString(R.string.shortcut_value_control_text_formatting),
-              TYPE_ACTION_ITEM));
-    }
-    if (FeatureFlagReader.enableTextFormattingSummary(getContext())) {
-      Resources resources = getContext().getResources();
-      builder.add(
-          new ActionItem(
-              resources.getString(R.string.title_text_formatting_menu),
-              resources.getString(R.string.shortcut_value_describe_text_formatting),
-              TYPE_ACTION_ITEM));
-    }
-    if (FeatureFlagReader.enableAnnouncePhoneticPronunciation(getContext())) {
-      builder.add(
-          new ActionItem(
-              getContext().getString(R.string.shortcut_announce_phonetic_pronunciation),
-              getContext().getString(R.string.shortcut_value_announce_phonetic_pronunciation),
-              TYPE_ACTION_ITEM));
-    }
-
     return builder.build();
   }
 

@@ -199,7 +199,7 @@ class TimerSettingsStructureTest {
       rowsOf(R.xml.settings_group_help_center).any { it.first == RESUME_KEY },
     )
     assertFalse(
-      "the Play installer row moved to the advanced screen",
+      "the Play installer row is retired",
       rowsOf(R.xml.settings_group_help_center).any { it.first == PLAY_INSTALLER_KEY },
     )
   }
@@ -214,15 +214,14 @@ class TimerSettingsStructureTest {
         "pref_category_developer",
         "pref_meridian_wallpaper",
         "pref_resume_talkback",
-        "pref_play_installer",
         "pref_backup_reset_screen",
         "pref_scripts_key",
         "pref_manage_labels",
       ),
       rows.map { it.first },
     )
-    assertTrue(rows[5].second?.contains("BackupResetFragment") == true)
-    assertTrue(rows[6].second?.contains("ScriptsFragment") == true)
+    assertTrue(rows.first { it.first == "pref_backup_reset_screen" }.second?.contains("BackupResetFragment") == true)
+    assertTrue(rows.first { it.first == "pref_scripts_key" }.second?.contains("ScriptsFragment") == true)
   }
 
   /** The android:key of the parser's current tag, resolving @string references to their value. */

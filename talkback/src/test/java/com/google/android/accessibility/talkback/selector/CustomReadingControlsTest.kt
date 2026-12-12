@@ -72,7 +72,6 @@ class CustomReadingControlsTest {
     val checkedSettings =
       listOf(
         Setting.ACTIONS,
-        Setting.GRANULARITY_TYPO,
         Setting.GRANULARITY_SEARCH,
         Setting.ADJUSTABLE_WIDGET,
         Setting.SCROLLING_SEQUENTIAL,
@@ -91,6 +90,11 @@ class CustomReadingControlsTest {
       assertFalse(Commands.isReadingControlNext(prevVal))
     }
     assertNull(Commands.readingControlSettingOf("NEXT"))
+    for (next in listOf(true, false)) {
+      assertNull(
+        Commands.readingControlSettingOf(Commands.readingControlValue(Setting.GRANULARITY_TYPO, next))
+      )
+    }
     assertNull(
       Commands.readingControlSettingOf(
         Commands.readingControlValue(Setting.REPEAT_AND_TRANSLATE, true)

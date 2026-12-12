@@ -125,14 +125,13 @@ public class SettingsQuickActionsTest {
   }
 
   @Test
-  public void voiceActions_fiveInOrderWithCurrentStateInTitles() {
+  public void voiceActions_fourInOrderWithCurrentStateInTitles() {
     SettingsQuickActions.setCurrentSection(QuickActionSections.Section.VOICE);
 
     List<ContextMenuItem> items = actions.getMenuItemsForNode(context, node, false);
 
-    assertEquals(5, items.size());
+    assertEquals(4, items.size());
     String[] entries = context.getResources().getStringArray(R.array.pref_speech_stream_entries);
-    String[] values = context.getResources().getStringArray(R.array.pref_speech_stream_values);
     assertEquals(
         context.getString(R.string.title_pref_talkback_speech_rate),
         items.get(0).getTitle().toString());
@@ -147,11 +146,6 @@ public class SettingsQuickActionsTest {
             + ", "
             + VoiceProfileNames.nameOf(context, prefs, VoiceProfiles.activeId(prefs)),
         items.get(3).getTitle().toString());
-    assertEquals(
-        context.getString(R.string.title_pref_switch_languages)
-            + ", "
-            + context.getString(R.string.quick_action_state_off),
-        items.get(4).getTitle().toString());
     for (int i = 0; i < items.size(); i++) {
       assertEquals(SettingsQuickActions.ACTION_ID_BASE + i, items.get(i).getItemId());
       assertTrue(SettingsQuickActions.isQuickActionItem(items.get(i)));
@@ -197,7 +191,7 @@ public class SettingsQuickActionsTest {
   }
 
   @Test
-  public void sections_coverAllFiftyOneActions() {
+  public void sections_coverAllFiftyActions() {
     int total = 0;
     for (QuickActionSections.Section section : QuickActionSections.Section.values()) {
       List<QuickAction> sectionActions = QuickActionSections.actionsFor(section);
@@ -205,7 +199,7 @@ public class SettingsQuickActionsTest {
       total += sectionActions.size();
     }
 
-    assertEquals(51, total);
+    assertEquals(50, total);
   }
 
   @Test

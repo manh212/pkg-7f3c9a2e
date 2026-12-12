@@ -153,8 +153,12 @@ public class SettingsSearchIndexTest {
         && entry.path.equals("Âm thanh và rung")));
     assertTrue(entries.stream().anyMatch(entry -> entry.title.equals("Âm thanh cho từng tính năng")
         && entry.path.equals("Âm thanh và rung")));
-    assertTrue(entries.stream().anyMatch(entry -> entry.title.equals("Vẫn đọc loại chế độ điều khiển")
+    assertFalse(entries.stream().anyMatch(entry -> entry.title.equals(
+        context.getString(R.string.title_pref_control_sounds_speak_roles))
         && entry.fragment.endsWith("SoundThemesFragment")));
+    assertTrue(entries.stream().anyMatch(entry -> entry.title.equals(
+        context.getString(R.string.title_pref_audio_ducking_percent))
+        && entry.fragment.endsWith("SoundAndVibrationFragment")));
   }
 
   @Test
