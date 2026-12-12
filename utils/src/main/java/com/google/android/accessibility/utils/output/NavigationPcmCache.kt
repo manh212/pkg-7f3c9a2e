@@ -191,10 +191,14 @@ class NavigationPcmCache(context: Context) {
       }
       if (generation < latestGeneration.get()) return@post
       val current = Identity(engineName, voice.name, locale.toLanguageTag(), outputRate, requestedConfiguration)
-      if (identity != current) {
-        cache.clear()
-        everQueuedKeys.clear()
-        identity = current
+      synchronized(this) {
+        if (closed || requestedConfiguration != configuration.get()
+          || generation < latestGeneration.get()) return@post
+        if (identity != current) {
+          cache.clear()
+          everQueuedKeys.clear()
+          identity = current
+        }
       }
       val key = Key(current, spoken, parameters.getInt("pitch", 100), parameters.getInt("rate", 100))
       if (generation < latestGeneration.get()) return@post
@@ -292,6 +296,8 @@ class NavigationPcmCache(context: Context) {
     else schedule(INPUT_QUIET_MS)
   }
 
+  fun captureConfiguration(): Long = configuration.get()
+
   fun onInput() {
     if (closed || active == null || latestGeneration.get() <= pendingGeneration) return
     handler.post { if (!closed) discardSuperseded(latestGeneration.get()) }
@@ -310,28 +316,28 @@ class NavigationPcmCache(context: Context) {
     outputRate: Int,
     stereo: FloatArray,
     voiceName: String? = null,
+    captureConfig: Long = configuration.get(),
   ): Boolean {
-    if (closed || !LatencyExperiments.preparePcm() || text.isEmpty() ||
+    if (closed || captureConfig != configuration.get() || !LatencyExperiments.preparePcm()
+      || text.isEmpty() ||
       text.length > MAX_PASSIVE_CAPTURE_TEXT_CHARS || locale == null || stereo.isEmpty()) {
       return false
     }
     if (stereo.size.toLong() * 4 > MAX_CACHE_BYTES || !stereo.any { it != 0f }) {
       return false
     }
-    val config = configuration.get()
+    val config = captureConfig
     val localeTag = locale.toLanguageTag()
-    var current = identity
-    if (current == null) {
-      if (voiceName.isNullOrEmpty()) return false
-      current = Identity(engineName, voiceName, localeTag, outputRate, config)
-      identity = current
-    } else if (current.engine != engineName ||
-      (voiceName != null && current.voice != voiceName) ||
-      current.outputRate != outputRate ||
-      current.configuration != config ||
-      current.locale != localeTag) {
-      return false
+    val current = synchronized(this) {
+      if (closed || config != configuration.get()) return false
+      identity ?: run {
+        if (voiceName.isNullOrEmpty()) return false
+        Identity(engineName, voiceName, localeTag, outputRate, config).also { identity = it }
+      }
     }
+    if (current.engine != engineName || (voiceName != null && current.voice != voiceName) ||
+      current.outputRate != outputRate || current.configuration != config ||
+      current.locale != localeTag) return false
     val key = Key(current, text.toString(), params.getInt("pitch", 100), params.getInt("rate", 100))
     if (cache.contains(key)) return false
     if (config != configuration.get()) return false
@@ -383,7 +389,7 @@ class NavigationPcmCache(context: Context) {
     }
   }
 
-  fun invalidate() {
+  @Synchronized fun invalidate() {
     configuration.incrementAndGet()
     identity = null
     cache.clear()
@@ -391,7 +397,7 @@ class NavigationPcmCache(context: Context) {
     cancelPreparation()
   }
 
-  fun shutdown() {
+  @Synchronized fun shutdown() {
     if (closed) return
     closed = true
     epoch.incrementAndGet()

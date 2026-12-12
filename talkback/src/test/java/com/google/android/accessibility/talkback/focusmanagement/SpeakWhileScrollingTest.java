@@ -750,4 +750,14 @@ public final class SpeakWhileScrollingTest {
     for (int i = 0; i < 100; i++) plainNode(item);
     assertTrue(FocusProcessorForLogicalNavigation.hasHiddenPartsTakingFocus(item));
   }
+
+  @Test
+  public void missingPivotWaitOnlyKeepsOneFinalReadWhenQuietOrOutOfTime() {
+    assertEquals(12, FocusProcessorForLogicalNavigation.missingPivotChecks(12, 12, false, 65));
+    assertEquals(5, FocusProcessorForLogicalNavigation.missingPivotChecks(5, 119, true, 31));
+    assertEquals(1, FocusProcessorForLogicalNavigation.missingPivotChecks(5, 119, true, 32));
+    assertEquals(1, FocusProcessorForLogicalNavigation.missingPivotChecks(8, 120, false, 0));
+    assertEquals(1, FocusProcessorForLogicalNavigation.missingPivotChecks(12, 468, false, 0));
+    assertEquals(0, FocusProcessorForLogicalNavigation.missingPivotChecks(0, 468, true, 90));
+  }
 }

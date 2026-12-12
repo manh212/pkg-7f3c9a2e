@@ -289,4 +289,51 @@ public class FocusManagerInternalTest {
     assertNull(history.matchFocusActionRecordFromEvent(event));
     event.recycle();
   }
+
+  @Test
+  public void clearedHistoryStaysEmptyWhenThePostedFocusRuns() {
+    assertTrue(focusManager.performAccessibilityFocusActionInternal(node(), actionInfo(), null));
+    assertNotNull(history.getLatestFocusActionRecordIncludingPending());
+    history.clear();
+    shadowOf(Looper.getMainLooper()).idle();
+    assertNull(history.getLatestFocusActionRecordIncludingPending());
+    assertNull(history.getLastRecordWindowIdentifier());
+  }
+
+  @Test
+  public void webMatchIsImmediateAndFullHistoryWaitsForFeedback() {
+    long start = SystemClock.uptimeMillis();
+    AccessibilityNodeInfoCompat pivot = node();
+    pivot.addAction(AccessibilityNodeInfoCompat.ACTION_NEXT_HTML_ELEMENT);
+    focusManager.updateFocusHistory(pivot, actionInfo(), null, start);
+    AccessibilityEvent event = webEvent(node(), start);
+    assertNotNull(history.matchFocusActionRecordFromEvent(event));
+    assertNull(history.getLastFocusActionRecord());
+    assertTrue(history.getLatestFocusActionRecordIncludingPending().getReadyAncestorNodes().isEmpty());
+    shadowOf(Looper.getMainLooper()).idle();
+    assertNotNull(history.getLastFocusActionRecord());
+    assertNotNull(history.matchFocusActionRecordFromEvent(event));
+    event.recycle();
+  }
+
+  @Test
+  public void lateWebRecordCannotReplaceMoreRecentFocus() {
+    long now = SystemClock.uptimeMillis();
+    history.recordAfterFeedback(node(), actionInfo(), now, null, null);
+    history.recordAfterFeedback(node(), actionInfo(), now - 1, null, null);
+    assertEquals(now, history.getLatestFocusActionRecordIncludingPending().getActionTime());
+    shadowOf(Looper.getMainLooper()).idle();
+    assertEquals(now, history.getLastFocusActionRecord().getActionTime());
+    assertEquals(now, history.getLatestFocusActionRecordIncludingPending().getActionTime());
+  }
+
+  @Test
+  public void matchingPendingRecordsDoNotReadMissingPaths() {
+    FocusActionRecord pending = FocusActionRecord.createWithoutPath(node(), actionInfo(), 10L, null);
+    FocusActionRecord copy = FocusActionRecord.copy(pending);
+    assertEquals(pending, copy);
+    assertTrue(copy.getReadyAncestorNodes().isEmpty());
+    assertNotNull(copy.getNodePathDescription());
+    assertNotNull(copy.getAncestorIdentityPath());
+  }
 }

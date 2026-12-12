@@ -148,4 +148,15 @@ class NavigationPcmCachePassiveCaptureTest {
       LatencyExperiments.setInputListener(null)
     }
   }
+
+  @Test fun delayedCaptureCannotRepopulateTheCacheAfterVoiceChanges() {
+    val pcm = floatArrayOf(0.25f, -0.25f)
+    val old = cache.captureConfiguration()
+    cache.invalidate()
+    assertFalse(cache.putCaptured("Next", "tts", Locale.US, params(), 48000, pcm, "old", old))
+    assertNull(cache.find("Next", "tts", Locale.US, params(), 48000, 0, "old"))
+    assertTrue(cache.putCaptured("Next", "tts", Locale.US, params(), 48000, pcm, "new"))
+    assertNotNull(cache.find("Next", "tts", Locale.US, params(), 48000, 0, "new"))
+    assertNull(cache.find("Next", "tts", Locale.US, params(), 48000, 0, "old"))
+  }
 }

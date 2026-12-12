@@ -24,8 +24,6 @@ import static com.google.android.accessibility.talkback.Feedback.Focus.Action.IN
 
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Rect;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -95,9 +93,6 @@ public class FocusManagerInternal {
   private ActorStateWritable actorState;
 
   private final AccessibilityFocusMonitor accessibilityFocusMonitor;
-
-  /** Posts the focus-history record off the swipe path; see the focus action method below. */
-  private final Handler historyHandler = new Handler(Looper.getMainLooper());
 
   private Pipeline.FeedbackReturner pipeline;
 
@@ -293,21 +288,8 @@ public class FocusManagerInternal {
       history.onPendingAccessibilityFocusActionOnWebElement(
           updatedFocusActionInfo, currentTime, screenState.getStableScreenState(), eventId, pivot);
     } else {
-      AccessibilityNodeInfoCompat nodeForRecord = AccessibilityNodeInfoCompat.obtain(newFocus);
-      ScreenState stableScreenState = screenState.getStableScreenState();
-      history.onImmediateAccessibilityFocusAction(
-          AccessibilityNodeInfoCompat.obtain(newFocus),
-          updatedFocusActionInfo,
-          currentTime,
-          eventId);
-      historyHandler.post(
-          () ->
-              history.onAccessibilityFocusAction(
-                  nodeForRecord,
-                  updatedFocusActionInfo,
-                  currentTime,
-                  stableScreenState,
-                  eventId));
+      history.recordAfterFeedback(
+          newFocus, updatedFocusActionInfo, currentTime, screenState.getStableScreenState(), eventId);
     }
   }
 
@@ -1218,15 +1200,8 @@ public class FocusManagerInternal {
       // which still has to come back through the event queue, so the record is in place before
       // any interpreter matches that event against the history. The history keeps the node it
       // is given, so it is given an obtain() copy of its own.
-      AccessibilityNodeInfoCompat nodeForRecord = AccessibilityNodeInfoCompat.obtain(node);
-      FocusActionInfo infoForRecord = focusActionInfo;
-      ScreenState stableScreenState = screenState.getStableScreenState();
-      history.onImmediateAccessibilityFocusAction(
-          AccessibilityNodeInfoCompat.obtain(node), infoForRecord, currentTime, eventId);
-      historyHandler.post(
-          () ->
-              history.onAccessibilityFocusAction(
-                  nodeForRecord, infoForRecord, currentTime, stableScreenState, eventId));
+      history.recordAfterFeedback(
+          node, focusActionInfo, currentTime, screenState.getStableScreenState(), eventId);
     }
     LogUtils.d(
         TAG,

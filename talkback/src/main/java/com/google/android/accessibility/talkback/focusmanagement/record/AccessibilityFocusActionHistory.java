@@ -17,6 +17,8 @@
 package com.google.android.accessibility.talkback.focusmanagement.record;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
@@ -232,6 +234,8 @@ public final class AccessibilityFocusActionHistory {
   private record WebMove(FocusActionInfo info, long time, @Nullable ScreenState screen,
       @Nullable EventId origin, int window, @Nullable String app) {}
 
+  private final Handler historyHandler = new Handler(Looper.getMainLooper());
+  private volatile long historyGeneration;
   private final Deque<WebMove> pendingWebMoves = new ArrayDeque<>();
   private boolean focusOnTalkBackUiBeforeWindowTransition = false;
 
@@ -288,6 +292,27 @@ public final class AccessibilityFocusActionHistory {
     if (pendingImmediateFocusRecords.size() > MAXIMUM_RECORD_QUEUE_SIZE) {
       pendingImmediateFocusRecords.pollFirst();
     }
+  }
+
+  public void recordAfterFeedback(
+      @NonNull AccessibilityNodeInfoCompat node, @NonNull FocusActionInfo info, long actionTime,
+      @Nullable ScreenState screen, @Nullable EventId origin) {
+    AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(node);
+    onImmediateAccessibilityFocusAction(copy, info, actionTime, origin);
+    FocusActionRecord token = pendingImmediateFocusRecords.getLast();
+    historyHandler.post(() -> {
+      boolean pending = false;
+      for (FocusActionRecord candidate : pendingImmediateFocusRecords) {
+        if (candidate == token) {
+          pending = true;
+          break;
+        }
+      }
+      if (!pending) return;
+      FocusActionRecord latest = focusActionRecordList.peekLast();
+      if (latest != null && latest.getActionTime() > actionTime) return;
+      onAccessibilityFocusAction(copy, info, actionTime, screen, origin);
+    });
   }
 
   public void onAccessibilityFocusAction(
@@ -370,10 +395,11 @@ public final class AccessibilityFocusActionHistory {
       @NonNull ScreenState currentScreenState,
       int windowId,
       long actionTime) {
+    long generation = historyGeneration;
     Runnable task =
         () -> {
           try {
-            if (currentScreenState.getActiveWindow() == null
+            if (generation != historyGeneration || currentScreenState.getActiveWindow() == null
                 || currentScreenState.getActiveWindow().getId() != windowId) {
               return;
             }
@@ -384,17 +410,17 @@ public final class AccessibilityFocusActionHistory {
             }
             AccessibilityNodeInfoCompat activeRoot =
                 AccessibilityWindowInfoUtils.getRootCompat(currentScreenState.getActiveWindow());
-            if (activeRoot == null) {
-              return;
-            }
+            if (activeRoot == null || generation != historyGeneration) return;
             FocusTargetFingerprint snapshot = FocusTargetFingerprint.capture(nodeCopy, actionTime);
-            if (!nodeCopy.refresh() || !nodeCopy.isVisibleToUser()) {
+            boolean visible = nodeCopy.refresh() && nodeCopy.isVisibleToUser();
+            if (generation != historyGeneration) return;
+            if (!visible) {
               if (snapshot != null && ScreenFocusMemoryStore.isUserIntentionalSource(extraData)) {
                 com.google.android.accessibility.talkback.focusmanagement.memory.SemanticScreenKey
                     recordedKey =
                         memoryStore.recordPreCaptured(
                             activeRoot, snapshot, currentScreenState, windowId, actionTime);
-                if (recordedKey != null) {
+                if (recordedKey != null && generation == historyGeneration) {
                   restoreCoordinator.noteUserFocusedScreen(recordedKey);
                 }
               }
@@ -411,11 +437,12 @@ public final class AccessibilityFocusActionHistory {
                 return;
               }
             }
+            if (generation != historyGeneration) return;
             com.google.android.accessibility.talkback.focusmanagement.memory.SemanticScreenKey
                 recordedKey =
                     memoryStore.recordIfUserIntentional(
                         activeRoot, nodeCopy, extraData, currentScreenState, windowId, actionTime);
-            if (recordedKey != null) {
+            if (recordedKey != null && generation == historyGeneration) {
               restoreCoordinator.noteUserFocusedScreen(recordedKey);
             }
           } catch (RuntimeException e) {
@@ -554,15 +581,13 @@ public final class AccessibilityFocusActionHistory {
    * {@link #onAccessibilityFocusAction} runnable has not executed yet.
    */
   public @Nullable FocusActionRecord getLatestFocusActionRecordIncludingPending() {
-    FocusActionRecord recorded = focusActionRecordList.peekLast();
-    FocusActionRecord pending = pendingImmediateFocusRecords.peekLast();
-    if (pending == null) {
-      return recorded;
+    FocusActionRecord latest = focusActionRecordList.peekLast();
+    for (FocusActionRecord pending : pendingImmediateFocusRecords) {
+      if (latest == null || pending.getActionTime() >= latest.getActionTime()) {
+        latest = pending;
+      }
     }
-    if (recorded == null || pending.getActionTime() >= recorded.getActionTime()) {
-      return pending;
-    }
-    return recorded;
+    return latest;
   }
 
   /** Returns the window of the last focus action recorded, or null if none was recorded. */
@@ -662,8 +687,7 @@ public final class AccessibilityFocusActionHistory {
       moves.remove();
       pendingWebMoves.removeIf(older -> older.window() == move.window()
           && Objects.equals(older.app(), move.app()) && older.time() <= move.time());
-      onAccessibilityFocusAction(
-          node, move.info(), move.time(), move.screen(), move.origin());
+      recordAfterFeedback(node, move.info(), move.time(), move.screen(), move.origin());
       return;
     }
   }
@@ -685,7 +709,12 @@ public final class AccessibilityFocusActionHistory {
 
   /** Clears all the action records. */
   public void clear() {
-    // Clear the record list.
+    historyGeneration++;
+    historyHandler.removeCallbacksAndMessages(null);
+    pendingMemoryRecord.set(null);
+    for (FocusActionRecord record : focusActionRecordList) {
+      if (record.isPathCapturePending()) record.cancelPathCapture();
+    }
     focusActionRecordList.clear();
     pendingImmediateFocusRecords.clear();
 

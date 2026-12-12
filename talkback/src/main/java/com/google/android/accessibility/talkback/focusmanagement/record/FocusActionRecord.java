@@ -225,7 +225,8 @@ public class FocusActionRecord {
       return recorded.withSiblings == null ? recorded.base
           : recorded.withSiblings.get(deadline, recovery);
     }
-    return siblingContext == null ? Objects.requireNonNull(nodePathDescription)
+    if (nodePathDescription == null) return NodePathDescription.empty();
+    return siblingContext == null ? nodePathDescription
         : siblingContext.get(deadline, recovery);
   }
 
@@ -240,11 +241,12 @@ public class FocusActionRecord {
 
   private @NonNull NodePathDescription getAncestorIdentityPath(Deadline deadline) {
     return deferredPath != null ? deferredPath.get(deadline).base
-        : Objects.requireNonNull(nodePathDescription);
+        : nodePathDescription == null ? NodePathDescription.empty() : nodePathDescription;
   }
 
   /** Cache warming is optional: it must never wait for an independent history snapshot. */
   public List<AccessibilityNodeInfoCompat> getReadyAncestorNodes() {
+    if (deferredPath == null && nodePathDescription == null) return Collections.emptyList();
     if (deferredPath != null && !deferredPath.task.isDone()) return Collections.emptyList();
     return getAncestorIdentityPath().getSavedAncestorNodes();
   }
@@ -749,6 +751,9 @@ public class FocusActionRecord {
         || actionTime != otherRecord.actionTime || !Objects.equals(uniqueId, otherRecord.uniqueId)) {
       return false;
     }
+    boolean pending = deferredPath == null && nodePathDescription == null;
+    boolean otherPending = otherRecord.deferredPath == null && otherRecord.nodePathDescription == null;
+    if (pending || otherPending) return pending && otherPending;
     if (deferredPath != null && deferredPath == otherRecord.deferredPath) return true;
     Deadline deadline = Deadline.afterSearchTimeLimit();
     return getAncestorIdentityPath(deadline).equals(otherRecord.getAncestorIdentityPath(deadline));

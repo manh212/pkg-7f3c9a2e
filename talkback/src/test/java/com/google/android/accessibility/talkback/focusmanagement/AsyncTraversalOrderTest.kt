@@ -385,4 +385,12 @@ class AsyncTraversalOrderTest {
       release.countDown()
     }
   }
+
+  @Test fun completedOrderIsDiscardedOnlyWhenTheActivePivotWindowHasChanged() {
+    assertEquals(true, FocusProcessorForLogicalNavigation.leftNavigationWindow(3, 3, 7))
+    assertEquals(false, FocusProcessorForLogicalNavigation.leftNavigationWindow(3, 3, 3))
+    assertEquals(false, FocusProcessorForLogicalNavigation.leftNavigationWindow(3, 3, -1))
+    assertEquals(false, FocusProcessorForLogicalNavigation.leftNavigationWindow(3, 7, 7))
+    assertEquals(false, FocusProcessorForLogicalNavigation.leftNavigationWindow(-1, -1, 7))
+  }
 }

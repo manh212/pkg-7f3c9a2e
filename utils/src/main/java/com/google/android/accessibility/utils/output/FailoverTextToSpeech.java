@@ -2451,8 +2451,10 @@ public class FailoverTextToSpeech {
     if (pcmCacheEligible
         && cache != null
         && cacheLocale != null
+        && cacheVoiceName != null
         && text.length() <= NavigationPcmCache.MAX_PASSIVE_CAPTURE_TEXT_CHARS) {
       final NavigationPcmCache targetCache = cache;
+      final long capturedConfig = targetCache.captureConfiguration();
       final String capturedText = text.toString();
       final String capturedEngine = ttsEngine;
       final Locale capturedLocale = cacheLocale;
@@ -2468,7 +2470,8 @@ public class FailoverTextToSpeech {
             capturedParams,
             capturedRate,
             pcm,
-            capturedVoice);
+            capturedVoice,
+            capturedConfig);
         return kotlin.Unit.INSTANCE;
       };
     }

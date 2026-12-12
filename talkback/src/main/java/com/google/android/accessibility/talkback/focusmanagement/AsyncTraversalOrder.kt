@@ -33,7 +33,7 @@ object AsyncTraversalOrder {
     val windowId: Int,
     val revision: Long,
     val root: Supplier<AccessibilityNodeInfoCompat?>,
-    val eventId: Performance.EventId?,
+    var eventId: Performance.EventId?,
     val callbacks: MutableList<Consumer<Result>> = ArrayList(),
     val discard: Runnable? = null,
     // Q3: true for jobs created by warm(). A pending warm is dropped by request() and
@@ -133,6 +133,7 @@ object AsyncTraversalOrder {
     if (waiting != null && !waiting.cancelled && !waiting.isWarm &&
         waiting.windowId == windowId && waiting.revision == revision) {
       discard?.run()
+      if (waiting.eventId == null) waiting.eventId = eventId
       waiting.callbacks += callback
       return
     }
