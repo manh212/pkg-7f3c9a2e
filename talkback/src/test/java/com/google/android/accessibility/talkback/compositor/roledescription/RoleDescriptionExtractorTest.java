@@ -1,6 +1,7 @@
 package com.google.android.accessibility.talkback.compositor.roledescription;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.accessibilityservice.AccessibilityService;
@@ -8,9 +9,12 @@ import android.content.Context;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.compositor.AccessibilityNodeFeedbackUtils;
 import com.google.android.accessibility.talkback.compositor.GlobalVariables;
 import com.google.android.accessibility.talkback.imagecaption.ImageContents;
 import com.google.android.accessibility.utils.FormFactorUtils;
+import com.google.android.accessibility.utils.Role;
 import com.google.android.accessibility.utils.monitor.CollectionState;
 import org.junit.Before;
 import org.junit.Test;
@@ -68,6 +72,22 @@ public class RoleDescriptionExtractorTest {
             AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(), null));
     info.setAccessibilityFocused(focused);
     return AccessibilityNodeInfoCompat.wrap(info);
+  }
+
+  @Test
+  public void webViewFocusReadsPageTitleWithoutWebViewRole() {
+    AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
+    info.setClassName("android.webkit.WebView");
+    info.setPackageName("example.browser");
+    info.setContentDescription("Example page title");
+    AccessibilityNodeInfoCompat node = AccessibilityNodeInfoCompat.wrap(info);
+    assertEquals(Role.ROLE_WEB_VIEW, Role.getRole(node));
+    assertEquals("", AccessibilityNodeFeedbackUtils.getNodeRoleName(node, context).toString());
+    AccessibilityEvent event =
+        AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+    String description = extractor.nodeRoleDescriptionText(node, event).toString();
+    assertTrue(description.contains("Example page title"));
+    assertFalse(description.contains(context.getString(R.string.value_webview)));
   }
 
   @Test

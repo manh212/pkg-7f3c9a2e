@@ -8084,14 +8084,6 @@ public class FocusProcessorForLogicalNavigation {
     boolean forward = (direction == TraversalStrategy.SEARCH_FOCUS_FORWARD);
     int resId = forward ? R.string.end_of_page : R.string.start_of_page;
 
-    if (targetType == NavigationTarget.TARGET_DEFAULT) {
-      String boundary = service.getString(resId, service.getString(R.string.display_name_focusable_item));
-      pipeline.returnFeedback(
-          eventId,
-          Feedback.speech(boundary,
-              SpeechController.SpeakOptions.create().setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)));
-      return;
-    }
     String target = NavigationTarget.nativeTargetToDisplayName(/* context= */ service, targetType);
     if (TextUtils.isEmpty(target)) {
       return;

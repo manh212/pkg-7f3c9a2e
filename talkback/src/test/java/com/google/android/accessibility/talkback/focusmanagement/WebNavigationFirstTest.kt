@@ -167,6 +167,30 @@ class WebNavigationFirstTest {
   }
 
   @Test
+  fun defaultNavigationBoundariesDoNotSpeakButSpecificTargetsStillDo() {
+    for (direction in listOf(SEARCH_FOCUS_FORWARD, SEARCH_FOCUS_BACKWARD)) {
+      ReflectionHelpers.callInstanceMethod<Void>(
+        processor,
+        "announceNativeElement",
+        ClassParameter.from(Int::class.javaPrimitiveType, direction),
+        ClassParameter.from(Int::class.javaPrimitiveType, NavigationTarget.TARGET_DEFAULT),
+        ClassParameter.from(EventId::class.java, EVENT_ID_UNTRACKED),
+      )
+    }
+    assertTrue(requests.isEmpty())
+    for (direction in listOf(SEARCH_FOCUS_FORWARD, SEARCH_FOCUS_BACKWARD)) {
+      ReflectionHelpers.callInstanceMethod<Void>(
+        processor,
+        "announceNativeElement",
+        ClassParameter.from(Int::class.javaPrimitiveType, direction),
+        ClassParameter.from(Int::class.javaPrimitiveType, NavigationTarget.TARGET_HEADING),
+        ClassParameter.from(EventId::class.java, EVENT_ID_UNTRACKED),
+      )
+    }
+    assertEquals(2, requests.size)
+  }
+
+  @Test
   fun nextAndPreviousInWebContentAskOnlyThePage() {
     assertTrue(navigate(Pivot(), action(SEARCH_FOCUS_FORWARD)))
     assertTrue(navigate(Pivot(), action(SEARCH_FOCUS_BACKWARD)))

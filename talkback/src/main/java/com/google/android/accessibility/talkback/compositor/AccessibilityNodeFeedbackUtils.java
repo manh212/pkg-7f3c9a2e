@@ -387,7 +387,9 @@ public class AccessibilityNodeFeedbackUtils {
    */
   public static CharSequence defaultRoleDescription(
       AccessibilityNodeInfoCompat node, Context context, GlobalVariables globalVariables) {
-    if (!globalVariables.getSpeakRoles() && Role.getRole(node) != Role.ROLE_EDIT_TEXT) {
+    int role = Role.getRole(node);
+    if (role == Role.ROLE_WEB_VIEW
+        || (!globalVariables.getSpeakRoles() && role != Role.ROLE_EDIT_TEXT)) {
       return "";
     }
     if (globalVariables.isRoleSaidBySound(node)) {
@@ -444,7 +446,6 @@ public class AccessibilityNodeFeedbackUtils {
       case Role.ROLE_SWITCH, Role.ROLE_TOGGLE_BUTTON ->
           roleName = context.getString(R.string.value_switch);
       case Role.ROLE_TAB_BAR -> roleName = context.getString(R.string.value_tabwidget);
-      case Role.ROLE_WEB_VIEW -> roleName = context.getString(R.string.value_webview);
       default -> {
         // ROLE_VIEW_GROUP or else will return an empty Role name.
         return "";
