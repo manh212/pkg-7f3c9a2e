@@ -335,6 +335,13 @@ public class Performance {
     if (recordsNavigationStages()) navigationLatency.commandSoundSubmitted(eventId, uptimeMs);
   }
 
+  public void onNavigationWebFocus(EventId origin, AccessibilityEvent event) {
+    if (!recordsNavigationStages()) return;
+    EventData data = getRecentEvent(toEventId(event));
+    navigationLatency.webFocus(origin, event.getEventTime(),
+        data == null ? -1 : data.uptimeReceivedAtTalkback);
+  }
+
   public void onNavigationStage(EventId eventId, String stage) {
     if (recordsNavigationStages()) {
       navigationLatency.stage(eventId, NavigationLatency.Stage.valueOf(stage));

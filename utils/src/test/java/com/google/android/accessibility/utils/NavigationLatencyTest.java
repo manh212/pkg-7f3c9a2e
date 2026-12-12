@@ -314,4 +314,28 @@ public class NavigationLatencyTest {
     assertTrue(output.contains("NAVIGATION_NATIVE/COMPOSED"));
     assertFalse(output.contains("NAVIGATION_WEB/COMPOSED"));
   }
+
+  @Test
+  public void browserEventDeliveryAndFocusHandlingUseDistinctTimes() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    now.set(1053);
+    latency.webFocus(gesture, 1031, 1042);
+    String output = report();
+    assertTrue(output.contains("NAVIGATION_WEB/WEB_EVENT\n    missing=0, count=1, mean=31ms"));
+    assertTrue(output.contains("NAVIGATION_WEB/WEB_RECEIVED\n    missing=0, count=1, mean=42ms"));
+    assertTrue(output.contains("NAVIGATION_WEB/WEB_FOCUS\n    missing=0, count=1, mean=53ms"));
+  }
+
+  @Test
+  public void unknownDeliveryIsNotReplacedByTheProcessingTime() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    now.set(1053);
+    latency.webFocus(gesture, 0, -1);
+    String output = report();
+    assertFalse(output.contains("WEB_EVENT"));
+    assertFalse(output.contains("WEB_RECEIVED"));
+    assertTrue(output.contains("NAVIGATION_WEB/WEB_FOCUS"));
+  }
 }

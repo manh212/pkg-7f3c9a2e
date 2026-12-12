@@ -632,7 +632,7 @@ public final class AccessibilityFocusActionHistory {
       return null;
     }
     long eventTime = SystemClock.uptimeMillis();
-    tryMatchingPendingFocusAction(eventNode, eventTime, event.getEventTime());
+    tryMatchingPendingFocusAction(eventNode, eventTime, event);
 
     int tolerance = getTimeoutToleranceMs(eventNode);
     long rawTime = event.getEventTime();
@@ -668,7 +668,8 @@ public final class AccessibilityFocusActionHistory {
   }
 
   private void tryMatchingPendingFocusAction(
-      @NonNull AccessibilityNodeInfoCompat node, long now, long rawTime) {
+      @NonNull AccessibilityNodeInfoCompat node, long now, AccessibilityEvent event) {
+    long rawTime = event.getEventTime();
     if (pendingWebMoves.isEmpty()) return;
     while (!pendingWebMoves.isEmpty() && now - pendingWebMoves.getFirst().time() >= 2500L) {
       pendingWebMoves.removeFirst();
@@ -684,7 +685,7 @@ public final class AccessibilityFocusActionHistory {
           || (move.app() != null && !TextUtils.equals(move.app(), node.getPackageName()))) {
         continue;
       }
-      Performance.getInstance().onNavigationStage(move.origin(), "WEB_FOCUS");
+      Performance.getInstance().onNavigationWebFocus(move.origin(), event);
       moves.remove();
       pendingWebMoves.removeIf(older -> older.window() == move.window()
           && Objects.equals(older.app(), move.app()) && older.time() <= move.time());

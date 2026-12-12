@@ -310,10 +310,13 @@ object PreparedFocusSpeech {
     } else if (LatencyExperiments.Feature.SCOPED_CACHE.enabled() &&
       event.windowId == windowId && WindowCachePolicy.isNonStructuralContent(event)) {
       prepared.removeAll { entry ->
-        if (TraversalTreeCache.holdsCurrent(entry.node)) false
-        else {
-          entry.needsCheck = true
-          entry.fingerprint == null
+        when {
+          TraversalTreeCache.holds(entry.node) -> !TraversalTreeCache.holdsCurrent(entry.node)
+          entry.fingerprint == null -> true
+          else -> {
+            entry.needsCheck = true
+            false
+          }
         }
       }
     } else {

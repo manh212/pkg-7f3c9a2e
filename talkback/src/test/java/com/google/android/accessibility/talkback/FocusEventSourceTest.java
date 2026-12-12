@@ -13,6 +13,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 
 @RunWith(RobolectricTestRunner.class)
+@org.robolectric.annotation.Config(sdk = 34)
 public final class FocusEventSourceTest {
   private static void source(AccessibilityEvent event, String label) {
     AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();

@@ -82,9 +82,15 @@ public class DirectionNavigationInterpreter implements AccessibilityEventListene
           : com.google.android.accessibility.utils.WebInterfaceUtils.supportsWebActions(sourceNode)
               ? "web" : "native";
       FocusActionRecord previous = actorState.getFocusHistory().getLatestFocusActionRecordIncludingPending();
-      LogUtils.w(TAG, "Unmatched focus kind=%s age=%d window=%d previousSource=%d"
+      String relation = previous == null ? "no-record"
+          : sourceNode == null ? "no-node"
+          : previous.getFocusedNode().getWindowId() != sourceNode.getWindowId() ? "different-window"
+          : timestamp > 0 && timestamp < previous.getActionTime() ? "event-before-action"
+          : !previous.getFocusedNode().equals(sourceNode) ? "different-node"
+          : "same-node";
+      LogUtils.w(TAG, "Unmatched focus kind=%s age=%d window=%d relation=%s previousSource=%d"
               + " previousWindow=%d actionToEventMs=%d",
-          reason, age, event.getWindowId(),
+          reason, age, event.getWindowId(), relation,
           previous == null ? -1 : previous.getExtraInfo().sourceAction,
           previous == null ? -1 : previous.getFocusedNode().getWindowId(),
           previous == null || timestamp <= 0 ? -1 : timestamp - previous.getActionTime());
