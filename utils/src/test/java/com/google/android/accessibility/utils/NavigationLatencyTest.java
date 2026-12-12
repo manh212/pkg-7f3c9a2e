@@ -29,6 +29,41 @@ public class NavigationLatencyTest {
   }
 
   @Test
+  public void exportSeparatesDeliveryFromMatchingAndKeepsIncompleteSwipes() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.navigationAction(gesture);
+    latency.navigationApp(gesture, "private.package.name");
+    EventId focus = new EventId(1020, Performance.EVENT_TYPE_ACCESSIBILITY,
+        AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+    now.set(1100);
+    latency.link(focus, gesture);
+    latency.focusMatched(gesture, "tw.nekomimi.nekogram", 1020, 1060);
+    assertTrue(latency.awaitingSpeech(focus));
+    latency.composed(focus);
+    assertFalse(latency.awaitingSpeech(focus));
+    now.set(2100);
+    String output = report();
+    assertTrue(output.contains("APP_nekogram/COMPOSED: count=1"));
+    assertTrue(output.contains("event=20 received=60 matched=100 composed=100 submitted=-1"));
+    assertFalse(output.contains("private.package.name"));
+    latency.reset();
+    assertFalse(report().contains("NAV_DELAY"));
+  }
+
+  @Test
+  public void webAndRejectedActionsDoNotUseTheNativeFocusShortcut() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.markWeb(gesture);
+    assertFalse(latency.awaitingSpeech(gesture));
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.failed(gesture, "no_target");
+    assertFalse(latency.awaitingSpeech(gesture));
+  }
+
+  @Test
   public void timedMeasurementKeepsTheFinalMotionToCallbackInterval() {
     latency.setMeasurementActive(true);
     latency.start(gesture);

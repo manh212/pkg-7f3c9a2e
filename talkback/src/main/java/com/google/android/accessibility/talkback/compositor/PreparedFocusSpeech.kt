@@ -85,6 +85,10 @@ object PreparedFocusSpeech {
     internal var needsCheck = false
     var isCheckedAfterChange = false
       internal set
+    private val uniqueId = node.uniqueId
+    internal fun validIdentity(other: AccessibilityNodeInfoCompat) =
+      !other.isPassword && uniqueId == other.uniqueId
+
     internal val time = SystemClock.uptimeMillis()
     internal val version = contentVersion
 
@@ -145,7 +149,7 @@ object PreparedFocusSpeech {
     node: AccessibilityNodeInfoCompat, feedback: EventFeedback, containerTitle: CharSequence,
     targetType: Int, columnWrap: Int, changesAtRead: Long, fingerprint: List<Any?>?, origin: Origin,
   ) {
-    if (changesAtRead != changes && fingerprint == null) return
+    if (node.isPassword || (changesAtRead != changes && fingerprint == null)) return
     put(node, feedback, containerTitle, targetType, fingerprint, columnWrap, changesAtRead != changes)
     prepared.last().origin = origin
   }
@@ -178,7 +182,7 @@ object PreparedFocusSpeech {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.DIFFERENT_WRAP)
       return null
     }
-    return takeForType(node, targetType, columnWrap)
+    return consume(node, entry, columnWrap)
   }
 
   internal fun put(
@@ -190,6 +194,7 @@ object PreparedFocusSpeech {
     columnWrap: Int = ColumnWrap.NONE,
     checkBeforeUse: Boolean = false,
   ) {
+    if (node.isPassword) return
     if (node.windowId != windowId) {
       clear()
       windowId = node.windowId
@@ -237,7 +242,11 @@ object PreparedFocusSpeech {
   private fun takeForType(
     node: AccessibilityNodeInfoCompat, targetType: Int?, columnWrap: Int? = null,
   ): Prepared? {
-    val found = checked(node, targetType)
+    return consume(node, find(node, targetType), columnWrap)
+  }
+
+  private fun consume(node: AccessibilityNodeInfoCompat, entry: Prepared?, columnWrap: Int?): Prepared? {
+    val found = entry?.let { checkedEntry(node, it) }
     if (found == null || (columnWrap != null && columnWrap != found.columnWrap)) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.MISSING_ENTRY)
       return null
@@ -470,9 +479,13 @@ object PreparedFocusSpeech {
 
   private fun checked(node: AccessibilityNodeInfoCompat, targetType: Int?): Prepared? {
     val entry = find(node, targetType) ?: return null
+    return checkedEntry(node, entry)
+  }
+
+  private fun checkedEntry(node: AccessibilityNodeInfoCompat, entry: Prepared): Prepared? {
     if (!entry.needsCheck) return entry
     if (runCatching { node.refresh() }.getOrDefault(false) &&
-      node.isVisibleToUser && entry.fingerprint != null && entry.fingerprint == fingerprintOf(node)) {
+      entry.validIdentity(node) && node.isVisibleToUser && entry.fingerprint != null && entry.fingerprint == fingerprintOf(node)) {
       entry.needsCheck = false
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.RECHECK_REUSED)
       entry.isCheckedAfterChange = true
@@ -487,8 +500,12 @@ object PreparedFocusSpeech {
     runCatching { NodeFingerprint.of(node) }.getOrNull()
 
   private fun find(node: AccessibilityNodeInfoCompat, targetType: Int?): Prepared? {
+    if (prepared.isEmpty()) return null
     val now = SystemClock.uptimeMillis()
-    prepared.removeAll { now - it.time > MAX_AGE_MS || it.version != contentVersion }
+    prepared.removeAll {
+      now - it.time > MAX_AGE_MS || it.version != contentVersion ||
+        (it.isFor(node) && !it.validIdentity(node))
+    }
     return prepared.firstOrNull {
       if (targetType == null) it.isFor(node) else it.isFor(node, targetType)
     }

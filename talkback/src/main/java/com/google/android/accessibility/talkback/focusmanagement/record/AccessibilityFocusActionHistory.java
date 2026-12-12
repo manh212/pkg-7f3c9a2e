@@ -643,7 +643,7 @@ public final class AccessibilityFocusActionHistory {
     FocusActionRecord result = best == null ? null : FocusActionRecord.copy(best);
     if (result != null) {
       Performance performance = Performance.getInstance();
-      performance.linkFeedbackEvent(performance.toEventId(event), result.getOriginEventId());
+      performance.linkFocusEvent(event, result.getOriginEventId());
     }
     return result;
   }

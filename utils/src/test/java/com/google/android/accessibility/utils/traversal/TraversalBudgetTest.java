@@ -29,6 +29,23 @@ public class TraversalBudgetTest {
   }
 
   @Test
+  public void invalidationStopsAnOngoingWalkAndReleasesTheThread() {
+    AtomicBoolean stale = new AtomicBoolean();
+    try {
+      TraversalBudget.run(Long.MAX_VALUE, stale::get, () -> {
+        TraversalBudget.check();
+        stale.set(true);
+        TraversalBudget.check();
+        return true;
+      });
+      fail("Stale traversal continued");
+    } catch (CancellationException expected) {
+      assertFalse(TraversalBudget.isActive());
+    }
+    assertTrue(TraversalBudget.run(Long.MAX_VALUE, () -> true));
+  }
+
+  @Test
   public void nestedBudgetRestoresItsOuterDeadlineEvenAfterCancellation() {
     TraversalBudget.run(SystemClock.uptimeMillis() + 1000, () -> {
       try {

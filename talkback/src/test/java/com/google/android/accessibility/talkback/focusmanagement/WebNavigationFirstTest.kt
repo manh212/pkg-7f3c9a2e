@@ -167,6 +167,17 @@ class WebNavigationFirstTest {
   }
 
   @Test
+  fun newReverseSwipeWaitsBehindOlderSwipesUntilTheOrderQueueHasDrained() {
+    ReflectionHelpers.setField(processor, "orderPending", true)
+    assertTrue(processor.onNavigationAction(action(SEARCH_FOCUS_FORWARD), EVENT_ID_UNTRACKED))
+    ReflectionHelpers.setField(processor, "orderPending", false)
+    assertTrue(processor.onNavigationAction(action(SEARCH_FOCUS_BACKWARD), EVENT_ID_UNTRACKED))
+    val waiting = ReflectionHelpers.getField<java.util.ArrayDeque<*>>(processor, "orderQueue")
+    assertEquals(2, waiting.size)
+    assertTrue(requests.isEmpty())
+  }
+
+  @Test
   fun defaultNavigationBoundariesDoNotSpeakButSpecificTargetsStillDo() {
     for (direction in listOf(SEARCH_FOCUS_FORWARD, SEARCH_FOCUS_BACKWARD)) {
       ReflectionHelpers.callInstanceMethod<Void>(

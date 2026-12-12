@@ -20,6 +20,13 @@ final class NavigationLatency {
     SCROLL_DEFERRED, SCROLL_RESUMED, SCROLL_TARGET, HAPTIC_SENT, CUE_SUBMITTED, CUE_POOL_ACCEPTED,
     FIRST_SOUND_PCM, SOUND_SUBMITTED, SOUND_HEARD, CUE_REQUEST, CUE_DISPATCHED
   }
+  private static final Stage[] STAGES = Stage.values();
+  private static final Stage[] APP_STAGES = {
+    Stage.ACTION_RESULT, Stage.RESPONSE, Stage.COMPOSED, Stage.FIRST_SOUND_PCM,
+    Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD
+  };
+  private static final int RECENT_NAVIGATIONS = 256;
+  private final ArrayDeque<Trace> recent = new ArrayDeque<>();
   private static final int MAX_LINKS = 1024;
   private final LongSupplier clock;
   private final Map<EventId, Trace> events = boundedMap();
@@ -88,8 +95,13 @@ final class NavigationLatency {
 
   private static final class Trace {
     final EventId origin;
-    final long[] elapsed = new long[Stage.values().length];
+    final long[] elapsed = new long[STAGES.length];
     final Map<String, Long> details = new LinkedHashMap<>();
+    final String gestureLabel;
+    String app = "unknown";
+    long focusEvent = -1;
+    long focusReceived = -1;
+    long focusMatched = -1;
     String utterance;
     String outcome = "pending";
     boolean interrupted;
@@ -98,6 +110,7 @@ final class NavigationLatency {
     long motionEnd = -1;
     Trace(EventId origin) {
       this.origin = origin;
+      gestureLabel = AccessibilityServiceCompatUtils.gestureIdToString(origin.getEventSubtype());
       Arrays.fill(elapsed, -1);
     }
   }
@@ -136,7 +149,44 @@ final class NavigationLatency {
 
   synchronized void navigationAction(EventId eventId) {
     Trace trace = events.get(eventId);
-    if (trace != null) trace.navigation = true;
+    if (trace == null || trace.navigation) return;
+    trace.navigation = true;
+    if (recent.size() == RECENT_NAVIGATIONS) recent.removeFirst();
+    recent.addLast(trace);
+  }
+
+  synchronized void navigationApp(EventId eventId, CharSequence name) {
+    Trace trace = events.get(eventId);
+    if (trace != null && trace.focusMatched < 0) trace.app = appBucket(name);
+  }
+
+  synchronized void focusMatched(EventId eventId, CharSequence name, long occurred, long received) {
+    Trace trace = events.get(eventId);
+    if (trace == null || !trace.navigation || trace.focusMatched >= 0) return;
+    long start = trace.origin.getEventTimeMs();
+    long now = clock.getAsLong();
+    if (occurred < start || occurred > now) return;
+    if (name != null) trace.app = appBucket(name);
+    trace.focusEvent = occurred - start;
+    if (received >= occurred && received <= now) trace.focusReceived = received - start;
+    trace.focusMatched = now - start;
+  }
+
+  synchronized boolean awaitingSpeech(EventId eventId) {
+    Trace trace = events.get(eventId);
+    return trace != null && trace.navigation && !trace.web && trace.utterance == null
+        && trace.elapsed[Stage.COMPOSED.ordinal()] < 0 && "pending".equals(trace.outcome);
+  }
+
+  private static String appBucket(CharSequence name) {
+    if (name == null) return "unknown";
+    String pkg = name.toString();
+    if (pkg.equals("com.google.android.googlequicksearchbox")) return "google";
+    if (pkg.equals("tw.nekomimi.nekogram") || pkg.contains("nekox")) return "nekogram";
+    if (pkg.startsWith("com.android.chrome") || pkg.startsWith("com.chrome.")) return "chrome";
+    if (pkg.contains("meridian") || pkg.contains("sandfly")) return "meridian";
+    if (pkg.startsWith("org.telegram.")) return "telegram";
+    return "other";
   }
 
   synchronized void markWeb(EventId eventId) {
@@ -243,30 +293,70 @@ final class NavigationLatency {
     long elapsed = uptimeMs - trace.origin.getEventTimeMs();
     if (elapsed < 0) return;
     trace.elapsed[stage.ordinal()] = elapsed;
-    String label = AccessibilityServiceCompatUtils.gestureIdToString(trace.origin.getEventSubtype());
-    Statistics[] values = statistics.computeIfAbsent(label, unused -> {
-      Statistics[] created = new Statistics[Stage.values().length];
-      for (int i = 0; i < created.length; i++) created[i] = new Statistics();
-      return created;
-    });
-    values[stage.ordinal()].increment(elapsed);
+    String label = trace.gestureLabel;
+    increment(statistics, label, stage, elapsed);
     if (trace.navigation) {
       boolean webStage = stage == Stage.WEB_REQUEST || stage == Stage.WEB_ACCEPTED
           || stage == Stage.WEB_REJECTED || stage == Stage.WEB_EVENT
           || stage == Stage.WEB_RECEIVED || stage == Stage.WEB_FOCUS
           || stage == Stage.WEB_STATE || stage == Stage.WEB_INTERPRETED || stage == Stage.WEB_RULE;
       String bucket = trace.web || webStage ? "WEB" : "NATIVE";
-      Statistics[] splitValues = splitStatistics.computeIfAbsent(bucket, unused -> {
-        Statistics[] created = new Statistics[Stage.values().length];
-        for (int i = 0; i < created.length; i++) created[i] = new Statistics();
-        return created;
-      });
-      splitValues[stage.ordinal()].increment(elapsed);
+      increment(splitStatistics, bucket, stage, elapsed);
     }
     if (LatencyExperiments.Feature.TRACE.enabled()) {
-      long[][] counts = violations.computeIfAbsent(label, unused -> new long[Stage.values().length][2]);
+      long[][] counts = violations.computeIfAbsent(label, unused -> new long[STAGES.length][2]);
       if (elapsed > 20) counts[stage.ordinal()][0]++;
       if (elapsed > 50) counts[stage.ordinal()][1]++;
+    }
+  }
+
+  private static void increment(Map<String, Statistics[]> groups, String label, Stage stage, long ms) {
+    Statistics[] group = groups.computeIfAbsent(label, unused -> new Statistics[STAGES.length]);
+    int index = stage.ordinal();
+    if (group[index] == null) group[index] = new Statistics();
+    group[index].increment(ms);
+  }
+
+  private record Sample(String app, long[] elapsed, long event, long received, long matched,
+      long start, String outcome) {
+    Sample(Trace trace) {
+      this(trace.app, trace.elapsed.clone(), trace.focusEvent, trace.focusReceived,
+          trace.focusMatched, trace.origin.getEventTimeMs(), trace.outcome);
+    }
+  }
+
+  private static void displayRecent(Logger logger, List<Sample> samples, long now) {
+    if (samples.isEmpty()) return;
+    Map<String, Statistics> summary = new TreeMap<>();
+    ArrayDeque<Sample> slow = new ArrayDeque<>();
+    for (Sample sample : samples) {
+      for (Stage stage : APP_STAGES) {
+        long ms = sample.elapsed()[stage.ordinal()];
+        if (ms < 0) continue;
+        summary.computeIfAbsent(sample.app() + "/" + stage, key -> new Statistics()).increment(ms);
+        if (!"google".equals(sample.app())) {
+          summary.computeIfAbsent("ALL_WITHOUT_GOOGLE/" + stage, key -> new Statistics()).increment(ms);
+        }
+      }
+      long submitted = sample.elapsed()[Stage.SOUND_SUBMITTED.ordinal()];
+      if (submitted >= 150 || (submitted < 0 && now - sample.start() >= 1000)) {
+        if (slow.size() == 24) slow.removeFirst();
+        slow.addLast(sample);
+      }
+    }
+    logger.log("== Recent navigation by app (latest %d moves, ms) ==", samples.size());
+    for (Map.Entry<String, Statistics> entry : summary.entrySet()) {
+      Statistics stats = entry.getValue();
+      logger.log("APP_%s: count=%d p50=%dms p90=%dms max=%dms", entry.getKey(),
+          stats.getCount(), stats.getPercentile(50), stats.getPercentile(90), stats.getMaximum());
+    }
+    for (Sample sample : slow) {
+      long[] times = sample.elapsed();
+      logger.log("NAV_DELAY uptime=%d app=%s outcome=%s action=%d event=%d received=%d"
+              + " matched=%d composed=%d submitted=%d",
+          sample.start(), sample.app(), sample.outcome(), times[Stage.ACTION_RESULT.ordinal()],
+          sample.event(), sample.received(), sample.matched(), times[Stage.COMPOSED.ordinal()],
+          times[Stage.SOUND_SUBMITTED.ordinal()]);
     }
   }
 
@@ -275,6 +365,7 @@ final class NavigationLatency {
     Map<String, Statistics[]> splitValues = new TreeMap<>();
     Map<String, long[][]> budgets = new TreeMap<>();
     List<String> rows = new ArrayList<>();
+    List<Sample> samples = new ArrayList<>();
     List<String> capturedStalls;
     long started;
     String pcm;
@@ -282,18 +373,23 @@ final class NavigationLatency {
       pcm = "Navigation PCM hits/requests native=" + nativePcmHits + "/" + nativePcmRequests
           + " web=" + webPcmHits + "/" + webPcmRequests;
       started = sessionStarted;
+      for (Trace trace : recent) samples.add(new Sample(trace));
       for (Map.Entry<String, Statistics[]> entry : statistics.entrySet()) {
-        Statistics[] copy = new Statistics[Stage.values().length];
-        for (int i = 0; i < copy.length; i++) copy[i] = entry.getValue()[i].snapshot();
+        Statistics[] copy = new Statistics[STAGES.length];
+        for (int i = 0; i < copy.length; i++) {
+          if (entry.getValue()[i] != null) copy[i] = entry.getValue()[i].snapshot();
+        }
         values.put(entry.getKey(), copy);
-        long[][] counts = violations.getOrDefault(entry.getKey(), new long[Stage.values().length][2]);
+        long[][] counts = violations.getOrDefault(entry.getKey(), new long[STAGES.length][2]);
         long[][] countsCopy = new long[counts.length][2];
         for (int i = 0; i < counts.length; i++) countsCopy[i] = counts[i].clone();
         budgets.put(entry.getKey(), countsCopy);
       }
       for (Map.Entry<String, Statistics[]> entry : splitStatistics.entrySet()) {
-        Statistics[] copy = new Statistics[Stage.values().length];
-        for (int i = 0; i < copy.length; i++) copy[i] = entry.getValue()[i].snapshot();
+        Statistics[] copy = new Statistics[STAGES.length];
+        for (int i = 0; i < copy.length; i++) {
+          if (entry.getValue()[i] != null) copy[i] = entry.getValue()[i].snapshot();
+        }
         splitValues.put(entry.getKey(), copy);
       }
       if (LatencyExperiments.Feature.TRACE.enabled()) {
@@ -306,7 +402,7 @@ final class NavigationLatency {
               && clock.getAsLong() - trace.origin.getEventTimeMs() > 1000) row.append(" overdue=true");
           if (trace.motionEnd >= 0) row.append(" input_to_callback_ms=")
               .append(trace.origin.getEventTimeMs() - trace.motionEnd);
-          for (Stage stage : Stage.values()) {
+          for (Stage stage : STAGES) {
             if (trace.elapsed[stage.ordinal()] >= 0) row.append(' ').append(stage)
                 .append('=').append(trace.elapsed[stage.ordinal()]);
           }
@@ -322,9 +418,9 @@ final class NavigationLatency {
     logger.log("%s", pcm);
     logger.log("Measurement session uptime: %d", started);
     for (Map.Entry<String, Statistics[]> entry : values.entrySet()) {
-      for (Stage stage : Stage.values()) {
+      for (Stage stage : STAGES) {
         Statistics value = entry.getValue()[stage.ordinal()];
-        if (value.getCount() == 0) continue;
+        if (value == null || value.getCount() == 0) continue;
         logger.log("NAVIGATION_%s/%s", entry.getKey(), stage);
         Performance.displayStatistics(logger, value);
         if (LatencyExperiments.Feature.TRACE.enabled()) {
@@ -349,12 +445,13 @@ final class NavigationLatency {
       for (Map.Entry<String, Statistics[]> entry : splitValues.entrySet()) {
         for (Stage stage : keyStages) {
           Statistics value = entry.getValue()[stage.ordinal()];
-          if (value.getCount() == 0) continue;
+          if (value == null || value.getCount() == 0) continue;
           logger.log("NAVIGATION_%s/%s", entry.getKey(), stage);
           Performance.displayStatistics(logger, value);
         }
       }
     }
+    displayRecent(logger, samples, clock.getAsLong());
     if (!rows.isEmpty()) {
       logger.log("== Per-gesture latency trace (latest %d gestures) ==", rows.size());
       for (String row : rows) logger.log("%s", row);
@@ -377,6 +474,7 @@ final class NavigationLatency {
     splitStatistics.clear();
     violations.clear();
     traces.clear();
+    recent.clear();
     stalls.clear();
     measurementActive = false;
     sessionStarted = clock.getAsLong();

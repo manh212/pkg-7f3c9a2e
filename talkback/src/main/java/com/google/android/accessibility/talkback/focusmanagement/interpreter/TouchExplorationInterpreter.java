@@ -102,6 +102,8 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
 
   private @Nullable EventId pendingHoverEventId;
   private final Handler mainHandler = new Handler(Looper.getMainLooper());
+  private long touchStartedAt;
+  private @Nullable AccessibilityNodeInfoCompat pendingSource;
   private boolean pendingHoverPosted;
   private final Runnable handlePendingHoverLater =
       () -> {
@@ -248,10 +250,13 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
 
   @Override
   public void onAccessibilityEvent(AccessibilityEvent event, EventId eventId) {
+    if (precedesTouch(event, touchStartedAt)) return;
     final boolean result;
     switch (event.getEventType()) {
-      case AccessibilityEvent.TYPE_TOUCH_INTERACTION_START ->
-          result = handleTouchInteractionStartEvent(eventId);
+      case AccessibilityEvent.TYPE_TOUCH_INTERACTION_START -> {
+        touchStartedAt = event.getEventTime();
+        result = handleTouchInteractionStartEvent(eventId);
+      }
       case AccessibilityEvent.TYPE_TOUCH_INTERACTION_END -> {
         if (FeatureSupport.hoverEventOutOfOrder()) {
           // REFERTO. In some case, framework sends a Hover_Enter event enter after
@@ -285,6 +290,7 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
         && event.getEventTime() < pendingHover.getEventTime()) return;
     // The event is recycled after this call, so keep a copy.
     if (pendingHover != null) pendingHover.recycle();
+    pendingSource = null;
     pendingHover = AccessibilityEvent.obtain(event);
     pendingHoverEventId = eventId;
     if (!pendingHoverPosted) {
@@ -293,20 +299,24 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
     }
   }
 
+  static boolean precedesTouch(AccessibilityEvent event, long startedAt) {
+    return startedAt > 0 && event.getEventTime() > 0 && event.getEventTime() < startedAt;
+  }
+
+  private @Nullable AccessibilityNodeInfoCompat pendingHoverSource() {
+    if (pendingSource == null && pendingHover != null) {
+      pendingSource = AccessibilityNodeInfoUtils.toCompat(pendingHover.getSource());
+    }
+    return pendingSource;
+  }
+
   static boolean orderedInSameWindow(AccessibilityEvent enter, AccessibilityEvent exit) {
     return enter.getWindowId() == exit.getWindowId()
         && exit.getEventTime() >= enter.getEventTime()
         && android.text.TextUtils.equals(enter.getPackageName(), exit.getPackageName());
   }
 
-  static @Nullable AccessibilityNodeInfoCompat matchingPendingSource(
-      AccessibilityEvent enter, AccessibilityEvent exit, AccessibilityNodeInfoCompat exitNode) {
-    if (!orderedInSameWindow(enter, exit)) return null;
-    AccessibilityNodeInfoCompat source = AccessibilityNodeInfoUtils.toCompat(enter.getSource());
-    return source != null && sameHoverTarget(source, exitNode) ? source : null;
-  }
-
-  private static boolean sameHoverTarget(
+  static boolean sameHoverTarget(
       AccessibilityNodeInfoCompat node, @Nullable AccessibilityNodeInfoCompat previous) {
     return previous != null && node.equals(previous)
         && java.util.Objects.equals(node.getUniqueId(), previous.getUniqueId());
@@ -315,6 +325,7 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
   private void discardPendingHover() {
     if (pendingHover != null) pendingHover.recycle();
     pendingHover = null;
+    pendingSource = null;
     pendingHoverEventId = null;
     if (pendingHoverPosted) {
       mainHandler.removeCallbacks(handlePendingHoverLater);
@@ -324,7 +335,7 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
 
   private void handlePendingHover() {
     if (pendingHover != null) {
-      handlePendingHover(AccessibilityNodeInfoUtils.toCompat(pendingHover.getSource()));
+      handlePendingHover(pendingHoverSource());
     }
   }
 
@@ -452,8 +463,8 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
       return false;
     }
     if (pendingHover != null) {
-      AccessibilityNodeInfoCompat source = matchingPendingSource(pendingHover, event, touchedNode);
-      if (source == null) return false;
+      AccessibilityNodeInfoCompat source = pendingHoverSource();
+      if (source == null || !sameHoverTarget(source, touchedNode)) return false;
       handlePendingHover(source);
     }
     final AccessibilityNodeInfoCompat touchedFocusableNode;

@@ -141,7 +141,8 @@ class NavigationPcmCache(context: Context) {
     foreground: TextToSpeech, engineName: String, text: CharSequence,
     locale: Locale, params: Bundle, outputRate: Int, generation: Long,
   ) {
-    if (closed || !LatencyExperiments.preparePcm() || text.isEmpty() || text.length > 1200) {
+    if (closed || !LatencyExperiments.preparePcm() || text.isEmpty() || text.length > 1200
+      || isMaskedSensitiveText(text)) {
       // Q11d: only the too-long text is a counted drop. The same early return also covers
       // closed / feature-off / empty, which are not counted: an empty text is not a
       // preparation that could ever have hit, and a disabled feature prepares nothing.
@@ -151,6 +152,7 @@ class NavigationPcmCache(context: Context) {
       return
     }
     advanceGeneration(generation)
+    if (text.length > MAX_PREFETCH_TEXT_CHARS || generation < latestGeneration.get()) return
     val requestedEpoch = epoch.get()
     val requestedConfiguration = configuration.get()
     val spoken = text.toString()
@@ -164,9 +166,6 @@ class NavigationPcmCache(context: Context) {
         note(Work.BACKGROUND_UNAVAILABLE)
         return@post
       }
-      // Skip background synthesis for long chat/article utterances so they never clog the
-      // single-threaded TTS engine queue while the user is swiping rapidly.
-      if (spoken.length > MAX_PREFETCH_TEXT_CHARS) return@post
       if (generation < latestGeneration.get() || generation < pendingGeneration) {
         Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREPARE_DROP_STALE_GENERATION)
         return@post
@@ -330,8 +329,8 @@ class NavigationPcmCache(context: Context) {
     captureConfig: Long = configuration.get(),
   ): Boolean {
     if (closed || captureConfig != configuration.get() || !LatencyExperiments.preparePcm()
-      || text.isEmpty() ||
-      text.length > MAX_PASSIVE_CAPTURE_TEXT_CHARS || locale == null || stereo.isEmpty()) {
+      || text.isEmpty() || text.length > MAX_PASSIVE_CAPTURE_TEXT_CHARS
+      || locale == null || stereo.isEmpty() || isMaskedSensitiveText(text)) {
       return false
     }
     if (stereo.size.toLong() * 4 > MAX_CACHE_BYTES || !stereo.any { it != 0f }) {
@@ -741,6 +740,19 @@ class NavigationPcmCache(context: Context) {
     internal fun timeoutBackoffMs(previousResets: Int): Long =
       (5_000L shl previousResets.coerceIn(0, 4)).coerceAtMost(60_000L)
     private const val ORPHAN_TEMP_FILE_AGE_MS = 10_000L
+
+    internal fun isMaskedSensitiveText(text: CharSequence): Boolean {
+      var sawMask = false
+      for (i in 0 until text.length) {
+        val c = text[i]
+        if (c == '\u2022' || c == '*' || c == '\u25CF') {
+          sawMask = true
+        } else if (!c.isWhitespace()) {
+          return false
+        }
+      }
+      return sawMask
+    }
 
     fun synthesisTimeoutMs(textLength: Int): Long =
       minOf(

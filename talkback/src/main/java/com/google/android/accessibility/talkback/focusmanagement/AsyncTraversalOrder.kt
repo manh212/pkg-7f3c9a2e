@@ -41,6 +41,7 @@ object AsyncTraversalOrder {
     val isWarm: Boolean = false,
   ) {
     @Volatile var cancelled = false
+    fun obsolete() = cancelled || revision != TraversalTreeCache.revision()
   }
 
   internal const val SWIPE_WAIT_MS = 24L
@@ -285,16 +286,18 @@ object AsyncTraversalOrder {
       var root: AccessibilityNodeInfoCompat? = null
       var budgetExceeded = false
       val strategy = try {
-        if (job.cancelled) {
+        if (job.obsolete()) {
           job.discard?.run()
         } else {
           root = job.root.get()
         }
         val budgetMs = if (job.isWarm) WARM_BUDGET_MS else REQUEST_BUDGET_MS
         root?.takeIf {
-          it.windowId == job.windowId && job.revision == TraversalTreeCache.revision()
+          it.windowId == job.windowId && !job.obsolete()
         }?.let { value ->
-          TraversalBudget.run(started + budgetMs, Supplier { OrderedTraversalStrategy(value) })
+          TraversalBudget.run(started + budgetMs, { job.obsolete() }, Supplier {
+            OrderedTraversalStrategy(value)
+          })
         }
       } catch (exhausted: java.util.concurrent.CancellationException) {
         budgetExceeded = true
@@ -304,7 +307,7 @@ object AsyncTraversalOrder {
       }
       val resolvedRoot = root
       val duration = SystemClock.uptimeMillis() - started
-      if (budgetExceeded || duration >= SLOW_BUILD_THRESHOLD_MS) {
+      if (!job.obsolete() && (budgetExceeded || duration >= SLOW_BUILD_THRESHOLD_MS)) {
         TraversalTreeCache.noteSlowBuild(job.windowId, duration, budgetExceeded)
       }
       if (job.eventId != null) perf.endNavigationWork(job.eventId, "order_async", token)

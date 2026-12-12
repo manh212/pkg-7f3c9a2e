@@ -1,8 +1,6 @@
 package com.google.android.accessibility.talkback.focusmanagement.interpreter;
 
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -19,6 +17,20 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public final class PendingHoverOrderTest {
+  @Test
+  public void delayedExitAndEndCannotCloseANewerTouch() {
+    for (int type : new int[] {AccessibilityEvent.TYPE_TOUCH_INTERACTION_END,
+        AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, AccessibilityEvent.TYPE_VIEW_HOVER_EXIT}) {
+      AccessibilityEvent event = AccessibilityEvent.obtain(type);
+      event.setEventTime(99);
+      assertTrue(TouchExplorationInterpreter.precedesTouch(event, 100));
+      event.setEventTime(100);
+      assertFalse(TouchExplorationInterpreter.precedesTouch(event, 100));
+      event.setEventTime(0);
+      assertFalse(TouchExplorationInterpreter.precedesTouch(event, 100));
+    }
+  }
+
   @Test
   public void exitMustFollowEnterInTheSameApplicationWindow() {
     AccessibilityEvent enter = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER);
@@ -55,11 +67,12 @@ public final class PendingHoverOrderTest {
     shadowOf(exit).setWindowId(4);
     AccessibilityNodeInfoCompat earlier = AccessibilityNodeInfoCompat.obtain(new View(RuntimeEnvironment.getApplication()));
     earlier.setUniqueId("A");
-    assertNull(TouchExplorationInterpreter.matchingPendingSource(enter, exit, earlier));
+    assertTrue(TouchExplorationInterpreter.orderedInSameWindow(enter, exit));
+    AccessibilityNodeInfoCompat source = AccessibilityNodeInfoCompat.wrap(enter.getSource());
+    assertFalse(TouchExplorationInterpreter.sameHoverTarget(source, earlier));
     AccessibilityNodeInfoCompat recycled = AccessibilityNodeInfoCompat.wrap(AccessibilityNodeInfo.obtain(row));
     recycled.setUniqueId("C");
-    assertNull(TouchExplorationInterpreter.matchingPendingSource(enter, exit, recycled));
-    assertNotNull(TouchExplorationInterpreter.matchingPendingSource(
-        enter, exit, AccessibilityNodeInfoCompat.wrap(row)));
+    assertFalse(TouchExplorationInterpreter.sameHoverTarget(source, recycled));
+    assertTrue(TouchExplorationInterpreter.sameHoverTarget(source, AccessibilityNodeInfoCompat.wrap(row)));
   }
 }

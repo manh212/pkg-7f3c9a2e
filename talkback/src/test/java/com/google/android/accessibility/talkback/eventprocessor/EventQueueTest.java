@@ -18,7 +18,12 @@ package com.google.android.accessibility.talkback.eventprocessor;
 
 import static org.junit.Assert.assertEquals;
 
+import android.accessibilityservice.AccessibilityService;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import org.robolectric.Shadows;
 import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.Performance;
 import java.util.ArrayList;
@@ -70,6 +75,45 @@ public class EventQueueTest {
     AccessibilityEvent event = AccessibilityEvent.obtain(type);
     event.setPackageName(tag);
     return event;
+  }
+
+  @Test
+  public void confirmedSwipeUsesAvailableTurnAndPreservesQueuedTouchOrder() {
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
+    boolean immediate = LatencyExperiments.Feature.IMMEDIATE_SPEECH.enabled();
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.IMMEDIATE_SPEECH, true);
+    Performance perf = Performance.getInstance();
+    List<Integer> seen = new ArrayList<>();
+    ProcessorEventQueue processor =
+        new ProcessorEventQueue((event, id) -> seen.add(event.getEventType()));
+    perf.startNavigationMeasurement();
+    try {
+      Performance.EventId swipe =
+          perf.onGestureEventReceived(AccessibilityService.GESTURE_SWIPE_RIGHT);
+      perf.onNavigationActionStarted(swipe);
+      AccessibilityEvent focus = event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "chat");
+      focus.setEventTime(SystemClock.uptimeMillis());
+      AccessibilityNodeInfo row = AccessibilityNodeInfo.obtain();
+      row.setVisibleToUser(true);
+      row.setAccessibilityFocused(true);
+      Shadows.shadowOf(focus).setSourceNode(row);
+      Performance.EventId id = perf.toEventId(focus);
+      perf.linkFocusEvent(focus, swipe);
+      processor.onAccessibilityEvent(focus, id);
+      assertEquals(List.of(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED), seen);
+      seen.clear();
+      AccessibilityEvent touch = event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "touch");
+      processor.onAccessibilityEvent(touch, perf.toEventId(touch));
+      processor.onAccessibilityEvent(focus, id);
+      assertEquals(true, seen.isEmpty());
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      assertEquals(List.of(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START,
+          AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED), seen);
+    } finally {
+      processor.clearQueue();
+      perf.finishNavigationMeasurement(1);
+      LatencyExperiments.setEnabled(LatencyExperiments.Feature.IMMEDIATE_SPEECH, immediate);
+    }
   }
 
   private List<AccessibilityEvent> drain() {

@@ -422,10 +422,16 @@ public class FocusProcessorForLogicalNavigation {
     return state == null || state.getActiveWindow() == null ? -1 : state.getActiveWindow().getId();
   }
 
+  private void discardWaitingNavigations() {
+    orderQueue.clear();
+    deferredNavigations.clear();
+    earlyScrollCheckHandler.removeCallbacks(resumeQueuedSwipes);
+  }
+
   private void drainOrderQueue() {
     if (orderPending || orderQueue.isEmpty()) return;
     PendingNavigation next = orderQueue.removeFirst();
-    onNavigationAction(next.action(), next.eventId());
+    dispatchNavigation(next.action(), next.eventId());
     if (!orderPending && !orderQueue.isEmpty()) earlyScrollCheckHandler.post(this::drainOrderQueue);
   }
 
@@ -933,6 +939,24 @@ public class FocusProcessorForLogicalNavigation {
   ///////////////////////////////////////////////////////////////////////////////////////////////
   // Methods
   public boolean onNavigationAction(NavigationAction navigationAction, EventId eventId) {
+    if (orderPending || !orderQueue.isEmpty()) {
+      Performance.getInstance().onNavigationActionStarted(eventId);
+      return queueForOrder(navigationAction, eventId);
+    }
+    return dispatchNavigation(navigationAction, eventId);
+  }
+
+  private boolean queueForOrder(NavigationAction navigationAction, EventId eventId) {
+    if (orderQueue.size() >= 256) {
+      Performance.getInstance().onNavigationFailed(eventId, "order_queue_full");
+      return false;
+    }
+    orderQueue.addLast(new PendingNavigation(navigationAction, eventId));
+    Performance.getInstance().onNavigationDetail(eventId, "order_queue_depth", orderQueue.size());
+    return true;
+  }
+
+  private boolean dispatchNavigation(NavigationAction navigationAction, EventId eventId) {
     if (deferWhileSwipeScrolls(navigationAction, eventId)) {
       return true;
     }
@@ -947,15 +971,7 @@ public class FocusProcessorForLogicalNavigation {
   private boolean runNavigationAction(
       NavigationAction navigationAction, EventId eventId, boolean batchWaiting) {
     Performance.getInstance().onNavigationActionStarted(eventId);
-    if (orderPending) {
-      if (orderQueue.size() >= 256) {
-        Performance.getInstance().onNavigationFailed(eventId, "order_queue_full");
-        return false;
-      }
-      orderQueue.addLast(new PendingNavigation(navigationAction, eventId));
-      Performance.getInstance().onNavigationDetail(eventId, "order_queue_depth", orderQueue.size());
-      return true;
-    }
+    if (orderPending) return queueForOrder(navigationAction, eventId);
 
     if (navigationAction == null || navigationAction.actionType == NavigationAction.UNKNOWN) {
       LogUtils.w(TAG, "Cannot perform navigation action: action type undefined.");
@@ -974,6 +990,7 @@ public class FocusProcessorForLogicalNavigation {
       LogUtils.w(TAG, "Cannot find pivot node for %s", navigationAction);
       return false;
     }
+    Performance.getInstance().onNavigationApp(eventId, pivot.getPackageName());
     if (isMoveToNextOrPreviousItem(navigationAction)
         && TraversalStrategyUtils.getLogicalDirection(
             navigationAction.searchDirection, WindowUtils.isScreenLayoutRTL(service))
@@ -1039,7 +1056,7 @@ public class FocusProcessorForLogicalNavigation {
   // it, and then moves on from that item. Otherwise it would start from the item the scroll moved
   // off screen, or from the window, and skip items. Waits at most MAX_DEFER_MS after the scroll.
   private static final long MAX_DEFER_MS = 1500;
-  private static final int MAX_DEFERRED_NAVIGATIONS = 4;
+  private static final int MAX_DEFERRED_NAVIGATIONS = 16;
   private final ArrayDeque<Pair<NavigationAction, EventId>> deferredNavigations =
       new ArrayDeque<>();
 
@@ -1086,7 +1103,7 @@ public class FocusProcessorForLogicalNavigation {
     if (deferredNavigations.isEmpty()) {
       return;
     }
-    if (isSwipeScrollPending()) {
+    if (isSwipeScrollPending() || orderPending) {
       scheduleQueuedSwipes(FRAME_MS);
       return;
     }
@@ -1096,7 +1113,7 @@ public class FocusProcessorForLogicalNavigation {
     navigationSerial++;
     runNavigationAction(next.first, next.second, true);
     if (!deferredNavigations.isEmpty()) {
-      scheduleQueuedSwipes(FRAME_MS);
+      scheduleQueuedSwipes(isSwipeScrollPending() || orderPending ? FRAME_MS : 0);
     }
   }
 
@@ -2777,30 +2794,32 @@ public class FocusProcessorForLogicalNavigation {
       orderPending = true;
       boolean attemptedWebAction = htmlActionFailed;
       AccessibilityNodeInfoCompat savedPivot = AccessibilityNodeInfoCompat.obtain(pivot);
-      boolean bounded = canUseLiveOrder && !ignoreDescendantsOfPivot && !htmlActionFailed
-          && !buildAfterSlowPrediction && TraversalTreeCache.getBurstLiveAnswerEnabled()
-          && TraversalTreeCache.inNavigationBurst();
+      boolean plainSwipe = canUseLiveOrder && !ignoreDescendantsOfPivot && !htmlActionFailed
+          && !buildAfterSlowPrediction && TraversalTreeCache.getBurstLiveAnswerEnabled();
+      boolean bounded = plainSwipe && TraversalTreeCache.inNavigationBurst();
+      boolean allowLiveFallback = bounded || (plainSwipe && !LocalTraversalOrder.isCompose(pivot)
+          && !WebInterfaceUtils.supportsWebActions(pivot));
       int initialWindow = activeNavigationWindow();
       java.util.function.Consumer<AsyncTraversalOrder.Result> resume = result -> {
         orderPending = false;
         boolean leftWindow =
             leftNavigationWindow(savedPivot.getWindowId(), initialWindow, activeNavigationWindow());
         if (leftWindow || result == AsyncTraversalOrder.Result.CANCELLED) {
-          orderQueue.clear();
+          discardWaitingNavigations();
           savedPivot.recycle();
           Performance.getInstance().onNavigationFailed(eventId,
               leftWindow ? "order_window_changed" : "order_async_cancelled");
           return;
         }
         resumingOrder = true;
-        resumeLive = bounded && result != AsyncTraversalOrder.Result.READY;
+        resumeLive = allowLiveFallback && result != AsyncTraversalOrder.Result.READY;
         try {
           Performance.getInstance().onNavigationDetail(eventId, "order_async_fallback",
               result == AsyncTraversalOrder.Result.READY ? 0 : 1);
           AccessibilityNodeInfoCompat resumePivot = result == AsyncTraversalOrder.Result.READY
               ? savedPivot : getPivotNodeForNavigationAction(navigationAction);
           if (resumePivot != null && resumePivot.getWindowId() != savedPivot.getWindowId()) {
-            orderQueue.clear();
+            discardWaitingNavigations();
             Performance.getInstance().onNavigationFailed(eventId, "order_window_changed");
             return;
           }
@@ -2813,7 +2832,8 @@ public class FocusProcessorForLogicalNavigation {
           resumeLive = false;
           resumingOrder = false;
           savedPivot.recycle();
-          earlyScrollCheckHandler.post(this::drainOrderQueue);
+          if (!deferredNavigations.isEmpty()) scheduleQueuedSwipes(0);
+          if (!orderQueue.isEmpty()) earlyScrollCheckHandler.post(this::drainOrderQueue);
         }
       };
       AsyncTraversalOrder.requestFresh(service, rootNode.getWindowId(), eventId,

@@ -49,28 +49,32 @@ enum class EarlyFocusMatch {
  * Each node is remembered for one focus event, for at most [MAX_WAIT_MS].
  */
 class EarlyFocusSpeech(clock: () -> Long = SystemClock::uptimeMillis) {
-  private val records =
-    EarlyFocusRecords<AccessibilityNodeInfoCompat>(MAX_NODES, MAX_WAIT_MS, clock)
+  private data class Target(
+    val node: AccessibilityNodeInfoCompat,
+    val uniqueId: String? = node.uniqueId,
+  )
+
+  private val records = EarlyFocusRecords<Target>(MAX_NODES, MAX_WAIT_MS, clock)
 
   /**
    * Remembers that [node]'s focus has been spoken, after the focus action that started at
    * [actionTime], in [SystemClock.uptimeMillis] time.
    */
   fun addSpoken(node: AccessibilityNodeInfoCompat, actionTime: Long) =
-    records.addSpoken(node, actionTime)
+    records.addSpoken(Target(node), actionTime)
 
   /**
    * Remembers that the state that follows focus was updated for [node], after the focus action that
    * started at [actionTime], but speaking it failed.
    */
   fun addStateUpdated(node: AccessibilityNodeInfoCompat, actionTime: Long) =
-    records.addStateUpdated(node, actionTime)
+    records.addStateUpdated(Target(node), actionTime)
 
   /**
    * Forgets [node], which Backtalk has focused again without speaking it early, such as by touch,
    * so that its next focus event is spoken.
    */
-  fun forget(node: AccessibilityNodeInfoCompat) = records.forget(node)
+  fun forget(node: AccessibilityNodeInfoCompat) = records.forget(Target(node))
 
   /** Forgets every node, such as when the events waiting to be spoken are thrown away. */
   fun clear() = records.clear()
@@ -91,7 +95,7 @@ class EarlyFocusSpeech(clock: () -> Long = SystemClock::uptimeMillis) {
     }
     // Only ask the event for its source, a round trip to the app, when a node could match it.
     val source = if (records.isEmpty()) null else FocusEventSource.read(event)
-    return records.match(source, event.eventTime, consume)
+    return records.match(source?.let { Target(it) }, event.eventTime, consume)
   }
 
   companion object {

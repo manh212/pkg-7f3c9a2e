@@ -112,12 +112,38 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
         processWebFocus(event, eventId, source);
         return;
       }
+      if (source != null && source.isAccessibilityFocused() && source.isVisibleToUser()
+          && !source.isEditable() && !source.isPassword() && EventQueue.focusPriorityEnabled
+          && LatencyExperiments.Feature.INPUT_PRIORITY.enabled()
+          && Performance.getInstance().isNavigationAwaitingSpeech(eventId)
+          && queueIsIdle()) {
+        processConfirmedFocus(event, eventId, source);
+        return;
+      }
       if (source != null) source.recycle();
     }
 
     synchronized (eventQueue) {
       eventQueue.enqueue(event);
       handler.postSpeak();
+    }
+  }
+
+  private boolean queueIsIdle() {
+    synchronized (eventQueue) {
+      return eventQueue.isEmpty();
+    }
+  }
+
+  private void processConfirmedFocus(AccessibilityEvent event, EventId eventId,
+      AccessibilityNodeInfoCompat source) {
+    AccessibilityEvent copy = AccessibilityEvent.obtain(event);
+    long startedAt = SystemClock.uptimeMillis();
+    try {
+      FocusEventSource.dispatch(copy, source, () -> eventProcessor.accept(copy, eventId, source));
+    } finally {
+      EventProcessingStats.compositorHandled(copy, SystemClock.uptimeMillis() - startedAt);
+      copy.recycle();
     }
   }
 
@@ -141,16 +167,8 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
         earlierEvent.recycle();
       }
     }
-    AccessibilityEvent webFocusCopy = AccessibilityEvent.obtain(event);
-    long startedAt = SystemClock.uptimeMillis();
-    try {
-      EventProcessingStats.beforeWebFocus(earlier.size(), startedAt - queuedAt);
-      FocusEventSource.dispatch(webFocusCopy, source,
-          () -> eventProcessor.accept(webFocusCopy, eventId, source));
-    } finally {
-      EventProcessingStats.compositorHandled(webFocusCopy, SystemClock.uptimeMillis() - startedAt);
-      webFocusCopy.recycle();
-    }
+    EventProcessingStats.beforeWebFocus(earlier.size(), SystemClock.uptimeMillis() - queuedAt);
+    processConfirmedFocus(event, eventId, source);
   }
 
   public void clearQueue() {

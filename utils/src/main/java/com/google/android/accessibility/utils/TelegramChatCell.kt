@@ -30,7 +30,8 @@ object TelegramChatCell {
   /** Whether [node] may be a chat list row, whose own description is out of date until focused. */
   @JvmStatic
   fun isDescribedOnFocus(node: AccessibilityNodeInfoCompat): Boolean =
-    isDescribedOnFocus(node.packageName, node.className, node.text, node.childCount)
+    node.className?.toString() in CLASS_NAMES && node.childCount == 0 &&
+      TelegramReplyQuote.isTelegram(node.packageName) && node.text.isNullOrEmpty()
 
   @JvmStatic
   fun isDescribedOnFocus(

@@ -399,6 +399,7 @@ public class EventFilter {
           focusSource != null ? focusSource : FocusEventSource.read(event);
       if (time > 0 && time == lastFocusEventTime && source != null && focusEventNode != null
           && source.equals(focusEventNode)
+          && Objects.equals(source.getUniqueId(), focusEventNode.getUniqueId())
           && TextUtils.equals(source.getText(), focusEventNode.getText())
           && TextUtils.equals(source.getContentDescription(), focusEventNode.getContentDescription())) {
         return;
@@ -704,6 +705,7 @@ public class EventFilter {
       return false;
     }
     updatePreferredDirection(info);
+    if (TelegramChatCell.isDescribedOnFocus(target)) return false;
     NavigationAction action = info.navigationAction;
     boolean dynamic = !touch && action != null && isDynamicTimestampOrProgressNode(target);
     PreparedFocusSpeech.@Nullable Prepared prepared =
@@ -808,6 +810,7 @@ public class EventFilter {
       return false;
     }
     updatePreferredDirection(info);
+    if (TelegramChatCell.isDescribedOnFocus(focusedNode)) return false;
     boolean dynamicNode = isDynamicTimestampOrProgressNode(focusedNode);
     PreparedFocusSpeech.@Nullable Prepared prepared =
         dynamicNode
@@ -1445,7 +1448,7 @@ public class EventFilter {
       AccessibilityNodeInfoCompat pivot, AccessibilityNodeInfoCompat target,
       int direction, int targetType, boolean prepareAudio, boolean storePreparedSpeech) {
     if (!prepareAudio && !storePreparedSpeech) return;
-    if (target.isPassword() || target.isEditable()
+    if (target.isPassword() || target.isEditable() || TelegramChatCell.isDescribedOnFocus(target)
         || (isDynamicTimestampOrProgressNode(target)
             && !(prepareAudio && chatAudioOnly(target)))) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.SKIPPED_DYNAMIC);

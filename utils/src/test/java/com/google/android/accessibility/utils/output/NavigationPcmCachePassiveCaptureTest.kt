@@ -52,6 +52,15 @@ class NavigationPcmCachePassiveCaptureTest {
     }
 
   @Test
+  fun maskedAudioStaysOutOfTheCacheWithoutBlockingOrdinaryLists() {
+    val pcm = floatArrayOf(0.1f, -0.1f, 0.25f, -0.25f)
+    for (label in listOf("****", "• • ●", " * • ")) {
+      assertFalse(cache.putCaptured(label, "tts", Locale.US, params(), 48000, pcm, "v1"))
+    }
+    assertTrue(cache.putCaptured("• Inbox", "tts", Locale.US, params(), 48000, pcm, "v1"))
+  }
+
+  @Test
   fun passiveCaptureStoresAndServesSubsequentLookup() {
     val pcm = floatArrayOf(0.1f, -0.1f, 0.25f, -0.25f)
     val stored = cache.putCaptured(

@@ -315,6 +315,24 @@ public class Performance {
     return eventId != null && navigationLatency.hasNavigation(eventId);
   }
 
+  public boolean isNavigationAwaitingSpeech(@Nullable EventId eventId) {
+    return eventId != null && LatencyExperiments.Feature.IMMEDIATE_SPEECH.enabled()
+        && navigationLatency.awaitingSpeech(eventId);
+  }
+
+  public void onNavigationApp(@Nullable EventId eventId, CharSequence name) {
+    if (eventId != null && recordsNavigationStages()) navigationLatency.navigationApp(eventId, name);
+  }
+
+  public void linkFocusEvent(AccessibilityEvent event, @Nullable EventId origin) {
+    EventId id = toEventId(event);
+    linkFeedbackEvent(id, origin);
+    if (origin == null || !recordsNavigationStages()) return;
+    EventData data = getRecentEvent(id);
+    navigationLatency.focusMatched(origin, event.getPackageName(), event.getEventTime(),
+        data == null ? -1 : data.uptimeReceivedAtTalkback);
+  }
+
   public void onNavigationActionStarted(EventId eventId) {
     if (navigationTrackingEnabled()) navigationLatency.navigationAction(eventId);
   }
