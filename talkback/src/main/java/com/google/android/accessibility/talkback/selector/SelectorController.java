@@ -860,6 +860,10 @@ public class SelectorController implements UserInputEventListener {
     sharedPreferenceChangeListener =
         (prefs, key) -> {
           cachedAdjustSelectedSettingGestureNames = null;
+          if (!updatingSelector
+              && TextUtils.equals(key, context.getString(R.string.pref_current_selector_setting_key))) {
+            rememberMenuSelection();
+          }
           if (TextUtils.equals(key, NavigationMode.PREF_KEY)
               || TextUtils.equals(key, BrowseModeApps.PREF_MODE)) {
             handler.removeCallbacks(switchAfterTouch);
@@ -1322,7 +1326,12 @@ public class SelectorController implements UserInputEventListener {
     } else if (!isContextualSetting(previousSetting) && lastUserReadingControl == null) {
       lastUserReadingControl = previousSetting;
     }
-    updateSettingPref(context, newSetting);
+    updatingSelector = true;
+    try {
+      updateSettingPref(context, newSetting);
+    } finally {
+      updatingSelector = false;
+    }
 
     DescriptionAndHint descriptionAndHint = getSettingActionDescriptionAndHint(newSetting, eventId);
 
@@ -1635,6 +1644,7 @@ public class SelectorController implements UserInputEventListener {
   private final ReadingControlWindows readingWindows = new ReadingControlWindows();
   private final ReadingControlMemory readingMemory;
   private @Nullable String suspendedGroupItem;
+  private boolean updatingSelector;
 
   private void switchCurrentSetting(AccessibilityNodeInfo nodeInfo) {
     if (NavigationMode.isModeTwo(context)) {
@@ -2323,6 +2333,28 @@ public class SelectorController implements UserInputEventListener {
         || accessibilityFocusMonitor.getEditingNodeFromFocusedKeyboard(node) != null;
   }
 
+  private void rememberMenuSelection() {
+    Setting setting = getCurrentSetting(context, prefs);
+    String item = SelectorGroupManager.itemId(context, setting);
+    String group = "";
+    if (SelectorGroupManager.isSupported()) {
+      group = SelectorGroupManager.enabledGroupContaining(context, item);
+      if (group == null) return;
+    }
+    scriptControlKey = null;
+    customControlId = null;
+    suspendedGroupItem = null;
+    settingToRestore = null;
+    actionsSettingActivatedForEditText = false;
+    smartContextAutomaticallySelected = false;
+    smartContextSuspendedByElementSetting = false;
+    lastUserReadingControl = setting;
+    readingMemory.save(group, item);
+    if (!group.isEmpty() && !group.equals(SelectorGroupManager.currentGroupId(context))) {
+      SelectorGroupManager.setCurrentGroup(context, group);
+    }
+  }
+
   private void syncReadingControlForAppTransition(@Nullable AccessibilityNodeInfoCompat node) {
     if (node == null || TextUtils.isEmpty(node.getPackageName())) {
       return;
@@ -2333,7 +2365,12 @@ public class SelectorController implements UserInputEventListener {
       if (plugin.isEmpty()) return;
       app += ":" + plugin;
     }
-    if (readingMemory.isCurrent(app)) return;
+    if (readingMemory.isCurrent(app)) {
+      if (!readingMemory.waitingForPage() || !WebInterfaceUtils.hasNavigableWebContent(node)) {
+        return;
+      }
+      readingMemory.invalidate();
+    }
     androidx.core.view.accessibility.AccessibilityWindowInfoCompat window = node.getWindow();
     if (window != null
         && window.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) {
@@ -2344,6 +2381,9 @@ public class SelectorController implements UserInputEventListener {
       return;
     }
     if (!readingMemory.enter(app, BrowseModeApps.mode(context))) return;
+    handler.removeCallbacks(switchAfterTouch);
+    lastFocusedNode = null;
+    classifyingNode = null;
     settingToRestore = null;
     lastUserReadingControl = null;
     suspendedGroupItem = null;
@@ -2360,6 +2400,10 @@ public class SelectorController implements UserInputEventListener {
           int priority = group.id.equals(preferred) ? 0 : group.id.equals(current) ? 1 : 2;
           if (!group.enabled || priority != pass) continue;
           List<String> items = availableGroupItems(group, node);
+          if (pass == 0 && !group.items.isEmpty()) {
+            String wanted = readingMemory.preferred(group.id, group.items.get(0));
+            if (group.items.contains(wanted)) deferWebSelection(wanted, items, node);
+          }
           if (items.isEmpty()) continue;
           String item = readingMemory.item(group.id, items);
           if (!group.id.equals(current)) {
@@ -2382,9 +2426,20 @@ public class SelectorController implements UserInputEventListener {
       items.add("script:" + control.getKey());
     }
     if (!items.isEmpty()) {
+      deferWebSelection(readingMemory.preferred("", ""), items, node);
       applyGroupItem(EVENT_ID_UNTRACKED, readingMemory.item("", items), AnnounceType.SILENCE, false, false);
     } else {
       readingMemory.invalidate();
+    }
+  }
+
+  private void deferWebSelection(
+      String wanted, List<String> items, AccessibilityNodeInfoCompat node) {
+    if (items.contains(wanted)) return;
+    Setting setting = SelectorGroupManager.settingForItem(context, wanted);
+    if ((setting == Setting.GRANULARITY_LINKS || setting == Setting.GRANULARITY_CONTROLS)
+        && !WebInterfaceUtils.hasNavigableWebContent(node)) {
+      readingMemory.deferUntilPage();
     }
   }
 

@@ -9,6 +9,7 @@ final class ReadingControlMemory {
   private String scope = "";
   private String currentApp = "";
   private String mode = "";
+  private boolean waitingForPage;
 
   ReadingControlMemory(SharedPreferences preferences) {
     this.preferences = preferences;
@@ -18,6 +19,7 @@ final class ReadingControlMemory {
     if (app.isEmpty() || (currentApp.equals(app) && mode.equals(nextMode))) {
       return false;
     }
+    waitingForPage = false;
     currentApp = app;
     mode = nextMode;
     if (BrowseModeApps.NONE.equals(mode)) {
@@ -34,12 +36,22 @@ final class ReadingControlMemory {
     return !mode.isEmpty() && currentApp.equals(app);
   }
 
+  void deferUntilPage() {
+    waitingForPage = true;
+  }
+
+  boolean waitingForPage() {
+    return waitingForPage;
+  }
+
   void invalidate() {
+    waitingForPage = false;
     mode = "";
     scope = "";
   }
 
   void save(String group, String item) {
+    waitingForPage = false;
     if (scope.isEmpty() || item.isEmpty()) {
       return;
     }
@@ -54,8 +66,12 @@ final class ReadingControlMemory {
   }
 
   String item(String group, List<String> available) {
-    String saved = scope.isEmpty() ? "" : preferences.getString(scope + "item/" + group, "");
+    String saved = preferred(group, "");
     return available.contains(saved) ? saved : available.get(0);
+  }
+
+  String preferred(String group, String first) {
+    return scope.isEmpty() ? first : preferences.getString(scope + "item/" + group, first);
   }
 
   static int nextIndex(int index, int size, boolean forward) {

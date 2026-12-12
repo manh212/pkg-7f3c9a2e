@@ -171,6 +171,31 @@ public class SelectorControllerTest {
   }
 
   @Test
+  public void addressBarFallbackKeepsLinksUntilAUserChoiceOrAnotherApp() {
+    ReadingControlMemory memory = new ReadingControlMemory(
+        org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("addressBar", 0));
+    memory.enter("browser", "per_app");
+    memory.save("web", "links");
+    memory.enter("chat", "per_app");
+    memory.enter("browser", "per_app");
+    assertEquals("words", memory.item("web", java.util.Collections.singletonList("words")));
+    assertEquals("links", memory.preferred("web", "words"));
+    memory.deferUntilPage();
+    assertTrue(memory.waitingForPage());
+    assertEquals("links", memory.item("web", java.util.Arrays.asList("words", "links")));
+    memory.save("web", "words");
+    assertFalse(memory.waitingForPage());
+    memory.deferUntilPage();
+    memory.enter("chat", "per_app");
+    assertFalse(memory.waitingForPage());
+    memory.enter("browser", "none");
+    memory.deferUntilPage();
+    memory.save("web", "words");
+    assertFalse(memory.waitingForPage());
+    assertEquals("links", memory.preferred("web", "links"));
+  }
+
+  @Test
   public void integratedAppsHaveSeparateIdentitiesAndIgnoreOverlays() {
     assertEquals("meridian_sms", ReadingControlWindows.appId("host.MeridianSmsActivity", null));
     assertEquals("meridian_phone", ReadingControlWindows.appId("com.khiemthi.dienthoai.CallActivity", null));
