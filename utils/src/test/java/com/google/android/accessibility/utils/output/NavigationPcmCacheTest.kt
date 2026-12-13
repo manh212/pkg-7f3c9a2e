@@ -8,6 +8,15 @@ import org.junit.Test
 
 class NavigationPcmCacheTest {
   @Test
+  fun speechPreemptsOnlyStalledOfflinePreparation() {
+    assertTrue(NavigationPcmCache.yieldSpeculation(false, false, 1000L, 1048L))
+    assertFalse(NavigationPcmCache.yieldSpeculation(false, false, 1000L, 1047L))
+    assertFalse(NavigationPcmCache.yieldSpeculation(true, false, 1000L, 1320L))
+    assertFalse(NavigationPcmCache.yieldSpeculation(false, true, 1000L, 1320L))
+    assertFalse(NavigationPcmCache.yieldSpeculation(false, false, 0L, 1320L))
+  }
+
+  @Test
   fun emptyTextUsesBaseTimeout() {
     assertEquals(2_000L, NavigationPcmCache.synthesisTimeoutMs(0))
   }

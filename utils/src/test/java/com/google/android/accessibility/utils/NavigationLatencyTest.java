@@ -29,6 +29,25 @@ public class NavigationLatencyTest {
   }
 
   @Test
+  public void separatesBufferEstimateFromTimestampOnset() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.navigationApp(gesture, "tw.nekomimi.nekogram");
+    latency.stage(gesture, NavigationLatency.Stage.SCROLL_REQUEST);
+    latency.stage(gesture, NavigationLatency.Stage.PLAN_START);
+    now.set(1023);
+    latency.stage(gesture, NavigationLatency.Stage.ROW_READY);
+    latency.queued(gesture, "voice");
+    latency.audio("voice", NavigationLatency.Stage.SOUND_SUBMITTED, 1110);
+    latency.audio("voice", NavigationLatency.Stage.SOUND_FALLBACK, 1115);
+    String output = report();
+    assertTrue(output.contains("submitted=110 heard=-1"));
+    assertTrue(output.contains("row_ready=23 sound_fallback=115"));
+    assertTrue(output.contains("APP_nekogram/SOUND_FALLBACK"));
+    assertFalse(output.contains("APP_nekogram/SOUND_HEARD"));
+  }
+
+  @Test
   public void peakSurvivesRecentWindowWithoutChangingRecentCounts() {
     latency.start(gesture);
     latency.navigationAction(gesture);

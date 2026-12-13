@@ -44,7 +44,7 @@ class NavigationPcmCache(context: Context) {
     MISS_NEVER_REQUESTED, MISS_REQUESTED, BACKGROUND_UNAVAILABLE, INVALID_OUTPUT,
     HIT_WEB_PREDICTION, HIT_CAPTURED, HIT_PREDICTED, STORED_WEB_PREDICTION,
     FLUSH_STALLED, RETRIED_OFFLINE, TIMEOUT_NO_AUDIO, TIMEOUT_PARTIAL, TIMEOUT_RETRY,
-    YIELDED_TO_TOUCH, LATE_START
+    YIELDED_TO_TOUCH, LATE_START, YIELDED_TO_SPEECH
   }
 
   private class Request(
@@ -408,7 +408,19 @@ class NavigationPcmCache(context: Context) {
   }
 
   fun onForegroundSpeech(id: String?) {
-    foregroundState.set(Foreground(id, SystemClock.uptimeMillis()))
+    val speech = Foreground(id, SystemClock.uptimeMillis())
+    foregroundState.set(speech)
+    val running = active ?: return
+    if (closed || running.firstAudioReceived || running.voice.isNetworkConnectionRequired) return
+    handler.postAtTime({
+      if (closed || active !== running || foregroundState.get() !== speech
+          || speech.lastAudio >= 0L) return@postAtTime
+      if (!yieldSpeculation(running.firstAudioReceived, running.voice.isNetworkConnectionRequired,
+          running.startedAt, SystemClock.uptimeMillis())) return@postAtTime
+      note(Work.YIELDED_TO_SPEECH)
+      cancelActiveRequest()
+      if (queue.isNotEmpty()) schedule(maxOf(INPUT_QUIET_MS, foregroundWait(SystemClock.uptimeMillis())))
+    }, running.startedAt + SPECULATION_GRACE_MS)
   }
 
   fun pendingFlush(foreground: TextToSpeech): String? =
@@ -740,6 +752,9 @@ class NavigationPcmCache(context: Context) {
     if (!success) {
       failures.incrementAndGet()
       failureCause?.let { note(it) }
+      if (failureCause == Work.FAILURE_TIMEOUT && !request.firstAudioReceived) {
+        disabledUntil = maxOf(disabledUntil, SystemClock.uptimeMillis() + FOREGROUND_SPEECH_QUIET_MS)
+      }
       if (failureCause == Work.FAILURE_TIMEOUT && !request.firstAudioReceived &&
         !request.voice.isNetworkConnectionRequired &&
         request.startedAt - request.queuedAt > MAX_PENDING_AGE_MS / 2) {
@@ -829,6 +844,11 @@ class NavigationPcmCache(context: Context) {
     private const val MAX_SYNTHESIS_TIMEOUT_MS = 4_000L
     private const val STREAMING_PROGRESS_TIMEOUT_MS = 2_000L
     private const val MAX_TOTAL_SYNTHESIS_MS = 6_000L
+    private const val SPECULATION_GRACE_MS = 48L
+
+    internal fun yieldSpeculation(hasPcm: Boolean, network: Boolean, started: Long, now: Long): Boolean =
+      !hasPcm && !network && started > 0L && now - started >= SPECULATION_GRACE_MS
+
     internal fun foregroundDelay(now: Long, start: Long, lastAudio: Long): Long {
       val limit = start + FOREGROUND_SPEECH_QUIET_MS
       val ready = if (lastAudio < start) limit else minOf(limit, maxOf(start + 40L, lastAudio + 16L))

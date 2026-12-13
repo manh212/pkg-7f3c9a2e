@@ -352,6 +352,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     private val decodeLock = Any()
     private val convertOutsideLock = LatencyExperiments.Feature.AUDIO_RESAMPLE.enabled()
     private var soundStarted = false
+    internal var firstSoundFrame = 0
+      private set
     private var filter: SpeechEqualizer.Filter? = null
     private var compressorFilter: SpeechCompressor.Filter? = null
     @Volatile private var inChannels = 1
@@ -477,7 +479,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     fun writePrepared(stereo: FloatArray) {
       val availableAt = SystemClock.uptimeMillis()
-      val hasSound = stereo.any { it != 0f }
+      val firstSample = stereo.indexOfFirst { it != 0f }
+      val hasSound = firstSample >= 0
       synchronized(lock) {
         if (finished) return
         inChannels = 2
@@ -485,7 +488,14 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         inFrames = stereo.size.toLong() / 2
         heardSound = hasSound
         lastActivity = availableAt
+        val trim = if (framesWritten == 0L && hasSound) {
+          preparedLeadSkip(firstSample / 2, sampleRate)
+        } else 0
         add(stereo)
+        if (trim > 0) {
+          headOffset = trim
+          framesPlayed = trim.toLong()
+        }
         ended = true
         wake()
       }
@@ -613,10 +623,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         for (i in 0 until count) {
           var sampleL = head[(headOffset + i) * 2] * left
           var sampleR = head[(headOffset + i) * 2 + 1] * right
-          if (traceOnset && !soundStarted && (sampleL != 0f || sampleR != 0f)) {
-            soundStarted = true
-            soundStartingStreams += this
-          }
           if (!fadeInStarted && (abs(sampleL) > EDGE_SILENCE_EPS || abs(sampleR) > EDGE_SILENCE_EPS)) {
             fadeInStarted = true
           }
@@ -633,6 +639,12 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
               sampleL *= gain
               sampleR *= gain
             }
+          }
+          if (traceOnset && !soundStarted && (sampleL != 0f || sampleR != 0f)
+              && sampleL.isFinite() && sampleR.isFinite()) {
+            firstSoundFrame = written + i
+            soundStarted = true
+            soundStartingStreams += this
           }
           out[(written + i) * 2] += sampleL
           out[(written + i) * 2 + 1] += sampleR
@@ -1361,12 +1373,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           callbacks.execute { stream.reportAudioSubmitted(submittedAt) }
         }
         if (soundStarts.isNotEmpty()) {
-          val hwDelayMs = estimateHardwareDelayMs(currentNative, output)
-          val heardAt = submittedAt + hwDelayMs
           for (stream in soundStarts) {
+            val onset = estimateHardwareDelayMs(currentNative, output, stream.firstSoundFrame)
+            val heardAt = submittedAt + onset.ms
             callbacks.execute {
               Performance.getInstance().onFirstSoundSubmitted(stream.id, submittedAt)
-              Performance.getInstance().onFirstSoundHeard(stream.id, heardAt)
+              if (onset.timestamp) Performance.getInstance().onFirstSoundHeard(stream.id, heardAt)
+              else Performance.getInstance().onSoundFallback(stream.id, heardAt)
             }
           }
         }
@@ -1829,24 +1842,28 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     return true
   }
 
+  private data class Onset(val ms: Long, val timestamp: Boolean)
+
   private fun estimateHardwareDelayMs(
     currentNative: NativeAAudioOutput?,
     output: AudioTrack?,
-  ): Long {
+    firstFrame: Int,
+  ): Onset {
+    val trailing = (burstFrames - firstFrame).coerceIn(0, burstFrames)
     if (currentNative != null) {
       val bufFrames = currentNative.bufferSizeInFrames.takeIf { it > 0 } ?: burstFrames
       val fallbackMs = maxOf(0L, bufFrames.toLong() * 1000L / maxOf(1, sampleRate))
       val nanos = currentNative.getHardwareDelayNanos(callbackQueueFrames)
-      val delay = if (nanos < 0L) -1L else nanos / 1_000_000L
-      val result = clampHardwareDelayMs(delay, fallbackMs)
-      if (delay == result) {
+      val raw = if (nanos < 0L) -1L else nanos / 1_000_000L
+      if (raw >= 0L && raw == clampHardwareDelayMs(raw, fallbackMs)) {
+        val result = firstFrameDelay(nanos, trailing, sampleRate)
         nativeDelayTotalMs += result
         callbackFramesTotal += callbackQueueFrames[0]
         nativeTimestampCount++
-      } else {
-        nativeFallbackCount++
+        return Onset(result, true)
       }
-      return result
+      nativeFallbackCount++
+      return Onset(fallbackMs, false)
     }
     if (output != null) {
       val bufFrames =
@@ -1863,19 +1880,20 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           false
         }
       if (gotTs) {
-        return computeAudioTrackHardwareDelayMs(
+        val actual = computeAudioTrackHardwareDelayMs(
           timestampFramePosition = audioTimestamp.framePosition,
           timestampNanoTime = audioTimestamp.nanoTime,
-          framesWritten = trackFramesWritten,
+          framesWritten = (trackFramesWritten - trailing).coerceAtLeast(0L),
           sampleRate = sampleRate,
           monoNowNano = System.nanoTime(),
           bootNowNano = SystemClock.elapsedRealtimeNanos(),
-          fallbackDelayMs = fallbackMs,
+          fallbackDelayMs = -1L,
         )
+        if (actual >= 0L) return Onset(actual, true)
       }
-      return fallbackMs
+      return Onset(fallbackMs, false)
     }
-    return 0L
+    return Onset(0L, false)
   }
 
   private fun idleLimit(): Int =
@@ -2411,6 +2429,15 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     internal fun callbackIdleWaitMs(idle: Boolean, framesLeft: Int, rate: Int): Long =
       if (!idle) 8L else (framesLeft * 1000L / maxOf(1, rate)).coerceIn(1L, 32L)
+
+    internal fun firstFrameDelay(endNanos: Long, trailing: Int, rate: Int): Long =
+      (endNanos - trailing.coerceAtLeast(0) * 1_000_000_000L / maxOf(1, rate))
+        .coerceAtLeast(0L) / 1_000_000L
+
+    internal fun preparedLeadSkip(firstFrame: Int, rate: Int): Int {
+      if (rate <= 0) return 0
+      return (firstFrame - maxOf(1, rate / 1000)).coerceIn(0, rate * 24 / 1000)
+    }
 
     internal fun clampHardwareDelayMs(delayMs: Long, fallbackDelayMs: Long): Long {
       val maxReasonableMs = maxOf(500L, fallbackDelayMs * 4L)

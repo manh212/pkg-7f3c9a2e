@@ -24,13 +24,13 @@ final class NavigationLatency {
     REVEAL_REQUEST, REVEAL_VISIBLE, REVEAL_FALLBACK, FOCUS_REQUEST,
     FOCUS_LOOKUP, PIVOT_SEARCH, EDGE_CHECKED, TARGET_SEARCHED,
     PAGE_SCAN, PAGE_SCANNED, PAGE_REQUEST, PAGE_VISIBLE, PAGE_NEIGHBOR,
-    ORDER_WAIT, ORDER_RESUMED
+    ORDER_WAIT, ORDER_RESUMED, SOUND_FALLBACK, ROW_READY, PLAN_START, PLAN_ADVANCE, PLAN_LIMIT
   }
   private static final Stage[] STAGES = Stage.values();
   private static final Stage[] APP_STAGES = {
     Stage.PIVOT_READY, Stage.ORDER_READY, Stage.FOCUS_REQUEST,
     Stage.ACTION_RESULT, Stage.RESPONSE, Stage.COMPOSED, Stage.FIRST_SOUND_PCM,
-    Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD
+    Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD, Stage.SOUND_FALLBACK
   };
   private static final int RECENT_NAVIGATIONS = 256;
   private final ArrayDeque<Trace> recent = new ArrayDeque<>();
@@ -397,7 +397,8 @@ final class NavigationLatency {
           || times[Stage.REVEAL_REQUEST.ordinal()] >= 0) {
         logger.log("SCROLL_PATH uptime=%d app=%s outcome=%s deferred=%d resumed=%d request=%d"
                 + " accepted=%d motion=%d ready=%d search=%d target=%d composed=%d"
-                + " submitted=%d heard=%d pcm_hit=%d show=%d shown=%d reveal=%d visible=%d fallback=%d focus_request=%d",
+                + " submitted=%d heard=%d pcm_hit=%d show=%d shown=%d reveal=%d visible=%d fallback=%d focus_request=%d"
+                + " retry=%d plan_start=%d plan_advance=%d plan_limit=%d row_ready=%d sound_fallback=%d",
             sample.start(), sample.app(), sample.outcome(), times[Stage.SCROLL_DEFERRED.ordinal()],
             times[Stage.SCROLL_RESUMED.ordinal()], times[Stage.SCROLL_REQUEST.ordinal()],
             times[Stage.SCROLL_ACCEPTED.ordinal()], times[Stage.SCROLL_MOTION.ordinal()],
@@ -406,7 +407,10 @@ final class NavigationLatency {
             times[Stage.SOUND_SUBMITTED.ordinal()], times[Stage.SOUND_HEARD.ordinal()], sample.pcmHit(),
             times[Stage.SHOW_REQUEST.ordinal()], times[Stage.SHOW_READY.ordinal()],
             times[Stage.REVEAL_REQUEST.ordinal()], times[Stage.REVEAL_VISIBLE.ordinal()],
-            times[Stage.REVEAL_FALLBACK.ordinal()], times[Stage.FOCUS_REQUEST.ordinal()]);
+            times[Stage.REVEAL_FALLBACK.ordinal()], times[Stage.FOCUS_REQUEST.ordinal()],
+            times[Stage.SCROLL_RETRY.ordinal()], times[Stage.PLAN_START.ordinal()],
+            times[Stage.PLAN_ADVANCE.ordinal()], times[Stage.PLAN_LIMIT.ordinal()],
+            times[Stage.ROW_READY.ordinal()], times[Stage.SOUND_FALLBACK.ordinal()]);
       }
       if (times[Stage.WEB_REQUEST.ordinal()] < 0 && times[Stage.WEB_FOCUS.ordinal()] < 0) continue;
       logger.log("WEB_PATH uptime=%d outcome=%s request=%d accepted=%d rejected=%d"
@@ -436,7 +440,7 @@ final class NavigationLatency {
               + " queued=%d first_pcm=%d first_sound=%d focus_request=%d"
               + " lookup=%d recovery=%d edge=%d target_search=%d page_scan=%d page_scanned=%d"
               + " page_request=%d page_visible=%d page_nodes=%d page_local=%d page_neighbor=%d"
-              + " order_wait_ms=%d scroll_wait_ms=%d",
+              + " order_wait_ms=%d scroll_wait_ms=%d sound_fallback=%d retry=%d",
           sample.start(), sample.app(), sample.outcome(), times[Stage.ACTION_RESULT.ordinal()],
           sample.event(), sample.received(), sample.matched(), times[Stage.COMPOSED.ordinal()],
           times[Stage.SOUND_SUBMITTED.ordinal()], times[Stage.SOUND_HEARD.ordinal()], sample.pcmHit(),
@@ -452,7 +456,8 @@ final class NavigationLatency {
           times[Stage.PAGE_REQUEST.ordinal()], times[Stage.PAGE_VISIBLE.ordinal()],
           sample.pageNodes(), sample.pageLocal(), times[Stage.PAGE_NEIGHBOR.ordinal()],
           sample.waitTime(Stage.ORDER_WAIT, Stage.ORDER_RESUMED),
-          sample.waitTime(Stage.SCROLL_DEFERRED, Stage.SCROLL_RESUMED));
+          sample.waitTime(Stage.SCROLL_DEFERRED, Stage.SCROLL_RESUMED),
+          times[Stage.SOUND_FALLBACK.ordinal()], times[Stage.SCROLL_RETRY.ordinal()]);
     }
   }
 
@@ -540,7 +545,8 @@ final class NavigationLatency {
         Stage.WEB_RECEIVED, Stage.WEB_FOCUS,
         Stage.WEB_STATE, Stage.WEB_INTERPRETED, Stage.WEB_RULE,
         Stage.WEB_CONTINUED, Stage.WEB_NEXT_EVENT, Stage.WEB_NEXT_RECEIVED, Stage.WEB_DISPATCH,
-        Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD
+        Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD, Stage.SOUND_FALLBACK,
+        Stage.PLAN_START, Stage.PLAN_ADVANCE, Stage.PLAN_LIMIT, Stage.ROW_READY
       };
       for (Map.Entry<String, Statistics[]> entry : splitValues.entrySet()) {
         for (Stage stage : keyStages) {

@@ -415,6 +415,12 @@ public class Performance {
     }
   }
 
+  public void onSoundFallback(String utterance, long uptimeMs) {
+    if (recordsNavigationStages()) {
+      navigationLatency.audio(utterance, NavigationLatency.Stage.SOUND_FALLBACK, uptimeMs);
+    }
+  }
+
   public void onMainThreadStall(long durationMs, String stack) {
     if (LatencyExperiments.Feature.STALL_CAPTURE.enabled()) navigationLatency.stall(durationMs, stack);
   }
