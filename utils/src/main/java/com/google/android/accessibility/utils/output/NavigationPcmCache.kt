@@ -41,12 +41,14 @@ class NavigationPcmCache(context: Context) {
     // counted exactly as before; each cause below is counted alongside it at its own site.
     FAILURE_SYNTH, FAILURE_TIMEOUT, FAILURE_ON_ERROR, FAILURE_OVERSIZE, FAILURE_EXCEPTION,
     ENGINE_STOPPED, INIT_TIMEOUT, SYNTH_TIMEOUT, CAPTURED_WHILE_PENDING,
-    MISS_NEVER_REQUESTED, MISS_REQUESTED, BACKGROUND_UNAVAILABLE, INVALID_OUTPUT
+    MISS_NEVER_REQUESTED, MISS_REQUESTED, BACKGROUND_UNAVAILABLE, INVALID_OUTPUT,
+    HIT_WEB_PREDICTION, HIT_CAPTURED, HIT_PREDICTED, STORED_WEB_PREDICTION
   }
 
   private class Request(
     val key: Key, val voice: Voice, val params: Bundle,
     val foreground: TextToSpeech, val epoch: Long, val generation: Long,
+    val origin: PreparedPcmStore.Origin,
   ) {
     val id = "nav_pcm_" + nextId.incrementAndGet()
     val queuedAt = SystemClock.uptimeMillis()
@@ -224,7 +226,8 @@ class NavigationPcmCache(context: Context) {
         note(Work.QUEUE_FULL)
         return@post
       }
-      queue.addLast(Request(key, voice, parameters, foreground, requestedEpoch, generation))
+      val origin = if (localOnly) PreparedPcmStore.Origin.WEB else PreparedPcmStore.Origin.PREDICTED
+      queue.addLast(Request(key, voice, parameters, foreground, requestedEpoch, generation, origin))
       // Q11a: remember that this key was queued, so a later TEXT_MISS can say whether
       // its text was ever prepared. Bounded by MAX_EVER_QUEUED_KEYS (see everQueuedKeys).
       if (everQueuedKeys.size >= MAX_EVER_QUEUED_KEYS) everQueuedKeys.clear()
@@ -260,7 +263,7 @@ class NavigationPcmCache(context: Context) {
       return null
     }
     val key = Key(current, text.toString(), params.getInt("pitch", 100), params.getInt("rate", 100))
-    val result = cache.get(key)
+    val result = cache.lookup(key)
     if (result == null) {
       misses.incrementAndGet()
       note(if (everQueuedKeys.contains(key.hashCode())) Work.MISS_REQUESTED
@@ -277,9 +280,14 @@ class NavigationPcmCache(context: Context) {
         chunkIndex, everQueuedKeys.contains(key.hashCode()))
     } else {
       hits.incrementAndGet()
+      note(when (result.origin) {
+        PreparedPcmStore.Origin.WEB -> Work.HIT_WEB_PREDICTION
+        PreparedPcmStore.Origin.CAPTURED -> Work.HIT_CAPTURED
+        PreparedPcmStore.Origin.PREDICTED -> Work.HIT_PREDICTED
+      })
       BatteryUsageTracker.onPcmPrefetchHit()
     }
-    return result
+    return result?.samples
   }
 
   fun advanceGeneration(generation: Long) {
@@ -354,7 +362,7 @@ class NavigationPcmCache(context: Context) {
     val key = Key(current, text.toString(), params.getInt("pitch", 100), params.getInt("rate", 100))
     if (cache.contains(key)) return false
     if (config != configuration.get()) return false
-    if (!cache.put(key, stereo)) return false
+    if (!cache.put(key, stereo, PreparedPcmStore.Origin.CAPTURED)) return false
     if (everQueuedKeys.size >= MAX_EVER_QUEUED_KEYS) everQueuedKeys.clear()
     everQueuedKeys.add(key.hashCode())
     captured.incrementAndGet()
@@ -688,7 +696,9 @@ class NavigationPcmCache(context: Context) {
           val stereo = LowLatencyAudio.toStereo(converted, request.channels)
           val size = stereo.size * 4
           if (size <= MAX_CACHE_BYTES && request.epoch == epoch.get()) {
-            if (request.key.identity.configuration == configuration.get() && cache.put(request.key, stereo)) {
+            if (request.key.identity.configuration == configuration.get() &&
+              cache.put(request.key, stereo, request.origin)) {
+              if (request.origin == PreparedPcmStore.Origin.WEB) note(Work.STORED_WEB_PREDICTION)
               stored = true
               prepared.incrementAndGet()
             }

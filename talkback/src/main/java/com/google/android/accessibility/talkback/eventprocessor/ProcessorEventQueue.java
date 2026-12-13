@@ -29,6 +29,7 @@ import com.google.android.accessibility.utils.Performance;
 import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.WeakReferenceHandler;
+import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.input.TextEventInterpreter;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -168,7 +169,8 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
       }
     }
     EventProcessingStats.beforeWebFocus(earlier.size(), SystemClock.uptimeMillis() - queuedAt);
-    processConfirmedFocus(event, eventId, source);
+    AccessibilityNodeInfoUtils.withWebFocusParents(
+        () -> processConfirmedFocus(event, eventId, source));
   }
 
   public void clearQueue() {

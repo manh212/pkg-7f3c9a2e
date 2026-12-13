@@ -1073,7 +1073,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   @Override
   public boolean onUnbind(Intent intent) {
-    navigationProbe.cancel();
+    cancelNavigationProbe();
     AccessibilityBindingDiagnostics.onServiceUnbind();
     PerformanceHintHelper.close();
     unregisterBatteryStateReceiver();
@@ -1156,7 +1156,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   @Override
   public void onDestroy() {
-    navigationProbe.cancel();
+    cancelNavigationProbe();
     AccessibilityBindingDiagnostics.onServiceDestroy();
     recentAppSwitcher.close();
     unregisterBatteryStateReceiver();
@@ -1380,7 +1380,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   public void onAccessibilityEvent(AccessibilityEvent event) {
     long receivedAt = SystemClock.uptimeMillis();
     if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
-      navigationProbe.cancel();
+      cancelNavigationProbe();
     } else if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       navigationProbe.focusReceived();
     }
@@ -2770,6 +2770,8 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   public void cancelNavigationProbe() {
     navigationProbe.cancel();
+    ScreenFeedbackManager.cancelHomeArrival();
+    if (eventFilter != null) eventFilter.cancelWebAudio();
   }
 
   public void onWindowNavigation(long started, @Nullable EventId eventId) {
@@ -2951,7 +2953,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   @Override
   public void onInterrupt() {
-    navigationProbe.cancel();
+    cancelNavigationProbe();
     interruptAllFeedback(/* stopTtsSpeechCompletely= */ false);
   }
 
@@ -3041,6 +3043,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   // Interrupts all Talkback feedback. Stops speech from other apps if stopTtsSpeechCompletely
   // is true.
   public void interruptAllFeedback(boolean stopTtsSpeechCompletely) {
+    ScreenFeedbackManager.cancelHomeArrival();
     CallAnnouncements.stopSpeech();
     if (fullScreenReadActor != null) {
       fullScreenReadActor.interrupt();

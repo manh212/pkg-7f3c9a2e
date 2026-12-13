@@ -9,6 +9,22 @@ import org.junit.Test
 
 class PreparedPcmStoreTest {
   @Test
+  fun originStaysWithAudioThroughReuseReplacementAndEviction() {
+    val store = PreparedPcmStore<String>(16, 2)
+    val audio = floatArrayOf(0.1f, 0.2f)
+    store.put("item", audio, PreparedPcmStore.Origin.WEB)
+    assertSame(audio, store.get("item"))
+    assertEquals(PreparedPcmStore.Origin.WEB, store.lookup("item")?.origin)
+    store.put("item", audio, PreparedPcmStore.Origin.CAPTURED)
+    assertEquals(PreparedPcmStore.Origin.CAPTURED, store.lookup("item")?.origin)
+    store.put("second", audio)
+    store.get("second")
+    store.put("third", audio)
+    assertNull(store.lookup("item"))
+    assertEquals(PreparedPcmStore.Origin.PREDICTED, store.lookup("third")?.origin)
+  }
+
+  @Test
   fun byteLimitEvictsLeastRecentlyUsedAudioAndPreservesTheUsedEntry() {
     val store = PreparedPcmStore<String>(24, 8)
     val first = floatArrayOf(1f, 2f)

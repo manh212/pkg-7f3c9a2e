@@ -521,7 +521,17 @@ public class Performance {
     PREDICTION_SUPERSEDED,
     LIVE_ADJACENT,
     READER_FAILED,
-    SKIPPED_DYNAMIC
+    SKIPPED_DYNAMIC,
+    WEB_PLANNED,
+    WEB_DEFERRED,
+    WEB_RESUMED,
+    WEB_STALE,
+    WEB_BUSY,
+    WEB_EXPIRED,
+    WEB_NO_SIBLING,
+    WEB_FILTERED,
+    WEB_READ_FAILED,
+    WEB_PREPARE_TEXT
   }
 
   private final long[] preparedSpeechWork = new long[PreparedSpeechWork.values().length];

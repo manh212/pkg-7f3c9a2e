@@ -243,6 +243,68 @@ class EventFilterPrepareTest {
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
   }
 
+  private fun startWebPlan() {
+    webTextRow()
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.PCM_ADJACENT, true)
+    LatencyExperiments.resetTouchControllerContact()
+    moveFocusTo(focused)
+    ReflectionHelpers.setField(eventFilter, "focusEventNode", focused)
+    ReflectionHelpers.callInstanceMethod<Any>(
+      eventFilter, "scheduleWebAudio",
+      ReflectionHelpers.ClassParameter.from(AccessibilityNodeInfoCompat::class.java, focused),
+      ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType!!, 1),
+    )
+  }
+
+  private fun webPlan(): Any? = ReflectionHelpers.getField(eventFilter, "pendingWeb")
+
+  @Test
+  fun webPlanWaitsForReleaseOnceAndRechecksContents() {
+    eventFilter.setFingerDownSupplier { true }
+    startWebPlan()
+    runMainQueueFor(40)
+    val plan = checkNotNull(webPlan())
+    assertTrue(ReflectionHelpers.getField<Boolean>(plan, "awaitingRelease"))
+    eventFilter.setFingerDownSupplier { false }
+    eventFilter.onTouchInteractionEnded()
+    eventFilter.onTouchInteractionEnded()
+    assertTrue(ReflectionHelpers.getField<Boolean>(plan, "retried"))
+    val changed = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+    shadowOf(changed).setWindowId(WINDOW_ID)
+    PreparedFocusSpeech.onAccessibilityEvent(changed)
+    runMainQueueFor(25)
+    assertNull(webPlan())
+  }
+
+  @Test
+  fun webPlanExpiresAndNeverSurvivesAnotherFocus() {
+    eventFilter.setFingerDownSupplier { true }
+    startWebPlan()
+    runMainQueueFor(40)
+    assertNotNull(webPlan())
+    moveFocusTo(next)
+    assertNull(webPlan())
+    startWebPlan()
+    runMainQueueFor(605)
+    assertNull(webPlan())
+    eventFilter.onTouchInteractionEnded()
+    assertNull(webPlan())
+  }
+
+  @Test
+  fun nativePreparationResumesOnlyAfterRelease() {
+    LatencyExperiments.resetTouchControllerContact()
+    TraversalTreeCache.put(root, OrderedTraversalStrategy(root))
+    eventFilter.setTargetPredictor(Predictor(local = false))
+    eventFilter.setFingerDownSupplier { true }
+    moveFocusTo(focused)
+    runMainQueueFor(100)
+    assertNull(PreparedFocusSpeech.peek(next, NavigationTarget.TARGET_DEFAULT))
+    eventFilter.setFingerDownSupplier { false }
+    eventFilter.onTouchInteractionEnded()
+    assertTrue(awaitPrepared(next))
+  }
+
   @Test
   fun webPivotDoesNotQueueNativeSpeechPreparation() {
     val web = AccessibilityNodeInfoCompat.obtain()

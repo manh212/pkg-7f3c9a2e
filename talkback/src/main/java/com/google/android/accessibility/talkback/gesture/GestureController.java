@@ -906,7 +906,10 @@ public class GestureController {
       result =
           pipeline.returnFeedback(
               eventId, Feedback.systemAction(AccessibilityService.GLOBAL_ACTION_HOME));
-      if (result) service.onWindowNavigation(requested, eventId);
+      if (result) {
+        service.onWindowNavigation(requested, eventId);
+        com.google.android.accessibility.talkback.feedbackpolicy.ScreenFeedbackManager.onHomeCommand();
+      }
     } else if (action.equals(service.getString(R.string.shortcut_value_voice_commands))) {
       result =
           pipeline.returnFeedback(

@@ -213,6 +213,90 @@ public class ScreenFeedbackManager
     }
   }
 
+  static final class HomeArrival {
+    private static final long COMMAND_MS = 750;
+    private static final long SETTLE_MS = 64;
+    private long command = -1;
+    private int window = WINDOW_ID_NONE;
+    private @Nullable Runnable latest;
+    private @Nullable android.os.Handler handler;
+    private int merged;
+    private int dispatched;
+    private int cancelled;
+
+    void start(long now) {
+      cancel();
+      command = now;
+    }
+
+    void cancel() {
+      if (latest != null) cancelled++;
+      if (handler != null && latest != null) handler.removeCallbacks(deliver);
+      latest = null;
+      window = WINDOW_ID_NONE;
+      command = -1;
+    }
+
+    void windowChanged(int id) {
+      if (window != WINDOW_ID_NONE && id != window) cancel();
+    }
+
+    boolean accepts(int id) {
+      long elapsed = SystemClock.uptimeMillis() - command;
+      return command >= 0 && elapsed >= 0 && elapsed <= COMMAND_MS && id != WINDOW_ID_NONE
+          && (window == WINDOW_ID_NONE || window == id);
+    }
+
+    boolean offer(int id, Runnable action) {
+      if (!accepts(id)) {
+        cancel();
+        return false;
+      }
+      if (latest == null) {
+        if (handler == null) handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        window = id;
+        handler.postDelayed(deliver, SETTLE_MS);
+      } else {
+        merged++;
+      }
+      latest = action;
+      return true;
+    }
+
+    private final Runnable deliver = () -> {
+      Runnable action = latest;
+      latest = null;
+      cancel();
+      if (action != null) {
+        dispatched++;
+        action.run();
+      }
+    };
+  }
+
+  private static final HomeArrival homeArrival = new HomeArrival();
+
+  public static void onHomeCommand() {
+    homeArrival.start(SystemClock.uptimeMillis());
+  }
+
+  public static void cancelHomeArrival() {
+    homeArrival.cancel();
+  }
+
+  public static void onFocusWindow(int windowId, boolean manualOrInput) {
+    if (manualOrInput) homeArrival.cancel();
+    else homeArrival.windowChanged(windowId);
+  }
+
+  public static boolean settlingHome(int windowId) {
+    return homeArrival.accepts(windowId) && hasRecentWindowTransition(windowId);
+  }
+
+  public static boolean deferHomeItem(int windowId, Runnable action) {
+    return homeArrival.offer(windowId, action);
+  }
+
   private final android.os.Handler titleHandler =
       new android.os.Handler(android.os.Looper.getMainLooper());
   static final class WindowCue {
@@ -268,7 +352,9 @@ public class ScreenFeedbackManager
 
   public static String homeSpeechSummary() {
     return "Home transition focus manual=" + manualHomeFocus
-        + " automatic=" + automaticHomeFocus + " suppressed=" + repeatedHomeFocus;
+        + " automatic=" + automaticHomeFocus + " suppressed=" + repeatedHomeFocus
+        + " merged=" + homeArrival.merged + " delivered=" + homeArrival.dispatched
+        + " cancelled=" + homeArrival.cancelled;
   }
 
   public static boolean repeatedHomeSpeech(
@@ -295,6 +381,7 @@ public class ScreenFeedbackManager
   }
 
   public void onWindowCommand(long started, @Nullable EventId eventId) {
+    cancelHomeArrival();
     windowSpeech.clear();
     if (pipeline.returnFeedback(eventId,
         com.google.android.accessibility.talkback.Feedback.sound(
@@ -337,6 +424,7 @@ public class ScreenFeedbackManager
         return;
       }
       case AccessibilityEvent.TYPE_TOUCH_INTERACTION_START -> {
+        cancelHomeArrival();
         windowSpeech.clear();
         windowCue.cancelCommand();
         userInputTime = event.getEventTime();
@@ -350,6 +438,7 @@ public class ScreenFeedbackManager
 
   /** Records a key press, after which a pane that appears is not taken to be a notification's. */
   public void onKeyPressed(KeyEvent keyEvent) {
+    cancelHomeArrival();
     windowSpeech.clear();
     windowCue.cancelCommand();
     userInputTime = keyEvent.getEventTime();
@@ -397,6 +486,7 @@ public class ScreenFeedbackManager
    * announced, so that its title isn't spoken after the speech the key caused.
    */
   public void onSpeechStoppedByKey(KeyEvent keyEvent) {
+    cancelHomeArrival();
     windowSpeech.clear();
     speechStoppedByKeyTime = keyEvent.getEventTime();
   }
@@ -488,6 +578,9 @@ public class ScreenFeedbackManager
     boolean doFeedback = customHandle(interpretation, eventId);
     long transition = interpretation.getEventStartTime();
     int applicationId = interpretation.getWindowA().getId();
+    if (interpretation.isOriginalEvent() && interpretation.getMainWindowsChanged()) {
+      homeArrival.windowChanged(applicationId);
+    }
     if (interpretation.isOriginalEvent() && interpretation.getMainWindowsChanged()
         && interpretation.isAllowAnnounce()
         && interpretation.getOtherActiveWindow().getId() == WINDOW_ID_NONE

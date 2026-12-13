@@ -96,6 +96,38 @@ public final class FocusEventSourceTest {
     assertEquals(false, NavigationProbe.isNewWebFocus(pivot, next));
   }
 
+  @Test
+  public void webProbeSeparatesOldFocusFromFilteredTargets() {
+    AccessibilityNodeInfoCompat pivot = webNode(1, 1);
+    AccessibilityNodeInfoCompat next = webNode(1, 2);
+    assertEquals(NavigationProbe.WebFocus.SAME, NavigationProbe.classifyWebFocus(pivot, pivot));
+    assertEquals(NavigationProbe.WebFocus.NEW, NavigationProbe.classifyWebFocus(pivot, next));
+    next.setEditable(true);
+    assertEquals(NavigationProbe.WebFocus.EXCLUDED, NavigationProbe.classifyWebFocus(pivot, next));
+    next.setVisibleToUser(false);
+    assertEquals(NavigationProbe.WebFocus.HIDDEN, NavigationProbe.classifyWebFocus(pivot, next));
+    assertEquals(NavigationProbe.WebFocus.FOREIGN,
+        NavigationProbe.classifyWebFocus(pivot, webNode(2, 2)));
+  }
+
+  @Test
+  public void webParentsAreIsolatedAcrossNestedDispatchAndClearedOnFailure() {
+    ThreadLocal<java.util.Map<AccessibilityNodeInfoCompat, AccessibilityNodeInfoCompat>> cache =
+        org.robolectric.util.ReflectionHelpers.getStaticField(
+            com.google.android.accessibility.utils.AccessibilityNodeInfoUtils.class, "webFocusParents");
+    AccessibilityNodeInfoCompat child = webNode(1, 1);
+    AccessibilityNodeInfoCompat parent = webNode(1, 2);
+    assertThrows(IllegalStateException.class, () ->
+        com.google.android.accessibility.utils.AccessibilityNodeInfoUtils.withWebFocusParents(() -> {
+          cache.get().put(child, parent);
+          com.google.android.accessibility.utils.AccessibilityNodeInfoUtils.withWebFocusParents(
+              () -> assertEquals(true, cache.get().isEmpty()));
+          assertEquals(parent, cache.get().get(child));
+          throw new IllegalStateException();
+        }));
+    assertEquals(null, cache.get());
+  }
+
   private static AccessibilityNodeInfoCompat webNode(int windowId, long id) {
     AccessibilityNodeInfo raw = AccessibilityNodeInfo.obtain();
     android.view.accessibility.AccessibilityWindowInfo window =

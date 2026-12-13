@@ -30,6 +30,12 @@ final class NavigationProbe {
   private static final AtomicInteger webCancelled = new AtomicInteger();
   private static final AtomicInteger webNoFocus = new AtomicInteger();
   private static final AtomicInteger webNotNew = new AtomicInteger();
+  private static final AtomicInteger webSame = new AtomicInteger();
+  private static final AtomicInteger webForeign = new AtomicInteger();
+  private static final AtomicInteger webHidden = new AtomicInteger();
+  private static final AtomicInteger webExcluded = new AtomicInteger();
+  private static final AtomicInteger webUnsupported = new AtomicInteger();
+  private static final int WEB_CHECK_MS = 8;
   private static final AtomicInteger webExpired = new AtomicInteger();
   private static final AtomicInteger webWarmTotalMs = new AtomicInteger();
   private static final AtomicInteger failed = new AtomicInteger();
@@ -45,6 +51,8 @@ final class NavigationProbe {
         + " web probes=" + web + " warmed=" + warmed
         + " (cancelled=" + webCancelled + " no_focus=" + webNoFocus
         + " not_new=" + webNotNew + " expired=" + webExpired
+        + " same=" + webSame + " foreign=" + webForeign + " hidden=" + webHidden
+        + " excluded=" + webExcluded + " unsupported=" + webUnsupported
         + " warm_ms=" + webWarmTotalMs + ")"
         + " failures=" + failed;
   }
@@ -62,13 +70,26 @@ final class NavigationProbe {
     return token == active && elapsed >= 0 && elapsed < limit;
   }
 
+  enum WebFocus { NEW, SAME, FOREIGN, HIDDEN, EXCLUDED, UNSUPPORTED }
+
+  static WebFocus classifyWebFocus(
+      AccessibilityNodeInfoCompat start, AccessibilityNodeInfoCompat node) {
+    if (node == null || !node.isAccessibilityFocused() || !node.isVisibleToUser()) {
+      return WebFocus.HIDDEN;
+    }
+    if (start.getWindowId() < 0 || start.getWindowId() != node.getWindowId()
+        || TextUtils.isEmpty(start.getPackageName())
+        || !TextUtils.equals(start.getPackageName(), node.getPackageName())) return WebFocus.FOREIGN;
+    if (node.isPassword() || node.isEditable()
+        || (Build.VERSION.SDK_INT >= 34 && node.unwrap().isAccessibilityDataSensitive())) {
+      return WebFocus.EXCLUDED;
+    }
+    if (node.equals(start)) return WebFocus.SAME;
+    return WebInterfaceUtils.supportsWebActions(node) ? WebFocus.NEW : WebFocus.UNSUPPORTED;
+  }
+
   static boolean isNewWebFocus(AccessibilityNodeInfoCompat start, AccessibilityNodeInfoCompat node) {
-    return node != null && node.isAccessibilityFocused() && node.isVisibleToUser()
-        && !node.isPassword() && !node.isEditable() && !node.equals(start)
-        && start.getWindowId() >= 0 && start.getWindowId() == node.getWindowId()
-        && !TextUtils.isEmpty(start.getPackageName())
-        && TextUtils.equals(start.getPackageName(), node.getPackageName())
-        && WebInterfaceUtils.supportsWebActions(node);
+    return classifyWebFocus(start, node) == WebFocus.NEW;
   }
 
   void web(TalkBackService service, AccessibilityNodeInfoCompat pivot) {
@@ -78,7 +99,7 @@ final class NavigationProbe {
     long started = SystemClock.uptimeMillis();
     AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(pivot);
     web.incrementAndGet();
-    worker.execute(() -> {
+    worker.schedule(() -> {
       AccessibilityNodeInfo focus = null;
       try {
         long preElapsed = SystemClock.uptimeMillis() - started;
@@ -104,8 +125,21 @@ final class NavigationProbe {
           webExpired.incrementAndGet();
           return;
         }
-        if (!isNewWebFocus(copy, AccessibilityNodeInfoCompat.wrap(focus))) {
+        WebFocus result = classifyWebFocus(copy, AccessibilityNodeInfoCompat.wrap(focus));
+        if (result != WebFocus.NEW) {
+          switch (result) {
+            case SAME -> webSame.incrementAndGet();
+            case FOREIGN -> webForeign.incrementAndGet();
+            case HIDDEN -> webHidden.incrementAndGet();
+            case EXCLUDED -> webExcluded.incrementAndGet();
+            case UNSUPPORTED -> webUnsupported.incrementAndGet();
+            default -> {}
+          }
           webNotNew.incrementAndGet();
+          return;
+        }
+        if (!current(token, generation, SystemClock.uptimeMillis() - started, 35)) {
+          webCancelled.incrementAndGet();
           return;
         }
         if (Build.VERSION.SDK_INT >= 33) {
@@ -131,7 +165,7 @@ final class NavigationProbe {
         if (focus != null) focus.recycle();
         copy.recycle();
       }
-    });
+    }, WEB_CHECK_MS, TimeUnit.MILLISECONDS);
   }
 
   void window(TalkBackService service, int previous, long started, EventId eventId) {

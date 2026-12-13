@@ -644,15 +644,23 @@ public class Compositor {
       ttsOutput = scripted;
     }
     boolean queueHomeItem = false;
-    if (event == EVENT_TYPE_VIEW_ACCESSIBILITY_FOCUSED && synthesizeResultNotifier == null
-        && options.sourceNode != null && !options.sourceNode.isPassword()
+    boolean settleHomeItem = false;
+    boolean realFocus = event == EVENT_TYPE_VIEW_ACCESSIBILITY_FOCUSED
+        && synthesizeResultNotifier == null && options.sourceNode != null;
+    AccessibilityFocusEventInterpretation focus = !realFocus || eventInterpretation == null
+        ? null : eventInterpretation.getAccessibilityFocusInterpretation();
+    boolean user = focus != null && focus.getIsNavigateByUser();
+    if (realFocus) {
+      ScreenFeedbackManager.onFocusWindow(options.sourceNode.getWindowId(),
+          user || options.sourceNode.isPassword() || options.sourceNode.isEditable());
+    }
+    if (realFocus && !options.sourceNode.isPassword()
         && !options.sourceNode.isEditable() && !TextUtils.isEmpty(ttsOutput)
         && ScreenFeedbackManager.hasRecentWindowTransition(options.sourceNode.getWindowId())
         && HomeScreenPages.isHomePackage(mContext, options.sourceNode.getPackageName())) {
-      AccessibilityFocusEventInterpretation focus = eventInterpretation == null
-          ? null : eventInterpretation.getAccessibilityFocusInterpretation();
-      boolean user = focus != null && focus.getIsNavigateByUser();
-      if (ScreenFeedbackManager.repeatedHomeSpeech(options.sourceNode.getWindowId(),
+      settleHomeItem = !user && runnable == null
+          && ScreenFeedbackManager.settlingHome(options.sourceNode.getWindowId());
+      if (!settleHomeItem && ScreenFeedbackManager.repeatedHomeSpeech(options.sourceNode.getWindowId(),
           options.sourceNode.hashCode(), ttsOutput, user)) {
         ttsOutput = "";
       } else {
@@ -696,6 +704,20 @@ public class Compositor {
       if (synthesizeResultNotifier != null) {
         addSpeech(ttsOutput, eventId, speechParams, synthesizeResultNotifier);
       } else {
+        if (settleHomeItem) {
+          int window = options.sourceNode.getWindowId();
+          int node = options.sourceNode.hashCode();
+          CharSequence text = ttsOutput;
+          SpeakOptions output = speakOptions;
+          if (ScreenFeedbackManager.deferHomeItem(window, () -> {
+            if (ScreenFeedbackManager.repeatedHomeSpeech(window, node, text, false)) return;
+            if (!ScreenFeedbackManager.firstItemInterruptsWindowName()
+                && ScreenFeedbackManager.hasSpokenWindowTitle(window)) {
+              output.setQueueMode(QUEUE_MODE_QUEUE);
+            }
+            speak(text, eventId, output);
+          })) return;
+        }
         speak(ttsOutput, eventId, speakOptions);
       }
     } else {

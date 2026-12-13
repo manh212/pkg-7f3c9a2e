@@ -1109,43 +1109,120 @@ public class EventFilter {
         || LatencyExperiments.preparePcm());
   }
 
-  private boolean canPrepareWebAudio(AccessibilityNodeInfoCompat pivot, long generation, long changes) {
-    return generation == preparationGeneration && pivot == lastFocusedNode && pivot == focusEventNode
-        && changes == PreparedFocusSpeech.changeCount() && preparationEnabled()
-        && !com.google.android.accessibility.utils.NodeOverrides.hasSource()
-        && LatencyExperiments.preparePcm() && LatencyExperiments.Feature.PCM_ADJACENT.enabled()
-        && pivot.getWindowId() == globalVariables.getCurrentWindowId()
-        && !LatencyExperiments.preparationInputIsActive(16)
-        && !LatencyExperiments.preparationTouchActive(fingerDown.getAsBoolean())
-        && !globalVariables.hasSkipFocusProcessing();
+  private static final int WEB_QUIET_MS = 16;
+  private static final int WEB_READ_MS = 18;
+  private static final int WEB_LIFETIME_MS = 600;
+  private volatile @Nullable WebAudio pendingWeb;
+
+  private static void countWeb(PreparedSpeechWork reason) {
+    Performance.getInstance().onPreparedSpeechWork(reason);
+  }
+
+  public void cancelWebAudio() {
+    WebAudio plan = pendingWeb;
+    if (plan != null) plan.finish(PreparedSpeechWork.WEB_STALE);
   }
 
   private void scheduleWebAudio(AccessibilityNodeInfoCompat pivot, int step) {
     if (step == 0 || !preparationEnabled() || !LatencyExperiments.preparePcm()
         || !LatencyExperiments.Feature.PCM_ADJACENT.enabled() || excludedWebNode(pivot)) return;
-    long generation = preparationGeneration;
-    long changes = PreparedFocusSpeech.changeCount();
-    handler.postDelayed(() -> {
-      if (!canPrepareWebAudio(pivot, generation, changes)) return;
+    cancelWebAudio();
+    WebAudio plan = new WebAudio(pivot, step);
+    pendingWeb = plan;
+    countWeb(PreparedSpeechWork.WEB_PLANNED);
+    handler.postDelayed(plan, 24);
+    handler.postDelayed(plan.expire, WEB_LIFETIME_MS);
+  }
+
+  private final class WebAudio implements Runnable {
+    final AccessibilityNodeInfoCompat pivot;
+    final int step;
+    final long generation = preparationGeneration;
+    final long changes = PreparedFocusSpeech.changeCount();
+    final long expires = SystemClock.uptimeMillis() + WEB_LIFETIME_MS;
+    final Runnable expire = () -> finish(PreparedSpeechWork.WEB_EXPIRED);
+    boolean awaitingRelease;
+    boolean retried;
+
+    WebAudio(AccessibilityNodeInfoCompat pivot, int step) {
+      this.pivot = pivot;
+      this.step = step;
+    }
+
+    void finish(PreparedSpeechWork reason) {
+      if (pendingWeb != this) return;
+      pendingWeb = null;
+      handler.removeCallbacks(this);
+      handler.removeCallbacks(expire);
+      countWeb(reason);
+    }
+
+    boolean ready() {
+      if (pendingWeb != this) return false;
+      if (generation != preparationGeneration || pivot != lastFocusedNode || pivot != focusEventNode
+          || changes != PreparedFocusSpeech.changeCount() || !preparationEnabled()
+          || com.google.android.accessibility.utils.NodeOverrides.hasSource()
+          || !LatencyExperiments.preparePcm() || !LatencyExperiments.Feature.PCM_ADJACENT.enabled()
+          || pivot.getWindowId() != globalVariables.getCurrentWindowId()
+          || globalVariables.hasSkipFocusProcessing()) {
+        finish(PreparedSpeechWork.WEB_STALE);
+        return false;
+      }
+      if (SystemClock.uptimeMillis() >= expires) {
+        finish(PreparedSpeechWork.WEB_EXPIRED);
+        return false;
+      }
+      boolean touching = LatencyExperiments.preparationTouchActive(fingerDown.getAsBoolean())
+          || LatencyExperiments.preparationInputIsActive(0);
+      if (!touching && !LatencyExperiments.preparationInputIsActive(WEB_QUIET_MS)) return true;
+      if (retried) {
+        finish(PreparedSpeechWork.WEB_BUSY);
+        return false;
+      }
+      countWeb(PreparedSpeechWork.WEB_DEFERRED);
+      awaitingRelease = true;
+      if (!touching) released();
+      return false;
+    }
+
+    void released() {
+      if (!awaitingRelease || pendingWeb != this) return;
+      awaitingRelease = false;
+      retried = true;
+      handler.postDelayed(this, WEB_QUIET_MS);
+    }
+
+    @Override
+    public void run() {
+      if (!ready()) return;
+      if (retried) countWeb(PreparedSpeechWork.WEB_RESUMED);
       AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(pivot);
-      long deadline = SystemClock.uptimeMillis() + 18;
+      long deadline = SystemClock.uptimeMillis() + WEB_READ_MS;
       TARGET_READER.execute(() -> {
         String text;
         try {
-          text = adjacentWebText(copy, step, () -> generation != preparationGeneration
+          text = adjacentWebText(copy, step, () -> pendingWeb != this
               || SystemClock.uptimeMillis() >= deadline
-              || LatencyExperiments.preparationInputIsActive(16));
-        } catch (RuntimeException staleNode) {
+              || LatencyExperiments.preparationInputIsActive(WEB_QUIET_MS));
+        } catch (RuntimeException unavailable) {
+          handler.post(() -> finish(PreparedSpeechWork.WEB_READ_FAILED));
           return;
+        } finally {
+          copy.recycle();
         }
-        if (text == null || generation != preparationGeneration) return;
+        if (pendingWeb != this) return;
+        boolean timedOut = SystemClock.uptimeMillis() >= deadline;
         handler.post(() -> {
-          if (canPrepareWebAudio(pivot, generation, changes)) {
-            compositor.prepareWebText(text, generation);
+          if (!ready()) return;
+          if (text == null) {
+            finish(timedOut ? PreparedSpeechWork.WEB_EXPIRED : PreparedSpeechWork.WEB_NO_SIBLING);
+            return;
           }
+          finish(PreparedSpeechWork.WEB_PREPARE_TEXT);
+          compositor.prepareWebText(text, generation);
         });
       });
-    }, 32);
+    }
   }
 
   private static boolean excludedWebNode(AccessibilityNodeInfoCompat node) {
@@ -1167,7 +1244,10 @@ public class EventFilter {
     boolean found = false;
     for (int i = step > 0 ? 0 : count - 1; i >= 0 && i < count; i += step) {
       if (cancelled.getAsBoolean()) return null;
-      AccessibilityNodeInfoCompat node = parent.getChild(i);
+      boolean first = i == (step > 0 ? 0 : count - 1);
+      AccessibilityNodeInfoCompat node = first && count > 3 && BuildVersionUtils.isAtLeastT()
+          ? parent.getChild(i, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS)
+          : parent.getChild(i);
       if (node == null || cancelled.getAsBoolean()) return null;
       if (!found) {
         found = pivot.equals(node) && Objects.equals(pivot.getUniqueId(), node.getUniqueId());
@@ -1179,6 +1259,7 @@ public class EventFilter {
           || !WebInterfaceUtils.supportsWebActions(node) || node.isClickable() || node.isCheckable()
           || node.isSelected() || node.isHeading() || !node.isEnabled()
           || !TextUtils.isEmpty(node.getStateDescription()) || isDynamicTimestampOrProgressNode(node)) {
+        countWeb(PreparedSpeechWork.WEB_FILTERED);
         return null;
       }
       CharSequence text = node.getText();
@@ -1197,6 +1278,7 @@ public class EventFilter {
   }
 
   private void schedulePreparation() {
+    cancelWebAudio();
     preparationGeneration = LatencyExperiments.beginFocusPreparation();
     // Q11 (round 3): a deferred preparation that dies here — focus moved again while it was
     // waiting for touch to end, or for input to go quiet — is counted, so the next round can
@@ -1225,9 +1307,17 @@ public class EventFilter {
   }
 
   public void onTouchInteractionEnded() {
+    if (Looper.myLooper() != handler.getLooper()) {
+      handler.post(this::onTouchInteractionEnded);
+      return;
+    }
+    WebAudio plan = pendingWeb;
+    if (plan != null) plan.released();
     if (waitingForTouchEnd) {
       waitingForTouchEnd = false;
-      handler.post(preparationPass == null ? prepareSwipeTargets : prepareNextSwipeTarget);
+      Runnable resume = preparationPass == null ? prepareSwipeTargets : prepareNextSwipeTarget;
+      handler.removeCallbacks(resume);
+      handler.postDelayed(resume, LatencyExperiments.inputQuietDelay(4));
     }
   }
 

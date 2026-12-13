@@ -101,6 +101,41 @@ class NotificationPaneTest {
     assertFalse(speech.active(7, 1020))
   }
 
+  @Test
+  @org.robolectric.annotation.LooperMode(org.robolectric.annotation.LooperMode.Mode.PAUSED)
+  fun explicitHomeKeepsLastAutomaticItemWithoutExtendingDeadline() {
+    val home = ScreenFeedbackManager.HomeArrival()
+    val output = mutableListOf<String>()
+    val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+    assertFalse(home.offer(1) { output.add("unrequested") })
+    home.start(android.os.SystemClock.uptimeMillis())
+    assertTrue(home.offer(1) { output.add("old") })
+    main.idleFor(30, java.util.concurrent.TimeUnit.MILLISECONDS)
+    assertTrue(home.offer(1) { output.add("middle") })
+    main.idleFor(28, java.util.concurrent.TimeUnit.MILLISECONDS)
+    assertTrue(home.offer(1) { output.add("final") })
+    assertTrue(output.isEmpty())
+    main.idleFor(6, java.util.concurrent.TimeUnit.MILLISECONDS)
+    org.junit.Assert.assertEquals(listOf("final"), output)
+    assertFalse(home.offer(1) { output.add("later") })
+  }
+
+  @Test
+  @org.robolectric.annotation.LooperMode(org.robolectric.annotation.LooperMode.Mode.PAUSED)
+  fun inputNewWindowOrExpiredCommandCannotReplayOldHomeFocus() {
+    val home = ScreenFeedbackManager.HomeArrival()
+    val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+    home.start(android.os.SystemClock.uptimeMillis())
+    assertTrue(home.offer(1) { error("user moved") })
+    home.cancel()
+    home.start(android.os.SystemClock.uptimeMillis())
+    assertTrue(home.offer(2) { error("window changed") })
+    home.windowChanged(3)
+    home.start(android.os.SystemClock.uptimeMillis())
+    main.idleFor(751, java.util.concurrent.TimeUnit.MILLISECONDS)
+    assertFalse(home.offer(2) { error("expired") })
+  }
+
   @Test fun windowCommandCueIsClaimedByOnlyOneMatchingTransition() {
     val cue = ScreenFeedbackManager.WindowCue()
     cue.commanded(1000)

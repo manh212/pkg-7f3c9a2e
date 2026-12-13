@@ -375,6 +375,34 @@ public class NavigationLatencyTest {
   }
 
   @Test
+  public void webPathsKeepRejectedRequestsAndActualAudioResultsSeparate() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.markWeb(gesture);
+    now.set(1007);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_REQUEST);
+    now.set(1013);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_REJECTED);
+    latency.failed(gesture, "not_handled");
+    String failed = report();
+    assertTrue(failed.contains("WEB_PATH uptime=1000 outcome=not_handled request=7 accepted=-1 rejected=13"));
+    assertTrue(failed.contains("submitted=-1 pcm_hit=-1"));
+    latency.reset();
+    now.set(1000);
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.markWeb(gesture);
+    now.set(1008);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_REQUEST);
+    latency.queued(gesture, "private-utterance");
+    latency.cacheResult("private-utterance", true);
+    latency.audio("private-utterance", NavigationLatency.Stage.SOUND_SUBMITTED, 1068);
+    String success = report();
+    assertTrue(success.contains("submitted=68 pcm_hit=1"));
+    assertFalse(success.contains("rejected=13"));
+  }
+
+  @Test
   public void webStagesSeparateStateInterpretationAndFeedbackComputation() {
     latency.start(gesture);
     latency.navigationAction(gesture);

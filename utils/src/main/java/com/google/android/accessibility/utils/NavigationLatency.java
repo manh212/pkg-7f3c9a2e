@@ -318,10 +318,11 @@ final class NavigationLatency {
   }
 
   private record Sample(String app, long[] elapsed, long event, long received, long matched,
-      long start, String outcome) {
+      long start, String outcome, long pcmHit) {
     Sample(Trace trace) {
       this(trace.app, trace.elapsed.clone(), trace.focusEvent, trace.focusReceived,
-          trace.focusMatched, trace.origin.getEventTimeMs(), trace.outcome);
+          trace.focusMatched, trace.origin.getEventTimeMs(), trace.outcome,
+          trace.details.getOrDefault("pcm_cache_hit", -1L));
     }
   }
 
@@ -349,6 +350,19 @@ final class NavigationLatency {
       Statistics stats = entry.getValue();
       logger.log("APP_%s: count=%d p50=%dms p90=%dms max=%dms", entry.getKey(),
           stats.getCount(), stats.getPercentile(50), stats.getPercentile(90), stats.getMaximum());
+    }
+    for (Sample sample : samples) {
+      long[] times = sample.elapsed();
+      if (times[Stage.WEB_REQUEST.ordinal()] < 0 && times[Stage.WEB_FOCUS.ordinal()] < 0) continue;
+      logger.log("WEB_PATH uptime=%d outcome=%s request=%d accepted=%d rejected=%d"
+              + " event=%d received=%d focus=%d state=%d interpreted=%d rule=%d"
+              + " first_pcm=%d submitted=%d pcm_hit=%d",
+          sample.start(), sample.outcome(), times[Stage.WEB_REQUEST.ordinal()],
+          times[Stage.WEB_ACCEPTED.ordinal()], times[Stage.WEB_REJECTED.ordinal()],
+          times[Stage.WEB_EVENT.ordinal()], times[Stage.WEB_RECEIVED.ordinal()],
+          times[Stage.WEB_FOCUS.ordinal()], times[Stage.WEB_STATE.ordinal()],
+          times[Stage.WEB_INTERPRETED.ordinal()], times[Stage.WEB_RULE.ordinal()],
+          times[Stage.FIRST_PCM.ordinal()], times[Stage.SOUND_SUBMITTED.ordinal()], sample.pcmHit());
     }
     for (Sample sample : slow) {
       long[] times = sample.elapsed();

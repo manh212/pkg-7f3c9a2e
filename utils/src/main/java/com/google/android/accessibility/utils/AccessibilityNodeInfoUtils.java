@@ -762,9 +762,43 @@ public class AccessibilityNodeInfoUtils {
     return parsedResourceName[1].replace('_', ' '); // readable View ID text
   }
 
+  private static final ThreadLocal<Map<AccessibilityNodeInfoCompat, AccessibilityNodeInfoCompat>>
+      webFocusParents = new ThreadLocal<>();
+
+  public static void withWebFocusParents(Runnable work) {
+    if (!BuildVersionUtils.isAtLeastT()) {
+      work.run();
+      return;
+    }
+    Map<AccessibilityNodeInfoCompat, AccessibilityNodeInfoCompat> outer = webFocusParents.get();
+    webFocusParents.set(new HashMap<>());
+    try {
+      work.run();
+    } finally {
+      if (outer == null) webFocusParents.remove();
+      else webFocusParents.set(outer);
+    }
+  }
+
+  private static @Nullable AccessibilityNodeInfoCompat webParent(
+      AccessibilityNodeInfoCompat node, int flags) {
+    Map<AccessibilityNodeInfoCompat, AccessibilityNodeInfoCompat> parents = webFocusParents.get();
+    if (parents == null) return node.getParent(flags);
+    AccessibilityNodeInfoCompat parent = parents.get(node);
+    if (parent != null) return AccessibilityNodeInfoCompat.obtain(parent);
+    parent = node.getParent(flags);
+    if (parent != null && parents.size() < 64 && parent.getWindowId() == node.getWindowId()) {
+      parents.put(node, AccessibilityNodeInfoCompat.obtain(parent));
+    }
+    return parent;
+  }
+
   public static boolean isPage(@Nullable AccessibilityNodeInfoCompat node) {
-    @Nullable AccessibilityNodeInfoCompat parent = (node == null) ? null : node.getParent();
-    return (parent != null) && (Role.getRole(parent) == Role.ROLE_PAGER);
+    if (node == null) return false;
+    Map<AccessibilityNodeInfoCompat, AccessibilityNodeInfoCompat> parents = webFocusParents.get();
+    AccessibilityNodeInfoCompat parent = parents == null ? null : parents.get(node);
+    if (parent == null) parent = node.getParent();
+    return parent != null && Role.getRole(parent) == Role.ROLE_PAGER;
   }
 
   public static @Nullable CharSequence getSelectedPageTitle(AccessibilityNodeInfoCompat viewPager) {
@@ -2077,7 +2111,7 @@ public class AccessibilityNodeInfoUtils {
 
     ancestors.add(node);
     TraversalBudget.check();
-    node = webAncestors ? node.getParent(parentFlags) : node.getParent();
+    node = webAncestors ? webParent(node, parentFlags) : node.getParent();
 
     while (node != null) {
       if (!ancestors.add(node)) {
@@ -2095,7 +2129,7 @@ public class AccessibilityNodeInfoUtils {
       }
 
       TraversalBudget.check();
-      node = webAncestors ? node.getParent(parentFlags) : node.getParent();
+      node = webAncestors ? webParent(node, parentFlags) : node.getParent();
     }
 
     return null;
