@@ -36,6 +36,14 @@ public class SimpleTraversalStrategy implements TraversalStrategy {
     bounds.setSpeakingNodesCache(speakingNodes);
   }
 
+  public int cachedIndexOf(AccessibilityNodeInfoCompat parent, AccessibilityNodeInfoCompat child) {
+    return bounds.cachedIndexOf(parent, child);
+  }
+
+  public @Nullable AccessibilityNodeInfoCompat childAt(AccessibilityNodeInfoCompat parent, int index) {
+    return bounds.childAt(parent, index);
+  }
+
   @Override
   public @Nullable AccessibilityNodeInfoCompat findFocus(
       AccessibilityNodeInfoCompat startNode, @SearchDirection int direction) {

@@ -366,6 +366,13 @@ public class Performance {
     }
   }
 
+  public void onNavigationPageScan(EventId eventId, int nodes, boolean local) {
+    if (!recordsNavigationStages()) return;
+    navigationLatency.stage(eventId, NavigationLatency.Stage.PAGE_SCANNED);
+    navigationLatency.note(eventId, "page_nodes", nodes);
+    navigationLatency.note(eventId, "page_local", local ? 1 : 0);
+  }
+
   public void onNavigationDetail(EventId eventId, String name, long value) {
     if (navigationTraceEnabled()) navigationLatency.note(eventId, name, value);
   }

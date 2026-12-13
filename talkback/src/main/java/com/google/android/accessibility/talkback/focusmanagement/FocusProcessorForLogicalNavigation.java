@@ -455,6 +455,7 @@ public class FocusProcessorForLogicalNavigation {
   private void drainOrderQueue() {
     if (orderPending || orderQueue.isEmpty()) return;
     PendingNavigation next = orderQueue.removeFirst();
+    Performance.getInstance().onNavigationStage(next.eventId(), "ORDER_RESUMED");
     dispatchNavigation(next.action(), next.eventId());
     if (!orderPending && !orderQueue.isEmpty()) earlyScrollCheckHandler.post(this::drainOrderQueue);
   }
@@ -975,6 +976,7 @@ public class FocusProcessorForLogicalNavigation {
       Performance.getInstance().onNavigationFailed(eventId, "order_queue_full");
       return false;
     }
+    Performance.getInstance().onNavigationStage(eventId, "ORDER_WAIT");
     orderQueue.addLast(new PendingNavigation(navigationAction, eventId));
     Performance.getInstance().onNavigationDetail(eventId, "order_queue_depth", orderQueue.size());
     return true;
@@ -1005,7 +1007,7 @@ public class FocusProcessorForLogicalNavigation {
       TraversalTreeCache.noteNavigationActivity();
     }
     long[] pivotWork = Performance.getInstance().beginNavigationWork();
-    AccessibilityNodeInfoCompat pivot = getPivotNodeForNavigationAction(navigationAction);
+    AccessibilityNodeInfoCompat pivot = getPivotNodeForNavigationAction(navigationAction, eventId);
     Performance.getInstance().endNavigationWork(eventId, "pivot", pivotWork);
     Performance.getInstance().onNavigationStage(eventId, "PIVOT_READY");
     if (pivot == null) {
@@ -1031,15 +1033,20 @@ public class FocusProcessorForLogicalNavigation {
     }
     if (batchWaiting && isMoveToNextOrPreviousItem(navigationAction)
         && !deferredNavigations.isEmpty() && !ScreenElements.isShowing()) {
-      AccessibilityNodeInfoCompat root = AccessibilityNodeInfoUtils.getRoot(pivot);
+      AccessibilityNodeInfoCompat root = TraversalTreeCache.rootFor(pivot);
+      if (root == null) root = AccessibilityNodeInfoUtils.getRoot(pivot);
       OrderedTraversalStrategy order = root == null ? null : TraversalTreeCache.get(root, pivot);
       if (order != null && !order.missesChildren()) {
         Pair<NavigationAction, EventId> next;
+        AccessibilityNodeInfoCompat lookahead = null;
+        long revision = TraversalTreeCache.revision();
         while ((next = deferredNavigations.peek()) != null && navigationAction.equals(next.first)) {
-          AccessibilityNodeInfoCompat intermediate = nextInSwipeBatch(pivot, navigationAction, order);
-          if (intermediate == null || nextInSwipeBatch(intermediate, next.first, order) == null) {
-            break;
-          }
+          AccessibilityNodeInfoCompat intermediate =
+              lookahead != null ? lookahead : nextInSwipeBatch(pivot, navigationAction, order);
+          if (intermediate == null) break;
+          lookahead = nextInSwipeBatch(intermediate, next.first, order);
+          if (lookahead == null || revision != TraversalTreeCache.revision()) break;
+          Performance.getInstance().onNavigationFailed(eventId, "scroll_coalesced");
           Performance.getInstance().onNavigationStage(next.second, "SCROLL_RESUMED");
           deferredNavigations.remove();
           pivot = intermediate;
@@ -1301,6 +1308,11 @@ public class FocusProcessorForLogicalNavigation {
   @VisibleForTesting
   AccessibilityNodeInfoCompat getPivotNodeForNavigationAction(
       NavigationAction navigationAction) {
+    return getPivotNodeForNavigationAction(navigationAction, null);
+  }
+
+  private @Nullable AccessibilityNodeInfoCompat getPivotNodeForNavigationAction(
+      NavigationAction navigationAction, @Nullable EventId eventId) {
     // While the saved reading order holds the focused node, Android's cached copy of the node is
     // current: nothing that could change the window has happened since the order was read from the
     // app. So the focus monitor need not ask the app for the node again then.
@@ -1314,28 +1326,19 @@ public class FocusProcessorForLogicalNavigation {
             recoverLostPivot ? false : navigationAction.useInputFocusAsPivotIfEmpty,
             /* requireEditable= */ false,
             /* isCurrent= */ Filter.node(TraversalTreeCache::holds));
+    Performance.getInstance().onNavigationStage(eventId, "FOCUS_LOOKUP");
+    PivotRecovery recovery = null;
     if (pivot != null
         && pivot.isScrollable()
         && isMoveToNextOrPreviousItem(navigationAction)
         && focusFellToListAfterNavigation(pivot)) {
       // The list itself has focus because the item focused in it went away: go on from the item's
       // place rather than from the list, which a swipe leaves at once.
-      AccessibilityNodeInfoCompat recovered = recoverLostListPivot(navigationAction);
+      recovery = new PivotRecovery(navigationAction, eventId);
+      AccessibilityNodeInfoCompat recovered = recovery.recover();
       if (recovered != null) {
         pivot = recovered;
       }
-    }
-    if (pivot == null && navigationAction.useInputFocusAsPivotIfEmpty) {
-      // Focus lost in a list that was just navigated, such as an item drawn again or scrolled away,
-      // goes on from its place: a text field with input focus, such as a chat's message field,
-      // would otherwise take over and every item between would be skipped.
-      // Adapted from SandFly: Meridian's getAccessibilityFocus above already falls back to input
-      // focus, so the getAccessibilityFocus(true) retry is left out; only the recovery from the
-      // last navigation's place is added here.
-      pivot =
-          isMoveToNextOrPreviousItem(navigationAction)
-              ? recoverLostListPivot(navigationAction)
-              : null;
     }
 
     // The focus monitor can return Android's cached copy of a node that was just removed, so check
@@ -1350,7 +1353,10 @@ public class FocusProcessorForLogicalNavigation {
       // Focus lost in a list that was just navigated, such as an item drawn again or scrolled
       // away, goes on from its place: a text field with input focus, such as a chat's message
       // field, would otherwise take over and every item between would be skipped.
-      pivot = recoverLostListPivot(navigationAction);
+      if (recovery == null) {
+        recovery = new PivotRecovery(navigationAction, eventId);
+        pivot = recovery.recover();
+      }
       if (pivot == null) {
         pivot =
             accessibilityFocusMonitor.getAccessibilityFocus(
@@ -1435,11 +1441,12 @@ public class FocusProcessorForLogicalNavigation {
     // blocked ad slot collapsing, does this. Starting from the window root would send the user
     // back to the top of the page, so carry on from the node nearest where the last navigation
     // started instead.
-    AccessibilityNodeInfoCompat nearest =
-        (root == null)
-            ? null
-            : TraversalTreeCache.pivotAfterRemoval(
-                root, goesForward(navigationAction), lastFocusedNode());
+    AccessibilityNodeInfoCompat nearest = null;
+    if (root != null) {
+      nearest = recovery != null && recovery.canReuse(root)
+          ? recovery.nearest()
+          : TraversalTreeCache.pivotAfterRemoval(root, goesForward(navigationAction), lastFocusedNode());
+    }
     if (nearest != null && nearest.refresh()) {
       pivot = nearest;
     } else {
@@ -1469,12 +1476,6 @@ public class FocusProcessorForLogicalNavigation {
   /** How recent the last navigation in a window must be for its place to stand in for lost focus. */
   private static final long LOST_PIVOT_MS = 10_000;
 
-  /**
-   * Returns the node to go on from when focus was lost in the active window just after navigation
-   * there, from the place the last navigation started, or null.
-   */
-  // NOTE: this Javadoc belongs to recoverLostListPivot below; SandFly's commit left it above
-  // goesForward, and the port keeps SandFly's layout verbatim.
   /** Whether {@code navigationAction} moves forward in reading order. */
   private boolean goesForward(NavigationAction navigationAction) {
     if (navigationAction.searchDirection == TraversalStrategy.SEARCH_FOCUS_UNKNOWN) {
@@ -1497,48 +1498,69 @@ public class FocusProcessorForLogicalNavigation {
     return record == null ? null : record.getFocusedNode();
   }
 
-  private @Nullable AccessibilityNodeInfoCompat recoverLostListPivot(
-      NavigationAction navigationAction) {
-    AccessibilityNodeInfoCompat root = AccessibilityServiceCompatUtils.getRootInActiveWindow(service);
-    if (root == null) {
-      return null;
+  private final class PivotRecovery {
+    private final NavigationAction action;
+    private final @Nullable EventId eventId;
+    private final long revision = TraversalTreeCache.revision();
+    private final @Nullable AccessibilityNodeInfoCompat root =
+        AccessibilityServiceCompatUtils.getRootInActiveWindow(service);
+    private boolean searched;
+    private @Nullable AccessibilityNodeInfoCompat result;
+
+    PivotRecovery(NavigationAction action, @Nullable EventId eventId) {
+      this.action = action;
+      this.eventId = eventId;
     }
-    int windowId = root.getWindowId();
-    boolean recent = TraversalTreeCache.continuesAfterScrolledAway(windowId);
-    if (!recent && actorState != null && actorState.getFocusHistory() != null) {
-      FocusActionRecord record = actorState.getFocusHistory().getLastFocusActionRecord();
-      int sourceAction =
-          record != null ? record.getExtraInfo().sourceAction : FocusActionInfo.UNKNOWN;
-      recent =
-          record != null
-              && (sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
-                  || sourceAction == FocusActionInfo.TOUCH_EXPLORATION
-                  || sourceAction == FocusActionInfo.ENSURE_ON_SCREEN)
-              && record.getFocusedNode().getWindowId() == windowId
-              && SystemClock.uptimeMillis() - record.getActionTime() < LOST_PIVOT_MS;
+
+    boolean canReuse(AccessibilityNodeInfoCompat current) {
+      return revision == TraversalTreeCache.revision() && current.equals(root);
     }
-    if (!recent) {
-      return null;
+
+    @Nullable AccessibilityNodeInfoCompat nearest() {
+      if (!searched && root != null) {
+        searched = true;
+        result = TraversalTreeCache.pivotAfterRemoval(root, goesForward(action), lastFocusedNode());
+        Performance.getInstance().onNavigationStage(eventId, "PIVOT_SEARCH");
+      }
+      return result;
     }
-    AccessibilityNodeInfoCompat lastNode = lastFocusedNode();
-    AccessibilityNodeInfoCompat nearest =
-        TraversalTreeCache.pivotAfterRemoval(root, goesForward(navigationAction), lastNode);
-    if (nearest == null || !nearest.refresh()) {
-      // Khi ứng dụng (ví dụ trình phát thoại Telegram) làm mới giao diện làm rớt cờ
-      // accessibilityFocused nhưng node tin nhắn hiện tại vẫn hiển thị, dùng trực tiếp lastNode
-      // làm điểm tựa để vuốt sang tin nhắn kế tiếp thay vì rơi về đầu màn hình và lặp 2 tin nhắn.
-      if (lastNode != null
-          && lastNode.refresh()
-          && lastNode.isVisibleToUser()
-          && lastNode.getWindowId() == windowId
-          && AccessibilityNodeInfoUtils.shouldFocusNode(lastNode)) {
-        nearest = lastNode;
-      } else {
+
+    @Nullable AccessibilityNodeInfoCompat recover() {
+      if (root == null) {
         return null;
       }
+      int windowId = root.getWindowId();
+      boolean recent = TraversalTreeCache.continuesAfterScrolledAway(windowId);
+      if (!recent && actorState != null && actorState.getFocusHistory() != null) {
+        FocusActionRecord record = actorState.getFocusHistory().getLastFocusActionRecord();
+        int sourceAction =
+            record != null ? record.getExtraInfo().sourceAction : FocusActionInfo.UNKNOWN;
+        recent =
+            record != null
+                && (sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
+                    || sourceAction == FocusActionInfo.TOUCH_EXPLORATION
+                    || sourceAction == FocusActionInfo.ENSURE_ON_SCREEN)
+                && record.getFocusedNode().getWindowId() == windowId
+                && SystemClock.uptimeMillis() - record.getActionTime() < LOST_PIVOT_MS;
+      }
+      if (!recent) {
+        return null;
+      }
+      AccessibilityNodeInfoCompat last = lastFocusedNode();
+      if (!TraversalTreeCache.continuesAfterScrolledAway(windowId) && last != null
+          && last.getWindowId() == windowId && !WebInterfaceUtils.supportsWebActions(last)) {
+        AccessibilityNodeInfoCompat check = AccessibilityNodeInfoCompat.obtain(last);
+        if (check.refresh() && check.isAccessibilityFocused() && check.isVisibleToUser()
+            && !check.isScrollable() && AccessibilityNodeInfoUtils.shouldFocusNode(check)) {
+          return check;
+        }
+      }
+      AccessibilityNodeInfoCompat candidate = nearest();
+      if (candidate != null && candidate.refresh()) return candidate;
+      if (last != null && last.refresh() && last.isVisibleToUser() && last.getWindowId() == windowId
+          && AccessibilityNodeInfoUtils.shouldFocusNode(last)) return last;
+      return null;
     }
-    LogUtils.i(TAG, "No focus to move from; going on from the place of the last navigation.");
-    return nearest;
   }
 
   /**
@@ -2841,7 +2863,7 @@ public class FocusProcessorForLogicalNavigation {
           Performance.getInstance().onNavigationDetail(eventId, "order_async_fallback",
               result == AsyncTraversalOrder.Result.READY ? 0 : 1);
           AccessibilityNodeInfoCompat resumePivot = result == AsyncTraversalOrder.Result.READY
-              ? savedPivot : getPivotNodeForNavigationAction(navigationAction);
+              ? savedPivot : getPivotNodeForNavigationAction(navigationAction, eventId);
           if (resumePivot != null && resumePivot.getWindowId() != savedPivot.getWindowId()) {
             discardWaitingNavigations();
             Performance.getInstance().onNavigationFailed(eventId, "order_window_changed");
@@ -2925,9 +2947,9 @@ public class FocusProcessorForLogicalNavigation {
             ? new TraversalStrategyUtils.EdgeSearch(
                 Filter.node(node -> isWebViewToEnter(node, navigationAction)))
             : null;
+    AccessibilityNodeInfoCompat revealedTarget = null;
     if (!revealingOffscreen) {
-      @RevealResult
-      int scroll = scrollAtEdge(
+      EdgeScroll scroll = scrollAtEdge(
           pivot,
           ignoreDescendantsOfPivot,
           navigationAction,
@@ -2935,17 +2957,30 @@ public class FocusProcessorForLogicalNavigation {
           reusableWindowTraversalStrategy(traversalStrategy, rootNode, pivot),
           edgeSearch,
           eventId);
-      if (scroll == REVEAL_SHOWN) {
-        revealingOffscreen = true;
-        try {
-          return navigateToDefaultOrMacroGranularityTarget(
-              pivot, ignoreDescendantsOfPivot, navigationAction, htmlActionFailed, eventId);
-        } finally {
-          revealingOffscreen = false;
+      Performance.getInstance().onNavigationStage(eventId, "EDGE_CHECKED");
+      if (scroll.result() == REVEAL_MOVED) return true;
+      if (scroll.result() == REVEAL_SHOWN) {
+        AccessibilityNodeInfoCompat next = scroll.next();
+        if (next != null && canUseLiveOrder && !readingWindowAgain && !ignoreDescendantsOfPivot
+            && !htmlActionFailed && !ScreenElements.isShowing()
+            && TraversalTreeCache.canUseLocalOrder(pivot.getWindowId())
+            && !LocalTraversalOrder.isCompose(pivot) && !LocalTraversalOrder.isCompose(next)
+            && !WebInterfaceUtils.supportsWebActions(next)
+            && OffscreenContent.confirmedNeighbor(
+                traversalStrategy, pivot, next, logicalDirection == SEARCH_FOCUS_FORWARD)
+            && composeNodeFilter(navigationAction.targetType, new HashMap<>()).accept(next)) {
+          revealedTarget = next;
+          traversalStrategy = new SimpleTraversalStrategy();
+          Performance.getInstance().onNavigationStage(eventId, "PAGE_NEIGHBOR");
+        } else {
+          revealingOffscreen = true;
+          try {
+            return navigateToDefaultOrMacroGranularityTarget(
+                pivot, ignoreDescendantsOfPivot, navigationAction, htmlActionFailed, eventId);
+          } finally {
+            revealingOffscreen = false;
+          }
         }
-      }
-      if (scroll == REVEAL_MOVED) {
-        return true;
       }
     }
 
@@ -2998,6 +3033,8 @@ public class FocusProcessorForLogicalNavigation {
       if (linkIndex >= 0) {
         navigationResult = NavigationResult.create(pivot);
         navigationResult.setLinkIndex(linkIndex);
+      } else if (revealedTarget != null) {
+        navigationResult = NavigationResult.create(revealedTarget);
       } else {
         navigationResult =
             findTargetFromNativeElement(
@@ -3010,6 +3047,7 @@ public class FocusProcessorForLogicalNavigation {
                 eventId);
       }
     }
+    Performance.getInstance().onNavigationStage(eventId, "TARGET_SEARCHED");
     if (navigationResult.shouldSkipNavigation()) {
       if (navigationResult.isWebElement()) {
         reachEdge = false;
@@ -3159,6 +3197,10 @@ public class FocusProcessorForLogicalNavigation {
                 /* linkIndex= */ -1,
                 columnWrap(pivot, target, navigationAction, logicalDirection),
                 eventId);
+        if (!focused && revealedTarget != null) {
+          return retryWithFreshOrder(
+              pivot, ignoreDescendantsOfPivot, navigationAction, htmlActionFailed, eventId);
+        }
         if (!focused && usedSavedTree) {
           // The app might have removed the target before its change event reached us, so try
           // again with a new tree.
@@ -3631,10 +3673,10 @@ public class FocusProcessorForLogicalNavigation {
     int logicalDirection =
         TraversalStrategyUtils.getLogicalDirection(
             searchDirection, WindowUtils.isScreenLayoutRTL(service));
-    AccessibilityWindowInfo currentWindow = AccessibilityNodeInfoUtils.getWindow(pivot.unwrap());
-    AccessibilityNodeInfoCompat anchorNode = AccessibilityWindowInfoUtils.getAnchor(currentWindow);
-    if (navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
-        && logicalDirection == TraversalStrategy.SEARCH_FOCUS_FORWARD
+    if (navigationAction.targetType != NavigationTarget.TARGET_DEFAULT) {
+      return NavigationResult.create(NavigationResult.Type.EMPTY);
+    }
+    if (logicalDirection == TraversalStrategy.SEARCH_FOCUS_FORWARD
         && Role.getRole(pivot) == Role.ROLE_EDIT_TEXT) {
       // Set the target to the initial focus node of the anchored window.
       AccessibilityWindowInfo anchoredWindow =
@@ -3646,14 +3688,16 @@ public class FocusProcessorForLogicalNavigation {
             TraversalStrategyUtils.findFirstFocusInNodeTree(
                 traversalStrategy, rootNode, searchDirection, nodeFilter);
       }
-    } else if (navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
-        && isNavigationResultEmpty
-        && anchorNode != null
-        && Role.getRole(anchorNode) == Role.ROLE_EDIT_TEXT) {
+    } else if (isNavigationResultEmpty) {
+      AccessibilityWindowInfo currentWindow = AccessibilityNodeInfoUtils.getWindow(pivot.unwrap());
+      AccessibilityNodeInfoCompat anchorNode = AccessibilityWindowInfoUtils.getAnchor(currentWindow);
+      if (anchorNode == null || Role.getRole(anchorNode) != Role.ROLE_EDIT_TEXT) {
+        return NavigationResult.create(NavigationResult.Type.EMPTY);
+      }
       // Return talkback-focus to the parent-window.
       if (logicalDirection == TraversalStrategy.SEARCH_FOCUS_BACKWARD) {
         // Set the target back to the anchor node.
-        target = AccessibilityWindowInfoUtils.getAnchor(currentWindow);
+        target = anchorNode;
       } else if (logicalDirection == TraversalStrategy.SEARCH_FOCUS_FORWARD) {
         // Set the target to the next traversal node of the anchor node.
         rootNode = AccessibilityNodeInfoUtils.getRoot(anchorNode);
@@ -4605,24 +4649,15 @@ public class FocusProcessorForLogicalNavigation {
   private @RevealResult int revealNextOffscreenItem(
       @NonNull AccessibilityNodeInfoCompat scrollable,
       @NonNull AccessibilityNodeInfoCompat pivot,
-      @SearchDirection int logicalDirection,
+      OffscreenContent.@Nullable Ahead ahead,
       EventId eventId) {
-    if (!BuildVersionUtils.isAtLeastU()
-        || scrollable.equals(pivot)
-        || !OffscreenContent.keepsAllContent(scrollable)
-        || (logicalDirection != SEARCH_FOCUS_FORWARD && logicalDirection != SEARCH_FOCUS_BACKWARD)) {
-      return REVEAL_NONE;
-    }
-    long[] work = Performance.getInstance().beginNavigationWork();
-    OffscreenContent.Ahead ahead =
-        OffscreenContent.findAhead(scrollable, pivot, logicalDirection == SEARCH_FOCUS_FORWARD);
-    Performance.getInstance().endNavigationWork(eventId, "offscreen_search", work);
     if (ahead == null) {
       return REVEAL_NONE;
     }
     AccessibilityNodeInfoCompat next = ahead.next();
     Rect pivotBefore = new Rect();
     pivot.getBoundsInScreen(pivotBefore);
+    Performance.getInstance().onNavigationStage(eventId, "PAGE_REQUEST");
     if (!showOnScreen(ahead.pageEnd(), eventId)) {
       return REVEAL_NONE;
     }
@@ -4644,7 +4679,9 @@ public class FocusProcessorForLogicalNavigation {
     if (pivotAfter.equals(pivotBefore)) {
       return REVEAL_NONE;
     }
-    return next.refresh() && next.isVisibleToUser() ? REVEAL_SHOWN : REVEAL_MOVED;
+    if (!next.refresh() || !next.isVisibleToUser()) return REVEAL_MOVED;
+    Performance.getInstance().onNavigationStage(eventId, "PAGE_VISIBLE");
+    return REVEAL_SHOWN;
   }
 
   private boolean showOnScreen(AccessibilityNodeInfoCompat node, EventId eventId) {
@@ -4901,11 +4938,16 @@ public class FocusProcessorForLogicalNavigation {
     return (node.isFocusable() || node.isClickable()) && (hasLabel || node.getChildCount() == 0);
   }
 
+  private record EdgeScroll(@RevealResult int result, @Nullable AccessibilityNodeInfoCompat next) {
+    static final EdgeScroll NONE = new EdgeScroll(REVEAL_NONE, null);
+    static final EdgeScroll MOVED = new EdgeScroll(REVEAL_MOVED, null);
+  }
+
   /**
    * Tries to perform scroll if the pivot is at the edge of a scrollable container and suitable
    * autoscroll.
    */
-  private @RevealResult int scrollAtEdge(
+  private EdgeScroll scrollAtEdge(
       @NonNull AccessibilityNodeInfoCompat pivot,
       boolean ignoreDescendantsOfPivot,
       NavigationAction navigationAction,
@@ -4915,13 +4957,13 @@ public class FocusProcessorForLogicalNavigation {
       EventId eventId) {
     if (!navigationAction.shouldScroll) {
       LogUtils.v(TAG, "autoScrollAtEdge returns due to shouldScroll is false");
-      return REVEAL_NONE;
+      return EdgeScroll.NONE;
     }
     if (WebInterfaceUtils.supportsWebActions(pivot)) {
       // Do not autoScrollAtEdge on web node because autoScrollAtEdge relies on TraversalStrategy
       // but web nodes aren't in the traversal tree.
       LogUtils.v(TAG, "autoScrollAtEdge returns due to pivot is web node");
-      return REVEAL_NONE;
+      return EdgeScroll.NONE;
     }
 
     // Allow the pivot node itself being the scrollable container. This may happen when the
@@ -4934,7 +4976,7 @@ public class FocusProcessorForLogicalNavigation {
             /* includeSelf= */ true,
             WindowUtils.isScreenLayoutRTL(service));
     if (scrollableNodeInfo == null) {
-      return REVEAL_NONE;
+      return EdgeScroll.NONE;
     }
     AccessibilityNodeInfoCompat scrollableNode = scrollableNodeInfo.getNode();
 
@@ -4942,16 +4984,16 @@ public class FocusProcessorForLogicalNavigation {
         && navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
         && TraversalStrategyUtils.isLogicalDirection(navigationAction.searchDirection)
         && HomeScreenPages.isWorkspace(service, scrollableNode)) {
-      return REVEAL_NONE;
+      return EdgeScroll.NONE;
     }
 
     if (!autoSwitchPage && isPager(scrollableNode)) {
-      return REVEAL_NONE;
+      return EdgeScroll.NONE;
     }
 
     // Don't try to scroll the pivot when ignoring all descendants from the pivot.
     if (scrollableNode.equals(pivot) && ignoreDescendantsOfPivot) {
-      return REVEAL_NONE;
+      return EdgeScroll.NONE;
     }
 
     // No need to scroll if the pivot is not at the edge of the scrollable container.
@@ -4966,7 +5008,7 @@ public class FocusProcessorForLogicalNavigation {
             ? base -> CollapseEngine.composeNodeFilter(service, base)
             : null,
         edgeSearch)) {
-      return REVEAL_NONE;
+      return EdgeScroll.NONE;
     }
 
     if (edgeSearch != null) {
@@ -4975,35 +5017,40 @@ public class FocusProcessorForLogicalNavigation {
 
     // A scroll view lays out all of its content, so when nothing after the pivot is off screen,
     // as with one long text, scrolling it only delays the move out of it.
+    OffscreenContent.Ahead ahead = null;
     if ((logicalDirection == SEARCH_FOCUS_FORWARD || logicalDirection == SEARCH_FOCUS_BACKWARD)
-        && OffscreenContent.keepsAllContent(scrollableNode)
-        && OffscreenContent.hasNothingAhead(
-            scrollableNode,
-            pivot,
-            logicalDirection == SEARCH_FOCUS_FORWARD,
-            WindowUtils.isScreenLayoutRTL(service))) {
-      LogUtils.d(TAG, "autoScrollAtEdge: nothing after the pivot is off screen; not scrolling.");
-      return REVEAL_NONE;
+        && !scrollableNode.equals(pivot) && OffscreenContent.keepsAllContent(scrollableNode)) {
+      boolean reveal = BuildVersionUtils.isAtLeastU() && isMoveToNextOrPreviousItem(navigationAction);
+      long[] work = Performance.getInstance().beginNavigationWork();
+      Performance.getInstance().onNavigationStage(eventId, "PAGE_SCAN");
+      OffscreenContent.Edge edge = OffscreenContent.inspect(scrollableNode, pivot,
+          logicalDirection == SEARCH_FOCUS_FORWARD, WindowUtils.isScreenLayoutRTL(service), reveal,
+          windowOrderedStrategy);
+      Performance.getInstance().endNavigationWork(eventId, "offscreen_search", work);
+      Performance.getInstance().onNavigationPageScan(eventId, edge.nodesRead(), edge.local());
+      if (edge.nothingAhead()) return EdgeScroll.NONE;
+      ahead = edge.ahead();
     }
 
     if (navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
         // A heading or button can be many screens away, which only auto-scrolling reaches.
         && navigationAction.targetType == NavigationTarget.TARGET_DEFAULT) {
       @RevealResult
-      int reveal = revealNextOffscreenItem(scrollableNode, pivot, logicalDirection, eventId);
+      int reveal = revealNextOffscreenItem(scrollableNode, pivot, ahead, eventId);
       if (reveal != REVEAL_NONE) {
-        return reveal;
+        return reveal == REVEAL_SHOWN && ahead != null
+            ? new EdgeScroll(REVEAL_SHOWN, ahead.next()) : EdgeScroll.MOVED;
       }
       @RevealResult
       int attachedReveal =
           revealNextAttachedListItem(
               scrollableNodeInfo, pivot, navigationAction, logicalDirection, eventId);
       if (attachedReveal != REVEAL_NONE) {
-        return attachedReveal;
+        return new EdgeScroll(attachedReveal, null);
       }
     }
     if (tryIndexedRowMove(scrollableNodeInfo, pivot, navigationAction, logicalDirection, eventId)) {
-      return REVEAL_MOVED;
+      return EdgeScroll.MOVED;
     }
     boolean scrolled = autoScroll(scrollableNodeInfo, pivot, navigationAction, eventId);
     if (!scrolled) {
@@ -5013,7 +5060,7 @@ public class FocusProcessorForLogicalNavigation {
           scrollableNode.getClassName(),
           scrollableNode.getViewIdResourceName());
     }
-    return scrolled ? REVEAL_MOVED : REVEAL_NONE;
+    return scrolled ? EdgeScroll.MOVED : EdgeScroll.NONE;
   }
 
   /**

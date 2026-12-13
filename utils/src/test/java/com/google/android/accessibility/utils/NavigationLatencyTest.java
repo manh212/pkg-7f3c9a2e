@@ -29,6 +29,44 @@ public class NavigationLatencyTest {
   }
 
   @Test
+  public void peakSurvivesRecentWindowWithoutChangingRecentCounts() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.stage(gesture, NavigationLatency.Stage.ORDER_WAIT);
+    now.set(1006);
+    latency.stage(gesture, NavigationLatency.Stage.ORDER_RESUMED);
+    now.set(1009);
+    latency.stage(gesture, NavigationLatency.Stage.PAGE_SCAN);
+    now.set(1492);
+    latency.stage(gesture, NavigationLatency.Stage.PAGE_SCANNED);
+    latency.note(gesture, "page_nodes", 241);
+    latency.note(gesture, "page_local", 0);
+    latency.queued(gesture, "peak");
+    latency.audio("peak", NavigationLatency.Stage.SOUND_SUBMITTED, 2106);
+    String first = report();
+    assertTrue(first.contains("NAV_DELAY uptime=1000"));
+    assertEquals(first.indexOf("NAV_DELAY uptime=1000"), first.lastIndexOf("NAV_DELAY uptime=1000"));
+    for (int i = 0; i < 260; i++) {
+      long start = 3000L + 200L * i;
+      now.set(start);
+      EventId next = new EventId(start, Performance.EVENT_TYPE_GESTURE,
+          AccessibilityService.GESTURE_SWIPE_RIGHT);
+      latency.start(next);
+      latency.navigationAction(next);
+      latency.queued(next, "u" + i);
+      latency.audio("u" + i, NavigationLatency.Stage.SOUND_SUBMITTED, start + 105);
+    }
+    String output = report();
+    assertTrue(output.contains("NAV_DELAY uptime=1000 "));
+    assertTrue(output.contains("page_scan=9 page_scanned=492"));
+    assertTrue(output.contains("page_nodes=241 page_local=0"));
+    assertTrue(output.contains("order_wait_ms=6 scroll_wait_ms=-1"));
+    assertTrue(output.contains("APP_ALL_WITHOUT_GOOGLE/SOUND_SUBMITTED: count=256"));
+    latency.reset();
+    assertFalse(report().contains("NAV_DELAY"));
+  }
+
+  @Test
   public void exportSeparatesDeliveryFromMatchingAndKeepsIncompleteSwipes() {
     latency.start(gesture);
     latency.navigationAction(gesture);

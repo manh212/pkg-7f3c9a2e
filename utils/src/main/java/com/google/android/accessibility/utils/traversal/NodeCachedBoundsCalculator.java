@@ -66,6 +66,17 @@ public class NodeCachedBoundsCalculator {
     }
   }
 
+  int cachedIndexOf(AccessibilityNodeInfoCompat parent, AccessibilityNodeInfoCompat child) {
+    List<AccessibilityNodeInfoCompat> cached = getChildOrder(parent);
+    return cached != null && cached.size() == parent.getChildCount() ? cached.indexOf(child) : -1;
+  }
+
+  @Nullable AccessibilityNodeInfoCompat childAt(AccessibilityNodeInfoCompat parent, int index) {
+    List<AccessibilityNodeInfoCompat> cached = fetchedChildren.get(parent);
+    if (cached != null && cached.size() == parent.getChildCount()) return cached.get(index);
+    return parent.getChild(index);
+  }
+
   /**
    * Fetches and caches non-null children of {@code node} for the lifetime of this calculator so
    * {@link #fetchBound} and {@link ReorderedChildrenIterator} never issue duplicate

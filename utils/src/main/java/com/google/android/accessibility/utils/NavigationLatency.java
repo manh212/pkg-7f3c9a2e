@@ -21,15 +21,21 @@ final class NavigationLatency {
     SCROLL_DEFERRED, SCROLL_RESUMED, SCROLL_TARGET, HAPTIC_SENT, CUE_SUBMITTED, CUE_POOL_ACCEPTED,
     FIRST_SOUND_PCM, SOUND_SUBMITTED, SOUND_HEARD, CUE_REQUEST, CUE_DISPATCHED,
     WEB_CONTINUED, WEB_NEXT_EVENT, WEB_NEXT_RECEIVED, WEB_DISPATCH,
-    REVEAL_REQUEST, REVEAL_VISIBLE, REVEAL_FALLBACK, FOCUS_REQUEST
+    REVEAL_REQUEST, REVEAL_VISIBLE, REVEAL_FALLBACK, FOCUS_REQUEST,
+    FOCUS_LOOKUP, PIVOT_SEARCH, EDGE_CHECKED, TARGET_SEARCHED,
+    PAGE_SCAN, PAGE_SCANNED, PAGE_REQUEST, PAGE_VISIBLE, PAGE_NEIGHBOR,
+    ORDER_WAIT, ORDER_RESUMED
   }
   private static final Stage[] STAGES = Stage.values();
   private static final Stage[] APP_STAGES = {
+    Stage.PIVOT_READY, Stage.ORDER_READY, Stage.FOCUS_REQUEST,
     Stage.ACTION_RESULT, Stage.RESPONSE, Stage.COMPOSED, Stage.FIRST_SOUND_PCM,
     Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD
   };
   private static final int RECENT_NAVIGATIONS = 256;
   private final ArrayDeque<Trace> recent = new ArrayDeque<>();
+  private static final int MAX_PEAKS = 4;
+  private final List<Trace> peaks = new ArrayList<>(MAX_PEAKS);
   private static final int MAX_LINKS = 1024;
   private final LongSupplier clock;
   private final Map<EventId, Trace> events = boundedMap();
@@ -305,6 +311,14 @@ final class NavigationLatency {
     String label = trace.gestureLabel;
     increment(statistics, label, stage, elapsed);
     if (trace.navigation) {
+      if (stage == Stage.SOUND_SUBMITTED && elapsed >= 100) {
+        int rank = 0;
+        while (rank < peaks.size() && peaks.get(rank).elapsed[stage.ordinal()] > elapsed) rank++;
+        if (rank < MAX_PEAKS) {
+          if (peaks.size() == MAX_PEAKS) peaks.remove(MAX_PEAKS - 1);
+          peaks.add(rank, trace);
+        }
+      }
       boolean webStage = stage == Stage.WEB_REQUEST || stage == Stage.WEB_ACCEPTED
           || stage == Stage.WEB_REJECTED || stage == Stage.WEB_EVENT
           || stage == Stage.WEB_RECEIVED || stage == Stage.WEB_FOCUS
@@ -329,15 +343,24 @@ final class NavigationLatency {
   }
 
   private record Sample(String app, long[] elapsed, long event, long received, long matched,
-      long start, String outcome, long pcmHit) {
+      long start, String outcome, long pcmHit, long pageNodes, long pageLocal) {
+    long waitTime(Stage start, Stage end) {
+      long from = elapsed[start.ordinal()];
+      long to = elapsed[end.ordinal()];
+      return from >= 0 && to >= from ? to - from : -1;
+    }
+
     Sample(Trace trace) {
       this(trace.app, trace.elapsed.clone(), trace.focusEvent, trace.focusReceived,
           trace.focusMatched, trace.origin.getEventTimeMs(), trace.outcome,
-          trace.details.getOrDefault("pcm_cache_hit", -1L));
+          trace.details.getOrDefault("pcm_cache_hit", -1L),
+          trace.details.getOrDefault("page_nodes", -1L),
+          trace.details.getOrDefault("page_local", -1L));
     }
   }
 
-  private static void displayRecent(Logger logger, List<Sample> samples, long now) {
+  private static void displayRecent(
+      Logger logger, List<Sample> samples, List<Sample> peaks, long now) {
     if (samples.isEmpty()) return;
     Map<String, Statistics> summary = new TreeMap<>();
     ArrayDeque<Sample> slow = new ArrayDeque<>();
@@ -352,7 +375,9 @@ final class NavigationLatency {
       }
       long submitted = sample.elapsed()[Stage.SOUND_SUBMITTED.ordinal()];
       long heard = sample.elapsed()[Stage.SOUND_HEARD.ordinal()];
-      if (Math.max(submitted, heard) >= 100 || (submitted < 0 && now - sample.start() >= 1000)) {
+      if (Math.max(submitted, heard) >= 100
+          || (submitted < 0 && now - sample.start() >= 1000
+              && !"scroll_coalesced".equals(sample.outcome()))) {
         if (slow.size() == 24) slow.removeFirst();
         slow.addLast(sample);
       }
@@ -400,12 +425,18 @@ final class NavigationLatency {
           times[Stage.WEB_NEXT_EVENT.ordinal()], times[Stage.WEB_NEXT_RECEIVED.ordinal()],
           times[Stage.WEB_DISPATCH.ordinal()]);
     }
+    for (Sample peak : peaks) {
+      if (slow.stream().noneMatch(sample -> sample.start() == peak.start())) slow.addLast(peak);
+    }
     for (Sample sample : slow) {
       long[] times = sample.elapsed();
       logger.log("NAV_DELAY uptime=%d app=%s outcome=%s action=%d event=%d received=%d"
               + " matched=%d composed=%d submitted=%d heard=%d pcm_hit=%d pivot=%d order=%d"
               + " response=%d rule_start=%d description=%d label=%d tree=%d rule_end=%d"
-              + " queued=%d first_pcm=%d first_sound=%d focus_request=%d",
+              + " queued=%d first_pcm=%d first_sound=%d focus_request=%d"
+              + " lookup=%d recovery=%d edge=%d target_search=%d page_scan=%d page_scanned=%d"
+              + " page_request=%d page_visible=%d page_nodes=%d page_local=%d page_neighbor=%d"
+              + " order_wait_ms=%d scroll_wait_ms=%d",
           sample.start(), sample.app(), sample.outcome(), times[Stage.ACTION_RESULT.ordinal()],
           sample.event(), sample.received(), sample.matched(), times[Stage.COMPOSED.ordinal()],
           times[Stage.SOUND_SUBMITTED.ordinal()], times[Stage.SOUND_HEARD.ordinal()], sample.pcmHit(),
@@ -414,7 +445,14 @@ final class NavigationLatency {
           times[Stage.FOCUS_DESCRIPTION.ordinal()], times[Stage.FOCUS_LABEL.ordinal()],
           times[Stage.FOCUS_TREE.ordinal()], times[Stage.FOCUS_RULE_END.ordinal()],
           times[Stage.QUEUED.ordinal()], times[Stage.FIRST_PCM.ordinal()],
-          times[Stage.FIRST_SOUND_PCM.ordinal()], times[Stage.FOCUS_REQUEST.ordinal()]);
+          times[Stage.FIRST_SOUND_PCM.ordinal()], times[Stage.FOCUS_REQUEST.ordinal()],
+          times[Stage.FOCUS_LOOKUP.ordinal()], times[Stage.PIVOT_SEARCH.ordinal()],
+          times[Stage.EDGE_CHECKED.ordinal()], times[Stage.TARGET_SEARCHED.ordinal()],
+          times[Stage.PAGE_SCAN.ordinal()], times[Stage.PAGE_SCANNED.ordinal()],
+          times[Stage.PAGE_REQUEST.ordinal()], times[Stage.PAGE_VISIBLE.ordinal()],
+          sample.pageNodes(), sample.pageLocal(), times[Stage.PAGE_NEIGHBOR.ordinal()],
+          sample.waitTime(Stage.ORDER_WAIT, Stage.ORDER_RESUMED),
+          sample.waitTime(Stage.SCROLL_DEFERRED, Stage.SCROLL_RESUMED));
     }
   }
 
@@ -424,6 +462,7 @@ final class NavigationLatency {
     Map<String, long[][]> budgets = new TreeMap<>();
     List<String> rows = new ArrayList<>();
     List<Sample> samples = new ArrayList<>();
+    List<Sample> peakSamples = new ArrayList<>();
     List<String> capturedStalls;
     long started;
     String pcm;
@@ -432,6 +471,7 @@ final class NavigationLatency {
           + " web=" + webPcmHits + "/" + webPcmRequests;
       started = sessionStarted;
       for (Trace trace : recent) samples.add(new Sample(trace));
+      for (Trace trace : peaks) peakSamples.add(new Sample(trace));
       for (Map.Entry<String, Statistics[]> entry : statistics.entrySet()) {
         Statistics[] copy = new Statistics[STAGES.length];
         for (int i = 0; i < copy.length; i++) {
@@ -511,7 +551,7 @@ final class NavigationLatency {
         }
       }
     }
-    displayRecent(logger, samples, clock.getAsLong());
+    displayRecent(logger, samples, peakSamples, clock.getAsLong());
     if (!rows.isEmpty()) {
       logger.log("== Per-gesture latency trace (latest %d gestures) ==", rows.size());
       for (String row : rows) logger.log("%s", row);
@@ -535,6 +575,7 @@ final class NavigationLatency {
     violations.clear();
     traces.clear();
     recent.clear();
+    peaks.clear();
     stalls.clear();
     measurementActive = false;
     sessionStarted = clock.getAsLong();

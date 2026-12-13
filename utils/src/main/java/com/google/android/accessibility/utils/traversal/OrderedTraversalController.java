@@ -483,6 +483,12 @@ public class OrderedTraversalController {
     movingTree.setParent(targetTree);
   }
 
+  int cachedIndexOf(AccessibilityNodeInfoCompat parent, AccessibilityNodeInfoCompat child) {
+    WorkingTree row = nodeTreeMap.get(child);
+    WorkingTree group = nodeTreeMap.get(parent);
+    return group != null && row != null && row.getParent() == group ? group.indexOfChild(row) : -1;
+  }
+
   /** Returns whether {@code node} is part of the traversal order. */
   public boolean containsNode(AccessibilityNodeInfoCompat node) {
     return nodeTreeMap.containsKey(node);

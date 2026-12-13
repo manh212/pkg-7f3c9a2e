@@ -17,12 +17,16 @@
 package com.google.android.accessibility.talkback.focusmanagement;
 
 import android.graphics.Rect;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import androidx.annotation.Nullable;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.Role;
+import com.google.android.accessibility.utils.traversal.OrderedTraversalStrategy;
+import com.google.android.accessibility.utils.traversal.SimpleTraversalStrategy;
+import com.google.android.accessibility.utils.traversal.TraversalStrategy;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -82,16 +86,139 @@ final class OffscreenContent {
    */
   static @Nullable Ahead findAhead(
       AccessibilityNodeInfoCompat scrollable, AccessibilityNodeInfoCompat pivot, boolean forward) {
+    return inspect(scrollable, pivot, forward, false, true, null).ahead();
+  }
+
+  record Edge(boolean nothingAhead, @Nullable Ahead ahead, int nodesRead, boolean local) {}
+
+  static Edge inspect(AccessibilityNodeInfoCompat scrollable, AccessibilityNodeInfoCompat pivot,
+      boolean forward, boolean rtl, boolean reveal, @Nullable TraversalStrategy strategy) {
+    boolean canProveEnd = !scrollable.equals(pivot)
+        && !AccessibilityNodeInfoUtils.supportsAction(
+            scrollable, AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.getId())
+        && !SYSTEM_UI_PACKAGE.contentEquals(String.valueOf(scrollable.getPackageName()));
+    if (!canProveEnd && !reveal) return new Edge(false, null, 0, false);
+    SimpleTraversalStrategy live = strategy instanceof SimpleTraversalStrategy simple ? simple : null;
+    if (reveal && (live != null || strategy instanceof OrderedTraversalStrategy)
+        && !scrollable.equals(pivot) && Role.getRole(scrollable) == Role.ROLE_SCROLL_VIEW) {
+      Edge nearby = nearbyRows(scrollable, pivot, forward, strategy, live);
+      if (nearby != null) return nearby;
+    }
     List<AccessibilityNodeInfoCompat> nodes = new ArrayList<>();
     List<Integer> subtreeEnds = new ArrayList<>();
     List<Boolean> hidden = new ArrayList<>();
-    if (!collect(scrollable, nodes, subtreeEnds, hidden)) {
-      return null;
+    if (!collect(scrollable, nodes, subtreeEnds, hidden, live)) {
+      return new Edge(false, null, nodes.size(), false);
     }
     int pivotIndex = nodes.indexOf(pivot);
-    if (pivotIndex < 0) {
-      return null;
+    if (pivotIndex < 0) return new Edge(false, null, nodes.size(), false);
+    boolean empty = canProveEnd
+        && nothingAhead(scrollable, forward, rtl, nodes, subtreeEnds, hidden, pivotIndex);
+    Ahead ahead = reveal && !empty ? page(nodes, subtreeEnds, hidden, pivotIndex, forward) : null;
+    return new Edge(empty, ahead, nodes.size(), false);
+  }
+
+  private static int cachedIndex(@Nullable TraversalStrategy strategy,
+      AccessibilityNodeInfoCompat parent, AccessibilityNodeInfoCompat row) {
+    if (strategy instanceof SimpleTraversalStrategy live) return live.cachedIndexOf(parent, row);
+    if (strategy instanceof OrderedTraversalStrategy order) return order.cachedIndexOf(parent, row);
+    return -1;
+  }
+
+  static boolean confirmedNeighbor(TraversalStrategy strategy, AccessibilityNodeInfoCompat pivot,
+      AccessibilityNodeInfoCompat next, boolean forward) {
+    if (pivot.getWindowId() != next.getWindowId() || pivot.equals(next)
+        || !next.isVisibleToUser() || pivot.getChildCount() != 0 || next.getChildCount() != 0
+        || pivot.isScrollable() || next.isScrollable()
+        || pivot.getTraversalBefore() != null || pivot.getTraversalAfter() != null
+        || next.getTraversalBefore() != null || next.getTraversalAfter() != null) return false;
+    AccessibilityNodeInfoCompat parent = pivot.getParent();
+    if (parent == null || !parent.equals(next.getParent())) return false;
+    int from = cachedIndex(strategy, parent, pivot);
+    int to = from + (forward ? 1 : -1);
+    return from >= 0 && from < parent.getChildCount() && to >= 0 && to < parent.getChildCount()
+        && cachedIndex(strategy, parent, next) == to
+        && pivot.equals(parent.getChild(from)) && next.equals(parent.getChild(to));
+  }
+
+  private static final int NEARBY_LIMIT = 48;
+
+  private static @Nullable Edge nearbyRows(AccessibilityNodeInfoCompat root,
+      AccessibilityNodeInfoCompat pivot, boolean forward, @Nullable TraversalStrategy strategy,
+      @Nullable SimpleTraversalStrategy live) {
+    long deadline = SystemClock.uptimeMillis() + 8;
+    AccessibilityNodeInfoCompat row = pivot;
+    AccessibilityNodeInfoCompat parent = row.getParent();
+    int depth = 0;
+    while (parent != null && parent.getChildCount() == 1 && !parent.equals(root)) {
+      if (++depth > 8 || SystemClock.uptimeMillis() >= deadline || hidesChildren(parent)
+          || !row.equals(parent.getChild(0))) return null;
+      row = parent;
+      parent = row.getParent();
     }
+    if (parent == null || parent.getChildCount() < 12 || parent.getChildCount() > MAX_NODES) return null;
+    for (AccessibilityNodeInfoCompat ancestor = parent; !root.equals(ancestor); ) {
+      if (ancestor == null || ++depth > 12 || hidesChildren(ancestor)
+          || SystemClock.uptimeMillis() >= deadline) return null;
+      ancestor = ancestor.getParent();
+    }
+    int index = cachedIndex(strategy, parent, row);
+    return scanRows(root, row, parent, index, forward, live, deadline);
+  }
+
+  @SuppressWarnings("deprecation")
+  static @Nullable Edge scanRows(AccessibilityNodeInfoCompat root, AccessibilityNodeInfoCompat row,
+      AccessibilityNodeInfoCompat parent, int index, boolean forward,
+      @Nullable SimpleTraversalStrategy live, long deadline) {
+    int step = forward ? 1 : -1;
+    int count = parent.getChildCount();
+    if (index < 0 || index >= count || SystemClock.uptimeMillis() >= deadline
+        || !row.equals(parent.getChild(index))) return null;
+    Rect viewport = new Rect();
+    Rect size = new Rect();
+    root.getBoundsInScreen(viewport);
+    row.getBoundsInParent(size);
+    if (viewport.isEmpty() || size.height() <= 0) return null;
+    int rowsLeft = Math.min(12, Math.max(1, viewport.height() / size.height()));
+    AccessibilityNodeInfoCompat first = null;
+    AccessibilityNodeInfoCompat last = null;
+    int visited = 0;
+    List<AccessibilityNodeInfoCompat> group = new ArrayList<>();
+    for (index += step; index >= 0 && index < count && rowsLeft > 0; index += step) {
+      if (visited >= NEARBY_LIMIT || SystemClock.uptimeMillis() >= deadline) break;
+      AccessibilityNodeInfoCompat sibling =
+          live == null ? parent.getChild(index) : live.childAt(parent, index);
+      if (sibling == null) break;
+      group.clear();
+      boolean complete = readRow(sibling, live, group, NEARBY_LIMIT - visited, 0, deadline);
+      visited += group.size();
+      if (!complete) break;
+      for (int i = forward ? 0 : group.size() - 1; i >= 0 && i < group.size(); i += step) {
+        AccessibilityNodeInfoCompat candidate = group.get(i);
+        if (!isCandidate(candidate)) continue;
+        if (first == null) first = candidate;
+        last = candidate;
+      }
+      if (first != null) rowsLeft--;
+    }
+    return first == null ? null : new Edge(false, new Ahead(first, last), visited, true);
+  }
+
+  private static boolean readRow(AccessibilityNodeInfoCompat node, @Nullable SimpleTraversalStrategy live,
+      List<AccessibilityNodeInfoCompat> group, int limit, int depth, long deadline) {
+    if (depth > 8 || group.size() >= limit || SystemClock.uptimeMillis() >= deadline) return false;
+    group.add(node);
+    if (node.getChildCount() == 0 || hidesChildren(node)) return true;
+    for (int i = 0; i < node.getChildCount(); i++) {
+      if (group.size() >= limit || SystemClock.uptimeMillis() >= deadline) return false;
+      AccessibilityNodeInfoCompat child = live == null ? node.getChild(i) : live.childAt(node, i);
+      if (child == null || !readRow(child, live, group, limit, depth + 1, deadline)) return false;
+    }
+    return true;
+  }
+
+  private static @Nullable Ahead page(List<AccessibilityNodeInfoCompat> nodes,
+      List<Integer> subtreeEnds, List<Boolean> hidden, int pivotIndex, boolean forward) {
     int onScreen = 0;
     for (int i = 0; i < nodes.size(); i++) {
       if (!hidden.get(i) && nodes.get(i).isVisibleToUser() && saysOrDoes(nodes.get(i))) {
@@ -136,23 +263,13 @@ final class OffscreenContent {
       AccessibilityNodeInfoCompat pivot,
       boolean forward,
       boolean rtl) {
-    if (scrollable.equals(pivot)
-        || AccessibilityNodeInfoUtils.supportsAction(
-            scrollable, AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.getId())
-        // The shade's lists leave off-screen rows out of the tree.
-        || SYSTEM_UI_PACKAGE.contentEquals(String.valueOf(scrollable.getPackageName()))) {
-      return false;
-    }
-    List<AccessibilityNodeInfoCompat> nodes = new ArrayList<>();
-    List<Integer> subtreeEnds = new ArrayList<>();
-    List<Boolean> hidden = new ArrayList<>();
-    if (!collect(scrollable, nodes, subtreeEnds, hidden)) {
-      return false;
-    }
-    int pivotIndex = nodes.indexOf(pivot);
-    if (pivotIndex < 0) {
-      return false;
-    }
+    return inspect(scrollable, pivot, forward, rtl, false, null).nothingAhead();
+  }
+
+  private static boolean nothingAhead(AccessibilityNodeInfoCompat scrollable,
+      boolean forward, boolean rtl,
+      List<AccessibilityNodeInfoCompat> nodes, List<Integer> subtreeEnds,
+      List<Boolean> hidden, int pivotIndex) {
     boolean pastEdge = false;
     if (forward) {
       for (int i = subtreeEnds.get(pivotIndex); i < nodes.size(); i++) {
@@ -225,7 +342,8 @@ final class OffscreenContent {
       AccessibilityNodeInfoCompat root,
       List<AccessibilityNodeInfoCompat> nodes,
       List<Integer> subtreeEnds,
-      List<Boolean> hidden) {
+      List<Boolean> hidden,
+      @Nullable SimpleTraversalStrategy live) {
     // Each entry is a node to visit, or the index of a visited node whose subtree ends here.
     Deque<Object> stack = new ArrayDeque<>();
     stack.push(new Visit(root, /* hidden= */ false));
@@ -247,7 +365,7 @@ final class OffscreenContent {
       stack.push(index);
       boolean childrenHidden = visit.hidden || (node != root && hidesChildren(node));
       for (int i = node.getChildCount() - 1; i >= 0; i--) {
-        AccessibilityNodeInfoCompat child = node.getChild(i);
+        AccessibilityNodeInfoCompat child = live == null ? node.getChild(i) : live.childAt(node, i);
         if (child != null) {
           stack.push(new Visit(child, childrenHidden));
         }

@@ -157,6 +157,22 @@ class TraversalTreeCacheTest {
   }
 
   @Test
+  fun completeRecoveryOrderIsReusedUntilInvalidated() {
+    val (root, child) = savedOrderInWindow(37)
+    TraversalTreeCache.rememberPivot(child)
+    TraversalTreeCache.clear("removed")
+    assertFalse(TraversalTreeCache.hasSavedOrder())
+    TraversalTreeCache.pivotAfterRemoval(root)
+    val recovered = checkNotNull(TraversalTreeCache.get(root, child))
+    assertEquals(0, recovered.cachedIndexOf(root, child))
+    assertEquals(-1, recovered.cachedIndexOf(child, root))
+    TraversalTreeCache.pivotAfterRemoval(root)
+    assertSame(recovered, TraversalTreeCache.get(root, child))
+    TraversalTreeCache.clear("changed")
+    assertNull(TraversalTreeCache.get(root, child))
+  }
+
+  @Test
   fun readFromTopRequiresUnchangedWholeOrder() {
     val (root, child) = savedOrderInWindow(37)
     assertNotNull(TraversalTreeCache.forReadingFromTop(root))

@@ -53,6 +53,10 @@ public class WorkingTree {
     this.parent = parent;
   }
 
+  int indexOfChild(WorkingTree child) {
+    return children.indexOf(child);
+  }
+
   public void addChild(WorkingTree node) {
     children.add(node);
   }
