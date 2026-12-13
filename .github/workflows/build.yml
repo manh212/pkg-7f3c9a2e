@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [master, feat/vietnamese-task-assistant, feature/bilingual-translation-voice-profiles]
+    branches: [master, feat/vietnamese-task-assistant, feature/bilingual-translation-voice-profiles, hover-queue-coalesce-3581]
     tags: ['v*']
     # Catalog metadata-only commits must not interrupt an in-flight APK validation.
     paths-ignore:

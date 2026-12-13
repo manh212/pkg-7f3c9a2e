@@ -3989,6 +3989,15 @@ public class TalkBackService extends AccessibilityServiceCompat
 
     // Monitor window transition status by registering listeners.
     if (windowEventInterpreter != null) {
+      windowEventInterpreter.addListener(
+          (interpretation, eventId) -> {
+            if (interpretation.areWindowsStable()) {
+              processorEventQueue.setApplicationWindows(
+                  interpretation.getWindowA().getId(), interpretation.getWindowB().getId());
+            } else {
+              processorEventQueue.setApplicationWindows(-1, -1);
+            }
+          });
       windowEventInterpreter.addListener(menuManager);
       windowEventInterpreter.addListener(screenStateMonitor);
       windowEventInterpreter.addListener(uiChangeEventInterpreter);

@@ -41,9 +41,6 @@ class EventQueue {
    */
   private static volatile int maximumQualifyingEvents = 2;
 
-  /** Queue depth threshold at which superseded hover events are coalesced under load. */
-  static final int HOVER_OVERLOAD_QUEUE_THRESHOLD = 6;
-
   /**
    * Events that represent discrete user-facing feedback or input state must not be discarded by
    * queue coalescing. Repeated updates of all other event types can be replaced by newer updates.
@@ -90,6 +87,20 @@ class EventQueue {
           | AccessibilityEvent.WINDOWS_CHANGE_FOCUSED
           | AccessibilityEvent.WINDOWS_CHANGE_ACCESSIBILITY_FOCUSED
           | AccessibilityEvent.WINDOWS_CHANGE_PIP;
+
+  private static final long HOVER_BACKLOG_MS = 24;
+  private static final long HOVER_BURST_MS = 300;
+  private int applicationWindowA = -1;
+  private int applicationWindowB = -1;
+  private int hoverTailLength;
+
+  void setApplicationWindows(int first, int second) {
+    if (applicationWindowA != first || applicationWindowB != second) {
+      hoverTailLength = 0;
+      applicationWindowA = first;
+      applicationWindowB = second;
+    }
+  }
 
   private long explorationUntil = -1;
   private int explorationWindow = -1;
@@ -224,16 +235,75 @@ class EventQueue {
       explorationFocus.put(clone, true);
     }
 
-    if (isCoalescible(clone)) {
+    boolean limited = isCoalescible(clone);
+    if (limited) {
       final int eventCountOfType = qualifyingEvents.get(eventType, 0);
       qualifyingEvents.put(eventType, (eventCountOfType + 1));
     }
 
+    boolean measuring = Performance.getInstance().getComputeStatsEnabled();
+    if ((eventType == AccessibilityEvent.TYPE_VIEW_HOVER_ENTER
+            || eventType == AccessibilityEvent.TYPE_VIEW_HOVER_EXIT)
+        && LatencyExperiments.Feature.INPUT_PRIORITY.enabled()
+        && clone.getWindowId() >= 0
+        && (clone.getWindowId() == applicationWindowA || clone.getWindowId() == applicationWindowB)) {
+      if (eventType == AccessibilityEvent.TYPE_VIEW_HOVER_ENTER && hoverTailLength >= 2) {
+        long started = measuring ? System.nanoTime() : 0L;
+        int removed = trimHoverTail(clone);
+        if (measuring) {
+          EventProcessingStats.hoverTrim(removed, System.nanoTime() - started);
+        }
+      }
+      hoverTailLength = Math.min(4, hoverTailLength + 1);
+    } else {
+      hoverTailLength = 0;
+    }
+
     eventQueue.add(clone);
-    if (Performance.getInstance().getComputeStatsEnabled()) {
+    if (measuring) {
       enqueueTimes.put(clone, SystemClock.uptimeMillis());
     }
-    enforceEventLimits();
+    if (limited) {
+      enforceEventLimits();
+    }
+  }
+
+  private int trimHoverTail(AccessibilityEvent incoming) {
+    int end = eventQueue.size();
+    if (!isCompletePair(end, incoming)) {
+      return 0;
+    }
+    int count = 2;
+    AccessibilityEvent previous = eventQueue.get(end - 2);
+    if (hoverTailLength >= 4 && isCompletePair(end - 2, previous)) {
+      count = 4;
+    } else if (previous.getEventTime() <= 0
+        || SystemClock.uptimeMillis() - previous.getEventTime() < HOVER_BACKLOG_MS) {
+      return 0;
+    }
+    for (int i = 0; i < count; i++) {
+      AccessibilityEvent stale = eventQueue.remove(eventQueue.size() - 1);
+      enqueueTimes.remove(stale);
+      EventProcessingStats.coalesced(stale);
+      stale.recycle();
+    }
+    hoverTailLength -= count;
+    return count;
+  }
+
+  private boolean isCompletePair(int end, AccessibilityEvent incoming) {
+    AccessibilityEvent enter = eventQueue.get(end - 2);
+    AccessibilityEvent exit = eventQueue.get(end - 1);
+    return enter.getEventType() == AccessibilityEvent.TYPE_VIEW_HOVER_ENTER
+        && exit.getEventType() == AccessibilityEvent.TYPE_VIEW_HOVER_EXIT
+        && enter.getWindowId() == incoming.getWindowId()
+        && exit.getWindowId() == incoming.getWindowId()
+        && !android.text.TextUtils.isEmpty(incoming.getPackageName())
+        && android.text.TextUtils.equals(enter.getPackageName(), incoming.getPackageName())
+        && android.text.TextUtils.equals(exit.getPackageName(), incoming.getPackageName())
+        && enter.getEventTime() <= exit.getEventTime()
+        && exit.getEventTime() <= incoming.getEventTime()
+        && incoming.getEventTime() - enter.getEventTime() <= HOVER_BURST_MS;
   }
 
   /**
@@ -270,6 +340,9 @@ class EventQueue {
       }
     }
     final AccessibilityEvent event = eventQueue.remove(index);
+    if (hoverTailLength > eventQueue.size() - index) {
+      hoverTailLength = eventQueue.size() - index;
+    }
     Long enqueuedAt = enqueueTimes.remove(event);
     if (enqueuedAt != null) {
       EventProcessingStats.dequeued(
@@ -337,6 +410,7 @@ class EventQueue {
       }
       iterator.remove();
       removed.add(next);
+      hoverTailLength = 0;
       enqueueTimes.remove(next);
       if (isCoalescible(next)) {
         final int eventType = next.getEventType();
@@ -354,6 +428,7 @@ class EventQueue {
       event.recycle();
     }
     eventQueue.clear();
+    hoverTailLength = 0;
     explorationUntil = -1;
     explorationFocus.clear();
     enqueueTimes.clear();
@@ -407,64 +482,6 @@ class EventQueue {
         if (eventCountOfType <= (LatencyExperiments.Feature.INPUT_PRIORITY.enabled() ? 1 : maximumQualifyingEvents)) {
           eventTypesToPrune &= ~eventType;
         }
-      }
-    }
-
-    if (LatencyExperiments.Feature.INPUT_PRIORITY.enabled()
-        && eventQueue.size() >= HOVER_OVERLOAD_QUEUE_THRESHOLD) {
-      coalesceOverloadedHoverEvents();
-    }
-  }
-
-  /**
-   * Under queue overload, prunes superseded older hover enter/exit events per window while
-   * preserving the latest hover enter in each window, any trailing hover exit after that latest
-   * enter, and all touch-interaction, focus, window-transition, click, and text/keyboard events.
-   */
-  private void coalesceOverloadedHoverEvents() {
-    SparseIntArray latestEnterByWindow = new SparseIntArray();
-    SparseIntArray latestExitByWindow = new SparseIntArray();
-    int hoverCount = 0;
-    for (int i = 0; i < eventQueue.size(); i++) {
-      AccessibilityEvent event = eventQueue.get(i);
-      int type = event.getEventType();
-      if (type == AccessibilityEvent.TYPE_VIEW_HOVER_ENTER) {
-        latestEnterByWindow.put(event.getWindowId(), i);
-        hoverCount++;
-      } else if (type == AccessibilityEvent.TYPE_VIEW_HOVER_EXIT) {
-        latestExitByWindow.put(event.getWindowId(), i);
-        hoverCount++;
-      }
-    }
-    if (hoverCount <= 1) {
-      return;
-    }
-
-    int index = 0;
-    final Iterator<AccessibilityEvent> iterator = eventQueue.iterator();
-    while (iterator.hasNext()) {
-      final AccessibilityEvent next = iterator.next();
-      final int currentIndex = index++;
-      final int type = next.getEventType();
-      if (type != AccessibilityEvent.TYPE_VIEW_HOVER_ENTER
-          && type != AccessibilityEvent.TYPE_VIEW_HOVER_EXIT) {
-        continue;
-      }
-      final int windowId = next.getWindowId();
-      final int latestEnter = latestEnterByWindow.get(windowId, -1);
-      final int latestExit = latestExitByWindow.get(windowId, -1);
-      boolean keep;
-      if (type == AccessibilityEvent.TYPE_VIEW_HOVER_ENTER) {
-        keep = (currentIndex == latestEnter);
-      } else {
-        keep = (currentIndex == latestExit && currentIndex > latestEnter);
-      }
-      if (!keep) {
-        iterator.remove();
-        enqueueTimes.remove(next);
-        explorationFocus.remove(next);
-        EventProcessingStats.coalesced(next);
-        next.recycle();
       }
     }
   }

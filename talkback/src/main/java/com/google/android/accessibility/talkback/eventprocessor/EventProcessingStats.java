@@ -12,6 +12,17 @@ public final class EventProcessingStats {
   private static final Map<String, Row> rows = new LinkedHashMap<>();
   private static long startedAt = SystemClock.uptimeMillis();
   private static int maximumQueueDepth;
+  private static long hoverChecks;
+  private static long hoverRemoved;
+  private static long hoverTotalNs;
+  private static long hoverMaxNs;
+
+  static synchronized void hoverTrim(int removed, long durationNs) {
+    hoverChecks++;
+    hoverRemoved += removed;
+    hoverTotalNs += durationNs;
+    hoverMaxNs = Math.max(hoverMaxNs, durationNs);
+  }
 
   private static long webFocusCount;
   private static long precedingCount;
@@ -126,6 +137,7 @@ public final class EventProcessingStats {
     startedAt = SystemClock.uptimeMillis();
     webFocusCount = precedingCount = precedingMs = precedingMaxMs = 0;
     maximumQueueDepth = 0;
+    hoverChecks = hoverRemoved = hoverTotalNs = hoverMaxNs = 0;
   }
 
   public static synchronized String snapshot() {
@@ -141,6 +153,9 @@ public final class EventProcessingStats {
     out.append("Web focus count/preceding events/total ms/max ms: ")
         .append(webFocusCount).append('/').append(precedingCount).append('/')
         .append(precedingMs).append('/').append(precedingMaxMs).append('\n');
+    out.append("Hover checks/removed/total us/max us: ")
+        .append(hoverChecks).append('/').append(hoverRemoved).append('/')
+        .append(hoverTotalNs / 1000).append('/').append(hoverMaxNs / 1000).append('\n');
     out.append("Maximum compositor queue depth: ").append(maximumQueueDepth).append('\n');
     out.append("source/type: received deferred coalesced dropped cache_only admitted gate_wait_total/max_ms "
         + "service_total/max_ms dequeued queue_wait_total/max_ms compositor_total_ms entry_total/max_ms\n");

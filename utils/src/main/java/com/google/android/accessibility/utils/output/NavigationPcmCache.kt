@@ -42,21 +42,24 @@ class NavigationPcmCache(context: Context) {
     FAILURE_SYNTH, FAILURE_TIMEOUT, FAILURE_ON_ERROR, FAILURE_OVERSIZE, FAILURE_EXCEPTION,
     ENGINE_STOPPED, INIT_TIMEOUT, SYNTH_TIMEOUT, CAPTURED_WHILE_PENDING,
     MISS_NEVER_REQUESTED, MISS_REQUESTED, BACKGROUND_UNAVAILABLE, INVALID_OUTPUT,
-    HIT_WEB_PREDICTION, HIT_CAPTURED, HIT_PREDICTED, STORED_WEB_PREDICTION
+    HIT_WEB_PREDICTION, HIT_CAPTURED, HIT_PREDICTED, STORED_WEB_PREDICTION,
+    FLUSH_STALLED, RETRIED_OFFLINE
   }
 
   private class Request(
     val key: Key, val voice: Voice, val params: Bundle,
     val foreground: TextToSpeech, val epoch: Long, val generation: Long,
     val origin: PreparedPcmStore.Origin,
+    val queuedAt: Long = SystemClock.uptimeMillis(),
+    val retried: Boolean = false,
   ) {
     val id = "nav_pcm_" + nextId.incrementAndGet()
-    val queuedAt = SystemClock.uptimeMillis()
     val bytes = ByteArrayOutputStream()
     var file: File? = null
     var timeout: Runnable? = null
     var startedAt = 0L
     var lastProgressRefreshAt = 0L
+    var lastProgressAt = 0L
     var rate = 0
     var encoding = 0
     var channels = 0
@@ -383,6 +386,19 @@ class NavigationPcmCache(context: Context) {
     foregroundState.set(Foreground(id, SystemClock.uptimeMillis(), false))
   }
 
+  fun onForegroundFlush(foreground: TextToSpeech) {
+    val request = active ?: return
+    if (closed || request.foreground !== foreground || request.voice.isNetworkConnectionRequired) return
+    val flushedAt = SystemClock.uptimeMillis()
+    handler.postDelayed({
+      if (!closed && active === request && request.startedAt <= flushedAt &&
+        request.lastProgressAt <= flushedAt) {
+        runCatching { engine?.stop() }
+        finish(request.id, false, Work.FLUSH_STALLED)
+      }
+    }, FLUSH_GRACE_MS)
+  }
+
   fun onForegroundAudio(id: String) {
     val current = foregroundState.get() ?: return
     if (current.hasAudio || current.id != id) return
@@ -643,6 +659,7 @@ class NavigationPcmCache(context: Context) {
   private fun refreshActiveTimeout(request: Request) {
     val timeout = request.timeout ?: return
     val now = SystemClock.uptimeMillis()
+    request.lastProgressAt = now
     if (now - request.lastProgressRefreshAt < PROGRESS_REFRESH_MIN_INTERVAL_MS) return
     val remainingCap = (request.startedAt + MAX_TOTAL_SYNTHESIS_MS) - now
     if (remainingCap <= 0L) return
@@ -658,12 +675,22 @@ class NavigationPcmCache(context: Context) {
     // Q11f: the `failures` total is counted exactly as before; the cause is counted
     // alongside it. Every current false path passes its cause; null is only the
     // default for a future caller.
-    if (failureCause == Work.ENGINE_STOPPED || failureCause == Work.SUPERSEDED) {
+    if (failureCause == Work.ENGINE_STOPPED || failureCause == Work.SUPERSEDED ||
+      failureCause == Work.FLUSH_STALLED) {
       note(requireNotNull(failureCause))
       cancelled.incrementAndGet()
       consecutiveTimeouts = 0
       BatteryUsageTracker.onPcmPrefetchWasted("cancelled")
       request.file?.delete()
+      if (!closed && failureCause != Work.SUPERSEDED && queue.size < MAX_QUEUE_SIZE &&
+        request.key.identity == identity && request.key.identity.configuration == configuration.get() &&
+        canRetryInterrupted(request.retried, request.voice.isNetworkConnectionRequired,
+          request.generation, latestGeneration.get(), request.epoch, epoch.get(),
+          SystemClock.uptimeMillis() - request.queuedAt) && !cache.contains(request.key)) {
+        queue.addFirst(Request(request.key, request.voice, request.params, request.foreground,
+          request.epoch, request.generation, request.origin, request.queuedAt, retried = true))
+        note(Work.RETRIED_OFFLINE)
+      }
       if (!closed) schedule(INPUT_QUIET_MS)
       return
     }
@@ -733,6 +760,12 @@ class NavigationPcmCache(context: Context) {
     internal fun validPending(epoch: Long, activeEpoch: Long, age: Long): Boolean =
       epoch == activeEpoch && age in 0L..MAX_PENDING_AGE_MS
 
+    internal fun canRetryInterrupted(
+      retried: Boolean, network: Boolean, generation: Long, current: Long,
+      epoch: Long, activeEpoch: Long, age: Long,
+    ): Boolean = !retried && !network && generation == current && validPending(epoch, activeEpoch, age)
+
+    private const val FLUSH_GRACE_MS = 120L
     private const val MAX_PENDING_AGE_MS = 1_200L
     /** Maximum utterance length eligible for background PCM prefetch. */
     const val MAX_PREFETCH_TEXT_CHARS = 320

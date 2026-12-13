@@ -2433,7 +2433,9 @@ public class FailoverTextToSpeech {
         cache.onForegroundAudio(utteranceId);
         if (queueMode != QUEUE_ADD && !unfinishedUtterances.isEmpty()) {
           unfinishedUtterances.clear();
-          tts.speak("", SPEECH_FLUSH_ALL, null, null);
+          if (tts.speak("", SPEECH_FLUSH_ALL, null, null) == TextToSpeech.SUCCESS) {
+            cache.onForegroundFlush(tts);
+          }
         }
         return TextToSpeech.SUCCESS;
       }
@@ -2510,6 +2512,9 @@ public class FailoverTextToSpeech {
     Bundle silent = new Bundle(bundle);
     silent.putFloat(SpeechParam.VOLUME, 0f);
     int result = tts.speak(text, queueMode, silent, utteranceId);
+    if (result == TextToSpeech.SUCCESS && queueMode == SPEECH_FLUSH_ALL && cache != null) {
+      cache.onForegroundFlush(tts);
+    }
     if (result != TextToSpeech.SUCCESS) {
       stream.discard();
       lowLatencyStreams.remove(utteranceId);

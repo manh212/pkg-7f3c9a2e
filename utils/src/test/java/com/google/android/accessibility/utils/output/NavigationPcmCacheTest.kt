@@ -1,6 +1,7 @@
 package com.google.android.accessibility.utils.output
 
 import com.google.android.accessibility.utils.Performance.PreparedSpeechWork
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -110,6 +111,16 @@ class NavigationPcmCacheTest {
     for (name in listOf("STALE_NODE_NOT_HELD", "FRAGMENTS_SPOKEN", "ITEMS_SPOKEN")) {
       assertTrue(PreparedSpeechWork.valueOf(name).ordinal >= existing.size)
     }
+  }
+
+  @Test
+  fun interruptedPreparationOnlyRetriesCurrentOfflineWorkOnceWithinOriginalDeadline() {
+    assertTrue(NavigationPcmCache.canRetryInterrupted(false, false, 3, 3, 7, 7, 400))
+    assertFalse(NavigationPcmCache.canRetryInterrupted(true, false, 3, 3, 7, 7, 400))
+    assertFalse(NavigationPcmCache.canRetryInterrupted(false, true, 3, 3, 7, 7, 400))
+    assertFalse(NavigationPcmCache.canRetryInterrupted(false, false, 2, 3, 7, 7, 400))
+    assertFalse(NavigationPcmCache.canRetryInterrupted(false, false, 3, 3, 6, 7, 400))
+    assertFalse(NavigationPcmCache.canRetryInterrupted(false, false, 3, 3, 7, 7, 1201))
   }
 
   @Test
