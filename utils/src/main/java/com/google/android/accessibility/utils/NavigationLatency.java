@@ -15,6 +15,7 @@ final class NavigationLatency {
     RESPONSE, COMPOSED, QUEUED, FIRST_PCM, AUDIO_SUBMITTED, TTS_START,
     PIVOT_READY, ORDER_READY, ACTION_RESULT, SCROLL_REQUEST, SCROLL_READY,
     WEB_REQUEST, WEB_ACCEPTED, WEB_REJECTED, WEB_EVENT, WEB_RECEIVED, WEB_FOCUS, WEB_STATE, WEB_INTERPRETED, WEB_RULE,
+    FOCUS_RULE_START, FOCUS_DESCRIPTION, FOCUS_LABEL, FOCUS_TREE, FOCUS_RULE_END,
     SHOW_REQUEST, SHOW_READY, SCROLL_RETRY,
     SCROLL_SEARCH, SCROLL_ACCEPTED, SCROLL_REJECTED, SCROLL_MOTION,
     SCROLL_DEFERRED, SCROLL_RESUMED, SCROLL_TARGET, HAPTIC_SENT, CUE_SUBMITTED, CUE_POOL_ACCEPTED,
@@ -340,7 +341,8 @@ final class NavigationLatency {
         }
       }
       long submitted = sample.elapsed()[Stage.SOUND_SUBMITTED.ordinal()];
-      if (submitted >= 150 || (submitted < 0 && now - sample.start() >= 1000)) {
+      long heard = sample.elapsed()[Stage.SOUND_HEARD.ordinal()];
+      if (Math.max(submitted, heard) >= 100 || (submitted < 0 && now - sample.start() >= 1000)) {
         if (slow.size() == 24) slow.removeFirst();
         slow.addLast(sample);
       }
@@ -368,21 +370,32 @@ final class NavigationLatency {
       if (times[Stage.WEB_REQUEST.ordinal()] < 0 && times[Stage.WEB_FOCUS.ordinal()] < 0) continue;
       logger.log("WEB_PATH uptime=%d outcome=%s request=%d accepted=%d rejected=%d"
               + " event=%d received=%d focus=%d state=%d interpreted=%d rule=%d"
-              + " first_pcm=%d submitted=%d pcm_hit=%d",
+              + " first_pcm=%d submitted=%d pcm_hit=%d rule_start=%d description=%d label=%d tree=%d heard=%d",
           sample.start(), sample.outcome(), times[Stage.WEB_REQUEST.ordinal()],
           times[Stage.WEB_ACCEPTED.ordinal()], times[Stage.WEB_REJECTED.ordinal()],
           times[Stage.WEB_EVENT.ordinal()], times[Stage.WEB_RECEIVED.ordinal()],
           times[Stage.WEB_FOCUS.ordinal()], times[Stage.WEB_STATE.ordinal()],
           times[Stage.WEB_INTERPRETED.ordinal()], times[Stage.WEB_RULE.ordinal()],
-          times[Stage.FIRST_PCM.ordinal()], times[Stage.SOUND_SUBMITTED.ordinal()], sample.pcmHit());
+          times[Stage.FIRST_PCM.ordinal()], times[Stage.SOUND_SUBMITTED.ordinal()], sample.pcmHit(),
+          times[Stage.FOCUS_RULE_START.ordinal()], times[Stage.FOCUS_DESCRIPTION.ordinal()],
+          times[Stage.FOCUS_LABEL.ordinal()], times[Stage.FOCUS_TREE.ordinal()],
+          times[Stage.SOUND_HEARD.ordinal()]);
     }
     for (Sample sample : slow) {
       long[] times = sample.elapsed();
       logger.log("NAV_DELAY uptime=%d app=%s outcome=%s action=%d event=%d received=%d"
-              + " matched=%d composed=%d submitted=%d",
+              + " matched=%d composed=%d submitted=%d heard=%d pcm_hit=%d pivot=%d order=%d"
+              + " response=%d rule_start=%d description=%d label=%d tree=%d rule_end=%d"
+              + " queued=%d first_pcm=%d first_sound=%d",
           sample.start(), sample.app(), sample.outcome(), times[Stage.ACTION_RESULT.ordinal()],
           sample.event(), sample.received(), sample.matched(), times[Stage.COMPOSED.ordinal()],
-          times[Stage.SOUND_SUBMITTED.ordinal()]);
+          times[Stage.SOUND_SUBMITTED.ordinal()], times[Stage.SOUND_HEARD.ordinal()], sample.pcmHit(),
+          times[Stage.PIVOT_READY.ordinal()], times[Stage.ORDER_READY.ordinal()],
+          times[Stage.RESPONSE.ordinal()], times[Stage.FOCUS_RULE_START.ordinal()],
+          times[Stage.FOCUS_DESCRIPTION.ordinal()], times[Stage.FOCUS_LABEL.ordinal()],
+          times[Stage.FOCUS_TREE.ordinal()], times[Stage.FOCUS_RULE_END.ordinal()],
+          times[Stage.QUEUED.ordinal()], times[Stage.FIRST_PCM.ordinal()],
+          times[Stage.FIRST_SOUND_PCM.ordinal()]);
     }
   }
 

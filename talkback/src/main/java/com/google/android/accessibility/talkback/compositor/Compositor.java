@@ -558,10 +558,16 @@ public class Compositor {
     }
     @Nullable UtteranceCompleteRunnable runnable = options.onCompleteRunnable;
 
+    if (event == EVENT_TYPE_VIEW_ACCESSIBILITY_FOCUSED && eventId != null
+        && Performance.getInstance().recordsNavigationStages()) {
+      options.focusTimingId = eventId;
+      options.markFocusStage("FOCUS_RULE_START");
+    }
     EventFeedback eventFeedback =
         (options.preparedFeedback != null)
             ? options.preparedFeedback
             : getEventFeedback(event, options);
+    options.markFocusStage("FOCUS_RULE_END");
     if (event == EVENT_TYPE_VIEW_ACCESSIBILITY_FOCUSED && options.sourceNode != null
         && Performance.getInstance().recordsNavigationStages()
         && com.google.android.accessibility.utils.WebInterfaceUtils.supportsWebActions(options.sourceNode)) {
@@ -828,6 +834,11 @@ public class Compositor {
     public @Nullable AccessibilityNodeInfoCompat sourceNode;
     public @Nullable UtteranceCompleteRunnable onCompleteRunnable;
     public @Nullable EventFeedback preparedFeedback;
+    private @Nullable EventId focusTimingId;
+
+    public void markFocusStage(String stage) {
+      if (focusTimingId != null) Performance.getInstance().onNavigationStage(focusTimingId, stage);
+    }
 
     @CanIgnoreReturnValue
     public HandleEventOptions object(AccessibilityEvent eventObjArg) {

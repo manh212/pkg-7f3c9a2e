@@ -1199,11 +1199,12 @@ public class EventFilter {
       if (!ready()) return;
       if (retried) countWeb(PreparedSpeechWork.WEB_RESUMED);
       AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(pivot);
-      long deadline = SystemClock.uptimeMillis() + WEB_READ_MS;
       TARGET_READER.execute(() -> {
+        long deadline = Math.min(expires, SystemClock.uptimeMillis() + WEB_READ_MS);
+        WebLookup lookup = new WebLookup();
         String text;
         try {
-          text = adjacentWebText(copy, step, () -> pendingWeb != this
+          text = lookup.read(copy, step, () -> pendingWeb != this
               || SystemClock.uptimeMillis() >= deadline
               || LatencyExperiments.preparationInputIsActive(WEB_QUIET_MS));
         } catch (RuntimeException unavailable) {
@@ -1216,10 +1217,11 @@ public class EventFilter {
         boolean timedOut = SystemClock.uptimeMillis() >= deadline;
         handler.post(() -> {
           if (!ready()) return;
-          if (text == null) {
-            finish(timedOut ? PreparedSpeechWork.WEB_EXPIRED : PreparedSpeechWork.WEB_NO_SIBLING);
+          if (timedOut || text == null) {
+            finish(timedOut ? PreparedSpeechWork.WEB_EXPIRED : lookup.failure);
             return;
           }
+          if (lookup.nested) countWeb(PreparedSpeechWork.WEB_NESTED_TEXT);
           finish(PreparedSpeechWork.WEB_PREPARE_TEXT);
           compositor.prepareWebText(text, generation);
         });
@@ -1234,49 +1236,129 @@ public class EventFilter {
 
   static @Nullable String adjacentWebText(
       AccessibilityNodeInfoCompat pivot, int step, BooleanSupplier cancelled) {
-    if ((step != 1 && step != -1) || cancelled.getAsBoolean() || excludedPredictionNode(pivot)
-        || !WebInterfaceUtils.supportsWebActions(pivot) || TextUtils.isEmpty(pivot.getPackageName())) {
+    return new WebLookup().read(pivot, step, cancelled);
+  }
+
+  private static final class WebLookup {
+    private static final int MAX_DEPTH = 3;
+    private int remaining = 24;
+    private boolean nested;
+    private PreparedSpeechWork failure = PreparedSpeechWork.WEB_NO_SIBLING;
+
+    private @Nullable String stop(PreparedSpeechWork reason) {
+      failure = reason;
       return null;
     }
-    AccessibilityNodeInfoCompat parent = pivot.getParent();
-    if (parent == null || excludedPredictionNode(parent) || parent.getWindowId() != pivot.getWindowId()
-        || !TextUtils.equals(pivot.getPackageName(), parent.getPackageName())) return null;
-    int count = parent.getChildCount();
-    if (count < 2 || count > 8) return null;
-    boolean found = false;
-    for (int i = step > 0 ? 0 : count - 1; i >= 0 && i < count; i += step) {
-      if (cancelled.getAsBoolean()) return null;
-      boolean first = i == (step > 0 ? 0 : count - 1);
-      AccessibilityNodeInfoCompat node = first && count > 3 && BuildVersionUtils.isAtLeastT()
-          ? parent.getChild(i, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS)
-          : parent.getChild(i);
-      if (node == null || cancelled.getAsBoolean()) return null;
-      if (!found) {
-        found = pivot.equals(node) && Objects.equals(pivot.getUniqueId(), node.getUniqueId());
-        continue;
+
+    private boolean available(BooleanSupplier cancelled) {
+      if (cancelled.getAsBoolean()) {
+        failure = PreparedSpeechWork.WEB_BUSY;
+        return false;
       }
-      if (excludedPredictionNode(node) || node.equals(pivot) || !node.isVisibleToUser()
-          || node.getWindowId() != pivot.getWindowId() || node.getChildCount() != 0
-          || !TextUtils.equals(pivot.getPackageName(), node.getPackageName())
-          || !WebInterfaceUtils.supportsWebActions(node) || node.isClickable() || node.isCheckable()
-          || node.isSelected() || node.isHeading() || !node.isEnabled()
-          || !TextUtils.isEmpty(node.getStateDescription()) || isDynamicTimestampOrProgressNode(node)) {
-        countWeb(PreparedSpeechWork.WEB_FILTERED);
-        return null;
+      if (remaining-- <= 0) {
+        failure = PreparedSpeechWork.WEB_READ_LIMIT;
+        return false;
       }
-      CharSequence text = node.getText();
-      if (TextUtils.isEmpty(text)) {
-        text = node.getContentDescription();
-      } else if (!TextUtils.isEmpty(node.getContentDescription())) {
-        return null;
-      }
-      if (text == null || text.length() < 2 || text.length() > 240
-          || (text instanceof android.text.Spanned spans
-              && spans.getSpans(0, text.length(), Object.class).length != 0)) return null;
-      String value = text.toString().trim();
-      return value.isEmpty() ? null : value;
+      return true;
     }
-    return null;
+
+    private static boolean sameDocument(
+        AccessibilityNodeInfoCompat pivot, AccessibilityNodeInfoCompat node) {
+      return node.getWindowId() == pivot.getWindowId()
+          && TextUtils.equals(node.getPackageName(), pivot.getPackageName())
+          && !excludedPredictionNode(node);
+    }
+
+    private static boolean simple(AccessibilityNodeInfoCompat node) {
+      return node.isVisibleToUser() && node.isEnabled() && !node.isClickable()
+          && !node.isLongClickable() && !node.isCheckable() && !node.isSelected()
+          && !node.isHeading() && !node.isTextEntryKey() && !node.isScrollable()
+          && TextUtils.isEmpty(node.getStateDescription())
+          && !isDynamicTimestampOrProgressNode(node);
+    }
+
+    private static boolean wrapper(AccessibilityNodeInfoCompat node) {
+      return simple(node) && !node.isFocusable() && !node.isScreenReaderFocusable()
+          && TextUtils.isEmpty(node.getText()) && TextUtils.isEmpty(node.getContentDescription())
+          && TextUtils.isEmpty(node.getRoleDescription()) && TextUtils.isEmpty(node.getContainerTitle())
+          && WebInterfaceUtils.supportsWebActions(node) && Role.getRole(node) != Role.ROLE_WEB_VIEW;
+    }
+
+    @Nullable String read(AccessibilityNodeInfoCompat pivot, int step, BooleanSupplier cancelled) {
+      if ((step != 1 && step != -1) || excludedPredictionNode(pivot)
+          || !WebInterfaceUtils.supportsWebActions(pivot) || TextUtils.isEmpty(pivot.getPackageName())) {
+        return stop(PreparedSpeechWork.WEB_BOUNDARY);
+      }
+      AccessibilityNodeInfoCompat current = pivot;
+      Set<AccessibilityNodeInfoCompat> visited = new HashSet<>();
+      visited.add(pivot);
+      for (int level = 0; level < MAX_DEPTH; level++) {
+        if (!available(cancelled)) return null;
+        AccessibilityNodeInfoCompat parent = current.getParent();
+        if (parent == null) return null;
+        if (!sameDocument(pivot, parent) || !visited.add(parent)) {
+          return stop(PreparedSpeechWork.WEB_BOUNDARY);
+        }
+        int count = parent.getChildCount();
+        int start = step > 0 ? 0 : count - 1;
+        boolean found = false;
+        for (int i = start; i >= 0 && i < count; i += step) {
+          if (!available(cancelled)) return null;
+          boolean prefetch = i == start && count > 3 && count <= 8 && BuildVersionUtils.isAtLeastT();
+          AccessibilityNodeInfoCompat child = prefetch
+              ? parent.getChild(i, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS)
+              : parent.getChild(i);
+          if (child == null) return stop(PreparedSpeechWork.WEB_READ_FAILED);
+          if (found) return descend(pivot, child, step, cancelled, visited);
+          found = current.equals(child) && Objects.equals(current.getUniqueId(), child.getUniqueId());
+        }
+        if (!found) return stop(PreparedSpeechWork.WEB_PIVOT_MISSING);
+        if (!wrapper(parent)) return null;
+        current = parent;
+        nested = true;
+      }
+      return stop(PreparedSpeechWork.WEB_READ_LIMIT);
+    }
+
+    private @Nullable String descend(AccessibilityNodeInfoCompat pivot,
+        AccessibilityNodeInfoCompat node, int step, BooleanSupplier cancelled,
+        Set<AccessibilityNodeInfoCompat> visited) {
+      for (int depth = 0; depth <= MAX_DEPTH; depth++) {
+        if (cancelled.getAsBoolean()) return stop(PreparedSpeechWork.WEB_BUSY);
+        if (!sameDocument(pivot, node) || !visited.add(node)) {
+          return stop(PreparedSpeechWork.WEB_BOUNDARY);
+        }
+        int count = node.getChildCount();
+        if (count == 0) {
+          if (!simple(node) || !WebInterfaceUtils.supportsWebActions(node)) {
+            return stop(PreparedSpeechWork.WEB_FILTERED);
+          }
+          String text = plainText(node);
+          return text == null ? stop(PreparedSpeechWork.WEB_FILTERED) : text;
+        }
+        if (!wrapper(node)) return stop(PreparedSpeechWork.WEB_FILTERED);
+        if (depth == MAX_DEPTH) break;
+        if (!available(cancelled)) return null;
+        node = node.getChild(step > 0 ? 0 : count - 1);
+        if (node == null) return stop(PreparedSpeechWork.WEB_READ_FAILED);
+        nested = true;
+      }
+      return stop(PreparedSpeechWork.WEB_READ_LIMIT);
+    }
+  }
+
+  private static @Nullable String plainText(AccessibilityNodeInfoCompat node) {
+    CharSequence text = node.getText();
+    if (TextUtils.isEmpty(text)) {
+      text = node.getContentDescription();
+    } else if (!TextUtils.isEmpty(node.getContentDescription())) {
+      return null;
+    }
+    if (text == null || text.length() < 2 || text.length() > 240
+        || (text instanceof android.text.Spanned spans
+            && spans.getSpans(0, text.length(), Object.class).length != 0)) return null;
+    String value = text.toString().trim();
+    return value.isEmpty() ? null : value;
   }
 
   private void schedulePreparation() {
@@ -1639,7 +1721,7 @@ public class EventFilter {
       AccessibilityNodeInfoCompat pivot, AccessibilityNodeInfoCompat target,
       int direction, int targetType, boolean prepareAudio, boolean storePreparedSpeech) {
     if (!prepareAudio && !storePreparedSpeech) return;
-    if (target.isPassword() || target.isEditable() || TelegramChatCell.isDescribedOnFocus(target)
+    if (excludedPredictionNode(target) || TelegramChatCell.isDescribedOnFocus(target)
         || (isDynamicTimestampOrProgressNode(target)
             && !(prepareAudio && chatAudioOnly(target)))) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.SKIPPED_DYNAMIC);
@@ -1658,7 +1740,7 @@ public class EventFilter {
           return;
         }
         if (generation != preparationGeneration) return;
-        if (node.isPassword() || node.isEditable()) return;
+        if (excludedPredictionNode(node) || TelegramChatCell.isDescribedOnFocus(node)) return;
         snapshot = storePreparedSpeech && !isDynamicTimestampOrProgressNode(node)
             ? NodeFingerprint.of(node) : null;
       } catch (RuntimeException failure) {
@@ -1706,7 +1788,7 @@ public class EventFilter {
       boolean storePreparedSpeech, int columnWrap, long changesAtRead,
       @Nullable List<Object> snapshot) {
     boolean dynamic = isDynamicTimestampOrProgressNode(node);
-    if (node.isPassword() || node.isEditable() || (dynamic && !(prepareAudio && chatAudioOnly(node)))) {
+    if (excludedPredictionNode(node) || (dynamic && !(prepareAudio && chatAudioOnly(node)))) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.SKIPPED_DYNAMIC);
       return;
     }

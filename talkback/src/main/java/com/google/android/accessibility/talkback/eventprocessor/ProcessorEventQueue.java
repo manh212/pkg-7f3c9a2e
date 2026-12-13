@@ -28,6 +28,7 @@ import com.google.android.accessibility.utils.AccessibilityEventUtils;
 import com.google.android.accessibility.utils.Performance;
 import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.Performance.EventId;
+import com.google.android.accessibility.utils.TelegramReplyQuote;
 import com.google.android.accessibility.utils.WeakReferenceHandler;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
@@ -118,7 +119,8 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
           && LatencyExperiments.Feature.INPUT_PRIORITY.enabled()
           && Performance.getInstance().isNavigationAwaitingSpeech(eventId)
           && queueIsIdle()) {
-        processConfirmedFocus(event, eventId, source);
+        AccessibilityNodeInfoUtils.withFocusParents(
+            () -> processConfirmedFocus(event, eventId, source));
         return;
       }
       if (source != null) source.recycle();
@@ -191,7 +193,13 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
       return;
     }
     if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
-      FocusEventSource.dispatch(event, () -> eventProcessor.accept(event, eventId, null));
+      Runnable dispatch =
+          () -> FocusEventSource.dispatch(event, () -> eventProcessor.accept(event, eventId, null));
+      if (TelegramReplyQuote.isTelegram(event.getPackageName())) {
+        AccessibilityNodeInfoUtils.withFocusParents(dispatch);
+      } else {
+        dispatch.run();
+      }
     } else {
       eventProcessor.accept(event, eventId, null);
     }

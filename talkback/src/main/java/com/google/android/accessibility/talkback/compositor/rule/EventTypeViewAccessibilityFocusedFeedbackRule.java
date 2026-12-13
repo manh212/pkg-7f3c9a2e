@@ -168,7 +168,7 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
                   && isEqualsToLastHoverEnterKeyboardEventNode(eventOptions.eventInterpretation)
               ? ""
               : viewAccessibilityFocusedDescription(
-                  eventOptions.eventObject,
+                  eventOptions,
                   srcNode,
                   isEventNavigateByUser,
                   context,
@@ -223,7 +223,7 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
    * </ul>
    */
   private static CharSequence viewAccessibilityFocusedDescription(
-      AccessibilityEvent event,
+      HandleEventOptions eventOptions,
       AccessibilityNodeInfoCompat node,
       boolean isEventNavigateByUser,
       Context context,
@@ -231,6 +231,8 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
       GlobalVariables globalVariables,
       ProcessorPhoneticLetters processorPhoneticLetters,
       TreeNodesDescription treeNodesDescription) {
+    AccessibilityEvent event = eventOptions.eventObject;
+    eventOptions.markFocusStage("FOCUS_DESCRIPTION");
 
     // Modifying announcement order for TV. AGUA requirement b/334050530
     // AXR shares the same order as ATV
@@ -258,6 +260,7 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
         AccessibilityEventFeedbackUtils.getEventContentDescriptionOrEventAggregateText(
             event, preferredLocale);
     CharSequence contentDescription;
+    eventOptions.markFocusStage("FOCUS_LABEL");
     if (!TextUtils.isEmpty(nodeUnlabelledState)) {
       contentDescription = TextUtils.isEmpty(eventDescription) ? nodeUnlabelledState : eventDescription;
     } else {
@@ -274,6 +277,7 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
         }
       }
     }
+    eventOptions.markFocusStage("FOCUS_TREE");
 
     contentDescription =
         LauncherPositionDescriptionFilter.filter(

@@ -52,6 +52,30 @@ public class NavigationLatencyTest {
   }
 
   @Test
+  public void delayedOutputIsVisibleEvenWhenSubmittedBeforeOneHundredMilliseconds() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.navigationApp(gesture, "tw.nekomimi.nekogram");
+    now.set(1050);
+    latency.stage(gesture, NavigationLatency.Stage.FOCUS_RULE_START);
+    now.set(1060);
+    latency.stage(gesture, NavigationLatency.Stage.FOCUS_DESCRIPTION);
+    now.set(1070);
+    latency.stage(gesture, NavigationLatency.Stage.FOCUS_LABEL);
+    now.set(1080);
+    latency.stage(gesture, NavigationLatency.Stage.FOCUS_TREE);
+    latency.queued(gesture, "private");
+    latency.audio("private", NavigationLatency.Stage.SOUND_SUBMITTED, 1090);
+    assertFalse(report().contains("NAV_DELAY"));
+    latency.audio("private", NavigationLatency.Stage.SOUND_HEARD, 1132);
+    String output = report();
+    assertTrue(output.contains("NAV_DELAY uptime=1000 app=nekogram"));
+    assertTrue(output.contains("submitted=90 heard=132"));
+    assertTrue(output.contains("rule_start=50 description=60 label=70 tree=80"));
+    assertFalse(output.contains("private"));
+  }
+
+  @Test
   public void webAndRejectedActionsDoNotUseTheNativeFocusShortcut() {
     latency.start(gesture);
     latency.navigationAction(gesture);
