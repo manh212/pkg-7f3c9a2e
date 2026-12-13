@@ -26,6 +26,7 @@ import android.app.Notification;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.os.Handler;
 import android.os.SystemClock;
 import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
@@ -219,7 +220,7 @@ public class ScreenFeedbackManager
     private long command = -1;
     private int window = WINDOW_ID_NONE;
     private @Nullable Runnable latest;
-    private @Nullable android.os.Handler handler;
+    private @Nullable Handler handler;
     private int merged;
     private int dispatched;
     private int cancelled;
@@ -253,7 +254,7 @@ public class ScreenFeedbackManager
         return false;
       }
       if (latest == null) {
-        if (handler == null) handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        if (handler == null) handler = new Handler(android.os.Looper.getMainLooper());
         window = id;
         handler.postDelayed(deliver, SETTLE_MS);
       } else {
