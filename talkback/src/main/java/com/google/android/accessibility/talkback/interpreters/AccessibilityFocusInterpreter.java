@@ -44,6 +44,8 @@ import com.google.android.accessibility.talkback.focusmanagement.ColumnWrap;
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForScreenStateChange;
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration;
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration.TypingMethod;
+import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget;
+import com.google.android.accessibility.talkback.focusmanagement.action.NavigationAction;
 import com.google.android.accessibility.talkback.focusmanagement.action.TouchExplorationAction;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenState;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenStateMonitor;
@@ -991,6 +993,16 @@ public class AccessibilityFocusInterpreter
     interpretation.setShouldMuteFeedback(info.forceMuteFeedback);
     interpretation.setIsInitialFocusAfterScreenStateChange(
         info.sourceAction == FocusActionInfo.SCREEN_STATE_CHANGE);
+    NavigationAction navigation = info.navigationAction;
+    if (info.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION && navigation != null
+        && navigation.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
+        && navigation.targetType == NavigationTarget.TARGET_DEFAULT) {
+      if (navigation.searchDirection == TraversalStrategy.SEARCH_FOCUS_FORWARD) {
+        interpretation.setDefaultNavigationStep(1);
+      } else if (navigation.searchDirection == TraversalStrategy.SEARCH_FOCUS_BACKWARD) {
+        interpretation.setDefaultNavigationStep(-1);
+      }
+    }
     interpretation.setIsNavigateByUser(
         info.sourceAction == FocusActionInfo.TOUCH_EXPLORATION
             || info.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION);

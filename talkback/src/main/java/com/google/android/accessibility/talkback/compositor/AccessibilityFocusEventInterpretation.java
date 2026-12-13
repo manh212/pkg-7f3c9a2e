@@ -33,6 +33,7 @@ public class AccessibilityFocusEventInterpretation extends ReadOnly {
   private boolean forceFeedbackEvenIfSsbActive = false;
   private boolean isInitialFocusAfterScreenStateChange = false;
   private boolean shouldMuteFeedback = false;
+  private int defaultNavigationStep;
   private boolean isNavigateByUser = false;
   private boolean isEqualsToLastHoverEnterKeyboardEventNode = false;
   private int columnWrap = ColumnWrap.NONE;
@@ -95,6 +96,15 @@ public class AccessibilityFocusEventInterpretation extends ReadOnly {
 
   public boolean getIsInitialFocusAfterScreenStateChange() {
     return isInitialFocusAfterScreenStateChange;
+  }
+
+  public void setDefaultNavigationStep(int step) {
+    checkIsWritable();
+    defaultNavigationStep = step;
+  }
+
+  public int getDefaultNavigationStep() {
+    return defaultNavigationStep;
   }
 
   public void setIsNavigateByUser(boolean isNavigateByUser) {

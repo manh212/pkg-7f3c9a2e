@@ -738,11 +738,22 @@ public class Compositor {
     if (TranslationSettings.INSTANCE.auto(SharedPreferencesUtils.getSharedPreferences(mContext))) return;
     CharSequence text = feedback.ttsOutput().orElse(null);
     if (TextUtils.isEmpty(text)) return;
+    prepareText(text, (float) feedback.ttsPitch(), feedback.getOutputSpeechFlags(),
+        preparationGeneration, false);
+  }
+
+  void prepareWebText(String text, long generation) {
+    if (TranslationSettings.INSTANCE.auto(SharedPreferencesUtils.getSharedPreferences(mContext))) return;
+    prepareText(text, 1f, 0, generation, true);
+  }
+
+  private void prepareText(
+      CharSequence text, float pitch, int flags, long generation, boolean localOnly) {
     Bundle params = new Bundle();
-    params.putFloat(SpeechParam.PITCH, (float) feedback.ttsPitch());
+    params.putFloat(SpeechParam.PITCH, pitch);
     addSpeech(SpeechCleanupUtils.cleanUp(mContext, text), null, params,
         new com.google.android.accessibility.utils.output.NavigationPcmCache.PreparationNotifier(
-            feedback.getOutputSpeechFlags(), preparationGeneration));
+            flags, generation, localOnly));
   }
 
   private void addSpeech(

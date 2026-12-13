@@ -445,8 +445,8 @@ public class EventFilter {
       }
     }
 
-    boolean webFocus = focusSource != null && rawType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
-        && WebInterfaceUtils.supportsWebActions(focusSource);
+    boolean webFocus = rawType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
+        && focusEventNode != null && WebInterfaceUtils.supportsWebActions(focusEventNode);
     if (webFocus) Performance.getInstance().onNavigationStage(eventId, "WEB_STATE");
 
     // Interpret event more specifically, and extract data from event.
@@ -561,6 +561,9 @@ public class EventFilter {
     try {
       if (rawType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED && focusEventNode != null) {
         compositor.handleEvent(event, focusEventNode, eventId, eventInterpreted, null);
+        if (webFocus && a11yFocusEventInterpreted != null) {
+          scheduleWebAudio(focusEventNode, a11yFocusEventInterpreted.getDefaultNavigationStep());
+        }
       } else {
         compositor.handleEvent(event, eventId, eventInterpreted);
       }
@@ -1104,6 +1107,93 @@ public class EventFilter {
   private boolean preparationEnabled() {
     return latencyExtrasEnabled && (prepareAdjacentSpeechEnabled || prepareSecondAheadSpeechEnabled
         || LatencyExperiments.preparePcm());
+  }
+
+  private boolean canPrepareWebAudio(AccessibilityNodeInfoCompat pivot, long generation, long changes) {
+    return generation == preparationGeneration && pivot == lastFocusedNode && pivot == focusEventNode
+        && changes == PreparedFocusSpeech.changeCount() && preparationEnabled()
+        && !com.google.android.accessibility.utils.NodeOverrides.hasSource()
+        && LatencyExperiments.preparePcm() && LatencyExperiments.Feature.PCM_ADJACENT.enabled()
+        && pivot.getWindowId() == globalVariables.getCurrentWindowId()
+        && !LatencyExperiments.preparationInputIsActive(16)
+        && !LatencyExperiments.preparationTouchActive(fingerDown.getAsBoolean())
+        && !globalVariables.hasSkipFocusProcessing();
+  }
+
+  private void scheduleWebAudio(AccessibilityNodeInfoCompat pivot, int step) {
+    if (step == 0 || !preparationEnabled() || !LatencyExperiments.preparePcm()
+        || !LatencyExperiments.Feature.PCM_ADJACENT.enabled() || excludedWebNode(pivot)) return;
+    long generation = preparationGeneration;
+    long changes = PreparedFocusSpeech.changeCount();
+    handler.postDelayed(() -> {
+      if (!canPrepareWebAudio(pivot, generation, changes)) return;
+      AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(pivot);
+      long deadline = SystemClock.uptimeMillis() + 18;
+      TARGET_READER.execute(() -> {
+        String text;
+        try {
+          text = adjacentWebText(copy, step, () -> generation != preparationGeneration
+              || SystemClock.uptimeMillis() >= deadline
+              || LatencyExperiments.preparationInputIsActive(16));
+        } catch (RuntimeException staleNode) {
+          return;
+        }
+        if (text == null || generation != preparationGeneration) return;
+        handler.post(() -> {
+          if (canPrepareWebAudio(pivot, generation, changes)) {
+            compositor.prepareWebText(text, generation);
+          }
+        });
+      });
+    }, 32);
+  }
+
+  private static boolean excludedWebNode(AccessibilityNodeInfoCompat node) {
+    return node.isPassword() || node.isEditable() || node.getWindowId() < 0
+        || (android.os.Build.VERSION.SDK_INT >= 34 && node.unwrap().isAccessibilityDataSensitive());
+  }
+
+  static @Nullable String adjacentWebText(
+      AccessibilityNodeInfoCompat pivot, int step, BooleanSupplier cancelled) {
+    if ((step != 1 && step != -1) || cancelled.getAsBoolean() || excludedWebNode(pivot)
+        || !WebInterfaceUtils.supportsWebActions(pivot) || TextUtils.isEmpty(pivot.getPackageName())) {
+      return null;
+    }
+    AccessibilityNodeInfoCompat parent = pivot.getParent();
+    if (parent == null || excludedWebNode(parent) || parent.getWindowId() != pivot.getWindowId()
+        || !TextUtils.equals(pivot.getPackageName(), parent.getPackageName())) return null;
+    int count = parent.getChildCount();
+    if (count < 2 || count > 8) return null;
+    boolean found = false;
+    for (int i = step > 0 ? 0 : count - 1; i >= 0 && i < count; i += step) {
+      if (cancelled.getAsBoolean()) return null;
+      AccessibilityNodeInfoCompat node = parent.getChild(i);
+      if (node == null || cancelled.getAsBoolean()) return null;
+      if (!found) {
+        found = pivot.equals(node) && Objects.equals(pivot.getUniqueId(), node.getUniqueId());
+        continue;
+      }
+      if (excludedWebNode(node) || node.equals(pivot) || !node.isVisibleToUser()
+          || node.getWindowId() != pivot.getWindowId() || node.getChildCount() != 0
+          || !TextUtils.equals(pivot.getPackageName(), node.getPackageName())
+          || !WebInterfaceUtils.supportsWebActions(node) || node.isClickable() || node.isCheckable()
+          || node.isSelected() || node.isHeading() || !node.isEnabled()
+          || !TextUtils.isEmpty(node.getStateDescription()) || isDynamicTimestampOrProgressNode(node)) {
+        return null;
+      }
+      CharSequence text = node.getText();
+      if (TextUtils.isEmpty(text)) {
+        text = node.getContentDescription();
+      } else if (!TextUtils.isEmpty(node.getContentDescription())) {
+        return null;
+      }
+      if (text == null || text.length() < 2 || text.length() > 240
+          || (text instanceof android.text.Spanned spans
+              && spans.getSpans(0, text.length(), Object.class).length != 0)) return null;
+      String value = text.toString().trim();
+      return value.isEmpty() ? null : value;
+    }
+    return null;
   }
 
   private void schedulePreparation() {

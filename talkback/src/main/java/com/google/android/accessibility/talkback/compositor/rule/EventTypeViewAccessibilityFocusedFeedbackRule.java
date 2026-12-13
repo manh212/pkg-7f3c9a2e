@@ -185,17 +185,6 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
       ttsOutput = "";
     }
 
-    LogUtils.v(
-        TAG,
-        " viewAccessibilityFocused: %s,",
-        new StringBuilder()
-            .append(String.format("(%s) ", srcNode.hashCode()))
-            .append(String.format(", ttsOutput={%s}", ttsOutput))
-            .append(String.format(", isInitialFocus=%s", isInitialFocus))
-            .append(String.format(", isEventNavigateByUser=%s", isEventNavigateByUser))
-            .append(String.format(", isDeviceScreenNoTouch=%s", isDeviceScreenNoTouch))
-            .toString());
-
     return EventFeedback.builder()
         .setTtsOutput(Optional.of(ttsOutput))
         .setQueueMode(queueMode(isInitialFocus, isDeviceScreenNoTouch))
@@ -258,7 +247,6 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
               treeNodesDescription);
     }
 
-    StringBuilder logString = new StringBuilder();
     List<CharSequence> outputJoinList = new ArrayList<>();
     Locale preferredLocale = globalVariables.getPreferredLocaleByNode(node);
 
@@ -271,26 +259,18 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
             event, preferredLocale);
     CharSequence contentDescription;
     if (!TextUtils.isEmpty(nodeUnlabelledState)) {
-      CharSequence unlabelledDescription =
-          TextUtils.isEmpty(eventDescription) ? nodeUnlabelledState : eventDescription;
-      contentDescription = unlabelledDescription;
-      logString
-          .append(String.format("\n    unlabelledDescription={%s}", unlabelledDescription))
-          .append(String.format(", eventDescription={%s}", eventDescription));
+      contentDescription = TextUtils.isEmpty(eventDescription) ? nodeUnlabelledState : eventDescription;
     } else {
       CharSequence collapsedLabel = CollapseEngine.composedLabel(context, node);
       if (collapsedLabel != null) {
         contentDescription = collapsedLabel;
-        logString.append(String.format("\n    collapsedLabel={%s}", collapsedLabel));
       } else {
         CharSequence nodeTreeDescription =
             treeNodesDescription.aggregateNodeTreeDescription(node, event);
         if (!TextUtils.isEmpty(nodeTreeDescription)) {
           contentDescription = nodeTreeDescription;
-          logString.append(String.format("\n    nodeTreeDescription={%s}", nodeTreeDescription));
         } else {
           contentDescription = eventDescription;
-          logString.append(String.format("\n    eventDescription={%s}", eventDescription));
         }
       }
     }
@@ -309,9 +289,6 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
 
     boolean speakCollectionInfo = globalVariables.getSpeakCollectionInfo();
     boolean speakRoles = globalVariables.getSpeakRoles();
-    logString
-        .append(String.format("\n Verbosity speakCollectionInfo=%s", speakCollectionInfo))
-        .append(String.format(", speakRoles=%s", speakRoles));
     CharSequence collectionItemTransition =
         speakCollectionInfo
                 && !(speakItemOrdinal && globalVariables.getCollectionRole() == Role.ROLE_LIST)
@@ -326,8 +303,6 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
 
     if (transitionBeforeContent) {
       outputJoinList.add(collectionItemTransition);
-      logString.append(
-          String.format("\n    collectionItemTransition={%s}", collectionItemTransition));
     }
 
     // Add phonetic spelling if necessary, or say it in place of the key if the user chose that.
@@ -335,7 +310,6 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
         processorPhoneticLetters.getPhoneticInPlaceOfKeyboardKey(event);
     if (phoneticInPlaceOfKey.isPresent()) {
       outputJoinList.add(phoneticInPlaceOfKey.get());
-      logString.append(String.format("\n    phoneticInPlaceOfKey={%s}", phoneticInPlaceOfKey));
     } else {
       if (!TextUtils.isEmpty(contentDescription)) {
         outputJoinList.add(contentDescription);
@@ -343,15 +317,12 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
       Optional<CharSequence> phoneticExample =
           processorPhoneticLetters.getPhoneticLetterForKeyboardFocusEvent(event);
       phoneticExample.ifPresent(outputJoinList::add);
-      logString.append(String.format("\n    phoneticExample={%s}", phoneticExample));
     }
 
     // Prepare Collection item transition state or Node role/heading description for feedback.
     if (!transitionBeforeContent) {
       if (!TextUtils.isEmpty(collectionItemTransition)) {
         outputJoinList.add(collectionItemTransition);
-        logString.append(
-            String.format("\n    collectionItemTransition={%s}", collectionItemTransition));
       } else if (speakRoles
           && !WebInterfaceUtils.isWebContainer(node)
           && AccessibilityNodeInfoUtils.isHeading(node)) {
@@ -362,10 +333,8 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
             AccessibilityNodeFeedbackUtils.getNodeRoleDescription(node, context, globalVariables);
         if (!TextUtils.isEmpty(nodeRoleDescription)) {
           outputJoinList.add(nodeRoleDescription);
-          logString.append(String.format("\n    nodeRoleDescription={%s}", nodeRoleDescription));
         } else {
           outputJoinList.add(context.getString(R.string.heading_template));
-          logString.append("\n    heading");
         }
       }
     }
@@ -375,13 +344,11 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
       CharSequence collectionTransition = globalVariables.getCollectionTransitionDescription();
       if (!TextUtils.isEmpty(collectionTransition)) {
         outputJoinList.add(collectionTransition);
-        logString.append(String.format("\n    collectionTransition={%s}", collectionTransition));
       } else {
         // Prepare container transition state for feedback.
         CharSequence containerTransition = containerTransitionState(node, context);
         if (!TextUtils.isEmpty(containerTransition)) {
           outputJoinList.add(containerTransition);
-          logString.append(String.format("\n    containerTransition={%s}", containerTransition));
         }
       }
     }
@@ -391,10 +358,7 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
         windowTransitionState(isEventNavigateByUser, node, context, globalVariables);
     if (!TextUtils.isEmpty(windowTransition)) {
       outputJoinList.add(windowTransition);
-      logString.append(String.format("\n    windowTransition={%s}", windowTransition));
     }
-
-    LogUtils.v(TAG, "viewAccessibilityFocusedDescription: %s", logString);
 
     return CompositorUtils.joinCharSequences(
         outputJoinList, CompositorUtils.getSeparator(), PRUNE_EMPTY);
@@ -414,7 +378,6 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
       AccessibilityNodeInfoCompat node,
       Context context,
       GlobalVariables globalVariables) {
-    boolean isSplitScreenMode = globalVariables.isSplitScreenMode();
     // Recognised screen elements each have a window of their own, but belong to the window under
     // them.
     boolean isWindowIdChanged =
@@ -422,45 +385,31 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
             && !ScreenElements.isElementWindow(node.getWindowId())
             && !ScreenElements.isElementWindow(globalVariables.getLastWindowId());
 
-    StringBuilder logString = new StringBuilder();
-    logString
-        .append(String.format("isWindowIdChanged=%s", isWindowIdChanged))
-        .append(String.format(", isSplitScreenMode=%s", isSplitScreenMode))
-        .append(String.format(", isEventNavigateByUser=%s", isEventNavigateByUser));
-
     // Provide window transition state feedback if the event is triggered by user interaction or it
     // is in split screen mode.
     CharSequence windowTransitionState;
     if (!globalVariables.getSpeakWindowNamesOnFocusMove()) {
       // Turned off by the Window names setting.
-      logString.append(", window names on focus move off");
       windowTransitionState = "";
-    } else if (isWindowIdChanged && (isEventNavigateByUser || isSplitScreenMode)) {
+    } else if (isWindowIdChanged
+        && (isEventNavigateByUser || globalVariables.isSplitScreenMode())) {
       int windowType = AccessibilityNodeInfoUtils.getWindowType(node);
       CharSequence currentWindowTitle =
           globalVariables.getWindowTitle(globalVariables.getCurrentWindowId());
 
-      logString
-          .append(String.format(", windowType=%s", windowType))
-          .append(String.format(", currentWindowTitle=%s", currentWindowTitle));
-
       if (windowType == WINDOW_TYPE_PICTURE_IN_PICTURE && PictureInPictureItem.isItem(node)) {
         // The item's own label names the window.
-        logString.append(", picture-in-picture item");
         windowTransitionState = "";
       } else if (windowType == WINDOW_TYPE_PICTURE_IN_PICTURE) {
-        logString.append(", hasWindowTransition for PIP window");
         windowTransitionState =
             context.getString(R.string.template_overlay_window, currentWindowTitle);
       } else {
-        logString.append(", hasWindowTransition");
         windowTransitionState = context.getString(R.string.in_window_with_name, currentWindowTitle);
       }
     } else {
       windowTransitionState = "";
     }
 
-    LogUtils.v(TAG, "windowTransitionState: %s", logString);
     return windowTransitionState;
   }
 

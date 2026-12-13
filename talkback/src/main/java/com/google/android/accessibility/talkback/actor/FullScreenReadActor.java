@@ -36,6 +36,7 @@ import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.backup.SettingsProfiles;
 import com.google.android.accessibility.talkback.eventprocessor.EventState;
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor;
+import com.google.android.accessibility.talkback.focusmanagement.TraversalTreeCache;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenStateMonitor;
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo;
 import com.google.android.accessibility.talkback.tutorial.TutorialHooks;
@@ -166,6 +167,7 @@ public class FullScreenReadActor {
 
   /** Starts linearly reading from the node with accessibility focus. */
   public void startReadingFromFocusedNode(EventId eventId) {
+    retryReadingHandler.removeMessages(RetryReadingHandler.MSG_READ_FROM_TOP);
     if (fullScreenReadDialog.getShouldShowDialogPref()) {
       stateWaitingForContentFocus = STATE_READING_FROM_NEXT;
       fullScreenReadDialog.showDialogBeforeReading(eventId);
@@ -199,6 +201,7 @@ public class FullScreenReadActor {
 
   /** Starts linearly reading from the top of the view hierarchy. */
   public void startReadingFromBeginning(EventId eventId) {
+    retryReadingHandler.removeMessages(RetryReadingHandler.MSG_READ_FROM_TOP);
     if (fullScreenReadDialog.getShouldShowDialogPref()) {
       // Show dialog before start reading.
       stateWaitingForContentFocus = STATE_READING_FROM_BEGINNING;
@@ -206,6 +209,27 @@ public class FullScreenReadActor {
     } else {
       startReadingFromBeginningInternal(eventId, 0);
     }
+  }
+
+  private static @Nullable AccessibilityNodeInfoCompat findFirst(
+      TraversalStrategy traversal, AccessibilityNodeInfoCompat root) {
+    return TraversalStrategyUtils.findFirstFocusInNodeTree(
+        traversal, root, SEARCH_FOCUS_FORWARD, AccessibilityNodeInfoUtils.FILTER_SHOULD_FOCUS);
+  }
+
+  private static @Nullable AccessibilityNodeInfoCompat firstFromSavedOrder(
+      AccessibilityNodeInfoCompat root) {
+    TraversalStrategy saved = TraversalTreeCache.forReadingFromTop(root);
+    if (saved == null) return null;
+    AccessibilityNodeInfoCompat first = findFirst(saved, root);
+    if (first == null) return null;
+    AccessibilityNodeInfoCompat fresh = AccessibilityNodeInfoCompat.obtain(first);
+    if (!fresh.refresh() || fresh.getWindowId() != root.getWindowId()
+        || !java.util.Objects.equals(first.getUniqueId(), fresh.getUniqueId())
+        || !fresh.isVisibleToUser() || !AccessibilityNodeInfoUtils.FILTER_SHOULD_FOCUS.accept(fresh)) {
+      return null;
+    }
+    return fresh;
   }
 
   private void startReadingFromBeginningInternal(EventId eventId, int attemptCount) {
@@ -222,13 +246,10 @@ public class FullScreenReadActor {
       return;
     }
 
-    TraversalStrategy traversal = new OrderedTraversalStrategy(rootNode);
-    AccessibilityNodeInfoCompat firstNode =
-        TraversalStrategyUtils.findFirstFocusInNodeTree(
-            traversal,
-            rootNode,
-            SEARCH_FOCUS_FORWARD,
-            AccessibilityNodeInfoUtils.FILTER_SHOULD_FOCUS);
+    AccessibilityNodeInfoCompat firstNode = firstFromSavedOrder(rootNode);
+    if (firstNode == null) {
+      firstNode = findFirst(new OrderedTraversalStrategy(rootNode), rootNode);
+    }
 
     if (firstNode == null) {
       return;
@@ -323,6 +344,7 @@ public class FullScreenReadActor {
   }
 
   public void setReadingState(@ReadState int newState) {
+    retryReadingHandler.removeMessages(RetryReadingHandler.MSG_READ_FROM_TOP);
     LogUtils.v(TAG, "Continuous reading switching to mode: %s", newState);
 
     boolean wasActive = isActive();

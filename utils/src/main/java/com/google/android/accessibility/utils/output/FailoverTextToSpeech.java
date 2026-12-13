@@ -2273,7 +2273,7 @@ public class FailoverTextToSpeech {
   }
 
   void prepareNavigationPcm(CharSequence text, @Nullable Locale locale, float pitch,
-      float rate, boolean absoluteRate, long preparationGeneration) {
+      float rate, boolean absoluteRate, long preparationGeneration, boolean localOnly) {
     // Q11d: one counter (PREPARE_DROP_PCM_GATE) for every gate bail-out below. The
     // feature-off return is not counted: with preparation disabled nothing is dropped.
     // Performance.onPreparedSpeechWork is synchronized, so counting here — this runs on
@@ -2323,7 +2323,8 @@ public class FailoverTextToSpeech {
     List<Integer> starts = speechChunkStarts(text, spokenLocale, firstSeparatorEnd);
     CharSequence first = starts.size() > 1 ? text.subSequence(0, starts.get(1)) : text;
     navigationPcmCache.prepare(
-        tts, ttsEngine, first, spokenLocale, params, player.getSampleRate(), preparationGeneration);
+        tts, ttsEngine, first, spokenLocale, params, player.getSampleRate(), preparationGeneration,
+        localOnly);
   }
 
   private List<Integer> speechChunkStarts(

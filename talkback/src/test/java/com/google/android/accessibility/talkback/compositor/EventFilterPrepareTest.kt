@@ -202,6 +202,47 @@ class EventFilterPrepareTest {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.CACHED_TEXT, true)
   }
 
+  private fun webTextRow() {
+    for (node in listOf(prev, focused, next)) {
+      node.addAction(AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT)
+      node.addAction(AccessibilityNodeInfo.ACTION_PREVIOUS_HTML_ELEMENT)
+      node.className = "android.widget.TextView"
+      node.isClickable = false
+    }
+  }
+
+  @Test
+  fun webAudioUsesOnlyTheImmediateNeighbourInTheRequestedDirection() {
+    webTextRow()
+    assertEquals("Next item", EventFilter.adjacentWebText(focused, 1) { false })
+    assertEquals("Previous item", EventFilter.adjacentWebText(focused, -1) { false })
+    assertNull(EventFilter.adjacentWebText(focused, 0) { false })
+    assertNull(EventFilter.adjacentWebText(next, 1) { false })
+    assertNull(EventFilter.adjacentWebText(prev, -1) { false })
+    var checks = 0
+    assertNull(EventFilter.adjacentWebText(focused, 1) { ++checks >= 3 })
+    assertNull(PreparedFocusSpeech.peek(next, NavigationTarget.TARGET_DEFAULT))
+  }
+
+  @Test
+  fun webAudioDoesNotReadPastControlsOrSensitiveText() {
+    webTextRow()
+    focused.isPassword = true
+    assertNull(EventFilter.adjacentWebText(prev, 1) { false })
+    focused.isPassword = false
+    focused.isEditable = true
+    assertNull(EventFilter.adjacentWebText(prev, 1) { false })
+    focused.isEditable = false
+    focused.isClickable = true
+    assertNull(EventFilter.adjacentWebText(prev, 1) { false })
+    focused.isClickable = false
+    focused.isVisibleToUser = false
+    assertNull(EventFilter.adjacentWebText(prev, 1) { false })
+    focused.isVisibleToUser = true
+    focused.packageName = "other.app"
+    assertNull(EventFilter.adjacentWebText(prev, 1) { false })
+  }
+
   @Test
   fun webPivotDoesNotQueueNativeSpeechPreparation() {
     val web = AccessibilityNodeInfoCompat.obtain()

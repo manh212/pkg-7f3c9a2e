@@ -23,6 +23,7 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils
+import com.google.android.accessibility.utils.NodeOverrides
 import com.google.android.accessibility.utils.traversal.OrderedTraversalStrategy
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import kotlin.math.abs
@@ -143,6 +144,7 @@ object TraversalTreeCache {
   @JvmStatic fun setBuildingWindow(windowId: Int) { buildingWindowId = windowId }
 
   private var root: AccessibilityNodeInfoCompat? = null
+  private var savedRevision = -1L
   private var strategy: OrderedTraversalStrategy? = null
   private var localTree: LocalTraversalOrder.Tree? = null
   private var wholeOrderWindowId = NO_WINDOW_ID
@@ -765,12 +767,24 @@ object TraversalTreeCache {
   fun placeAfterScrolls(top: Int, shift: Int): Int =
     if (top == Int.MIN_VALUE || abs(shift) < MIN_PIXEL_SHIFT) top else top - shift
 
+  @JvmStatic
+  fun forReadingFromTop(candidate: AccessibilityNodeInfoCompat): OrderedTraversalStrategy? {
+    val savedRoot = root ?: return null
+    if (!enabled || candidate.windowId < 0 || candidate != savedRoot ||
+      candidate.windowId != savedRoot.windowId || candidate.uniqueId != savedRoot.uniqueId ||
+      candidate.childCount != savedRoot.childCount || savedRevision != revision() ||
+      firstIgnoredChangeTime != 0L || gracedChangeRegions.isNotEmpty() ||
+      gracedChangeUnknownWindows.isNotEmpty() || NodeOverrides.hasSource()) return null
+    return strategy?.takeIf { !it.missesChildren() && it.movesOnlyAmongSiblings() }
+  }
+
   /** Saves the order of [root], replacing any saved order. */
   @JvmStatic
   fun put(root: AccessibilityNodeInfoCompat, strategy: OrderedTraversalStrategy) {
     if (!enabled) return
     if (!strategy.movesOnlyAmongSiblings()) wholeOrderWindowId = root.windowId
     this.root = root
+    savedRevision = revision()
     this.strategy = strategy
     // Q4 (c2): the order just saved is the newest good one; keep the last-good slot on it.
     lastGoodRoot = root

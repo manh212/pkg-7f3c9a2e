@@ -1381,7 +1381,8 @@ public class SpeechControllerImpl implements SpeechController {
       @Nullable EventId eventId) {
     if (resultNotifier instanceof NavigationPcmCache.PreparationNotifier preparation) {
       if (LatencyExperiments.preparePcm()) {
-        prepareNavigationSpeech(text, preparation.getFlags(), speechParams, preparation.getGeneration());
+        prepareNavigationSpeech(text, preparation.getFlags(), speechParams,
+            preparation.getGeneration(), preparation.getLocalOnly());
       }
       return;
     }
@@ -1403,7 +1404,8 @@ public class SpeechControllerImpl implements SpeechController {
   }
 
   private void prepareNavigationSpeech(
-      CharSequence text, int flags, @Nullable Bundle speechParams, long preparationGeneration) {
+      CharSequence text, int flags, @Nullable Bundle speechParams, long preparationGeneration,
+      boolean localOnly) {
     if (isMuteSpeech || speechHold != null || TextUtils.isEmpty(text)) return;
     @Nullable SpeechFilter filter = speechFilter;
     boolean fromScript = speechParams != null && speechParams.containsKey(SPEECH_PARAM_FROM_SCRIPT);
@@ -1442,7 +1444,7 @@ public class SpeechControllerImpl implements SpeechController {
       float pitch = speechPitch * (mUseIntonation ? parameters.getFloat(SpeechParam.PITCH, 1f) : 1f);
       float rate = speechRate * (mUseIntonation ? parameters.getFloat(SpeechParam.RATE, 1f) : 1f);
       failoverTts.prepareNavigationPcm(fragment.getText(), fragment.getLocale(), pitch, rate,
-          prepared.hasFlag(FeedbackItem.FLAG_RATE_IS_ABSOLUTE), preparationGeneration);
+          prepared.hasFlag(FeedbackItem.FLAG_RATE_IS_ABSOLUTE), preparationGeneration, localOnly);
       break;
     }
   }

@@ -157,6 +157,21 @@ class TraversalTreeCacheTest {
   }
 
   @Test
+  fun readFromTopRequiresUnchangedWholeOrder() {
+    val (root, child) = savedOrderInWindow(37)
+    assertNotNull(TraversalTreeCache.forReadingFromTop(root))
+    assertNull(TraversalTreeCache.forReadingFromTop(child))
+    TraversalTreeCache.onAccessibilityEvent(textChangeEvent(37))
+    assertNull(TraversalTreeCache.forReadingFromTop(root))
+    TraversalTreeCache.put(root, OrderedTraversalStrategy(root))
+    assertNotNull(TraversalTreeCache.forReadingFromTop(root))
+    TraversalTreeCache.noteGracedChange(37, null)
+    assertNull(TraversalTreeCache.forReadingFromTop(root))
+    TraversalTreeCache.clear("test")
+    assertNull(TraversalTreeCache.forReadingFromTop(root))
+  }
+
+  @Test
   fun structuralEvent_clearsSavedOrder_andReportsTheClear() {
     val (root, child) = savedOrder()
 

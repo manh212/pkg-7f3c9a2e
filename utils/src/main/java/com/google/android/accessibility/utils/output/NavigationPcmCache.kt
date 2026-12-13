@@ -25,7 +25,9 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicLongArray
 
 class NavigationPcmCache(context: Context) {
-  class PreparationNotifier(val flags: Int, val generation: Long) : SpeechCacheManager.LoadSpeechResultNotifier {
+  class PreparationNotifier @JvmOverloads constructor(
+    val flags: Int, val generation: Long, val localOnly: Boolean = false,
+  ) : SpeechCacheManager.LoadSpeechResultNotifier {
     override fun onFinished(speechInfo: SpeechCachePlayer.SpeechInfo?, success: Boolean?) {}
   }
 
@@ -137,9 +139,10 @@ class NavigationPcmCache(context: Context) {
    */
   private val everQueuedKeys = ConcurrentHashMap.newKeySet<Int>()
 
+  @JvmOverloads
   fun prepare(
     foreground: TextToSpeech, engineName: String, text: CharSequence,
-    locale: Locale, params: Bundle, outputRate: Int, generation: Long,
+    locale: Locale, params: Bundle, outputRate: Int, generation: Long, localOnly: Boolean = false,
   ) {
     if (closed || !LatencyExperiments.preparePcm() || text.isEmpty() || text.length > 1200
       || isMaskedSensitiveText(text)) {
@@ -186,7 +189,7 @@ class NavigationPcmCache(context: Context) {
         return@post
       }
       val voice = try { foreground.voice } catch (failure: RuntimeException) { null }
-      if (voice == null) {
+      if (voice == null || !canPrepareVoice(voice, localOnly)) {
         note(Work.NO_VOICE)
         return@post
       }
@@ -705,6 +708,9 @@ class NavigationPcmCache(context: Context) {
   }
 
   companion object {
+    internal fun canPrepareVoice(voice: Voice, localOnly: Boolean): Boolean =
+      !localOnly || !voice.isNetworkConnectionRequired
+
     private const val TAG = "NavigationPcmCache"
     private val nextId = AtomicLong()
     private const val MAX_CACHE_BYTES = 32 * 1024 * 1024

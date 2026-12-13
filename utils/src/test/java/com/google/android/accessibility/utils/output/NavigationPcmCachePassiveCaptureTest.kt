@@ -3,6 +3,7 @@ package com.google.android.accessibility.utils.output
 
 import android.content.Context
 import android.os.Bundle
+import android.speech.tts.Voice
 import com.google.android.accessibility.utils.LatencyExperiments
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
@@ -50,6 +51,15 @@ class NavigationPcmCachePassiveCaptureTest {
       putInt("pitch", pitch)
       putInt("rate", rate)
     }
+
+  @Test
+  fun webPreparationRequiresAnOfflineVoice() {
+    val offline = Voice("local", Locale.US, 300, 300, false, emptySet())
+    val network = Voice("network", Locale.US, 300, 300, true, emptySet())
+    assertTrue(NavigationPcmCache.canPrepareVoice(offline, localOnly = true))
+    assertFalse(NavigationPcmCache.canPrepareVoice(network, localOnly = true))
+    assertTrue(NavigationPcmCache.canPrepareVoice(network, localOnly = false))
+  }
 
   @Test
   fun maskedAudioStaysOutOfTheCacheWithoutBlockingOrdinaryLists() {
