@@ -381,6 +381,39 @@ public class NavigationLatencyTest {
   }
 
   @Test
+  public void webContinuationSeparatesDeliveryFromDispatchWithoutReplacingTheFirstEvent() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.markWeb(gesture);
+    now.set(1032);
+    latency.webFocus(gesture, 1006, 1031);
+    now.set(1038);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_CONTINUED);
+    now.set(1066);
+    latency.webFocus(gesture, 1037, 1065);
+    now.set(1069);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_DISPATCH);
+    String output = report();
+    assertTrue(output.contains("event=6 received=31 focus=32"));
+    assertTrue(output.contains("continued=38 next_event=37 next_received=65 dispatch=69"));
+  }
+
+  @Test
+  public void attachedTargetRevealIsReportedWithoutAnAutoScrollRequest() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    now.set(1018);
+    latency.stage(gesture, NavigationLatency.Stage.REVEAL_REQUEST);
+    now.set(1149);
+    latency.stage(gesture, NavigationLatency.Stage.REVEAL_VISIBLE);
+    now.set(1152);
+    latency.stage(gesture, NavigationLatency.Stage.FOCUS_REQUEST);
+    String output = report();
+    assertTrue(output.contains("SCROLL_PATH uptime=1000"));
+    assertTrue(output.contains("reveal=18 visible=149 fallback=-1 focus_request=152"));
+  }
+
+  @Test
   public void browserEventDeliveryAndFocusHandlingUseDistinctTimes() {
     latency.start(gesture);
     latency.navigationAction(gesture);

@@ -184,6 +184,12 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   private var watchdog: ScheduledFuture<*>? = null
   private var thread: Thread? = null
   private var idleFrames = 0
+  private val callbackQueueFrames = LongArray(1)
+  @Volatile private var nativeTimestampCount = 0L
+  @Volatile private var nativeFallbackCount = 0L
+  @Volatile private var nativeDelayTotalMs = 0L
+  @Volatile private var callbackFramesTotal = 0L
+  @Volatile private var callbackIdleMs = 0L
   // Whether the track has audio queued since it last paused. Without the fast path, it pauses as
   // soon as its audio has been heard, after silentFrames of silence.
   private var primed = false
@@ -585,6 +591,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     /** Frames written and not yet played. */
     internal fun pendingFrames(): Long = framesWritten - framesPlayed
 
+    internal fun waitingForFirstPcm(): Boolean = !ended && framesWritten == 0L
+
     /** Whether the engine finished making the audio. */
     internal val isEnded: Boolean
       get() = ended
@@ -826,6 +834,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     val pendingShortages: Int,
     val dspWrites: String,
     val aaudioStatus: String = "unattempted",
+    val nativeDelay: String = "",
   )
 
   /** This player's state now, for diagnostics. */
@@ -890,6 +899,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         interruptedShortages = gapSummary(SpeechGapTracker.Kind.INTERRUPTED),
         pendingShortages = streams.count { it.gaps.waiting },
         dspWrites = dspWriteSummary(),
+        nativeDelay = "timestamps=$nativeTimestampCount fallback=$nativeFallbackCount " +
+          "totalMs=$nativeDelayTotalMs ringFrames=$callbackFramesTotal idleMs=$callbackIdleMs",
         aaudioStatus =
           if (audioProbeSummary.isNotEmpty() && !aaudioStatus.contains("probe=[")) {
             "$aaudioStatus | $audioProbeSummary"
@@ -1277,6 +1288,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           ensureWatchdogLocked()
           continue
         }
+        val paddingCandidate = currentNative != null && primed && !remakeTrack &&
+          (idle || (clips.isEmpty() && streams.peekFirst()?.waitingForFirstPcm() == true))
         if (currentNative == null && output != null && !fastPath) {
           // Silence queued without the fast path would delay the next sound by the whole buffer, so
           // silence plays only until the audio before it has been heard. Then the track pauses.
@@ -1311,6 +1324,24 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         cueStarts = startingCues.toList()
         soundStarts = soundStartingStreams.toList()
         burstAudible = buffer.any { it != 0f }
+        if (paddingCandidate && !burstAudible && currentNative != null && currentNative.beginCallbackIdle()) {
+          val before = SystemClock.uptimeMillis()
+          lastWrite = before
+          val waitMs = callbackIdleWaitMs(idle, idleLimit() - idleFrames, sampleRate)
+          try {
+            lock.wait(waitMs)
+          } catch (_: InterruptedException) {
+          }
+          val now = SystemClock.uptimeMillis()
+          val elapsed = (now - before).coerceAtLeast(0L)
+          lastWrite = now
+          callbackIdleMs += elapsed
+          if (idle && clips.isEmpty() && (streams.isEmpty() || held)) {
+            idleFrames += (elapsed * sampleRate / 1000L).toInt()
+          }
+          if (elapsed > 0L) BatteryUsageTracker.onAudioBurstUs(false, elapsed * 1000L)
+          continue
+        }
         if (idle) idleFrames += burstFrames
       }
       val wrote =
@@ -1805,9 +1836,17 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     if (currentNative != null) {
       val bufFrames = currentNative.bufferSizeInFrames.takeIf { it > 0 } ?: burstFrames
       val fallbackMs = maxOf(0L, bufFrames.toLong() * 1000L / maxOf(1, sampleRate))
-      val nanos = currentNative.getHardwareDelayNanos()
-      if (nanos >= 0L) return clampHardwareDelayMs(nanos / 1_000_000L, fallbackMs)
-      return fallbackMs
+      val nanos = currentNative.getHardwareDelayNanos(callbackQueueFrames)
+      val delay = if (nanos < 0L) -1L else nanos / 1_000_000L
+      val result = clampHardwareDelayMs(delay, fallbackMs)
+      if (delay == result) {
+        nativeDelayTotalMs += result
+        callbackFramesTotal += callbackQueueFrames[0]
+        nativeTimestampCount++
+      } else {
+        nativeFallbackCount++
+      }
+      return result
     }
     if (output != null) {
       val bufFrames =
@@ -2369,6 +2408,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       val x = t.coerceIn(0f, 1f)
       return x * x * (3f - 2f * x)
     }
+
+    internal fun callbackIdleWaitMs(idle: Boolean, framesLeft: Int, rate: Int): Long =
+      if (!idle) 8L else (framesLeft * 1000L / maxOf(1, rate)).coerceIn(1L, 32L)
 
     internal fun clampHardwareDelayMs(delayMs: Long, fallbackDelayMs: Long): Long {
       val maxReasonableMs = maxOf(500L, fallbackDelayMs * 4L)

@@ -130,4 +130,26 @@ class NavigationPcmCacheTest {
     assertEquals(40_000L, NavigationPcmCache.timeoutBackoffMs(3))
     assertEquals(60_000L, NavigationPcmCache.timeoutBackoffMs(Int.MAX_VALUE))
   }
+
+  @Test
+  fun foregroundProgressDelaysSpeculationButMissingCallbacksCannotBlockItForever() {
+    assertEquals(250L, NavigationPcmCache.foregroundDelay(1000, 1000, -1))
+    assertEquals(25L, NavigationPcmCache.foregroundDelay(1015, 1000, 1015))
+    assertEquals(14L, NavigationPcmCache.foregroundDelay(1060, 1000, 1058))
+    assertEquals(0L, NavigationPcmCache.foregroundDelay(1250, 1000, 1249))
+  }
+
+  @Test
+  fun offlineFirstAudioBudgetIncludesQueueWaitAndRetry() {
+    assertEquals(2200L, NavigationPcmCache.synthesisDeadline(1000, 1300, 100, false, false, false, 0))
+    assertEquals(2200L, NavigationPcmCache.synthesisDeadline(1000, 1800, 100, false, false, false, 0))
+    assertEquals(3500L, NavigationPcmCache.synthesisDeadline(1000, 1300, 100, true, false, false, 0))
+  }
+
+  @Test
+  fun progressAfterFlushKeepsGraceBoundedAndPartialSpeechKeepsItsBudget() {
+    assertEquals(1720L, NavigationPcmCache.synthesisDeadline(1000, 1300, 100, false, true, true, 1600))
+    assertEquals(3600L, NavigationPcmCache.synthesisDeadline(1000, 1300, 100, false, true, false, 1600))
+    assertEquals(7300L, NavigationPcmCache.synthesisDeadline(1000, 1300, 100, false, true, false, 7200))
+  }
 }

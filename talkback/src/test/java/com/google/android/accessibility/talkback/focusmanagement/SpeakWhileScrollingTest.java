@@ -773,4 +773,13 @@ public final class SpeakWhileScrollingTest {
     assertFalse(FocusProcessorForLogicalNavigation.indexedScrollCanWake(2, 2, 100, 101, true));
     assertFalse(FocusProcessorForLogicalNavigation.indexedScrollCanWake(-1, -1, 100, 101, false));
   }
+
+  @Test
+  public void attachedRevealOnlyWakesOnceWhenItsScheduledCheckIsNotImminent() {
+    assertTrue(FocusProcessorForLogicalNavigation.revealCanWake(false, 8));
+    assertTrue(FocusProcessorForLogicalNavigation.revealCanWake(false, 4));
+    assertFalse(FocusProcessorForLogicalNavigation.revealCanWake(false, 3));
+    assertFalse(FocusProcessorForLogicalNavigation.revealCanWake(false, -2));
+    assertFalse(FocusProcessorForLogicalNavigation.revealCanWake(true, 8));
+  }
 }

@@ -225,6 +225,7 @@ public class FocusProcessorForLogicalNavigation {
   private static final int ATTACHED_REVEAL_MAX_NODES = 250;
   private static final long ATTACHED_REVEAL_POLL_MS = 8;
   private static final int ATTACHED_REVEAL_MAX_POLLS = 15;
+  private @Nullable AttachedReveal pendingReveal;
 
   /** Most items that previous container steps back over to reach the start of a container. */
   private static final int MAX_CONTAINER_START_STEPS = 500;
@@ -423,6 +424,7 @@ public class FocusProcessorForLogicalNavigation {
     previousScrollStep = lastScrollStep;
     lastScrollStep = step;
     if (current != null) current.wakeIndexedRow(event);
+    if (current != null && current.pendingReveal != null) current.pendingReveal.onMotion(event);
     Runnable wakeup = activeScrollWakeup;
     if (wakeup != null) {
       wakeup.run();
@@ -4437,6 +4439,7 @@ public class FocusProcessorForLogicalNavigation {
     // scroll record.
     resetScrollRecord(eventId);
 
+    Performance.getInstance().onNavigationStage(eventId, "FOCUS_REQUEST");
     boolean focused =
         pipeline.returnFeedback(
             eventId,
@@ -4678,6 +4681,8 @@ public class FocusProcessorForLogicalNavigation {
     if (actionNode == null) {
       return REVEAL_NONE;
     }
+    long requestedAt = SystemClock.uptimeMillis();
+    Performance.getInstance().onNavigationStage(eventId, "REVEAL_REQUEST");
     if (!showOnScreen(actionNode, eventId)) {
       return REVEAL_NONE;
     }
@@ -4686,63 +4691,90 @@ public class FocusProcessorForLogicalNavigation {
     }
     TraversalTreeCache.clear("revealed attached list item");
     if (target.refresh() && AccessibilityNodeInfoUtils.isVisible(target)) {
+      Performance.getInstance().onNavigationStage(eventId, "REVEAL_VISIBLE");
       LogUtils.d(TAG, "revealNextAttachedListItem: revealed synchronously via ACTION_SHOW_ON_SCREEN.");
       return REVEAL_SHOWN;
     }
     // RecyclerView often animates ACTION_SHOW_ON_SCREEN over a few frames. Poll briefly until
     // the target slides on screen, then focus it directly; fall back to autoScroll if it doesn't.
-    final int serial = navigationSerial;
-    final AccessibilityNodeInfoCompat trackedTarget = AccessibilityNodeInfoCompat.obtain(target);
-    final AccessibilityNodeInfoCompat trackedPivot = AccessibilityNodeInfoCompat.obtain(pivot);
-    earlyScrollCheckHandler.postDelayed(
-        () ->
-            watchAttachedReveal(
-                serial,
-                scrollableNodeInfo,
-                trackedPivot,
-                trackedTarget,
-                navigationAction,
-                eventId,
-                ATTACHED_REVEAL_MAX_POLLS),
-        ATTACHED_REVEAL_POLL_MS);
+    AttachedReveal reveal = new AttachedReveal(scrollableNodeInfo, pivot, target, navigationAction,
+        eventId, requestedAt);
+    pendingReveal = reveal;
+    earlyScrollCheckHandler.postDelayed(reveal, ATTACHED_REVEAL_POLL_MS);
     return REVEAL_MOVED;
   }
 
-  private void watchAttachedReveal(
-      int serial,
-      ScrollableNodeInfo scrollableNodeInfo,
-      AccessibilityNodeInfoCompat pivot,
-      AccessibilityNodeInfoCompat target,
-      NavigationAction navigationAction,
-      EventId eventId,
-      int pollsLeft) {
-    if (serial != navigationSerial) {
-      return;
+  private final class AttachedReveal implements Runnable {
+    private final int serial = navigationSerial;
+    private final ScrollableNodeInfo list;
+    private final AccessibilityNodeInfoCompat pivot;
+    private final AccessibilityNodeInfoCompat target;
+    private final NavigationAction action;
+    private final EventId eventId;
+    private final long requestedAt;
+    private int remaining = ATTACHED_REVEAL_MAX_POLLS;
+    private boolean woken;
+    private long nextPollAt = SystemClock.uptimeMillis() + ATTACHED_REVEAL_POLL_MS;
+
+    AttachedReveal(ScrollableNodeInfo list, AccessibilityNodeInfoCompat pivot,
+        AccessibilityNodeInfoCompat target, NavigationAction action, EventId eventId, long requestedAt) {
+      this.list = list;
+      this.pivot = AccessibilityNodeInfoCompat.obtain(pivot);
+      this.target = AccessibilityNodeInfoCompat.obtain(target);
+      this.action = action;
+      this.eventId = eventId;
+      this.requestedAt = requestedAt;
     }
-    if (target.refresh() && AccessibilityNodeInfoUtils.isVisible(target)) {
-      LogUtils.d(TAG, "watchAttachedReveal: target visible, focusing directly.");
-      setAccessibilityFocusInternal(target, navigationAction, eventId);
-      return;
+
+    void onMotion(AccessibilityEvent event) {
+      if (serial != navigationSerial || !revealCanWake(woken, nextPollAt - SystemClock.uptimeMillis())
+          || !indexedScrollCanWake(list.getNode().getWindowId(), event.getWindowId(), requestedAt,
+              event.getEventTime(), woken)) return;
+      AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
+      if (source == null) return;
+      try {
+        if (!source.equals(list.getNode())) return;
+        woken = true;
+        Performance.getInstance().onNavigationStage(eventId, "SCROLL_MOTION");
+        earlyScrollCheckHandler.removeCallbacks(this);
+        earlyScrollCheckHandler.post(this);
+      } finally {
+        source.recycle();
+      }
     }
-    if (pollsLeft > 1) {
-      earlyScrollCheckHandler.postDelayed(
-          () ->
-              watchAttachedReveal(
-                  serial,
-                  scrollableNodeInfo,
-                  pivot,
-                  target,
-                  navigationAction,
-                  eventId,
-                  pollsLeft - 1),
-          ATTACHED_REVEAL_POLL_MS);
-      return;
+
+    @Override
+    public void run() {
+      if (pendingReveal != this) return;
+      if (serial != navigationSerial) {
+        pendingReveal = null;
+        return;
+      }
+      if (target.refresh() && AccessibilityNodeInfoUtils.isVisible(target)) {
+        pendingReveal = null;
+        Performance.getInstance().onNavigationStage(eventId, "REVEAL_VISIBLE");
+        setAccessibilityFocusInternal(target, action, eventId);
+        return;
+      }
+      long now = SystemClock.uptimeMillis();
+      if (now < nextPollAt) {
+        earlyScrollCheckHandler.postAtTime(this, nextPollAt);
+        return;
+      }
+      if (--remaining > 0) {
+        nextPollAt = now + ATTACHED_REVEAL_POLL_MS;
+        earlyScrollCheckHandler.postAtTime(this, nextPollAt);
+        return;
+      }
+      pendingReveal = null;
+      Performance.getInstance().onNavigationStage(eventId, "REVEAL_FALLBACK");
+      AccessibilityNodeInfoCompat scrollable = list.getNode();
+      if (scrollable.refresh() && pivot.refresh()) autoScroll(list, pivot, action, eventId);
     }
-    LogUtils.d(TAG, "watchAttachedReveal: target still off-screen; falling back to autoScroll.");
-    AccessibilityNodeInfoCompat scrollable = scrollableNodeInfo.getNode();
-    if (scrollable.refresh() && pivot.refresh()) {
-      autoScroll(scrollableNodeInfo, pivot, navigationAction, eventId);
-    }
+  }
+
+  static boolean revealCanWake(boolean alreadyWoken, long untilPoll) {
+    return !alreadyWoken && untilPoll >= ATTACHED_REVEAL_POLL_MS / 2;
   }
 
   private static @Nullable AccessibilityNodeInfoCompat findShowOnScreenNode(
@@ -7869,6 +7901,7 @@ public class FocusProcessorForLogicalNavigation {
       int settleChecksLeft) {
     int serial = navigationSerial;
     pendingScrollSearchSerial = serial;
+    Performance.getInstance().onNavigationStage(eventId, "SCROLL_RETRY");
     earlyScrollCheckHandler.postDelayed(
         () -> {
           if (pendingScrollSearchSerial == serial) {
@@ -7899,6 +7932,7 @@ public class FocusProcessorForLogicalNavigation {
       NavigationAction sourceAction,
       EventId eventId,
       int settleChecksLeft) {
+    Performance.getInstance().onNavigationStage(eventId, "SCROLL_SEARCH");
     // Prior to focus on position for scroll in grid.
     if (sourceAction.positionForScroll != null) {
       AccessibilityNodeInfoCompat grid =

@@ -6,6 +6,14 @@ import org.junit.Test
 class LowLatencyAudioHardwareDelayTest {
 
   @Test
+  fun callbackIdleWaitBoundsWakeupsAndHonorsTheRemainingWarmWindow() {
+    assertEquals(32L, LowLatencyAudio.callbackIdleWaitMs(true, 72000, 48000))
+    assertEquals(5L, LowLatencyAudio.callbackIdleWaitMs(true, 256, 48000))
+    assertEquals(1L, LowLatencyAudio.callbackIdleWaitMs(true, 1, 48000))
+    assertEquals(8L, LowLatencyAudio.callbackIdleWaitMs(false, 72000, 48000))
+  }
+
+  @Test
   fun computeAudioTrackHardwareDelayMs_monotonicTimestamp_returnsPendingPlusClockDelta() {
     val monoNow = 5_000_000_000_000L
     val bootNow = 5_368_280_000_000L

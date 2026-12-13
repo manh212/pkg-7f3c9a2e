@@ -274,6 +274,37 @@ class EventFilterPrepareTest {
   }
 
   @Test
+  fun webPredictionPassesOneDecorativeBulletButNeverAnInteractiveOrLabelledItem() {
+    val before = webChild(otherRoot, "Before")
+    val marker = webChild(otherRoot, "•").apply {
+      isFocusable = false
+      extras.putString("AccessibilityNodeInfo.chromeRole", "listMarker")
+    }
+    val after = webChild(otherRoot, "After")
+    assertEquals("After", EventFilter.adjacentWebText(before, 1) { false })
+    assertEquals("Before", EventFilter.adjacentWebText(after, -1) { false })
+    marker.isClickable = true
+    assertNull(EventFilter.adjacentWebText(before, 1) { false })
+    marker.isClickable = false
+    marker.contentDescription = "Label"
+    assertNull(EventFilter.adjacentWebText(before, 1) { false })
+  }
+
+  @Test
+  fun nestedWebPredictionStopsAtASecondMarker() {
+    val before = webChild(otherRoot, "Before")
+    val group = webChild(otherRoot, "")
+    repeat(2) {
+      webChild(group, "•").apply {
+        isFocusable = false
+        extras.putString("AccessibilityNodeInfo.chromeRole", "listMarker")
+      }
+    }
+    webChild(group, "After")
+    assertNull(EventFilter.adjacentWebText(before, 1) { false })
+  }
+
+  @Test
   fun wideWebGroupsRespectTheReadLimitAndCancellation() {
     val items = (0..28).map { webChild(otherRoot, "Row $it") }
     assertEquals("Row 2", EventFilter.adjacentWebText(items[1], 1) { false })

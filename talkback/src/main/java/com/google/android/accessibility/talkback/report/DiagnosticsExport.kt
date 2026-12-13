@@ -503,6 +503,7 @@ object DiagnosticsExport {
         out.append("  Burst: ${snapshot.burstFrames} frames\n")
         out.append("  Fast path: ${if (snapshot.fastPath) "yes" else "no"}\n")
         out.append("  AAudio: ${snapshot.aaudioStatus}\n")
+        out.append("  AAudio onset totals: ${snapshot.nativeDelay}\n")
         out.append("  Resumed PCM shortages: ${snapshot.resumedShortages}\n")
         out.append("  End-of-stream PCM waits: ${snapshot.tailWaits}\n")
         out.append("  Interrupted PCM shortages: ${snapshot.interruptedShortages}\n")

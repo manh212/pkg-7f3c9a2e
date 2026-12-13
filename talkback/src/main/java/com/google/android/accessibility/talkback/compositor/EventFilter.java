@@ -42,6 +42,7 @@ import com.google.android.accessibility.talkback.focusmanagement.NavigationTarge
 import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget.TargetType;
 import com.google.android.accessibility.talkback.focusmanagement.TraversalTreeCache;
 import com.google.android.accessibility.talkback.focusmanagement.action.NavigationAction;
+import com.google.android.accessibility.talkback.interpreters.AccessibilityFocusInterpreter;
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo;
 import com.google.android.accessibility.talkback.calls.CallAnnouncements;
 import com.google.android.accessibility.talkback.notifications.NotificationReader;
@@ -429,7 +430,26 @@ public class EventFilter {
       return;
     }
 
-    if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
+    boolean webFocus = rawType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
+        && focusEventNode != null && WebInterfaceUtils.supportsWebActions(focusEventNode);
+    boolean interpretMarker = webFocus && accessibilityFocusEventInterpreter != null
+        && AccessibilityFocusInterpreter.isDecorativeWebMarker(focusEventNode);
+    AccessibilityFocusEventInterpretation a11yFocusEventInterpreted =
+        interpretMarker ? accessibilityFocusEventInterpreter.interpret(event) : null;
+    if (a11yFocusEventInterpreted != null && a11yFocusEventInterpreted.continuedWebNavigation()) {
+      Performance.getInstance().onNavigationStage(eventId, "WEB_CONTINUED");
+      lastHoverEnteredNode = null;
+      globalVariables.resettingSkipFocusProcessing();
+      PreparedFocusSpeech.onUnpreparedFocus(focusEventNode);
+      if (lastFocusedNode != null && !WebInterfaceUtils.supportsWebActions(lastFocusedNode)) {
+        onFocusMoved(focusEventNode);
+      } else {
+        cancelWebAudio();
+      }
+      return;
+    }
+
+    if (rawType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       PreparedFocusSpeech.onUnpreparedFocus(focusEventNode);
       @Nullable AccessibilityNodeInfoCompat focused = focusEventNode;
       if (focused != null) {
@@ -446,17 +466,14 @@ public class EventFilter {
       }
     }
 
-    boolean webFocus = rawType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
-        && focusEventNode != null && WebInterfaceUtils.supportsWebActions(focusEventNode);
     if (webFocus) Performance.getInstance().onNavigationStage(eventId, "WEB_STATE");
 
     // Interpret event more specifically, and extract data from event.
     EventInterpretation eventInterpreted =
         new EventInterpretation(Compositor.toCompositorEvent(event));
-    AccessibilityFocusEventInterpretation a11yFocusEventInterpreted =
-        (accessibilityFocusEventInterpreter == null)
-            ? null
-            : accessibilityFocusEventInterpreter.interpret(event);
+    if (!interpretMarker && accessibilityFocusEventInterpreter != null) {
+      a11yFocusEventInterpreted = accessibilityFocusEventInterpreter.interpret(event);
+    }
     if (a11yFocusEventInterpreted != null) {
       eventInterpreted.setEvent(a11yFocusEventInterpreted.getEvent());
       a11yFocusEventInterpreted.setIsEqualsToLastHoverEnterKeyboardEventNode(
@@ -562,6 +579,7 @@ public class EventFilter {
     }
     try {
       if (rawType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED && focusEventNode != null) {
+        if (webFocus) Performance.getInstance().onNavigationStage(eventId, "WEB_DISPATCH");
         compositor.handleEvent(event, focusEventNode, eventId, eventInterpreted, null);
         if (webFocus && a11yFocusEventInterpreted != null) {
           scheduleWebAudio(focusEventNode, a11yFocusEventInterpreted.getDefaultNavigationStep());
@@ -1243,6 +1261,7 @@ public class EventFilter {
     private static final int MAX_DEPTH = 3;
     private int remaining = 24;
     private boolean nested;
+    private boolean passedMarker;
     private PreparedSpeechWork failure = PreparedSpeechWork.WEB_NO_SIBLING;
 
     private @Nullable String stop(PreparedSpeechWork reason) {
@@ -1309,7 +1328,10 @@ public class EventFilter {
               ? parent.getChild(i, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS)
               : parent.getChild(i);
           if (child == null) return stop(PreparedSpeechWork.WEB_READ_FAILED);
-          if (found) return descend(pivot, child, step, cancelled, visited);
+          if (found) {
+            if (skipMarker(pivot, child, visited)) continue;
+            return descend(pivot, child, step, cancelled, visited);
+          }
           found = current.equals(child) && Objects.equals(current.getUniqueId(), child.getUniqueId());
         }
         if (!found) return stop(PreparedSpeechWork.WEB_PIVOT_MISSING);
@@ -1318,6 +1340,16 @@ public class EventFilter {
         nested = true;
       }
       return stop(PreparedSpeechWork.WEB_READ_LIMIT);
+    }
+
+    private boolean skipMarker(AccessibilityNodeInfoCompat pivot, AccessibilityNodeInfoCompat node,
+        Set<AccessibilityNodeInfoCompat> visited) {
+      if (passedMarker || !sameDocument(pivot, node)
+          || !AccessibilityFocusInterpreter.isDecorativeWebMarker(node)
+          || !simple(node) || !WebInterfaceUtils.supportsWebActions(node)
+          || !visited.add(node)) return false;
+      passedMarker = true;
+      return true;
     }
 
     private @Nullable String descend(AccessibilityNodeInfoCompat pivot,
@@ -1339,8 +1371,16 @@ public class EventFilter {
         if (!wrapper(node)) return stop(PreparedSpeechWork.WEB_FILTERED);
         if (depth == MAX_DEPTH) break;
         if (!available(cancelled)) return null;
-        node = node.getChild(step > 0 ? 0 : count - 1);
-        if (node == null) return stop(PreparedSpeechWork.WEB_READ_FAILED);
+        int index = step > 0 ? 0 : count - 1;
+        AccessibilityNodeInfoCompat child = node.getChild(index);
+        if (child == null) return stop(PreparedSpeechWork.WEB_READ_FAILED);
+        if (skipMarker(pivot, child, visited)) {
+          if (count == 1) return stop(PreparedSpeechWork.WEB_NO_SIBLING);
+          if (!available(cancelled)) return null;
+          child = node.getChild(index + step);
+          if (child == null) return stop(PreparedSpeechWork.WEB_READ_FAILED);
+        }
+        node = child;
         nested = true;
       }
       return stop(PreparedSpeechWork.WEB_READ_LIMIT);

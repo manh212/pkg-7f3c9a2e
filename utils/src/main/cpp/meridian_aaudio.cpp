@@ -1089,11 +1089,25 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeIsMM
   return JNI_FALSE;
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeBeginCallbackIdle(
+    JNIEnv*, jclass, jlong handle) {
+  StreamHandle* h = toHandle(handle);
+  if (h == nullptr || h->stream == nullptr || !h->useCallback ||
+      h->disconnected.load(std::memory_order_acquire) ||
+      h->stopping.load(std::memory_order_acquire)) {
+    return JNI_FALSE;
+  }
+  h->hasWrittenSinceStart.store(false, std::memory_order_release);
+  return JNI_TRUE;
+}
+
 JNIEXPORT jlong JNICALL
 Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetHardwareDelayNanos(
-    JNIEnv* /*env*/,
-    jclass /*clazz*/,
-    jlong handle) {
+    JNIEnv* env,
+    jclass,
+    jlong handle,
+    jlongArray queuedFrames) {
   StreamHandle* h = toHandle(handle);
   if (h == nullptr || h->stream == nullptr) return -1;
   int64_t framePosition = 0;
@@ -1109,6 +1123,10 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetH
     const uint64_t w = h->writePos.load(std::memory_order_acquire);
     const uint64_t r = h->readPos.load(std::memory_order_acquire);
     if (w > r) ringQueued = static_cast<int64_t>(w - r);
+  }
+  if (queuedFrames != nullptr && env->GetArrayLength(queuedFrames) > 0) {
+    const jlong frames = static_cast<jlong>(ringQueued);
+    env->SetLongArrayRegion(queuedFrames, 0, 1, &frames);
   }
   const int64_t pendingFrames = std::max<int64_t>(0, (framesWritten - framePosition) + ringQueued);
   struct timespec ts {};

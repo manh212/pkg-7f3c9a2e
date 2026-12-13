@@ -33,6 +33,7 @@ public class AccessibilityFocusEventInterpretation extends ReadOnly {
   private boolean forceFeedbackEvenIfSsbActive = false;
   private boolean isInitialFocusAfterScreenStateChange = false;
   private boolean shouldMuteFeedback = false;
+  private boolean continuedWebNavigation;
   private int defaultNavigationStep;
   private boolean isNavigateByUser = false;
   private boolean isEqualsToLastHoverEnterKeyboardEventNode = false;
@@ -86,6 +87,16 @@ public class AccessibilityFocusEventInterpretation extends ReadOnly {
 
   public boolean getShouldMuteFeedback() {
     return shouldMuteFeedback;
+  }
+
+  public void markWebContinuation() {
+    checkIsWritable();
+    continuedWebNavigation = true;
+    shouldMuteFeedback = true;
+  }
+
+  public boolean continuedWebNavigation() {
+    return continuedWebNavigation;
   }
 
   public void setIsInitialFocusAfterScreenStateChange(
