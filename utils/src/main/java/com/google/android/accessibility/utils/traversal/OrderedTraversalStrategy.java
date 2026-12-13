@@ -122,10 +122,6 @@ public class OrderedTraversalStrategy implements TraversalStrategy {
     return controller.findInitial(root);
   }
 
-  public int cachedIndexOf(AccessibilityNodeInfoCompat parent, AccessibilityNodeInfoCompat child) {
-    return controller.cachedIndexOf(parent, child);
-  }
-
   /** Returns whether {@code node} is part of the traversal order. */
   public boolean containsNode(AccessibilityNodeInfoCompat node) {
     return controller.containsNode(node);

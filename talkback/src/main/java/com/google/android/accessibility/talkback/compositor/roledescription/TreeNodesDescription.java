@@ -309,15 +309,14 @@ public class TreeNodesDescription {
         while (childIterator.hasNext()) {
           AccessibilityNodeInfoCompat childNode = childIterator.next();
           if (childNode != null) {
-            AccessibilityNodeInfoUtils.rememberFocusParent(childNode, node);
             boolean isVisible =
                 AccessibilityNodeInfoUtils.isVisible(childNode)
                     || (globalVariables.isDescribingSwipeTarget() && isOffScreen(childNode));
-            if (!isVisible) continue;
             boolean isAccessibilityFocusable =
                 AccessibilityNodeInfoUtils.isAccessibilityFocusable(childNode);
 
-            if (isAccessibilityFocusable
+            if (isVisible
+                && isAccessibilityFocusable
                 && !shouldAppendChildNode
                 && readWebLinks
                 && AccessibilityNodeInfoUtils.isChromeRoleLink(childNode)) {
@@ -327,7 +326,7 @@ public class TreeNodesDescription {
               joinList.add(linkName);
               continue;
             }
-            if (!isAccessibilityFocusable || shouldAppendChildNode) {
+            if (isVisible && (!isAccessibilityFocusable || shouldAppendChildNode)) {
               if (namelessControl == null
                   && isContentDescriptionEmpty
                   && role != Role.ROLE_GRID

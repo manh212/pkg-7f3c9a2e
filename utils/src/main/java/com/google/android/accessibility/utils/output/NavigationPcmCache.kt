@@ -42,26 +42,21 @@ class NavigationPcmCache(context: Context) {
     FAILURE_SYNTH, FAILURE_TIMEOUT, FAILURE_ON_ERROR, FAILURE_OVERSIZE, FAILURE_EXCEPTION,
     ENGINE_STOPPED, INIT_TIMEOUT, SYNTH_TIMEOUT, CAPTURED_WHILE_PENDING,
     MISS_NEVER_REQUESTED, MISS_REQUESTED, BACKGROUND_UNAVAILABLE, INVALID_OUTPUT,
-    HIT_WEB_PREDICTION, HIT_CAPTURED, HIT_PREDICTED, STORED_WEB_PREDICTION,
-    FLUSH_STALLED, RETRIED_OFFLINE, TIMEOUT_NO_AUDIO, TIMEOUT_PARTIAL, TIMEOUT_RETRY,
-    YIELDED_TO_TOUCH, LATE_START, YIELDED_TO_SPEECH
+    HIT_WEB_PREDICTION, HIT_CAPTURED, HIT_PREDICTED, STORED_WEB_PREDICTION
   }
 
   private class Request(
     val key: Key, val voice: Voice, val params: Bundle,
     val foreground: TextToSpeech, val epoch: Long, val generation: Long,
     val origin: PreparedPcmStore.Origin,
-    val queuedAt: Long,
-    val retried: Boolean = false,
   ) {
     val id = "nav_pcm_" + nextId.incrementAndGet()
+    val queuedAt = SystemClock.uptimeMillis()
     val bytes = ByteArrayOutputStream()
     var file: File? = null
     var timeout: Runnable? = null
-    @Volatile var startedAt = 0L
-    @Volatile var firstAudioReceived = false
-    var flushed = false
-    var lastProgressAt = 0L
+    var startedAt = 0L
+    var lastProgressRefreshAt = 0L
     var rate = 0
     var encoding = 0
     var channels = 0
@@ -87,9 +82,7 @@ class NavigationPcmCache(context: Context) {
   private val work = AtomicLongArray(Work.entries.size)
   @Volatile private var identity: Identity? = null
   @Volatile private var closed = false
-  private class Foreground(val id: String?, val start: Long) {
-    @Volatile var lastAudio = -1L
-  }
+  private data class Foreground(val id: String?, val start: Long, val hasAudio: Boolean)
   private val foregroundState = java.util.concurrent.atomic.AtomicReference<Foreground?>()
   private var selectedVoice: Voice? = null
   private var engine: TextToSpeech? = null
@@ -99,7 +92,6 @@ class NavigationPcmCache(context: Context) {
   private val latestGeneration = AtomicLong(0L)
   @Volatile private var active: Request? = null
   private val failures = AtomicLong()
-  @Volatile private var waitingForRelease = false
   private var consecutiveTimeouts = 0
   private var disabledUntil = 0L
   private var timeoutResets = 0
@@ -170,7 +162,6 @@ class NavigationPcmCache(context: Context) {
     val requestedConfiguration = configuration.get()
     val spoken = text.toString()
     val parameters = Bundle(params)
-    val queuedAt = SystemClock.uptimeMillis()
     handler.post {
       // Q11d: the guard below used to return silently for every cause. Split it so each
       // drop is counted once, by its first matching cause: a closed cache or a disabled
@@ -236,7 +227,7 @@ class NavigationPcmCache(context: Context) {
         return@post
       }
       val origin = if (localOnly) PreparedPcmStore.Origin.WEB else PreparedPcmStore.Origin.PREDICTED
-      queue.addLast(Request(key, voice, parameters, foreground, requestedEpoch, generation, origin, queuedAt))
+      queue.addLast(Request(key, voice, parameters, foreground, requestedEpoch, generation, origin))
       // Q11a: remember that this key was queued, so a later TEXT_MISS can say whether
       // its text was ever prepared. Bounded by MAX_EVER_QUEUED_KEYS (see everQueuedKeys).
       if (everQueuedKeys.size >= MAX_EVER_QUEUED_KEYS) everQueuedKeys.clear()
@@ -329,27 +320,8 @@ class NavigationPcmCache(context: Context) {
   fun captureConfiguration(): Long = configuration.get()
 
   fun onInput() {
-    if (closed) return
-    val contact = LatencyExperiments.preparationInputIsActive(0)
-    if (waitingForRelease && !contact) {
-      waitingForRelease = false
-      resumePreparation()
-    }
-    val running = active ?: return
-    if (latestGeneration.get() > pendingGeneration) {
-      handler.post { if (!closed) discardSuperseded(latestGeneration.get()) }
-      return
-    }
-    if (!contact || running.firstAudioReceived || running.voice.isNetworkConnectionRequired ||
-      running.startedAt == 0L ||
-      SystemClock.uptimeMillis() - running.startedAt < FOREGROUND_SPEECH_QUIET_MS) return
-    handler.post {
-      if (closed || active !== running || running.firstAudioReceived ||
-        !LatencyExperiments.preparationInputIsActive(0)) return@post
-      note(Work.YIELDED_TO_TOUCH)
-      cancelActiveRequest()
-      if (queue.isNotEmpty()) schedule(INPUT_QUIET_MS)
-    }
+    if (closed || active == null || latestGeneration.get() <= pendingGeneration) return
+    handler.post { if (!closed) discardSuperseded(latestGeneration.get()) }
   }
 
   /**
@@ -408,57 +380,21 @@ class NavigationPcmCache(context: Context) {
   }
 
   fun onForegroundSpeech(id: String?) {
-    val speech = Foreground(id, SystemClock.uptimeMillis())
-    foregroundState.set(speech)
-    val running = active ?: return
-    if (closed || running.firstAudioReceived || running.voice.isNetworkConnectionRequired) return
-    handler.postAtTime({
-      if (closed || active !== running || foregroundState.get() !== speech
-          || speech.lastAudio >= 0L) return@postAtTime
-      if (!yieldSpeculation(running.firstAudioReceived, running.voice.isNetworkConnectionRequired,
-          running.startedAt, SystemClock.uptimeMillis())) return@postAtTime
-      note(Work.YIELDED_TO_SPEECH)
-      cancelActiveRequest()
-      if (queue.isNotEmpty()) schedule(maxOf(INPUT_QUIET_MS, foregroundWait(SystemClock.uptimeMillis())))
-    }, running.startedAt + SPECULATION_GRACE_MS)
-  }
-
-  fun pendingFlush(foreground: TextToSpeech): String? =
-    active?.takeIf { it.foreground === foreground && !it.voice.isNetworkConnectionRequired }?.id
-
-  fun onForegroundFlush(id: String?) {
-    if (closed || id == null) return
-    handler.post {
-      val request = active?.takeIf { it.id == id } ?: return@post
-      if (closed || request.flushed) return@post
-      request.flushed = true
-      request.lastProgressAt = SystemClock.uptimeMillis()
-      armTimeout(request)
-    }
+    foregroundState.set(Foreground(id, SystemClock.uptimeMillis(), false))
   }
 
   fun onForegroundAudio(id: String) {
     val current = foregroundState.get() ?: return
-    if (current.id != id) return
-    val first = current.lastAudio < 0L
-    current.lastAudio = SystemClock.uptimeMillis()
-    if (first) resumePreparation()
-  }
-
-  fun onForegroundFinished(id: String?) {
-    val current = foregroundState.get() ?: return
-    if (current.id == id && foregroundState.compareAndSet(current, null)) resumePreparation()
-  }
-
-  private fun resumePreparation() {
-    if (!closed) handler.post {
-      if (!closed && active == null && queue.isNotEmpty()) schedule(foregroundWait(SystemClock.uptimeMillis()))
+    if (current.hasAudio || current.id != id) return
+    if (foregroundState.compareAndSet(current, current.copy(hasAudio = true))) {
+      handler.post { if (!closed && active == null && queue.isNotEmpty()) schedule(0) }
     }
   }
 
   internal fun foregroundWait(now: Long): Long {
     val current = foregroundState.get() ?: return 0L
-    return foregroundDelay(now, current.start, current.lastAudio)
+    val quiet = if (current.hasAudio) 40L else FOREGROUND_SPEECH_QUIET_MS
+    return (quiet - (now - current.start)).coerceIn(0L, quiet)
   }
 
   private fun shouldYield(): Boolean =
@@ -534,7 +470,6 @@ class NavigationPcmCache(context: Context) {
   }
 
   private fun schedule(delay: Long) {
-    if (closed || active != null) return
     handler.removeCallbacks(pump)
     handler.postDelayed(pump, delay)
   }
@@ -555,16 +490,17 @@ class NavigationPcmCache(context: Context) {
         note(Work.CAPTURED_WHILE_PENDING)
       } else break
     }
-    waitingForRelease = false
     val request = queue.peekFirst() ?: return
     if (shouldYield()) {
       note(Work.WAITING_FOR_INPUT)
       val fgRemaining = foregroundWait(now)
-      waitingForRelease = LatencyExperiments.preparationInputIsActive(0)
-      val baseDelay = if (waitingForRelease) RETRY_TOUCH_MS else RETRY_MS
+      val baseDelay = if (LatencyExperiments.inputIsActive(0)) RETRY_TOUCH_MS else RETRY_MS
       schedule(maxOf(baseDelay, fgRemaining))
       return
     }
+    // 1A: the background pump no longer waits for the foreground engine to finish speaking.
+    // It still yields while input is active (shouldYield above: 60 ms of input quiet), so a
+    // swipe in progress is never slowed by background synthesis.
     if (engine == null || engineName != request.key.identity.engine) {
       initTimeout?.let { handler.removeCallbacks(it) }
       initTimeout = null
@@ -645,6 +581,7 @@ class NavigationPcmCache(context: Context) {
       putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1f)
     }
     request.startedAt = SystemClock.uptimeMillis()
+    request.lastProgressRefreshAt = request.startedAt
     val result = try {
       engine?.synthesizeToFile(request.key.text, params, file, request.id)
     } catch (failure: RuntimeException) {
@@ -654,30 +591,22 @@ class NavigationPcmCache(context: Context) {
     if (result != TextToSpeech.SUCCESS) {
       finish(request.id, false, Work.FAILURE_SYNTH)
     } else {
-      request.timeout = Runnable {
+      val timeout = Runnable {
         if (active === request) {
-          val now = SystemClock.uptimeMillis()
-          if (deadline(request) > now) {
-            armTimeout(request)
-            return@Runnable
-          }
           runCatching { engine?.stop() }
           if (request.generation < latestGeneration.get() || request.epoch != epoch.get()) {
             finish(request.id, false, Work.SUPERSEDED)
             return@Runnable
           }
-          if (request.flushed && now - request.lastProgressAt >= FLUSH_GRACE_MS) {
-            finish(request.id, false, Work.FLUSH_STALLED)
-            return@Runnable
-          }
           note(Work.SYNTH_TIMEOUT)
-          note(if (request.firstAudioReceived) Work.TIMEOUT_PARTIAL else Work.TIMEOUT_NO_AUDIO)
-          if (request.retried) note(Work.TIMEOUT_RETRY)
           BatteryUsageTracker.onPcmPrefetchWasted("timeout")
           finish(request.id, false, Work.FAILURE_TIMEOUT)
         }
       }
-      armTimeout(request)
+      request.timeout = timeout
+      // Q8: the synthesis timeout scales with the text length (2 s + 2 ms/char, max 4 s),
+      // so a long utterance is not cut off by the old flat 2.5 s limit.
+      handler.postDelayed(timeout, synthesisTimeoutMs(request.key.text.length))
     }
   }
 
@@ -687,17 +616,16 @@ class NavigationPcmCache(context: Context) {
       handler.post {
         active?.takeIf { it.id == id }?.let {
           it.rate = rate; it.encoding = encoding; it.channels = channels
+          refreshActiveTimeout(it)
         }
       }
     }
     override fun onAudioAvailable(id: String, audio: ByteArray) {
-      if (audio.isEmpty()) return
       handler.post {
         active?.takeIf { it.id == id && it.epoch == epoch.get() }?.let {
           if (it.bytes.size() + audio.size <= 2_000_000) {
             it.bytes.write(audio)
-            it.firstAudioReceived = true
-            it.lastProgressAt = SystemClock.uptimeMillis()
+            refreshActiveTimeout(it)
           } else {
             runCatching { engine?.stop() }
             finish(id, false, Work.FAILURE_OVERSIZE)
@@ -712,15 +640,15 @@ class NavigationPcmCache(context: Context) {
     override fun onError(id: String) { handler.post { finish(id, false, Work.FAILURE_ON_ERROR) } }
   }
 
-  private fun deadline(request: Request): Long =
-    synthesisDeadline(request.queuedAt, request.startedAt, request.key.text.length,
-      request.voice.isNetworkConnectionRequired, request.firstAudioReceived,
-      request.flushed, request.lastProgressAt)
-
-  private fun armTimeout(request: Request) {
+  private fun refreshActiveTimeout(request: Request) {
     val timeout = request.timeout ?: return
+    val now = SystemClock.uptimeMillis()
+    if (now - request.lastProgressRefreshAt < PROGRESS_REFRESH_MIN_INTERVAL_MS) return
+    val remainingCap = (request.startedAt + MAX_TOTAL_SYNTHESIS_MS) - now
+    if (remainingCap <= 0L) return
+    request.lastProgressRefreshAt = now
     handler.removeCallbacks(timeout)
-    handler.postAtTime(timeout, maxOf(SystemClock.uptimeMillis(), deadline(request)))
+    handler.postDelayed(timeout, minOf(STREAMING_PROGRESS_TIMEOUT_MS, remainingCap))
   }
 
   private fun finish(id: String, success: Boolean, failureCause: Work? = null) {
@@ -730,36 +658,19 @@ class NavigationPcmCache(context: Context) {
     // Q11f: the `failures` total is counted exactly as before; the cause is counted
     // alongside it. Every current false path passes its cause; null is only the
     // default for a future caller.
-    if (failureCause == Work.ENGINE_STOPPED || failureCause == Work.SUPERSEDED ||
-      failureCause == Work.FLUSH_STALLED) {
+    if (failureCause == Work.ENGINE_STOPPED || failureCause == Work.SUPERSEDED) {
       note(requireNotNull(failureCause))
       cancelled.incrementAndGet()
       consecutiveTimeouts = 0
       BatteryUsageTracker.onPcmPrefetchWasted("cancelled")
       request.file?.delete()
-      if (!closed && failureCause != Work.SUPERSEDED && queue.size < MAX_QUEUE_SIZE &&
-        request.key.identity == identity && request.key.identity.configuration == configuration.get() &&
-        canRetryInterrupted(request.retried, request.voice.isNetworkConnectionRequired,
-          request.generation, latestGeneration.get(), request.epoch, epoch.get(),
-          SystemClock.uptimeMillis() - request.queuedAt) && !cache.contains(request.key)) {
-        queue.addFirst(Request(request.key, request.voice, request.params, request.foreground,
-          request.epoch, request.generation, request.origin, request.queuedAt, retried = true))
-        note(Work.RETRIED_OFFLINE)
-      }
       if (!closed) schedule(INPUT_QUIET_MS)
       return
     }
     if (!success) {
       failures.incrementAndGet()
       failureCause?.let { note(it) }
-      if (failureCause == Work.FAILURE_TIMEOUT && !request.firstAudioReceived) {
-        disabledUntil = maxOf(disabledUntil, SystemClock.uptimeMillis() + FOREGROUND_SPEECH_QUIET_MS)
-      }
-      if (failureCause == Work.FAILURE_TIMEOUT && !request.firstAudioReceived &&
-        !request.voice.isNetworkConnectionRequired &&
-        request.startedAt - request.queuedAt > MAX_PENDING_AGE_MS / 2) {
-        note(Work.LATE_START)
-      } else if (failureCause == Work.FAILURE_TIMEOUT) {
+      if (failureCause == Work.FAILURE_TIMEOUT) {
         consecutiveTimeouts++
         if (consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS) {
           LogUtils.w(TAG, "Background TTS timed out %d times in a row; rebinding engine", consecutiveTimeouts)
@@ -822,12 +733,6 @@ class NavigationPcmCache(context: Context) {
     internal fun validPending(epoch: Long, activeEpoch: Long, age: Long): Boolean =
       epoch == activeEpoch && age in 0L..MAX_PENDING_AGE_MS
 
-    internal fun canRetryInterrupted(
-      retried: Boolean, network: Boolean, generation: Long, current: Long,
-      epoch: Long, activeEpoch: Long, age: Long,
-    ): Boolean = !retried && !network && generation == current && validPending(epoch, activeEpoch, age)
-
-    private const val FLUSH_GRACE_MS = 120L
     private const val MAX_PENDING_AGE_MS = 1_200L
     /** Maximum utterance length eligible for background PCM prefetch. */
     const val MAX_PREFETCH_TEXT_CHARS = 320
@@ -835,7 +740,7 @@ class NavigationPcmCache(context: Context) {
     // và tăng tỷ lệ trúng cache PCM (rút ngắn COMPOSED -> FIRST_PCM về ~2-5 ms khi trúng cache).
     private const val INPUT_QUIET_MS = 4L
     private const val RETRY_MS = 2L
-    private const val RETRY_TOUCH_MS = 32L
+    private const val RETRY_TOUCH_MS = 8L
 
     // Khôi phục ngưỡng timeout theo hợp đồng kiểm thử NavigationPcmCacheTest (2s + 2ms/ký tự, tối
     // đa 4s) để giảm FAILURE_TIMEOUT trên các tin nhắn tiếng Việt dài.
@@ -844,27 +749,7 @@ class NavigationPcmCache(context: Context) {
     private const val MAX_SYNTHESIS_TIMEOUT_MS = 4_000L
     private const val STREAMING_PROGRESS_TIMEOUT_MS = 2_000L
     private const val MAX_TOTAL_SYNTHESIS_MS = 6_000L
-    private const val SPECULATION_GRACE_MS = 48L
-
-    internal fun yieldSpeculation(hasPcm: Boolean, network: Boolean, started: Long, now: Long): Boolean =
-      !hasPcm && !network && started > 0L && now - started >= SPECULATION_GRACE_MS
-
-    internal fun foregroundDelay(now: Long, start: Long, lastAudio: Long): Long {
-      val limit = start + FOREGROUND_SPEECH_QUIET_MS
-      val ready = if (lastAudio < start) limit else minOf(limit, maxOf(start + 40L, lastAudio + 16L))
-      return (ready - now).coerceIn(0L, FOREGROUND_SPEECH_QUIET_MS)
-    }
-
-    internal fun synthesisDeadline(
-      queued: Long, started: Long, length: Int, network: Boolean, hasAudio: Boolean,
-      flushed: Boolean, progress: Long,
-    ): Long {
-      val cap = started + MAX_TOTAL_SYNTHESIS_MS
-      if (flushed) return minOf(cap, progress + FLUSH_GRACE_MS)
-      val initial = started + synthesisTimeoutMs(length)
-      if (hasAudio) return minOf(cap, maxOf(initial, progress + STREAMING_PROGRESS_TIMEOUT_MS))
-      return if (network) initial else minOf(initial, maxOf(queued + MAX_PENDING_AGE_MS, started + FLUSH_GRACE_MS))
-    }
+    private const val PROGRESS_REFRESH_MIN_INTERVAL_MS = 500L
     internal const val FOREGROUND_SPEECH_QUIET_MS = 250L
     private const val ENGINE_INIT_TIMEOUT_MS = 5_000L
     internal const val MAX_CONSECUTIVE_TIMEOUTS = 2

@@ -29,63 +29,6 @@ public class NavigationLatencyTest {
   }
 
   @Test
-  public void separatesBufferEstimateFromTimestampOnset() {
-    latency.start(gesture);
-    latency.navigationAction(gesture);
-    latency.navigationApp(gesture, "tw.nekomimi.nekogram");
-    latency.stage(gesture, NavigationLatency.Stage.SCROLL_REQUEST);
-    latency.stage(gesture, NavigationLatency.Stage.PLAN_START);
-    now.set(1023);
-    latency.stage(gesture, NavigationLatency.Stage.ROW_READY);
-    latency.queued(gesture, "voice");
-    latency.audio("voice", NavigationLatency.Stage.SOUND_SUBMITTED, 1110);
-    latency.audio("voice", NavigationLatency.Stage.SOUND_FALLBACK, 1115);
-    String output = report();
-    assertTrue(output.contains("submitted=110 heard=-1"));
-    assertTrue(output.contains("row_ready=23 sound_fallback=115"));
-    assertTrue(output.contains("APP_nekogram/SOUND_FALLBACK"));
-    assertFalse(output.contains("APP_nekogram/SOUND_HEARD"));
-  }
-
-  @Test
-  public void peakSurvivesRecentWindowWithoutChangingRecentCounts() {
-    latency.start(gesture);
-    latency.navigationAction(gesture);
-    latency.stage(gesture, NavigationLatency.Stage.ORDER_WAIT);
-    now.set(1006);
-    latency.stage(gesture, NavigationLatency.Stage.ORDER_RESUMED);
-    now.set(1009);
-    latency.stage(gesture, NavigationLatency.Stage.PAGE_SCAN);
-    now.set(1492);
-    latency.stage(gesture, NavigationLatency.Stage.PAGE_SCANNED);
-    latency.note(gesture, "page_nodes", 241);
-    latency.note(gesture, "page_local", 0);
-    latency.queued(gesture, "peak");
-    latency.audio("peak", NavigationLatency.Stage.SOUND_SUBMITTED, 2106);
-    String first = report();
-    assertTrue(first.contains("NAV_DELAY uptime=1000"));
-    assertEquals(first.indexOf("NAV_DELAY uptime=1000"), first.lastIndexOf("NAV_DELAY uptime=1000"));
-    for (int i = 0; i < 260; i++) {
-      long start = 3000L + 200L * i;
-      now.set(start);
-      EventId next = new EventId(start, Performance.EVENT_TYPE_GESTURE,
-          AccessibilityService.GESTURE_SWIPE_RIGHT);
-      latency.start(next);
-      latency.navigationAction(next);
-      latency.queued(next, "u" + i);
-      latency.audio("u" + i, NavigationLatency.Stage.SOUND_SUBMITTED, start + 105);
-    }
-    String output = report();
-    assertTrue(output.contains("NAV_DELAY uptime=1000 "));
-    assertTrue(output.contains("page_scan=9 page_scanned=492"));
-    assertTrue(output.contains("page_nodes=241 page_local=0"));
-    assertTrue(output.contains("order_wait_ms=6 scroll_wait_ms=-1"));
-    assertTrue(output.contains("APP_ALL_WITHOUT_GOOGLE/SOUND_SUBMITTED: count=256"));
-    latency.reset();
-    assertFalse(report().contains("NAV_DELAY"));
-  }
-
-  @Test
   public void exportSeparatesDeliveryFromMatchingAndKeepsIncompleteSwipes() {
     latency.start(gesture);
     latency.navigationAction(gesture);
@@ -106,30 +49,6 @@ public class NavigationLatencyTest {
     assertFalse(output.contains("private.package.name"));
     latency.reset();
     assertFalse(report().contains("NAV_DELAY"));
-  }
-
-  @Test
-  public void delayedOutputIsVisibleEvenWhenSubmittedBeforeOneHundredMilliseconds() {
-    latency.start(gesture);
-    latency.navigationAction(gesture);
-    latency.navigationApp(gesture, "tw.nekomimi.nekogram");
-    now.set(1050);
-    latency.stage(gesture, NavigationLatency.Stage.FOCUS_RULE_START);
-    now.set(1060);
-    latency.stage(gesture, NavigationLatency.Stage.FOCUS_DESCRIPTION);
-    now.set(1070);
-    latency.stage(gesture, NavigationLatency.Stage.FOCUS_LABEL);
-    now.set(1080);
-    latency.stage(gesture, NavigationLatency.Stage.FOCUS_TREE);
-    latency.queued(gesture, "private");
-    latency.audio("private", NavigationLatency.Stage.SOUND_SUBMITTED, 1090);
-    assertFalse(report().contains("NAV_DELAY"));
-    latency.audio("private", NavigationLatency.Stage.SOUND_HEARD, 1132);
-    String output = report();
-    assertTrue(output.contains("NAV_DELAY uptime=1000 app=nekogram"));
-    assertTrue(output.contains("submitted=90 heard=132"));
-    assertTrue(output.contains("rule_start=50 description=60 label=70 tree=80"));
-    assertFalse(output.contains("private"));
   }
 
   @Test
@@ -362,8 +281,6 @@ public class NavigationLatencyTest {
     latency.stage(gesture, NavigationLatency.Stage.SCROLL_DEFERRED);
     now.set(1060);
     latency.stage(gesture, NavigationLatency.Stage.SCROLL_RESUMED);
-    now.set(1071);
-    latency.stage(gesture, NavigationLatency.Stage.SCROLL_MOTION);
     now.set(1080);
     latency.commandSoundSubmitted(gesture, 1013);
     latency.commandSoundSubmitted(gesture, 1017);
@@ -374,10 +291,6 @@ public class NavigationLatencyTest {
     assertTrue(output.contains("SCROLL_DEFERRED\n    missing=0, count=1, mean=4ms"));
     assertTrue(output.contains("SCROLL_RESUMED\n    missing=0, count=1, mean=60ms"));
     assertTrue(output.contains("SCROLL_TARGET\n    missing=0, count=1, mean=80ms"));
-    assertTrue(output.contains("SCROLL_PATH uptime=1000"));
-    assertTrue(output.contains("deferred=4 resumed=60"));
-    assertTrue(output.contains("motion=71"));
-    assertTrue(output.contains("target=80"));
   }
 
   @Test
@@ -435,39 +348,6 @@ public class NavigationLatencyTest {
     assertTrue(output.contains("NAVIGATION_NATIVE/SCROLL_ACCEPTED"));
     assertTrue(output.contains("NAVIGATION_NATIVE/COMPOSED"));
     assertFalse(output.contains("NAVIGATION_WEB/COMPOSED"));
-  }
-
-  @Test
-  public void webContinuationSeparatesDeliveryFromDispatchWithoutReplacingTheFirstEvent() {
-    latency.start(gesture);
-    latency.navigationAction(gesture);
-    latency.markWeb(gesture);
-    now.set(1032);
-    latency.webFocus(gesture, 1006, 1031);
-    now.set(1038);
-    latency.stage(gesture, NavigationLatency.Stage.WEB_CONTINUED);
-    now.set(1066);
-    latency.webFocus(gesture, 1037, 1065);
-    now.set(1069);
-    latency.stage(gesture, NavigationLatency.Stage.WEB_DISPATCH);
-    String output = report();
-    assertTrue(output.contains("event=6 received=31 focus=32"));
-    assertTrue(output.contains("continued=38 next_event=37 next_received=65 dispatch=69"));
-  }
-
-  @Test
-  public void attachedTargetRevealIsReportedWithoutAnAutoScrollRequest() {
-    latency.start(gesture);
-    latency.navigationAction(gesture);
-    now.set(1018);
-    latency.stage(gesture, NavigationLatency.Stage.REVEAL_REQUEST);
-    now.set(1149);
-    latency.stage(gesture, NavigationLatency.Stage.REVEAL_VISIBLE);
-    now.set(1152);
-    latency.stage(gesture, NavigationLatency.Stage.FOCUS_REQUEST);
-    String output = report();
-    assertTrue(output.contains("SCROLL_PATH uptime=1000"));
-    assertTrue(output.contains("reveal=18 visible=149 fallback=-1 focus_request=152"));
   }
 
   @Test

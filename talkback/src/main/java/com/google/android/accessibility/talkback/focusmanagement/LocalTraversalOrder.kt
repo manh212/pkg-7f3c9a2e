@@ -256,11 +256,6 @@ private constructor(
   override fun getSpeakingNodesCache(): MutableMap<AccessibilityNodeInfoCompat, Boolean> =
     tree.speakingNodes
 
-  override fun cachedIndexOf(
-    parent: AccessibilityNodeInfoCompat,
-    child: AccessibilityNodeInfoCompat,
-  ): Int = full?.cachedIndexOf(parent, child) ?: ordered[parent]?.indexOf(child) ?: -1
-
   override fun missesChildren(): Boolean = full?.missesChildren() == true
 
   override fun movesOnlyAmongSiblings(): Boolean = full?.movesOnlyAmongSiblings() == true

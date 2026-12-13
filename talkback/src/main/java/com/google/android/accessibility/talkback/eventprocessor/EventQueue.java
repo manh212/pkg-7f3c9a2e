@@ -221,20 +221,16 @@ class EventQueue {
       explorationFocus.put(clone, true);
     }
 
-    boolean limited = isCoalescible(clone);
-    if (limited) {
+    if (isCoalescible(clone)) {
       final int eventCountOfType = qualifyingEvents.get(eventType, 0);
       qualifyingEvents.put(eventType, (eventCountOfType + 1));
     }
 
-    boolean measuring = Performance.getInstance().getComputeStatsEnabled();
     eventQueue.add(clone);
-    if (measuring) {
+    if (Performance.getInstance().getComputeStatsEnabled()) {
       enqueueTimes.put(clone, SystemClock.uptimeMillis());
     }
-    if (limited) {
-      enforceEventLimits();
-    }
+    enforceEventLimits();
   }
 
   /**
@@ -338,11 +334,7 @@ class EventQueue {
       }
       iterator.remove();
       removed.add(next);
-      Long enqueuedAt = enqueueTimes.remove(next);
-      if (enqueuedAt != null) {
-        EventProcessingStats.dequeued(
-            next, SystemClock.uptimeMillis() - enqueuedAt, eventQueue.size() + 1);
-      }
+      enqueueTimes.remove(next);
       if (isCoalescible(next)) {
         final int eventType = next.getEventType();
         qualifyingEvents.put(eventType, qualifyingEvents.get(eventType, 0) - 1);

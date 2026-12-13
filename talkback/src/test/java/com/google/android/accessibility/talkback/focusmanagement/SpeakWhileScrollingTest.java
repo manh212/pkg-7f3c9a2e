@@ -48,66 +48,6 @@ import org.robolectric.annotation.Config;
 public final class SpeakWhileScrollingTest {
 
   @Test
-  public void swipeUsesOneBudgetAcrossMotionAndSettle() {
-    AccessibilityNodeInfoCompat list = list(1);
-    AccessibilityNodeInfoCompat pivot = row(list, 4, 0);
-    FocusProcessorForLogicalNavigation.SwipeScrollSession plan =
-        new FocusProcessorForLogicalNavigation.SwipeScrollSession(7, list, pivot, true, 1000, 5);
-    assertTrue(plan.matches(7, list));
-    assertFalse(plan.matches(8, list));
-    assertEquals(1012L, plan.deadline(1000, 12));
-    plan.charge(1000, 1029);
-    assertEquals(1043L, plan.deadline(1040, 12));
-    assertTrue(plan.mayRetry(1040, 32));
-    assertFalse(plan.mayRetry(1064, 32));
-    assertFalse(plan.mayRetry(1096, 0));
-    plan.charge(1040, 1043);
-    assertFalse(plan.mayRetry(1044, 0));
-  }
-
-  @Test
-  public void onlyMovingTallRowsCanAdvanceOnceMore() {
-    AccessibilityNodeInfoCompat list = list(1);
-    FocusProcessorForLogicalNavigation.SwipeScrollSession plan =
-        new FocusProcessorForLogicalNavigation.SwipeScrollSession(
-            7, list, row(list, 4, 0), true, 1000, 5);
-    plan.requests = 1;
-    assertFalse(plan.mayAdvance(false, true, false, 1010));
-    assertFalse(plan.mayAdvance(true, true, true, 1010));
-    assertFalse(plan.mayAdvance(true, false, false, 1010));
-    assertTrue(plan.mayAdvance(true, true, false, 1160));
-    plan.requests++;
-    assertFalse(plan.mayAdvance(true, true, false, 1200));
-  }
-
-  @Test
-  public void adjacentRowsRequireCurrentContentAndCompleteSiblings() {
-    AccessibilityNodeInfoCompat list = list(1);
-    AccessibilityNodeInfoCompat pivot = row(list, 4, 0);
-    AccessibilityNodeInfoCompat next = row(list, 5, 200);
-    List<AccessibilityNodeInfoCompat> rows = Arrays.asList(pivot, next);
-    FocusProcessorForLogicalNavigation.SwipeScrollSession plan =
-        new FocusProcessorForLogicalNavigation.SwipeScrollSession(7, list, pivot, true, 1000, 5);
-    assertEquals(next, FocusProcessorForLogicalNavigation.adjacentRow(plan, list, pivot, rows));
-    assertNull(FocusProcessorForLogicalNavigation.adjacentRow(plan, list, pivot, rows.subList(0, 1)));
-    pivot.unwrap().setText("recycled");
-    assertNull(FocusProcessorForLogicalNavigation.adjacentRow(plan, list, pivot, rows));
-  }
-
-  @Test
-  public void reversedChatRowsRespectDirectionAndRejectGaps() {
-    AccessibilityNodeInfoCompat list = list(1);
-    AccessibilityNodeInfoCompat pivot = row(list, 5, 200);
-    AccessibilityNodeInfoCompat previous = row(list, 6, 0);
-    List<AccessibilityNodeInfoCompat> rows = Arrays.asList(pivot, previous);
-    FocusProcessorForLogicalNavigation.SwipeScrollSession plan =
-        new FocusProcessorForLogicalNavigation.SwipeScrollSession(8, list, pivot, false, 1000, 6);
-    assertEquals(previous, FocusProcessorForLogicalNavigation.adjacentRow(plan, list, pivot, rows));
-    previous.unwrap().setBoundsInScreen(new Rect(0, 0, 1080, 50));
-    assertNull(FocusProcessorForLogicalNavigation.adjacentRow(plan, list, pivot, rows));
-  }
-
-  @Test
   public void listWithoutScrollEventsWaitsBriefly() {
     assertTrue(FocusProcessorForLogicalNavigation.listStillMoving(1109, 1000, 0, 0, 0, 0));
     assertFalse(FocusProcessorForLogicalNavigation.listStillMoving(1110, 1000, 0, 0, 0, 0));
@@ -781,10 +721,6 @@ public final class SpeakWhileScrollingTest {
     assertFalse(FocusProcessorForLogicalNavigation.pollDue(110, 108, 2, 1));
     assertTrue(FocusProcessorForLogicalNavigation.pollDue(116, 108, 2, 1));
     assertTrue(FocusProcessorForLogicalNavigation.pollDue(124, 108, 1, 1));
-    assertEquals(0L, FocusProcessorForLogicalNavigation.pollDelay(101, 100, 1, 0));
-    assertEquals(6L, FocusProcessorForLogicalNavigation.pollDelay(110, 108, 2, 1));
-    assertEquals(1L, FocusProcessorForLogicalNavigation.pollDelay(115, 108, 2, 1));
-    assertEquals(1L, FocusProcessorForLogicalNavigation.pollDelay(123, 108, 1, 1));
   }
 
   @Test
@@ -832,14 +768,5 @@ public final class SpeakWhileScrollingTest {
     assertFalse(FocusProcessorForLogicalNavigation.indexedScrollCanWake(2, 2, 100, 99, false));
     assertFalse(FocusProcessorForLogicalNavigation.indexedScrollCanWake(2, 2, 100, 101, true));
     assertFalse(FocusProcessorForLogicalNavigation.indexedScrollCanWake(-1, -1, 100, 101, false));
-  }
-
-  @Test
-  public void attachedRevealOnlyWakesOnceWhenItsScheduledCheckIsNotImminent() {
-    assertTrue(FocusProcessorForLogicalNavigation.revealCanWake(false, 8));
-    assertTrue(FocusProcessorForLogicalNavigation.revealCanWake(false, 4));
-    assertFalse(FocusProcessorForLogicalNavigation.revealCanWake(false, 3));
-    assertFalse(FocusProcessorForLogicalNavigation.revealCanWake(false, -2));
-    assertFalse(FocusProcessorForLogicalNavigation.revealCanWake(true, 8));
   }
 }

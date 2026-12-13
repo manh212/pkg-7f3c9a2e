@@ -8,7 +8,6 @@ import static org.robolectric.Shadows.shadowOf;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
-import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -127,22 +126,6 @@ public final class FocusEventSourceTest {
           throw new IllegalStateException();
         }));
     assertEquals(null, cache.get());
-  }
-
-  @Test
-  public void knownParentsStayInsideOneFocusAndOneWindow() {
-    AccessibilityNodeInfoCompat child = webNode(1, 1);
-    AccessibilityNodeInfoCompat parent = webNode(1, 2);
-    AccessibilityNodeInfoCompat foreign = webNode(2, 3);
-    AccessibilityNodeInfoUtils.withFocusParents(() -> {
-      AccessibilityNodeInfoUtils.rememberFocusParent(child, foreign);
-      assertEquals(null, AccessibilityNodeInfoUtils.parentForFocus(child));
-      AccessibilityNodeInfoUtils.rememberFocusParent(child, parent);
-      AccessibilityNodeInfoCompat resolved = AccessibilityNodeInfoUtils.parentForFocus(child);
-      assertEquals(parent, resolved);
-      assertNotSame(parent, resolved);
-    });
-    assertEquals(null, AccessibilityNodeInfoUtils.parentForFocus(child));
   }
 
   private static AccessibilityNodeInfoCompat webNode(int windowId, long id) {

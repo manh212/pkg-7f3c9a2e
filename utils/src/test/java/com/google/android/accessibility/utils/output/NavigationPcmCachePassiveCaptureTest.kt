@@ -152,15 +152,6 @@ class NavigationPcmCachePassiveCaptureTest {
     assertTrue(cache.foregroundWait(now + 60) > 0)
   }
 
-  @Test fun lateCompletionCannotReleaseTheNextForegroundUtterance() {
-    cache.onForegroundSpeech("first")
-    cache.onForegroundSpeech("next")
-    cache.onForegroundFinished("first")
-    assertTrue(cache.foregroundWait(android.os.SystemClock.uptimeMillis()) > 0)
-    cache.onForegroundFinished("next")
-    assertEquals(0L, cache.foregroundWait(android.os.SystemClock.uptimeMillis()))
-  }
-
   @Test fun newFocusInvalidatesPredictionsEvenIfItDoesNotPrepareAnySpeech() {
     val latest: AtomicLong = ReflectionHelpers.getField(cache, "latestGeneration")
     LatencyExperiments.setInputListener(cache::onInput, cache::advanceGeneration)

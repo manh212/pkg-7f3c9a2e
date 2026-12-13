@@ -74,9 +74,9 @@ internal class NativeAAudioOutput private constructor(@Volatile private var hand
     return current != 0L && nativeBeginCallbackIdle(current)
   }
 
-  fun getHardwareDelayNanos(queuedFrames: LongArray): Long {
+  fun getHardwareDelayNanos(): Long {
     val current = handle
-    return if (current != 0L) nativeGetHardwareDelayNanos(current, queuedFrames) else -1L
+    return if (current != 0L) nativeGetHardwareDelayNanos(current) else -1L
   }
 
   fun pauseAndFlush() {
@@ -301,6 +301,6 @@ internal class NativeAAudioOutput private constructor(@Volatile private var hand
 
     @JvmStatic private external fun nativeBeginCallbackIdle(handle: Long): Boolean
 
-    @JvmStatic private external fun nativeGetHardwareDelayNanos(handle: Long, queuedFrames: LongArray): Long
+    @JvmStatic private external fun nativeGetHardwareDelayNanos(handle: Long): Long
   }
 }

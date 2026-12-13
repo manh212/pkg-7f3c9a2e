@@ -766,10 +766,6 @@ public class AccessibilityNodeInfoUtils {
       webFocusParents = new ThreadLocal<>();
 
   public static void withWebFocusParents(Runnable work) {
-    withFocusParents(work);
-  }
-
-  public static void withFocusParents(Runnable work) {
     if (!BuildVersionUtils.isAtLeastT()) {
       work.run();
       return;
@@ -790,30 +786,18 @@ public class AccessibilityNodeInfoUtils {
     if (parents == null) return node.getParent(flags);
     AccessibilityNodeInfoCompat parent = parents.get(node);
     if (parent != null) return AccessibilityNodeInfoCompat.obtain(parent);
-    parent = flags == 0 ? node.getParent() : node.getParent(flags);
+    parent = node.getParent(flags);
     if (parent != null && parents.size() < 64 && parent.getWindowId() == node.getWindowId()) {
       parents.put(node, AccessibilityNodeInfoCompat.obtain(parent));
     }
     return parent;
   }
 
-  public static void rememberFocusParent(
-      AccessibilityNodeInfoCompat child, AccessibilityNodeInfoCompat parent) {
-    Map<AccessibilityNodeInfoCompat, AccessibilityNodeInfoCompat> parents = webFocusParents.get();
-    if (parents != null && parents.size() < 64 && child.getWindowId() >= 0
-        && child.getWindowId() == parent.getWindowId() && !child.equals(parent)
-        && !parents.containsKey(child)) {
-      parents.put(child, AccessibilityNodeInfoCompat.obtain(parent));
-    }
-  }
-
-  public static @Nullable AccessibilityNodeInfoCompat parentForFocus(AccessibilityNodeInfoCompat node) {
-    return webFocusParents.get() == null ? node.getParent() : webParent(node, 0);
-  }
-
   public static boolean isPage(@Nullable AccessibilityNodeInfoCompat node) {
     if (node == null) return false;
-    AccessibilityNodeInfoCompat parent = parentForFocus(node);
+    Map<AccessibilityNodeInfoCompat, AccessibilityNodeInfoCompat> parents = webFocusParents.get();
+    AccessibilityNodeInfoCompat parent = parents == null ? null : parents.get(node);
+    if (parent == null) parent = node.getParent();
     return parent != null && Role.getRole(parent) == Role.ROLE_PAGER;
   }
 
@@ -2121,16 +2105,13 @@ public class AccessibilityNodeInfoUtils {
 
     final boolean webAncestors = BuildVersionUtils.isAtLeastT()
         && WebInterfaceUtils.supportsWebActions(node);
-    final boolean reuseParents = webAncestors || webFocusParents.get() != null;
-    final int parentFlags = webAncestors
-        ? AccessibilityNodeInfoCompat.FLAG_PREFETCH_ANCESTORS
-            | AccessibilityNodeInfoCompat.FLAG_PREFETCH_UNINTERRUPTIBLE
-        : 0;
+    final int parentFlags = AccessibilityNodeInfoCompat.FLAG_PREFETCH_ANCESTORS
+        | AccessibilityNodeInfoCompat.FLAG_PREFETCH_UNINTERRUPTIBLE;
     final HashSet<AccessibilityNodeInfoCompat> ancestors = new HashSet<>();
 
     ancestors.add(node);
     TraversalBudget.check();
-    node = reuseParents ? webParent(node, parentFlags) : node.getParent();
+    node = webAncestors ? webParent(node, parentFlags) : node.getParent();
 
     while (node != null) {
       if (!ancestors.add(node)) {
@@ -2148,7 +2129,7 @@ public class AccessibilityNodeInfoUtils {
       }
 
       TraversalBudget.check();
-      node = reuseParents ? webParent(node, parentFlags) : node.getParent();
+      node = webAncestors ? webParent(node, parentFlags) : node.getParent();
     }
 
     return null;
@@ -2537,7 +2518,7 @@ public class AccessibilityNodeInfoUtils {
       return false;
     }
 
-    AccessibilityNodeInfoCompat parent = parentForFocus(node);
+    AccessibilityNodeInfoCompat parent = node.getParent();
     return isScrollItem(parent);
   }
 
@@ -3723,7 +3704,7 @@ public class AccessibilityNodeInfoUtils {
       return false;
     }
 
-    @Nullable AccessibilityNodeInfoCompat parent = parentForFocus(node);
+    @Nullable AccessibilityNodeInfoCompat parent = node.getParent();
     if (parent == null) {
       return false;
     }

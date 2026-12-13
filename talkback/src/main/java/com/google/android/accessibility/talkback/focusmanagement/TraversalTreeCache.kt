@@ -654,14 +654,9 @@ object TraversalTreeCache {
     if (lastPivotWindowId == NO_WINDOW_ID || root.windowId != lastPivotWindowId) {
       return null
     }
-    val before = revision()
     val order =
       strategy?.takeIf { root == this.root }
-        ?: runCatching { OrderedTraversalStrategy(root) }.getOrNull()?.also {
-          if (!it.missesChildren() && revision() == before && !NodeOverrides.hasSource()) {
-            put(root, it)
-          }
-        }
+        ?: runCatching { OrderedTraversalStrategy(root) }.getOrNull()
         ?: return null
     val bounds = Rect()
     val away = scrolledAwayBounds

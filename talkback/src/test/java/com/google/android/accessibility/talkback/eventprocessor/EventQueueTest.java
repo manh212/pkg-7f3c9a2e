@@ -271,113 +271,39 @@ public class EventQueueTest {
     assertEquals(java.util.Arrays.asList("bounds2", "active"), tags);
   }
 
-  private static AccessibilityEvent hover(int type, int window, String tag, long time) {
-    AccessibilityEvent item = event(type, "app");
-    item.setClassName(tag);
-    item.setEventTime(time);
-    org.robolectric.util.ReflectionHelpers.callInstanceMethod(
-        item, "setWindowId", org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, window));
-    return item;
-  }
-
-  private void pair(int window, String tag, long time) {
-    queue.enqueue(hover(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, window, "in" + tag, time));
-    queue.enqueue(hover(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, window, "out" + tag, time));
-  }
-
-  private List<String> drainLabels() {
-    List<String> labels = new ArrayList<>();
-    for (AccessibilityEvent item : drain()) {
-      labels.add(item.getClassName() == null ? tagOf(item) : item.getClassName().toString());
-    }
-    return labels;
-  }
-
   @Test
-  public void lightExplorationAndUnrelatedBacklogPreserveBothTargets() {
+  public void rapidExplorationPreservesEveryTargetBeforeTouchEnd() {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
-    long now = SystemClock.uptimeMillis();
-    queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "start"));
-    pair(101, "A", now);
-    pair(101, "B", now);
-    queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END, "end"));
-    assertEquals(List.of("start", "inA", "outA", "inB", "outB", "end"), drainLabels());
-  }
-
-  @Test
-  public void compositorPreservesRawHoverEventsWithoutVerifiedSources() {
-    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
-    long now = SystemClock.uptimeMillis();
     queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "start"));
     for (int i = 0; i < 17; i++) {
-      pair(101, Integer.toString(i), now);
+      queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, "in" + i));
+      queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, "out" + i));
     }
     queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END, "end"));
     queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "focus"));
-    queue.enqueue(event(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, "win"));
-    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED, "kbd"));
-    List<String> expected = new ArrayList<>();
-    expected.add("start");
+    assertEquals("start", tagOf(queue.dequeue()));
     for (int i = 0; i < 17; i++) {
-      expected.add("in" + i);
-      expected.add("out" + i);
+      assertEquals("in" + i, tagOf(queue.dequeue()));
+      assertEquals("out" + i, tagOf(queue.dequeue()));
     }
-    expected.addAll(List.of("end", "focus", "win", "kbd"));
-    assertEquals(expected, drainLabels());
+    assertEquals("end", tagOf(queue.dequeue()));
+    assertEquals("focus", tagOf(queue.dequeue()));
   }
 
   @Test
-  public void delayedPairCannotCrossTouchOrExplorationBoundaries() {
-    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
-    long now = SystemClock.uptimeMillis();
-    queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "start1"));
-    pair(101, "A", now);
-    queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END, "end1"));
-    queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "start2"));
-    org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(40));
-    pair(101, "B", SystemClock.uptimeMillis());
-    assertEquals(List.of("start1", "inA", "outA", "end1", "start2", "inB", "outB"), drainLabels());
-  }
-
-  @Test
-  public void ageAloneCannotIdentifyObsoleteTargets() {
-    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
-    org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1));
-    long now = SystemClock.uptimeMillis();
-    pair(101, "A", now);
-    pair(202, "B", now);
-    org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(30));
-    pair(202, "C", SystemClock.uptimeMillis());
-    assertEquals(List.of("inA", "outA", "inB", "outB", "inC", "outC"), drainLabels());
-  }
-
-  @Test
-  public void unknownOrKeyboardWindowAndPriorityOffKeepAllEvents() {
-    for (boolean enabled : new boolean[] {true, false}) {
-      LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, enabled);
-      int window = enabled ? 202 : 101;
-      for (int i = 0; i < 3; i++) {
-        pair(window, Integer.toString(i), SystemClock.uptimeMillis());
-      }
-      assertEquals(List.of("in0", "out0", "in1", "out1", "in2", "out2"), drainLabels());
-    }
-  }
-
-  @Test
-  public void focusKeepsItsMatchingHoverAndPrecedesBacklog() {
+  public void explorationKeepsEachFocusBetweenHoverAndExitAheadOfBacklog() {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
     queue.enqueue(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, "noise"));
     for (int i = 0; i < 27; i++) {
-      long now = SystemClock.uptimeMillis();
-      queue.enqueue(hover(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, 101, "in" + i, now));
-      queue.enqueue(hover(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, 101, "item" + i, now));
-      queue.enqueue(hover(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, 101, "out" + i, now));
+      queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, "in" + i));
+      queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "item" + i));
+      queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, "out" + i));
     }
     queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END, "end"));
     for (int i = 0; i < 27; i++) {
-      assertEquals("in" + i, queue.dequeue().getClassName());
-      assertEquals("item" + i, queue.dequeue().getClassName());
-      assertEquals("out" + i, queue.dequeue().getClassName());
+      assertEquals("in" + i, tagOf(queue.dequeue()));
+      assertEquals("item" + i, tagOf(queue.dequeue()));
+      assertEquals("out" + i, tagOf(queue.dequeue()));
     }
     assertEquals("end", tagOf(queue.dequeue()));
     assertEquals("noise", tagOf(queue.dequeue()));

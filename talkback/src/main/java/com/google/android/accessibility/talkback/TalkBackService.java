@@ -1491,8 +1491,8 @@ public class TalkBackService extends AccessibilityServiceCompat
         record = finished;
       }
     }
-    if (record == null) return FocusProcessorForLogicalNavigation.matchesPendingList(event);
-    if (event.getEventTime() + AUTO_SCROLL_EVENT_TIME_GRACE_MS < record.autoScrolledTime) {
+    if (record == null
+        || event.getEventTime() + AUTO_SCROLL_EVENT_TIME_GRACE_MS < record.autoScrolledTime) {
       return false;
     }
     AccessibilityNodeInfoCompat node = record.getScrolledNode();
@@ -3989,17 +3989,6 @@ public class TalkBackService extends AccessibilityServiceCompat
 
     // Monitor window transition status by registering listeners.
     if (windowEventInterpreter != null) {
-      windowEventInterpreter.addListener(
-          (interpretation, eventId) -> {
-            TouchExplorationInterpreter interpreter = touchExplorationInterpreter;
-            if (interpreter == null) return;
-            if (interpretation.areWindowsStable()) {
-              interpreter.setApplicationWindows(
-                  interpretation.getWindowA().getId(), interpretation.getWindowB().getId());
-            } else {
-              interpreter.setApplicationWindows(-1, -1);
-            }
-          });
       windowEventInterpreter.addListener(menuManager);
       windowEventInterpreter.addListener(screenStateMonitor);
       windowEventInterpreter.addListener(uiChangeEventInterpreter);

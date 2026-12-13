@@ -168,7 +168,7 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
                   && isEqualsToLastHoverEnterKeyboardEventNode(eventOptions.eventInterpretation)
               ? ""
               : viewAccessibilityFocusedDescription(
-                  eventOptions,
+                  eventOptions.eventObject,
                   srcNode,
                   isEventNavigateByUser,
                   context,
@@ -223,7 +223,7 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
    * </ul>
    */
   private static CharSequence viewAccessibilityFocusedDescription(
-      HandleEventOptions eventOptions,
+      AccessibilityEvent event,
       AccessibilityNodeInfoCompat node,
       boolean isEventNavigateByUser,
       Context context,
@@ -231,8 +231,6 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
       GlobalVariables globalVariables,
       ProcessorPhoneticLetters processorPhoneticLetters,
       TreeNodesDescription treeNodesDescription) {
-    AccessibilityEvent event = eventOptions.eventObject;
-    eventOptions.markFocusStage("FOCUS_DESCRIPTION");
 
     // Modifying announcement order for TV. AGUA requirement b/334050530
     // AXR shares the same order as ATV
@@ -260,7 +258,6 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
         AccessibilityEventFeedbackUtils.getEventContentDescriptionOrEventAggregateText(
             event, preferredLocale);
     CharSequence contentDescription;
-    eventOptions.markFocusStage("FOCUS_LABEL");
     if (!TextUtils.isEmpty(nodeUnlabelledState)) {
       contentDescription = TextUtils.isEmpty(eventDescription) ? nodeUnlabelledState : eventDescription;
     } else {
@@ -277,7 +274,6 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
         }
       }
     }
-    eventOptions.markFocusStage("FOCUS_TREE");
 
     contentDescription =
         LauncherPositionDescriptionFilter.filter(
@@ -574,15 +570,14 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
     // TODO : fine tune the logic for web nodes. Some web nodes lack of FocusActionInfo
     // so we workaround this to check EVENT_UNKNOWN. Besides, some web nodes having special roles
     // lack of formattings so we need to skip them.
-    boolean user = accessibilityFocusEventInterpretation.getIsNavigateByUser();
-    if (!user && accessibilityFocusEventInterpretation.getEvent() != Compositor.EVENT_UNKNOWN) {
-      return false;
-    }
-    boolean web = WebInterfaceUtils.isWebContainer(node);
-    return (user || web)
+    boolean assumeIsNavigateByUser =
+        accessibilityFocusEventInterpretation.getIsNavigateByUser()
+            || (accessibilityFocusEventInterpretation.getEvent() == Compositor.EVENT_UNKNOWN
+                && WebInterfaceUtils.isWebContainer(node));
+    return assumeIsNavigateByUser
         // Samsung's notification rendering styles are not message formatting to announce.
         && !SamsungNotificationDescription.isNotificationCard(node)
-        && (!web
+        && (!WebInterfaceUtils.isWebContainer(node)
             || SpannableUtils.hasTargetSpan(node.getText(), AbsoluteSizeSpan.class, false));
   }
 

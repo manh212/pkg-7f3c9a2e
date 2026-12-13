@@ -189,7 +189,7 @@ public class RoleDescriptionExtractor {
       }
       default -> {
         // If the parent node is pager, use the pager node description.
-        AccessibilityNodeInfoCompat parentNode = AccessibilityNodeInfoUtils.parentForFocus(node);
+        AccessibilityNodeInfoCompat parentNode = node.getParent();
         if (parentNode != null
             && Role.getRole(parentNode) == Role.ROLE_PAGER
             && ConcurrentNodeQueries.hasExactlyOneVisibleChild(parentNode)) {

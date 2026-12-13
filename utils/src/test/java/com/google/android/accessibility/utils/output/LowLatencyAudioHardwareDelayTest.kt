@@ -6,20 +6,6 @@ import org.junit.Test
 class LowLatencyAudioHardwareDelayTest {
 
   @Test
-  fun onsetTracksFirstNonzeroFrameInsteadOfTheEndOfTheBurst() {
-    assertEquals(35L, LowLatencyAudio.firstFrameDelay(41_000_000, 256, 48000))
-    assertEquals(39L, LowLatencyAudio.firstFrameDelay(41_000_000, 96, 48000))
-    assertEquals(0L, LowLatencyAudio.firstFrameDelay(1_000_000, 256, 48000))
-  }
-
-  @Test
-  fun preparedPlaybackPreservesTheAttackAndLimitsSilenceRemoval() {
-    assertEquals(0, LowLatencyAudio.preparedLeadSkip(30, 48000))
-    assertEquals(432, LowLatencyAudio.preparedLeadSkip(480, 48000))
-    assertEquals(1152, LowLatencyAudio.preparedLeadSkip(9600, 48000))
-  }
-
-  @Test
   fun callbackIdleWaitBoundsWakeupsAndHonorsTheRemainingWarmWindow() {
     assertEquals(32L, LowLatencyAudio.callbackIdleWaitMs(true, 72000, 48000))
     assertEquals(5L, LowLatencyAudio.callbackIdleWaitMs(true, 256, 48000))

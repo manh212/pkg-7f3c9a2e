@@ -366,13 +366,6 @@ public class Performance {
     }
   }
 
-  public void onNavigationPageScan(EventId eventId, int nodes, boolean local) {
-    if (!recordsNavigationStages()) return;
-    navigationLatency.stage(eventId, NavigationLatency.Stage.PAGE_SCANNED);
-    navigationLatency.note(eventId, "page_nodes", nodes);
-    navigationLatency.note(eventId, "page_local", local ? 1 : 0);
-  }
-
   public void onNavigationDetail(EventId eventId, String name, long value) {
     if (navigationTraceEnabled()) navigationLatency.note(eventId, name, value);
   }
@@ -412,12 +405,6 @@ public class Performance {
   public void onFirstSoundHeard(String utterance, long uptimeMs) {
     if (recordsNavigationStages()) {
       navigationLatency.audio(utterance, NavigationLatency.Stage.SOUND_HEARD, uptimeMs);
-    }
-  }
-
-  public void onSoundFallback(String utterance, long uptimeMs) {
-    if (recordsNavigationStages()) {
-      navigationLatency.audio(utterance, NavigationLatency.Stage.SOUND_FALLBACK, uptimeMs);
     }
   }
 
@@ -542,10 +529,6 @@ public class Performance {
     WEB_BUSY,
     WEB_EXPIRED,
     WEB_NO_SIBLING,
-    WEB_BOUNDARY,
-    WEB_READ_LIMIT,
-    WEB_PIVOT_MISSING,
-    WEB_NESTED_TEXT,
     WEB_FILTERED,
     WEB_READ_FAILED,
     WEB_PREPARE_TEXT

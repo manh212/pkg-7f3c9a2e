@@ -251,8 +251,6 @@ struct StreamHandle {
   std::atomic<uint64_t> readPos{0};
   std::atomic<uint64_t> writePos{0};
   std::atomic<int32_t> maxQueuedFrames{0};
-  std::atomic<int32_t> callbackFrames{0};
-  std::atomic<bool> allowSingleBurst{false};
   std::atomic<bool> hasWrittenSinceStart{false};
   std::atomic<bool> stopping{false};
   std::atomic<bool> disconnected{false};
@@ -295,10 +293,6 @@ aaudio_data_callback_result_t onDataCallback(
     return AAUDIO_CALLBACK_RESULT_STOP;
   }
 
-  const int32_t previousFrames = h->callbackFrames.load(std::memory_order_relaxed);
-  if (previousFrames >= 0 && previousFrames != numFrames) {
-    h->callbackFrames.store(previousFrames == 0 ? numFrames : -1, std::memory_order_relaxed);
-  }
   const uint64_t r = h->readPos.load(std::memory_order_relaxed);
   const uint64_t w = h->writePos.load(std::memory_order_acquire);
   const uint64_t avail = (w >= r) ? (w - r) : 0;
@@ -415,14 +409,7 @@ int32_t writeCallbackRing(
     const uint64_t w = h->writePos.load(std::memory_order_relaxed);
     const uint64_t r = h->readPos.load(std::memory_order_acquire);
     const uint64_t used = (w >= r) ? (w - r) : 0;
-    int32_t queueLimit = h->maxQueuedFrames.load(std::memory_order_relaxed);
-    if (h->allowSingleBurst.load(std::memory_order_relaxed) && numFrames == h->framesPerBurst &&
-        queueLimit == 2 * numFrames &&
-        h->callbackFrames.load(std::memory_order_relaxed) == numFrames &&
-        h->callbackUnderruns.load(std::memory_order_relaxed) == 0) {
-      queueLimit = numFrames;
-    }
-    const uint64_t limit = static_cast<uint64_t>(std::max<int32_t>(1, queueLimit));
+    const uint64_t limit = static_cast<uint64_t>(std::max<int32_t>(1, h->maxQueuedFrames.load(std::memory_order_relaxed)));
     const uint64_t freeFrames = (limit > used) ? (limit - used) : 0;
 
     if (freeFrames > 0) {
@@ -669,8 +656,6 @@ StreamHandle* tryOpenProfile(
   handle->bufferCapacityFrames = capacity;
 
   if (profile.useCallback) {
-    handle->allowSingleBurst = initialBursts == 1 && actualBuf == burst &&
-        actualRate > 0 && static_cast<int64_t>(burst) * 1000 >= 4LL * actualRate;
     const uint64_t minCap = std::max<uint64_t>(4096, static_cast<uint64_t>(capacity) * 2);
     handle->ringCapacityFrames = nextPowerOfTwo(minCap);
     handle->ringMask = handle->ringCapacityFrames - 1;
@@ -1041,7 +1026,6 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeSetB
   const int32_t safeFrames =
       clampBufferFramesForDevice(requestedFrames, burst, capacity, h->mmapUsed, h->actualSharing);
   const int32_t actual = AAudioStream_setBufferSizeInFrames(h->stream, safeFrames);
-  if (actual > burst) h->allowSingleBurst.store(false, std::memory_order_relaxed);
   if (h->useCallback && actual > 0 && h->ringCapacityFrames > static_cast<uint64_t>(burst)) {
     const int32_t maxRingQueue = static_cast<int32_t>(
         std::min<uint64_t>(static_cast<uint64_t>(INT32_MAX), h->ringCapacityFrames - burst));
@@ -1063,7 +1047,6 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetX
   int32_t xruns = AAudioStream_getXRunCount(h->stream);
   if (h->useCallback) {
     xruns += h->callbackUnderruns.load(std::memory_order_relaxed);
-    if (xruns > 0) h->allowSingleBurst.store(false, std::memory_order_relaxed);
   }
   return xruns;
 }
@@ -1121,10 +1104,9 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeBegi
 
 JNIEXPORT jlong JNICALL
 Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetHardwareDelayNanos(
-    JNIEnv* env,
-    jclass,
-    jlong handle,
-    jlongArray queuedFrames) {
+    JNIEnv* /*env*/,
+    jclass /*clazz*/,
+    jlong handle) {
   StreamHandle* h = toHandle(handle);
   if (h == nullptr || h->stream == nullptr) return -1;
   int64_t framePosition = 0;
@@ -1140,10 +1122,6 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetH
     const uint64_t w = h->writePos.load(std::memory_order_acquire);
     const uint64_t r = h->readPos.load(std::memory_order_acquire);
     if (w > r) ringQueued = static_cast<int64_t>(w - r);
-  }
-  if (queuedFrames != nullptr && env->GetArrayLength(queuedFrames) > 0) {
-    const jlong frames = static_cast<jlong>(ringQueued);
-    env->SetLongArrayRegion(queuedFrames, 0, 1, &frames);
   }
   const int64_t pendingFrames = std::max<int64_t>(0, (framesWritten - framePosition) + ringQueued);
   struct timespec ts {};

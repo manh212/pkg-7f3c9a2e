@@ -84,7 +84,6 @@ class EventFilterPrepareTest {
   private lateinit var globalVariables: GlobalVariables
   private lateinit var eventFilter: EventFilter
   private lateinit var root: AccessibilityNodeInfoCompat
-  private lateinit var testWindow: AccessibilityWindowInfo
   private lateinit var prev: AccessibilityNodeInfoCompat
   private lateinit var focused: AccessibilityNodeInfoCompat
   private lateinit var next: AccessibilityNodeInfoCompat
@@ -242,75 +241,6 @@ class EventFilterPrepareTest {
     focused.isVisibleToUser = true
     focused.packageName = "other.app"
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
-  }
-
-  private fun webChild(parent: AccessibilityNodeInfoCompat, label: String): AccessibilityNodeInfoCompat {
-    return child(testWindow, parent.unwrap(), label, Rect(0, 0, 600, 100)).apply {
-      addAction(AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT)
-      addAction(AccessibilityNodeInfo.ACTION_PREVIOUS_HTML_ELEMENT)
-      className = if (label.isEmpty()) "android.view.ViewGroup" else "android.widget.TextView"
-      isClickable = false
-      isFocusable = label.isNotEmpty()
-    }
-  }
-
-  @Test
-  fun nestedWebGroupsPreserveTheImmediateReadingDirection() {
-    val left = webChild(otherRoot, "")
-    val right = webChild(otherRoot, "")
-    val a = webChild(left, "End of first group")
-    val b = webChild(right, "Start of second group")
-    webChild(right, "Another item")
-    assertEquals("Start of second group", EventFilter.adjacentWebText(a, 1) { false })
-    assertEquals("End of first group", EventFilter.adjacentWebText(b, -1) { false })
-    right.isClickable = true
-    assertNull(EventFilter.adjacentWebText(a, 1) { false })
-    right.isClickable = false
-    right.isPassword = true
-    assertNull(EventFilter.adjacentWebText(a, 1) { false })
-    right.isPassword = false
-    right.packageName = "other.app"
-    assertNull(EventFilter.adjacentWebText(a, 1) { false })
-  }
-
-  @Test
-  fun webPredictionPassesOneDecorativeBulletButNeverAnInteractiveOrLabelledItem() {
-    val before = webChild(otherRoot, "Before")
-    val marker = webChild(otherRoot, "•").apply {
-      isFocusable = false
-      extras.putString("AccessibilityNodeInfo.chromeRole", "listMarker")
-    }
-    val after = webChild(otherRoot, "After")
-    assertEquals("After", EventFilter.adjacentWebText(before, 1) { false })
-    assertEquals("Before", EventFilter.adjacentWebText(after, -1) { false })
-    marker.isClickable = true
-    assertNull(EventFilter.adjacentWebText(before, 1) { false })
-    marker.isClickable = false
-    marker.contentDescription = "Label"
-    assertNull(EventFilter.adjacentWebText(before, 1) { false })
-  }
-
-  @Test
-  fun nestedWebPredictionStopsAtASecondMarker() {
-    val before = webChild(otherRoot, "Before")
-    val group = webChild(otherRoot, "")
-    repeat(2) {
-      webChild(group, "•").apply {
-        isFocusable = false
-        extras.putString("AccessibilityNodeInfo.chromeRole", "listMarker")
-      }
-    }
-    webChild(group, "After")
-    assertNull(EventFilter.adjacentWebText(before, 1) { false })
-  }
-
-  @Test
-  fun wideWebGroupsRespectTheReadLimitAndCancellation() {
-    val items = (0..28).map { webChild(otherRoot, "Row $it") }
-    assertEquals("Row 2", EventFilter.adjacentWebText(items[1], 1) { false })
-    assertEquals("Row 26", EventFilter.adjacentWebText(items[27], -1) { false })
-    assertNull(EventFilter.adjacentWebText(items[26], 1) { false })
-    assertNull(EventFilter.adjacentWebText(items[1], 1) { true })
   }
 
   private fun startWebPlan() {
@@ -612,7 +542,6 @@ class EventFilterPrepareTest {
       shadowOf(this).setAccessibilityWindowInfo(window)
     }
     shadowOf(window).setRoot(rootInfo)
-    testWindow = window
     root = AccessibilityNodeInfoCompat.wrap(rootInfo)
     prev = child(window, rootInfo, "Previous item", Rect(0, 0, 1080, 200))
     focused = child(window, rootInfo, "Focused item", Rect(0, 200, 1080, 400))

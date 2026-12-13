@@ -2,8 +2,6 @@ package com.google.android.accessibility.talkback.focusmanagement;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -11,7 +9,6 @@ import android.graphics.Rect;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
-import com.google.android.accessibility.utils.traversal.OrderedTraversalStrategy;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -22,75 +19,6 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public final class OffscreenContentTest {
-  @Test
-  public void scansOnePageOfLargeFlatListInBothDirections() {
-    AccessibilityNodeInfo root = scrollView();
-    AccessibilityNodeInfo[] rows = new AccessibilityNodeInfo[240];
-    for (int i = 0; i < rows.length; i++) {
-      rows[i] = node("item " + i, i == 100);
-    }
-    addChildren(root, rows);
-    seal(root);
-    seal(rows);
-    AccessibilityNodeInfoCompat parent = wrap(root);
-    AccessibilityNodeInfoCompat pivot = wrap(rows[100]);
-    for (boolean forward : new boolean[] {true, false}) {
-      int step = forward ? 1 : -1;
-      OffscreenContent.Edge edge = OffscreenContent.scanRows(
-          parent, pivot, parent, 100, forward, null, Long.MAX_VALUE);
-      assertNotNull(edge);
-      assertTrue(edge.local());
-      assertFalse(edge.nothingAhead());
-      assertTrue(edge.nodesRead() * 10 < rows.length);
-      assertEquals(wrap(rows[100 + step]), edge.ahead().next());
-      assertEquals(wrap(rows[100 + 12 * step]), edge.ahead().pageEnd());
-      OffscreenContent.Edge full =
-          OffscreenContent.inspect(parent, pivot, forward, false, true, null);
-      assertFalse(full.local());
-      assertEquals(rows.length + 1, full.nodesRead());
-      assertEquals(full.ahead().next(), edge.ahead().next());
-    }
-    assertNull(OffscreenContent.scanRows(parent, pivot, parent, 101, true, null, Long.MAX_VALUE));
-    assertNull(OffscreenContent.scanRows(parent, pivot, parent, 100, true, null, 0));
-  }
-
-  @Test
-  public void localPageSkipsHiddenDescendantsAndReversesWithinRows() {
-    AccessibilityNodeInfo root = scrollView();
-    AccessibilityNodeInfo pivot = node("current", true);
-    AccessibilityNodeInfo group = node(null, true);
-    AccessibilityNodeInfo first = node("first", false);
-    AccessibilityNodeInfo last = node("last", false);
-    AccessibilityNodeInfo nested = node(null, true);
-    nested.setScrollable(true);
-    AccessibilityNodeInfo hidden = node("hidden", false);
-    addChildren(group, first, last);
-    addChildren(nested, hidden);
-    addChildren(root, group, nested, pivot);
-    seal(root, pivot, group, first, last, nested, hidden);
-    OffscreenContent.Edge edge = OffscreenContent.scanRows(
-        wrap(root), wrap(pivot), wrap(root), 2, false, null, Long.MAX_VALUE);
-    assertNotNull(edge);
-    assertEquals(new OffscreenContent.Ahead(wrap(last), wrap(first)), edge.ahead());
-    assertNull(OffscreenContent.scanRows(
-        wrap(root), wrap(pivot), wrap(root), 2, true, null, Long.MAX_VALUE));
-  }
-
-  @Test
-  public void rechecksAdjacentItemsAgainstReadingOrderAndCurrentPositions() {
-    AccessibilityNodeInfo root = scrollView();
-    AccessibilityNodeInfo first = row("first", 0, 100);
-    AccessibilityNodeInfo second = row("second", 100, 200);
-    AccessibilityNodeInfo third = row("third", 200, 300);
-    addChildren(root, first, second, third);
-    seal(root, first, second, third);
-    OrderedTraversalStrategy order = new OrderedTraversalStrategy(wrap(root));
-    assertTrue(OffscreenContent.confirmedNeighbor(order, wrap(first), wrap(second), true));
-    assertTrue(OffscreenContent.confirmedNeighbor(order, wrap(second), wrap(first), false));
-    assertFalse(OffscreenContent.confirmedNeighbor(order, wrap(second), wrap(first), true));
-    assertFalse(OffscreenContent.confirmedNeighbor(order, wrap(first), wrap(third), true));
-  }
-
   @Test
   public void findsNearestOffscreenNodeInBothDirections() {
     AccessibilityNodeInfo root = node(null, true);

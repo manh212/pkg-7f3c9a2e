@@ -1,21 +1,11 @@
 package com.google.android.accessibility.utils.output
 
 import com.google.android.accessibility.utils.Performance.PreparedSpeechWork
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavigationPcmCacheTest {
-  @Test
-  fun speechPreemptsOnlyStalledOfflinePreparation() {
-    assertTrue(NavigationPcmCache.yieldSpeculation(false, false, 1000L, 1048L))
-    assertFalse(NavigationPcmCache.yieldSpeculation(false, false, 1000L, 1047L))
-    assertFalse(NavigationPcmCache.yieldSpeculation(true, false, 1000L, 1320L))
-    assertFalse(NavigationPcmCache.yieldSpeculation(false, true, 1000L, 1320L))
-    assertFalse(NavigationPcmCache.yieldSpeculation(false, false, 0L, 1320L))
-  }
-
   @Test
   fun emptyTextUsesBaseTimeout() {
     assertEquals(2_000L, NavigationPcmCache.synthesisTimeoutMs(0))
@@ -123,42 +113,10 @@ class NavigationPcmCacheTest {
   }
 
   @Test
-  fun interruptedPreparationOnlyRetriesCurrentOfflineWorkOnceWithinOriginalDeadline() {
-    assertTrue(NavigationPcmCache.canRetryInterrupted(false, false, 3, 3, 7, 7, 400))
-    assertFalse(NavigationPcmCache.canRetryInterrupted(true, false, 3, 3, 7, 7, 400))
-    assertFalse(NavigationPcmCache.canRetryInterrupted(false, true, 3, 3, 7, 7, 400))
-    assertFalse(NavigationPcmCache.canRetryInterrupted(false, false, 2, 3, 7, 7, 400))
-    assertFalse(NavigationPcmCache.canRetryInterrupted(false, false, 3, 3, 6, 7, 400))
-    assertFalse(NavigationPcmCache.canRetryInterrupted(false, false, 3, 3, 7, 7, 1201))
-  }
-
-  @Test
   fun repeatedEngineTimeoutsAreRateLimited() {
     assertEquals(5_000L, NavigationPcmCache.timeoutBackoffMs(0))
     assertEquals(10_000L, NavigationPcmCache.timeoutBackoffMs(1))
     assertEquals(40_000L, NavigationPcmCache.timeoutBackoffMs(3))
     assertEquals(60_000L, NavigationPcmCache.timeoutBackoffMs(Int.MAX_VALUE))
-  }
-
-  @Test
-  fun foregroundProgressDelaysSpeculationButMissingCallbacksCannotBlockItForever() {
-    assertEquals(250L, NavigationPcmCache.foregroundDelay(1000, 1000, -1))
-    assertEquals(25L, NavigationPcmCache.foregroundDelay(1015, 1000, 1015))
-    assertEquals(14L, NavigationPcmCache.foregroundDelay(1060, 1000, 1058))
-    assertEquals(0L, NavigationPcmCache.foregroundDelay(1250, 1000, 1249))
-  }
-
-  @Test
-  fun offlineFirstAudioBudgetIncludesQueueWaitAndRetry() {
-    assertEquals(2200L, NavigationPcmCache.synthesisDeadline(1000, 1300, 100, false, false, false, 0))
-    assertEquals(2200L, NavigationPcmCache.synthesisDeadline(1000, 1800, 100, false, false, false, 0))
-    assertEquals(3500L, NavigationPcmCache.synthesisDeadline(1000, 1300, 100, true, false, false, 0))
-  }
-
-  @Test
-  fun progressAfterFlushKeepsGraceBoundedAndPartialSpeechKeepsItsBudget() {
-    assertEquals(1720L, NavigationPcmCache.synthesisDeadline(1000, 1300, 100, false, true, true, 1600))
-    assertEquals(3600L, NavigationPcmCache.synthesisDeadline(1000, 1300, 100, false, true, false, 1600))
-    assertEquals(7300L, NavigationPcmCache.synthesisDeadline(1000, 1300, 100, false, true, false, 7200))
   }
 }

@@ -327,7 +327,7 @@ public class FailoverTextToSpeech {
 
   /** The TTS engine. */
   private TextToSpeech tts;
-  private volatile @Nullable NavigationPcmCache navigationPcmCache;
+  private @Nullable NavigationPcmCache navigationPcmCache;
   private final Set<String> preparedAudioUtterances = ConcurrentHashMap.newKeySet();
 
   /** The engine loaded into the current TTS. */
@@ -1416,7 +1416,7 @@ public class FailoverTextToSpeech {
     try {
       allowDeviceSleep();
       ensureQueueFlush();
-      speakWithFlushTracking("", SPEECH_FLUSH_ALL, null, null);
+      tts.speak("", SPEECH_FLUSH_ALL, null);
       unfinishedUtterances.clear();
     } catch (Exception e) {
       // Don't care, we're not speaking.
@@ -2082,7 +2082,7 @@ public class FailoverTextToSpeech {
             utteranceId, queueMode, text, bundle, playbackStateListener, locale)) {
           if (!unfinishedUtterances.isEmpty()) {
             unfinishedUtterances.clear();
-            speakWithFlushTracking("", SPEECH_FLUSH_ALL, null, null);
+            tts.speak("", SPEECH_FLUSH_ALL, null);
           }
           return TextToSpeech.SUCCESS;
         }
@@ -2094,7 +2094,7 @@ public class FailoverTextToSpeech {
           utteranceId, queueMode, text, bundle, playbackStateListener, locale)) {
         if (!unfinishedUtterances.isEmpty()) {
           unfinishedUtterances.clear();
-          speakWithFlushTracking("", SPEECH_FLUSH_ALL, null, null);
+          tts.speak("", SPEECH_FLUSH_ALL, null);
         }
         return TextToSpeech.SUCCESS;
       }
@@ -2430,11 +2430,11 @@ public class FailoverTextToSpeech {
         Performance.getInstance().onFeedbackOutput(utteranceId, true);
         preparedAudioUtterances.add(utteranceId);
         stream.writePrepared(prepared);
+        cache.onForegroundAudio(utteranceId);
         if (queueMode != QUEUE_ADD && !unfinishedUtterances.isEmpty()) {
           unfinishedUtterances.clear();
-          speakWithFlushTracking("", SPEECH_FLUSH_ALL, null, null);
+          tts.speak("", SPEECH_FLUSH_ALL, null, null);
         }
-        cache.onForegroundFinished(utteranceId);
         return TextToSpeech.SUCCESS;
       }
     }
@@ -2509,7 +2509,7 @@ public class FailoverTextToSpeech {
     // savers keep it running, which they do not do for an engine only making audio for an app.
     Bundle silent = new Bundle(bundle);
     silent.putFloat(SpeechParam.VOLUME, 0f);
-    int result = speakWithFlushTracking(text, queueMode, silent, utteranceId);
+    int result = tts.speak(text, queueMode, silent, utteranceId);
     if (result != TextToSpeech.SUCCESS) {
       stream.discard();
       lowLatencyStreams.remove(utteranceId);
@@ -2599,28 +2599,17 @@ public class FailoverTextToSpeech {
     return LowLatencyAudio.get(context, speechAttributes(stream));
   }
 
-  private int speakWithFlushTracking(
-      CharSequence text, int queueMode, @Nullable Bundle params, @Nullable String utteranceId) {
-    NavigationPcmCache cache = navigationPcmCache;
-    String pending = cache != null && queueMode == SPEECH_FLUSH_ALL ? cache.pendingFlush(tts) : null;
-    int result = tts.speak(text, queueMode, params, utteranceId);
-    if (result == TextToSpeech.SUCCESS && cache != null && pending != null) {
-      cache.onForegroundFlush(pending);
-    }
-    return result;
-  }
-
   private int speakOnRequestedStream(
       CharSequence text, int queueMode, Bundle params, @Nullable String utteranceId) {
     synchronized (ttsLock) {
       int globalStream = getSpeechAudioStream(context);
       int stream = params.getInt(Engine.KEY_PARAM_STREAM, globalStream);
       if (stream == globalStream) {
-        return speakWithFlushTracking(text, queueMode, params, utteranceId);
+        return tts.speak(text, queueMode, params, utteranceId);
       }
       tts.setAudioAttributes(speechAttributes(stream));
       try {
-        return speakWithFlushTracking(text, queueMode, params, utteranceId);
+        return tts.speak(text, queueMode, params, utteranceId);
       } finally {
         applyAudioAttributes();
       }
@@ -3015,8 +3004,6 @@ public class FailoverTextToSpeech {
   private void engineResponded(String utteranceId, boolean finished) {
     if (finished) {
       unfinishedUtterances.remove(utteranceId);
-      NavigationPcmCache cache = navigationPcmCache;
-      if (cache != null) cache.onForegroundFinished(utteranceId);
     }
   }
 
