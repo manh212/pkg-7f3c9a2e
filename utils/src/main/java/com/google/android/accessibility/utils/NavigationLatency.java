@@ -18,7 +18,8 @@ final class NavigationLatency {
     SHOW_REQUEST, SHOW_READY, SCROLL_RETRY,
     SCROLL_SEARCH, SCROLL_ACCEPTED, SCROLL_REJECTED,
     SCROLL_DEFERRED, SCROLL_RESUMED, SCROLL_TARGET, HAPTIC_SENT, CUE_SUBMITTED, CUE_POOL_ACCEPTED,
-    FIRST_SOUND_PCM, SOUND_SUBMITTED, SOUND_HEARD, CUE_REQUEST, CUE_DISPATCHED
+    FIRST_SOUND_PCM, SOUND_SUBMITTED, SOUND_HEARD, CUE_REQUEST, CUE_DISPATCHED,
+    WEB_CONTINUED, WEB_NEXT_EVENT, WEB_NEXT_RECEIVED, WEB_DISPATCH
   }
   private static final Stage[] STAGES = Stage.values();
   private static final Stage[] APP_STAGES = {
@@ -262,7 +263,13 @@ final class NavigationLatency {
     Trace trace = events.get(origin);
     if (trace == null) return;
     long now = clock.getAsLong();
+    boolean continued = trace.elapsed[Stage.WEB_CONTINUED.ordinal()] >= 0;
     if (occurred > 0 && occurred <= now) {
+      if (continued && trace.elapsed[Stage.WEB_EVENT.ordinal()] >= 0
+          && occurred - trace.origin.getEventTimeMs() > trace.elapsed[Stage.WEB_EVENT.ordinal()]) {
+        record(trace, Stage.WEB_NEXT_EVENT, occurred);
+        if (received >= occurred && received <= now) record(trace, Stage.WEB_NEXT_RECEIVED, received);
+      }
       record(trace, Stage.WEB_EVENT, occurred);
       if (received >= occurred && received <= now) record(trace, Stage.WEB_RECEIVED, received);
     }
@@ -299,7 +306,9 @@ final class NavigationLatency {
       boolean webStage = stage == Stage.WEB_REQUEST || stage == Stage.WEB_ACCEPTED
           || stage == Stage.WEB_REJECTED || stage == Stage.WEB_EVENT
           || stage == Stage.WEB_RECEIVED || stage == Stage.WEB_FOCUS
-          || stage == Stage.WEB_STATE || stage == Stage.WEB_INTERPRETED || stage == Stage.WEB_RULE;
+          || stage == Stage.WEB_STATE || stage == Stage.WEB_INTERPRETED || stage == Stage.WEB_RULE
+          || stage == Stage.WEB_CONTINUED || stage == Stage.WEB_NEXT_EVENT
+          || stage == Stage.WEB_NEXT_RECEIVED || stage == Stage.WEB_DISPATCH;
       String bucket = trace.web || webStage ? "WEB" : "NATIVE";
       increment(splitStatistics, bucket, stage, elapsed);
     }
@@ -356,13 +365,15 @@ final class NavigationLatency {
       if (times[Stage.WEB_REQUEST.ordinal()] < 0 && times[Stage.WEB_FOCUS.ordinal()] < 0) continue;
       logger.log("WEB_PATH uptime=%d outcome=%s request=%d accepted=%d rejected=%d"
               + " event=%d received=%d focus=%d state=%d interpreted=%d rule=%d"
-              + " first_pcm=%d submitted=%d pcm_hit=%d",
+              + " first_pcm=%d submitted=%d pcm_hit=%d continued=%d next_event=%d next_received=%d dispatch=%d",
           sample.start(), sample.outcome(), times[Stage.WEB_REQUEST.ordinal()],
           times[Stage.WEB_ACCEPTED.ordinal()], times[Stage.WEB_REJECTED.ordinal()],
           times[Stage.WEB_EVENT.ordinal()], times[Stage.WEB_RECEIVED.ordinal()],
           times[Stage.WEB_FOCUS.ordinal()], times[Stage.WEB_STATE.ordinal()],
           times[Stage.WEB_INTERPRETED.ordinal()], times[Stage.WEB_RULE.ordinal()],
-          times[Stage.FIRST_PCM.ordinal()], times[Stage.SOUND_SUBMITTED.ordinal()], sample.pcmHit());
+          times[Stage.FIRST_PCM.ordinal()], times[Stage.SOUND_SUBMITTED.ordinal()], sample.pcmHit(),
+          times[Stage.WEB_CONTINUED.ordinal()], times[Stage.WEB_NEXT_EVENT.ordinal()],
+          times[Stage.WEB_NEXT_RECEIVED.ordinal()], times[Stage.WEB_DISPATCH.ordinal()]);
     }
     for (Sample sample : slow) {
       long[] times = sample.elapsed();
@@ -454,6 +465,7 @@ final class NavigationLatency {
         Stage.WEB_REQUEST, Stage.WEB_ACCEPTED, Stage.WEB_REJECTED, Stage.WEB_EVENT,
         Stage.WEB_RECEIVED, Stage.WEB_FOCUS,
         Stage.WEB_STATE, Stage.WEB_INTERPRETED, Stage.WEB_RULE,
+        Stage.WEB_CONTINUED, Stage.WEB_NEXT_EVENT, Stage.WEB_NEXT_RECEIVED, Stage.WEB_DISPATCH,
         Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD
       };
       for (Map.Entry<String, Statistics[]> entry : splitValues.entrySet()) {

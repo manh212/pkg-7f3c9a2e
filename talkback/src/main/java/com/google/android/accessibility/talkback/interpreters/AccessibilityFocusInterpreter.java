@@ -119,7 +119,7 @@ public class AccessibilityFocusInterpreter
     navigationFeedback = feedback;
   }
 
-  static boolean isDecorativeWebMarker(AccessibilityNodeInfoCompat node) {
+  public static boolean isDecorativeWebMarker(AccessibilityNodeInfoCompat node) {
     if (node == null || node.isClickable() || node.isLongClickable() || node.isFocusable()
         || node.isEditable() || node.isCheckable() || node.getChildCount() != 0
         || !android.text.TextUtils.isEmpty(node.getContentDescription())) {
@@ -938,7 +938,7 @@ public class AccessibilityFocusInterpreter
             Feedback.webDirectionHtml(node, info.navigationAction))) {
           AccessibilityFocusEventInterpretation muted =
               new AccessibilityFocusEventInterpretation(Compositor.toCompositorEvent(event));
-          muted.setShouldMuteFeedback(true);
+          muted.markWebContinuation();
           return muted;
         }
         continuingPastMarker = false;
