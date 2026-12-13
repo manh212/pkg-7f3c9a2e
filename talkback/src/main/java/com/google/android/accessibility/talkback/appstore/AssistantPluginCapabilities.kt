@@ -32,6 +32,12 @@ import androidx.appcompat.app.AlertDialog
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.dictation.SandflyDictation
+import com.google.android.accessibility.talkback.monitor.FullScreenMonitor
+import com.google.android.accessibility.talkback.monitor.MonitorConfig
+import com.google.android.accessibility.talkback.monitor.MonitorHistory
+import com.google.android.accessibility.talkback.monitor.MonitorMode
+import com.google.android.accessibility.talkback.monitor.MonitorRegion
+import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.talkback.quicksettings.QuickControl
 import com.google.android.accessibility.talkback.quicksettings.QuickControls
 import com.google.android.accessibility.talkback.taskassistant.TaskAiCatalog
@@ -321,4 +327,57 @@ internal object AssistantPluginCapabilities {
       dialog.show()
     }
   }
+
+  @JvmStatic
+  fun setMonitorMode(context: Context, modeName: String): String {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val mode = MonitorMode.of(modeName.trim().uppercase())
+    MonitorConfig.setDefaultMode(prefs, mode)
+    return MonitorConfig.modeLabel(context, mode)
+  }
+
+  @JvmStatic
+  fun setMonitorRegion(context: Context, regionName: String): String {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val region = MonitorRegion.of(regionName.trim().uppercase())
+    MonitorConfig.setDefaultRegion(prefs, region)
+    return MonitorConfig.regionLabel(context, region)
+  }
+
+  @JvmStatic
+  fun setMonitorOption(context: Context, option: String, enabled: Boolean): Boolean {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    when (option.trim().lowercase()) {
+      "manual" -> FullScreenMonitor.setManualFromSettings(context, enabled)
+      "read_joiner" -> prefs.edit().putBoolean(FullScreenMonitor.KEY_READ_JOINER, enabled).apply()
+      "read_viewers" -> prefs.edit().putBoolean(FullScreenMonitor.KEY_READ_VIEWERS, enabled).apply()
+      "filter_noise" -> prefs.edit().putBoolean(FullScreenMonitor.KEY_FILTER_NOISE, enabled).apply()
+      "ignore_short" -> prefs.edit().putBoolean(FullScreenMonitor.KEY_IGNORE_SHORT, enabled).apply()
+      "clean_author" -> prefs.edit().putBoolean(FullScreenMonitor.KEY_CLEAN_AUTHOR, enabled).apply()
+      "interrupt_subtitle" ->
+        prefs.edit().putBoolean(MonitorConfig.KEY_INTERRUPT_SUBTITLE, enabled).apply()
+      "auto_translate" ->
+        prefs.edit().putBoolean(MonitorConfig.KEY_AUTO_TRANSLATE, enabled).apply()
+      "defer_notifications" ->
+        prefs.edit().putBoolean(MonitorConfig.KEY_DEFER_NOTIFICATIONS, enabled).apply()
+      else -> return false
+    }
+    return true
+  }
+
+  @JvmStatic
+  fun addMonitorVipKeyword(context: Context, keyword: String): Boolean =
+    MonitorConfig.addVipKeyword(context, keyword)
+
+  @JvmStatic
+  fun removeMonitorVipKeyword(context: Context, keyword: String): Boolean {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val before = MonitorConfig.vipKeywords(prefs).size
+    MonitorConfig.removeVipKeyword(prefs, keyword)
+    return MonitorConfig.vipKeywords(prefs).size < before
+  }
+
+  @JvmStatic
+  fun getMonitorHistory(count: Int): List<String> =
+    MonitorHistory.recentTexts(count)
 }

@@ -1373,7 +1373,13 @@ public class TalkBackService extends AccessibilityServiceCompat
     return isServiceActive()
         && !PauseController.isPaused()
         && (ringerModeAndScreenMonitor == null || ringerModeAndScreenMonitor.isInteractive())
-        && !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this);
+        && !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this)
+        && (voiceActionMonitor == null || !voiceActionMonitor.isPhoneCallActive())
+        && !isRecordingQuiet()
+        && !com.google.android.accessibility.talkback.appstore.RecorderHostBridge.isRecordingOrStarting()
+        && !com.google.android.accessibility.talkback.dictation.SandflyDictation.isTextRecording()
+        && !com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.isRecording()
+        && !com.google.android.accessibility.talkback.gesture.TapTextSequenceRunner.isRecording();
   }
 
   @Override

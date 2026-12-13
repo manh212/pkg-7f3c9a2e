@@ -793,6 +793,34 @@ public final class PluginHostBridge {
     }
   }
 
+  @NonNull
+  public static String setMonitorMode(@NonNull Context context, @NonNull String modeName) {
+    return AssistantPluginCapabilities.setMonitorMode(context, modeName);
+  }
+
+  @NonNull
+  public static String setMonitorRegion(@NonNull Context context, @NonNull String regionName) {
+    return AssistantPluginCapabilities.setMonitorRegion(context, regionName);
+  }
+
+  public static boolean setMonitorOption(
+      @NonNull Context context, @NonNull String option, boolean enabled) {
+    return AssistantPluginCapabilities.setMonitorOption(context, option, enabled);
+  }
+
+  public static boolean addMonitorVipKeyword(@NonNull Context context, @NonNull String keyword) {
+    return AssistantPluginCapabilities.addMonitorVipKeyword(context, keyword);
+  }
+
+  public static boolean removeMonitorVipKeyword(@NonNull Context context, @NonNull String keyword) {
+    return AssistantPluginCapabilities.removeMonitorVipKeyword(context, keyword);
+  }
+
+  @NonNull
+  public static List<String> getMonitorHistory(int count) {
+    return AssistantPluginCapabilities.getMonitorHistory(count);
+  }
+
   public static boolean requestFullScreenIntentPermission(@NonNull Activity activity) {
     if (android.os.Build.VERSION.SDK_INT < 34) {
       return false;

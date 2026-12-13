@@ -44,6 +44,7 @@ import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.Feedback
 import com.google.android.accessibility.talkback.Pipeline
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.monitor.FullScreenMonitor
 import com.google.android.accessibility.talkback.utils.DateTimeUtils
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.compositor.rule.EventTypeNotificationStateChangedFeedbackRule
@@ -642,6 +643,9 @@ object NotificationReader {
     }
     if (!decision.read || text.isBlank()) {
       LogUtils.d(TAG, "Not reading a notification of %s: %s", packageName, decision.outcome)
+      return
+    }
+    if (!decision.priority && FullScreenMonitor.shouldDeferRegularNotifications(context)) {
       return
     }
     val readout = Readout(info, decision, text, settings)

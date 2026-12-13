@@ -2,11 +2,70 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
   <string name="full_screen_monitor_title" tools:ignore="MissingTranslation">Giám sát toàn màn hình</string>
   <string name="shortcut_value_full_screen_monitor" translatable="false">toggle_full_screen_monitor</string>
-  <string name="full_screen_monitor_summary" tools:ignore="MissingTranslation">Tự động đọc các nội dung mới khi ứng dụng thay đổi, ưu tiên bình luận và tin nhắn. Chọn ứng dụng luôn giám sát hoặc bật tắt bằng cử chỉ.</string>
-  <string name="full_screen_monitor_note" tools:ignore="MissingTranslation">Chỉ đọc thay đổi mà ứng dụng cung cấp cho dịch vụ trợ năng. Một số bình luận trong video hoặc nội dung đồ họa có thể không được cung cấp.</string>
+  <string name="shortcut_value_full_screen_monitor_history" translatable="false">full_screen_monitor_history</string>
+  <string name="shortcut_value_full_screen_monitor_mode" translatable="false">full_screen_monitor_cycle_mode</string>
+  <string name="shortcut_value_full_screen_monitor_region" translatable="false">full_screen_monitor_cycle_region</string>
+  <string name="full_screen_monitor_summary" tools:ignore="MissingTranslation">Tự động đọc các nội dung mới khi ứng dụng thay đổi, ưu tiên bình luận, phụ đề và tin nhắn. Chọn ứng dụng luôn giám sát hoặc bật tắt bằng cử chỉ.</string>
+  <string name="full_screen_monitor_note" tools:ignore="MissingTranslation">Chỉ đọc thay đổi mà ứng dụng cung cấp cho dịch vụ trợ năng. Bình luận trong phòng phát trực tiếp trên TikTok, Facebook và YouTube sẽ tự động được nhận diện và đọc mà không cần bật bên dưới; nhấn vào một ứng dụng bên dưới để bật giám sát luôn hoặc tùy chỉnh chế độ riêng.</string>
   <string name="full_screen_monitor_manual_title" tools:ignore="MissingTranslation">Bật hoặc tắt giám sát tạm thời bằng cử chỉ</string>
+  <string name="full_screen_monitor_default_mode_title" tools:ignore="MissingTranslation">Chế độ giám sát mặc định</string>
+  <string name="full_screen_monitor_default_region_title" tools:ignore="MissingTranslation">Vùng giám sát mặc định</string>
+  <string name="full_screen_monitor_interrupt_subtitle_title" tools:ignore="MissingTranslation">Ngắt câu cũ khi có phụ đề mới</string>
+  <string name="full_screen_monitor_auto_translate_title" tools:ignore="MissingTranslation">Tự dịch nội dung ngoại ngữ ngoại tuyến</string>
+  <string name="full_screen_monitor_defer_notifications_title" tools:ignore="MissingTranslation">Tạm hoãn thông báo thường khi xem phụ đề hoặc phát trực tiếp</string>
+  <string name="full_screen_monitor_mode_auto" tools:ignore="MissingTranslation">Tự động nhận diện</string>
+  <string name="full_screen_monitor_mode_general" tools:ignore="MissingTranslation">Thông thường</string>
+  <string name="full_screen_monitor_mode_live" tools:ignore="MissingTranslation">Phát trực tiếp</string>
+  <string name="full_screen_monitor_mode_subtitle" tools:ignore="MissingTranslation">Phụ đề và lời bài hát</string>
+  <string name="full_screen_monitor_mode_streaming" tools:ignore="MissingTranslation">Đọc phần chữ mới thêm</string>
+  <string name="full_screen_monitor_region_full" tools:ignore="MissingTranslation">Toàn màn hình</string>
+  <string name="full_screen_monitor_region_top_half" tools:ignore="MissingTranslation">Nửa trên màn hình</string>
+  <string name="full_screen_monitor_region_bottom_half" tools:ignore="MissingTranslation">Nửa dưới màn hình</string>
+  <string name="full_screen_monitor_region_bottom_third" tools:ignore="MissingTranslation">Một phần ba cuối màn hình</string>
+  <string name="full_screen_monitor_tri_default" tools:ignore="MissingTranslation">Theo cài đặt chung</string>
+  <string name="full_screen_monitor_tri_on" tools:ignore="MissingTranslation">Luôn bật</string>
+  <string name="full_screen_monitor_tri_off" tools:ignore="MissingTranslation">Luôn tắt</string>
+  <string name="full_screen_monitor_app_always_title" tools:ignore="MissingTranslation">Luôn giám sát ứng dụng này</string>
+  <string name="full_screen_monitor_app_mode_title" tools:ignore="MissingTranslation">Chế độ riêng cho ứng dụng</string>
+  <string name="full_screen_monitor_app_region_title" tools:ignore="MissingTranslation">Vùng giám sát riêng</string>
+  <string name="full_screen_monitor_app_interrupt_title" tools:ignore="MissingTranslation">Ngắt câu cũ khi có nội dung mới</string>
+  <string name="full_screen_monitor_app_translate_title" tools:ignore="MissingTranslation">Tự dịch ngoại ngữ ngoại tuyến</string>
+  <string name="full_screen_monitor_app_on" tools:ignore="MissingTranslation">Đang bật</string>
+  <string name="full_screen_monitor_app_off" tools:ignore="MissingTranslation">Đang tắt</string>
+  <string name="full_screen_monitor_vip_keywords_title" tools:ignore="MissingTranslation">Từ khóa ưu tiên</string>
+  <string name="full_screen_monitor_vip_add" tools:ignore="MissingTranslation">Thêm từ khóa ưu tiên</string>
+  <string name="full_screen_monitor_vip_hint" tools:ignore="MissingTranslation">Ví dụ: tên bạn, chốt đơn, giá, số điện thoại</string>
+  <string name="full_screen_monitor_vip_empty_error" tools:ignore="MissingTranslation">Vui lòng nhập từ khóa</string>
+  <string name="full_screen_monitor_vip_empty" tools:ignore="MissingTranslation">Chưa có từ khóa ưu tiên</string>
+  <string name="full_screen_monitor_vip_count" tools:ignore="MissingTranslation">%1$d từ khóa</string>
+  <string name="full_screen_monitor_vip_remove" tools:ignore="MissingTranslation">Xóa từ khóa này</string>
+  <string name="full_screen_monitor_history_title" tools:ignore="MissingTranslation">Nhật ký giám sát màn hình</string>
+  <string name="full_screen_monitor_history_empty" tools:ignore="MissingTranslation">Chưa có nội dung nào được giám sát</string>
+  <string name="full_screen_monitor_history_count" tools:ignore="MissingTranslation">%1$d mục gần đây</string>
+  <string name="full_screen_monitor_history_clear" tools:ignore="MissingTranslation">Xóa toàn bộ nhật ký</string>
+  <string name="full_screen_monitor_history_summary" tools:ignore="MissingTranslation">%1$s • %2$s</string>
+  <string name="full_screen_monitor_history_summary_vip" tools:ignore="MissingTranslation">%1$s • %2$s • Ưu tiên</string>
+  <string name="full_screen_monitor_history_action_read" tools:ignore="MissingTranslation">Đọc lại</string>
+  <string name="full_screen_monitor_history_action_copy" tools:ignore="MissingTranslation">Sao chép toàn bộ</string>
+  <string name="full_screen_monitor_history_action_spell" tools:ignore="MissingTranslation">Đọc từng ký tự</string>
+  <string name="full_screen_monitor_history_action_copy_number" tools:ignore="MissingTranslation">Sao chép số %1$s</string>
+  <string name="full_screen_monitor_history_copied" tools:ignore="MissingTranslation">Đã sao chép</string>
+  <string name="full_screen_monitor_history_command" tools:ignore="MissingTranslation">Mở nhật ký giám sát toàn màn hình</string>
+  <string name="full_screen_monitor_mode_command" tools:ignore="MissingTranslation">Chuyển chế độ giám sát toàn màn hình</string>
+  <string name="full_screen_monitor_mode_announced" tools:ignore="MissingTranslation">Chế độ giám sát: %1$s</string>
+  <string name="full_screen_monitor_region_command" tools:ignore="MissingTranslation">Chuyển vùng giám sát toàn màn hình</string>
+  <string name="full_screen_monitor_region_announced" tools:ignore="MissingTranslation">Vùng giám sát: %1$s</string>
   <string name="full_screen_monitor_voice_profile">Hồ sơ giọng nói</string>
+  <string name="full_screen_monitor_event_voice_profile" tools:ignore="MissingTranslation">Hồ sơ giọng nói cho sự kiện phụ</string>
+  <string name="full_screen_monitor_event_voice_profile_default" tools:ignore="MissingTranslation">Dùng hồ sơ chính</string>
   <string name="full_screen_monitor_audio_stream">Kênh giọng nói</string>
+  <string name="full_screen_monitor_filter_category" tools:ignore="MissingTranslation">Lọc nội dung</string>
+  <string name="full_screen_monitor_filter_noise_title" tools:ignore="MissingTranslation">Lọc thành phần giao diện và quảng cáo</string>
+  <string name="full_screen_monitor_ignore_short_title" tools:ignore="MissingTranslation">Bỏ qua nội dung quá ngắn</string>
+  <string name="full_screen_monitor_clean_author_title" tools:ignore="MissingTranslation">Làm sạch tên người gửi</string>
+  <string name="full_screen_monitor_live_category" tools:ignore="MissingTranslation">Phát trực tiếp</string>
+  <string name="full_screen_monitor_read_joiner_title" tools:ignore="MissingTranslation">Đọc người tham gia</string>
+  <string name="full_screen_monitor_read_viewers_title" tools:ignore="MissingTranslation">Đọc số người xem và lượt thích</string>
   <string name="full_screen_monitor_apps" tools:ignore="MissingTranslation">Các ứng dụng luôn được giám sát</string>
   <string name="full_screen_monitor_enabled" tools:ignore="MissingTranslation">Đã bật giám sát toàn màn hình</string>
   <string name="full_screen_monitor_disabled" tools:ignore="MissingTranslation">Đã tắt giám sát toàn màn hình tạm thời</string>

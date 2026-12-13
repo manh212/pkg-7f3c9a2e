@@ -1202,6 +1202,18 @@ object Commands {
         gesture(R.string.shortcut_value_smart_context_add, R.string.smart_context_add)
         gesture(R.string.shortcut_value_smart_context_read, R.string.smart_context_read_app)
         gesture(R.string.shortcut_value_full_screen_monitor, R.string.full_screen_monitor_title)
+        gesture(
+          R.string.shortcut_value_full_screen_monitor_history,
+          R.string.full_screen_monitor_history_command,
+        )
+        gesture(
+          R.string.shortcut_value_full_screen_monitor_mode,
+          R.string.full_screen_monitor_mode_command,
+        )
+        gesture(
+          R.string.shortcut_value_full_screen_monitor_region,
+          R.string.full_screen_monitor_region_command,
+        )
         gesture(R.string.shortcut_value_monitor_focus, R.string.shortcut_monitor_focus)
       }
 

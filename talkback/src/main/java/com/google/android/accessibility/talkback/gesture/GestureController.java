@@ -150,7 +150,11 @@ import com.google.android.accessibility.talkback.selector.NavigationMode;
 import com.google.android.accessibility.talkback.selector.SelectorController;
 import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
 import com.google.android.accessibility.talkback.selector.SoundModeControl;
+import android.content.Intent;
 import com.google.android.accessibility.talkback.monitor.FullScreenMonitor;
+import com.google.android.accessibility.talkback.monitor.MonitorConfig;
+import com.google.android.accessibility.talkback.monitor.MonitorHistoryFragment;
+import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity;
 import com.google.android.accessibility.talkback.selector.SelectorController.AnnounceType;
 import com.google.android.accessibility.talkback.selector.SelectorController.Setting;
 import com.google.android.accessibility.talkback.speech.VoiceProfileNames;
@@ -845,6 +849,22 @@ public class GestureController {
           FullScreenMonitor.toggle(service)
               ? R.string.full_screen_monitor_enabled
               : R.string.full_screen_monitor_disabled));
+    } else if (action.equals(service.getString(R.string.shortcut_value_full_screen_monitor_history))) {
+      Intent intent =
+          new Intent(service, TalkBackPreferencesActivity.TalkBackSubSettings.class)
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              .putExtra(
+                  TalkBackPreferencesActivity.FRAGMENT_NAME,
+                  MonitorHistoryFragment.class.getName());
+      service.startActivity(intent);
+    } else if (action.equals(service.getString(R.string.shortcut_value_full_screen_monitor_mode))) {
+      speak(service.getString(
+          R.string.full_screen_monitor_mode_announced,
+          MonitorConfig.cycleDefaultMode(service)));
+    } else if (action.equals(service.getString(R.string.shortcut_value_full_screen_monitor_region))) {
+      speak(service.getString(
+          R.string.full_screen_monitor_region_announced,
+          MonitorConfig.cycleDefaultRegion(service)));
     } else if (action.equals(service.getString(R.string.shortcut_value_toggle_silent_mode))) {
       speak(SoundModeControl.toggleSilent(service));
     } else if (action.equals(service.getString(R.string.shortcut_value_increase_volume))) {
