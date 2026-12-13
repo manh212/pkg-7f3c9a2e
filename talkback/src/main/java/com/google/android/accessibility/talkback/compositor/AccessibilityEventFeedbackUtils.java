@@ -128,10 +128,12 @@ public final class AccessibilityEventFeedbackUtils {
     if (event == null) {
       return false;
     }
-    AccessibilityNodeInfo node = AccessibilityEventUtils.getSource(event);
-    return node != null
-        && node.getWindow() != null
-        && node.getWindow().getType() == AccessibilityWindowInfoCompat.TYPE_INPUT_METHOD
-        && Role.getRole(node) == ROLE_TEXT_ENTRY_KEY;
+    return isKeyboardKey(AccessibilityEventUtils.getSource(event));
+  }
+
+  static boolean isKeyboardKey(@Nullable AccessibilityNodeInfo node) {
+    if (node == null || Role.getRole(node) != ROLE_TEXT_ENTRY_KEY) return false;
+    android.view.accessibility.AccessibilityWindowInfo window = node.getWindow();
+    return window != null && window.getType() == AccessibilityWindowInfoCompat.TYPE_INPUT_METHOD;
   }
 }

@@ -281,6 +281,8 @@ public class NavigationLatencyTest {
     latency.stage(gesture, NavigationLatency.Stage.SCROLL_DEFERRED);
     now.set(1060);
     latency.stage(gesture, NavigationLatency.Stage.SCROLL_RESUMED);
+    now.set(1071);
+    latency.stage(gesture, NavigationLatency.Stage.SCROLL_MOTION);
     now.set(1080);
     latency.commandSoundSubmitted(gesture, 1013);
     latency.commandSoundSubmitted(gesture, 1017);
@@ -291,6 +293,10 @@ public class NavigationLatencyTest {
     assertTrue(output.contains("SCROLL_DEFERRED\n    missing=0, count=1, mean=4ms"));
     assertTrue(output.contains("SCROLL_RESUMED\n    missing=0, count=1, mean=60ms"));
     assertTrue(output.contains("SCROLL_TARGET\n    missing=0, count=1, mean=80ms"));
+    assertTrue(output.contains("SCROLL_PATH uptime=1000"));
+    assertTrue(output.contains("deferred=4 resumed=60"));
+    assertTrue(output.contains("motion=71"));
+    assertTrue(output.contains("target=80"));
   }
 
   @Test

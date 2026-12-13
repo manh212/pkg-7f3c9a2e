@@ -1491,8 +1491,8 @@ public class TalkBackService extends AccessibilityServiceCompat
         record = finished;
       }
     }
-    if (record == null
-        || event.getEventTime() + AUTO_SCROLL_EVENT_TIME_GRACE_MS < record.autoScrolledTime) {
+    if (record == null) return FocusProcessorForLogicalNavigation.matchesPendingList(event);
+    if (event.getEventTime() + AUTO_SCROLL_EVENT_TIME_GRACE_MS < record.autoScrolledTime) {
       return false;
     }
     AccessibilityNodeInfoCompat node = record.getScrolledNode();
@@ -3991,11 +3991,13 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (windowEventInterpreter != null) {
       windowEventInterpreter.addListener(
           (interpretation, eventId) -> {
+            TouchExplorationInterpreter interpreter = touchExplorationInterpreter;
+            if (interpreter == null) return;
             if (interpretation.areWindowsStable()) {
-              processorEventQueue.setApplicationWindows(
+              interpreter.setApplicationWindows(
                   interpretation.getWindowA().getId(), interpretation.getWindowB().getId());
             } else {
-              processorEventQueue.setApplicationWindows(-1, -1);
+              interpreter.setApplicationWindows(-1, -1);
             }
           });
       windowEventInterpreter.addListener(menuManager);

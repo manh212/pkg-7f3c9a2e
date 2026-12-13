@@ -795,9 +795,8 @@ public class AccessibilityNodeInfoUtils {
 
   public static boolean isPage(@Nullable AccessibilityNodeInfoCompat node) {
     if (node == null) return false;
-    Map<AccessibilityNodeInfoCompat, AccessibilityNodeInfoCompat> parents = webFocusParents.get();
-    AccessibilityNodeInfoCompat parent = parents == null ? null : parents.get(node);
-    if (parent == null) parent = node.getParent();
+    AccessibilityNodeInfoCompat parent =
+        webFocusParents.get() == null ? node.getParent() : webParent(node, 0);
     return parent != null && Role.getRole(parent) == Role.ROLE_PAGER;
   }
 
@@ -2105,13 +2104,16 @@ public class AccessibilityNodeInfoUtils {
 
     final boolean webAncestors = BuildVersionUtils.isAtLeastT()
         && WebInterfaceUtils.supportsWebActions(node);
-    final int parentFlags = AccessibilityNodeInfoCompat.FLAG_PREFETCH_ANCESTORS
-        | AccessibilityNodeInfoCompat.FLAG_PREFETCH_UNINTERRUPTIBLE;
+    final boolean reuseParents = webAncestors || webFocusParents.get() != null;
+    final int parentFlags = webAncestors
+        ? AccessibilityNodeInfoCompat.FLAG_PREFETCH_ANCESTORS
+            | AccessibilityNodeInfoCompat.FLAG_PREFETCH_UNINTERRUPTIBLE
+        : 0;
     final HashSet<AccessibilityNodeInfoCompat> ancestors = new HashSet<>();
 
     ancestors.add(node);
     TraversalBudget.check();
-    node = webAncestors ? webParent(node, parentFlags) : node.getParent();
+    node = reuseParents ? webParent(node, parentFlags) : node.getParent();
 
     while (node != null) {
       if (!ancestors.add(node)) {
@@ -2129,7 +2131,7 @@ public class AccessibilityNodeInfoUtils {
       }
 
       TraversalBudget.check();
-      node = webAncestors ? webParent(node, parentFlags) : node.getParent();
+      node = reuseParents ? webParent(node, parentFlags) : node.getParent();
     }
 
     return null;

@@ -721,6 +721,10 @@ public final class SpeakWhileScrollingTest {
     assertFalse(FocusProcessorForLogicalNavigation.pollDue(110, 108, 2, 1));
     assertTrue(FocusProcessorForLogicalNavigation.pollDue(116, 108, 2, 1));
     assertTrue(FocusProcessorForLogicalNavigation.pollDue(124, 108, 1, 1));
+    assertEquals(0L, FocusProcessorForLogicalNavigation.pollDelay(101, 100, 1, 0));
+    assertEquals(6L, FocusProcessorForLogicalNavigation.pollDelay(110, 108, 2, 1));
+    assertEquals(1L, FocusProcessorForLogicalNavigation.pollDelay(115, 108, 2, 1));
+    assertEquals(1L, FocusProcessorForLogicalNavigation.pollDelay(123, 108, 1, 1));
   }
 
   @Test

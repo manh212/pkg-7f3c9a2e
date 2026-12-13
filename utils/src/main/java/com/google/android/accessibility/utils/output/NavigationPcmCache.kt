@@ -486,6 +486,7 @@ class NavigationPcmCache(context: Context) {
   }
 
   private fun schedule(delay: Long) {
+    if (closed || active != null) return
     handler.removeCallbacks(pump)
     handler.postDelayed(pump, delay)
   }

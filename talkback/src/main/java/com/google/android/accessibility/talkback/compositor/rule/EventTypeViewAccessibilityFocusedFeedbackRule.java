@@ -570,14 +570,15 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
     // TODO : fine tune the logic for web nodes. Some web nodes lack of FocusActionInfo
     // so we workaround this to check EVENT_UNKNOWN. Besides, some web nodes having special roles
     // lack of formattings so we need to skip them.
-    boolean assumeIsNavigateByUser =
-        accessibilityFocusEventInterpretation.getIsNavigateByUser()
-            || (accessibilityFocusEventInterpretation.getEvent() == Compositor.EVENT_UNKNOWN
-                && WebInterfaceUtils.isWebContainer(node));
-    return assumeIsNavigateByUser
+    boolean user = accessibilityFocusEventInterpretation.getIsNavigateByUser();
+    if (!user && accessibilityFocusEventInterpretation.getEvent() != Compositor.EVENT_UNKNOWN) {
+      return false;
+    }
+    boolean web = WebInterfaceUtils.isWebContainer(node);
+    return (user || web)
         // Samsung's notification rendering styles are not message formatting to announce.
         && !SamsungNotificationDescription.isNotificationCard(node)
-        && (!WebInterfaceUtils.isWebContainer(node)
+        && (!web
             || SpannableUtils.hasTargetSpan(node.getText(), AbsoluteSizeSpan.class, false));
   }
 

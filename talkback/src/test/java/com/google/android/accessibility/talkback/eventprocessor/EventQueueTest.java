@@ -296,7 +296,6 @@ public class EventQueueTest {
   @Test
   public void lightExplorationAndUnrelatedBacklogPreserveBothTargets() {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
-    queue.setApplicationWindows(101, -1);
     long now = SystemClock.uptimeMillis();
     queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "start"));
     pair(101, "A", now);
@@ -306,9 +305,8 @@ public class EventQueueTest {
   }
 
   @Test
-  public void burstOnlyTrimsCompletedPairsAndRetainsFinalExit() {
+  public void compositorPreservesRawHoverEventsWithoutVerifiedSources() {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
-    queue.setApplicationWindows(101, -1);
     long now = SystemClock.uptimeMillis();
     queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "start"));
     for (int i = 0; i < 17; i++) {
@@ -318,13 +316,19 @@ public class EventQueueTest {
     queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "focus"));
     queue.enqueue(event(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, "win"));
     queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED, "kbd"));
-    assertEquals(List.of("start", "in16", "out16", "end", "focus", "win", "kbd"), drainLabels());
+    List<String> expected = new ArrayList<>();
+    expected.add("start");
+    for (int i = 0; i < 17; i++) {
+      expected.add("in" + i);
+      expected.add("out" + i);
+    }
+    expected.addAll(List.of("end", "focus", "win", "kbd"));
+    assertEquals(expected, drainLabels());
   }
 
   @Test
   public void delayedPairCannotCrossTouchOrExplorationBoundaries() {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
-    queue.setApplicationWindows(101, -1);
     long now = SystemClock.uptimeMillis();
     queue.enqueue(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "start1"));
     pair(101, "A", now);
@@ -336,21 +340,19 @@ public class EventQueueTest {
   }
 
   @Test
-  public void agedPairCanYieldToFreshTargetOnlyInSameAppWindow() {
+  public void ageAloneCannotIdentifyObsoleteTargets() {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
-    queue.setApplicationWindows(101, 202);
     org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1));
     long now = SystemClock.uptimeMillis();
     pair(101, "A", now);
     pair(202, "B", now);
     org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(30));
     pair(202, "C", SystemClock.uptimeMillis());
-    assertEquals(List.of("inA", "outA", "inC", "outC"), drainLabels());
+    assertEquals(List.of("inA", "outA", "inB", "outB", "inC", "outC"), drainLabels());
   }
 
   @Test
   public void unknownOrKeyboardWindowAndPriorityOffKeepAllEvents() {
-    queue.setApplicationWindows(101, -1);
     for (boolean enabled : new boolean[] {true, false}) {
       LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, enabled);
       int window = enabled ? 202 : 101;
@@ -364,7 +366,6 @@ public class EventQueueTest {
   @Test
   public void focusKeepsItsMatchingHoverAndPrecedesBacklog() {
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true);
-    queue.setApplicationWindows(101, -1);
     queue.enqueue(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, "noise"));
     for (int i = 0; i < 27; i++) {
       long now = SystemClock.uptimeMillis();

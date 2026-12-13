@@ -81,12 +81,6 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
     textEventInterpreter.addListener(eventFilter::accept);
   }
 
-  public void setApplicationWindows(int first, int second) {
-    synchronized (eventQueue) {
-      eventQueue.setApplicationWindows(first, second);
-    }
-  }
-
   public static void setFocusPriorityEnabled(boolean enabled) {
     EventQueue.focusPriorityEnabled = enabled;
   }

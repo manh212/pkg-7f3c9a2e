@@ -12,16 +12,23 @@ public final class EventProcessingStats {
   private static final Map<String, Row> rows = new LinkedHashMap<>();
   private static long startedAt = SystemClock.uptimeMillis();
   private static int maximumQueueDepth;
-  private static long hoverChecks;
-  private static long hoverRemoved;
-  private static long hoverTotalNs;
-  private static long hoverMaxNs;
+  public enum Hover {
+    FIRST, PROTECTED, FRESH, SLOW, DEFERRED, REPLACED, FLUSHED, INVALIDATED, STALE,
+    MATCHED_EXIT, OTHER_EXIT, ARRIVAL, SOURCE, WAIT, LOOKUP, DISPATCH
+  }
 
-  static synchronized void hoverTrim(int removed, long durationNs) {
-    hoverChecks++;
-    hoverRemoved += removed;
-    hoverTotalNs += durationNs;
-    hoverMaxNs = Math.max(hoverMaxNs, durationNs);
+  private static final long[] hoverCount = new long[Hover.values().length];
+  private static final long[] hoverTotalNs = new long[Hover.values().length];
+  private static final long[] hoverMaxNs = new long[Hover.values().length];
+
+  public static void hover(Hover step, long durationNs) {
+    if (!Performance.getInstance().getComputeStatsEnabled()) return;
+    synchronized (EventProcessingStats.class) {
+      int i = step.ordinal();
+      hoverCount[i]++;
+      hoverTotalNs[i] += durationNs;
+      hoverMaxNs[i] = Math.max(hoverMaxNs[i], durationNs);
+    }
   }
 
   private static long webFocusCount;
@@ -137,7 +144,9 @@ public final class EventProcessingStats {
     startedAt = SystemClock.uptimeMillis();
     webFocusCount = precedingCount = precedingMs = precedingMaxMs = 0;
     maximumQueueDepth = 0;
-    hoverChecks = hoverRemoved = hoverTotalNs = hoverMaxNs = 0;
+    java.util.Arrays.fill(hoverCount, 0);
+    java.util.Arrays.fill(hoverTotalNs, 0);
+    java.util.Arrays.fill(hoverMaxNs, 0);
   }
 
   public static synchronized String snapshot() {
@@ -153,9 +162,13 @@ public final class EventProcessingStats {
     out.append("Web focus count/preceding events/total ms/max ms: ")
         .append(webFocusCount).append('/').append(precedingCount).append('/')
         .append(precedingMs).append('/').append(precedingMaxMs).append('\n');
-    out.append("Hover checks/removed/total us/max us: ")
-        .append(hoverChecks).append('/').append(hoverRemoved).append('/')
-        .append(hoverTotalNs / 1000).append('/').append(hoverMaxNs / 1000).append('\n');
+    out.append("Hover before focus count/total us/max us");
+    for (Hover step : Hover.values()) {
+      int i = step.ordinal();
+      out.append(' ').append(step).append('=').append(hoverCount[i]).append('/')
+          .append(hoverTotalNs[i] / 1000).append('/').append(hoverMaxNs[i] / 1000);
+    }
+    out.append('\n');
     out.append("Maximum compositor queue depth: ").append(maximumQueueDepth).append('\n');
     out.append("source/type: received deferred coalesced dropped cache_only admitted gate_wait_total/max_ms "
         + "service_total/max_ms dequeued queue_wait_total/max_ms compositor_total_ms entry_total/max_ms\n");

@@ -16,7 +16,7 @@ final class NavigationLatency {
     PIVOT_READY, ORDER_READY, ACTION_RESULT, SCROLL_REQUEST, SCROLL_READY,
     WEB_REQUEST, WEB_ACCEPTED, WEB_REJECTED, WEB_EVENT, WEB_RECEIVED, WEB_FOCUS, WEB_STATE, WEB_INTERPRETED, WEB_RULE,
     SHOW_REQUEST, SHOW_READY, SCROLL_RETRY,
-    SCROLL_SEARCH, SCROLL_ACCEPTED, SCROLL_REJECTED,
+    SCROLL_SEARCH, SCROLL_ACCEPTED, SCROLL_REJECTED, SCROLL_MOTION,
     SCROLL_DEFERRED, SCROLL_RESUMED, SCROLL_TARGET, HAPTIC_SENT, CUE_SUBMITTED, CUE_POOL_ACCEPTED,
     FIRST_SOUND_PCM, SOUND_SUBMITTED, SOUND_HEARD, CUE_REQUEST, CUE_DISPATCHED
   }
@@ -353,6 +353,18 @@ final class NavigationLatency {
     }
     for (Sample sample : samples) {
       long[] times = sample.elapsed();
+      if (times[Stage.SCROLL_REQUEST.ordinal()] >= 0 || times[Stage.SCROLL_DEFERRED.ordinal()] >= 0
+          || times[Stage.SCROLL_SEARCH.ordinal()] >= 0 || times[Stage.SCROLL_READY.ordinal()] >= 0) {
+        logger.log("SCROLL_PATH uptime=%d app=%s outcome=%s deferred=%d resumed=%d request=%d"
+                + " accepted=%d motion=%d ready=%d search=%d target=%d composed=%d"
+                + " submitted=%d heard=%d pcm_hit=%d",
+            sample.start(), sample.app(), sample.outcome(), times[Stage.SCROLL_DEFERRED.ordinal()],
+            times[Stage.SCROLL_RESUMED.ordinal()], times[Stage.SCROLL_REQUEST.ordinal()],
+            times[Stage.SCROLL_ACCEPTED.ordinal()], times[Stage.SCROLL_MOTION.ordinal()],
+            times[Stage.SCROLL_READY.ordinal()], times[Stage.SCROLL_SEARCH.ordinal()],
+            times[Stage.SCROLL_TARGET.ordinal()], times[Stage.COMPOSED.ordinal()],
+            times[Stage.SOUND_SUBMITTED.ordinal()], times[Stage.SOUND_HEARD.ordinal()], sample.pcmHit());
+      }
       if (times[Stage.WEB_REQUEST.ordinal()] < 0 && times[Stage.WEB_FOCUS.ordinal()] < 0) continue;
       logger.log("WEB_PATH uptime=%d outcome=%s request=%d accepted=%d rejected=%d"
               + " event=%d received=%d focus=%d state=%d interpreted=%d rule=%d"
@@ -449,7 +461,7 @@ final class NavigationLatency {
       Stage[] keyStages = {
         Stage.COMPOSED, Stage.QUEUED, Stage.FIRST_PCM, Stage.AUDIO_SUBMITTED, Stage.RESPONSE,
         Stage.SCROLL_DEFERRED, Stage.SCROLL_RESUMED, Stage.SCROLL_REQUEST, Stage.SCROLL_READY,
-        Stage.SCROLL_TARGET, Stage.SCROLL_RETRY, Stage.SCROLL_SEARCH, Stage.SHOW_REQUEST,
+        Stage.SCROLL_MOTION, Stage.SCROLL_TARGET, Stage.SCROLL_RETRY, Stage.SCROLL_SEARCH, Stage.SHOW_REQUEST,
         Stage.SCROLL_ACCEPTED, Stage.SCROLL_REJECTED, Stage.SHOW_READY,
         Stage.WEB_REQUEST, Stage.WEB_ACCEPTED, Stage.WEB_REJECTED, Stage.WEB_EVENT,
         Stage.WEB_RECEIVED, Stage.WEB_FOCUS,
