@@ -291,6 +291,24 @@ class EventFilterPrepareTest {
   }
 
   @Test
+  fun webPredictionCrossesAnIsolatedMarkerWrapperInEitherDirection() {
+    val before = webChild(otherRoot, "Before")
+    val group = webChild(otherRoot, "")
+    val marker = webChild(group, "•").apply {
+      isFocusable = false
+      extras.putString("AccessibilityNodeInfo.chromeRole", "listMarker")
+    }
+    val after = webChild(otherRoot, "After")
+    assertEquals("After", EventFilter.adjacentWebText(before, 1) { false })
+    assertEquals("Before", EventFilter.adjacentWebText(after, -1) { false })
+    marker.isClickable = true
+    assertNull(EventFilter.adjacentWebText(before, 1) { false })
+    marker.isClickable = false
+    group.isPassword = true
+    assertNull(EventFilter.adjacentWebText(after, -1) { false })
+  }
+
+  @Test
   fun nestedWebPredictionStopsAtASecondMarker() {
     val before = webChild(otherRoot, "Before")
     val group = webChild(otherRoot, "")

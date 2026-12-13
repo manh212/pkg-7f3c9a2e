@@ -66,4 +66,22 @@ class EventFilterDynamicNodeTest {
     )
     assertFalse(EventFilter.isDynamicTimestampOrProgressNode(n))
   }
+
+  @Test
+  fun onlyPlainChatMessagesWithAnEmbeddedTimeCanBeVerified() {
+    fun chat(text: String) = node(text = text).apply { packageName = "tw.nekomimi.nekogram" }
+    val message = chat("Message 12:34")
+    assertTrue(EventFilter.canVerifyChatText(message))
+    assertFalse(EventFilter.canVerifyChatText(chat("12:34")))
+    assertFalse(EventFilter.canVerifyChatText(chat("Message 12:34:56")))
+    assertFalse(EventFilter.canVerifyChatText(node(text = "Message 12:34")))
+    message.isPassword = true
+    assertFalse(EventFilter.canVerifyChatText(message))
+    message.isPassword = false
+    message.isEditable = true
+    assertFalse(EventFilter.canVerifyChatText(message))
+    message.isEditable = false
+    message.contentDescription = "Changed"
+    assertFalse(EventFilter.canVerifyChatText(message))
+  }
 }

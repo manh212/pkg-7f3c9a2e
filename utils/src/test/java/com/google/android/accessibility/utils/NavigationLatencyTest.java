@@ -29,6 +29,28 @@ public class NavigationLatencyTest {
   }
 
   @Test
+  public void firstNodeActionIsIndependentOfTheFocusRequestAfterScrolling() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    now.set(1020);
+    latency.stage(gesture, NavigationLatency.Stage.SHOW_REQUEST);
+    now.set(1022);
+    latency.stage(gesture, NavigationLatency.Stage.ACTION_RESULT);
+    now.set(1194);
+    latency.stage(gesture, NavigationLatency.Stage.FOCUS_REQUEST);
+    now.set(1201);
+    latency.stage(gesture, NavigationLatency.Stage.ACTION_RESULT);
+    latency.stage(gesture, NavigationLatency.Stage.FOCUS_ACCEPTED);
+    latency.queued(gesture, "row");
+    latency.audio("row", NavigationLatency.Stage.SOUND_SUBMITTED, 1275);
+    now.set(1300);
+    String output = report();
+    assertTrue(output.contains("action=22 event="));
+    assertTrue(output.contains("submitted=275 show=20"));
+    assertTrue(output.contains("focus_request=194 focus_accepted=201 focus_rejected=-1"));
+  }
+
+  @Test
   public void exportSeparatesDeliveryFromMatchingAndKeepsIncompleteSwipes() {
     latency.start(gesture);
     latency.navigationAction(gesture);

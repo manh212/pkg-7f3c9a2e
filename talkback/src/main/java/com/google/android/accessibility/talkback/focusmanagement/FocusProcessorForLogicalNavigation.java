@@ -3112,6 +3112,7 @@ public class FocusProcessorForLogicalNavigation {
         // event is ready.
         scrollCallback =
             new AutoScrollCallback(this, navigationAction, pivot, /* assumeScrollSuccess= */ true);
+        watchKnownTarget(scrollCallback, target, eventId);
         return true;
       }
     }
@@ -3152,6 +3153,119 @@ public class FocusProcessorForLogicalNavigation {
     // No target found.
     announceNativeElement(logicalDirection, navigationAction.targetType, eventId);
     return false;
+  }
+
+  @VisibleForTesting
+  record RevealRow(
+      AccessibilityNodeInfoCompat node, @Nullable String id, String label, int index, int children) {
+    static RevealRow capture(AccessibilityNodeInfoCompat node) {
+      CollectionItemInfoCompat item = node.getCollectionItemInfo();
+      return new RevealRow(AccessibilityNodeInfoCompat.obtain(node), node.getUniqueId(),
+          indexedRowLabel(node).toString(), item == null ? -1 : item.getRowIndex(),
+          node.getChildCount());
+    }
+
+    boolean matches(AccessibilityNodeInfoCompat node) {
+      CollectionItemInfoCompat item = node.getCollectionItemInfo();
+      return this.node.equals(node) && Objects.equals(id, node.getUniqueId())
+          && index == (item == null ? -1 : item.getRowIndex())
+          && children == node.getChildCount()
+          && TextUtils.equals(label, indexedRowLabel(node));
+    }
+  }
+
+  @VisibleForTesting
+  static boolean consecutiveRows(AccessibilityNodeInfoCompat list,
+      AccessibilityNodeInfoCompat from, AccessibilityNodeInfoCompat to, boolean forward) {
+    Rect viewport = AccessibilityNodeInfoUtils.getNodeBoundsInScreen(list);
+    Rect before = AccessibilityNodeInfoUtils.getNodeBoundsInScreen(from);
+    Rect after = AccessibilityNodeInfoUtils.getNodeBoundsInScreen(to);
+    if (from.equals(to) || viewport.isEmpty() || before.isEmpty() || after.isEmpty()
+        || !to.isVisibleToUser() || (!forward && pinnedChildren.containsKey(to))
+        || !Rect.intersects(after, viewport) || after.left >= before.right || after.right <= before.left
+        || !meetsItem(after, before, forward, viewport.height())) return false;
+    CollectionInfoCompat collection = list.getCollectionInfo();
+    if (collection != null && collection.getColumnCount() > 1) return false;
+    CollectionItemInfoCompat a = from.getCollectionItemInfo();
+    CollectionItemInfoCompat b = to.getCollectionItemInfo();
+    if (a != null || b != null) {
+      if (a == null || b == null || a.getRowSpan() != 1 || b.getRowSpan() != 1
+          || a.getRowIndex() < 0 || b.getRowIndex() < 0
+          || Math.abs(a.getRowIndex() - b.getRowIndex()) != 1) return false;
+    }
+    return to.equals(adjacentChild(list, from, forward));
+  }
+
+  private static @Nullable AccessibilityNodeInfoCompat adjacentChild(AccessibilityNodeInfoCompat list,
+      AccessibilityNodeInfoCompat from, boolean forward) {
+    int count = list.getChildCount();
+    if (count > MAX_LIST_CHILDREN_CHECKED) return null;
+    int step = forward ? 1 : -1;
+    AccessibilityNodeInfoCompat neighbor = null;
+    for (int i = forward ? count - 1 : 0; i >= 0 && i < count; i -= step) {
+      AccessibilityNodeInfoCompat child = list.getChild(i);
+      if (from.equals(child)) return neighbor;
+      neighbor = child;
+    }
+    return null;
+  }
+
+  private static boolean simpleRevealNode(AccessibilityNodeInfoCompat node) {
+    return !node.isEditable() && !node.isPassword() && !node.isScrollable()
+        && !WebInterfaceUtils.supportsWebActions(node) && !LocalTraversalOrder.isCompose(node)
+        && node.getTraversalBefore() == null && node.getTraversalAfter() == null;
+  }
+
+  private void watchKnownTarget(AutoScrollCallback pending, AccessibilityNodeInfoCompat target,
+      EventId eventId) {
+    AccessibilityNodeInfoCompat pivot = pending.pivot;
+    if (!isMoveToNextOrPreviousItem(pending.sourceAction) || pivot.getWindowId() < 0
+        || pivot.getWindowId() != target.getWindowId() || !pivot.isAccessibilityFocused()
+        || !simpleRevealNode(pivot) || !simpleRevealNode(target)
+        || NodeOverrides.hasSource() || ScreenElements.isShowing()) return;
+    AccessibilityNodeInfoCompat list = target.getParent();
+    if (list == null || !list.isScrollable() || !isItemList(list) || !list.equals(pivot.getParent())
+        || list.getChildCount() > MAX_LIST_CHILDREN_CHECKED) return;
+    Performance.getInstance().onNavigationStage(eventId, "REVEAL_REQUEST");
+    int serial = navigationSerial;
+    RevealRow from = RevealRow.capture(pivot);
+    RevealRow to = RevealRow.capture(target);
+    earlyScrollCheckHandler.postDelayed(
+        () -> checkKnownTarget(pending, serial, list, from, to, eventId, true), FRAME_MS);
+  }
+
+  private void checkKnownTarget(AutoScrollCallback pending, int serial,
+      AccessibilityNodeInfoCompat list, RevealRow from, RevealRow to, EventId eventId,
+      boolean retry) {
+    if (pending != scrollCallback || serial != navigationSerial
+        || NodeOverrides.hasSource() || ScreenElements.isShowing()) return;
+    AccessibilityNodeInfoCompat target = to.node();
+    if (!target.refresh() || !to.matches(target)) return;
+    if (!AccessibilityNodeInfoUtils.isVisible(target) || hasTextOffScreen(target)) {
+      if (retry) {
+        earlyScrollCheckHandler.postDelayed(
+            () -> checkKnownTarget(pending, serial, list, from, to, eventId, false), SETTLE_CHECK_MS);
+      }
+      return;
+    }
+    Performance.getInstance().onNavigationStage(eventId, "REVEAL_VISIBLE");
+    AccessibilityNodeInfoCompat pivot = from.node();
+    NavigationAction action = pending.sourceAction;
+    @SearchDirection int direction = TraversalStrategyUtils.getLogicalDirection(
+        action.searchDirection, WindowUtils.isScreenLayoutRTL(service));
+    if (!pivot.refresh() || !pivot.isAccessibilityFocused() || !from.matches(pivot)
+        || !list.refresh() || !list.isVisibleToUser() || !list.equals(target.getParent())
+        || !list.equals(pivot.getParent()) || !simpleRevealNode(target) || !simpleRevealNode(pivot)
+        || !consecutiveRows(list, pivot, target, direction == SEARCH_FOCUS_FORWARD)
+        || !composeNodeFilter(action.targetType, null).accept(target)) return;
+    detachScrollCallback();
+    if (setAccessibilityFocusInternal(
+        target, action, -1, columnWrap(pivot, target, action, direction), eventId)) {
+      Performance.getInstance().onNavigationStage(eventId, "REVEAL_DIRECT");
+      Performance.getInstance().onNavigationStage(eventId, "SCROLL_TARGET");
+    } else {
+      pending.onAutoScrolled(list, eventId, 0, 0);
+    }
   }
 
   /** Most descendants of a swipe's target that {@link #hasTextOffScreen} looks at. */
@@ -4652,10 +4766,19 @@ public class FocusProcessorForLogicalNavigation {
     if (target == null) {
       return REVEAL_NONE;
     }
+    if (isMoveToNextOrPreviousItem(navigationAction) && target.isVisibleToUser()
+        && canFocusNeighbor(scrollable, pivot, target, forward)
+        && setAccessibilityFocusInternal(target, navigationAction, eventId)) {
+      Performance.getInstance().onNavigationStage(eventId, "REVEAL_DIRECT");
+      ensureOnScreenAfterFocus(target, navigationAction.searchDirection, eventId);
+      return REVEAL_MOVED;
+    }
     AccessibilityNodeInfoCompat actionNode = findShowOnScreenNode(target, scrollable);
     if (actionNode == null) {
       return REVEAL_NONE;
     }
+    Performance.getInstance().onNavigationStage(eventId, "REVEAL_REQUEST");
+    RevealRow expected = RevealRow.capture(target);
     if (!showOnScreen(actionNode, eventId)) {
       return REVEAL_NONE;
     }
@@ -4664,13 +4787,19 @@ public class FocusProcessorForLogicalNavigation {
     }
     TraversalTreeCache.clear("revealed attached list item");
     if (target.refresh() && AccessibilityNodeInfoUtils.isVisible(target)) {
-      LogUtils.d(TAG, "revealNextAttachedListItem: revealed synchronously via ACTION_SHOW_ON_SCREEN.");
+      Performance.getInstance().onNavigationStage(eventId, "REVEAL_VISIBLE");
+      if (isMoveToNextOrPreviousItem(navigationAction) && expected.matches(target)
+          && pivot.refresh() && scrollable.refresh()
+          && canFocusNeighbor(scrollable, pivot, target, forward)
+          && setAccessibilityFocusInternal(target, navigationAction, eventId)) {
+        Performance.getInstance().onNavigationStage(eventId, "REVEAL_DIRECT");
+        return REVEAL_MOVED;
+      }
       return REVEAL_SHOWN;
     }
     // RecyclerView often animates ACTION_SHOW_ON_SCREEN over a few frames. Poll briefly until
     // the target slides on screen, then focus it directly; fall back to autoScroll if it doesn't.
     final int serial = navigationSerial;
-    final AccessibilityNodeInfoCompat trackedTarget = AccessibilityNodeInfoCompat.obtain(target);
     final AccessibilityNodeInfoCompat trackedPivot = AccessibilityNodeInfoCompat.obtain(pivot);
     earlyScrollCheckHandler.postDelayed(
         () ->
@@ -4678,7 +4807,7 @@ public class FocusProcessorForLogicalNavigation {
                 serial,
                 scrollableNodeInfo,
                 trackedPivot,
-                trackedTarget,
+                expected,
                 navigationAction,
                 eventId,
                 ATTACHED_REVEAL_MAX_POLLS),
@@ -4686,20 +4815,46 @@ public class FocusProcessorForLogicalNavigation {
     return REVEAL_MOVED;
   }
 
+  private boolean canFocusNeighbor(AccessibilityNodeInfoCompat list,
+      AccessibilityNodeInfoCompat pivot, AccessibilityNodeInfoCompat target, boolean forward) {
+    return pivot.isAccessibilityFocused() && isItemList(list)
+        && target.getWindowId() == pivot.getWindowId()
+        && pivot.getWindowId() >= 0 && !NodeOverrides.hasSource() && !ScreenElements.isShowing()
+        && target.getChildCount() == 0 && pivot.getChildCount() == 0
+        && simpleRevealNode(pivot) && simpleRevealNode(target)
+        && list.equals(pivot.getParent()) && list.equals(target.getParent())
+        && consecutiveRows(list, pivot, target, forward)
+        && composeNodeFilter(NavigationTarget.TARGET_DEFAULT, null).accept(target);
+  }
+
   private void watchAttachedReveal(
       int serial,
       ScrollableNodeInfo scrollableNodeInfo,
       AccessibilityNodeInfoCompat pivot,
-      AccessibilityNodeInfoCompat target,
+      RevealRow expected,
       NavigationAction navigationAction,
       EventId eventId,
       int pollsLeft) {
     if (serial != navigationSerial) {
       return;
     }
+    AccessibilityNodeInfoCompat target = expected.node();
     if (target.refresh() && AccessibilityNodeInfoUtils.isVisible(target)) {
-      LogUtils.d(TAG, "watchAttachedReveal: target visible, focusing directly.");
-      setAccessibilityFocusInternal(target, navigationAction, eventId);
+      Performance.getInstance().onNavigationStage(eventId, "REVEAL_VISIBLE");
+      AccessibilityNodeInfoCompat focus = accessibilityFocusMonitor.getAccessibilityFocus(false);
+      if (focus != null && !focus.equals(pivot)
+          && !fellToContainer(focus, scrollableNodeInfo.getNode(), pivot)) return;
+      if (expected.matches(target) && setAccessibilityFocusInternal(target, navigationAction, eventId)) {
+        Performance.getInstance().onNavigationStage(eventId, "REVEAL_DIRECT");
+        return;
+      }
+      if (!pivot.refresh()) return;
+      revealingOffscreen = true;
+      try {
+        navigateToDefaultOrMacroGranularityTarget(pivot, false, navigationAction, false, eventId);
+      } finally {
+        revealingOffscreen = false;
+      }
       return;
     }
     if (pollsLeft > 1) {
@@ -4709,7 +4864,7 @@ public class FocusProcessorForLogicalNavigation {
                   serial,
                   scrollableNodeInfo,
                   pivot,
-                  target,
+                  expected,
                   navigationAction,
                   eventId,
                   pollsLeft - 1),
@@ -4746,6 +4901,13 @@ public class FocusProcessorForLogicalNavigation {
     pivot.getBoundsInScreen(pivotBounds);
     if (listBounds.isEmpty()) {
       return null;
+    }
+    if (scrollable.equals(pivot.getParent())) {
+      AccessibilityNodeInfoCompat next = adjacentChild(scrollable, pivot, forward);
+      if (next != null && (forward || next.getChildCount() == 0)
+          && isOffscreenAttachedCandidate(next, listBounds, pivotBounds, forward, new Rect())) {
+        return next;
+      }
     }
     List<AccessibilityNodeInfoCompat> nodes = new ArrayList<>();
     List<Integer> subtreeEnds = new ArrayList<>();

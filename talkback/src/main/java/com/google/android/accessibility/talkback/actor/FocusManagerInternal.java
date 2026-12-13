@@ -55,6 +55,7 @@ import com.google.android.accessibility.utils.AccessibilityWindowInfoUtils;
 import com.google.android.accessibility.utils.Filter;
 import com.google.android.accessibility.utils.FocusFinder;
 import com.google.android.accessibility.utils.FormFactorUtils;
+import com.google.android.accessibility.utils.Performance;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.input.CursorGranularity;
@@ -1175,10 +1176,13 @@ public class FocusManagerInternal {
             && !shouldMuteFeedbackForMicroGranularityNavigation(focusActionInfo, node)
             && (history == null || !history.lastAccessibilityFocusedNodeEquals(node))
             && focusSetListener.beforeAccessibilityFocusSet(node, focusActionInfo, eventId);
+    Performance.getInstance().onNavigationStage(eventId, "FOCUS_REQUEST");
     boolean result =
         pipeline.returnFeedback(
             eventId,
             Feedback.nodeAction(node, AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS));
+    Performance.getInstance().onNavigationStage(
+        eventId, result ? "FOCUS_ACCEPTED" : "FOCUS_REJECTED");
     if (!result && spokenFirst && focusSetListener != null) {
       AccessibilityNodeInfoCompat current = AccessibilityNodeInfoCompat.obtain(node);
       if (current.refresh() && current.isAccessibilityFocused()) {

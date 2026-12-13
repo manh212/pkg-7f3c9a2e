@@ -19,12 +19,15 @@ final class NavigationLatency {
     SCROLL_SEARCH, SCROLL_ACCEPTED, SCROLL_REJECTED,
     SCROLL_DEFERRED, SCROLL_RESUMED, SCROLL_TARGET, HAPTIC_SENT, CUE_SUBMITTED, CUE_POOL_ACCEPTED,
     FIRST_SOUND_PCM, SOUND_SUBMITTED, SOUND_HEARD, CUE_REQUEST, CUE_DISPATCHED,
-    WEB_CONTINUED, WEB_NEXT_EVENT, WEB_NEXT_RECEIVED, WEB_DISPATCH
+    WEB_CONTINUED, WEB_NEXT_EVENT, WEB_NEXT_RECEIVED, WEB_DISPATCH,
+    FOCUS_REQUEST, FOCUS_ACCEPTED, FOCUS_REJECTED, REVEAL_REQUEST, REVEAL_VISIBLE, REVEAL_DIRECT,
+    CHAT_EVENT_REQUIRED, CHAT_TEXT_REUSED
   }
   private static final Stage[] STAGES = Stage.values();
   private static final Stage[] APP_STAGES = {
     Stage.ACTION_RESULT, Stage.RESPONSE, Stage.COMPOSED, Stage.FIRST_SOUND_PCM,
-    Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD
+    Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD, Stage.FOCUS_REQUEST, Stage.FOCUS_ACCEPTED,
+    Stage.REVEAL_REQUEST, Stage.REVEAL_DIRECT, Stage.CHAT_EVENT_REQUIRED, Stage.CHAT_TEXT_REUSED
   };
   private static final int RECENT_NAVIGATIONS = 256;
   private final ArrayDeque<Trace> recent = new ArrayDeque<>();
@@ -378,10 +381,18 @@ final class NavigationLatency {
     for (Sample sample : slow) {
       long[] times = sample.elapsed();
       logger.log("NAV_DELAY uptime=%d app=%s outcome=%s action=%d event=%d received=%d"
-              + " matched=%d composed=%d submitted=%d",
+              + " matched=%d composed=%d submitted=%d show=%d show_event=%d scroll=%d"
+              + " reveal=%d visible=%d direct=%d focus_request=%d focus_accepted=%d"
+              + " focus_rejected=%d scroll_target=%d first_sound_pcm=%d pcm_hit=%d heard=%d",
           sample.start(), sample.app(), sample.outcome(), times[Stage.ACTION_RESULT.ordinal()],
           sample.event(), sample.received(), sample.matched(), times[Stage.COMPOSED.ordinal()],
-          times[Stage.SOUND_SUBMITTED.ordinal()]);
+          times[Stage.SOUND_SUBMITTED.ordinal()], times[Stage.SHOW_REQUEST.ordinal()],
+          times[Stage.SHOW_READY.ordinal()], times[Stage.SCROLL_REQUEST.ordinal()],
+          times[Stage.REVEAL_REQUEST.ordinal()], times[Stage.REVEAL_VISIBLE.ordinal()],
+          times[Stage.REVEAL_DIRECT.ordinal()], times[Stage.FOCUS_REQUEST.ordinal()],
+          times[Stage.FOCUS_ACCEPTED.ordinal()], times[Stage.FOCUS_REJECTED.ordinal()],
+          times[Stage.SCROLL_TARGET.ordinal()], times[Stage.FIRST_SOUND_PCM.ordinal()],
+          sample.pcmHit(), times[Stage.SOUND_HEARD.ordinal()]);
     }
   }
 
@@ -462,6 +473,8 @@ final class NavigationLatency {
         Stage.SCROLL_DEFERRED, Stage.SCROLL_RESUMED, Stage.SCROLL_REQUEST, Stage.SCROLL_READY,
         Stage.SCROLL_TARGET, Stage.SCROLL_RETRY, Stage.SCROLL_SEARCH, Stage.SHOW_REQUEST,
         Stage.SCROLL_ACCEPTED, Stage.SCROLL_REJECTED, Stage.SHOW_READY,
+        Stage.FOCUS_REQUEST, Stage.FOCUS_ACCEPTED, Stage.FOCUS_REJECTED,
+        Stage.REVEAL_REQUEST, Stage.REVEAL_VISIBLE, Stage.REVEAL_DIRECT,
         Stage.WEB_REQUEST, Stage.WEB_ACCEPTED, Stage.WEB_REJECTED, Stage.WEB_EVENT,
         Stage.WEB_RECEIVED, Stage.WEB_FOCUS,
         Stage.WEB_STATE, Stage.WEB_INTERPRETED, Stage.WEB_RULE,

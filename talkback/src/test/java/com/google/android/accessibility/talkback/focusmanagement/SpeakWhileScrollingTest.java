@@ -554,6 +554,44 @@ public final class SpeakWhileScrollingTest {
     return scrollNode(className, null, actions);
   }
 
+  private static AccessibilityNodeInfoCompat revealRow(
+      AccessibilityNodeInfoCompat list, int index, int top) {
+    AccessibilityNodeInfoCompat item = plainNode(list);
+    item.setText("row " + index);
+    item.setBoundsInScreen(new Rect(0, top, 1080, top + 200));
+    item.unwrap().setCollectionItemInfo(
+        new AccessibilityNodeInfo.CollectionItemInfo(index, 1, 0, 1, false));
+    return item;
+  }
+
+  @Test
+  public void onlyTheAdjacentVisibleRowMayFinishTheSwipe() {
+    AccessibilityNodeInfoCompat list = list(1);
+    AccessibilityNodeInfoCompat a = revealRow(list, 4, 1400);
+    AccessibilityNodeInfoCompat b = revealRow(list, 5, 1600);
+    AccessibilityNodeInfoCompat c = revealRow(list, 6, 1800);
+    assertTrue(FocusProcessorForLogicalNavigation.consecutiveRows(list, a, b, true));
+    assertTrue(FocusProcessorForLogicalNavigation.consecutiveRows(list, c, b, false));
+    assertFalse(FocusProcessorForLogicalNavigation.consecutiveRows(list, a, c, true));
+    assertFalse(FocusProcessorForLogicalNavigation.consecutiveRows(list, b, a, true));
+    assertFalse(FocusProcessorForLogicalNavigation.consecutiveRows(
+        list, c, revealRow(list, 7, 2000), true));
+  }
+
+  @Test
+  public void movingIsAllowedButRebindingOrSkippingRowsIsNot() {
+    AccessibilityNodeInfoCompat list = list(1);
+    AccessibilityNodeInfoCompat a = revealRow(list, 2, 1200);
+    AccessibilityNodeInfoCompat b = revealRow(list, 4, 1400);
+    assertFalse(FocusProcessorForLogicalNavigation.consecutiveRows(list, a, b, true));
+    FocusProcessorForLogicalNavigation.RevealRow expected =
+        FocusProcessorForLogicalNavigation.RevealRow.capture(b);
+    b.unwrap().setBoundsInScreen(new Rect(0, 1000, 1080, 1200));
+    assertTrue(expected.matches(b));
+    b.unwrap().setText("another row");
+    assertFalse(expected.matches(b));
+  }
+
   private static AccessibilityNodeInfoCompat list(int columns) {
     AccessibilityNodeInfo raw = AccessibilityNodeInfo.obtain();
     raw.setClassName("androidx.recyclerview.widget.RecyclerView");

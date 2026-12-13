@@ -330,4 +330,30 @@ class PreparedFocusSpeechCheckTest {
       LatencyExperiments.setEnabled(feature, previous)
     }
   }
+
+  @Test
+  fun timestampedChatNeedsARefreshEvenAfterAPeekWithoutAChangeEvent() {
+    title.packageName = "tw.nekomimi.nekogram"
+    title.text = "Message 12:34"
+    val node = compat(title)
+    val origin = PreparedFocusSpeech.Origin(node.windowId, false, 0, "")
+    fun save() {
+      PreparedFocusSpeech.putSnapshot(
+        node, feedback, "", 0, 0, PreparedFocusSpeech.changeCount(),
+        NodeFingerprint.of(node), origin, verifyChat = true,
+      )
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PreparedFocusSpeech.MIN_AGE_MS))
+    }
+    save()
+    assertNull(PreparedFocusSpeech.peekCurrent(node, 0, origin))
+    assertNull(PreparedFocusSpeech.takeForNavigation(node, 0, 0, origin))
+    assertTrue(PreparedFocusSpeech.takeForNavigation(node, 0, 0, origin, true)!!.isCheckedAfterChange)
+    save()
+    assertNotNull(PreparedFocusSpeech.peek(node, 0))
+    title.text = "Replacement 12:34"
+    assertNull(PreparedFocusSpeech.takeForNavigation(node, 0, 0, origin, true))
+    save()
+    title.liveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
+    assertNull(PreparedFocusSpeech.takeForNavigation(node, 0, 0, origin, true))
+  }
 }

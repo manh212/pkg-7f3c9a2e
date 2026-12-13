@@ -83,6 +83,7 @@ object PreparedFocusSpeech {
   ) {
     internal var origin: Origin? = null
     internal var needsCheck = false
+    internal var verifyChat = false
     var isCheckedAfterChange = false
       internal set
     private val uniqueId = node.uniqueId
@@ -145,13 +146,17 @@ object PreparedFocusSpeech {
   )
 
   @JvmStatic
+  @JvmOverloads
   fun putSnapshot(
     node: AccessibilityNodeInfoCompat, feedback: EventFeedback, containerTitle: CharSequence,
     targetType: Int, columnWrap: Int, changesAtRead: Long, fingerprint: List<Any?>?, origin: Origin,
+    verifyChat: Boolean = false,
   ) {
+    if (verifyChat && fingerprint == null) return
     if (node.isPassword || (changesAtRead != changes && fingerprint == null)) return
     put(node, feedback, containerTitle, targetType, fingerprint, columnWrap, changesAtRead != changes)
     prepared.last().origin = origin
+    prepared.last().verifyChat = verifyChat
   }
 
   @JvmStatic
@@ -167,13 +172,18 @@ object PreparedFocusSpeech {
 
   @JvmStatic
   fun peekCurrent(node: AccessibilityNodeInfoCompat, targetType: Int, origin: Origin): Prepared? =
-    find(node, targetType)?.takeIf { !it.needsCheck && (it.origin == null || it.origin == origin) }
+    find(node, targetType)?.takeIf {
+      !it.verifyChat && !it.needsCheck && (it.origin == null || it.origin == origin)
+    }
 
   @JvmStatic
+  @JvmOverloads
   fun takeForNavigation(
     node: AccessibilityNodeInfoCompat, targetType: Int, columnWrap: Int, origin: Origin,
+    verifyChat: Boolean = false,
   ): Prepared? {
     val entry = find(node, targetType)
+    if (entry != null && entry.verifyChat != verifyChat) return null
     if (entry?.origin != null && entry.origin != origin) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.DIFFERENT_CONTEXT)
       return null
@@ -218,7 +228,7 @@ object PreparedFocusSpeech {
   @JvmStatic
   @JvmOverloads
   fun has(node: AccessibilityNodeInfoCompat, targetType: Int = NavigationTarget.TARGET_DEFAULT): Boolean =
-    find(node, targetType)?.needsCheck == false
+    find(node, targetType)?.let { !it.verifyChat && !it.needsCheck } == true
 
   /**
    * Returns an old-enough announcement of focusing [node]. Other still-valid targets are retained
@@ -483,9 +493,11 @@ object PreparedFocusSpeech {
   }
 
   private fun checkedEntry(node: AccessibilityNodeInfoCompat, entry: Prepared): Prepared? {
-    if (!entry.needsCheck) return entry
+    if (!entry.needsCheck && !entry.verifyChat) return entry
     if (runCatching { node.refresh() }.getOrDefault(false) &&
-      entry.validIdentity(node) && node.isVisibleToUser && entry.fingerprint != null && entry.fingerprint == fingerprintOf(node)) {
+      entry.validIdentity(node) && node.isVisibleToUser &&
+      (!entry.verifyChat || EventFilter.canVerifyChatText(node)) &&
+      entry.fingerprint != null && entry.fingerprint == fingerprintOf(node)) {
       entry.needsCheck = false
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.RECHECK_REUSED)
       entry.isCheckedAfterChange = true
