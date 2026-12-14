@@ -179,6 +179,7 @@ class VoiceCommandLifecycleTest {
     PluginShadow.pending = false
     val service = Robolectric.buildService(TalkBackService::class.java).get()
     ActiveServiceShadow.service = service
+    com.google.android.accessibility.utils.FormFactorUtils.initialize(service)
     ActiveServiceShadow.sounds.clear()
     service.setTheme(R.style.TalkBackSettings)
     val processor = VoiceCommandProcessor(service, null, null, null, null)
@@ -345,7 +346,6 @@ class VoiceCommandLifecycleTest {
 
   @Test fun aFailedLegacyNavigationReportsErrorInsteadOfSuccess() {
     val (service, processor) = processor()
-    com.google.android.accessibility.utils.FormFactorUtils.initialize(service)
     var attempts = 0
     processor.setPipelineInterpretationReceiver(Pipeline.InterpretationReceiver { _, _, _, _ ->
       attempts++
