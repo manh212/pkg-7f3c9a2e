@@ -48,7 +48,7 @@ import org.json.JSONObject
  */
 @Keep
 object PluginManager {
-  const val HOST_API_VERSION = 21
+  const val HOST_API_VERSION = 22
   const val TYPE_KEYBOARD = "keyboard"
   const val TYPE_APP = "app"
   const val TYPE_FEATURE = "feature"
@@ -332,6 +332,7 @@ object PluginManager {
     synchronized(lock) {
       loaders.remove(pluginId)
       if (pluginId == "meridian_lyrics") PluginHostBridge.closeLyricsPanel()
+      PluginBootReceiver.unregister(context, pluginId)
       val root = pluginDir(context, pluginId)
       if (root.exists()) {
         makeWritableRecursive(root)

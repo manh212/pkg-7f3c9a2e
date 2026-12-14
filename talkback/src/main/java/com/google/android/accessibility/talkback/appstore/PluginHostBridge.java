@@ -685,6 +685,17 @@ public final class PluginHostBridge {
     }
   }
 
+  @androidx.annotation.Keep
+  public static boolean registerBootReceiver(
+      @NonNull Context context, @NonNull String pluginId, @NonNull String targetClass) {
+    return PluginBootReceiver.register(context, pluginId, targetClass);
+  }
+
+  @androidx.annotation.Keep
+  public static void unregisterBootReceiver(@NonNull Context context, @NonNull String pluginId) {
+    PluginBootReceiver.unregister(context, pluginId);
+  }
+
   // --- Accessibility Tree, Screen Interaction & Context ---
 
   @Nullable
