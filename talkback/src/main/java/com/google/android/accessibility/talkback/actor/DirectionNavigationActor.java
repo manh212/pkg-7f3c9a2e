@@ -329,6 +329,10 @@ public class DirectionNavigationActor implements UserInputEventListener, EventFi
     return focusProcessorForLogicalNavigation.isTrackingActiveAutoScroll();
   }
 
+  public boolean tryLateScrollItem(@NonNull AccessibilityNodeInfoCompat list, EventId origin) {
+    return focusProcessorForLogicalNavigation.tryLateScrollItem(list, origin);
+  }
+
   /**
    * Pass-through to {@link FocusProcessorForLogicalNavigation#searchAndFocus(boolean,
    * Filter<AccessibilityNodeInfoCompat>)}.

@@ -204,6 +204,7 @@ import com.google.android.accessibility.talkback.individualfeedback.IndividualFe
 import com.google.android.accessibility.talkback.individualfeedback.SoundVibrations;
 import com.google.android.accessibility.talkback.interpreters.AccessibilityEventIdleInterpreter;
 import com.google.android.accessibility.talkback.interpreters.AccessibilityFocusInterpreter;
+import com.google.android.accessibility.talkback.interpreters.AccessibilityFocusInterpreter.WebProbeResult;
 import com.google.android.accessibility.talkback.interpreters.AutoScrollInterpreter;
 import com.google.android.accessibility.talkback.interpreters.DirectionNavigationInterpreter;
 import com.google.android.accessibility.talkback.interpreters.FullScreenReadInterpreter;
@@ -2806,12 +2807,15 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
-  void onProbedWebFocus(AccessibilityNodeInfoCompat node, EventId eventId, long actionTime) {
+  WebProbeResult onProbedWebFocus(AccessibilityNodeInfoCompat node, EventId eventId, long actionTime) {
     if (!latencyExtrasEnabled || !LatencyExperiments.Feature.ASYNC_ORDER.enabled()
         || yieldingToOtherScreenReader || !canReadScreenMonitor() || eventFilter == null
-        || accessibilityFocusInterpreter == null || LatencyExperiments.preparationInputIsActive(0)
-        || shouldKeepRecordingFocus(node.getWindowId(), FocusActionInfo.LOGICAL_NAVIGATION)) return;
-    accessibilityFocusInterpreter.onProbedWebFocus(node, eventId, actionTime, eventFilter);
+        || accessibilityFocusInterpreter == null
+        || shouldKeepRecordingFocus(node.getWindowId(), FocusActionInfo.LOGICAL_NAVIGATION)) {
+      return WebProbeResult.SERVICE;
+    }
+    if (LatencyExperiments.preparationInputIsActive(0)) return WebProbeResult.INPUT;
+    return accessibilityFocusInterpreter.onProbedWebFocus(node, eventId, actionTime, eventFilter);
   }
 
   public void playNavigationCue(@Nullable EventId eventId) {

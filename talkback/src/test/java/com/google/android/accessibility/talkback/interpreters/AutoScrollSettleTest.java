@@ -16,6 +16,14 @@ import org.robolectric.annotation.Config;
 @Config(sdk = 34)
 public class AutoScrollSettleTest {
   @Test
+  public void lateItemCheckDoesNotExtendTheNormalWait() {
+    assertEquals(16L, AutoScrollInterpreter.remainingAfterCheck(16, 0));
+    assertEquals(10L, AutoScrollInterpreter.remainingAfterCheck(16, 6));
+    assertEquals(0L, AutoScrollInterpreter.remainingAfterCheck(16, 20));
+    assertEquals(32L, AutoScrollInterpreter.remainingAfterCheck(32, -1));
+  }
+
+  @Test
   public void quietScrollKeepsItsNormalSettleDelay() {
     assertEquals(32, AutoScrollInterpreter.AutoScrollHandler.settleDelay(1000, 1000, 32));
   }

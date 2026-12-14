@@ -5323,6 +5323,7 @@ public class FocusProcessorForLogicalNavigation {
     long lastFullSearch = -1;
     boolean wakePosted;
     int polledEvents = -1;
+    int pivotIndex = -1;
 
     /** When the list's items were last read, in {@link SystemClock#uptimeMillis()}. */
     long lastLook;
@@ -5353,6 +5354,14 @@ public class FocusProcessorForLogicalNavigation {
       this.pivotItem = itemOf(pivot, itemParent);
       this.itemsComeBelow = itemsComeBelow;
       children = childrenOf(itemParent);
+      if (BuildVersionUtils.isAtLeastT() && itemParent.equals(scrollable)
+          && pivot.equals(pivotItem) && pivot.getChildCount() == 0
+          && isMoveToNextOrPreviousItem(callback.sourceAction)
+          && callback.sourceAction.positionForScroll == null
+          && itemsComeBelow == (callback.sourceAction.searchDirection == SEARCH_FOCUS_FORWARD)
+          && itemParent.getChildCount() == children.size() && isItemList(scrollable)) {
+        pivotIndex = children.indexOf(pivot);
+      }
       Rect itemBounds = null;
       if (pivotItem != null) {
         itemBounds = new Rect();
@@ -5408,6 +5417,49 @@ public class FocusProcessorForLogicalNavigation {
     return children;
   }
 
+  @VisibleForTesting
+  static boolean movedRow(AccessibilityNodeInfoCompat before, AccessibilityNodeInfoCompat current,
+      boolean forward) {
+    if (!before.equals(current) || !current.isAccessibilityFocused() || !current.isVisibleToUser()
+        || current.getChildCount() != 0 || !sameLabel(before, current)
+        || !Objects.equals(before.getUniqueId(), current.getUniqueId())) return false;
+    CollectionItemInfoCompat oldItem = before.getCollectionItemInfo();
+    CollectionItemInfoCompat newItem = current.getCollectionItemInfo();
+    if (oldItem == null ? newItem != null
+        : newItem == null || oldItem.getRowIndex() != newItem.getRowIndex()) return false;
+    Rect oldBounds = AccessibilityNodeInfoUtils.getNodeBoundsInScreen(before);
+    Rect bounds = AccessibilityNodeInfoUtils.getNodeBoundsInScreen(current);
+    return !oldBounds.isEmpty() && !bounds.isEmpty()
+        && (forward ? bounds.bottom < oldBounds.bottom : bounds.top > oldBounds.top);
+  }
+
+  private @Nullable AccessibilityNodeInfoCompat movingNeighbor(ScrollTrack track,
+      AccessibilityNodeInfoCompat pivot, long deadline) {
+    boolean forward = track.itemsComeBelow;
+    int nextIndex = track.pivotIndex + (forward ? 1 : -1);
+    AccessibilityNodeInfoCompat list = track.scrollable;
+    if (nextIndex < 0 || nextIndex >= list.getChildCount()
+        || SystemClock.uptimeMillis() >= deadline
+        || !movedRow(track.callback.pivot, pivot, forward)) return null;
+    AccessibilityNodeInfoCompat next = list.getChild(nextIndex);
+    if (next == null || !next.isVisibleToUser() || !next.isEnabled()
+        || !track.listBounds.contains(AccessibilityNodeInfoUtils.getNodeBoundsInScreen(next))
+        || SystemClock.uptimeMillis() >= deadline
+        || !canFocusNeighbor(list, pivot, next, forward)
+        || SystemClock.uptimeMillis() >= deadline) return null;
+    return next;
+  }
+
+  public boolean tryLateScrollItem(AccessibilityNodeInfoCompat list, EventId origin) {
+    if (scrollCallback == null || origin == null) return false;
+    ScrollTrack track = scrollCallback.lateTrack;
+    long elapsed = SystemClock.uptimeMillis() - lastAutoScrollUptime;
+    if (track == null || track.eventId != origin || !track.scrollable.equals(list)
+        || track.callback != scrollCallback || elapsed < 0 || elapsed >= WATCH_MAX_MS) return false;
+    scrollCallback.lateTrack = null;
+    Performance.getInstance().onNavigationStage(origin, "SCROLL_LATE_CHECK");
+    return focusNextItemIfShown(track, elapsed, true);
+  }
 
   /**
    * Focuses the next item as soon as the scroll of {@code track} shows it, while the list still
@@ -5415,7 +5467,7 @@ public class FocusProcessorForLogicalNavigation {
    * focused the next item.
    */
   @android.annotation.SuppressLint("InlinedApi")
-  private boolean focusNextItemIfShown(ScrollTrack track, long elapsed) {
+  private boolean focusNextItemIfShown(ScrollTrack track, long elapsed, boolean directOnly) {
     long deadline = SystemClock.uptimeMillis() + 12;
     AccessibilityNodeInfoCompat list = track.scrollable;
     boolean itemsRead = false;
@@ -5425,14 +5477,27 @@ public class FocusProcessorForLogicalNavigation {
     if (!track.itemParent.refresh() || SystemClock.uptimeMillis() >= deadline) {
       return false;
     }
-    if (BuildVersionUtils.isAtLeastT() && track.itemParent.getChildCount() > 0) {
+    AccessibilityNodeInfo first = null;
+    int count = track.itemParent.getChildCount();
+    boolean probePivot = track.pivotIndex >= 0 && track.pivotIndex < count && !track.pivotFillsList;
+    if (BuildVersionUtils.isAtLeastT() && count > 0) {
       try {
-        itemsRead = track.itemParent.unwrap().getChild(0,
-            AccessibilityNodeInfo.FLAG_PREFETCH_SIBLINGS) != null;
+        first = track.itemParent.unwrap().getChild(probePivot ? track.pivotIndex : 0,
+            AccessibilityNodeInfo.FLAG_PREFETCH_SIBLINGS);
+        itemsRead = first != null;
       } catch (RuntimeException failure) {
         LogUtils.w(TAG, "Could not prefetch scrolled items: %s", failure);
       }
     }
+    if (probePivot && first != null) {
+      AccessibilityNodeInfoCompat next =
+          movingNeighbor(track, AccessibilityNodeInfoCompat.wrap(first), deadline);
+      if (next != null) {
+        Performance.getInstance().onNavigationStage(track.eventId, "SCROLL_NEIGHBOR");
+        return finishMovingItem(track, next, elapsed);
+      }
+    }
+    if (directOnly) return false;
     List<AccessibilityNodeInfoCompat> children = childrenOf(track.itemParent, deadline);
     if (SystemClock.uptimeMillis() >= deadline) return false;
     boolean childrenChanged = !children.equals(track.children);
@@ -5563,6 +5628,12 @@ public class FocusProcessorForLogicalNavigation {
       LogUtils.d(TAG, "A list item came on screen after %d ms, but nothing to focus yet.", elapsed);
       return false;
     }
+    return finishMovingItem(track, next, elapsed);
+  }
+
+  private boolean finishMovingItem(ScrollTrack track, AccessibilityNodeInfoCompat next, long elapsed) {
+    NavigationAction sourceAction = track.callback.sourceAction;
+    AccessibilityNodeInfoCompat list = track.scrollable;
     AccessibilityNodeInfoCompat target =
         keepRowOrder(track.scrollable, next, sourceAction.searchDirection, "While scrolling");
     if (target == null) {
@@ -6241,7 +6312,7 @@ public class FocusProcessorForLogicalNavigation {
             && pollDue(uptime, track.lastItemPoll, events, track.polledEvents)) {
           track.lastItemPoll = uptime;
           track.polledEvents = events;
-          if (focusNextItemIfShown(track, elapsed)) return;
+          if (focusNextItemIfShown(track, elapsed, false)) return;
         }
         scheduleTrackScroll(track, POLL_FRAME_MS);
         return;
@@ -6249,6 +6320,9 @@ public class FocusProcessorForLogicalNavigation {
       trackedCallback = null;
       if (state == LIST_NOT_SCROLLED) {
         if (!moveOnFromUnscrolledListEnd(track.callback, track.scrollable, elapsed)) {
+          if (scrollCallback == track.callback && track.pivotIndex >= 0 && !track.pivotFillsList) {
+            track.callback.lateTrack = track;
+          }
           LogUtils.d(TAG, "The list sent no scroll event in %d ms; waiting for it.", elapsed);
         }
         return;
@@ -8581,6 +8655,7 @@ public class FocusProcessorForLogicalNavigation {
 
     private boolean assumeScrollSuccess;
 
+    private @Nullable ScrollTrack lateTrack;
     private @Nullable IndexedRowMove indexedRowMove;
     private @Nullable Runnable indexedCheck;
     private @Nullable EventId indexedOrigin;

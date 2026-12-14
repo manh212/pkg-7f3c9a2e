@@ -565,6 +565,28 @@ public final class SpeakWhileScrollingTest {
   }
 
   @Test
+  public void directScrollRequiresTheSameFocusedRowMovingInTheRequestedDirection() {
+    AccessibilityNodeInfoCompat before = revealRow(list(1), 4, 1400);
+    AccessibilityNodeInfoCompat current = AccessibilityNodeInfoCompat.obtain(before);
+    current.setAccessibilityFocused(true);
+    assertFalse(FocusProcessorForLogicalNavigation.movedRow(before, current, true));
+    current.setBoundsInScreen(new Rect(0, 1200, 1080, 1400));
+    assertTrue(FocusProcessorForLogicalNavigation.movedRow(before, current, true));
+    assertFalse(FocusProcessorForLogicalNavigation.movedRow(before, current, false));
+    current.setBoundsInScreen(new Rect(0, 1600, 1080, 1800));
+    assertTrue(FocusProcessorForLogicalNavigation.movedRow(before, current, false));
+    current.setAccessibilityFocused(false);
+    assertFalse(FocusProcessorForLogicalNavigation.movedRow(before, current, false));
+    current.setAccessibilityFocused(true);
+    current.setText("rebound");
+    assertFalse(FocusProcessorForLogicalNavigation.movedRow(before, current, false));
+    current.setText(before.getText());
+    current.unwrap().setCollectionItemInfo(
+        new AccessibilityNodeInfo.CollectionItemInfo(7, 1, 0, 1, false));
+    assertFalse(FocusProcessorForLogicalNavigation.movedRow(before, current, false));
+  }
+
+  @Test
   public void onlyTheAdjacentVisibleRowMayFinishTheSwipe() {
     AccessibilityNodeInfoCompat list = list(1);
     AccessibilityNodeInfoCompat a = revealRow(list, 4, 1400);

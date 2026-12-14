@@ -7,12 +7,14 @@ import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.talkback.interpreters.AccessibilityFocusInterpreter.WebProbeResult;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicIntegerArray;
 
 final class NavigationProbe {
   private static final ScheduledExecutorService worker =
@@ -35,7 +37,12 @@ final class NavigationProbe {
   private static final AtomicInteger webHidden = new AtomicInteger();
   private static final AtomicInteger webExcluded = new AtomicInteger();
   private static final AtomicInteger webUnsupported = new AtomicInteger();
-  private static final int WEB_CHECK_MS = 8;
+  private static final int WEB_RETRY_MS = 8;
+  private static final AtomicInteger retries = new AtomicInteger();
+  private static final AtomicInteger ineligible = new AtomicInteger();
+  private static final AtomicInteger superseded = new AtomicInteger();
+  private static final AtomicInteger tooLate = new AtomicInteger();
+  private static final AtomicIntegerArray outcomes = new AtomicIntegerArray(WebProbeResult.values().length);
   private static final AtomicInteger webExpired = new AtomicInteger();
   private static final AtomicInteger webWarmTotalMs = new AtomicInteger();
   private static final AtomicInteger failed = new AtomicInteger();
@@ -45,6 +52,11 @@ final class NavigationProbe {
   private long webActionTime;
 
   static String summary() {
+    StringBuilder results = new StringBuilder();
+    for (WebProbeResult result : WebProbeResult.values()) {
+      int count = outcomes.get(result.ordinal());
+      if (count != 0) results.append(' ').append(result).append('=').append(count);
+    }
     return "Window probes=" + windows + " confirmed=" + ready
         + " (cancelled=" + winCancelled + " timeout=" + winTimeout
         + " not_probing=" + winNotProbing + " rejected=" + winConfirmRejected
@@ -55,7 +67,8 @@ final class NavigationProbe {
         + " same=" + webSame + " foreign=" + webForeign + " hidden=" + webHidden
         + " excluded=" + webExcluded + " unsupported=" + webUnsupported
         + " warm_ms=" + webWarmTotalMs + ")"
-        + " failures=" + failed;
+        + " failures=" + failed + " retry=" + retries + " ineligible=" + ineligible
+        + " superseded=" + superseded + " late=" + tooLate + results;
   }
 
   void cancel() {
@@ -104,9 +117,18 @@ final class NavigationProbe {
     int token = generation;
     waitingForWeb = true;
     webActionTime = actionTime;
-    long started = SystemClock.uptimeMillis();
-    AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(pivot);
     web.incrementAndGet();
+    scheduleWebCheck(service, pivot, eventId, actionTime, token, SystemClock.uptimeMillis(), 0);
+  }
+
+  static long webRetryDelay(boolean first, boolean unchanged, long elapsed) {
+    return first && unchanged && elapsed >= 0 && elapsed < WEB_RETRY_MS
+        ? WEB_RETRY_MS - elapsed : 0;
+  }
+
+  private void scheduleWebCheck(TalkBackService service, AccessibilityNodeInfoCompat pivot,
+      EventId eventId, long actionTime, int token, long started, long delay) {
+    AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(pivot);
     worker.schedule(() -> {
       AccessibilityNodeInfo focus = null;
       try {
@@ -123,6 +145,12 @@ final class NavigationProbe {
         long postElapsed = SystemClock.uptimeMillis() - started;
         if (token != generation) {
           webCancelled.incrementAndGet();
+          return;
+        }
+        long retry = webRetryDelay(delay == 0, focus == null || copy.unwrap().equals(focus), postElapsed);
+        if (retry > 0) {
+          retries.incrementAndGet();
+          scheduleWebCheck(service, copy, eventId, actionTime, token, started, retry);
           return;
         }
         if (focus == null) {
@@ -156,9 +184,14 @@ final class NavigationProbe {
           long foundAt = started + postElapsed;
           main.post(() -> {
             try {
-              if (waitingForWeb && canUseWebResult(
-                  token, generation, started, foundAt, SystemClock.uptimeMillis())) {
-                service.onProbedWebFocus(snapshot, eventId, actionTime);
+              if (!waitingForWeb || token != generation) {
+                superseded.incrementAndGet();
+              } else if (!canUseWebResult(token, generation, started, foundAt,
+                  SystemClock.uptimeMillis())) {
+                tooLate.incrementAndGet();
+              } else {
+                WebProbeResult resultOnMain = service.onProbedWebFocus(snapshot, eventId, actionTime);
+                outcomes.incrementAndGet(resultOnMain.ordinal());
               }
             } catch (RuntimeException unavailable) {
               failed.incrementAndGet();
@@ -166,6 +199,8 @@ final class NavigationProbe {
               snapshot.recycle();
             }
           });
+        } else {
+          ineligible.incrementAndGet();
         }
         if (Build.VERSION.SDK_INT >= 33 && token == generation) {
           AccessibilityNodeInfo parent = focus.getParent(AccessibilityNodeInfo.FLAG_PREFETCH_ANCESTORS);
@@ -190,7 +225,7 @@ final class NavigationProbe {
         if (focus != null) focus.recycle();
         copy.recycle();
       }
-    }, WEB_CHECK_MS, TimeUnit.MILLISECONDS);
+    }, delay, TimeUnit.MILLISECONDS);
   }
 
   void window(TalkBackService service, int previous, long started, EventId eventId) {

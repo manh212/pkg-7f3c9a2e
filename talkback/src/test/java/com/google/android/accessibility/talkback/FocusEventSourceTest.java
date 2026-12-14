@@ -81,6 +81,16 @@ public final class FocusEventSourceTest {
   }
 
   @Test
+  public void earlyWebReadOnlyRetriesAnUnchangedFocusOnceWithinTheOriginalDelay() {
+    assertEquals(8L, NavigationProbe.webRetryDelay(true, true, 0));
+    assertEquals(3L, NavigationProbe.webRetryDelay(true, true, 5));
+    assertEquals(0L, NavigationProbe.webRetryDelay(true, false, 1));
+    assertEquals(0L, NavigationProbe.webRetryDelay(false, true, 2));
+    assertEquals(0L, NavigationProbe.webRetryDelay(true, true, 8));
+    assertEquals(0L, NavigationProbe.webRetryDelay(true, true, -1));
+  }
+
+  @Test
   public void aWebResultMustStillBeFreshWhenTheMainThreadPicksItUp() {
     assertEquals(true, NavigationProbe.canUseWebResult(6, 6, 100, 118, 124));
     assertEquals(false, NavigationProbe.canUseWebResult(6, 7, 100, 118, 124));

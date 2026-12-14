@@ -151,36 +151,46 @@ public class AccessibilityFocusInterpreter
     probedMarker = null;
   }
 
-  public void onProbedWebFocus(AccessibilityNodeInfoCompat node, EventId origin, long actionTime,
-      EventFilter filter) {
-    if (actorState == null || !screenState.areMainWindowsStable()
-        || !webCommands.isEmpty() || isWebScrollFocusPending()
-        || !filter.canUseWebProbe(node) || !node.isAccessibilityFocused()
-        || !node.isVisibleToUser() || !node.isEnabled()) return;
+  public enum WebProbeResult {
+    SERVICE, INPUT, UNSTABLE, SCROLL, FILTER, HISTORY, ACTION, TEXT_SKIPPED, PREPARED,
+    MARKER_SKIPPED, MARKER_REJECTED, CONTINUED
+  }
+
+  public WebProbeResult onProbedWebFocus(AccessibilityNodeInfoCompat node, EventId origin,
+      long actionTime, EventFilter filter) {
+    if (actorState == null || !screenState.areMainWindowsStable()) return WebProbeResult.UNSTABLE;
+    if (!webCommands.isEmpty() || isWebScrollFocusPending()) return WebProbeResult.SCROLL;
+    if (!filter.canUseWebProbe(node) || !node.isAccessibilityFocused()
+        || !node.isVisibleToUser() || !node.isEnabled()) return WebProbeResult.FILTER;
     FocusActionInfo info = actorState.getFocusHistory().pendingWebAction(origin, actionTime, node);
-    if (info == null || info.forceMuteFeedback || info.sourceAction != FocusActionInfo.LOGICAL_NAVIGATION
-        || !WebScrollFocus.isPlainTouchNavigation(info.navigationAction)) return;
+    if (info == null) return WebProbeResult.HISTORY;
+    if (info.forceMuteFeedback || info.sourceAction != FocusActionInfo.LOGICAL_NAVIGATION
+        || !WebScrollFocus.isPlainTouchNavigation(info.navigationAction)) return WebProbeResult.ACTION;
     Performance performance = Performance.getInstance();
     performance.onNavigationStage(origin, "WEB_PROBED");
     if (!isDecorativeWebMarker(node)) {
-      if (filter.prepareProbedWebAudio(node)) performance.onNavigationStage(origin, "WEB_PREPARE");
-      return;
+      if (!filter.prepareProbedWebAudio(node)) return WebProbeResult.TEXT_SKIPPED;
+      performance.onNavigationStage(origin, "WEB_PREPARE");
+      return WebProbeResult.PREPARED;
     }
     NavigationAction action = info.navigationAction;
     if (action == null || action == continuingPastMarker || navigationFeedback == null
-        || node.isScreenReaderFocusable() || !WebInterfaceUtils.supportsWebActions(node)) return;
+        || node.isScreenReaderFocusable() || !WebInterfaceUtils.supportsWebActions(node)) {
+      return WebProbeResult.MARKER_SKIPPED;
+    }
     long now = SystemClock.uptimeMillis();
-    if (now <= actionTime || now - actionTime > 48) return;
+    if (now <= actionTime || now - actionTime > 48) return WebProbeResult.MARKER_SKIPPED;
     ProbedMarker marker = new ProbedMarker(node, action, actionTime, now);
     if (!navigationFeedback.returnFeedback(origin, Feedback.webDirectionHtml(node, action))) {
       marker.release();
-      return;
+      return WebProbeResult.MARKER_REJECTED;
     }
     clearProbedMarker();
     probedMarker = marker;
     continuingPastMarker = action;
     performance.onNavigationStage(origin, "WEB_PROBE_CONTINUED");
     performance.onNavigationStage(origin, "WEB_CONTINUED");
+    return WebProbeResult.CONTINUED;
   }
 
   public void setNavigationFeedback(Pipeline.FeedbackReturner feedback) {

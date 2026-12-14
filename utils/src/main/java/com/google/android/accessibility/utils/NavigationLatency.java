@@ -16,7 +16,7 @@ final class NavigationLatency {
     PIVOT_READY, ORDER_READY, ACTION_RESULT, SCROLL_REQUEST, SCROLL_READY,
     WEB_REQUEST, WEB_ACCEPTED, WEB_REJECTED, WEB_EVENT, WEB_RECEIVED, WEB_FOCUS, WEB_STATE, WEB_INTERPRETED, WEB_RULE,
     SHOW_REQUEST, SHOW_READY, SCROLL_RETRY,
-    SCROLL_SEARCH, SCROLL_ACCEPTED, SCROLL_REJECTED,
+    SCROLL_SEARCH, SCROLL_ACCEPTED, SCROLL_REJECTED, SCROLL_LATE_CHECK, SCROLL_NEIGHBOR,
     SCROLL_DEFERRED, SCROLL_RESUMED, SCROLL_TARGET, HAPTIC_SENT, CUE_SUBMITTED, CUE_POOL_ACCEPTED,
     FIRST_SOUND_PCM, SOUND_SUBMITTED, SOUND_HEARD, CUE_REQUEST, CUE_DISPATCHED,
     WEB_CONTINUED, WEB_NEXT_EVENT, WEB_NEXT_RECEIVED, WEB_DISPATCH,
@@ -387,12 +387,16 @@ final class NavigationLatency {
       long[] times = sample.elapsed();
       logger.log("NAV_DELAY uptime=%d app=%s outcome=%s action=%d event=%d received=%d"
               + " matched=%d composed=%d submitted=%d show=%d show_event=%d scroll=%d"
+              + " scroll_accepted=%d scroll_ready=%d scroll_search=%d late_check=%d neighbor=%d"
               + " reveal=%d visible=%d direct=%d focus_request=%d focus_accepted=%d"
               + " focus_rejected=%d scroll_target=%d first_sound_pcm=%d pcm_hit=%d heard=%d",
           sample.start(), sample.app(), sample.outcome(), times[Stage.ACTION_RESULT.ordinal()],
           sample.event(), sample.received(), sample.matched(), times[Stage.COMPOSED.ordinal()],
           times[Stage.SOUND_SUBMITTED.ordinal()], times[Stage.SHOW_REQUEST.ordinal()],
           times[Stage.SHOW_READY.ordinal()], times[Stage.SCROLL_REQUEST.ordinal()],
+          times[Stage.SCROLL_ACCEPTED.ordinal()], times[Stage.SCROLL_READY.ordinal()],
+          times[Stage.SCROLL_SEARCH.ordinal()], times[Stage.SCROLL_LATE_CHECK.ordinal()],
+          times[Stage.SCROLL_NEIGHBOR.ordinal()],
           times[Stage.REVEAL_REQUEST.ordinal()], times[Stage.REVEAL_VISIBLE.ordinal()],
           times[Stage.REVEAL_DIRECT.ordinal()], times[Stage.FOCUS_REQUEST.ordinal()],
           times[Stage.FOCUS_ACCEPTED.ordinal()], times[Stage.FOCUS_REJECTED.ordinal()],
@@ -477,6 +481,7 @@ final class NavigationLatency {
         Stage.COMPOSED, Stage.QUEUED, Stage.FIRST_PCM, Stage.AUDIO_SUBMITTED, Stage.RESPONSE,
         Stage.SCROLL_DEFERRED, Stage.SCROLL_RESUMED, Stage.SCROLL_REQUEST, Stage.SCROLL_READY,
         Stage.SCROLL_TARGET, Stage.SCROLL_RETRY, Stage.SCROLL_SEARCH, Stage.SHOW_REQUEST,
+        Stage.SCROLL_LATE_CHECK, Stage.SCROLL_NEIGHBOR,
         Stage.SCROLL_ACCEPTED, Stage.SCROLL_REJECTED, Stage.SHOW_READY,
         Stage.FOCUS_REQUEST, Stage.FOCUS_ACCEPTED, Stage.FOCUS_REJECTED,
         Stage.REVEAL_REQUEST, Stage.REVEAL_VISIBLE, Stage.REVEAL_DIRECT,

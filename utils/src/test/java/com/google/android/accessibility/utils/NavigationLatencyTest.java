@@ -36,6 +36,14 @@ public class NavigationLatencyTest {
     latency.stage(gesture, NavigationLatency.Stage.SHOW_REQUEST);
     now.set(1022);
     latency.stage(gesture, NavigationLatency.Stage.ACTION_RESULT);
+    now.set(1043);
+    latency.stage(gesture, NavigationLatency.Stage.SCROLL_ACCEPTED);
+    now.set(1178);
+    latency.stage(gesture, NavigationLatency.Stage.SCROLL_READY);
+    now.set(1179);
+    latency.stage(gesture, NavigationLatency.Stage.SCROLL_LATE_CHECK);
+    now.set(1185);
+    latency.stage(gesture, NavigationLatency.Stage.SCROLL_NEIGHBOR);
     now.set(1194);
     latency.stage(gesture, NavigationLatency.Stage.FOCUS_REQUEST);
     now.set(1201);
@@ -47,6 +55,8 @@ public class NavigationLatencyTest {
     String output = report();
     assertTrue(output.contains("action=22 event="));
     assertTrue(output.contains("submitted=275 show=20"));
+    assertTrue(output.contains("scroll_accepted=43 scroll_ready=178 scroll_search=-1"
+        + " late_check=179 neighbor=185"));
     assertTrue(output.contains("focus_request=194 focus_accepted=201 focus_rejected=-1"));
   }
 

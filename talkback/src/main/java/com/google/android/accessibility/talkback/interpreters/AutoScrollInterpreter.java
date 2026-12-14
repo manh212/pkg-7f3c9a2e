@@ -125,14 +125,29 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
             AccessibilityEventUtils.getScrollDeltaX(event),
             AccessibilityEventUtils.getScrollDeltaY(event));
       } else {
+        long delay = focusScroll && checker == null && hasVisibleItemRange(event)
+            ? 16L : TIMEOUT_MS_HANDLE_SCROLL_BY_GESTURE;
+        if (focusScroll && directionNavigationActor != null && record.scrolledNodeCompat != null
+            && record.originEventId != null && !(checker instanceof EnsureOnScreenSuccessChecker)) {
+          long start = SystemClock.uptimeMillis();
+          if (directionNavigationActor.tryLateScrollItem(record.scrolledNodeCompat, record.originEventId)) {
+            autoScrollHandler.removeHandleAutoScrollSuccessMessages();
+            handledRecord = record;
+            return;
+          }
+          delay = remainingAfterCheck(delay, SystemClock.uptimeMillis() - start);
+        }
         autoScrollHandler.delayHandleAutoScrollSuccess(
             eventId,
             AccessibilityEventUtils.getScrollDeltaX(event),
             AccessibilityEventUtils.getScrollDeltaY(event),
-            focusScroll && checker == null && hasVisibleItemRange(event)
-                ? 16L : TIMEOUT_MS_HANDLE_SCROLL_BY_GESTURE);
+            delay);
       }
     }
+  }
+
+  static long remainingAfterCheck(long delay, long elapsed) {
+    return Math.max(0L, delay - Math.max(0L, elapsed));
   }
 
   @VisibleForTesting
