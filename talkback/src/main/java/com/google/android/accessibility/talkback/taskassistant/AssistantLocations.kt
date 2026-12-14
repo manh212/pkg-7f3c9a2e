@@ -57,7 +57,8 @@ object AssistantLocations {
       if (fix == null) { done.accept(""); return }
       done.accept(JSONObject().put("lat", fix.latitude).put("lon", fix.longitude)
         .put("label", fix.label.ifBlank { if (saved) "vị trí đã lưu" else "vị trí hiện tại" })
-        .put("timestamp", fix.timestamp).put("saved", saved).put("address", value).toString())
+        .put("timestamp", fix.timestamp).put("verifiedSample", fix.verifiedSample)
+        .put("saved", saved || !fix.recent(System.currentTimeMillis())).put("address", value).toString())
     }
     fun complete(fix: RememberedLocation.Fix?, saved: Boolean) {
       if (token != generation || settled) return
@@ -80,7 +81,8 @@ object AssistantLocations {
     }
     val request = CurrentLocationReader(context.applicationContext,
       Consumer { complete(cached, true) }, Consumer { fix ->
-        complete(RememberedLocation.remember(context, fix), false)
+        val resolved = RememberedLocation.remember(context, fix) ?: cached
+        complete(resolved, resolved?.recent(System.currentTimeMillis()) != true)
       })
     reader = request
     request.read()

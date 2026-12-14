@@ -167,6 +167,7 @@ internal object LotteryTicketStore {
       is ParsedLotteryTicket.Traditional -> {
         obj.put("kind", "traditional")
           .put("stationSlug", t.station?.rssSlug ?: "")
+          .put("stationName", t.station?.displayName ?: "")
           .put("rawStationName", t.rawStationName ?: "")
           .put("drawDate", t.drawDate ?: "")
           .put("number", t.number)
@@ -189,6 +190,19 @@ internal object LotteryTicketStore {
     return obj
   }
 
+  private fun restoreStation(slug: String, name: String, rawName: String?): LotteryStation? {
+    val stations = LotteryOnlineResponseParser.STATIONS.filter { it.rssSlug == slug }
+    if (stations.isEmpty()) return rawName?.let(LotteryOnlineResponseParser::matchStation)
+    stations.singleOrNull()?.let { return it }
+    stations.singleOrNull { it.displayName == name }?.let { return it }
+    val text = " ${LotteryOnlineResponseParser.normalizeAscii(rawName.orEmpty())} "
+    stations.singleOrNull { station ->
+      station.aliases.any { it != "mien bac" && it != "xsmb" && " $it " in text }
+    }?.let { return it }
+    return stations.first().takeIf { it.region == LotteryRegion.MIEN_BAC }
+      ?.copy(displayName = "Miền Bắc", aliases = emptyList())
+  }
+
   internal fun fromJson(obj: JSONObject): SavedLotteryTicket? {
     val id = obj.optString("id", "").takeIf { it.isNotEmpty() } ?: return null
     val savedAtMs = obj.optLong("savedAtMs", 0L)
@@ -205,8 +219,7 @@ internal object LotteryTicketStore {
       "traditional" -> {
         val slug = obj.optString("stationSlug", "")
         val rawName = obj.optString("rawStationName", "").takeIf { it.isNotEmpty() }
-        val station = LotteryOnlineResponseParser.STATIONS.firstOrNull { it.rssSlug == slug }
-          ?: rawName?.let(LotteryOnlineResponseParser::matchStation)
+        val station = restoreStation(slug, obj.optString("stationName", ""), rawName)
         val drawDate = obj.optString("drawDate", "").takeIf { it.isNotEmpty() }
         val number = obj.optString("number", "").takeIf { it.isNotEmpty() } ?: return null
         val symbolCode = obj.optString("symbolCode", "").takeIf { it.isNotEmpty() }

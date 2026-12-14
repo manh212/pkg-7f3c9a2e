@@ -49,4 +49,30 @@ class RememberedLocationTest {
     assertNull(RememberedLocation.remember(context, fix(10.7, 106.6, now + 1000), now))
     assertEquals(stored, RememberedLocation.read(context, now))
   }
+
+  @Test fun unverifiedLegacyTimeIsSavedOnlyAndCannotBlockANewerMeasurement() {
+    val prefs = context.getSharedPreferences(RememberedLocation.PREFS, Context.MODE_PRIVATE)
+    prefs.edit().putLong("w_last_gps_ts", now).putString("w_last_gps_lat", "21.0")
+      .putString("w_last_gps_lon", "105.8").putString("w_last_gps_place", "Old").commit()
+    assertFalse(RememberedLocation.read(context, now)!!.recent(now))
+    val verified = RememberedLocation.remember(context, fix(10.7, 106.6, now - 5000), now)!!
+    assertTrue(verified.recent(now))
+    assertEquals(now - 5000, prefs.getLong("w_last_gps_sample_ts", 0L))
+    assertEquals("", verified.label)
+    prefs.edit().putLong("w_last_gps_ts", now).commit()
+    assertFalse(RememberedLocation.read(context, now)!!.recent(now))
+  }
+
+  @Test fun retainLabelOnlyAtIdenticalCoordinatesAndRejectLateFixes() {
+    RememberedLocation.remember(context, fix(10.7, 106.6, now - 3000), now)
+    val prefs = context.getSharedPreferences(RememberedLocation.PREFS, Context.MODE_PRIVATE)
+    prefs.edit().putString("w_last_gps_place", "Place").commit()
+    val same = RememberedLocation.remember(context, fix(10.7, 106.6, now - 2000), now)!!
+    assertEquals("Place", same.label)
+    assertEquals(same, RememberedLocation.remember(context, fix(11.0, 107.0, now - 2000), now))
+    val moved = RememberedLocation.remember(context, fix(10.7001, 106.6, now), now)!!
+    assertEquals("", moved.label)
+    assertTrue(moved.recent(now + 60_000))
+    assertFalse(moved.recent(now + 60_001))
+  }
 }
