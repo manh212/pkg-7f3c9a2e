@@ -154,7 +154,9 @@ class TranslateCommand(private val context: Context, private val speaker: Speech
           if (translationService == TranslationService.ON_DEVICE) context.getString(R.string.translation_error_download)
           else context.getString(R.string.translation_error_connection, name)
         Kind.API_KEY -> context.getString(R.string.translation_error_api_key, name)
-        Kind.QUOTA -> context.getString(R.string.translation_error_quota, name)
+        Kind.QUOTA ->
+          if (translationService == TranslationService.GOOGLE_TRANSLATE) context.getString(R.string.translation_google_web_quota)
+          else context.getString(R.string.translation_error_quota, name)
         Kind.LANGUAGE ->
           context.getString(R.string.translation_error_language, name, TranslationLanguages.name(failure.detail))
         Kind.NOT_DETECTED -> context.getString(R.string.translation_error_not_detected)

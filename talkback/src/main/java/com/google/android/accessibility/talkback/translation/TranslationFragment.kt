@@ -304,7 +304,7 @@ class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) 
     val label = getString(service.label)
     val ready =
       when (service) {
-        TranslationService.ON_DEVICE -> true
+        TranslationService.ON_DEVICE -> onDevice != null
         TranslationService.AI -> AiTextRequests.isSetUp(requireContext())
         else -> TranslationSettings.missing(prefs, service) == null
       }
@@ -503,13 +503,20 @@ class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) 
       field(
         R.string.gemini_api_key_hint,
         TranslationSettings.apiKey(prefs, service),
-        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-      )
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+      ).apply {
+        isSaveEnabled = false
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        imeOptions = imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+      }
     val label = getString(service.label)
     val dialog =
       AlertDialog.Builder(requireContext())
         .setTitle(getString(R.string.title_pref_gemini_api_key_of, label))
-        .setMessage(getString(R.string.translation_key_message, label))
+        .setMessage(
+          if (service == TranslationService.GOOGLE_CLOUD) getString(R.string.translation_google_cloud_setup)
+          else getString(R.string.translation_key_message, label)
+        )
         .setView(padded(key))
         .setPositiveButton(R.string.gemini_api_key_save) { _, _ ->
           TranslationSettings.setApiKey(prefs, service, key.text.toString())

@@ -3,8 +3,10 @@
   <string tools:ignore="MissingTranslation" name="translation_title">Dịch</string>
   <string tools:ignore="MissingTranslation" name="translation_service_on_device">Trên thiết bị</string>
   <string tools:ignore="MissingTranslation" name="translation_service_ai">Dịch vụ AI</string>
-  <string tools:ignore="MissingTranslation" name="translation_service_google_translate">Google Dịch</string>
-  <string tools:ignore="MissingTranslation" name="translation_service_google_cloud">Google Cloud Translation</string>
+  <string tools:ignore="MissingTranslation" name="translation_service_google_translate">Google Dịch (không chính thức, không cần khoá)</string>
+  <string tools:ignore="MissingTranslation" name="translation_service_google_cloud">Google Cloud Translation (API chính thức v2)</string>
+  <string tools:ignore="MissingTranslation" name="translation_google_web_quota">Google Dịch không cần khoá đang giới hạn yêu cầu. Hãy thử lại sau hoặc chọn Google Cloud Translation trong cài đặt Dịch.</string>
+  <string tools:ignore="MissingTranslation" name="translation_google_cloud_setup">Nhập khoá API của dự án đã bật Cloud Translation API. Văn bản sẽ được gửi đến Google Cloud và có thể phát sinh phí. Để xoá khoá, xoá nội dung ô rồi lưu.</string>
   <string tools:ignore="MissingTranslation" name="translation_service_deepl">DeepL</string>
   <string tools:ignore="MissingTranslation" name="translation_service_microsoft">Microsoft Translator</string>
   <string tools:ignore="MissingTranslation" name="translation_service_libretranslate">LibreTranslate</string>

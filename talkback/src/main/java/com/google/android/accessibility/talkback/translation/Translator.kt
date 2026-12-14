@@ -44,6 +44,8 @@ class Translator(context: Context) {
   private val prefs: SharedPreferences = SharedPreferencesUtils.getSharedPreferences(appContext)
   private val handler = Handler(Looper.getMainLooper())
 
+  private val androidHeaders by lazy { GoogleTranslation.androidHeaders(appContext) }
+
   private val worker =
     ThreadPoolExecutor(1, 1, IDLE_SECONDS, TimeUnit.SECONDS, LinkedBlockingQueue()) { runnable ->
         Thread(runnable, "translation").apply { isDaemon = true }
@@ -227,10 +229,10 @@ class Translator(context: Context) {
           } catch (e: FailureException) {
             Result.Failed(e.failure, service)
           } catch (e: IOException) {
-            LogUtils.w(TAG, "%s not reached: %s", service.id, e)
+            LogUtils.w(TAG, "%s not reached: %s", service.id, e.javaClass.simpleName)
             Result.Failed(TranslationFailure(Kind.CONNECTION), service)
           } catch (e: Throwable) {
-            LogUtils.w(TAG, "%s failed: %s", service.id, e)
+            LogUtils.w(TAG, "%s failed: %s", service.id, e.javaClass.simpleName)
             Result.Failed(TranslationFailure(Kind.OTHER), service)
           }
         if (!cancelled.get()) {
@@ -256,10 +258,11 @@ class Translator(context: Context) {
     from: String?,
     to: String,
   ): Translation {
+    if (service == TranslationService.GOOGLE_CLOUD || service == TranslationService.GOOGLE_TRANSLATE) {
+      return google.translate(service, key, text, from, to) { androidHeaders }
+    }
     val request =
       when (service) {
-        TranslationService.GOOGLE_TRANSLATE -> TranslationApis.googleTranslate(text, from, to)
-        TranslationService.GOOGLE_CLOUD -> TranslationApis.googleCloud(key, text, from, to)
         TranslationService.DEEPL -> TranslationApis.deepL(key, text, from, to, locale)
         TranslationService.MICROSOFT -> TranslationApis.microsoft(key, region, text, from, to)
         else -> TranslationApis.libreTranslate(address, key, text, from, to)
@@ -272,8 +275,6 @@ class Translator(context: Context) {
     }
     return try {
       when (service) {
-        TranslationService.GOOGLE_TRANSLATE -> TranslationApis.parseGoogleTranslate(body, to)
-        TranslationService.GOOGLE_CLOUD -> TranslationApis.parseGoogleCloud(body, to)
         TranslationService.DEEPL -> TranslationApis.parseDeepL(body, to)
         TranslationService.MICROSOFT -> TranslationApis.parseMicrosoft(body, to)
         else -> TranslationApis.parseLibreTranslate(body, to)
@@ -397,7 +398,7 @@ class Translator(context: Context) {
     }
   }
 
-  private class FailureException(val failure: TranslationFailure) : Exception(failure.detail)
+  internal class FailureException(val failure: TranslationFailure) : Exception(failure.detail)
 
   internal data class TextChunk(val text: String, val separator: String)
 
@@ -594,6 +595,7 @@ class Translator(context: Context) {
       return SplitPoint(safeLimit, safeLimit)
     }
 
+    private val google = GoogleTranslation()
     private val onDeviceUsers = AtomicInteger(0)
 
     private var ai: AiTextRequests? = null

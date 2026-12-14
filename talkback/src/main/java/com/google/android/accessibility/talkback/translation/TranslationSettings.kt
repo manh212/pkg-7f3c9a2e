@@ -122,7 +122,8 @@ object TranslationSettings {
     val chosen = TranslationService.of(prefs.getString(PREF_AUTO_SERVICE, null))
     val main = service(prefs, onDeviceAvailable)
     return when {
-      chosen != null && chosen in AUTO_SERVICES && (chosen != TranslationService.ON_DEVICE || onDeviceAvailable) -> chosen
+      // An explicitly offline choice must never fall through to the main online service.
+      chosen != null && chosen in AUTO_SERVICES -> chosen
       main in AUTO_SERVICES -> main
       onDeviceAvailable -> TranslationService.ON_DEVICE
       else -> TranslationService.GOOGLE_CLOUD

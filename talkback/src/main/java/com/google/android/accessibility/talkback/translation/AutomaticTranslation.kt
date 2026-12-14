@@ -66,7 +66,7 @@ internal constructor(
   private var lastSeen: String? = null
 
   private val announcedDownloads = mutableSetOf<String>()
-  private var announcedNotSetUp = false
+  private var announcedFailure: Pair<TranslationService, TranslationFailure>? = null
 
   private inner class Held(
     val text: CharSequence,
@@ -236,6 +236,7 @@ internal constructor(
     return engine.translateCancellable(text, service, from, to, downloads, onDownloaded) { result ->
       when (result) {
         is Translator.Result.Done -> {
+          if (announcedFailure?.first == service) announcedFailure = null
           if (TranslationLanguages.same(result.translation.from, to) && result.translation.text == text) {
             done(null)
           } else {
@@ -248,9 +249,12 @@ internal constructor(
           if (downloads == Translator.Downloads.WAIT) waitForDownload()
         }
         is Translator.Result.Failed -> {
-          if (result.failure.kind == TranslationFailure.Kind.NOT_SET_UP) announceNotSetUp(service)
-          else if (result.failure.kind != TranslationFailure.Kind.DOWNLOADING) {
-            LogUtils.w(TAG, "Not translated: %s %s", result.failure.kind, result.failure.detail)
+          if (result.failure.kind == TranslationFailure.Kind.NOT_SET_UP ||
+            ((service == TranslationService.GOOGLE_CLOUD || service == TranslationService.GOOGLE_TRANSLATE) &&
+              result.failure.kind != TranslationFailure.Kind.CONNECTION)) {
+            announceFailure(service, result.failure)
+          } else if (result.failure.kind != TranslationFailure.Kind.DOWNLOADING) {
+            LogUtils.w(TAG, "Not translated: %s", result.failure.kind)
           }
           done(null)
         }
@@ -316,16 +320,11 @@ internal constructor(
     status(appContext.getString(R.string.translation_downloading, names))
   }
 
-  private fun announceNotSetUp(service: TranslationService) {
-    if (announcedNotSetUp) return
-    announcedNotSetUp = true
-    val name = appContext.getString(service.label)
-    status(
-      appContext.getString(
-        if (service.needsKey) R.string.translation_error_no_key else R.string.translation_error_no_address,
-        name,
-      )
-    )
+  private fun announceFailure(service: TranslationService, failure: TranslationFailure) {
+    val current = service to failure
+    if (announcedFailure == current) return
+    announcedFailure = current
+    status(TranslateCommand.failureText(appContext, failure, service))
   }
 
   private fun status(text: String) {

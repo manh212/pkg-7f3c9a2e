@@ -94,8 +94,9 @@ object TranslationApis {
   @Throws(JSONException::class)
   fun parseGoogleCloud(body: String, to: String): Translation {
     val translation = JSONObject(body).getJSONObject("data").getJSONArray("translations").getJSONObject(0)
+    val text = translation.opt("translatedText") as? String ?: throw JSONException("Missing translatedText")
     return Translation(
-      translation.getString("translatedText"),
+      text,
       TranslationLanguages.normalize(translation.optString("detectedSourceLanguage")),
       to,
     )
@@ -185,10 +186,19 @@ object TranslationApis {
       ""
     }
 
+  internal data class Response(val status: Int, val body: String, val retryAfter: String? = null)
+
   @Throws(IOException::class)
   fun send(request: Request): Pair<Int, String> {
+    val response = post(request, followRedirects = true)
+    return response.status to response.body
+  }
+
+  @Throws(IOException::class)
+  internal fun post(request: Request, followRedirects: Boolean): Response {
     val connection = URL(request.url).openConnection() as HttpURLConnection
     try {
+      if (!followRedirects) connection.instanceFollowRedirects = false
       connection.connectTimeout = TIMEOUT_MS
       connection.readTimeout = TIMEOUT_MS
       connection.requestMethod = "POST"
@@ -200,7 +210,7 @@ object TranslationApis {
       val status = connection.responseCode
       val stream = if (status in 200..299) connection.inputStream else connection.errorStream
       val body = stream?.use { read(it) }.orEmpty()
-      return status to body
+      return Response(status, body, connection.getHeaderField("Retry-After"))
     } finally {
       connection.disconnect()
     }
