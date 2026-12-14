@@ -1,0 +1,157 @@
+/* Copyright 2026 SandFly contributors. Licensed under the Apache License, Version 2.0. */
+package com.google.android.accessibility.talkback.timer
+
+import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.os.Looper
+import com.google.android.accessibility.talkback.notifications.AlarmClockIntents
+import com.google.android.accessibility.talkback.timer.CountdownAlarm.Mode
+import com.google.android.accessibility.talkback.timer.CountdownAlarm.Request
+import com.google.android.accessibility.talkback.timer.CountdownAlarm.Result
+import com.google.android.accessibility.utils.SharedPreferencesUtils
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class AlarmRecurrenceEngineTest {
+  private val context: Context = RuntimeEnvironment.getApplication()
+  private val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+  private val manager = context.getSystemService(AlarmManager::class.java)
+  private var sounds = 0
+  private val engine = CountdownAlarmEngine(context, { _, _ -> }) { sounds++ }
+  private val countdown =
+    Request("Tea", Mode.COUNTDOWN, durationMillis = 600_000L, ringCount = 2, intervalMinutes = 5)
+
+  @Before fun setup() {
+    prefs.edit().clear().commit()
+    ShadowAlarmManager.setCanScheduleExactAlarms(true)
+    engine.start()
+  }
+
+  @After fun stop() {
+    engine.stop()
+    prefs.edit().clear().commit()
+    ShadowAlarmManager.setCanScheduleExactAlarms(false)
+  }
+
+  private fun tick() {
+    context.sendBroadcast(
+      Intent(AlarmClockIntents.action(context, AlarmClockIntents.ACTION_COUNTDOWN_ALARM))
+        .setPackage(context.packageName))
+    shadowOf(Looper.getMainLooper()).idle()
+  }
+
+  private fun dueNow() {
+    val entry = CountdownAlarm.alarms(context).single()
+    CountdownAlarm.save(context, listOf(entry.copy(deadlineMillis = System.currentTimeMillis() - 1)))
+    tick()
+  }
+
+  @Test fun deniedInvalidAndDetachedNeverCreateAnAlarm() {
+    assertEquals(Result.INVALID, engine.add(countdown.copy(ringCount = 11)))
+    ShadowAlarmManager.setCanScheduleExactAlarms(false)
+    assertEquals(Result.EXACT_PERMISSION_REQUIRED, engine.add(countdown.copy(mode = Mode.DAILY)))
+    assertEquals(Result.EXACT_PERMISSION_REQUIRED, engine.add(countdown))
+    assertTrue(CountdownAlarm.alarms(context).isEmpty())
+    assertNull(manager.nextAlarmClock)
+    engine.stop()
+    assertEquals(Result.UNAVAILABLE, engine.add(countdown))
+  }
+
+  @Test fun deniedNewRequestKeepsPriorAlarmAndRegrantRestoresItsDeadline() {
+    assertEquals(Result.EXACT, engine.add(countdown))
+    val entry = CountdownAlarm.alarms(context).single()
+    engine.stop()
+    ShadowAlarmManager.setCanScheduleExactAlarms(false)
+    engine.start()
+    assertNull(manager.nextAlarmClock)
+    assertEquals(Result.EXACT_PERMISSION_REQUIRED, engine.add(countdown.copy(name = "Denied")))
+    assertEquals(listOf(entry), CountdownAlarm.alarms(context))
+    ShadowAlarmManager.setCanScheduleExactAlarms(true)
+    context.sendBroadcast(Intent(AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED)
+      .setPackage(context.packageName))
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(entry.deadlineMillis, manager.nextAlarmClock!!.triggerTime)
+  }
+
+  @Test fun legacyJsonSurvivesNewAlarmAndNewAlarmKeepsItsOwnCount() {
+    val deadline = System.currentTimeMillis() + 3_600_000L
+    prefs.edit().putString(CountdownAlarm.KEY_REPEATS, "4")
+      .putString(CountdownAlarm.KEY_ALARMS,
+        """[{"id":10,"name":"Legacy","duration":3600000,"deadline":$deadline}]""").commit()
+    assertEquals(Result.EXACT, engine.add(countdown))
+    val (new, old) = CountdownAlarm.alarms(context)
+    assertEquals(2, new.ringCount)
+    assertEquals(5, new.intervalMinutes)
+    assertEquals(4, old.ringCount)
+    assertTrue(old.legacy)
+    assertEquals(deadline, old.deadlineMillis)
+    assertEquals(new.deadlineMillis, manager.nextAlarmClock!!.triggerTime)
+    engine.cancel(new.id)
+    assertEquals(listOf(old), CountdownAlarm.alarms(context))
+    assertEquals(deadline, manager.nextAlarmClock!!.triggerTime)
+  }
+
+  @Test fun minuteGapSurvivesReconnectAndCanBeCancelledBetweenRings() {
+    assertEquals(Result.EXACT, engine.add(countdown))
+    val before = System.currentTimeMillis()
+    dueNow()
+    assertEquals(1, sounds)
+    val pending = CountdownAlarm.alarms(context).single()
+    assertEquals(1, pending.remainingRings)
+    assertTrue(pending.deadlineMillis in (before + 300_000L)..(System.currentTimeMillis() + 300_000L))
+    assertEquals(pending.deadlineMillis, manager.nextAlarmClock!!.triggerTime)
+    engine.stop()
+    assertNull(manager.nextAlarmClock)
+    engine.start()
+    assertEquals(pending.deadlineMillis, manager.nextAlarmClock!!.triggerTime)
+    tick()
+    assertEquals(1, sounds)
+    engine.cancel(pending.id)
+    tick()
+    assertEquals(1, sounds)
+    assertTrue(CountdownAlarm.alarms(context).isEmpty())
+    assertNull(manager.nextAlarmClock)
+  }
+
+  @Test fun twoRingsStopAndOneRingDoesNotArmAGap() {
+    engine.add(countdown)
+    dueNow()
+    dueNow()
+    assertEquals(2, sounds)
+    assertTrue(CountdownAlarm.alarms(context).isEmpty())
+    assertNull(manager.nextAlarmClock)
+    engine.add(countdown.copy(ringCount = 1))
+    dueNow()
+    assertEquals(3, sounds)
+    assertNull(manager.nextAlarmClock)
+  }
+
+  @Test fun calendarMaskSurvivesReloadAndLateSlotSkipsToTheFuture() {
+    val request = Request("School", Mode.CUSTOM, hour = 7, minute = 45,
+      daysMask = 0b0011111, ringCount = 10, intervalMinutes = 120)
+    assertEquals(Result.EXACT, engine.add(request))
+    val entry = CountdownAlarm.alarms(context).single()
+    assertEquals(request, entry.request())
+    engine.stop()
+    CountdownAlarm.save(context, listOf(entry.copy(deadlineMillis = System.currentTimeMillis() - 86_400_000L)))
+    engine.start()
+    assertEquals(0, sounds)
+    val next = CountdownAlarm.alarms(context).single()
+    assertEquals(request, next.request())
+    assertTrue(next.deadlineMillis > System.currentTimeMillis())
+    assertEquals(next.deadlineMillis, manager.nextAlarmClock!!.triggerTime)
+    engine.cancel(next.id)
+    assertNull(manager.nextAlarmClock)
+  }
+}

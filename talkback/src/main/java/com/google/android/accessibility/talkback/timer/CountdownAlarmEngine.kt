@@ -31,17 +31,19 @@ import androidx.annotation.MainThread
 import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.notifications.AlarmClockIntents
+import com.google.android.accessibility.talkback.timer.CountdownAlarm.Entry
+import com.google.android.accessibility.talkback.timer.CountdownAlarm.Mode
+import com.google.android.accessibility.talkback.timer.CountdownAlarm.Request
+import com.google.android.accessibility.talkback.timer.CountdownAlarm.Result
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.output.VibrationIntensity
+import java.time.ZoneId
+import java.util.Locale
 
 /**
- * Runs the countdown alarms. The pending alarms are persisted (see [CountdownAlarm]) and only
- * the soonest is armed, as one system alarm clock; when it fires, every alarm that has fallen
- * due rings: its sound, vibration and name, repeated the number of times the settings choose,
- * then it stops on its own. An alarm whose moment passed while the phone was off or SandFly
- * was not running is not dropped either: it rings as soon as the engine next starts. Because
- * the state is in the device-protected preferences and the engine starts before the first
- * unlock, an alarm can ring at the lock screen too.
+ * One immutable PendingIntent points at the soonest individual ring. The direct-boot-aware
+ * service reattaches this engine and re-arms saved entries on connection. Only old countdowns
+ * use the six-second in-process repeat queue; minute intervals never keep the phone awake.
  */
 class CountdownAlarmEngine(
   private val context: Context,
@@ -61,20 +63,29 @@ class CountdownAlarmEngine(
     object : BroadcastReceiver() {
       override fun onReceive(receiverContext: Context, intent: Intent) {
         when (intent.action) {
-          alarmAction(), Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
-            fireDue()
-            schedule()
-          }
-          AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> schedule()
+          alarmAction() -> reconcile(resetClock = false)
+          Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+          AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED ->
+            reconcile(resetClock = true)
         }
       }
     }
   private var started = false
+  private var saving = false
 
   private val settingsListener =
     SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-      if (key == CountdownAlarm.KEY_ALARMS) schedule()
+      if (started && !saving && (key == null || key == CountdownAlarm.KEY_ALARMS)) schedule()
     }
+
+  private fun persist(entries: List<Entry>) {
+    saving = true
+    try {
+      CountdownAlarm.save(context, entries)
+    } finally {
+      saving = false
+    }
+  }
 
   /** The alarms waiting their turn to ring, soonest first. */
   private val ringQueue = ArrayDeque<CountdownAlarm.Entry>()
@@ -113,8 +124,7 @@ class CountdownAlarmEngine(
       ContextCompat.RECEIVER_NOT_EXPORTED,
     )
     prefs.registerOnSharedPreferenceChangeListener(settingsListener)
-    fireDue()
-    schedule()
+    reconcile(resetClock = true)
   }
 
   @MainThread
@@ -144,42 +154,74 @@ class CountdownAlarmEngine(
     )
   }
 
-  /** Cancels the alarm with [id] and confirms it in the alarm's voice. */
+  /** Check exact access and arm the earliest time before accepting the new request. */
+  @MainThread
+  fun add(request: Request): Result {
+    if (!started || alarms == null) return Result.UNAVAILABLE
+    val now = System.currentTimeMillis()
+    val existing = CountdownAlarm.alarms(context)
+    val id = maxOf(now, (existing.maxOfOrNull { it.id } ?: 0L) + 1)
+    val entry = AlarmSchedule.first(request, id, now, ZoneId.systemDefault()) ?: return Result.INVALID
+    if (!canSchedule()) return Result.EXACT_PERMISSION_REQUIRED
+    val pending = existing + entry
+    val result = arm(alarms, pending.minOf { it.deadlineMillis }, legacy = false)
+    if (result == Result.EXACT) persist(pending)
+    return result
+  }
+
+  /** Cancels all future occurrences and in-progress repeats with the same id. */
   @MainThread
   fun cancel(id: Long) {
-    val entry = CountdownAlarm.alarms(context).firstOrNull { it.id == id } ?: return
-    CountdownAlarm.remove(context, id)
+    val entries = CountdownAlarm.alarms(context)
+    val entry = entries.firstOrNull { it.id == id } ?: ringQueue.firstOrNull { it.id == id }
+      ?: return
+    val current = ringQueue.firstOrNull()?.id == id
+    ringQueue.removeAll { it.id == id }
+    if (current) {
+      handler.removeCallbacks(repeatStep)
+      repeatsLeft = 0
+      startNextRing()
+    }
+    persist(entries.filterNot { it.id == id })
     schedule()
     say(
       if (entry.name.isNotEmpty())
         context.getString(R.string.countdown_alarm_cancelled_named, entry.name)
-      else
-        context.getString(
-          R.string.countdown_alarm_cancelled,
-          Stopwatch.formatElapsed(context, entry.durationMillis),
-        ),
+      else context.getString(R.string.countdown_alarm_cancelled, label(entry)),
       false,
     )
   }
 
-  /** Arms the soonest alarm still to come; one that is already due is left to [fireDue]. */
-  private fun schedule() {
-    val alarms = alarms ?: return
-    cancelAlarm(alarms)
-    val now = System.currentTimeMillis()
-    val next = CountdownAlarm.alarms(context).firstOrNull { it.deadlineMillis > now } ?: return
-    set(alarms, next.deadlineMillis)
+  private fun label(entry: Entry): String =
+    if (entry.mode == Mode.COUNTDOWN) Stopwatch.formatElapsed(context, entry.durationMillis)
+    else String.format(Locale.getDefault(), "%02d:%02d", entry.hour, entry.minute)
+
+  private fun canSchedule(): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms?.canScheduleExactAlarms() == true
+
+  private fun schedule(entries: List<Entry> = CountdownAlarm.alarms(context)) {
+    val manager = alarms ?: return
+    val exact = canSchedule()
+    val next = entries.filter { it.legacy || exact }.minByOrNull { it.deadlineMillis }
+    if (next == null) {
+      cancelAlarm(manager)
+    } else {
+      arm(manager, next.deadlineMillis, next.legacy)
+    }
   }
 
-  private fun set(alarms: AlarmManager, at: Long) {
+  private fun arm(manager: AlarmManager, at: Long, legacy: Boolean): Result {
     val pending = AlarmClockIntents.alarm(context, AlarmClockIntents.ACTION_COUNTDOWN_ALARM)
-    try {
-      alarms.setAlarmClock(
-        AlarmManager.AlarmClockInfo(at, AlarmClockIntents.showSettings(context)),
-        pending,
-      )
+    return try {
+      manager.setAlarmClock(
+        AlarmManager.AlarmClockInfo(at, AlarmClockIntents.showSettings(context)), pending)
+      Result.EXACT
     } catch (e: SecurityException) {
-      alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+      // Only pre-existing duration-only alarms had permission to fall back to inexact delivery.
+      if (legacy) runCatching { manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending) }
+      Result.EXACT_PERMISSION_REQUIRED
+    } catch (e: IllegalStateException) {
+      Result.UNAVAILABLE
     }
   }
 
@@ -190,14 +232,30 @@ class CountdownAlarmEngine(
   private fun alarmAction(): String =
     AlarmClockIntents.action(context, AlarmClockIntents.ACTION_COUNTDOWN_ALARM)
 
-  /** Rings every alarm whose moment has come, and takes it off the list. */
-  private fun fireDue() {
+  /** Save the next state once, before speaking, so a duplicate broadcast cannot replay it. */
+  private fun reconcile(resetClock: Boolean) {
+    if (!started) return
     val now = System.currentTimeMillis()
-    val due = CountdownAlarm.alarms(context).filter { it.deadlineMillis <= now }
-    if (due.isEmpty()) return
-    for (entry in due) CountdownAlarm.remove(context, entry.id)
-    ringQueue.addAll(due)
-    if (repeatsLeft <= 0) startNextRing()
+    val zone = ZoneId.systemDefault()
+    val entries = CountdownAlarm.alarms(context)
+    val pending = mutableListOf<Entry>()
+    val due = mutableListOf<Entry>()
+    val exact = canSchedule()
+    for (entry in entries) {
+      if (!entry.legacy && !exact) {
+        pending += entry
+        continue
+      }
+      val step = AlarmSchedule.step(entry, now, zone, resetClock)
+      step.pending?.let { pending += it }
+      if (step.ring) due += entry
+    }
+    if (pending != entries) persist(pending)
+    schedule(pending)
+    for (entry in due) {
+      if (entry.legacy) ringQueue.addLast(entry) else ringOnce(entry)
+    }
+    if (ringQueue.isNotEmpty() && repeatsLeft <= 0) startNextRing()
   }
 
   private fun startNextRing() {
@@ -219,7 +277,7 @@ class CountdownAlarmEngine(
       else
         context.getString(
           R.string.countdown_alarm_fired,
-          Stopwatch.formatElapsed(context, entry.durationMillis),
+          label(entry),
         ),
       false,
     )

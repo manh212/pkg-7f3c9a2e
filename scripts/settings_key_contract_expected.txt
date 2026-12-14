@@ -240,7 +240,6 @@ pref_commands_results
 pref_continue_reading_screen_off
 pref_copy_diagnostics
 pref_countdown_alarm_audio_stream
-pref_countdown_alarm_repeats
 pref_countdown_alarm_screen
 pref_countdown_alarm_sound
 pref_countdown_alarm_sound_choice

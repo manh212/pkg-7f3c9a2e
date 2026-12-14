@@ -274,13 +274,49 @@
     <string name="countdown_alarm_running_category">Báo thức đang chạy</string>
     <string name="countdown_alarm_none_running">Không có báo thức nào đang chạy</string>
     <string name="countdown_alarm_remaining">Còn <xliff:g id="remaining" example="12 phút 30 giây">%1$s</xliff:g></string>
-    <string name="countdown_alarm_repeats_title">Số lần kêu khi đến giờ</string>
-    <string-array name="countdown_alarm_repeats_entries">
-        <item>1 lần</item>
-        <item>2 lần</item>
-        <item>3 lần</item>
-        <item>4 lần</item>
-        <item>5 lần</item>
+    <string name="alarm_editor_schedule">Lịch báo</string>
+    <string name="alarm_editor_weekly_day">Thứ trong tuần</string>
+    <string name="alarm_editor_custom_days">Các ngày trong tuần</string>
+    <string name="alarm_editor_select_days">Chọn ngày</string>
+    <string name="alarm_editor_month_day">Ngày trong tháng</string>
+    <string name="alarm_editor_month_skip">Bỏ qua tháng không có ngày này.</string>
+    <string name="alarm_editor_hour">Giờ (0–23)</string>
+    <string name="alarm_editor_minute">Phút (0–59)</string>
+    <string name="alarm_editor_count">Số lần kêu</string>
+    <string name="alarm_editor_interval">Khoảng cách giữa các lần kêu</string>
+    <string name="alarm_editor_gap_minutes">Số phút giữa các lần kêu (1–120)</string>
+    <string name="alarm_editor_custom">Tùy chỉnh</string>
+    <string name="alarm_editor_invalid_gap">Nhập khoảng cách từ 1 đến 120 phút.</string>
+    <string name="alarm_editor_invalid_clock">Nhập giờ từ 0 đến 23 và phút từ 0 đến 59.</string>
+    <string name="alarm_editor_invalid_days">Chọn ít nhất một ngày trong tuần.</string>
+    <string name="alarm_editor_invalid">Kiểm tra lại lịch báo và khoảng cách giữa các lần kêu.</string>
+    <string name="alarm_editor_unavailable">Chưa lưu báo thức. Hãy bật Meridian và thử lại.</string>
+    <string name="alarm_editor_permission">Chưa lưu báo thức. Hãy cho phép báo thức và lời nhắc, rồi chọn Thêm lần nữa.</string>
+    <string name="alarm_editor_settings">Mở cài đặt quyền báo thức</string>
+    <string name="alarm_editor_success">Đã đặt báo thức: %1$s</string>
+    <string name="alarm_editor_monthly">Hằng tháng vào ngày %1$d</string>
+    <string name="alarm_editor_times">Số lần kêu: %1$d</string>
+    <string name="alarm_editor_legacy">Cách nhau 6 giây</string>
+    <string name="alarm_editor_one_minute">1 phút</string>
+    <string name="alarm_editor_minutes">%1$d phút</string>
+    <string name="alarm_editor_gap">Cách nhau %1$s</string>
+    <string name="alarm_editor_choice">%1$s: %2$s</string>
+    <string name="alarm_editor_rings_remaining">Còn %1$d trên %2$d lần kêu</string>
+    <string-array name="alarm_editor_modes">
+        <item>Đếm ngược</item>
+        <item>Hằng ngày</item>
+        <item>Hằng tuần</item>
+        <item>Hằng tháng</item>
+        <item>Tùy chọn ngày trong tuần</item>
+    </string-array>
+    <string-array name="alarm_editor_weekdays">
+        <item>Thứ Hai</item>
+        <item>Thứ Ba</item>
+        <item>Thứ Tư</item>
+        <item>Thứ Năm</item>
+        <item>Thứ Sáu</item>
+        <item>Thứ Bảy</item>
+        <item>Chủ nhật</item>
     </string-array>
     <string name="countdown_alarm_sound_title">Âm thanh</string>
     <string name="timer_sound_choice_title">Chọn âm thanh</string>

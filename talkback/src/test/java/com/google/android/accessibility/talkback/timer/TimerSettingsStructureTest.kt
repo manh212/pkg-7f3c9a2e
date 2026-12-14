@@ -107,12 +107,11 @@ class TimerSettingsStructureTest {
   }
 
   @Test
-  fun countdownAlarmScreen_hasRepeatsSoundVibrationAndItsOwnVoice() {
+  fun alarmSettings_haveSoundVibrationAndVoice_butNoSharedRingCount() {
     val rows = rowsOf(R.xml.countdown_alarm_preferences)
 
     assertEquals(
       listOf(
-        "pref_countdown_alarm_repeats",
         "pref_countdown_alarm_sound",
         "pref_countdown_alarm_sound_choice",
         "pref_countdown_alarm_vibration",

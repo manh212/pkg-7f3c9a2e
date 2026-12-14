@@ -395,6 +395,12 @@ object NotificationReader {
     countdown?.add(name, durationMillis)
   }
 
+  /** The editor displays the result, including a missing exact-alarm permission. */
+  @JvmStatic
+  @MainThread
+  fun addCountdownAlarm(request: CountdownAlarm.Request): CountdownAlarm.Result =
+    countdown?.add(request) ?: CountdownAlarm.Result.UNAVAILABLE
+
   /** Cancels the countdown alarm with [id] and confirms it in the alarm's voice. */
   @JvmStatic
   @MainThread

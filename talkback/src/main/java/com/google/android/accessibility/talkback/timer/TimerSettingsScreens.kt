@@ -187,9 +187,6 @@ class CountdownAlarmSettingsFragment :
     super.onCreatePreferences(savedInstanceState, rootKey)
     val prefs = SharedPreferencesUtils.getSharedPreferences(requireContext())
     findPreference<Preference>(TimerSounds.Slot.COUNTDOWN.key)?.let { soundChooser.bind(it) }
-    findPreference<ListPreference>(CountdownAlarm.KEY_REPEATS)?.let {
-      it.value = CountdownAlarm.repeats(requireContext()).toString()
-    }
     bindVoiceChoice(TimerSpeechSettings.KEY_COUNTDOWN_PROFILE) {
       TimerSpeechSettings.countdownProfileId(it)
     }
@@ -228,17 +225,12 @@ class CountdownAlarmSettingsFragment :
       return
     }
     for (entry in running) {
-      val label =
-        entry.name.ifEmpty { Stopwatch.formatElapsed(context, entry.durationMillis) }
+      val label = AlarmLabels.title(context, entry)
       category.addPreference(
         Preference(context).apply {
           isPersistent = false
           title = label
-          summary =
-            getString(
-              R.string.countdown_alarm_remaining,
-              Stopwatch.formatElapsed(context, entry.deadlineMillis - now),
-            )
+          summary = AlarmLabels.summary(context, entry, now)
           setOnPreferenceClickListener {
             AlertDialog.Builder(context)
               .setMessage(getString(R.string.countdown_alarm_cancel_confirm, label))

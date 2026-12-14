@@ -484,45 +484,72 @@
     <!-- Said by the speak-elapsed action when the stopwatch is not running. -->
     <string name="stopwatch_not_running">The stopwatch is not running</string>
     <!-- Setting screen of the countdown alarms. -->
-    <string name="countdown_alarm_title">Countdown alarm</string>
+    <string name="countdown_alarm_title">Alarm</string>
     <!-- Action: opens the dialog that adds a countdown alarm. -->
-    <string name="shortcut_add_countdown_alarm">Add countdown alarm</string>
+    <string name="shortcut_add_countdown_alarm">Add alarm</string>
     <!-- Action: opens the list of the countdown alarms still to fire, to hear or cancel them. -->
-    <string name="shortcut_show_countdown_alarms">Running countdown alarms</string>
+    <string name="shortcut_show_countdown_alarms">Running alarms</string>
     <!-- Heading: the countdown alarms still to fire. -->
     <string name="countdown_alarm_running_category">Running alarms</string>
     <!-- Shown, and said by the running-alarms action, when no countdown alarm is running. -->
-    <string name="countdown_alarm_none_running">No countdown alarm is running</string>
+    <string name="countdown_alarm_none_running">No alarms are running</string>
     <!-- Summary of a running alarm: how long is left before it fires. -->
     <string name="countdown_alarm_remaining">Time left: <xliff:g id="remaining" example="12 minutes 30 seconds">%1$s</xliff:g></string>
-    <!-- Setting: how many times a firing countdown alarm repeats before it stops. -->
-    <string name="countdown_alarm_repeats_title">Repeat when it fires</string>
-    <!-- Choices of the repeat setting. -->
-    <string-array name="countdown_alarm_repeats_entries">
-        <item>Once</item>
-        <item>Twice</item>
-        <item>3 times</item>
-        <item>4 times</item>
-        <item>5 times</item>
+    <string name="alarm_editor_schedule">Schedule</string>
+    <string name="alarm_editor_weekly_day">Day of the week</string>
+    <string name="alarm_editor_custom_days">Days of the week</string>
+    <string name="alarm_editor_select_days">Choose days</string>
+    <string name="alarm_editor_month_day">Day of month</string>
+    <string name="alarm_editor_month_skip">Months without this day are skipped.</string>
+    <string name="alarm_editor_hour">Hour (0–23)</string>
+    <string name="alarm_editor_minute">Minute (0–59)</string>
+    <string name="alarm_editor_count">Number of rings</string>
+    <string name="alarm_editor_interval">Time between rings</string>
+    <string name="alarm_editor_gap_minutes">Minutes between rings (1–120)</string>
+    <string name="alarm_editor_custom">Custom</string>
+    <string name="alarm_editor_invalid_gap">Enter a ring interval from 1 to 120 minutes.</string>
+    <string name="alarm_editor_invalid_clock">Enter an hour from 0 to 23 and minutes from 0 to 59.</string>
+    <string name="alarm_editor_invalid_days">Choose at least one day of the week.</string>
+    <string name="alarm_editor_invalid">Check the schedule and the time between rings.</string>
+    <string name="alarm_editor_unavailable">Alarm not saved. Turn on Meridian and try again.</string>
+    <string name="alarm_editor_permission">Alarm not saved. Allow alarms and reminders, then tap Add again.</string>
+    <string name="alarm_editor_settings">Open alarm permission settings</string>
+    <string name="alarm_editor_success">Alarm set: %1$s</string>
+    <string name="alarm_editor_monthly">Monthly on day %1$d</string>
+    <string name="alarm_editor_times">Rings: %1$d</string>
+    <string name="alarm_editor_legacy">6 seconds apart</string>
+    <string name="alarm_editor_one_minute">1 minute</string>
+    <string name="alarm_editor_minutes">%1$d minutes</string>
+    <string name="alarm_editor_gap">Interval: %1$s</string>
+    <string name="alarm_editor_choice">%1$s: %2$s</string>
+    <string name="alarm_editor_rings_remaining">Rings left: %1$d of %2$d</string>
+    <string-array name="alarm_editor_modes">
+        <item>Countdown</item>
+        <item>Daily</item>
+        <item>Weekly</item>
+        <item>Monthly</item>
+        <item>Choose weekdays</item>
     </string-array>
-    <string-array name="countdown_alarm_repeats_values" translatable="false">
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
+    <string-array name="alarm_editor_weekdays">
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
     </string-array>
-    <!-- Switch: a sound is played when a countdown alarm fires. -->
+    <!-- Switch: a sound is played when an alarm fires. -->
     <string name="countdown_alarm_sound_title">Sound</string>
     <string name="timer_sound_choice_title">Choose sound</string>
     <!-- Switch: the phone vibrates when a countdown alarm fires. -->
     <string name="countdown_alarm_vibration_title">Vibration</string>
     <!-- Heading: the countdown alarm's own voice profile and audio stream. -->
-    <string name="countdown_alarm_speech_category">Countdown alarm voice and audio stream</string>
+    <string name="countdown_alarm_speech_category">Alarm voice and audio stream</string>
     <!-- Setting: the voice profile the countdown alarm speaks with. -->
-    <string name="countdown_alarm_voice_title">Countdown alarm voice profile</string>
+    <string name="countdown_alarm_voice_title">Alarm voice profile</string>
     <!-- Setting: the audio stream the countdown alarm speaks on. -->
-    <string name="countdown_alarm_stream_title">Countdown alarm audio stream</string>
+    <string name="countdown_alarm_stream_title">Alarm audio stream</string>
     <!-- Field of the add dialog: the alarm's name, which it says when it fires. -->
     <string name="countdown_alarm_name_title">Alarm name (optional)</string>
     <!-- Field of the add dialog: the hours of the countdown. -->

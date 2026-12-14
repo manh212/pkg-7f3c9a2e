@@ -18,12 +18,8 @@ package com.google.android.accessibility.talkback.timer
 
 import android.content.Context
 import android.content.Intent
-import android.text.InputType
-import android.view.View
 import android.view.WindowManager
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.notifications.NotificationReader
@@ -33,14 +29,9 @@ import com.google.android.accessibility.utils.output.SpeechController
 import com.google.android.accessibility.utils.output.SpeechController.SpeakOptions
 import com.google.android.accessibility.utils.output.SpeechControllerImpl
 
-/**
- * The countdown alarms' two dialogs, opened by their assignable actions from anywhere: one
- * adds an alarm — a name and an exact number of hours, minutes and seconds, typed in — and
- * one lists the alarms still to fire so each can be cancelled without opening the settings.
- */
+/** Add or cancel a countdown or recurring alarm from an assigned action. */
 object CountdownAlarmDialogs {
 
-  /** Opens the add dialog: a name field, then hours, minutes and seconds typed as numbers. */
   @JvmStatic
   fun showAdd(context: Context, speaker: SpeechControllerImpl?, eventId: EventId) {
     val launched =
@@ -61,33 +52,32 @@ object CountdownAlarmDialogs {
     speaker: SpeechControllerImpl?,
     eventId: EventId,
   ): AlertDialog {
-    val layout = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    val padding = (24 * context.resources.displayMetrics.density).toInt()
-    layout.setPadding(padding, padding / 2, padding, 0)
-    val name = field(context, layout, R.string.countdown_alarm_name_title, InputType.TYPE_CLASS_TEXT)
-    val hours =
-      field(context, layout, R.string.countdown_alarm_hours_title, InputType.TYPE_CLASS_NUMBER)
-    val minutes =
-      field(context, layout, R.string.countdown_alarm_minutes_title, InputType.TYPE_CLASS_NUMBER)
-    val seconds =
-      field(context, layout, R.string.countdown_alarm_seconds_title, InputType.TYPE_CLASS_NUMBER)
+    val form = AlarmForm(context)
     val dialog =
       AlertDialog.Builder(context)
-        .setTitle(R.string.countdown_alarm_title)
-        .setView(layout)
+        .setTitle(R.string.shortcut_add_countdown_alarm)
+        .setView(form.view)
         .setNegativeButton(android.R.string.cancel, null)
         .setPositiveButton(R.string.countdown_alarm_add, null)
         .create()
     dialog.setOnShowListener {
-      name.requestFocus()
+      form.name.requestFocus()
       dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-        val totalSeconds =
-          durationSeconds(hours.text.toString(), minutes.text.toString(), seconds.text.toString())
-        if (totalSeconds == null) {
-          speak(context, speaker, eventId, R.string.countdown_alarm_invalid)
-        } else {
-          NotificationReader.addCountdownAlarm(name.text.toString(), totalSeconds * 1000L)
+        val request = form.submit { NotificationReader.addCountdownAlarm(it) }
+        if (request != null) {
+          val confirmation = AlarmLabels.confirmation(context, request)
           dialog.dismiss()
+          if (speaker == null) {
+            Toast.makeText(context, confirmation, Toast.LENGTH_LONG).show()
+          } else {
+            speaker.speak(
+              confirmation,
+              eventId,
+              SpeakOptions.create()
+                .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
+                .setFlags(FeedbackItem.FLAG_NO_HISTORY or FeedbackItem.FLAG_FORCE_FEEDBACK_ALL),
+            )
+          }
         }
       }
     }
@@ -110,14 +100,7 @@ object CountdownAlarmDialogs {
     val labels =
       running
         .map { entry ->
-          val label =
-            entry.name.ifEmpty { Stopwatch.formatElapsed(context, entry.durationMillis) }
-          label +
-            ", " +
-            context.getString(
-              R.string.countdown_alarm_remaining,
-              Stopwatch.formatElapsed(context, entry.deadlineMillis - now),
-            )
+          AlarmLabels.title(context, entry) + ", " + AlarmLabels.summary(context, entry, now)
         }
         .toTypedArray()
     val listDialog =
@@ -125,8 +108,7 @@ object CountdownAlarmDialogs {
         .setTitle(R.string.countdown_alarm_running_category)
         .setItems(labels) { _, which ->
           val entry = running[which]
-          val label =
-            entry.name.ifEmpty { Stopwatch.formatElapsed(context, entry.durationMillis) }
+          val label = AlarmLabels.title(context, entry)
           val confirmDialog =
             AlertDialog.Builder(context)
               .setMessage(context.getString(R.string.countdown_alarm_cancel_confirm, label))
@@ -167,29 +149,6 @@ object CountdownAlarmDialogs {
   private fun showOverlay(dialog: AlertDialog) {
     dialog.window?.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
     dialog.show()
-  }
-
-  private fun field(
-    context: Context,
-    layout: LinearLayout,
-    labelResource: Int,
-    inputType: Int,
-  ): EditText {
-    val edit =
-      EditText(context).apply {
-        id = View.generateViewId()
-        this.inputType = inputType
-        isSingleLine = true
-      }
-    layout.addView(
-      TextView(context).apply {
-        text = context.getString(labelResource)
-        labelFor = edit.id
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-      }
-    )
-    layout.addView(edit)
-    return edit
   }
 
   private fun speak(
