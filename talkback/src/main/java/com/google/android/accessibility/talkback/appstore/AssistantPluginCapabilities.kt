@@ -194,6 +194,10 @@ internal object AssistantPluginCapabilities {
   }
 
   @JvmStatic
+  fun listenIfReady(onResult: Consumer<String?>): Runnable? =
+    SandflyDictation.instance?.listenIfReady { text -> mainHandler.post { onResult.accept(text) } }
+
+  @JvmStatic
   fun listenForSpeech(onResult: Consumer<String?>): Boolean =
     SandflyDictation.listen { text -> mainHandler.post { onResult.accept(text) } }
 

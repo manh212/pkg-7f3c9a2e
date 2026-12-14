@@ -22,6 +22,11 @@ object PluginCommands {
   const val PREFIX_CMD = "PLUGIN_CMD:"
 
   private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+  internal fun needsInput(pluginId: String): Boolean = pluginId != "meridian_lyrics"
+
+  private val lyricsExecutor = Executors.newSingleThreadExecutor { runnable ->
+    Thread(runnable, "meridian-lyric-command").apply { isDaemon = true }
+  }
   private val commandExecutor =
     Executors.newCachedThreadPool { runnable ->
       Thread(runnable, "meridian-plugin-cmd").apply { isDaemon = true }
@@ -143,9 +148,11 @@ object PluginCommands {
         return true
       }
       val appContext = context.applicationContext ?: context
-      val clipboardText = runCatching { readClipboardText(appContext) }.getOrNull()
+      val input = needsInput(pluginId)
+      val clipboardText = if (input) runCatching { readClipboardText(appContext) }.getOrNull() else null
+      val executor = if (input) commandExecutor else lyricsExecutor
       val failMsg = appContext.getString(R.string.plugin_app_load_failed)
-      commandExecutor.execute {
+      executor.execute {
         val innerFuture =
           commandExecutor.submit<String?> {
             val manifest = PluginManager.readManifest(appContext, pluginId) ?: return@submit null
@@ -157,7 +164,7 @@ object PluginCommands {
             val host =
               loaded.getDeclaredConstructor().newInstance() as? PluginCommandHost
                 ?: return@submit null
-            host.execute(appContext, focusedText, clipboardText)?.trim()
+            host.execute(appContext, if (input) focusedText else null, clipboardText)?.trim()
           }
         val output =
           try {
