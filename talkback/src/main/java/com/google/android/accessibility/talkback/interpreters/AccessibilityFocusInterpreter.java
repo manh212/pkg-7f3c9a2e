@@ -241,6 +241,10 @@ public class AccessibilityFocusInterpreter
     return focusProcessorForTapAndTouchExploration.onTouchExplorationAction(action, eventId);
   }
 
+  public void cancelDirectKeyboardTouch(long eventTime, int removedWindowId) {
+    focusProcessorForTapAndTouchExploration.cancelDirectKeyboardTouch(eventTime, removedWindowId);
+  }
+
   public void onDirectKeyboardTouchDown() {
     focusProcessorForTapAndTouchExploration.onDirectKeyboardTouchDown();
   }

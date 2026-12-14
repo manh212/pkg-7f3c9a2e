@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.focusmanagement;
 
+import static android.view.accessibility.AccessibilityEvent.TYPE_TOUCH_INTERACTION_END;
 import static android.view.accessibility.AccessibilityEvent.TYPE_TOUCH_INTERACTION_START;
 import static androidx.core.view.accessibility.AccessibilityWindowInfoCompat.TYPE_INPUT_METHOD;
 import static com.google.android.accessibility.talkback.Interpretation.Touch.Action.CONTINUED_GESTURE_TOUCH_START;
@@ -34,6 +35,7 @@ import static com.google.android.accessibility.utils.Performance.EVENT_TYPE_ACCE
 import static com.google.android.accessibility.utils.output.SpeechController.UTTERANCE_GROUP_KEYBOARD;
 
 import android.content.Context;
+import android.os.Looper;
 import android.os.Message;
 import android.os.SystemClock;
 import android.view.ViewConfiguration;
@@ -195,6 +197,12 @@ public class FocusProcessorForTapAndTouchExploration {
   // framework's own touch interaction end, which arrives later, must not type the key again.
   private boolean touchEndConsumed = false;
 
+  // A hover exit also occurs between keys, including a brief exit and return to the same
+  // virtual key. Only an Android interaction end can commit a mode-5 keyboard target.
+  private long directTouchStart = -1;
+  private int directImeWindowId = -1;
+  private boolean directKeyboardTarget;
+
   private long touchInteractionStartTime;
   private long lastDirectKeyboardTouchDown = -1;
   private @Nullable EventId pendingKeyboardSpeechInterrupt;
@@ -270,6 +278,11 @@ public class FocusProcessorForTapAndTouchExploration {
     cancelPendingKeyboardSpeechInterrupt();
 
     touchInteractionStartTime = SystemClock.uptimeMillis();
+    if (typingMethod == SINGLE_TAP_TO_TYPE && eventId != null
+        && eventId.getEventType() == EVENT_TYPE_ACCESSIBILITY
+        && eventId.getEventSubtype() == TYPE_TOUCH_INTERACTION_START) {
+      directTouchStart = eventId.getEventTimeMs();
+    }
 
     interpretationReceiver.input(eventId, null, Interpretation.TouchInteraction.create(true));
     requestSpeechInterruptAtTouchStart(eventId, TOUCH_START);
@@ -327,6 +340,14 @@ public class FocusProcessorForTapAndTouchExploration {
 
   /** Resets the cached information of the current touch interaction. */
   private void reset() {
+    if (typingMethod == SINGLE_TAP_TO_TYPE) {
+      postDelayHandler.cancelEarlyTouchEnd();
+      postDelayHandler.cancelLongPress();
+      postDelayHandler.cancelRefocusTimeout();
+      directTouchStart = -1;
+      directImeWindowId = -1;
+      directKeyboardTarget = false;
+    }
     lastFocusableNodeBeingTouched = null;
 
     hasHoveredEnterNode = false;
@@ -384,6 +405,50 @@ public class FocusProcessorForTapAndTouchExploration {
     return null;
   }
 
+  /** An aborted gesture or removed IME must not click a stale key on a later end. */
+  public void cancelDirectKeyboardTouch(long eventTime, int removedWindowId) {
+    if (Looper.myLooper() != postDelayHandler.getLooper()) {
+      postDelayHandler.post(() -> cancelDirectKeyboardTouch(eventTime, removedWindowId));
+      return;
+    }
+    if (typingMethod != SINGLE_TAP_TO_TYPE || directTouchStart < 0
+        || (eventTime > 0 && eventTime < directTouchStart)
+        || (removedWindowId >= 0 && removedWindowId != directImeWindowId)) {
+      return;
+    }
+    directTouchStart = -1;
+    if (directKeyboardTarget) {
+      reset();
+      mayBeSingleTap = false;
+      mayBeLiftToType = false;
+    }
+  }
+
+  /** Called after resolving the actual key. Do not inherit a gesture across an IME restart. */
+  private boolean acceptDirectTarget(@Nullable AccessibilityNodeInfoCompat node) {
+    AccessibilityWindowInfoCompat window = AccessibilityNodeInfoUtils.getWindow(node);
+    boolean ime = AccessibilityWindowInfoUtils.isImeWindow(window);
+    // A text key may temporarily have no window. Do not guess a release in that case either.
+    // Embedded keypads in an application window keep their existing activation behavior.
+    boolean unknownKey =
+        window == null
+            && node != null
+            && (node.isTextEntryKey()
+                || (directImeWindowId >= 0 && node.getWindowId() == directImeWindowId));
+    if ((ime || unknownKey) && directTouchStart < 0) {
+      return false;
+    }
+    if (ime) {
+      if (directImeWindowId >= 0 && directImeWindowId != window.getId()) {
+        cancelDirectKeyboardTouch(0, -1);
+        return false;
+      }
+      directImeWindowId = window.getId();
+    }
+    directKeyboardTarget = ime || unknownKey;
+    return true;
+  }
+
   private boolean handleHoverEnterNode(
       @Nullable AccessibilityNodeInfoCompat touchedFocusableNode, EventId eventId) {
     if (isRepeatedHover(touchedFocusableNode)) {
@@ -411,6 +476,9 @@ public class FocusProcessorForTapAndTouchExploration {
     postDelayHandler.cancelLongPress();
     postDelayHandler.cancelRefocusTimeout();
     postDelayHandler.cancelEarlyTouchEnd();
+    if (typingMethod == SINGLE_TAP_TO_TYPE && !acceptDirectTarget(touchedFocusableNode)) {
+      return false;
+    }
     if (touchedFocusableNode != null && !touchedFocusableNode.isAccessibilityFocused()) {
       // TalkBack do not enter the focused view with Split-typing & Lift-to-type the same time. When
       // focused moved into a new node, by default, TalkBack assumes the lift-to-type until a
@@ -576,16 +644,18 @@ public class FocusProcessorForTapAndTouchExploration {
   }
 
   /**
-   * In {@link #SINGLE_TAP_TO_TYPE}, leaving the key being touched starts the early end of the
-   * touch interaction, so the key is typed as the finger lifts instead of one framework
-   * double-tap timeout later.
+   * Preserve early activation for non-IME targets only. A finger sliding across a keyboard
+   * can leave a key indefinitely without lifting.
    */
   private boolean handleHoverExitNode(@Nullable AccessibilityNodeInfoCompat touchedFocusableNode) {
     if (typingMethod == SINGLE_TAP_TO_TYPE
         && touchedFocusableNode != null
-        && touchedFocusableNode.equals(lastFocusableNodeBeingTouched)
-        && !requiresDoubleTapForEmbeddedKey(touchedFocusableNode)) {
-      postDelayHandler.earlyTouchEndAfterTimeout(SINGLE_TAP_EARLY_END_DELAY_MS);
+        && touchedFocusableNode.equals(lastFocusableNodeBeingTouched)) {
+      if (directKeyboardTarget) {
+        postDelayHandler.cancelLongPress();
+      } else if (!requiresDoubleTapForEmbeddedKey(touchedFocusableNode)) {
+        postDelayHandler.earlyTouchEndAfterTimeout(SINGLE_TAP_EARLY_END_DELAY_MS);
+      }
     }
     return false;
   }
@@ -597,6 +667,12 @@ public class FocusProcessorForTapAndTouchExploration {
    * @return {@code true} if successfully performs an accessibility action.
    */
   private boolean handleTouchInteractionEnd(EventId eventId) {
+    if (directKeyboardTarget
+        && (eventId == null || eventId.getEventType() != EVENT_TYPE_ACCESSIBILITY
+            || eventId.getEventSubtype() != TYPE_TOUCH_INTERACTION_END
+            || eventId.getEventTimeMs() < directTouchStart)) {
+      return false;
+    }
     // Touch interaction end, clear all the post-delayed actions.
     // TODO: Shall we also cancel empty touch feedback?
     postDelayHandler.cancelRefocusTimeout();
@@ -610,6 +686,13 @@ public class FocusProcessorForTapAndTouchExploration {
       return false;
     }
 
+    if (directKeyboardTarget && directImeWindowId >= 0) {
+      AccessibilityWindowInfoCompat window =
+          AccessibilityNodeInfoUtils.getWindow(lastFocusableNodeBeingTouched);
+      if (!AccessibilityWindowInfoUtils.isImeWindow(window) || window.getId() != directImeWindowId) {
+        cancelDirectKeyboardTouch(0, -1);
+      }
+    }
     long currentTime = SystemClock.uptimeMillis();
 
     boolean result = false;
@@ -625,6 +708,7 @@ public class FocusProcessorForTapAndTouchExploration {
               /* event= */ null,
               Interpretation.Touch.create(LIFT, lastFocusableNodeBeingTouched));
     } else if (isSingleTapEnabled
+        && (typingMethod != SINGLE_TAP_TO_TYPE || lastFocusableNodeBeingTouched != null)
         && mayBeSingleTap
         && (currentTime - touchInteractionStartTime < Math.max(TAP_TIMEOUT_MS, 1000L))) {
       // Perform click for single-tap mode.
@@ -723,13 +807,18 @@ public class FocusProcessorForTapAndTouchExploration {
           }
         }
         case MSG_EARLY_TOUCH_END -> {
-          // No hover enter arrived after the hover exit, so the finger has lifted: run the touch
-          // interaction end now and let the framework's own end, when it arrives, be a no-op.
-          if (parent.typingMethod == SINGLE_TAP_TO_TYPE
-              && parent.lastFocusableNodeBeingTouched != null) {
-            parent.handleTouchInteractionEnd(/* eventId= */ null);
-            parent.touchEndConsumed = true;
+          // This compatibility shortcut must never release a keyboard target.
+          if (parent.typingMethod != SINGLE_TAP_TO_TYPE || parent.directKeyboardTarget
+              || parent.lastFocusableNodeBeingTouched == null) {
+            return;
           }
+          // A previously missing window may have become an IME while the timer was pending.
+          if (!parent.acceptDirectTarget(parent.lastFocusableNodeBeingTouched)
+              || parent.directKeyboardTarget) {
+            return;
+          }
+          parent.handleTouchInteractionEnd(/* eventId= */ null);
+          parent.touchEndConsumed = true;
         }
         default -> {}
       }

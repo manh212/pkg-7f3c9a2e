@@ -20,7 +20,9 @@ import android.accessibilityservice.AccessibilityService
 import android.content.SharedPreferences
 import android.os.Looper
 import android.os.SystemClock
+import android.view.View
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.google.android.accessibility.talkback.ActorState
@@ -34,6 +36,9 @@ import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorF
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration.FORCE_LIFT_TO_TYPE_ON_IME
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration.SINGLE_TAP_TO_TYPE
 import com.google.android.accessibility.talkback.focusmanagement.action.TouchExplorationAction
+import com.google.android.accessibility.talkback.focusmanagement.interpreter.TouchExplorationInterpreter
+import com.google.android.accessibility.utils.FormFactorUtils
+import com.google.android.accessibility.utils.monitor.InputModeTracker
 import com.google.android.accessibility.utils.Performance.EVENT_TYPE_ACCESSIBILITY
 import com.google.android.accessibility.utils.Performance.EventId
 import com.google.android.accessibility.utils.SharedPreferencesUtils
@@ -80,6 +85,10 @@ class DirectInputTapDelayTest {
 
     fun touchEnds(): Int = inputs.count { it is Interpretation.TouchInteraction }
 
+    fun activations() = inputs.filterIsInstance<Interpretation.Touch>().filter {
+      it.action() == Interpretation.Touch.Action.LIFT || it.action() == Interpretation.Touch.Action.TAP
+    }
+
     fun touchStartInterrupts(): Int = inputs.count {
       it is Interpretation.Touch && it.action() == Interpretation.Touch.Action.TOUCH_START
     }
@@ -94,6 +103,7 @@ class DirectInputTapDelayTest {
   @Before
   fun setUp() {
     service = Robolectric.setupService(TestService::class.java)
+    FormFactorUtils.initialize(service)
     prefs = SharedPreferencesUtils.getSharedPreferences(service)
     prefs.edit().remove(delayKey()).commit()
     receiver = RecordingReceiver()
@@ -119,7 +129,7 @@ class DirectInputTapDelayTest {
     return AccessibilityNodeInfoCompat.wrap(info)
   }
 
-  /** Hovers onto a key and off it again, as a lift after sliding onto the key arrives. */
+  /** Non-IME compatibility: this node has no keyboard window or text-entry role. */
   private fun hoverOntoAndOff(node: AccessibilityNodeInfoCompat) {
     processor.onTouchExplorationAction(
       TouchExplorationAction(TouchExplorationAction.HOVER_ENTER, node),
@@ -136,7 +146,7 @@ class DirectInputTapDelayTest {
   }
 
   @Test
-  fun noSetting_typesAfterTheDefault100ms() {
+  fun nonIme_noSetting_endsAfterTheDefault100ms() {
     hoverOntoAndOff(keyNode())
 
     runMainQueueFor(99)
@@ -146,7 +156,7 @@ class DirectInputTapDelayTest {
   }
 
   @Test
-  fun setting200_keepsVersion1Delay100ms() {
+  fun nonIme_setting200_keepsVersion1Delay100ms() {
     setDelay(200)
 
     hoverOntoAndOff(keyNode())
@@ -158,7 +168,7 @@ class DirectInputTapDelayTest {
   }
 
   @Test
-  fun settingAboveRange_doesNotChangeVersion1Delay() {
+  fun nonIme_settingAboveRange_doesNotChangeVersion1Delay() {
     setDelay(10_000)
 
     hoverOntoAndOff(keyNode())
@@ -178,6 +188,185 @@ class DirectInputTapDelayTest {
 
     runMainQueueFor(1_000)
     assertEquals(0, receiver.touchEnds())
+  }
+
+  private val route by lazy {
+    setSpeaking(UTTERANCE_GROUP_DEFAULT)
+    TouchExplorationInterpreter(InputModeTracker(), service).apply {
+      addTouchExplorationActionListener(processor::onTouchExplorationAction)
+    }
+  }
+
+  private fun imeKey(id: String, windowId: Int = 7, textKey: Boolean = true): AccessibilityNodeInfo {
+    val window = AccessibilityWindowInfo()
+    shadowOf(window).setId(windowId)
+    shadowOf(window).setType(AccessibilityWindowInfo.TYPE_INPUT_METHOD)
+    return AccessibilityNodeInfo.obtain(View(service)).apply {
+      packageName = "com.example.keyboard"
+      className = "android.widget.Button"
+      uniqueId = id
+      text = id
+      isClickable = true
+      isEnabled = true
+      isVisibleToUser = true
+      isScreenReaderFocusable = true
+      isTextEntryKey = textKey
+      shadowOf(this).setAccessibilityWindowInfo(window)
+    }
+  }
+
+  private fun deliver(type: Int, node: AccessibilityNodeInfo? = null, at: Long = SystemClock.uptimeMillis()) {
+    val event = AccessibilityEvent.obtain(type)
+    event.eventTime = at
+    if (node != null) {
+      event.packageName = node.packageName
+      shadowOf(event).setSourceNode(node)
+      shadowOf(event).setWindowId(node.windowId)
+    }
+    route.onAccessibilityEvent(event, EventId(at, EVENT_TYPE_ACCESSIBILITY, type))
+  }
+
+  private fun start(key: AccessibilityNodeInfo) {
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, key)
+  }
+
+  private fun assertLifts(vararg ids: String) {
+    val actions = receiver.activations()
+    assertEquals(ids.toList(), actions.map { it.target()?.uniqueId })
+    actions.forEach { assertEquals(Interpretation.Touch.Action.LIFT, it.action()) }
+  }
+
+  @Test
+  fun firstAndSubsequentHolds_neverCommitOnExitAndCommitOnceOnEnd() {
+    val key = imeKey("key")
+    repeat(2) { i ->
+      start(key)
+      runMainQueueFor(550)
+      deliver(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, key)
+      runMainQueueFor(700)
+      assertEquals(i, receiver.activations().size)
+      assertEquals(2 * i + 1, receiver.touchEnds())
+      deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+      assertEquals(i + 1, receiver.activations().size)
+      runMainQueueFor(120)
+    }
+    assertLifts("key", "key")
+  }
+
+  @Test
+  fun exitAndReenterSameKey_thenSlideToFunctionKey_onlyFinalKeyOnRelease() {
+    processor.setSingleTapEnabled(true)
+    val first = imeKey("first")
+    val last = imeKey("function", textKey = false)
+    start(first)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, first)
+    runMainQueueFor(40)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, first)
+    runMainQueueFor(650)
+    assertLifts()
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, first)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, last)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, last)
+    runMainQueueFor(700)
+    assertLifts()
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    assertLifts("function")
+  }
+
+  @Test
+  fun exitWithoutEnd_cancelAndLateHover_neverClickOrAutoRepeat() {
+    val key = imeKey("old")
+    start(key)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, key)
+    runMainQueueFor(5000)
+    assertLifts()
+    processor.cancelDirectKeyboardTouch(SystemClock.uptimeMillis(), -1)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, imeKey("late"))
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    assertLifts()
+  }
+
+  @Test
+  fun removedKeyboardOrNewWindow_cannotInheritTheOldTouch() {
+    start(imeKey("old"))
+    processor.cancelDirectKeyboardTouch(SystemClock.uptimeMillis(), 7)
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    start(imeKey("first"))
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, imeKey("replacement", 8))
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    assertLifts()
+    start(imeKey("new", 8))
+    processor.cancelDirectKeyboardTouch(SystemClock.uptimeMillis(), 7)
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    assertLifts("new")
+  }
+
+  @Test
+  fun staleEndCancelledTimerAndLateHover_doNotReleaseANewerTouchOrDuplicateIt() {
+    processor.setSingleTapEnabled(true)
+    val old = SystemClock.uptimeMillis()
+    hoverOntoAndOff(keyNode())
+    runMainQueueFor(30)
+    start(imeKey("new"))
+    runMainQueueFor(140)
+    processor.cancelDirectKeyboardTouch(old, -1)
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END, at = old)
+    assertLifts()
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, imeKey("late"))
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    assertLifts("new")
+  }
+
+  @Test
+  fun releaseFlushesTheFinalQueuedHoverWithoutWaitingForAnotherTimer() {
+    start(imeKey("first"))
+    runMainQueueFor(250)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, imeKey("last"), SystemClock.uptimeMillis() - 150)
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    assertLifts("last")
+    runMainQueueFor(200)
+    assertLifts("last")
+  }
+
+  @Test
+  fun applicationKeypadKeepsItsLegacyDelayAndT9DoubleTapPolicy() {
+    val key = imeKey("embedded")
+    val app = AccessibilityWindowInfo()
+    shadowOf(app).setType(AccessibilityWindowInfo.TYPE_APPLICATION)
+    shadowOf(app).setId(11)
+    shadowOf(key).setAccessibilityWindowInfo(app)
+    val t9 = service.getString(R.string.pref_vietnamese_keyboard_t9_double_tap_key)
+    prefs.edit().putBoolean(t9, false).commit()
+    start(key)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, key)
+    runMainQueueFor(99)
+    assertLifts()
+    runMainQueueFor(2)
+    assertLifts("embedded")
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    prefs.edit().putBoolean(t9, true).commit()
+    start(key)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, key)
+    runMainQueueFor(200)
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    assertLifts("embedded")
+  }
+
+  @Test
+  fun untrackedEndAndSplitTapCannotInsertTwice() {
+    val key = imeKey("split")
+    start(key)
+    processor.onTouchExplorationAction(
+      TouchExplorationAction(TouchExplorationAction.TOUCH_INTERACTION_END, null), null,
+    )
+    assertLifts()
+    processor.performSplitTap(touchStartEvent())
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, key)
+    runMainQueueFor(300)
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    assertLifts("split")
   }
 
   @Test

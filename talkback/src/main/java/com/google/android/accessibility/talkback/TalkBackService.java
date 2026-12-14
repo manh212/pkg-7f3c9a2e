@@ -1449,6 +1449,12 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (directTouchController != null) {
       directTouchController.onRawAccessibilityEvent(event);
     }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        && event.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        && (event.getWindowChanges() & AccessibilityEvent.WINDOWS_CHANGE_REMOVED) != 0
+        && event.getWindowId() >= 0 && accessibilityFocusInterpreter != null) {
+      accessibilityFocusInterpreter.cancelDirectKeyboardTouch(event.getEventTime(), event.getWindowId());
+    }
     if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
       if (speechController != null) speechController.releaseScreenOnTimeProtection();
       if (voiceCommandActor != null) voiceCommandActor.onUserInteraction();
@@ -2366,7 +2372,14 @@ public class TalkBackService extends AccessibilityServiceCompat
     return touchVolumeState.wasTouching(eventTime, fallback);
   }
 
+  private void checkKeyboardCancellation(MotionEvent event) {
+    if (event.getActionMasked() == MotionEvent.ACTION_CANCEL && accessibilityFocusInterpreter != null) {
+      accessibilityFocusInterpreter.cancelDirectKeyboardTouch(event.getEventTime(), -1);
+    }
+  }
+
   public void onVolumeTouchMotion(MotionEvent event) {
+    checkKeyboardCancellation(event);
     touchVolumeState.onMotion(event.getActionMasked(), event.getEventTime());
   }
 
@@ -2377,6 +2390,9 @@ public class TalkBackService extends AccessibilityServiceCompat
    * their commands and cursor movement stay off, and notifications held for the touch stay held.
    */
   private void forgetTouchInteraction(String reason) {
+    if (accessibilityFocusInterpreter != null) {
+      accessibilityFocusInterpreter.cancelDirectKeyboardTouch(SystemClock.uptimeMillis(), -1);
+    }
     if (!touchVolumeState.isTouching()) {
       return;
     }
@@ -5865,6 +5881,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   @Override
   public void onMotionEvent(@NonNull MotionEvent event) {
     super.onMotionEvent(event);
+    checkKeyboardCancellation(event);
     if (event.getActionMasked() == MotionEvent.ACTION_DOWN && voiceCommandActor != null) {
       voiceCommandActor.onUserInteraction();
     }
