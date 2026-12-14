@@ -62,7 +62,7 @@ public class ProcessorVolumeStream
       AccessibilityEvent.TYPE_TOUCH_INTERACTION_START
           | AccessibilityEvent.TYPE_TOUCH_INTERACTION_END;
 
-  private final Context context;
+  private final TalkBackService context;
 
   /** The audio manager, used to adjust speech volume. */
   private final AudioManager audioManager;
@@ -195,6 +195,7 @@ public class ProcessorVolumeStream
             .equals(VolumeKeyVolume.detectActiveStream(audioManager, false))) {
       mostRecentVolumeKeyAdjustment.onKeyPressed();
       mostRecentVolumeKeyAdjustment.stream = AudioManager.STREAM_MUSIC;
+      context.prepareVolumeAdjustment(AudioManager.STREAM_MUSIC);
       AudioManagerCompatUtils.adjustStreamVolume(
           audioManager,
           AudioManager.STREAM_MUSIC,

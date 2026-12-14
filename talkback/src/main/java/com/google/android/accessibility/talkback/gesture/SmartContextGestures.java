@@ -692,9 +692,12 @@ public final class SmartContextGestures {
     if (sliderAnnounceRunnable != null) {
       MAIN.removeCallbacks(sliderAnnounceRunnable);
     }
+    long adjustedAt = android.os.SystemClock.uptimeMillis();
     sliderAnnounceRunnable = () -> {
       sliderAnnounceRunnable = null;
-      announceSliderValue(service, target);
+      if (!service.getFeedSpeech().superseded(target, adjustedAt)) {
+        announceSliderValue(service, target);
+      }
     };
     MAIN.postDelayed(sliderAnnounceRunnable, adjusted ? 130 : 30);
     return true;

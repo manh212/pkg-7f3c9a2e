@@ -29,6 +29,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.VisibleForTesting
+import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.notificationlist.NotificationListService
 import com.google.android.accessibility.utils.compat.media.AudioManagerCompatUtils
 
@@ -172,6 +173,7 @@ class VolumeKeyVolume(private val context: Context) {
     if (stream == AudioManager.USE_DEFAULT_STREAM_TYPE) {
       audio.adjustSuggestedStreamVolume(direction, stream, flags)
     } else {
+      TalkBackService.getInstance()?.prepareVolumeAdjustment(stream)
       AudioManagerCompatUtils.adjustStreamVolume(audio, stream, direction, flags, TAG)
     }
   }

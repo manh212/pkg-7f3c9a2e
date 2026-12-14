@@ -10,6 +10,7 @@ import com.google.android.accessibility.talkback.Interpretation.ID;
 import com.google.android.accessibility.talkback.Pipeline.InterpretationReceiver;
 import com.google.android.accessibility.talkback.actor.NodeActionPerformer.NodeActionRecord;
 import com.google.android.accessibility.talkback.compositor.ClickFeedback;
+import com.google.android.accessibility.talkback.focusmanagement.TikTokFeedSpeech;
 import com.google.android.accessibility.utils.AccessibilityEventListener;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.Performance.EventId;
@@ -27,6 +28,15 @@ public class StateChangeEventInterpreter implements AccessibilityEventListener {
 
   private ActorState actorState;
   private InterpretationReceiver pipeline;
+  private final TikTokFeedSpeech feedSpeech;
+
+  public StateChangeEventInterpreter() {
+    this(new TikTokFeedSpeech(() -> null));
+  }
+
+  public StateChangeEventInterpreter(TikTokFeedSpeech feedSpeech) {
+    this.feedSpeech = feedSpeech;
+  }
 
   public void setActorState(ActorState actorState) {
     this.actorState = actorState;
@@ -74,7 +84,8 @@ public class StateChangeEventInterpreter implements AccessibilityEventListener {
     // "TYPE_WINDOW_CONTENT_CHANGED" in compositor.json.
     if (!AccessibilityNodeInfoUtils.isSelfOrAncestorFocused(
             AccessibilityNodeInfoUtils.toCompat(node))
-        && actionRecord.actionedNodeMatches(node)) {
+        && actionRecord.actionedNodeMatches(node)
+        && !feedSpeech.superseded(node, actionRecord.actionTime)) {
       pipeline.input(eventId, event, new ID(STATE_CHANGE));
     }
   }

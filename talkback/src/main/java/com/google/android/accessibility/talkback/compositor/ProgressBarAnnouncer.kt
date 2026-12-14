@@ -176,6 +176,10 @@ class ProgressBarAnnouncer(
     val last = previous[key]
     if (event == null && last?.percent != null && reading.percent == null) return
     record(key, reading)
+    // Both direct events and delayed tree scans reach here. Leave tones and notifications alone.
+    if (key in phrases && service.feedSpeech.inFeed(AccessibilityNodeInfoCompat.wrap(node))) {
+      phrases.remove(key)
+    }
   }
 
   private fun record(key: Source, reading: ProgressReading) {

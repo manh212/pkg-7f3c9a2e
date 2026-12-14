@@ -20,15 +20,25 @@ public final class TikTokFeed {
 
   public static boolean isVerticalPageTurn(
       AccessibilityNodeInfoCompat node, @Nullable AccessibilityEvent event) {
-    if (!TikTokAccessibilityHelper.isTikTokPackage(node.getPackageName())
-        || Role.getRole(node) != Role.ROLE_PAGER) {
-      return false;
-    }
+    return TikTokAccessibilityHelper.isTikTokPackage(node.getPackageName())
+        && Role.getRole(node) == Role.ROLE_PAGER && coversWindow(node) && vertical(node, event);
+  }
+
+  static boolean isVerticalVideoPager(
+      AccessibilityNodeInfoCompat node, @Nullable AccessibilityEvent event) {
+    return TikTokAccessibilityHelper.isOfficialPackage(node.getPackageName())
+        && Role.getAppRole(node) == Role.ROLE_PAGER && coversWindow(node) && vertical(node, event);
+  }
+
+  static boolean coversWindow(AccessibilityNodeInfoCompat node) {
     AccessibilityWindowInfoCompat window = AccessibilityNodeInfoUtils.getWindow(node);
     if (window == null) return false;
     Rect viewport = new Rect();
     window.getBoundsInScreen(viewport);
-    if (!covers(node, viewport)) return false;
+    return covers(node, viewport);
+  }
+
+  private static boolean vertical(AccessibilityNodeInfoCompat node, @Nullable AccessibilityEvent event) {
     if (event != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
       int x = event.getScrollDeltaX();
       int y = event.getScrollDeltaY();

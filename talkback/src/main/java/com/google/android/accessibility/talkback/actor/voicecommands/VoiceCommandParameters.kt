@@ -20,6 +20,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.os.Build
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.timer.CountdownAlarm
 
 /**
@@ -527,7 +528,9 @@ object VoiceCommandActions {
       audioManager.getStreamMinVolume(AudioManager.STREAM_MUSIC)
     } else 0
     if (max <= min) return 0
-    val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+    val observed = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+    val current = TalkBackService.getInstance()?.volumeForControls(AudioManager.STREAM_MUSIC, observed)
+      ?: observed
     return ((current - min) * 100 + (max - min) / 2) / (max - min)
   }
 
@@ -540,6 +543,7 @@ object VoiceCommandActions {
       audioManager.getStreamMinVolume(AudioManager.STREAM_MUSIC)
     } else 0
     val index = min + ((max - min) * percent + 50) / 100
+    TalkBackService.getInstance()?.prepareVolumeAdjustment(AudioManager.STREAM_MUSIC)
     audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, index.coerceIn(min, max), 0)
   }
 

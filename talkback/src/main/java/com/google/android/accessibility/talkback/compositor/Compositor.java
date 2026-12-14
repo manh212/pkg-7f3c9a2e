@@ -40,6 +40,7 @@ import com.google.android.accessibility.talkback.translation.TranslationSettings
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.AccessibilityEventUtils;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.utils.Performance;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.input.TextEventInterpretation;
@@ -642,6 +643,14 @@ public class Compositor {
         Scripts.rewriteSpeech(event, options.eventObject, options.sourceNode, ttsOutput);
     if (scripted != null) {
       ttsOutput = scripted;
+    }
+    // Keep event processing, click feedback, haptics and earcons; discard only unsolicited text.
+    if (!TextUtils.isEmpty(ttsOutput)
+        && (event == EVENT_TYPE_VIEW_SELECTED || event == EVENT_TYPE_WINDOW_CONTENT_CHANGED
+            || event == EVENT_TYPE_VIEW_FOCUSED || event == EVENT_TYPE_ANNOUNCEMENT)
+        && mContext instanceof TalkBackService service
+        && service.getFeedSpeech().muteUpdate(options.eventObject, options.sourceNode)) {
+      ttsOutput = "";
     }
     boolean queueHomeItem = false;
     boolean settleHomeItem = false;

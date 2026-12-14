@@ -58,6 +58,7 @@ internal object StreamVolumeControl {
   @JvmStatic
   fun change(context: Context, stream: Int, lower: Boolean): String {
     val audio = context.getSystemService(AudioManager::class.java) ?: return ""
+    TalkBackService.getInstance()?.prepareVolumeAdjustment(stream)
     val min = minVolume(audio, stream)
     val max = audio.getStreamMaxVolume(stream)
     val volume = audio.getStreamVolume(stream)
@@ -98,7 +99,8 @@ internal object StreamVolumeControl {
   private fun percent(audio: AudioManager, stream: Int): Int {
     val min = minVolume(audio, stream)
     val max = audio.getStreamMaxVolume(stream)
-    val volume = audio.getStreamVolume(stream)
+    val observed = audio.getStreamVolume(stream)
+    val volume = TalkBackService.getInstance()?.volumeForControls(stream, observed) ?: observed
     return if (max > min) (100f * (volume - min) / (max - min)).roundToInt() else 100
   }
 

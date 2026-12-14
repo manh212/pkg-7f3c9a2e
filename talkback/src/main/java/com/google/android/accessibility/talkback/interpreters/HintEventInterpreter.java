@@ -29,6 +29,7 @@ import com.google.android.accessibility.talkback.ActorState;
 import com.google.android.accessibility.talkback.Interpretation;
 import com.google.android.accessibility.talkback.Interpretation.ID.Value;
 import com.google.android.accessibility.talkback.Pipeline;
+import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo;
 import com.google.android.accessibility.talkback.utils.TalkbackFeatureSupport;
 import com.google.android.accessibility.utils.AccessibilityEventListener;
@@ -100,7 +101,8 @@ public class HintEventInterpreter implements AccessibilityEventListener, Interpr
         return;
       }
       AccessibilityNodeInfoCompat source = AccessibilityNodeInfoUtils.toCompat(event.getSource());
-      if (source == null) {
+      if (source == null || (context instanceof TalkBackService service
+          && service.getFeedSpeech().muteUpdate(event, source))) {
         return;
       }
     }
@@ -129,7 +131,8 @@ public class HintEventInterpreter implements AccessibilityEventListener, Interpr
       forceFeedbackEvenIfMicrophoneActive =
           (focusActionInfo != null) && focusActionInfo.forceFeedbackEvenIfMicrophoneActive();
 
-      if (source == null) {
+      if (source == null || (context instanceof TalkBackService service
+          && service.getFeedSpeech().muteFocus(event, source, focusActionInfo))) {
         return;
       }
     }

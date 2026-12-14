@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Handler;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -36,13 +37,14 @@ public final class MediaStreamDucker {
   private final BooleanSupplier isSpeakingSupplier;
   private final SharedPreferences prefs;
 
-  private @Nullable Runnable beforeVolumeChangeListener;
+  private @Nullable BiConsumer<Integer, Integer> onMediaWrite;
   private boolean isDucked = false;
   private int originalVolume = -1;
   private int appliedDuckedVolume = -1;
   private int restoreRetryCount = 0;
 
   private final Runnable pendingRestoreRunnable = this::onPendingRestore;
+  private final Runnable retryRestore = this::restoreNow;
   private final Runnable watchdogRunnable = this::onWatchdog;
 
   private void onPendingRestore() {
@@ -77,8 +79,33 @@ public final class MediaStreamDucker {
     recoverFromCrashIfNeeded();
   }
 
-  public void setBeforeVolumeChangeListener(@Nullable Runnable listener) {
-    this.beforeVolumeChangeListener = listener;
+  public void setMediaWriteListener(@Nullable BiConsumer<Integer, Integer> listener) {
+    onMediaWrite = listener;
+  }
+
+  /** Reading controls must show the user's level, not the temporary playback attenuation. */
+  public int volumeForControls(int observed) {
+    return isDucked && observed == appliedDuckedVolume ? originalVolume : observed;
+  }
+
+  /** Restore before an explicit step, and never retry over the user's following adjustment. */
+  public void prepareForAdjustment() {
+    if (isDucked) {
+      restoreNow();
+      if (isDucked) {
+        handler.removeCallbacks(retryRestore);
+        clearStateAndRecovery();
+      }
+    }
+  }
+
+  private boolean musicActive() {
+    try {
+      return audioManager.isMusicActive();
+    } catch (RuntimeException unavailable) {
+      // If playback cannot be established, leave the system volume alone.
+      return false;
+    }
   }
 
   public boolean isAccessibilitySpeechStream() {
@@ -86,11 +113,12 @@ public final class MediaStreamDucker {
   }
 
   public void duck() {
+    handler.removeCallbacks(retryRestore);
     handler.removeCallbacks(pendingRestoreRunnable);
     handler.removeCallbacks(watchdogRunnable);
     restoreRetryCount = 0;
 
-    if (!isAccessibilitySpeechStream()) {
+    if (!isAccessibilitySpeechStream() || !musicActive()) {
       if (isDucked) {
         restoreNow();
       }
@@ -99,6 +127,9 @@ public final class MediaStreamDucker {
 
     int currentVol = safeGetMusicVolume();
     if (currentVol < 0) {
+      if (isDucked) {
+        scheduleWatchdog();
+      }
       return;
     }
 
@@ -112,7 +143,9 @@ public final class MediaStreamDucker {
       clearStateAndRecovery();
     }
 
-    int minVol = safeGetMinMusicVolume();
+    // A temporary attenuation must never switch Android into its muted state. Even a
+    // 0% background setting leaves one step; an explicit user mute is still respected.
+    int minVol = Math.max(1, safeGetMinMusicVolume());
     if (currentVol <= minVol) {
       return;
     }
@@ -134,7 +167,7 @@ public final class MediaStreamDucker {
     isDucked = true;
     saveRecoveryState(originalVolume, appliedDuckedVolume);
 
-    if (!safeSetMusicVolume(targetVol)) {
+    if (!safeSetMusicVolume(currentVol, targetVol)) {
       clearStateAndRecovery();
       return;
     }
@@ -150,6 +183,7 @@ public final class MediaStreamDucker {
   }
 
   public void restoreNow() {
+    handler.removeCallbacks(retryRestore);
     handler.removeCallbacks(pendingRestoreRunnable);
     handler.removeCallbacks(watchdogRunnable);
 
@@ -164,11 +198,11 @@ public final class MediaStreamDucker {
 
     // Only restore if the user did not manually change media volume while ducked.
     if (currentVol == savedApplied && savedOriginal >= 0) {
-      if (safeSetMusicVolume(savedOriginal)) {
+      if (safeSetMusicVolume(currentVol, savedOriginal)) {
         int verifyVol = safeGetMusicVolume();
         if (verifyVol == savedApplied && restoreRetryCount < 2) {
           restoreRetryCount++;
-          handler.postDelayed(this::restoreNow, RETRY_RESTORE_DELAY_MS);
+          handler.postDelayed(retryRestore, RETRY_RESTORE_DELAY_MS);
           return;
         }
       }
@@ -191,7 +225,7 @@ public final class MediaStreamDucker {
     if (currentVol == savedApplied) {
       LogUtils.w(TAG, "Recovering media volume from %d to %d after interrupted session.",
           savedApplied, savedOriginal);
-      safeSetMusicVolume(savedOriginal);
+      safeSetMusicVolume(currentVol, savedOriginal);
     }
   }
 
@@ -239,7 +273,10 @@ public final class MediaStreamDucker {
 
   private int safeGetMusicVolume() {
     try {
-      return audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+      // Some routes retain a nonzero index under an explicit mute. Do not unmute them.
+      return audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
+          ? 0
+          : audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
     } catch (RuntimeException e) {
       LogUtils.w(TAG, "Failed to read STREAM_MUSIC volume: %s", e);
       return -1;
@@ -256,13 +293,13 @@ public final class MediaStreamDucker {
     return 0;
   }
 
-  private boolean safeSetMusicVolume(int volume) {
+  private boolean safeSetMusicVolume(int previous, int volume) {
     try {
-      Runnable listener = beforeVolumeChangeListener;
-      if (listener != null) {
-        listener.run();
-      }
       audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0);
+      BiConsumer<Integer, Integer> listener = onMediaWrite;
+      if (listener != null) {
+        listener.accept(previous, volume);
+      }
       return true;
     } catch (RuntimeException e) {
       LogUtils.w(TAG, "Failed to set STREAM_MUSIC volume to %d: %s", volume, e);

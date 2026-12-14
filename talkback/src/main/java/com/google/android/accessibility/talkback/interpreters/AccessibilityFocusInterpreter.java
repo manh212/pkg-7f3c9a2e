@@ -924,6 +924,10 @@ public class AccessibilityFocusInterpreter
     // caption.
     if (event.getEventType() == TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       AccessibilityNodeInfoCompat node = FocusEventSource.read(event);
+      if (context instanceof com.google.android.accessibility.talkback.TalkBackService service
+          && service.getFeedSpeech().muteFocus(event, node, info)) {
+        forceMuteFeedback = true;
+      }
       boolean alreadyContinued = continuingPastMarker;
       continuingPastMarker = false;
       if (!alreadyContinued && !forceMuteFeedback && navigationFeedback != null
@@ -966,7 +970,7 @@ public class AccessibilityFocusInterpreter
 
     if (info == null) {
       if (event.getEventType() == TYPE_VIEW_ACCESSIBILITY_FOCUSED
-          && shouldMuteSpuriousPostAutoScrollFocus(event)) {
+          && (forceMuteFeedback || shouldMuteSpuriousPostAutoScrollFocus(event))) {
         AccessibilityFocusEventInterpretation muted =
             new AccessibilityFocusEventInterpretation(Compositor.toCompositorEvent(event));
         muted.setShouldMuteFeedback(true);
@@ -990,7 +994,7 @@ public class AccessibilityFocusInterpreter
     interpretation.setForceFeedbackEvenIfMicrophoneActive(
         info.forceFeedbackEvenIfMicrophoneActive());
     interpretation.setForceFeedbackEvenIfSsbActive(info.forceFeedbackEvenIfSsbActive());
-    interpretation.setShouldMuteFeedback(info.forceMuteFeedback);
+    interpretation.setShouldMuteFeedback(forceMuteFeedback);
     interpretation.setIsInitialFocusAfterScreenStateChange(
         info.sourceAction == FocusActionInfo.SCREEN_STATE_CHANGE);
     NavigationAction navigation = info.navigationAction;

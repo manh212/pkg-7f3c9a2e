@@ -87,6 +87,7 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
   private static final int A11Y_VOLUME_CONTROL_HINT_TIMES = 3;
 
   /** Keep track of adjustments made by this class. */
+  private final MediaVolumeEvents mediaWrites = new MediaVolumeEvents();
   private final SparseIntArray selfAdjustments = new SparseIntArray(10);
 
   /** When SandFly's own volume changes stop being ignored, by stream. */
@@ -184,6 +185,11 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
     selfAdjustedUntil.put(streamType, SystemClock.uptimeMillis() + SELF_ADJUSTMENT_MS);
   }
 
+  /** Duck/restore broadcasts can arrive after a real key press. Never blanket-mute the stream. */
+  public void noteMediaWrite(int previous, int volume) {
+    mediaWrites.record(previous, volume, SystemClock.uptimeMillis());
+  }
+
   private boolean isSelfAdjusted(int streamType, int volume) {
     if (selfAdjustments.indexOfKey(streamType) < 0) {
       return false;
@@ -203,7 +209,8 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
    * @param prevVolume The previous volume.
    */
   private void internalOnVolumeChanged(int streamType, int volume, int prevVolume) {
-    if (isSelfAdjusted(streamType, volume)
+    if (mediaWrites.consumeVolume(streamType, prevVolume, volume, SystemClock.uptimeMillis())
+        || isSelfAdjusted(streamType, volume)
         || SystemClock.uptimeMillis() < selfAdjustedUntil.get(streamType, 0)) {
       // Ignore self-adjustments.
       return;
@@ -238,7 +245,8 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
    * @param mutedState The current muted state.
    */
   private void internalOnStreamMuted(int streamType, boolean mutedState) {
-    if (streamType != AudioManager.STREAM_MUSIC) {
+    if (streamType != AudioManager.STREAM_MUSIC
+        || mediaWrites.consumeMute(streamType, mutedState, SystemClock.uptimeMillis())) {
       return;
     }
 

@@ -500,7 +500,9 @@ class QuickControls(private val context: Context) {
         } else {
           0
         }
-      return SliderState(min, audio.getStreamMaxVolume(stream), audio.getStreamVolume(stream), 1)
+      val observed = audio.getStreamVolume(stream)
+      val level = TalkBackService.getInstance()?.volumeForControls(stream, observed) ?: observed
+      return SliderState(min, audio.getStreamMaxVolume(stream), level, 1)
     }
     return when (control) {
       QuickControl.BRIGHTNESS -> {
@@ -531,6 +533,7 @@ class QuickControls(private val context: Context) {
   fun setSlider(control: QuickControl, value: Int, onFailed: () -> Unit): Change {
     STREAMS[control]?.let { stream ->
       try {
+        TalkBackService.getInstance()?.prepareVolumeAdjustment(stream)
         if (audio.getStreamVolume(stream) != value) {
           // The slider says the new volume, so the screen reader doesn't announce it again.
           TalkBackService.getInstance()?.ignoreSelfVolumeChange(stream)

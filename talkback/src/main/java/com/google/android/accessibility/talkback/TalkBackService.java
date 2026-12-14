@@ -180,6 +180,7 @@ import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorF
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration;
 import com.google.android.accessibility.talkback.focusmanagement.FocusTextInsideItems;
 import com.google.android.accessibility.talkback.focusmanagement.SingleTapTypingController;
+import com.google.android.accessibility.talkback.focusmanagement.TikTokFeedSpeech;
 import com.google.android.accessibility.talkback.focusmanagement.HomeScreenPages;
 import com.google.android.accessibility.talkback.focusmanagement.TraversalTreeCache;
 import com.google.android.accessibility.talkback.focusmanagement.AsyncTraversalOrder;
@@ -697,6 +698,9 @@ public class TalkBackService extends AccessibilityServiceCompat
   private boolean selectorHandlesDoubleTap;
   private final FullScreenMonitor fullScreenMonitor =
       new FullScreenMonitor(this, super::getRootInActiveWindow, this::canReadScreenMonitor);
+  private final TikTokFeedSpeech feedSpeech =
+      new TikTokFeedSpeech(() -> pipeline == null ? null
+          : getActorState().getNodeActionPerformerState().getNodeActionRecord());
   private final ProgressBarAnnouncer progressBarAnnouncer =
       new ProgressBarAnnouncer(this, super::getRootInActiveWindow);
 
@@ -1078,6 +1082,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     PerformanceHintHelper.close();
     unregisterBatteryStateReceiver();
     fullScreenMonitor.stop();
+    feedSpeech.clear();
     progressBarAnnouncer.stop();
     releaseTouchHandling();
     com.google.android.accessibility.talkback.licensing.ActivationReminder.stopService(this);
@@ -1162,6 +1167,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     unregisterBatteryStateReceiver();
     PerformanceHintHelper.close();
     fullScreenMonitor.stop();
+    feedSpeech.clear();
     progressBarAnnouncer.stop();
     com.google.android.accessibility.talkback.licensing.ActivationReminder.stopService(this);
     com.google.android.accessibility.talkback.licensing.AdminAnnouncement.stopService(this);
@@ -1417,6 +1423,9 @@ public class TalkBackService extends AccessibilityServiceCompat
       EventProcessingStats.entryWork(event, SystemClock.uptimeMillis() - receivedAt);
     }
     if (pipeline != null) {
+      if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+        feedSpeech.clear();
+      }
       fullScreenMonitor.onEvent(event, pipeline.getFeedbackReturner());
       progressBarAnnouncer.onEvent(event);
     }
@@ -2607,6 +2616,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   private void changeContextualVolume(AudioManager audioManager, int stream, boolean increase) {
     LogUtils.d(TAG, "Contextual volume stream=%d increase=%b", stream, increase);
+    prepareVolumeAdjustment(stream);
     ignoreSelfVolumeChange(stream);
     AudioManagerCompatUtils.adjustStreamVolume(
         audioManager,
@@ -2742,6 +2752,10 @@ public class TalkBackService extends AccessibilityServiceCompat
           public boolean isSpeaking() {
               return speechController != null && speechController.isSpeaking();
           }
+
+  public TikTokFeedSpeech getFeedSpeech() {
+    return feedSpeech;
+  }
 
   public ProgressBarAnnouncer getProgressBarAnnouncer() {
     return progressBarAnnouncer;
@@ -3313,6 +3327,19 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
+  /** Keep UI reads side-effect free even if media is temporarily attenuated. */
+  public int volumeForControls(int stream, int observed) {
+    return stream == AudioManager.STREAM_MUSIC && speechController != null
+        ? speechController.mediaVolumeForControls(observed)
+        : observed;
+  }
+
+  public void prepareVolumeAdjustment(int stream) {
+    if (stream == AudioManager.STREAM_MUSIC && speechController != null) {
+      speechController.prepareForMediaAdjustment();
+    }
+  }
+
   /** Initialize {@link FingerprintGestureCallback} for detecting fingerprint gestures. */
   private void initializeFingerprintGestureCallback() {
     if (fingerprintGestureCallback != null || !FeatureSupport.isFingerprintGestureSupported(this)) {
@@ -3376,8 +3403,6 @@ public class TalkBackService extends AccessibilityServiceCompat
             FeatureFlagReader.catchIndexOutOfBounds(this),
             "TALKBACK",
             FeatureFlagReader.hasLocalCacheCapability(this));
-    speechController.setBeforeSelfVolumeChangeListener(
-        () -> ignoreSelfVolumeChange(AudioManager.STREAM_MUSIC));
 
     bilingualParallelSpeaker = new BilingualParallelSpeaker(this);
     SpeechControllerImpl.setParallelBilingualVoice(bilingualParallelSpeaker);
@@ -3454,7 +3479,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     // Construct event-interpreters.
     screenStateMonitor = new ScreenStateMonitor(/* service= */ this, inputMethodMonitor);
     FullScreenReadInterpreter fullScreenReadInterpreter = new FullScreenReadInterpreter();
-    scrollPositionInterpreter = new ScrollPositionInterpreter();
+    scrollPositionInterpreter = new ScrollPositionInterpreter(feedSpeech);
     ScrollEventInterpreter scrollEventInterpreter =
         new ScrollEventInterpreter(
             audioPlaybackMonitor, touchMonitor, /* supportMultipleAutoScroll= */ true);
@@ -3613,7 +3638,7 @@ public class TalkBackService extends AccessibilityServiceCompat
                 new SelectionEventInterpreter(),
                 accessibilityFocusInterpreter,
                 fullScreenReadInterpreter,
-                new StateChangeEventInterpreter(),
+                new StateChangeEventInterpreter(feedSpeech),
                 directionNavigationInterpreter,
                 hintEventInterpreter,
                 voiceCommandProcessor,
@@ -3716,6 +3741,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     volumeMonitor =
         new VolumeMonitor(
             pipeline.getFeedbackReturner(), this, callStateMonitor, this::isReadingContent);
+    speechController.setMediaWriteListener(volumeMonitor::noteMediaWrite);
     selectorController =
         new SelectorController(
             this,

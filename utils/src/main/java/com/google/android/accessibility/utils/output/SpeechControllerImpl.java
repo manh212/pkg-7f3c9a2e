@@ -97,6 +97,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.checkerframework.checker.initialization.qual.UnknownInitialization;
@@ -789,8 +790,16 @@ public class SpeechControllerImpl implements SpeechController {
     observers.remove(observer);
   }
 
-  public void setBeforeSelfVolumeChangeListener(@Nullable Runnable listener) {
-    mediaStreamDucker.setBeforeVolumeChangeListener(listener);
+  public void setMediaWriteListener(@Nullable BiConsumer<Integer, Integer> listener) {
+    mediaStreamDucker.setMediaWriteListener(listener);
+  }
+
+  public int mediaVolumeForControls(int observed) {
+    return mediaStreamDucker.volumeForControls(observed);
+  }
+
+  public void prepareForMediaAdjustment() {
+    mediaStreamDucker.prepareForAdjustment();
   }
 
   public void setUseAudioFocus(boolean useAudioFocus) {
@@ -3190,7 +3199,9 @@ public class SpeechControllerImpl implements SpeechController {
       useAudioFocus = false;
     }
 
-    if (useAudioFocus) {
+    // A volume announcement must not itself cause another volume broadcast.
+    FeedbackItem starting = currentFeedbackItem;
+    if (useAudioFocus && (starting == null || !starting.hasFlag(FLAG_SOURCE_IS_VOLUME_CONTROL))) {
       mediaStreamDucker.duck();
     }
 

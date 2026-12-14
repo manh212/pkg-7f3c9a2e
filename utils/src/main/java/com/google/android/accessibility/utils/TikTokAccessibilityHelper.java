@@ -50,7 +50,12 @@ public final class TikTokAccessibilityHelper {
   }
 
   public static boolean isTikTokPackage(@Nullable CharSequence packageName) {
-    if (!AppEnhancementPlugins.isLegacyFallbackEnabled(AppEnhancementPlugins.TIKTOK)) return false;
+    return AppEnhancementPlugins.isLegacyFallbackEnabled(AppEnhancementPlugins.TIKTOK)
+        && isOfficialPackage(packageName);
+  }
+
+  /** Package identity alone. This must not enable legacy node rewrites. */
+  public static boolean isOfficialPackage(@Nullable CharSequence packageName) {
     if (packageName == null || packageName.length() == 0) {
       return false;
     }

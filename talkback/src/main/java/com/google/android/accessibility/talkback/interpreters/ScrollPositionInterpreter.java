@@ -21,6 +21,7 @@ import static com.google.android.accessibility.talkback.compositor.Compositor.EV
 import android.view.accessibility.AccessibilityEvent;
 import com.google.android.accessibility.talkback.Interpretation;
 import com.google.android.accessibility.talkback.Pipeline;
+import com.google.android.accessibility.talkback.focusmanagement.TikTokFeedSpeech;
 import com.google.android.accessibility.utils.AccessibilityNode;
 import com.google.android.accessibility.utils.DelayHandler;
 import com.google.android.accessibility.utils.Performance.EventId;
@@ -62,6 +63,15 @@ public class ScrollPositionInterpreter implements ScrollEventHandler {
    * </ul>
    */
   private boolean isVerbose;
+  private final TikTokFeedSpeech feedSpeech;
+
+  public ScrollPositionInterpreter() {
+    this(new TikTokFeedSpeech(() -> null));
+  }
+
+  public ScrollPositionInterpreter(TikTokFeedSpeech feedSpeech) {
+    this.feedSpeech = feedSpeech;
+  }
 
   ////////////////////////////////////////////////////////////////////////////////////////////////
   // Methods
@@ -77,6 +87,16 @@ public class ScrollPositionInterpreter implements ScrollEventHandler {
   @Override
   public void onScrollEvent(
       AccessibilityEvent event, ScrollEventInterpretation interpretation, EventId eventId) {
+
+    if (feedSpeech.onScroll(event, interpretation.userAction)) {
+      if (eventDeduplicated != null && eventDeduplicated.getWindowId() == event.getWindowId()
+          && android.text.TextUtils.equals(eventDeduplicated.getPackageName(), event.getPackageName())
+          && java.util.Objects.equals(eventDeduplicated.getSource(), event.getSource())) {
+        delayHandler.removeMessages();
+        clearEventDeduplicated();
+      }
+      return;
+    }
 
     // Filter scroll-events.
     if (!interpretation.hasValidIndex || interpretation.isDuplicateEvent) {
