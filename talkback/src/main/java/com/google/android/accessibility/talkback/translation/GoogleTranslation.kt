@@ -43,11 +43,17 @@ internal class GoogleTranslation(
     text: String,
     from: String?,
     to: String,
+    keyless: KeylessConnections? = null,
+    cancelled: () -> Boolean = { false },
     androidHeaders: () -> Map<String, String>,
   ): Translation {
-    if (synchronized(pausedUntil) { now() < (pausedUntil[service] ?: 0L) }) {
-      throw Translator.FailureException(TranslationFailure(Kind.QUOTA))
+    fun stop(): Boolean {
+      if (synchronized(pausedUntil) { now() < (pausedUntil[service] ?: 0L) }) {
+        throw Translator.FailureException(TranslationFailure(Kind.QUOTA))
+      }
+      return cancelled() || Thread.currentThread().isInterrupted
     }
+    if (stop()) throw java.io.InterruptedIOException()
     val source = if (from.isNullOrBlank() || from.equals("auto", true)) null else language(from)
     val target = language(to)
     val request =
@@ -60,7 +66,8 @@ internal class GoogleTranslation(
         GOOGLE_TRANSLATE -> TranslationApis.googleTranslate(text, source, target)
         else -> error("Not a Google service")
       }
-    val response = post(request)
+    val reply = if (service == GOOGLE_TRANSLATE) keyless?.send(request, ::stop) else null
+    val response = reply?.response ?: post(request)
     if (response.status != 200) {
       val failure = failure(service, response.status, response.body)
       if (failure.kind == Kind.QUOTA) {
@@ -76,6 +83,8 @@ internal class GoogleTranslation(
         if (service == GOOGLE_CLOUD) TranslationApis.parseGoogleCloud(response.body, target)
         else TranslationApis.parseGoogleTranslate(response.body, target)
       if (translation.text.isBlank() && text.isNotBlank()) throw JSONException("Empty translation")
+      if (stop()) throw java.io.InterruptedIOException()
+      if (reply != null && translation.text.isNotBlank()) keyless?.remember(reply)
       return translation
     } catch (_: JSONException) {
       throw Translator.FailureException(TranslationFailure(Kind.OTHER, "Phản hồi không hợp lệ."))

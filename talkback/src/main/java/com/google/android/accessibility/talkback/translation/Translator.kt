@@ -44,6 +44,7 @@ class Translator(context: Context) {
   private val prefs: SharedPreferences = SharedPreferencesUtils.getSharedPreferences(appContext)
   private val handler = Handler(Looper.getMainLooper())
 
+  private val keyless = KeylessConnections(prefs)
   private val androidHeaders by lazy { GoogleTranslation.androidHeaders(appContext) }
 
   private val worker =
@@ -220,10 +221,10 @@ class Translator(context: Context) {
         if (cancelled.get()) return@submit
         val result =
           try {
-            var translation = ask(service, key, region, address, locale, text, source, target)
+            var translation = ask(service, key, region, address, locale, text, source, target, cancelled::get)
             if (cancelled.get()) return@submit
             if (second != null && TranslationLanguages.same(translation.from, target)) {
-              translation = ask(service, key, region, address, locale, text, translation.from, second)
+              translation = ask(service, key, region, address, locale, text, translation.from, second, cancelled::get)
             }
             Result.Done(translation)
           } catch (e: FailureException) {
@@ -257,9 +258,10 @@ class Translator(context: Context) {
     text: String,
     from: String?,
     to: String,
+    cancelled: () -> Boolean,
   ): Translation {
     if (service == TranslationService.GOOGLE_CLOUD || service == TranslationService.GOOGLE_TRANSLATE) {
-      return google.translate(service, key, text, from, to) { androidHeaders }
+      return google.translate(service, key, text, from, to, keyless, cancelled) { androidHeaders }
     }
     val request =
       when (service) {

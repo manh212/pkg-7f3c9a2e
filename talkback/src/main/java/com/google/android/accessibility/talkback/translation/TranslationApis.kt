@@ -218,7 +218,7 @@ object TranslationApis {
     }
   }
 
-  private fun read(input: InputStream): String {
+  internal fun read(input: InputStream): String {
     val out = ByteArrayOutputStream()
     val buffer = ByteArray(8192)
     while (true) {
