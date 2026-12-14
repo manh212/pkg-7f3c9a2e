@@ -96,6 +96,18 @@ class GoogleTranslationTest {
   }
 
   @Test
+  fun keylessSegmentsIgnoreEmptyMetadataAndRejectNonTextInsteadOfSpeakingJson() {
+    response = Response(200, """[[["Xin ","Hello "],[null,null,"metadata"],["chào","world"]],null,"en"]""")
+    assertEquals("Xin chào", run(GOOGLE_TRANSLATE, key = "").text)
+    for (bad in listOf("""[{"meta":"synthetic"}]""", "[123]", """{"meta":"synthetic"}""")) {
+      response = Response(200, """[[["Xin ","Hello "],$bad],null,"en"]""")
+      val error = failure(GOOGLE_TRANSLATE, key = "")
+      assertEquals(Kind.OTHER, error.kind)
+      assertFalse(error.detail.contains("synthetic"))
+    }
+  }
+
+  @Test
   fun noKeyNeverSendsCloudHeadersOrRetriesAnotherEndpoint() {
     response = Response(403, "Forbidden")
     assertEquals(Kind.OTHER, failure(GOOGLE_TRANSLATE).kind)

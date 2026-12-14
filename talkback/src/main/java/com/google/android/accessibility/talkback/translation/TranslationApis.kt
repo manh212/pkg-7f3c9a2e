@@ -77,8 +77,10 @@ object TranslationApis {
     val parts = root.getJSONArray(0)
     val out = StringBuilder()
     for (i in 0 until parts.length()) {
-      val item = parts.optJSONArray(i)
-      if (item != null && !item.isNull(0)) out.append(item.getString(0))
+      if (parts.isNull(i)) continue
+      val item = parts.getJSONArray(i)
+      // Optional metadata rows have no translated text. Never speak an object or number as text.
+      if (!item.isNull(0)) out.append(item.opt(0) as? String ?: throw JSONException("Invalid translation segment"))
     }
     val detected = TranslationLanguages.normalize(root.optString(2))
     return Translation(out.toString().trim(), detected, to)
