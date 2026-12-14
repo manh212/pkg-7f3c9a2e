@@ -233,10 +233,22 @@ class AiDictation(
     if (offlineTask) cancelListening()
   }
 
+  internal fun listenIfReady(callback: (String?) -> Unit): Runnable? {
+    if (phase != Phase.IDLE || onText != null) return null
+    val audio = service.getSystemService(android.media.AudioManager::class.java) ?: return null
+    if (audio.mode != android.media.AudioManager.MODE_NORMAL || audio.isMicrophoneMute) return null
+    if (ContextCompat.checkSelfPermission(service, Manifest.permission.RECORD_AUDIO) !=
+      PackageManager.PERMISSION_GRANTED) return null
+    if (runCatching { audio.activeRecordingConfigurations.isNotEmpty() }.getOrDefault(true)) return null
+    if (!listen(false, false, callback, readyOnly = true)) return null
+    return Runnable { if (onText === callback) cancelListening() }
+  }
+
   private fun listen(
     task: Boolean,
     keyboard: Boolean,
     callback: (String?) -> Unit,
+    readyOnly: Boolean = false,
   ): Boolean {
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(service, "dictation")) {
       callback(null)
@@ -253,7 +265,7 @@ class AiDictation(
       ContextCompat.checkSelfPermission(service, Manifest.permission.RECORD_AUDIO) !=
         PackageManager.PERMISSION_GRANTED
     ) {
-      PermissionUtils.requestPermissions(service, Manifest.permission.RECORD_AUDIO)
+      if (!readyOnly) PermissionUtils.requestPermissions(service, Manifest.permission.RECORD_AUDIO)
       callback(null)
       return false
     }
@@ -263,6 +275,11 @@ class AiDictation(
     offlineTask = task
     keyboardDictation = keyboard
     val engine = if (task) Recognition.ZIPFORMER else DictationSettings.effectiveRecognition(service, prefs)
+    if (readyOnly && ((engine == Recognition.ZIPFORMER && !ZipformerModels.get(service).isInstalled()) ||
+        (engine == Recognition.SODA && (!SodaModels.supported() || !SodaModels.get(service).isInstalled())))) {
+      onText = null
+      return false
+    }
     if (!ensureOfflineFeature(engine)) {
       onText = null
       offlineTask = false
@@ -270,14 +287,14 @@ class AiDictation(
       callback(null)
       return false
     }
-    if (engine == Recognition.ZIPFORMER && !zipformerAutoDownloader.ensureInstalledOrDownload()) {
+    if (!readyOnly && engine == Recognition.ZIPFORMER && !zipformerAutoDownloader.ensureInstalledOrDownload()) {
       onText = null
       offlineTask = false
       keyboardDictation = false
       callback(null)
       return false
     }
-    if (engine == Recognition.SODA && !ensureSodaReady(false)) {
+    if (!readyOnly && engine == Recognition.SODA && !ensureSodaReady(false)) {
       onText = null
       offlineTask = false
       keyboardDictation = false

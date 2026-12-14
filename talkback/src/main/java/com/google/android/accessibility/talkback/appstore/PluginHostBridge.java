@@ -50,6 +50,75 @@ import java.util.function.Consumer;
 public final class PluginHostBridge {
   private PluginHostBridge() {}
 
+  private static final String LYRICS = "meridian_lyrics";
+  @Nullable private static java.lang.ref.WeakReference<android.app.Dialog> lyricsPanel;
+
+  private static boolean isLyricsClient(@NonNull Object client, @NonNull TalkBackService service) {
+    if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()
+        || !RecorderHostBridge.isScreenReaderActive()) return false;
+    ClassLoader loader = PluginManager.classLoaderFor(service, LYRICS);
+    return loader != null && client.getClass().getClassLoader() == loader;
+  }
+
+  @Nullable
+  public static android.app.Dialog createLyricsPanel(@NonNull PluginCommandHost command) {
+    TalkBackService service = TalkBackService.getInstance();
+    if (service == null || !isLyricsClient(command, service)) return null;
+    closeLyricsPanel();
+    android.app.Dialog panel =
+        new android.app.Dialog(service, android.R.style.Theme_DeviceDefault_NoActionBar) {
+          private final androidx.lifecycle.LifecycleEventObserver observer =
+              (owner, event) -> {
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP
+                    || event == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) dismiss();
+              };
+
+          @Override
+          protected void onStart() {
+            super.onStart();
+            service.getLifecycle().addObserver(observer);
+            service.registerDialog(this, true);
+          }
+
+          @Override
+          protected void onStop() {
+            service.getLifecycle().removeObserver(observer);
+            service.unregisterDialog(this);
+            super.onStop();
+          }
+        };
+    android.view.Window window = panel.getWindow();
+    if (window == null) return null;
+    window.setType(android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
+    lyricsPanel = new java.lang.ref.WeakReference<>(panel);
+    return panel;
+  }
+
+  static void closeLyricsPanel() {
+    if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+      new android.os.Handler(android.os.Looper.getMainLooper())
+          .post(PluginHostBridge::closeLyricsPanel);
+      return;
+    }
+    android.app.Dialog panel = lyricsPanel == null ? null : lyricsPanel.get();
+    lyricsPanel = null;
+    if (panel != null && panel.isShowing()) {
+      try {
+        panel.dismiss();
+      } catch (IllegalArgumentException detached) {
+        return;
+      }
+    }
+  }
+
+  @Nullable
+  public static Runnable listenForLyricsQuery(@NonNull Object client, @NonNull Consumer<String> result) {
+    TalkBackService service = TalkBackService.getInstance();
+    if (service == null || !isLyricsClient(client, service)
+        || RecorderHostBridge.isRecordingOrStarting()) return null;
+    return AssistantPluginCapabilities.listenIfReady(result);
+  }
+
   @androidx.annotation.Keep
   public static boolean playSound(String event) {
     return FeatureSoundBridge.play(event);

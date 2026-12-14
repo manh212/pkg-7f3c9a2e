@@ -8,6 +8,13 @@ import org.junit.Test
 
 class PluginCommandsTest {
   @Test
+  fun lyricsCommandsDoNotReadClipboardOrFocus() {
+    assertFalse(PluginCommands.needsInput("meridian_lyrics"))
+    assertTrue(PluginCommands.needsInput("casio_calculator"))
+    assertTrue(PluginCommands.needsInput("meridian_file_manager"))
+  }
+
+  @Test
   fun formatsAndParsesOpenAndHeadlessCommands() {
     val open = PluginCommands.openValue("casio_calculator")
     assertTrue(PluginCommands.isCommand(open))
