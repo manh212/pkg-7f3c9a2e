@@ -994,6 +994,20 @@
             </intent-filter>
         </receiver>
 
+        <activity
+            android:name="com.google.android.accessibility.talkback.appstore.DocBaoShareActivity"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Đọc hộ trong Đọc Báo"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter android:label="Đọc hộ trong Đọc Báo">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- Universal proxy components for future Meridian .mpk plugins -->
         <activity
             android:name="com.google.android.accessibility.talkback.appstore.PluginProxyActivity"

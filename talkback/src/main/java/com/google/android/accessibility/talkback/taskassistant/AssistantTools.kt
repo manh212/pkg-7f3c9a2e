@@ -284,6 +284,7 @@ class AssistantTools(private val context: Context) {
       "meridian_radio" to "com.apk.radio.RadioAssistantTools",
       "meridian_sms" to "com.ngocnhi.tinnhan.SmsAssistantTools",
       "meridian_phone" to "com.khiemthi.dienthoai.PhoneToolProvider",
+      "meridian_docbao" to "com.audiobook.blind.DocBaoToolProvider",
     )
 
     fun resolveArguments(value: JSONObject, last: JSONObject?, history: Map<String, JSONObject> = emptyMap()): JSONObject {

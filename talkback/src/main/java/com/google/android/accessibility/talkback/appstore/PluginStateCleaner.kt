@@ -74,6 +74,7 @@ object PluginStateCleaner {
     VnspeakIntegration.syncService(app)
     MeridianLauncherIntegration.syncLauncher(app)
     MeridianSmsIntegration.syncSms(app)
+    DocBaoShareActivity.syncComponent(app)
     RecorderIntegration.syncRecorder(app)
     PhoneIntegration.syncPhone(app)
   }

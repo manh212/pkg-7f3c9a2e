@@ -2,4 +2,10 @@
 <resources>
     <item name="clipboard_history_preview" type="id" />
     <item name="clipboard_history_actions" type="id" />
+    <item name="clipboard_history_copy" type="id" />
+    <item name="clipboard_history_edit" type="id" />
+    <item name="clipboard_history_delete" type="id" />
+    <item name="clipboard_history_favorite" type="id" />
+    <item name="clipboard_history_multi_select" type="id" />
+    <item name="clipboard_history_read_docbao" type="id" />
 </resources>

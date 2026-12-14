@@ -46,6 +46,8 @@ import androidx.core.os.HandlerCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.TalkBackService;
+import com.google.android.accessibility.talkback.appstore.PluginHostBridge;
+import com.google.android.accessibility.talkback.appstore.DocBaoShareActivity;
 import com.google.android.accessibility.talkback.utils.ClipboardUtils;
 import com.google.android.accessibility.utils.PerformActionUtils;
 import com.google.android.accessibility.utils.Performance.EventId;
@@ -160,6 +162,7 @@ public class ClipboardHistoryDialog {
   private AlertDialog childDialog;
   private final Set<String> selectedEntries = new LinkedHashSet<>();
   private boolean multipleSelection;
+  private boolean docBaoAvailable;
   private Button deleteSelected;
   private Button cancelSelection;
   private ListView listView;
@@ -186,6 +189,7 @@ public class ClipboardHistoryDialog {
     if (dialog != null && dialog.isShowing()) {
       dialog.dismiss();
     }
+    docBaoAvailable = DocBaoShareActivity.available(context);
     query = "";
     multipleSelection = false;
     selectedEntries.clear();
@@ -366,35 +370,36 @@ public class ClipboardHistoryDialog {
         toggleSelected(entry);
         return true;
       }
-      CharSequence[] actions = favorites
-          ? new CharSequence[] {
-              context.getString(R.string.text_collection_delete),
-              context.getString(R.string.text_collection_edit)}
-          : new CharSequence[] {
-              context.getString(R.string.text_collection_delete),
-              context.getString(R.string.text_collection_edit),
-              context.getString(R.string.favorites_add_from_clipboard),
-              context.getString(R.string.clipboard_history_select_multiple)};
+      boolean hasDocBao = DocBaoShareActivity.available(context);
+      List<CharSequence> actionList = new ArrayList<>();
+      actionList.add(context.getString(R.string.text_collection_delete));
+      actionList.add(context.getString(R.string.text_collection_edit));
+      if (!favorites) {
+        actionList.add(context.getString(R.string.favorites_add_from_clipboard));
+        actionList.add(context.getString(R.string.clipboard_history_select_multiple));
+      }
+      if (hasDocBao) {
+        actionList.add("Chia sẻ sang Đọc Báo để đọc");
+      }
+      CharSequence[] actions = actionList.toArray(new CharSequence[0]);
       childDialog = new AlertDialog.Builder(context)
           .setItems(actions, (clicked, which) -> {
-            if (which == 0) {
-              boolean removed = true;
-              if (favorites) {
-                removed = FavoriteTexts.remove(entry);
-              } else {
-                ClipboardHistory.remove(entry);
-              }
+            CharSequence chosen = actions[which];
+            if (chosen.equals(context.getString(R.string.text_collection_delete))) {
+              boolean removed = favorites ? FavoriteTexts.remove(entry) : ClipboardHistory.removeAll(java.util.Collections.singleton(entry)) > 0;
               refreshList();
               speak(context.getString(removed
                   ? R.string.clipboard_history_deleted : R.string.favorites_save_failed), eventId);
-            } else if (which == 1) {
+            } else if (chosen.equals(context.getString(R.string.text_collection_edit))) {
               showEditDialog(entry, eventId);
-            } else if (which == 2 && !favorites) {
+            } else if (!favorites && chosen.equals(context.getString(R.string.favorites_add_from_clipboard))) {
               boolean saved = FavoriteTexts.add(entry);
               speak(context.getString(saved
                   ? R.string.favorites_saved : R.string.favorites_save_failed), eventId);
-            } else if (!favorites) {
+            } else if (!favorites && chosen.equals(context.getString(R.string.clipboard_history_select_multiple))) {
               startMultipleSelection(entry);
+            } else if (hasDocBao) {
+              openInDocBao(entry);
             }
           })
           .setNegativeButton(R.string.text_collection_cancel, null)
@@ -497,27 +502,110 @@ public class ClipboardHistoryDialog {
   private void addRowActions(AccessibilityNodeInfo info) {
     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
         R.id.clipboard_history_preview, context.getString(R.string.clipboard_history_view_full)));
+    if (multipleSelection) return;
     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
-        R.id.clipboard_history_actions, context.getString(R.string.clipboard_history_item_actions)));
+        R.id.clipboard_history_copy, "Sao chép"));
+    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+        R.id.clipboard_history_edit, context.getString(R.string.text_collection_edit)));
+    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+        R.id.clipboard_history_delete, context.getString(R.string.text_collection_delete)));
+    if (!favorites) {
+      info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+          R.id.clipboard_history_favorite, context.getString(R.string.favorites_add_from_clipboard)));
+      info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+          R.id.clipboard_history_multi_select, context.getString(R.string.clipboard_history_select_multiple)));
+    }
+    if (docBaoAvailable) {
+      info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+          R.id.clipboard_history_read_docbao, "Chia sẻ sang Đọc Báo để đọc"));
+    }
   }
 
   private boolean performRowAction(TextView row, int action) {
+    String entry = row.getText().toString();
     if (action == R.id.clipboard_history_preview) {
       childDialog = new AlertDialog.Builder(context)
           .setTitle(R.string.clipboard_history_view_full)
-          .setMessage(row.getText())
+          .setMessage(entry)
           .setPositiveButton(R.string.text_collection_cancel, null)
           .create();
       showOverlay(childDialog);
       return true;
     }
-    if (action == R.id.clipboard_history_actions) {
-      int position = listView.getPositionForView(row);
-      return position != android.widget.AdapterView.INVALID_POSITION
-          && listView.getOnItemLongClickListener().onItemLongClick(
-              listView, row, position, listView.getItemIdAtPosition(position));
+    if (action != R.id.clipboard_history_copy && action != R.id.clipboard_history_edit
+        && action != R.id.clipboard_history_delete && action != R.id.clipboard_history_favorite
+        && action != R.id.clipboard_history_multi_select && action != R.id.clipboard_history_read_docbao) {
+      return false;
+    }
+    if (multipleSelection || adapter.getPosition(entry) < 0) return false;
+    if (action == R.id.clipboard_history_copy) {
+      boolean copied = favorites
+          ? ClipboardUtils.copyToClipboardWithoutRecording(context, entry)
+          : ClipboardUtils.copyToClipboard(context, entry);
+      speak(context.getString(copied ? R.string.favorites_copied : R.string.clipboard_history_paste_failed), null);
+      return true;
+    }
+    if (action == R.id.clipboard_history_edit) {
+      showEditDialog(entry, null);
+      return true;
+    }
+    if (action == R.id.clipboard_history_delete) {
+      boolean removed = favorites ? FavoriteTexts.remove(entry) : ClipboardHistory.removeAll(java.util.Collections.singleton(entry)) > 0;
+      refreshList();
+      speak(context.getString(removed ? R.string.clipboard_history_deleted : R.string.favorites_save_failed), null);
+      return true;
+    }
+    if (action == R.id.clipboard_history_favorite && !favorites) {
+      boolean saved = FavoriteTexts.add(entry);
+      speak(context.getString(saved ? R.string.favorites_saved : R.string.favorites_save_failed), null);
+      return true;
+    }
+    if (action == R.id.clipboard_history_multi_select && !favorites) {
+      startMultipleSelection(entry);
+      return true;
+    }
+    if (action == R.id.clipboard_history_read_docbao) {
+      openInDocBao(entry);
+      return true;
     }
     return false;
+  }
+
+  private void openInDocBao(String entry) {
+    if (entry == null || entry.trim().isEmpty()) return;
+    if (!DocBaoShareActivity.available(context)) {
+      speak("Hãy cài đặt hoặc cập nhật Đọc Báo.", null);
+      return;
+    }
+    if (entry.length() > 24_000) {
+      childDialog = new AlertDialog.Builder(context)
+          .setMessage("Văn bản quá dài. Hãy chọn từng phần, tối đa 24.000 ký tự.")
+          .setPositiveButton(android.R.string.ok, null)
+          .create();
+      showOverlay(childDialog);
+      return;
+    }
+    childDialog = new AlertDialog.Builder(context)
+        .setTitle("Chia sẻ sang Đọc Báo")
+        .setMessage("Gửi mục này để đọc? Nếu dùng giọng trực tuyến, văn bản sẽ được gửi đến dịch vụ đọc.")
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton("Gửi", (ignored, which) -> shareConfirmedEntry(entry))
+        .create();
+    showOverlay(childDialog);
+  }
+
+  private void shareConfirmedEntry(String entry) {
+    if (!DocBaoShareActivity.available(context)) {
+      speak("Hãy cài đặt hoặc cập nhật Đọc Báo.", null);
+      return;
+    }
+    if (dialog != null && dialog.isShowing()) dialog.dismiss();
+    Bundle extras = new Bundle();
+    extras.putString("docbao.screen", "com.audiobook.blind.DocBaoActivity");
+    extras.putString("docbao.custom_title", favorites ? "Mục yêu thích" : "Bảng nhớ tạm");
+    extras.putString("docbao.custom_text", entry);
+    PluginHostBridge.launchProxyActivity(
+        context, "meridian_docbao", "com.audiobook.blind.DocBaoRouterActivity", extras, false);
   }
 
   private static boolean revealFocusedRow(View row, int action, boolean handled) {
