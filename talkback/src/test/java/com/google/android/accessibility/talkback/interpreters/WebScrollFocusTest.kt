@@ -80,6 +80,34 @@ class WebScrollFocusTest {
   private fun below(text: String) = Node(Rect(0, 2300, 1000, 2000), text = text)
 
   @Test
+  fun aProbedMarkerOnlyAcknowledgesItsOwnDelayedEvent() {
+    val marker = AccessibilityNodeInfoCompat.obtain().apply {
+      packageName = "example.browser"
+      text = "•"
+      uniqueId = "first"
+      extras.putString("AccessibilityNodeInfo.chromeRole", "listMarker")
+    }
+    fun move() = NavigationAction.Builder().setAction(NavigationAction.DIRECTIONAL_NAVIGATION)
+      .setTarget(NavigationTarget.TARGET_DEFAULT).setInputMode(InputModeTracker.INPUT_MODE_TOUCH)
+      .setOriginalNavigationGranularity(CursorGranularity.DEFAULT).build()
+    val first = move()
+    val pending = AccessibilityFocusInterpreter.ProbedMarker(marker, first, 100, 120)
+    try {
+      assertTrue(pending.matches(marker, first, 104))
+      assertFalse(pending.matches(marker, first, 99))
+      assertFalse(pending.matches(marker, first, 121))
+      assertFalse(pending.matches(marker, move(), 104))
+      marker.isClickable = true
+      assertFalse(pending.matches(marker, first, 104))
+      marker.isClickable = false
+      marker.uniqueId = "second"
+      assertFalse(pending.matches(marker, first, 104))
+    } finally {
+      pending.release()
+    }
+  }
+
+  @Test
   fun onlyDefaultTouchNavigationCanContinueTheManualFling() {
     fun action() = NavigationAction.Builder().setAction(NavigationAction.DIRECTIONAL_NAVIGATION)
       .setTarget(NavigationTarget.TARGET_DEFAULT).setInputMode(InputModeTracker.INPUT_MODE_TOUCH)

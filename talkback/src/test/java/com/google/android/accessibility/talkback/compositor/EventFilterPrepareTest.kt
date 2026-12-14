@@ -213,6 +213,28 @@ class EventFilterPrepareTest {
   }
 
   @Test
+  fun probedAudioRequiresActualFocusAndPlainWebText() {
+    webTextRow()
+    assertNull(EventFilter.probedWebText(next))
+    next.isAccessibilityFocused = true
+    assertEquals("Next item", EventFilter.probedWebText(next))
+    next.isClickable = true
+    assertNull(EventFilter.probedWebText(next))
+    next.isClickable = false
+    next.isEditable = true
+    assertNull(EventFilter.probedWebText(next))
+    next.isEditable = false
+    next.isPassword = true
+    assertNull(EventFilter.probedWebText(next))
+    next.isPassword = false
+    next.isVisibleToUser = false
+    assertNull(EventFilter.probedWebText(next))
+    next.isVisibleToUser = true
+    next.unwrap().isAccessibilityDataSensitive = true
+    assertNull(EventFilter.probedWebText(next))
+  }
+
+  @Test
   fun webAudioUsesOnlyTheImmediateNeighbourInTheRequestedDirection() {
     webTextRow()
     assertEquals("Next item", EventFilter.adjacentWebText(focused, 1) { false })

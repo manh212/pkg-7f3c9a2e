@@ -38,6 +38,7 @@ import com.google.android.accessibility.talkback.analytics.TalkBackAnalytics;
 import com.google.android.accessibility.talkback.compositor.AccessibilityFocusEventInterpretation;
 import com.google.android.accessibility.talkback.compositor.AccessibilityFocusEventInterpreter;
 import com.google.android.accessibility.talkback.compositor.Compositor;
+import com.google.android.accessibility.talkback.compositor.EventFilter;
 import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor;
 import com.google.android.accessibility.talkback.focusmanagement.ColumnWrap;
@@ -113,7 +114,74 @@ public class AccessibilityFocusInterpreter
   private final Context context;
 
   private Pipeline.@Nullable FeedbackReturner navigationFeedback;
-  private boolean continuingPastMarker;
+  private @Nullable NavigationAction continuingPastMarker;
+  private @Nullable ProbedMarker probedMarker;
+
+  static final class ProbedMarker {
+    private final AccessibilityNodeInfoCompat marker;
+    private final NavigationAction action;
+    private final long requested;
+    private final long continued;
+
+    ProbedMarker(AccessibilityNodeInfoCompat node, NavigationAction action, long requested,
+        long continued) {
+      marker = AccessibilityNodeInfoCompat.obtain(node);
+      this.action = action;
+      this.requested = requested;
+      this.continued = continued;
+    }
+
+    boolean matches(@Nullable AccessibilityNodeInfoCompat node, @Nullable NavigationAction move,
+        long eventTime) {
+      return node != null && (move == null || move == action)
+          && eventTime >= requested && eventTime <= continued
+          && marker.equals(node) && marker.getWindowId() == node.getWindowId()
+          && java.util.Objects.equals(marker.getUniqueId(), node.getUniqueId())
+          && android.text.TextUtils.equals(marker.getPackageName(), node.getPackageName())
+          && isDecorativeWebMarker(node);
+    }
+
+    void release() {
+      marker.recycle();
+    }
+  }
+
+  private void clearProbedMarker() {
+    if (probedMarker != null) probedMarker.release();
+    probedMarker = null;
+  }
+
+  public void onProbedWebFocus(AccessibilityNodeInfoCompat node, EventId origin, long actionTime,
+      EventFilter filter) {
+    if (actorState == null || !screenState.areMainWindowsStable()
+        || !webCommands.isEmpty() || isWebScrollFocusPending()
+        || !filter.canUseWebProbe(node) || !node.isAccessibilityFocused()
+        || !node.isVisibleToUser() || !node.isEnabled()) return;
+    FocusActionInfo info = actorState.getFocusHistory().pendingWebAction(origin, actionTime, node);
+    if (info == null || info.forceMuteFeedback || info.sourceAction != FocusActionInfo.LOGICAL_NAVIGATION
+        || !WebScrollFocus.isPlainTouchNavigation(info.navigationAction)) return;
+    Performance performance = Performance.getInstance();
+    performance.onNavigationStage(origin, "WEB_PROBED");
+    if (!isDecorativeWebMarker(node)) {
+      if (filter.prepareProbedWebAudio(node)) performance.onNavigationStage(origin, "WEB_PREPARE");
+      return;
+    }
+    NavigationAction action = info.navigationAction;
+    if (action == null || action == continuingPastMarker || navigationFeedback == null
+        || node.isScreenReaderFocusable() || !WebInterfaceUtils.supportsWebActions(node)) return;
+    long now = SystemClock.uptimeMillis();
+    if (now <= actionTime || now - actionTime > 48) return;
+    ProbedMarker marker = new ProbedMarker(node, action, actionTime, now);
+    if (!navigationFeedback.returnFeedback(origin, Feedback.webDirectionHtml(node, action))) {
+      marker.release();
+      return;
+    }
+    clearProbedMarker();
+    probedMarker = marker;
+    continuingPastMarker = action;
+    performance.onNavigationStage(origin, "WEB_PROBE_CONTINUED");
+    performance.onNavigationStage(origin, "WEB_CONTINUED");
+  }
 
   public void setNavigationFeedback(Pipeline.FeedbackReturner feedback) {
     navigationFeedback = feedback;
@@ -819,6 +887,8 @@ public class AccessibilityFocusInterpreter
   }
 
   public void onSuspendInfrastructure() {
+    clearProbedMarker();
+    continuingPastMarker = null;
     cancelWebCommands();
     handler.removeCallbacks(handlePendingManualScroll);
     cancelWebFocusRecovery();
@@ -924,14 +994,24 @@ public class AccessibilityFocusInterpreter
     // caption.
     if (event.getEventType() == TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       AccessibilityNodeInfoCompat node = FocusEventSource.read(event);
-      boolean alreadyContinued = continuingPastMarker;
-      continuingPastMarker = false;
+      NavigationAction move = info == null ? null : info.navigationAction;
+      if (probedMarker != null && probedMarker.matches(node, move, event.getEventTime())) {
+        clearProbedMarker();
+        ColumnWrap.takeWebFocus(event);
+        AccessibilityFocusEventInterpretation muted =
+            new AccessibilityFocusEventInterpretation(Compositor.toCompositorEvent(event));
+        muted.markWebContinuation();
+        return muted;
+      }
+      clearProbedMarker();
+      boolean alreadyContinued = continuingPastMarker != null && continuingPastMarker == move;
+      continuingPastMarker = null;
       if (!alreadyContinued && !forceMuteFeedback && navigationFeedback != null
           && info != null && info.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
           && WebScrollFocus.isPlainTouchNavigation(info.navigationAction)
           && node != null && WebInterfaceUtils.supportsWebActions(node)
           && node.isAccessibilityFocused() && isDecorativeWebMarker(node)) {
-        continuingPastMarker = true;
+        continuingPastMarker = info.navigationAction;
         ColumnWrap.takeWebFocus(event);
         if (navigationFeedback.returnFeedback(
             Performance.getInstance().onEventReceivedIfAbsent(event),
@@ -941,7 +1021,7 @@ public class AccessibilityFocusInterpreter
           muted.markWebContinuation();
           return muted;
         }
-        continuingPastMarker = false;
+        continuingPastMarker = null;
       }
       // Skips caption if the view has already been labeled.
       boolean needsCaption =

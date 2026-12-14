@@ -1382,7 +1382,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
       cancelNavigationProbe();
     } else if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
-      navigationProbe.focusReceived();
+      navigationProbe.focusReceived(event.getEventTime());
     }
     if (yieldingToOtherScreenReader) {
       com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.stop();
@@ -2798,12 +2798,20 @@ public class TalkBackService extends AccessibilityServiceCompat
     return NavigationProbe.summary();
   }
 
-  void warmWebFocus(AccessibilityNodeInfoCompat pivot) {
+  void warmWebFocus(AccessibilityNodeInfoCompat pivot, EventId eventId, long actionTime) {
     if (latencyExtrasEnabled && LatencyExperiments.Feature.ASYNC_ORDER.enabled()
         && !yieldingToOtherScreenReader && canReadScreenMonitor()
         && pivot.getWindowId() >= 0 && !pivot.isPassword() && !pivot.isEditable()) {
-      navigationProbe.web(this, pivot);
+      navigationProbe.web(this, pivot, eventId, actionTime);
     }
+  }
+
+  void onProbedWebFocus(AccessibilityNodeInfoCompat node, EventId eventId, long actionTime) {
+    if (!latencyExtrasEnabled || !LatencyExperiments.Feature.ASYNC_ORDER.enabled()
+        || yieldingToOtherScreenReader || !canReadScreenMonitor() || eventFilter == null
+        || accessibilityFocusInterpreter == null || LatencyExperiments.preparationInputIsActive(0)
+        || shouldKeepRecordingFocus(node.getWindowId(), FocusActionInfo.LOGICAL_NAVIGATION)) return;
+    accessibilityFocusInterpreter.onProbedWebFocus(node, eventId, actionTime, eventFilter);
   }
 
   public void playNavigationCue(@Nullable EventId eventId) {

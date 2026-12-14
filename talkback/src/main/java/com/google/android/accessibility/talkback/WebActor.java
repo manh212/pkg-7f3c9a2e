@@ -131,7 +131,6 @@ public class WebActor {
     Performance.getInstance().onNavigationStage(eventId, "WEB_REQUEST");
     if (PerformActionUtils.performAction(start, action, args, eventId)) {
       Performance.getInstance().onNavigationStage(eventId, "WEB_ACCEPTED");
-      if (service instanceof TalkBackService talkBack) talkBack.warmWebFocus(start);
       if (focusHistory != null) {
         focusHistory.updateHistory(
             start,
@@ -139,6 +138,9 @@ public class WebActor {
                 .setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION)
                 .setNavigationAction(navigationAction)
                 .build(), eventId, actionTime);
+      }
+      if (service instanceof TalkBackService talkBack) {
+        talkBack.warmWebFocus(start, eventId, actionTime);
       }
       return true;
     } else {

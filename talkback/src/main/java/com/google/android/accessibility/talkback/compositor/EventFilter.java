@@ -1149,6 +1149,33 @@ public class EventFilter {
     if (plan != null) plan.finish(PreparedSpeechWork.WEB_STALE);
   }
 
+  static @Nullable String probedWebText(AccessibilityNodeInfoCompat node) {
+    if (excludedWebNode(node) || !node.isAccessibilityFocused() || node.getChildCount() != 0
+        || TextUtils.isEmpty(node.getPackageName()) || !WebInterfaceUtils.supportsWebActions(node)
+        || !WebLookup.simple(node) || !TextUtils.isEmpty(node.getRoleDescription())
+        || !TextUtils.isEmpty(node.getContainerTitle())
+        || AccessibilityFocusInterpreter.isDecorativeWebMarker(node)) return null;
+    return plainText(node);
+  }
+
+  public boolean canUseWebProbe(AccessibilityNodeInfoCompat node) {
+    return latencyExtrasEnabled && !excludedWebNode(node)
+        && node.getWindowId() == globalVariables.getCurrentWindowId()
+        && !globalVariables.hasSkipFocusProcessing()
+        && !com.google.android.accessibility.utils.NodeOverrides.hasSource()
+        && !LatencyExperiments.preparationTouchActive(fingerDown.getAsBoolean());
+  }
+
+  public boolean prepareProbedWebAudio(AccessibilityNodeInfoCompat node) {
+    if (!preparationEnabled() || !LatencyExperiments.preparePcm()
+        || !LatencyExperiments.Feature.PCM_ADJACENT.enabled()
+        || LatencyExperiments.preparationInputIsActive(4)) return false;
+    String text = probedWebText(node);
+    if (text == null) return false;
+    compositor.prepareWebText(text, preparationGeneration);
+    return true;
+  }
+
   private void scheduleWebAudio(AccessibilityNodeInfoCompat pivot, int step) {
     if (step == 0 || !preparationEnabled() || !LatencyExperiments.preparePcm()
         || !LatencyExperiments.Feature.PCM_ADJACENT.enabled() || excludedWebNode(pivot)) return;

@@ -87,6 +87,21 @@ public final class AccessibilityFocusActionHistory {
       return AccessibilityFocusActionHistory.this.getRestoreCoordinator();
     }
 
+    public @Nullable FocusActionInfo pendingWebAction(
+        EventId origin, long actionTime, AccessibilityNodeInfoCompat node) {
+      WebMove move = pendingWebMoves.peekLast();
+      if (move == null || origin == null || move.origin() != origin || move.time() != actionTime
+          || move.window() < 0 || move.window() != node.getWindowId()
+          || TextUtils.isEmpty(move.app()) || !TextUtils.equals(move.app(), node.getPackageName())) {
+        return null;
+      }
+      for (WebMove older : pendingWebMoves) {
+        if (older != move && older.origin() != origin && older.window() == move.window()
+            && actionTime - older.time() < WEB_TIMEOUT_TOLERANCE_MS) return null;
+      }
+      return move.info();
+    }
+
     public boolean isEventFromFocusManagement(AccessibilityEvent event) {
       return matchFocusActionRecordFromEvent(event) != null;
     }

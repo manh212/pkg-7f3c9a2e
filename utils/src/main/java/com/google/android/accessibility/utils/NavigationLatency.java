@@ -21,7 +21,7 @@ final class NavigationLatency {
     FIRST_SOUND_PCM, SOUND_SUBMITTED, SOUND_HEARD, CUE_REQUEST, CUE_DISPATCHED,
     WEB_CONTINUED, WEB_NEXT_EVENT, WEB_NEXT_RECEIVED, WEB_DISPATCH,
     FOCUS_REQUEST, FOCUS_ACCEPTED, FOCUS_REJECTED, REVEAL_REQUEST, REVEAL_VISIBLE, REVEAL_DIRECT,
-    CHAT_EVENT_REQUIRED, CHAT_TEXT_REUSED
+    CHAT_EVENT_REQUIRED, CHAT_TEXT_REUSED, WEB_PROBED, WEB_PREPARE, WEB_PROBE_CONTINUED
   }
   private static final Stage[] STAGES = Stage.values();
   private static final Stage[] APP_STAGES = {
@@ -311,7 +311,9 @@ final class NavigationLatency {
           || stage == Stage.WEB_RECEIVED || stage == Stage.WEB_FOCUS
           || stage == Stage.WEB_STATE || stage == Stage.WEB_INTERPRETED || stage == Stage.WEB_RULE
           || stage == Stage.WEB_CONTINUED || stage == Stage.WEB_NEXT_EVENT
-          || stage == Stage.WEB_NEXT_RECEIVED || stage == Stage.WEB_DISPATCH;
+          || stage == Stage.WEB_NEXT_RECEIVED || stage == Stage.WEB_DISPATCH
+          || stage == Stage.WEB_PROBED || stage == Stage.WEB_PREPARE
+          || stage == Stage.WEB_PROBE_CONTINUED;
       String bucket = trace.web || webStage ? "WEB" : "NATIVE";
       increment(splitStatistics, bucket, stage, elapsed);
     }
@@ -368,7 +370,8 @@ final class NavigationLatency {
       if (times[Stage.WEB_REQUEST.ordinal()] < 0 && times[Stage.WEB_FOCUS.ordinal()] < 0) continue;
       logger.log("WEB_PATH uptime=%d outcome=%s request=%d accepted=%d rejected=%d"
               + " event=%d received=%d focus=%d state=%d interpreted=%d rule=%d"
-              + " first_pcm=%d submitted=%d pcm_hit=%d continued=%d next_event=%d next_received=%d dispatch=%d",
+              + " first_pcm=%d submitted=%d pcm_hit=%d continued=%d next_event=%d next_received=%d dispatch=%d"
+              + " probed=%d prepare=%d probe_continued=%d heard=%d",
           sample.start(), sample.outcome(), times[Stage.WEB_REQUEST.ordinal()],
           times[Stage.WEB_ACCEPTED.ordinal()], times[Stage.WEB_REJECTED.ordinal()],
           times[Stage.WEB_EVENT.ordinal()], times[Stage.WEB_RECEIVED.ordinal()],
@@ -376,7 +379,9 @@ final class NavigationLatency {
           times[Stage.WEB_INTERPRETED.ordinal()], times[Stage.WEB_RULE.ordinal()],
           times[Stage.FIRST_PCM.ordinal()], times[Stage.SOUND_SUBMITTED.ordinal()], sample.pcmHit(),
           times[Stage.WEB_CONTINUED.ordinal()], times[Stage.WEB_NEXT_EVENT.ordinal()],
-          times[Stage.WEB_NEXT_RECEIVED.ordinal()], times[Stage.WEB_DISPATCH.ordinal()]);
+          times[Stage.WEB_NEXT_RECEIVED.ordinal()], times[Stage.WEB_DISPATCH.ordinal()],
+          times[Stage.WEB_PROBED.ordinal()], times[Stage.WEB_PREPARE.ordinal()],
+          times[Stage.WEB_PROBE_CONTINUED.ordinal()], times[Stage.SOUND_HEARD.ordinal()]);
     }
     for (Sample sample : slow) {
       long[] times = sample.elapsed();
@@ -477,6 +482,7 @@ final class NavigationLatency {
         Stage.REVEAL_REQUEST, Stage.REVEAL_VISIBLE, Stage.REVEAL_DIRECT,
         Stage.WEB_REQUEST, Stage.WEB_ACCEPTED, Stage.WEB_REJECTED, Stage.WEB_EVENT,
         Stage.WEB_RECEIVED, Stage.WEB_FOCUS,
+        Stage.WEB_PROBED, Stage.WEB_PREPARE, Stage.WEB_PROBE_CONTINUED,
         Stage.WEB_STATE, Stage.WEB_INTERPRETED, Stage.WEB_RULE,
         Stage.WEB_CONTINUED, Stage.WEB_NEXT_EVENT, Stage.WEB_NEXT_RECEIVED, Stage.WEB_DISPATCH,
         Stage.SOUND_SUBMITTED, Stage.SOUND_HEARD

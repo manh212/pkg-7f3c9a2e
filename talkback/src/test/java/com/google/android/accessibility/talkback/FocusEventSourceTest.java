@@ -8,6 +8,10 @@ import static org.robolectric.Shadows.shadowOf;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.talkback.focusmanagement.record.AccessibilityFocusActionHistory;
+import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo;
+import com.google.android.accessibility.utils.Performance;
+import com.google.android.accessibility.utils.Performance.EventId;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -74,6 +78,44 @@ public final class FocusEventSourceTest {
     assertEquals(false, NavigationProbe.current(4, 5, 20, 28));
     assertEquals(false, NavigationProbe.current(5, 5, 28, 28));
     assertEquals(false, NavigationProbe.current(5, 5, -1, 28));
+  }
+
+  @Test
+  public void aWebResultMustStillBeFreshWhenTheMainThreadPicksItUp() {
+    assertEquals(true, NavigationProbe.canUseWebResult(6, 6, 100, 118, 124));
+    assertEquals(false, NavigationProbe.canUseWebResult(6, 7, 100, 118, 124));
+    assertEquals(false, NavigationProbe.canUseWebResult(6, 6, 100, 118, 127));
+    assertEquals(false, NavigationProbe.canUseWebResult(6, 6, 100, 132, 135));
+    assertEquals(false, NavigationProbe.canUseWebResult(6, 6, 100, 118, 117));
+  }
+
+  @Test
+  public void aProbeOnlyReadsTheNewestPendingMoveAndDoesNotConsumeIt() {
+    AccessibilityFocusActionHistory history = new AccessibilityFocusActionHistory(
+        org.robolectric.RuntimeEnvironment.getApplication());
+    AccessibilityNodeInfoCompat start = webNode(1, 1);
+    AccessibilityNodeInfoCompat next = webNode(1, 2);
+    EventId first = new EventId(90, Performance.EVENT_TYPE_GESTURE, 1);
+    EventId second = new EventId(91, Performance.EVENT_TYPE_GESTURE, 1);
+    FocusActionInfo info = FocusActionInfo.builder()
+        .setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION).build();
+    history.onPendingAccessibilityFocusActionOnWebElement(info, 100, null, first, start);
+    assertEquals(info, history.reader.pendingWebAction(first, 100, next));
+    assertEquals(null, history.reader.pendingWebAction(first, 101, next));
+    assertEquals(null, history.reader.pendingWebAction(first, 100, webNode(2, 2)));
+    assertEquals(null, history.reader.pendingWebAction(second, 100, next));
+    assertEquals(info, history.getPendingWebFocusActionInfo());
+    history.onPendingAccessibilityFocusActionOnWebElement(info, 102, null, second, start);
+    assertEquals(null, history.reader.pendingWebAction(first, 100, next));
+    assertEquals(null, history.reader.pendingWebAction(second, 102, next));
+    history.clear();
+    history.onPendingAccessibilityFocusActionOnWebElement(info, 102, null, second, start);
+    assertEquals(info, history.reader.pendingWebAction(second, 102, next));
+    history.onPendingAccessibilityFocusActionOnWebElement(info, 115, null, second, start);
+    assertEquals(null, history.reader.pendingWebAction(second, 102, next));
+    assertEquals(info, history.reader.pendingWebAction(second, 115, next));
+    next.setPackageName("other.app");
+    assertEquals(null, history.reader.pendingWebAction(second, 115, next));
   }
 
   @Test

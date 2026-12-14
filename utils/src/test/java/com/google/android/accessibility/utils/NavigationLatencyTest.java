@@ -373,6 +373,32 @@ public class NavigationLatencyTest {
   }
 
   @Test
+  public void earlyMarkerCanContinueBeforeTheFirstFocusEventIsDelivered() {
+    latency.start(gesture);
+    latency.navigationAction(gesture);
+    latency.markWeb(gesture);
+    now.set(1005);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_REQUEST);
+    now.set(1017);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_PROBED);
+    now.set(1021);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_PROBE_CONTINUED);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_CONTINUED);
+    now.set(1032);
+    latency.webFocus(gesture, 1009, 1031);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_CONTINUED);
+    now.set(1036);
+    latency.stage(gesture, NavigationLatency.Stage.WEB_PREPARE);
+    now.set(1049);
+    latency.webFocus(gesture, 1020, 1048);
+    String output = report();
+    assertTrue(output.contains("event=9 received=31 focus=32"));
+    assertTrue(output.contains("continued=21 next_event=20 next_received=48"));
+    assertTrue(output.contains("probed=17 prepare=36 probe_continued=21 heard=-1"));
+    assertFalse(output.contains("NAVIGATION_NATIVE/WEB_"));
+  }
+
+  @Test
   public void webContinuationSeparatesDeliveryFromDispatchWithoutReplacingTheFirstEvent() {
     latency.start(gesture);
     latency.navigationAction(gesture);

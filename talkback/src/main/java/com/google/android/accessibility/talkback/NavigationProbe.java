@@ -42,6 +42,7 @@ final class NavigationProbe {
   private final Handler main = new Handler(Looper.getMainLooper());
   private volatile int generation;
   private boolean waitingForWeb;
+  private long webActionTime;
 
   static String summary() {
     return "Window probes=" + windows + " confirmed=" + ready
@@ -62,8 +63,13 @@ final class NavigationProbe {
     waitingForWeb = false;
   }
 
-  void focusReceived() {
-    if (waitingForWeb) cancel();
+  void focusReceived(long eventTime) {
+    if (waitingForWeb && (eventTime <= 0 || eventTime >= webActionTime)) cancel();
+  }
+
+  static boolean canUseWebResult(int token, int active, long started, long observed, long now) {
+    return current(token, active, now - started, 35) && observed >= started
+        && now >= observed && now - observed <= 8;
   }
 
   static boolean current(int token, int active, long elapsed, long limit) {
@@ -92,10 +98,12 @@ final class NavigationProbe {
     return classifyWebFocus(start, node) == WebFocus.NEW;
   }
 
-  void web(TalkBackService service, AccessibilityNodeInfoCompat pivot) {
+  void web(TalkBackService service, AccessibilityNodeInfoCompat pivot, EventId eventId,
+      long actionTime) {
     cancel();
     int token = generation;
     waitingForWeb = true;
+    webActionTime = actionTime;
     long started = SystemClock.uptimeMillis();
     AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(pivot);
     web.incrementAndGet();
@@ -125,7 +133,8 @@ final class NavigationProbe {
           webExpired.incrementAndGet();
           return;
         }
-        WebFocus result = classifyWebFocus(copy, AccessibilityNodeInfoCompat.wrap(focus));
+        AccessibilityNodeInfoCompat observed = AccessibilityNodeInfoCompat.wrap(focus);
+        WebFocus result = classifyWebFocus(copy, observed);
         if (result != WebFocus.NEW) {
           switch (result) {
             case SAME -> webSame.incrementAndGet();
@@ -142,7 +151,23 @@ final class NavigationProbe {
           webCancelled.incrementAndGet();
           return;
         }
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (eventId != null && observed.getChildCount() == 0 && observed.isEnabled()) {
+          AccessibilityNodeInfoCompat snapshot = AccessibilityNodeInfoCompat.obtain(observed);
+          long foundAt = started + postElapsed;
+          main.post(() -> {
+            try {
+              if (waitingForWeb && canUseWebResult(
+                  token, generation, started, foundAt, SystemClock.uptimeMillis())) {
+                service.onProbedWebFocus(snapshot, eventId, actionTime);
+              }
+            } catch (RuntimeException unavailable) {
+              failed.incrementAndGet();
+            } finally {
+              snapshot.recycle();
+            }
+          });
+        }
+        if (Build.VERSION.SDK_INT >= 33 && token == generation) {
           AccessibilityNodeInfo parent = focus.getParent(AccessibilityNodeInfo.FLAG_PREFETCH_ANCESTORS);
           if (parent != null) parent.recycle();
           if (focus.getChildCount() > 0 && token == generation
