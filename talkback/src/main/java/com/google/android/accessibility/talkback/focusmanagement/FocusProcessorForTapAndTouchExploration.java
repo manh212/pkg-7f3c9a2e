@@ -859,6 +859,9 @@ public class FocusProcessorForTapAndTouchExploration {
   }
 
   public void setTypingMethod(@TypingMethod int type) {
+    if (typingMethod == SINGLE_TAP_TO_TYPE && type == typingMethod) {
+      return;
+    }
     if (typingMethod != type) {
       cancelPendingKeyboardSpeechInterrupt();
       lastDirectKeyboardTouchDown = -1;

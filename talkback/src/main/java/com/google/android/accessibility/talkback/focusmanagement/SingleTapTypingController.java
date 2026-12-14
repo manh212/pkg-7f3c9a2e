@@ -19,12 +19,14 @@ package com.google.android.accessibility.talkback.focusmanagement;
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Rect;
 import android.graphics.Region;
+import android.os.Build;
 import android.view.Display;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.annotation.Nullable;
 import com.google.android.accessibility.utils.FeatureSupport;
+import java.util.List;
 
 /**
  * Keeps the keyboard window in a gesture-detection passthrough region while the {@link
@@ -37,6 +39,7 @@ public class SingleTapTypingController {
   private boolean enabled;
   private boolean paused;
   private boolean regionSet;
+  private boolean explorationEnabled = true;
   private @Nullable Runnable keyboardWindowPresentCallback;
 
   public SingleTapTypingController(AccessibilityService service) {
@@ -62,7 +65,21 @@ public class SingleTapTypingController {
     }
   }
 
+  public void setExplorationEnabled(boolean active) {
+    if (explorationEnabled == active) {
+      return;
+    }
+    explorationEnabled = active;
+    if (active) {
+      updateRegion();
+    } else {
+      clearRegion();
+    }
+  }
+
   public void shutdown() {
+    enabled = false;
+    keyboardWindowPresentCallback = null;
     clearRegion();
   }
 
@@ -75,29 +92,19 @@ public class SingleTapTypingController {
   }
 
   public void onAccessibilityEvent(AccessibilityEvent event) {
-    if (!FeatureSupport.supportPassthrough()) {
+    if (!enabled || paused || !explorationEnabled || !FeatureSupport.supportPassthrough()) {
       return;
     }
     switch (event.getEventType()) {
-      case AccessibilityEvent.TYPE_WINDOWS_CHANGED -> updateRegion();
+      case AccessibilityEvent.TYPE_WINDOWS_CHANGED, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ->
+          updateRegion();
       case AccessibilityEvent.TYPE_VIEW_HOVER_ENTER -> {
-        AccessibilityNodeInfo source = event.getSource();
-        AccessibilityWindowInfo window = source == null ? null : source.getWindow();
-        if (window == null) {
-          return;
-        }
-        if (window.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
-          setRegion(window);
-        } else {
-          // Restore gesture detection as soon as a non-keyboard element is touched.
-          clearRegion();
-        }
-      }
-      case AccessibilityEvent.TYPE_TOUCH_INTERACTION_END -> {
-        AccessibilityNodeInfo focus = service.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
-        AccessibilityWindowInfo window = focus == null ? null : focus.getWindow();
-        if (window == null || window.getType() != AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
-          clearRegion();
+        if (!regionSet) {
+          AccessibilityNodeInfo source = event.getSource();
+          AccessibilityWindowInfo window = source == null ? null : source.getWindow();
+          if (window != null && window.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+            updateRegion();
+          }
         }
       }
       default -> {}
@@ -105,32 +112,45 @@ public class SingleTapTypingController {
   }
 
   private void updateRegion() {
-    if (!enabled || paused || !FeatureSupport.supportPassthrough()) {
+    if (!enabled || paused || !explorationEnabled || !FeatureSupport.supportPassthrough()) {
       return;
     }
-    AccessibilityWindowInfo keyboardWindow = null;
-    if (service.getWindows() != null) {
-      for (AccessibilityWindowInfo window : service.getWindows()) {
-        if (window.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
-          keyboardWindow = window;
-          break;
+    List<AccessibilityWindowInfo> windows = service.getWindows();
+    if (windows != null) {
+      for (AccessibilityWindowInfo window : windows) {
+        if (window.getType() != AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+          continue;
+        }
+        Region keyboard = windowRegion(window);
+        for (AccessibilityWindowInfo above : windows) {
+          if (above.getLayer() > window.getLayer()) {
+            keyboard.op(windowRegion(above), Region.Op.DIFFERENCE);
+          }
+        }
+        if (!keyboard.isEmpty()) {
+          setRegion(keyboard);
+          return;
         }
       }
     }
-    if (keyboardWindow == null) {
-      clearRegion();
-    } else {
-      setRegion(keyboardWindow);
-    }
+    clearRegion();
   }
 
-  private void setRegion(AccessibilityWindowInfo keyboardWindow) {
-    if (!enabled || paused) {
-      return;
+  private static Region windowRegion(AccessibilityWindowInfo window) {
+    Region region = new Region();
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      window.getRegionInScreen(region);
     }
-    Rect bounds = new Rect();
-    keyboardWindow.getBoundsInScreen(bounds);
-    service.setGestureDetectionPassthroughRegion(Display.DEFAULT_DISPLAY, new Region(bounds));
+    if (region.isEmpty()) {
+      Rect bounds = new Rect();
+      window.getBoundsInScreen(bounds);
+      region.set(bounds);
+    }
+    return region;
+  }
+
+  private void setRegion(Region keyboard) {
+    service.setGestureDetectionPassthroughRegion(Display.DEFAULT_DISPLAY, keyboard);
     regionSet = true;
     Runnable callback = keyboardWindowPresentCallback;
     if (callback != null) {

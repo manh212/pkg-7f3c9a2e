@@ -52,6 +52,18 @@ public class TalkBackServiceLockedBootTest {
   }
 
   @Test
+  public void directKeyboardTouchSurvivesOnlyUnchangedTouchSetup() {
+    int flags = flags(true, true, true, false);
+    assertFalse(TalkBackService.shouldCancelDirectKeyboardTouch(true, flags, flags, false));
+    assertFalse(TalkBackService.shouldCancelDirectKeyboardTouch(
+        true, flags, flags ^ AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS, false));
+    assertTrue(TalkBackService.shouldCancelDirectKeyboardTouch(false, flags, flags, false));
+    assertTrue(TalkBackService.shouldCancelDirectKeyboardTouch(true, flags, flags, true));
+    assertTrue(TalkBackService.shouldCancelDirectKeyboardTouch(
+        true, flags, flags ^ AccessibilityServiceInfo.FLAG_SERVICE_HANDLES_DOUBLE_TAP, false));
+  }
+
+  @Test
   public void computeServiceFlags_requestsTouchExplorationWhenPreferenceEnabled() {
     int flags = flags(true, true, true, false);
 

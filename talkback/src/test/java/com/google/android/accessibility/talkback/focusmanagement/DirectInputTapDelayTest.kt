@@ -275,6 +275,36 @@ class DirectInputTapDelayTest {
   }
 
   @Test
+  fun sameModeReloadDuringFirstSlideKeepsTheLastKeyUntilRelease() {
+    val first = imeKey("first")
+    val last = imeKey("last")
+    start(first)
+    processor.setTypingMethod(SINGLE_TAP_TO_TYPE)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, first)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, last)
+    runMainQueueFor(550)
+    assertLifts()
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    assertLifts("last")
+  }
+
+  @Test
+  fun sameModeReloadBeforeFirstHoverKeepsTheTouchButChangingModeCancelsIt() {
+    val first = imeKey("first")
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START)
+    processor.setTypingMethod(SINGLE_TAP_TO_TYPE)
+    deliver(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, first)
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    assertLifts("first")
+
+    start(imeKey("cancelled"))
+    processor.setTypingMethod(DOUBLE_TAP)
+    processor.setTypingMethod(SINGLE_TAP_TO_TYPE)
+    deliver(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END)
+    assertLifts("first")
+  }
+
+  @Test
   fun exitWithoutEnd_cancelAndLateHover_neverClickOrAutoRepeat() {
     val key = imeKey("old")
     start(key)

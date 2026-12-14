@@ -1436,6 +1436,15 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (isServiceActive() && !PauseController.isPaused() && !yieldingToOtherScreenReader) {
       recentAppSwitcher.onAccessibilityEvent(event);
     }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        && event.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        && (event.getWindowChanges() & AccessibilityEvent.WINDOWS_CHANGE_REMOVED) != 0
+        && event.getWindowId() >= 0 && accessibilityFocusInterpreter != null) {
+      accessibilityFocusInterpreter.cancelDirectKeyboardTouch(event.getEventTime(), event.getWindowId());
+    }
+    if (singleTapTypingController != null) {
+      singleTapTypingController.onAccessibilityEvent(event);
+    }
     boolean strict = backgroundEventGate != null && backgroundEventGate.isStrict();
     if (strict && !backgroundEventGate.onAccessibilityEvent(event, receivedAt)) {
       return;
@@ -1448,12 +1457,6 @@ public class TalkBackService extends AccessibilityServiceCompat
     KeyboardIntegration.onBrailleKeyboardPickerClick(this, event);
     if (directTouchController != null) {
       directTouchController.onRawAccessibilityEvent(event);
-    }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-        && event.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        && (event.getWindowChanges() & AccessibilityEvent.WINDOWS_CHANGE_REMOVED) != 0
-        && event.getWindowId() >= 0 && accessibilityFocusInterpreter != null) {
-      accessibilityFocusInterpreter.cancelDirectKeyboardTouch(event.getEventTime(), event.getWindowId());
     }
     if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
       if (speechController != null) speechController.releaseScreenOnTimeProtection();
@@ -1684,9 +1687,6 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (floatingKeysController != null) {
       floatingKeysController.onAccessibilityEvent(event);
     }
-    }
-    if (singleTapTypingController != null) {
-      singleTapTypingController.onAccessibilityEvent(event);
     }
     if (gestureController != null) {
       gestureController.onAccessibilityEvent(event);
@@ -2390,7 +2390,11 @@ public class TalkBackService extends AccessibilityServiceCompat
    * their commands and cursor movement stay off, and notifications held for the touch stay held.
    */
   private void forgetTouchInteraction(String reason) {
-    if (accessibilityFocusInterpreter != null) {
+    forgetTouchInteraction(reason, true);
+  }
+
+  private void forgetTouchInteraction(String reason, boolean cancelKeyboard) {
+    if (cancelKeyboard && accessibilityFocusInterpreter != null) {
       accessibilityFocusInterpreter.cancelDirectKeyboardTouch(SystemClock.uptimeMillis(), -1);
     }
     if (!touchVolumeState.isTouching()) {
@@ -5455,6 +5459,10 @@ public class TalkBackService extends AccessibilityServiceCompat
             || com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this))) {
       requestedState = false;
     }
+    if (!requestedState && singleTapTypingController != null) {
+      singleTapTypingController.setExplorationEnabled(false);
+    }
+    boolean cancelKeyboard = !requestedState;
     int touchFlags = AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE;
     if (FeatureSupport.isMultiFingerGestureSupported()) {
       touchFlags |=
@@ -5480,17 +5488,30 @@ public class TalkBackService extends AccessibilityServiceCompat
           sourcesChanged = true;
         }
       }
+      cancelKeyboard = shouldCancelDirectKeyboardTouch(
+          requestedState, info.flags, updatedFlags, sourcesChanged);
       if (updatedFlags != info.flags || sourcesChanged) {
         info.flags = updatedFlags;
         LogUtils.v(TAG, "Accessibility Service flag changed: 0x%X", info.flags);
         setServiceInfo(info);
       }
     }
-    forgetTouchInteraction("touch exploration toggled");
+    forgetTouchInteraction("touch exploration toggled", cancelKeyboard);
+    if (requestedState && info != null && singleTapTypingController != null) {
+      singleTapTypingController.setExplorationEnabled(true);
+    }
     VolumeKeyManager.reset();
     updateTouchInteractionMonitor();
     updateExtendedGestures();
     return isTouchExplorationEnabled();
+  }
+
+  @VisibleForTesting
+  static boolean shouldCancelDirectKeyboardTouch(
+      boolean requested, int previousFlags, int updatedFlags, boolean sourcesChanged) {
+    return !requested
+        || sourcesChanged
+        || ((previousFlags ^ updatedFlags) & TOUCH_EXPLORATION_SETUP_FLAGS) != 0;
   }
 
   private final TouchExplorationResumePolicy touchExplorationResumePolicy =
