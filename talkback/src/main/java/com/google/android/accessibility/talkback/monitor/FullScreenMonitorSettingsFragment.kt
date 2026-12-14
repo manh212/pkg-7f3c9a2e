@@ -18,16 +18,6 @@ class FullScreenMonitorSettingsFragment :
 
   override fun build(screen: PreferenceGroup) {
     val context = requireContext()
-    screen.switch(
-      getString(R.string.full_screen_monitor_manual_title),
-      prefs.getBoolean(FullScreenMonitor.KEY_MANUAL, false),
-    ) { checked ->
-      if (checked != prefs.getBoolean(FullScreenMonitor.KEY_MANUAL, false)) {
-        FullScreenMonitor.setManualFromSettings(context, checked)
-        rebuild()
-      }
-    }
-
     val modes = MonitorMode.entries
     val currentMode = MonitorConfig.defaultMode(prefs)
     screen.action(

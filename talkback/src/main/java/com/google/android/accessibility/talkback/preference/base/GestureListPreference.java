@@ -560,6 +560,10 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
     if (matchesAction(value,
         R.string.shortcut_value_take_focus_screenshot,
         R.string.shortcut_value_screen_recognition,
+        R.string.shortcut_value_full_screen_monitor,
+        R.string.shortcut_value_full_screen_monitor_history,
+        R.string.shortcut_value_full_screen_monitor_mode,
+        R.string.shortcut_value_full_screen_monitor_region,
         R.string.shortcut_value_read_captcha,
         R.string.shortcut_value_subtitles,
         R.string.shortcut_value_subtitle_find_again,
@@ -579,7 +583,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
         R.string.shortcut_value_increase_volume,
         R.string.shortcut_value_decrease_volume,
         R.string.shortcut_value_toggle_silent_mode,
-        R.string.shortcut_value_full_screen_monitor,
         R.string.shortcut_value_translate_dictation,
         R.string.shortcut_value_increase_media_volume,
         R.string.shortcut_value_decrease_media_volume,
@@ -929,8 +932,23 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
 
     builder.add(
         new ActionItem(
-            resources.getString(R.string.full_screen_monitor_title),
+            resources.getString(R.string.full_screen_monitor_toggle_command),
             resources.getString(R.string.shortcut_value_full_screen_monitor),
+            TYPE_ACTION_ITEM));
+    builder.add(
+        new ActionItem(
+            resources.getString(R.string.full_screen_monitor_history_command),
+            resources.getString(R.string.shortcut_value_full_screen_monitor_history),
+            TYPE_ACTION_ITEM));
+    builder.add(
+        new ActionItem(
+            resources.getString(R.string.full_screen_monitor_mode_command),
+            resources.getString(R.string.shortcut_value_full_screen_monitor_mode),
+            TYPE_ACTION_ITEM));
+    builder.add(
+        new ActionItem(
+            resources.getString(R.string.full_screen_monitor_region_command),
+            resources.getString(R.string.shortcut_value_full_screen_monitor_region),
             TYPE_ACTION_ITEM));
 
     builder.add(

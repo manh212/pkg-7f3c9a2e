@@ -3162,7 +3162,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     com.google.android.accessibility.talkback.translation.TranslationSettings.INSTANCE.setAuto(
         prefs, false);
     FocusTextInsideItems.setOn(this, false);
-    com.google.android.accessibility.talkback.monitor.FullScreenMonitor.resetGestureToggle(this);
+    FullScreenMonitor.resetManualOnServiceStart(this);
   }
 
   @Override

@@ -352,7 +352,7 @@ internal object AssistantPluginCapabilities {
   fun setMonitorOption(context: Context, option: String, enabled: Boolean): Boolean {
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     when (option.trim().lowercase()) {
-      "manual" -> FullScreenMonitor.setManualFromSettings(context, enabled)
+      "manual" -> FullScreenMonitor.setManualEnabled(context, enabled)
       "read_joiner" -> prefs.edit().putBoolean(FullScreenMonitor.KEY_READ_JOINER, enabled).apply()
       "read_viewers" -> prefs.edit().putBoolean(FullScreenMonitor.KEY_READ_VIEWERS, enabled).apply()
       "filter_noise" -> prefs.edit().putBoolean(FullScreenMonitor.KEY_FILTER_NOISE, enabled).apply()

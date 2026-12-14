@@ -598,7 +598,17 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
     TRANSLATE_DICTATION(
         R.string.shortcut_value_translate_dictation, R.string.shortcut_translate_dictation),
     FULL_SCREEN_MONITOR(
-        R.string.shortcut_value_full_screen_monitor, R.string.full_screen_monitor_title),
+        R.string.shortcut_value_full_screen_monitor,
+        R.string.full_screen_monitor_toggle_command),
+    FULL_SCREEN_MONITOR_HISTORY(
+        R.string.shortcut_value_full_screen_monitor_history,
+        R.string.full_screen_monitor_history_command),
+    FULL_SCREEN_MONITOR_MODE(
+        R.string.shortcut_value_full_screen_monitor_mode,
+        R.string.full_screen_monitor_mode_command),
+    FULL_SCREEN_MONITOR_REGION(
+        R.string.shortcut_value_full_screen_monitor_region,
+        R.string.full_screen_monitor_region_command),
     INCREASE_VOLUME(R.string.shortcut_value_increase_volume, R.string.shortcut_increase_volume),
     DECREASE_VOLUME(R.string.shortcut_value_decrease_volume, R.string.shortcut_decrease_volume),
     READ_NOTIFICATIONS(

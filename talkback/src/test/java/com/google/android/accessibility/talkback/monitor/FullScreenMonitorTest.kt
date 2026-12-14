@@ -38,6 +38,28 @@ class FullScreenMonitorTest {
   }
 
   @Test
+  fun serviceStartClearsLegacyAndTemporaryMonitoringButKeepsAppsAndLiveDetection() {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val legacySource = "pref_full_screen_monitor_manual_from_gesture"
+    prefs.edit()
+      .putBoolean(FullScreenMonitor.KEY_MANUAL, true)
+      .putBoolean(legacySource, false)
+      .putStringSet(FullScreenMonitor.KEY_APPS, setOf("com.example.chat"))
+      .commit()
+
+    FullScreenMonitor.resetManualOnServiceStart(context)
+    assertFalse(prefs.contains(legacySource))
+    assertFalse(FullScreenMonitor.enabled(prefs, "com.example.other"))
+    assertTrue(FullScreenMonitor.toggle(context))
+    assertTrue(FullScreenMonitor.enabled(prefs, "com.example.other"))
+
+    FullScreenMonitor.resetManualOnServiceStart(context)
+    assertFalse(FullScreenMonitor.enabled(prefs, "com.example.other"))
+    assertTrue(FullScreenMonitor.enabled(prefs, "com.example.chat"))
+    assertTrue(FullScreenMonitor.enabled(prefs, "com.google.android.youtube"))
+  }
+
+  @Test
   fun selectedAppsStayMonitoredWhenManualModeTurnsOff() {
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     prefs.edit()

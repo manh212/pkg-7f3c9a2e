@@ -8,8 +8,11 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.commands.Commands;
+import com.google.android.accessibility.talkback.gesture.GestureShortcutMapping;
 import com.google.android.accessibility.talkback.gesture.MenuGestureActions;
+import com.google.android.accessibility.talkback.monitor.FullScreenMonitor;
 import com.google.android.accessibility.utils.FormFactorUtils;
+import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -42,6 +45,38 @@ public class GestureActionCategoryTest {
       } else {
         categoryByAction.put(action.value, category);
       }
+    }
+  }
+
+  @Test
+  public void monitorCommandsAreAssignableWithMonitoringOff() {
+    SharedPreferencesUtils.getSharedPreferences(context)
+        .edit()
+        .putBoolean(FullScreenMonitor.KEY_MANUAL, false)
+        .apply();
+    Map<String, String> gestures = GestureListPreference.getAssignableGestureActions(context);
+    List<Commands.Category> categories = Commands.categoriesWithoutApps(context);
+    for (int id : new int[] {
+        R.string.shortcut_value_full_screen_monitor,
+        R.string.shortcut_value_full_screen_monitor_history,
+        R.string.shortcut_value_full_screen_monitor_mode,
+        R.string.shortcut_value_full_screen_monitor_region
+    }) {
+      String value = context.getString(id);
+      assertCategory(id, R.string.gesture_group_screen_recognition);
+      assertNotNull(value, gestures.get(value));
+      assertEquals(gestures.get(value), GestureShortcutMapping.getActionString(context, value));
+      int matches = 0;
+      for (Commands.Category category : categories) {
+        for (Commands.Command command : category.getCommands()) {
+          if (value.equals(command.getValue())) {
+            assertEquals(R.string.commands_category_smart_context_monitor, category.getTitleRes());
+            assertEquals(gestures.get(value), command.getLabel());
+            matches++;
+          }
+        }
+      }
+      assertEquals(value, 1, matches);
     }
   }
 
