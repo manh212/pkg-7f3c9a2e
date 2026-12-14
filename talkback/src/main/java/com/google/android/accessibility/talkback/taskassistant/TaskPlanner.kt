@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -34,6 +35,7 @@ class TaskPlanner(private val context: Context) {
   private val runningToken = AtomicLong()
   private val tag = Any()
   private var timeout: Runnable? = null
+  private var stopWatching: Runnable? = null
   @Volatile private var localModel: LocalLlm? = null
   private var localClient: RemoteLocalLlm? = null
   private var localKey = ""
@@ -45,9 +47,17 @@ class TaskPlanner(private val context: Context) {
     conversationOnly: Boolean, image: android.graphics.Bitmap? = null) {
     cancel()
     val token = generation.get()
+    val unavailable = IllegalStateException("AI không khả dụng khi trình đọc màn hình Meridian đang tắt.")
+    if (!MeridianReaderGate.isEnabled(context)) { done(Result.failure(unavailable)); return }
     val startedAt = SystemClock.uptimeMillis()
     AssistantRequestTrace.note("planner_start model=${choice.model} provider=${choice.provider?.id ?: "local"} bytes=${prompt.toByteArray().size}")
     val completed = AtomicBoolean()
+    stopWatching = MeridianReaderGate.watch(context) {
+      if (token == generation.get() && completed.compareAndSet(false, true)) {
+        cancel()
+        done(Result.failure(unavailable))
+      }
+    }
     val timedOut = Runnable {
       if (token == generation.get() && completed.compareAndSet(false, true)) {
         cancel()
@@ -67,8 +77,10 @@ class TaskPlanner(private val context: Context) {
     val complete: (Result<String>) -> Unit = {
       if (token == generation.get() && completed.compareAndSet(false, true)) {
         main.removeCallbacks(timedOut)
+        stopWatching?.run()
+        stopWatching = null
         AssistantRequestTrace.note("planner_end elapsed=${SystemClock.uptimeMillis() - startedAt} success=${it.isSuccess}")
-        done(it)
+        done(if (MeridianReaderGate.isEnabled(context)) it else Result.failure(unavailable))
       }
     }
     if (choice.provider == null) {
@@ -97,6 +109,7 @@ class TaskPlanner(private val context: Context) {
                 picture.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it)
               }.toByteArray()
             }
+            check(generation.get() == token && MeridianReaderGate.isEnabled(context))
             model.generate(prompt, jpeg)
           } finally {
             runningToken.compareAndSet(token, 0L)
@@ -136,6 +149,7 @@ class TaskPlanner(private val context: Context) {
     val apiKey = if (gemini) GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY) else provider.apiKey(prefs)
     fun send(attempt: Int) {
       if (generation.get() != token || completed.get()) return
+      if (!MeridianReaderGate.isEnabled(context)) { complete(Result.failure(unavailable)); return }
       val remaining = deadline - SystemClock.uptimeMillis()
       if (remaining <= 0) { timedOut.run(); return }
       val request = object : JsonObjectRequest(Request.Method.POST, address, body, { response ->
@@ -173,6 +187,8 @@ class TaskPlanner(private val context: Context) {
 
   fun cancel() {
     val previousToken = generation.getAndIncrement()
+    stopWatching?.run()
+    stopWatching = null
     timeout?.let(main::removeCallbacks)
     timeout = null
     if (queueHandle.isInitialized()) queue.cancelAll(tag)

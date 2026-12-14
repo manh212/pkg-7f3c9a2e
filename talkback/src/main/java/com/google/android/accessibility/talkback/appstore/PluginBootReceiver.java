@@ -47,6 +47,7 @@ public final class PluginBootReceiver extends BroadcastReceiver {
       if (pluginId == null || !(value instanceof String)) continue;
       String targetClass = (String) value;
       if (targetClass.isEmpty()) continue;
+      if (!MeridianReaderGate.canStart(app, pluginId)) continue;
       Class<?> loaded = PluginManager.loadClassOrNull(app, pluginId, targetClass);
       if (loaded == null) continue;
       try {

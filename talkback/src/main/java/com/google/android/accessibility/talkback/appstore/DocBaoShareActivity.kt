@@ -12,8 +12,22 @@ import androidx.core.os.UserManagerCompat
 import java.net.URI
 
 class DocBaoShareActivity : Activity() {
+  private var releaseReaderWatch: Runnable? = null
+  private var confirmation: AlertDialog? = null
+
+  override fun onDestroy() {
+    releaseReaderWatch?.run()
+    confirmation?.dismiss()
+    super.onDestroy()
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (!MeridianReaderGate.check(this)) {
+      finish()
+      return
+    }
+    releaseReaderWatch = MeridianReaderGate.watchScreen(this, PLUGIN_ID)
     if (!available(this)) {
       syncComponent(this)
       Toast.makeText(this, "Hãy cài đặt hoặc cập nhật Đọc Báo.", Toast.LENGTH_SHORT).show()
@@ -26,11 +40,11 @@ class DocBaoShareActivity : Activity() {
       finish()
       return
     }
-    AlertDialog.Builder(this)
+    confirmation = AlertDialog.Builder(this)
       .setTitle("Đọc hộ trong Đọc Báo")
       .setMessage("Mở bài viết từ ${URI(url).host}?")
       .setPositiveButton("Mở") { _, _ ->
-        if (available(this)) {
+        if (MeridianReaderGate.check(this) && available(this)) {
           val extras = Bundle().apply {
             putString("docbao.screen", "com.audiobook.blind.DocBaoActivity")
             putString("docbao.shared_url", url)

@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
@@ -54,7 +55,11 @@ class AssistantWakeService : Service() {
   private val monitor = object : Runnable {
     override fun run() {
       if (destroyed) return
-      if (!AssistantWakeSettings.enabled(this@AssistantWakeService)) { stopSelf(); return }
+      if (!AssistantAvailability.available(this@AssistantWakeService) || !AssistantWakeSettings.enabled(this@AssistantWakeService)) {
+        stopCapture()
+        stopSelf()
+        return
+      }
       val problem = if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
         "microphone_permission" else AssistantWakeSettings.problem(this@AssistantWakeService)
       if (problem != null) { fail("unavailable:$problem"); return }
@@ -92,6 +97,8 @@ class AssistantWakeService : Service() {
     }
   }
 
+  private var stopWatching: Runnable? = null
+
   override fun onCreate() {
     super.onCreate()
     instance = this
@@ -109,6 +116,7 @@ class AssistantWakeService : Service() {
     runCatching { ServiceCompat.startForeground(this, ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) }
       .onFailure { fail("foreground", it); return }
     foregroundReady = true
+    stopWatching = MeridianReaderGate.watch(this) { stopCapture(); stopSelf() }
     recordState(this, "running")
     wakeLock = getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:assistant-wake")
       ?.apply { setReferenceCounted(false) }
@@ -164,7 +172,7 @@ class AssistantWakeService : Service() {
 
   @SuppressLint("MissingPermission")
   private fun createCapture(token: Long): WakeRecording? {
-    if (destroyed || token != generation.get()) return null
+    if (destroyed || token != generation.get() || !MeridianReaderGate.isEnabled(this)) return null
     val minimum = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
     if (minimum <= 0) { fail("audio_buffer:$minimum"); return null }
     val created = runCatching { AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
@@ -180,6 +188,7 @@ class AssistantWakeService : Service() {
     val passive = PassiveMicrophoneCapture.register(sessionId, MediaRecorder.AudioSource.VOICE_RECOGNITION) { pauseForSpeech() }
     if (passive == null) { recorder.release(); trace("paused:speech"); return null }
     val capture = WakeRecording(recorder, passive)
+    if (!MeridianReaderGate.isEnabled(this) || token != generation.get()) { capture.close(); return null }
     val started = runCatching { recorder.startRecording() }
     if (started.isFailure || recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
       capture.close()
@@ -228,7 +237,7 @@ class AssistantWakeService : Service() {
         trace("decoding samples=${utterance.size}")
         worker.execute {
           val text = runCatching {
-            if (token != generation.get() || destroyed || AssistantInteraction.isBusy() || isSpeechActive()) return@runCatching null
+            if (token != generation.get() || destroyed || !MeridianReaderGate.isEnabled(this) || AssistantInteraction.isBusy() || isSpeechActive()) return@runCatching null
             val engine = AssistantRecognition.newEngine(this)
               ?: error("Assistant recognizer unavailable")
             recognizer = engine
@@ -277,6 +286,7 @@ class AssistantWakeService : Service() {
   }
 
   override fun onDestroy() {
+    stopWatching?.run()
     destroyed = true
     main.removeCallbacksAndMessages(null)
     stopCapture()
@@ -324,6 +334,7 @@ class AssistantWakeService : Service() {
     }
 
     fun start(context: Context): Boolean {
+      if (!AssistantAvailability.available(context)) return false
       if (instance?.destroyed != false) recordState(context, "starting")
       return runCatching {
         ContextCompat.startForegroundService(context, Intent(context, AssistantWakeService::class.java))

@@ -23,6 +23,8 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.io.File
 
 class PluginAppActivity : Activity() {
+  private var activeId: String? = null
+  private var releaseReaderWatch: Runnable? = null
   private var appHost: PluginAppHost? = null
   private var backInvokedCallback: OnBackInvokedCallback? = null
   private var webView: WebView? = null
@@ -45,6 +47,12 @@ class PluginAppActivity : Activity() {
       finish()
       return
     }
+    if (!MeridianReaderGate.checkStart(this, pluginId)) {
+      finish()
+      return
+    }
+    activeId = pluginId
+    releaseReaderWatch = MeridianReaderGate.watchScreen(this, pluginId)
     if (pluginId == PhoneIntegration.PLUGIN_ID) {
       PhoneIntegration.syncPhone(this)
       runCatching { startActivity(PhoneIntegration.createLaunchIntent(this)) }
@@ -178,6 +186,7 @@ class PluginAppActivity : Activity() {
 
   override fun onResume() {
     super.onResume()
+    if (!MeridianReaderGate.canResume(this, activeId)) return
     runCatching { appHost?.onResume() }
       .onFailure { LogUtils.e(TAG, it, "Plugin onResume failed") }
     webView?.onResume()
@@ -191,6 +200,7 @@ class PluginAppActivity : Activity() {
   }
 
   override fun onDestroy() {
+    releaseReaderWatch?.run()
     runCatching { appHost?.onDestroy() }
       .onFailure { LogUtils.e(TAG, it, "Plugin onDestroy failed") }
     appHost = null
@@ -227,12 +237,14 @@ class PluginAppActivity : Activity() {
   @Suppress("DEPRECATION")
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
     super.onActivityResult(requestCode, resultCode, data)
+    if (!MeridianReaderGate.canStart(this, activeId)) return
     runCatching { appHost?.onActivityResult(requestCode, resultCode, data) }
       .onFailure { LogUtils.e(TAG, it, "Plugin onActivityResult failed") }
   }
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    if (!MeridianReaderGate.checkStart(this, activeId)) return
     setIntent(intent)
     runCatching { appHost?.onNewIntent(intent) }
       .onFailure { LogUtils.e(TAG, it, "Plugin onNewIntent failed") }
@@ -252,6 +264,7 @@ class PluginAppActivity : Activity() {
     grantResults: IntArray,
   ) {
     super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    if (!MeridianReaderGate.canStart(this, activeId)) return
     runCatching {
       appHost?.onRequestPermissionsResult(requestCode, permissions.map { it }.toTypedArray(), grantResults)
     }.onFailure { LogUtils.e(TAG, it, "Plugin onRequestPermissionsResult failed") }

@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.content.Context
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.dictation.SpeechTranscriber
@@ -22,6 +23,7 @@ internal object AssistantRecognition {
     AssistantRuntimeBridge.available(context) != null
 
   fun newEngine(context: Context): SpeechTranscriber? {
+    if (!MeridianReaderGate.isEnabled(context)) return null
     val directory = directory(context) ?: return null
     return FeaturePlugins.newEngine(context, FeaturePlugins.ASSISTANT, FeaturePlugins.ZIPFORMER_CLASS,
       SpeechTranscriber::class.java, arrayOf(File::class.java), directory)

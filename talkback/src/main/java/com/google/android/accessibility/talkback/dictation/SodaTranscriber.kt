@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.dictation
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -28,7 +29,7 @@ internal class SodaTranscriber(context: Context) : SpeechTranscriber {
 
   fun transcribePcm(pcm: ByteArray): String? {
     check(Looper.myLooper() != Looper.getMainLooper())
-    if (cancelled.get() || !SodaModels.supported() || !SodaModels.get(context).isInstalled()) return null
+    if (!MeridianReaderGate.isEnabled(context) || cancelled.get() || !SodaModels.supported() || !SodaModels.get(context).isInstalled()) return null
     val result = AtomicReference<String?>(null)
     val lastStage = AtomicReference("binding")
     val bound = AtomicBoolean(false)
@@ -36,6 +37,7 @@ internal class SodaTranscriber(context: Context) : SpeechTranscriber {
     val audio = File.createTempFile("soda-audio-", ".pcm", context.cacheDir)
     val connection = object : ServiceConnection {
       override fun onServiceConnected(name: ComponentName, service: IBinder) {
+        if (!MeridianReaderGate.isEnabled(context)) { cancel(); return }
         if (cancelled.get() || completion.count == 0L || !sent.compareAndSet(false, true)) return
         lastStage.set("connected")
         try {
@@ -83,6 +85,7 @@ internal class SodaTranscriber(context: Context) : SpeechTranscriber {
         completion.countDown()
       }
     }
+    val release = MeridianReaderGate.watch(context) { cancel() }
     try {
       audio.outputStream().use { it.write(pcm) }
       if (cancelled.get()) return null
@@ -104,8 +107,9 @@ internal class SodaTranscriber(context: Context) : SpeechTranscriber {
       if (!finished && !cancelled.get()) {
         LogUtils.w(TAG, "SODA timed out after %ds (pcmBytes=%d, lastStage=%s)", timeout, pcm.size, lastStage.get())
       }
-      return if (finished && !cancelled.get()) result.get() else null
+      return if (finished && !cancelled.get() && MeridianReaderGate.isEnabled(context)) result.get() else null
     } finally {
+      release.run()
       completion.countDown()
       audio.delete()
       main.post {

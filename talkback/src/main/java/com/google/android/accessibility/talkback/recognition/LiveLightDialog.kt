@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.recognition
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.app.AlertDialog
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -54,7 +55,7 @@ internal class LiveLightDialog(
 
   private val sensorListener = object : SensorEventListener {
     override fun onSensorChanged(event: SensorEvent) {
-      if (dismissed || !running) return
+      if (dismissed || !running || !MeridianReaderGate.isEnabled(activity)) return
       val lux = event.values.firstOrNull() ?: return
       if (!lux.isFinite() || lux < 0) return
       val now = SystemClock.elapsedRealtime()
@@ -133,6 +134,7 @@ internal class LiveLightDialog(
   }
 
   private fun startSensor() {
+    if (dismissed || !MeridianReaderGate.check(activity)) return
     val sensors = activity.getSystemService(SensorManager::class.java)
     val sensor = LiveRecognition.lightSensor(activity)
     if (sensors == null || sensor == null ||

@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.BuildConfig
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import com.google.android.accessibility.talkback.actor.gemini.GeminiApiKey
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 
@@ -23,6 +24,7 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 class InternalLiveRecognitionActivity : ComponentActivity() {
     private val projectionPermission =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (!readerAvailable()) return@registerForActivityResult
             val permission = result.data
             if (!InternalLiveRecognitionService.hasPendingStart()) {
                 finish()
@@ -60,6 +62,7 @@ class InternalLiveRecognitionActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!readerAvailable()) return
         // Restore ActivityResult callbacks after Android recreates the consent Activity.
         if (savedInstanceState != null) return
         if (!InternalLiveRecognitionService.hasPendingStart()) { finish(); return }
@@ -83,7 +86,15 @@ class InternalLiveRecognitionActivity : ComponentActivity() {
         } else requestProjection()
     }
 
+    private fun readerAvailable(): Boolean {
+        if (MeridianReaderGate.isEnabled(this)) return true
+        InternalLiveRecognitionService.clearPendingStart()
+        finish()
+        return false
+    }
+
     private fun requestProjection() {
+        if (!readerAvailable()) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { finish(); return }
         val manager = getSystemService(MediaProjectionManager::class.java)
         // Audio capture needs a device-wide session. A single-app projection can die

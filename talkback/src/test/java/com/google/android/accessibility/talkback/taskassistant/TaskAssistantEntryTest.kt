@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import com.google.android.accessibility.talkback.appstore.selectMeridianReader
 import android.app.Activity
 import android.app.KeyguardManager
 import android.accessibilityservice.AccessibilityService
@@ -40,6 +41,8 @@ import org.robolectric.shadows.ShadowAccessibilityService
 @Config(sdk = [34], instrumentedPackages = ["com.google.android.accessibility.talkback.licensing"],
   shadows = [TaskAssistantEntryTest.LicenseShadow::class, TaskAssistantEntryTest.ControlShadow::class])
 class TaskAssistantEntryTest {
+  @org.junit.Before fun selectReader() { selectMeridianReader(true) }
+
   @Implements(value = DeviceLicenseManager::class, isInAndroidSdk = false)
   class LicenseShadow {
     companion object {
@@ -314,7 +317,12 @@ class TaskAssistantEntryTest {
     service.setTheme(R.style.TalkBackSettings)
     com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs.markPrompted(service)
     TaskAssistant.closeService()
+    val serviceInstance = TalkBackService::class.java.getDeclaredField("instance").apply { isAccessible = true }
+    val previous = serviceInstance.get(null)
     try {
+      serviceInstance.set(null, service)
+      TalkBackService::class.java.getDeclaredField("serviceState").apply { isAccessible = true }
+        .setInt(service, ServiceStateListener.SERVICE_STATE_ACTIVE)
       TaskAssistant.show(service)
       val assistant = TaskAssistant::class.java.getDeclaredField("instance").apply { isAccessible = true }.get(null)
       val dialog = TaskAssistant::class.java.getDeclaredField("dialog").apply { isAccessible = true }.get(assistant) as AlertDialog
@@ -329,6 +337,7 @@ class TaskAssistantEntryTest {
       assertTrue(dialog.isShowing)
     } finally {
       TaskAssistant.closeService()
+      serviceInstance.set(null, previous)
     }
   }
 

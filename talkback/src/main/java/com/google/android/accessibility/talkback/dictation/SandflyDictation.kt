@@ -17,6 +17,7 @@
 package com.google.android.accessibility.talkback.dictation
 
 import android.content.Context
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 
 object SandflyDictation {
 
@@ -24,7 +25,7 @@ object SandflyDictation {
 
   @JvmStatic
   val isAvailable: Boolean
-    get() = instance != null
+    get() = instance?.readerEnabled() == true
 
   @JvmStatic
   val isListening: Boolean
@@ -81,7 +82,7 @@ object SandflyDictation {
 
   @JvmStatic
   fun transcribePcmSoda(context: Context, pcm: ByteArray): String? {
-    if (!isSodaAvailable(context) || pcm.isEmpty()) return null
-    return SodaTranscriber(context).transcribePcm(pcm)
+    if (!MeridianReaderGate.isEnabled(context) || !isSodaAvailable(context) || pcm.isEmpty()) return null
+    return SodaTranscriber(context).transcribePcm(pcm)?.takeIf { MeridianReaderGate.isEnabled(context) }
   }
 }

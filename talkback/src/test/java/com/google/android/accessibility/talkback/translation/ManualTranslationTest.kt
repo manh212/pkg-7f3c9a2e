@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.translation
 
+import com.google.android.accessibility.talkback.appstore.selectMeridianReader
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -55,6 +56,7 @@ class ManualTranslationTest {
 
   @Before
   fun setUp() {
+    selectMeridianReader(true)
     FormFactorUtils.initialize(app)
     prefs.edit().clear().commit()
   }
@@ -162,6 +164,32 @@ class ManualTranslationTest {
     assertEquals(View.GONE, activity.resultView.visibility)
     assertFalse(activity.copyButton.isEnabled)
 
+    controller.destroy()
+  }
+
+  @Test fun disablingReaderCancelsManualTranslationButKeepsTypedText() {
+    val controller = Robolectric.buildActivity(ManualTranslationActivity::class.java).setup()
+    val activity = controller.get()
+    var calls = 0
+    var cancelled = false
+    var response: ((Translator.Result) -> Unit)? = null
+    activity.translateRunner = { _, _, _, result ->
+      calls++
+      response = result
+      Translator.RequestHandle { cancelled = true }
+    }
+    activity.inputEditText.setText("Example")
+    activity.translateButton.performClick()
+    idle()
+    selectMeridianReader(false)
+    idle()
+    assertTrue(cancelled)
+    response?.invoke(Translator.Result.Done(Translation("Ví dụ", "en", "vi")))
+    activity.translateButton.performClick()
+    idle()
+    assertEquals(1, calls)
+    assertEquals("Example", activity.inputEditText.text.toString())
+    assertEquals(View.GONE, activity.resultView.visibility)
     controller.destroy()
   }
 

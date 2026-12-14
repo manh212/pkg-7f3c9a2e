@@ -71,6 +71,11 @@ internal object FeaturePlugins {
       else -> OCR
     }
 
+  private val recognitionEngines = setOf(
+    QR_BARCODE, OCR, GUIDED_PHOTO, VISION, CURRENCY, OBJECT_FINDER, COLOR, LIGHT,
+    DOCUMENT_LABEL, LOTTERY, PEOPLE, DOORS,
+  )
+
   fun <T> newEngine(
     context: Context,
     id: String,
@@ -115,6 +120,7 @@ internal object FeaturePlugins {
   @JvmOverloads
   @Synchronized
   fun loadOcr(context: Context, featureId: String = OCR): OcrRecognizerPlugin? {
+    if (!MeridianReaderGate.isEnabled(context)) return null
     val id = ocrSource(context, featureId)
     val activeClass = if (id == OCR) load(context, id, OCR_CLASS)
       else PluginManager.loadClassOrNull(context, id, OCR_CLASS)
@@ -137,6 +143,7 @@ internal object FeaturePlugins {
       id == ASSISTANT && entryClass == ASSISTANT_CLASS && requestedClass in setOf(ZIPFORMER_CLASS, "com.google.android.accessibility.talkback.plugins.runtime.AssistantRuntime")
 
   fun load(context: Context, id: String, className: String): Class<*>? {
+    if (id in recognitionEngines && !MeridianReaderGate.isEnabled(context)) return null
     val manifest = PluginManager.readManifest(context, id) ?: return null
     if (manifest.type != PluginManager.TYPE_FEATURE || !acceptsEngine(id, manifest.entryClass, className)) {
       return null

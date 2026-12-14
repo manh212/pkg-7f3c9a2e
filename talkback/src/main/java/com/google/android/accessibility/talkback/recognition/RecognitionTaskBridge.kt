@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.recognition
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,7 @@ object RecognitionTaskBridge {
 
   fun start(context: Context, selected: RecognitionMode, done: (String) -> Unit) {
     cancel()
+    require(MeridianReaderGate.isEnabled(context)) { "Nhận dạng cần trình đọc màn hình Meridian." }
     require(selected.isAvailable(context)) { "Chức năng nhận dạng chưa được cài" }
     request = ++next
     mode = selected
@@ -41,6 +43,7 @@ object RecognitionTaskBridge {
 
   fun publish(owner: Activity, selected: RecognitionMode, text: String, uri: String? = null) {
     if (!matches(owner) || selected != mode || text.isBlank()) return
+    if (!MeridianReaderGate.isEnabled(owner)) return failed(owner, "Nhận dạng đã dừng.")
     val data = JSONObject().put("mode", selected.name).put("text", text)
     uri?.let { data.put("uri", it) }
     finish(PluginToolProvider.result("success", "Đã nhận kết quả nhận dạng", data))
@@ -61,7 +64,11 @@ object RecognitionTaskBridge {
     mode = null
     val owner = activity.get()
     activity.clear()
-    main.post { owner?.stopAndFinish(); callback(result) }
+    main.post {
+      owner?.stopAndFinish()
+      val stale = owner != null && !MeridianReaderGate.isEnabled(owner)
+      callback(if (stale) PluginToolProvider.result("error", "Nhận dạng đã dừng.", null) else result)
+    }
   }
 
   fun cancel() {

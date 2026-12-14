@@ -20,6 +20,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import com.google.android.accessibility.talkback.actor.gemini.GeminiApiKey
 import com.google.android.accessibility.talkback.subtitles.SubtitleSettings
 import com.google.android.accessibility.utils.Performance
@@ -87,7 +88,7 @@ class InternalLiveRecognitionService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action != ACTION_START) return START_NOT_STICKY
-        if (!TalkBackService.isServiceActive()) {
+        if (!TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(this)) {
             clearPendingStart()
             stopSelf()
             return START_NOT_STICKY

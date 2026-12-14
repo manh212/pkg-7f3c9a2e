@@ -19,6 +19,8 @@ public class PluginProxyActivity extends Activity {
   public static final String EXTRA_TARGET_CLASS = "meridian.plugin.target_class";
 
   @Nullable private PluginActivityDelegate delegate;
+  @Nullable private String activeId;
+  @Nullable private Runnable releaseReaderWatch;
 
   @Override
   protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -30,6 +32,12 @@ public class PluginProxyActivity extends Activity {
       finish();
       return;
     }
+    if (!MeridianReaderGate.checkStart(this, pluginId)) {
+      finish();
+      return;
+    }
+    activeId = pluginId;
+    releaseReaderWatch = MeridianReaderGate.watchScreen(this, pluginId);
     Class<?> loaded = PluginManager.loadClassOrNull(this, pluginId, targetClass);
     if (loaded == null) {
       finish();
@@ -54,12 +62,14 @@ public class PluginProxyActivity extends Activity {
   @Override
   protected void onStart() {
     super.onStart();
+    if (!MeridianReaderGate.canResume(this, activeId)) return;
     if (delegate != null) delegate.onStart();
   }
 
   @Override
   protected void onResume() {
     super.onResume();
+    if (!MeridianReaderGate.canResume(this, activeId)) return;
     if (delegate != null) delegate.onResume();
   }
 
@@ -77,6 +87,7 @@ public class PluginProxyActivity extends Activity {
 
   @Override
   protected void onDestroy() {
+    if (releaseReaderWatch != null) releaseReaderWatch.run();
     if (delegate != null) delegate.onDestroy();
     super.onDestroy();
   }
@@ -84,6 +95,7 @@ public class PluginProxyActivity extends Activity {
   @Override
   protected void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
+    if (!MeridianReaderGate.checkStart(this, activeId)) return;
     setIntent(intent);
     if (delegate != null && intent != null) delegate.onNewIntent(intent);
   }
@@ -91,6 +103,7 @@ public class PluginProxyActivity extends Activity {
   @Override
   protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
     super.onActivityResult(requestCode, resultCode, data);
+    if (!MeridianReaderGate.canStart(this, activeId)) return;
     if (delegate != null) delegate.onActivityResult(requestCode, resultCode, data);
   }
 
@@ -98,6 +111,7 @@ public class PluginProxyActivity extends Activity {
   public void onRequestPermissionsResult(
       int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
     super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    if (!MeridianReaderGate.canStart(this, activeId)) return;
     if (delegate != null) {
       delegate.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }

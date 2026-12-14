@@ -267,7 +267,7 @@ public final class PluginHostBridge {
   /** Processes any Meridian or plugin voice command text programmatically. */
   public static boolean processVoiceCommand(@Nullable String spokenText) {
     TalkBackService service = TalkBackService.getInstance();
-    return service != null && service.processVoiceCommand(spokenText);
+    return service != null && MeridianReaderGate.isEnabled(service) && service.processVoiceCommand(spokenText);
   }
 
   // --- Meridian Settings & Notification Reading Control ---
@@ -385,6 +385,7 @@ public final class PluginHostBridge {
   /** Runs Meridian's offline OCR on a local image file (call from a background thread). */
   @Nullable
   public static String recognizeImageText(@NonNull Context context, @NonNull File imageFile) {
+    if (!MeridianReaderGate.isEnabled(context)) return null;
     if (!imageFile.isFile()) return null;
     if (!FeaturePlugins.INSTANCE.isOfflineOcrInstalled(context)
         && !TesseractOcr.isDataDownloaded(context)) {
@@ -427,6 +428,7 @@ public final class PluginHostBridge {
   /** Launches voice dictation / speech recognition for an input field inside a plugin Activity. */
   public static boolean startVoiceInput(
       @NonNull Activity activity, int requestCode, @Nullable String prompt) {
+    if (!MeridianReaderGate.check(activity)) return false;
     try {
       Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
       intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -448,13 +450,17 @@ public final class PluginHostBridge {
    */
   public static void askLocalLlm(
       @NonNull Context context, @NonNull String prompt, @NonNull Consumer<String> callback) {
-    if (!isFeatureInstalled(context, FeaturePlugins.LOCAL_LLM)) {
+    if (!MeridianReaderGate.isEnabled(context) || !isFeatureInstalled(context, FeaturePlugins.LOCAL_LLM)) {
       callback.accept("");
       return;
     }
     new Thread(
             () -> {
               try {
+                if (!MeridianReaderGate.isEnabled(context)) {
+                  callback.accept("");
+                  return;
+                }
                 Class<?> mgrCls =
                     Class.forName(
                         "com.google.android.accessibility.talkback.actor.gemini.local.LocalModelManager");
@@ -482,7 +488,7 @@ public final class PluginHostBridge {
                   remoteCls.getMethod("close").invoke(llm);
                 } catch (Throwable ignored) {
                 }
-                callback.accept(answer == null ? "" : answer.trim());
+                callback.accept(answer == null || !MeridianReaderGate.isEnabled(context) ? "" : answer.trim());
               } catch (Throwable ignored) {
                 callback.accept("");
               }
@@ -507,8 +513,25 @@ public final class PluginHostBridge {
       @Nullable String fromLang,
       @Nullable String toLang,
       @NonNull Consumer<String> callback) {
+    if (!MeridianReaderGate.isEnabled(context)) {
+      callback.accept("");
+      return;
+    }
+    final Translator translator;
     try {
-      Translator translator = new Translator(context.getApplicationContext());
+      translator = new Translator(context.getApplicationContext());
+    } catch (RuntimeException unavailable) {
+      callback.accept("");
+      return;
+    }
+    java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean();
+    Runnable release = MeridianReaderGate.watch(context, () -> {
+      if (finished.compareAndSet(false, true)) {
+        translator.shutdown();
+        callback.accept("");
+      }
+    });
+    try {
       translator.translateUnlimitedCancellable(
           text,
           fromLang,
@@ -517,6 +540,8 @@ public final class PluginHostBridge {
             if (result instanceof Translator.Result.Downloading) {
               return kotlin.Unit.INSTANCE;
             }
+            if (!finished.compareAndSet(false, true)) return kotlin.Unit.INSTANCE;
+            release.run();
             String out = "";
             if (result instanceof Translator.Result.Done) {
               out = ((Translator.Result.Done) result).getTranslation().getText();
@@ -525,11 +550,15 @@ public final class PluginHostBridge {
               translator.shutdown();
             } catch (Throwable ignored) {
             }
-            callback.accept(out == null ? "" : out);
+            callback.accept(out == null || !MeridianReaderGate.isEnabled(context) ? "" : out);
             return kotlin.Unit.INSTANCE;
           });
     } catch (Throwable ignored) {
-      callback.accept("");
+      release.run();
+      if (finished.compareAndSet(false, true)) {
+        translator.shutdown();
+        callback.accept("");
+      }
     }
   }
 
@@ -580,6 +609,7 @@ public final class PluginHostBridge {
    */
   public static boolean launchLiveRecognition(
       @NonNull Context context, @Nullable String modeName) {
+    if (!MeridianReaderGate.check(context)) return false;
     Intent intent = new Intent(context, LiveRecognitionActivity.class);
     if (modeName != null && !modeName.isEmpty()) {
       intent.putExtra(LiveRecognitionActivity.EXTRA_MODE, modeName);
@@ -667,6 +697,7 @@ public final class PluginHostBridge {
       @NonNull String targetClass,
       @Nullable Bundle extras,
       boolean translucent) {
+    if (!MeridianReaderGate.checkStart(context, pluginId)) return false;
     Intent intent =
         new Intent(
                 context,
@@ -686,6 +717,7 @@ public final class PluginHostBridge {
       @NonNull String targetClass,
       @Nullable Bundle extras,
       boolean foreground) {
+    if (!MeridianReaderGate.canStart(context, pluginId)) return false;
     try {
       Intent intent =
           new Intent(context, PluginProxyService.class)
@@ -834,6 +866,7 @@ public final class PluginHostBridge {
 
   public static boolean isAssistantVoiceAvailable(@NonNull Context context) {
     try {
+      if (!MeridianReaderGate.isEnabled(context)) return false;
       return com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker.get(context)
           .isModelInstalled();
     } catch (Throwable ignored) {
@@ -847,6 +880,7 @@ public final class PluginHostBridge {
       @NonNull java.io.File outFile,
       float speed) {
     try {
+      if (!MeridianReaderGate.isEnabled(context)) return false;
       return com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker.get(context)
           .synthesizeToWavFile(text, outFile, speed);
     } catch (Throwable ignored) {
@@ -864,7 +898,8 @@ public final class PluginHostBridge {
 
   public static boolean isOfflineSodaAvailable(@NonNull Context context) {
     try {
-      return com.google.android.accessibility.talkback.dictation.SandflyDictation.isSodaAvailable(context);
+      return MeridianReaderGate.isEnabled(context)
+          && com.google.android.accessibility.talkback.dictation.SandflyDictation.isSodaAvailable(context);
     } catch (Throwable ignored) {
       return false;
     }
@@ -873,8 +908,10 @@ public final class PluginHostBridge {
   @Nullable
   public static String transcribePcmWithSoda(@NonNull Context context, @NonNull byte[] pcm16kMono) {
     try {
-      return com.google.android.accessibility.talkback.dictation.SandflyDictation.transcribePcmSoda(
+      if (!MeridianReaderGate.isEnabled(context)) return null;
+      String text = com.google.android.accessibility.talkback.dictation.SandflyDictation.transcribePcmSoda(
           context, pcm16kMono);
+      return MeridianReaderGate.isEnabled(context) ? text : null;
     } catch (Throwable ignored) {
       return null;
     }

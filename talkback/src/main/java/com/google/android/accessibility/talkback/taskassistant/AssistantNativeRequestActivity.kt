@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
@@ -45,6 +46,7 @@ class AssistantNativeRequestActivity : Activity() {
   private lateinit var speech: AssistantSpeechInput
   private val main = Handler(Looper.getMainLooper())
   private var registered = false
+  private var stopWatching: Runnable? = null
   private val stopReceiver = object : android.content.BroadcastReceiver() {
     override fun onReceive(context: android.content.Context?, intent: Intent?) { finish() }
   }
@@ -54,6 +56,7 @@ class AssistantNativeRequestActivity : Activity() {
     val value = AssistantNativeRequest.get(token)
     if (value == null || !AssistantAvailability.available(this) || getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) { finish(); return }
     speech = AssistantSpeechInput(this)
+    stopWatching = MeridianReaderGate.watch(this) { speech.cancel(); finish() }
     val filter = android.content.IntentFilter(AssistantAvailability.STOP)
     if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(stopReceiver, filter, RECEIVER_NOT_EXPORTED)
     else registerReceiver(stopReceiver, filter)
@@ -61,7 +64,10 @@ class AssistantNativeRequestActivity : Activity() {
     val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 24) }
     val question = TextView(this).apply { text = value.question }
     column.addView(question)
-    fun finishChoice(index: Int?) { AssistantNativeRequest.settle(token, index); finish() }
+    fun finishChoice(index: Int?) {
+      AssistantNativeRequest.settle(token, index?.takeIf { AssistantAvailability.available(this) })
+      finish()
+    }
     value.options.forEachIndexed { index, label ->
       column.addView(Button(this).apply { text = label; setOnClickListener { finishChoice(index) } })
     }
@@ -90,6 +96,7 @@ class AssistantNativeRequestActivity : Activity() {
     super.onPause()
   }
   override fun onDestroy() {
+    stopWatching?.run()
     main.removeCallbacksAndMessages(null)
     if (registered) unregisterReceiver(stopReceiver)
     if (::speech.isInitialized) speech.close()

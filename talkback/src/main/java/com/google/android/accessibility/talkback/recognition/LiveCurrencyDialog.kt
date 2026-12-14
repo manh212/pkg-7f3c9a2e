@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.recognition
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.app.AlertDialog
 import android.os.Handler
 import android.os.Looper
@@ -202,6 +203,7 @@ internal class LiveCurrencyDialog(
   }
 
   private fun startRecognition() {
+    if (dismissed || !MeridianReaderGate.check(activity)) return
     running = true
     tracker.reset()
     announcements.clear()
@@ -223,7 +225,7 @@ internal class LiveCurrencyDialog(
     val token = ++sessionToken
     val future = ProcessCameraProvider.getInstance(activity)
     future.addListener({
-      if (dismissed || sessionToken != token) return@addListener
+      if (dismissed || sessionToken != token || !MeridianReaderGate.isEnabled(activity)) return@addListener
       try {
         val provider = future.get()
         cameraProvider = provider
@@ -249,7 +251,7 @@ internal class LiveCurrencyDialog(
           newAnalysis.setAnalyzer(worker) { frame ->
             val now = SystemClock.elapsedRealtime()
             if (dismissed || sessionToken != token || !running ||
-                now - lastFrameMs < FRAME_INTERVAL_MS || !processing.compareAndSet(false, true)) {
+                now - lastFrameMs < FRAME_INTERVAL_MS || !MeridianReaderGate.isEnabled(activity) || !processing.compareAndSet(false, true)) {
               frame.close()
               return@setAnalyzer
             }
@@ -317,6 +319,7 @@ internal class LiveCurrencyDialog(
   }
 
   private fun captureCurrencyOnline() {
+    if (dismissed || !MeridianReaderGate.check(activity)) return
     if (onlineCaptureInFlight) return
     if (!onlineQuery.isReady()) {
       updateResult(activity.getString(R.string.live_recognition_online_required), interrupt = true)
@@ -348,7 +351,7 @@ internal class LiveCurrencyDialog(
             image.close()
           }
           handler.post {
-            if (dismissed || sessionToken != token) return@post
+            if (dismissed || sessionToken != token || !MeridianReaderGate.isEnabled(activity)) return@post
             if (jpeg == null) {
               onlineCaptureInFlight = false
               updateButtons()
@@ -356,7 +359,7 @@ internal class LiveCurrencyDialog(
               return@post
             }
             onlineQuery.ask(OnlineCurrencyPrompt.PROMPT, jpeg, wantsJson = true) { response, error ->
-              if (dismissed || sessionToken != token) return@ask
+              if (dismissed || sessionToken != token || !MeridianReaderGate.isEnabled(activity)) return@ask
               onlineCaptureInFlight = false
               updateButtons()
               if (error != null) {
@@ -411,6 +414,7 @@ internal class LiveCurrencyDialog(
   }
 
   private fun updateResult(message: String, interrupt: Boolean) {
+    if (dismissed || !MeridianReaderGate.isEnabled(activity)) return
     resultText?.text = message
     speak(message, interrupt)
   }

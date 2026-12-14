@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.translation
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.content.ClipboardManager
 import android.content.SharedPreferences
 import android.icu.text.ListFormatter
@@ -302,9 +303,12 @@ class ManualTranslationActivity : AppCompatActivity() {
     }
   }
 
+  private var stopWatching: Runnable? = null
+
   private fun requestTranslation() {
-    if (translating || isFinishing || isDestroyed) return
+    if (translating || isFinishing || isDestroyed || !MeridianReaderGate.check(this)) return
     val serial = ++requestSerial
+    stopWatching = MeridianReaderGate.watch(this) { if (serial == requestSerial) cancelTranslation() }
     translating = true
     main.post {
       if (isCurrent(serial)) startTranslation(serial)
@@ -315,6 +319,7 @@ class ManualTranslationActivity : AppCompatActivity() {
     translating && !isFinishing && !isDestroyed && serial == requestSerial
 
   private fun startTranslation(serial: Int) {
+    if (!MeridianReaderGate.isEnabled(this)) { cancelTranslation(); return }
     guarded("start translation", { failRequest(serial) }) {
       val text = inputEditText.text?.toString().orEmpty()
       clearResult()
@@ -331,6 +336,7 @@ class ManualTranslationActivity : AppCompatActivity() {
       val callback: (Translator.Result) -> Unit = { result ->
         main.post {
           if (isCurrent(serial)) {
+            if (!MeridianReaderGate.isEnabled(this)) { cancelTranslation(); return@post }
             guarded("receive translation", { failRequest(serial) }) { handleResult(result) }
           }
         }
@@ -364,6 +370,8 @@ class ManualTranslationActivity : AppCompatActivity() {
   }
 
   private fun finishRequest() {
+    stopWatching?.run()
+    stopWatching = null
     translating = false
     activeRequest = null
     cancelButton.visibility = View.GONE
@@ -422,6 +430,8 @@ class ManualTranslationActivity : AppCompatActivity() {
   }
 
   private fun cancelPendingRequest() {
+    stopWatching?.run()
+    stopWatching = null
     requestSerial++
     translating = false
     if (::cancelButton.isInitialized) cancelButton.visibility = View.GONE

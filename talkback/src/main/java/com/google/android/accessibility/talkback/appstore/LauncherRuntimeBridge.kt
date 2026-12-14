@@ -324,6 +324,7 @@ object LauncherRuntimeBridge {
         val app = context.applicationContext
         notificationWorker.post {
           val suggestion = runCatching {
+            if (!MeridianReaderGate.isEnabled(app)) return@runCatching null
             val directory = app.filesDir.canonicalFile
             val image = File(path).canonicalFile
             if (image.parentFile != directory || !QR_FILE_NAME.matches(image.name) ||
@@ -342,6 +343,7 @@ object LauncherRuntimeBridge {
               bmp.recycle()
             }
           }.onFailure(::reportError).getOrNull()
+            ?.takeIf { MeridianReaderGate.isEnabled(app) }
           sendResult(receiver, if (!suggestion.isNullOrBlank()) 1 else 0, Bundle().apply {
             putString(MeridianLauncherRuntimeHost.QR_SUGGESTION, suggestion.orEmpty())
           })

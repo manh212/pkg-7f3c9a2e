@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.actor.gemini
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.content.Context
 import android.content.SharedPreferences
 import com.google.android.accessibility.talkback.BuildConfig
@@ -42,6 +43,7 @@ class OnlineImageQuery(context: Context) {
     wantsJson: Boolean = true,
     done: (text: String?, errorMessage: String?) -> Unit,
   ) {
+    if (!MeridianReaderGate.isEnabled(appContext)) { done(null, "Nhận dạng đã dừng."); return }
     val provider = activeProvider()
     if (provider == AiProvider.NONE || !provider.isReady(prefs)) {
       done(null, "Chưa thiết lập dịch vụ AI trực tuyến trong cài đặt Mô tả hình ảnh.")
@@ -71,6 +73,7 @@ class OnlineImageQuery(context: Context) {
     val callback =
       object : GeminiRestRequestPerformer.GeminiRestResponseCallback {
         override fun onResponse(response: DataFieldUtils.GeminiResponse) {
+          if (!MeridianReaderGate.isEnabled(appContext)) { done(null, "Nhận dạng đã dừng."); return }
           val text = response.text()?.trim().orEmpty()
           if (text.isEmpty()) {
             done(null, "Dịch vụ AI không trả về kết quả.")

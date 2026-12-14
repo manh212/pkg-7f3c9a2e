@@ -16,6 +16,10 @@ import java.util.Locale
 class LauncherVoiceSearchActivity : Activity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (!MeridianReaderGate.check(this)) {
+      finish()
+      return
+    }
     val pkg = intent.getStringExtra(LauncherRuntimeBridge.KEY_PACKAGE)
     if (pkg.isNullOrBlank() || pkg == packageName || packageManager.getLaunchIntentForPackage(pkg) == null) {
       finish()
@@ -39,6 +43,10 @@ class LauncherVoiceSearchActivity : Activity() {
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
     super.onActivityResult(requestCode, resultCode, data)
     if (requestCode != RECOGNIZE) return
+    if (!MeridianReaderGate.isEnabled(this)) {
+      finish()
+      return
+    }
     val pkg = intent.getStringExtra(LauncherRuntimeBridge.KEY_PACKAGE)
     val query = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
     if (resultCode == RESULT_OK && !pkg.isNullOrBlank() && !query.isNullOrBlank()) {

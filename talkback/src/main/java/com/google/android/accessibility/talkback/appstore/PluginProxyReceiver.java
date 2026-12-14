@@ -43,6 +43,7 @@ public final class PluginProxyReceiver extends BroadcastReceiver {
     if (pluginId == null || pluginId.isEmpty() || targetClass == null || targetClass.isEmpty()) {
       return;
     }
+    if (!MeridianReaderGate.canStart(context, pluginId)) return;
     Class<?> loaded = PluginManager.loadClassOrNull(context, pluginId, targetClass);
     if (loaded == null) return;
     try {

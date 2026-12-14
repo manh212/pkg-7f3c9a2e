@@ -29,6 +29,7 @@ public final class PluginProxyJobService extends JobService {
     if (pluginId == null || pluginId.isEmpty() || targetClass == null || targetClass.isEmpty()) {
       return false;
     }
+    if (!MeridianReaderGate.canStart(this, pluginId)) return false;
     Class<?> loaded = PluginManager.loadClassOrNull(this, pluginId, targetClass);
     if (loaded == null) return false;
     try {

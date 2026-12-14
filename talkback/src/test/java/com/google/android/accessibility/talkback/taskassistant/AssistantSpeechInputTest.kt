@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import com.google.android.accessibility.talkback.appstore.selectMeridianReader
 import android.content.Context
 import android.os.Looper
 import com.google.android.accessibility.talkback.dictation.AudioCapture
@@ -71,6 +72,7 @@ class AssistantSpeechInputTest {
   })
 
   @Before fun setUp() {
+    selectMeridianReader(true)
     CaptureShadow.acceptStart = true
     CaptureShadow.stops.clear()
     RecognitionShadow.engine = BlockingTranscriber()
@@ -84,6 +86,24 @@ class AssistantSpeechInputTest {
     CaptureShadow.stops.toList().forEach { it(ByteArray(0)) }
     CaptureShadow.stops.clear()
     shadowOf(Looper.getMainLooper()).idle()
+  }
+
+  @Test fun readerOffPreventsCaptureAndSuppressesDelayedMicrophoneCallbacks() {
+    var results = 0
+    selectMeridianReader(false)
+    assertFalse(input.start { results++ })
+    assertTrue(CaptureShadow.stops.isEmpty())
+    selectMeridianReader(true)
+    assertTrue(input.start { results++ })
+    shadowOf(Looper.getMainLooper()).idle()
+    selectMeridianReader(false)
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(1, CaptureShadow.stops.size)
+    CaptureShadow.stops.removeAt(0)(ByteArray(3200))
+    shadowOf(Looper.getMainLooper()).idle()
+    assertTrue(detectorClosed)
+    assertEquals(1L, RecognitionShadow.engine.entered.count)
+    assertEquals(0, results)
   }
 
   @Test fun captureEndsBeforeTranscriptionAndOnlyOnce() {

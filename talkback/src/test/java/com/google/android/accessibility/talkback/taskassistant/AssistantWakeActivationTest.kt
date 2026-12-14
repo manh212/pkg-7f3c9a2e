@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import com.google.android.accessibility.talkback.appstore.selectMeridianReader
 import android.app.KeyguardManager
 import android.provider.Settings
 import com.google.android.accessibility.talkback.TalkBackService
@@ -43,6 +44,7 @@ class AssistantWakeActivationTest {
   private fun activeService() = MeridianVoiceInteractionService::class.java.getDeclaredField("active").apply { isAccessible = true }
 
   @Before fun setUp() {
+    selectMeridianReader(true)
     ReaderShadow.reader = Robolectric.buildService(TalkBackService::class.java).get()
     ReaderShadow.active = true
     ReaderShadow.accepted = true
@@ -63,6 +65,23 @@ class AssistantWakeActivationTest {
     Settings.Secure.putString(app.contentResolver, "voice_interaction_service", previousInteraction)
     ReaderShadow.reader = null
     MeridianAssistContext.clear()
+  }
+
+  @Test fun staleActiveReaderAndPausedReaderCannotWakeAssistant() {
+    selectMeridianReader(false)
+    assertFalse(MeridianVoiceInteractionService.wake(app))
+    selectMeridianReader(true)
+    val pause = com.google.android.accessibility.talkback.pause.PauseController::class.java
+      .getDeclaredField("pausedNow").apply { isAccessible = true }
+    val original = pause.getBoolean(null)
+    try {
+      pause.setBoolean(null, true)
+      assertTrue(com.google.android.accessibility.talkback.appstore.MeridianReaderGate.isEnabled(app))
+      assertFalse(MeridianVoiceInteractionService.wake(app))
+      assertEquals(0, ReaderShadow.starts)
+    } finally {
+      pause.setBoolean(null, original)
+    }
   }
 
   @Test fun selectedAssistActivityStartsListeningWithoutABoundVoiceInteractionService() {

@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.recognition
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -100,10 +101,17 @@ class ShareImageActivity : ComponentActivity() {
     }
   }
 
+  private var stopWatching: Runnable? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     prefs = SharedPreferencesUtils.getSharedPreferences(this)
     onlineQuery = OnlineImageQuery(this)
+    if (!MeridianReaderGate.check(this)) { finish(); return }
+    stopWatching = MeridianReaderGate.watch(this) {
+      cancelPending()
+      if (!isDestroyed && !isFinishing) finish()
+    }
     OfflineModels.status.observe(this, modelObserver)
 
     val uri = extractImageUri(intent)
@@ -119,6 +127,7 @@ class ShareImageActivity : ComponentActivity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    if (!MeridianReaderGate.check(this)) { cancelPending(); finish(); return }
     setIntent(intent)
     val uri = extractImageUri(intent) ?: return
     cancelPending()
@@ -204,7 +213,7 @@ class ShareImageActivity : ComponentActivity() {
     worker.execute {
       val decoded = decodeScaledBitmap(uri)
       handler.post {
-        if (destroyed || requestToken != token) {
+        if (destroyed || isFinishing || requestToken != token || !MeridianReaderGate.isEnabled(this)) {
           decoded?.recycle()
           return@post
         }
@@ -256,6 +265,7 @@ class ShareImageActivity : ComponentActivity() {
     prefs.getString(PREF_TEXT_ENGINE, ENGINE_TESSERACT) == ENGINE_VIETOCR
 
   private fun runOfflineTextOcr() {
+    if (isFinishing || !MeridianReaderGate.check(this)) return
     val bmp = sharedBitmap ?: return
     val useViet = useVietOcr()
     val group = if (useViet) OfflineModels.Group.CAMERA_VIETOCR else OfflineModels.Group.CAMERA_OCR
@@ -288,7 +298,7 @@ class ShareImageActivity : ComponentActivity() {
         if (prepared !== bmp) prepared.recycle()
       }
       handler.post {
-        if (destroyed || requestToken != token) return@post
+        if (destroyed || isFinishing || requestToken != token || !MeridianReaderGate.isEnabled(this)) return@post
         busy = false
         if (text == null) {
           latestResult = ""
@@ -306,6 +316,7 @@ class ShareImageActivity : ComponentActivity() {
   }
 
   private fun runOnlineAnalysis(prompt: String) {
+    if (isFinishing || !MeridianReaderGate.check(this)) return
     val bmp = sharedBitmap ?: return
     if (!onlineQuery.isReady()) {
       showMessage(getString(R.string.live_recognition_lottery_online_required), speakInterrupt = true)
@@ -320,7 +331,7 @@ class ShareImageActivity : ComponentActivity() {
       val jpeg = cachedJpegBase64 ?: encodeBitmapToJpegBase64(bmp)?.also { cachedJpegBase64 = it }
       if (jpeg == null) {
         handler.post {
-          if (destroyed || requestToken != token) return@post
+          if (destroyed || isFinishing || requestToken != token || !MeridianReaderGate.isEnabled(this)) return@post
           busy = false
           updateButtons()
           showMessage(getString(R.string.share_image_load_error), speakInterrupt = true)
@@ -328,9 +339,9 @@ class ShareImageActivity : ComponentActivity() {
         return@execute
       }
       handler.post {
-        if (destroyed || requestToken != token) return@post
+        if (destroyed || isFinishing || requestToken != token || !MeridianReaderGate.isEnabled(this)) return@post
         onlineQuery.ask(prompt, jpeg, wantsJson = false) { responseText, errorMessage ->
-          if (destroyed || requestToken != token) return@ask
+          if (destroyed || isFinishing || requestToken != token || !MeridianReaderGate.isEnabled(this)) return@ask
           busy = false
           if (!responseText.isNullOrBlank()) {
             latestResult = responseText.trim()
@@ -388,6 +399,7 @@ class ShareImageActivity : ComponentActivity() {
   }
 
   override fun onDestroy() {
+    stopWatching?.run()
     destroyed = true
     cancelPending()
     OfflineModels.status.removeObserver(modelObserver)

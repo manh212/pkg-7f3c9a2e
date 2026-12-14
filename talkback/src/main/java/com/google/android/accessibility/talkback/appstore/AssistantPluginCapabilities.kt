@@ -195,11 +195,13 @@ internal object AssistantPluginCapabilities {
 
   @JvmStatic
   fun listenIfReady(onResult: Consumer<String?>): Runnable? =
-    SandflyDictation.instance?.listenIfReady { text -> mainHandler.post { onResult.accept(text) } }
+    if (!MeridianReaderGate.isEnabled(TalkBackService.getInstance())) null
+    else SandflyDictation.instance?.listenIfReady { text -> mainHandler.post { onResult.accept(text.takeIf { MeridianReaderGate.isEnabled(TalkBackService.getInstance()) }) } }
 
   @JvmStatic
   fun listenForSpeech(onResult: Consumer<String?>): Boolean =
-    SandflyDictation.listen { text -> mainHandler.post { onResult.accept(text) } }
+    MeridianReaderGate.isEnabled(TalkBackService.getInstance()) &&
+      SandflyDictation.listen { text -> mainHandler.post { onResult.accept(text.takeIf { MeridianReaderGate.isEnabled(TalkBackService.getInstance()) }) } }
 
   @JvmStatic
   fun cancelSpeechListening() {
@@ -220,6 +222,10 @@ internal object AssistantPluginCapabilities {
 
   @JvmStatic
   fun askAiText(context: Context, prompt: String, onResult: BiConsumer<String?, String?>) {
+    if (!MeridianReaderGate.isEnabled(context)) {
+      mainHandler.post { onResult.accept(null, "AI không khả dụng khi trình đọc màn hình Meridian đang tắt.") }
+      return
+    }
     val choice = TaskAiCatalog.selected(context)
     val problem = TaskAiCatalog.problem(context)
     if (choice == null || problem != null) {
@@ -228,7 +234,8 @@ internal object AssistantPluginCapabilities {
     }
     planner(context).request(prompt, choice) { res ->
       mainHandler.post {
-        res.onSuccess { answer -> onResult.accept(answer, null) }
+        if (!MeridianReaderGate.isEnabled(context)) onResult.accept(null, "AI đã dừng.")
+        else res.onSuccess { answer -> onResult.accept(answer, null) }
           .onFailure { err -> onResult.accept(null, err.message ?: err.javaClass.simpleName) }
       }
     }

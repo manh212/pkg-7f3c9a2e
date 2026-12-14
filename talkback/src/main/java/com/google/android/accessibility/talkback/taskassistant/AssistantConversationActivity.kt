@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
@@ -54,14 +55,17 @@ class AssistantConversationActivity : Activity() {
     }
   }
 
+  private var stopWatching: Runnable? = null
+
   override fun onCreate(state: Bundle?) {
     super.onCreate(state)
-    if (!AssistantAvailability.available(this)) { finish(); return }
+    if (!MeridianReaderGate.check(this) || !AssistantAvailability.available(this)) { finish(); return }
     if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true)
     else window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
     window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
     planner = TaskPlanner(this)
     speech = AssistantSpeechInput(this)
+    stopWatching = MeridianReaderGate.watch(this) { cancel(); finish() }
     refreshPrivacyState()
     val column = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
@@ -75,6 +79,7 @@ class AssistantConversationActivity : Activity() {
     column.addView(input)
     fun button(name: String, action: () -> Unit) = Button(this).apply { text = name; setOnClickListener { action() }; column.addView(this) }
     button("Nói yêu cầu") {
+      if (!AssistantAvailability.available(this)) { finish(); return@button }
       if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
         requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
       } else listen()
@@ -130,6 +135,7 @@ class AssistantConversationActivity : Activity() {
   }
 
   private fun listen() {
+    if (!AssistantAvailability.available(this)) { finish(); return }
     val previousGoal = clarificationGoal
     cancel()
     clarificationGoal = previousGoal
@@ -319,6 +325,7 @@ class AssistantConversationActivity : Activity() {
   }
 
   override fun onDestroy() {
+    stopWatching?.run()
     if (!::planner.isInitialized) { super.onDestroy(); return }
     unregisterReceiver(screenChanges)
     cancel()

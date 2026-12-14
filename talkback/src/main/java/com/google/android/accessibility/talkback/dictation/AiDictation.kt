@@ -18,6 +18,7 @@ package com.google.android.accessibility.talkback.dictation
 
 import java.io.File
 import android.Manifest
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
@@ -151,7 +152,10 @@ class AiDictation(
   /** Starts separate translation dictation. The regular voice-input action never translates. */
   fun startTranslation(node: AccessibilityNodeInfoCompat?): Boolean = startMode(node, true)
 
+  internal fun readerEnabled(): Boolean = MeridianReaderGate.isEnabled(service)
+
   private fun startMode(node: AccessibilityNodeInfoCompat?, translating: Boolean): Boolean {
+    if (phase == Phase.IDLE && !readerEnabled()) return false
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(service, "dictation")
       || (translating && !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(service, "translation"))) {
       speak("Giấy phép hiện tại không có tính năng này.")
@@ -234,7 +238,7 @@ class AiDictation(
   }
 
   internal fun listenIfReady(callback: (String?) -> Unit): Runnable? {
-    if (phase != Phase.IDLE || onText != null) return null
+    if (phase != Phase.IDLE || onText != null || !readerEnabled()) return null
     val audio = service.getSystemService(android.media.AudioManager::class.java) ?: return null
     if (audio.mode != android.media.AudioManager.MODE_NORMAL || audio.isMicrophoneMute) return null
     if (ContextCompat.checkSelfPermission(service, Manifest.permission.RECORD_AUDIO) !=
@@ -250,7 +254,9 @@ class AiDictation(
     callback: (String?) -> Unit,
     readyOnly: Boolean = false,
   ): Boolean {
-    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(service, "dictation")) {
+    if (!readerEnabled() ||
+      !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(service, "dictation")
+    ) {
       callback(null)
       return false
     }
@@ -347,6 +353,7 @@ class AiDictation(
 
   /** Starts recording for [used]. Returns false when it can't. */
   private fun startRecording(used: Recognition): Boolean {
+    if (!readerEnabled()) return false
     if (used == Recognition.ZIPFORMER && !ZipformerModels.get(service).isInstalled()) return false
     if (used == Recognition.SODA && !SodaModels.get(service).isInstalled()) return false
     if (used == Recognition.RAMBLER && DictationSettings.ramblerKey(prefs).isEmpty()) return false
@@ -812,7 +819,7 @@ class AiDictation(
     onText = null
     offlineTask = false
     keyboardDictation = false
-    callback(text)
+    callback(text?.takeIf { readerEnabled() })
   }
 
   /**

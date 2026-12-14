@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.imagecaption
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.app.Service
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -77,7 +78,7 @@ class OcrService : Service() {
     val imageFile = data.getString(KEY_IMAGE_PATH)?.let { File(it) }
     val reply =
       try {
-        val bitmap = imageFile?.let { BitmapFactory.decodeFile(it.path) }
+        val bitmap = imageFile?.takeIf { MeridianReaderGate.isEnabled(this) }?.let { BitmapFactory.decodeFile(it.path) }
         if (bitmap == null) {
           Message.obtain(null, MSG_FAILED)
         } else {
@@ -90,7 +91,7 @@ class OcrService : Service() {
                 data.getString(KEY_FEATURE) ?: FeaturePlugins.OCR,
               )
             }
-            if (lines == null) {
+            if (lines == null || !MeridianReaderGate.isEnabled(this)) {
               Message.obtain(null, MSG_FAILED)
             } else {
               Message.obtain(null, MSG_RESULT).apply {

@@ -650,6 +650,7 @@ object PluginManager {
 
   @JvmStatic
   fun executePluginCommand(context: Context, pluginId: String, commandId: String): Boolean {
+    if (!MeridianReaderGate.canStart(context, pluginId)) return false
     val manifest = readManifest(context, pluginId) ?: return false
     val spec = manifest.commands.firstOrNull { it.id == commandId } ?: return false
     val cls = loadClassOrNull(context, pluginId, spec.actionClass) ?: return false
@@ -698,6 +699,7 @@ object PluginManager {
   fun collectContextMenuItems(context: Context): List<Pair<String, PluginMenuHost.MenuItemSpec>> {
     val items = mutableListOf<Pair<String, PluginMenuHost.MenuItemSpec>>()
     for (pluginId in installedPluginIds(context)) {
+      if (!MeridianReaderGate.canStart(context, pluginId)) continue
       val providerClass = readManifest(context, pluginId)?.menuProviderClass ?: continue
       val cls = loadClassOrNull(context, pluginId, providerClass) ?: continue
       runCatching {

@@ -832,17 +832,20 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     }
 
     @JvmStatic fun show(service: TalkBackService) {
+      if (!AssistantAvailability.available(service)) return
       val controller = instance ?: TaskAssistant(service).also { instance = it }
       controller.show()
     }
 
     @JvmStatic fun runScreenFromVoice(service: TalkBackService, goal: String): Boolean {
+      if (!AssistantAvailability.available(service)) return false
       val command = OfflineTaskCommand.parse(goal)
       if (command !is OfflineTaskCommand.ReadScreen && command !is OfflineTaskCommand.ScreenItem) return false
       return runOfflineFromVoice(service, goal)
     }
 
     @JvmStatic fun runStructuredFromVoice(service: TalkBackService, goal: String): Boolean {
+      if (!AssistantAvailability.available(service)) return false
       val command = OfflineTaskCommand.parse(goal)
       if (command !is OfflineTaskCommand.Sequence && command !is OfflineTaskCommand.Media) return false
       if (command is OfflineTaskCommand.Media && !command.playing && service.getSystemService(android.media.AudioManager::class.java)?.isMusicActive != true &&
@@ -851,6 +854,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     }
 
     @JvmStatic fun runToolFromVoice(service: TalkBackService, goal: String): Boolean {
+      if (!AssistantAvailability.available(service)) return false
       val controller = instance ?: TaskAssistant(service).also { instance = it }
       return controller.runToolFromVoice(goal)
     }
@@ -859,6 +863,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       AssistantToolRouter.isToolCommand(service, goal)
 
     @JvmStatic fun runOfflineFromVoice(service: TalkBackService, goal: String): Boolean {
+      if (!AssistantAvailability.available(service)) return false
       val controller = instance ?: TaskAssistant(service).also { instance = it }
       return controller.runOfflineFromVoice(goal)
     }
@@ -869,11 +874,13 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     }
 
     @JvmStatic fun runAiFromVoice(service: TalkBackService, goal: String): Boolean {
+      if (!AssistantAvailability.available(service)) return false
       val controller = instance ?: TaskAssistant(service).also { instance = it }
       return controller.runAiFromVoice(goal)
     }
 
     @JvmStatic fun runFromVoice(service: TalkBackService, goal: String): Boolean {
+      if (!AssistantAvailability.available(service)) return false
       val controller = instance ?: TaskAssistant(service).also { instance = it }
       return controller.runFromVoice(goal)
     }

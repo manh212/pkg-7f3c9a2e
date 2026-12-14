@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.recognition
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
@@ -141,6 +142,46 @@ class LiveRecognitionActivity : ComponentActivity() {
   private var dialogOpen = false
   private var pendingPermission: RecognitionMode? = null
   private var initialMode: RecognitionMode? = null
+  private var stopWatching: Runnable? = null
+  private var savedTickets: Button? = null
+
+  private fun beginRecognition(): Boolean {
+    if (!MeridianReaderGate.check(this)) {
+      RecognitionTaskBridge.failed(this, "Nhận dạng cần trình đọc màn hình Meridian.")
+      updateSwitches()
+      updateFlashSwitch()
+      return false
+    }
+    if (stopWatching == null) {
+      stopWatching = MeridianReaderGate.watch(this) {
+        if (!isDestroyed && !isFinishing) {
+          pendingPermission = null
+          pendingPhotoStorage = false
+          pendingFlashPermission = false
+          initialMode = null
+          flashAfterResume = false
+          flashOn = false
+          updateFlashSwitch()
+          boundCamera?.cameraControl?.enableTorch(false)
+          dismissAllDialogs()
+          stopRecognition()
+          status.text = "Nhận dạng đã dừng vì trình đọc màn hình Meridian đang tắt."
+          refreshSavedTickets()
+        }
+        stopWatching?.run()
+        stopWatching = null
+      }
+    }
+    return true
+  }
+
+  private fun refreshSavedTickets() {
+    val button = savedTickets ?: return
+    val count = LotteryTicketStore.list(this).size
+    button.visibility = if (count > 0) android.view.View.VISIBLE else android.view.View.GONE
+    button.text = getString(R.string.live_recognition_lottery_saved_list, count)
+  }
+
   @Volatile private var generation = 0
   private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
     val mode = pendingPermission
@@ -157,6 +198,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private val photoStoragePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    if (!pendingPhotoStorage) return@registerForActivityResult
     pendingPhotoStorage = false
     if (granted) {
       if (resumed) toggle(RecognitionMode.GUIDED_PHOTO) else initialMode = RecognitionMode.GUIDED_PHOTO
@@ -167,7 +209,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   private val runningCheck = object : Runnable {
     override fun run() {
       if (!resumed || enabled.isEmpty()) return
-      if (!TalkBackService.isServiceActive() || PauseController.isPaused()) {
+      if (!MeridianReaderGate.isEnabled(this@LiveRecognitionActivity) || !TalkBackService.isServiceActive() || PauseController.isPaused()) {
         stopRecognition()
         return
       }
@@ -227,6 +269,11 @@ class LiveRecognitionActivity : ComponentActivity() {
       switches[mode] = button
       column.addView(button)
     }
+    savedTickets = Button(this).apply {
+      setOnClickListener { showSavedLotteryTickets(this@LiveRecognitionActivity, ::refreshSavedTickets) }
+      column.addView(this)
+    }
+    refreshSavedTickets()
     setContentView(ScrollView(this).apply { addView(column); fitsSystemWindows = true })
     OfflineModels.status.observe(this) { states ->
       if (resumed && waitingModels.isNotEmpty()) {
@@ -270,9 +317,15 @@ class LiveRecognitionActivity : ComponentActivity() {
 
   override fun onResume() {
     super.onResume()
+    refreshSavedTickets()
     resumed = true
     RecognitionTaskBridge.attach(this)
     LiveRecognition.attach(this)
+    if (!MeridianReaderGate.isEnabled(this)) {
+      status.text = "Nhận dạng không khả dụng khi trình đọc màn hình Meridian đang tắt."
+    } else if (enabled.isEmpty() && !flashOn) {
+      status.setText(R.string.live_recognition_camera_off)
+    }
     initialMode?.let { initialMode = null; toggle(it) }
     if (flashAfterResume) {
       flashAfterResume = false
@@ -292,6 +345,8 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   override fun onDestroy() {
+    stopWatching?.run()
+    stopWatching = null
     RecognitionTaskBridge.closed(this)
     loadingFeedback.stop()
     describer?.close()
@@ -350,6 +405,7 @@ class LiveRecognitionActivity : ComponentActivity() {
       if (enabled.none { it.usesCamera }) reconcile()
       return
     }
+    if (!beginRecognition()) return
     if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
       pendingFlashPermission = true
       updateFlashSwitch()
@@ -391,6 +447,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   internal fun toggle(mode: RecognitionMode) {
+    if (!beginRecognition()) return
     if (!mode.isAvailable(this) && !isEnabled(mode)) {
       report(getString(R.string.optional_feature_install_from_store, getString(mode.label)))
       return
@@ -470,6 +527,7 @@ class LiveRecognitionActivity : ComponentActivity() {
       if (!switchingAssistantTask) RecognitionTaskBridge.failed(this, "Nhận dạng đã đóng trước khi có kết quả")
       dialogOpen = false
       activeLotteryDialog = null
+      refreshSavedTickets()
     }.also { it.show() }
   }
 
@@ -572,6 +630,7 @@ class LiveRecognitionActivity : ComponentActivity() {
         else getString(R.string.live_recognition_service_message, host))
       .setNegativeButton(android.R.string.cancel, null)
       .setPositiveButton(R.string.live_recognition_send) { _, _ ->
+        if (!MeridianReaderGate.check(this)) return@setPositiveButton
         prefs.edit { putBoolean(consent, true) }
         dialogOpen = false
         if (resumed) toggle(mode)
@@ -623,7 +682,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     updateSwitches()
     handler.removeCallbacks(runningCheck)
     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    if (!resumed || (enabled.isEmpty() && !flashOn)) {
+    if (!resumed || (enabled.isEmpty() && !flashOn) || !MeridianReaderGate.isEnabled(this)) {
       waitingModels.clear()
       modelProgressBucket = 0
       loadingFeedback.stop()
@@ -742,7 +801,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   private fun startCamera(token: Int, cameraRecognition: Boolean) {
     val future = ProcessCameraProvider.getInstance(this)
     future.addListener({
-      if (generation != token || !resumed) return@addListener
+      if (generation != token || !resumed || !MeridianReaderGate.isEnabled(this)) return@addListener
       try {
         val provider = future.get()
         cameraProvider = provider
@@ -819,7 +878,7 @@ class LiveRecognitionActivity : ComponentActivity() {
 
   private fun processFrame(bitmap: Bitmap, jpeg: String?, token: Int) {
     fun release() { bitmap.recycle(); processing.set(false) }
-    if (generation != token || !resumed) { release(); return }
+    if (generation != token || !resumed || !MeridianReaderGate.isEnabled(this)) { release(); return }
     if (jpeg != null) describer?.describe(jpeg, enabled.toSet(), true)
     val runQr = RecognitionMode.QR_BARCODE in enabled
     val runColor = RecognitionMode.COLOR in enabled
@@ -829,7 +888,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     try {
       worker.execute {
         try {
-          if (generation != token) return@execute
+          if (generation != token || !MeridianReaderGate.isEnabled(this)) return@execute
           val nowMs = SystemClock.elapsedRealtime()
           val documentReady = runDoc && OfflineModels.isReady(this, OfflineModels.Group.DOCUMENT_LABEL)
           if (runDoc && !documentReady) handler.post { if (generation == token && resumed) reconcile() }
@@ -949,6 +1008,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun announceResult(source: String, text: String) {
+    if (!MeridianReaderGate.isEnabled(this)) return
     if (!resumed || enabled.isEmpty() || PauseController.isPaused()) return
     val selected = when (source) {
       SOURCE_COLOR -> RecognitionMode.COLOR

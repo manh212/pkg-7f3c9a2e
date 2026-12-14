@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.recognition
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.app.AlertDialog
 import android.content.SharedPreferences
 import android.graphics.Bitmap
@@ -369,6 +370,7 @@ internal class LiveTextRecognitionDialog(
   }
 
   private fun toggleLiveReading() {
+    if (dismissed || !MeridianReaderGate.check(activity)) return
     if (liveRunning) {
       liveRunning = false
       sessionToken++
@@ -391,6 +393,7 @@ internal class LiveTextRecognitionDialog(
   }
 
   private fun captureSingleFrame() {
+    if (dismissed || !MeridianReaderGate.check(activity)) return
     if (captureInFlight) return
     if (!onlineQuery.isReady()) {
       updateResult(activity.getString(R.string.live_recognition_online_required), speakInterrupt = true)
@@ -423,7 +426,7 @@ internal class LiveTextRecognitionDialog(
             image.close()
           }
           handler.post {
-            if (dismissed || sessionToken != token) return@post
+            if (dismissed || sessionToken != token || !MeridianReaderGate.isEnabled(activity)) return@post
             if (jpeg == null) {
               captureInFlight = false
               updateButtons()
@@ -431,7 +434,7 @@ internal class LiveTextRecognitionDialog(
               return@post
             }
             onlineQuery.ask(OnlineTextPrompt.PROMPT, jpeg, wantsJson = true) { response, error ->
-              if (dismissed || sessionToken != token) return@ask
+              if (dismissed || sessionToken != token || !MeridianReaderGate.isEnabled(activity)) return@ask
               captureInFlight = false
               updateButtons()
               if (error != null) {
@@ -503,7 +506,7 @@ internal class LiveTextRecognitionDialog(
     val token = ++sessionToken
     val future = ProcessCameraProvider.getInstance(activity)
     future.addListener({
-      if (dismissed || sessionToken != token) return@addListener
+      if (dismissed || sessionToken != token || !MeridianReaderGate.isEnabled(activity)) return@addListener
       try {
         val provider = future.get()
         cameraProvider = provider
@@ -533,7 +536,7 @@ internal class LiveTextRecognitionDialog(
           newAnalysis.setAnalyzer(worker) { frame ->
             val now = SystemClock.elapsedRealtime()
             if (dismissed || sessionToken != token || !liveRunning ||
-                now - lastFrameMs < LIVE_FRAME_INTERVAL_MS || !processing.compareAndSet(false, true)) {
+                now - lastFrameMs < LIVE_FRAME_INTERVAL_MS || !MeridianReaderGate.isEnabled(activity) || !processing.compareAndSet(false, true)) {
               frame.close()
               return@setAnalyzer
             }
@@ -645,6 +648,7 @@ internal class LiveTextRecognitionDialog(
   }
 
   private fun updateResult(message: String, speakInterrupt: Boolean) {
+    if (dismissed || !MeridianReaderGate.isEnabled(activity)) return
     resultText?.text = message
     speak(message, speakInterrupt)
   }

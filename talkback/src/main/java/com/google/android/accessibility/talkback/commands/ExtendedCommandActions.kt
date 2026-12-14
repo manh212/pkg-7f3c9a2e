@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.commands
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.content.Context
 import android.content.Intent
 import com.google.android.accessibility.talkback.R
@@ -164,6 +165,7 @@ object ExtendedCommandActions {
     }
     parseLiveRecognitionMode(action)?.let { mode ->
       if (!mode.isAvailable(context)) return false
+      if (!MeridianReaderGate.check(context)) return true
       val intent =
         Intent(context, LiveRecognitionActivity::class.java).apply {
           putExtra(LiveRecognitionActivity.EXTRA_MODE, mode.name)

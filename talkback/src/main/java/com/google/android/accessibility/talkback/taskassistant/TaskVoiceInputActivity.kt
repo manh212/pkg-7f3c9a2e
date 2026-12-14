@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
@@ -23,11 +24,14 @@ class TaskVoiceInputActivity : Activity() {
     getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true &&
     getSystemService(KeyguardManager::class.java)?.isDeviceLocked != true && TaskAssistant.isVoiceRequestPending(token)
 
+  private var stopWatching: Runnable? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     if (!available()) { finish(); return }
     active = WeakReference(this)
     speech = AssistantSpeechInput(this)
+    stopWatching = MeridianReaderGate.watch(this) { complete(null) }
     val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 24) }
     status = TextView(this).apply { text = "Nhận yêu cầu bằng giọng nói" }
     column.addView(status)
@@ -74,6 +78,7 @@ class TaskVoiceInputActivity : Activity() {
   }
 
   override fun onDestroy() {
+    stopWatching?.run()
     if (::speech.isInitialized) speech.close()
     if (active?.get() === this) active = null
     super.onDestroy()

@@ -22,6 +22,7 @@ import android.graphics.Rect;
 import androidx.annotation.Nullable;
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager;
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins;
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -96,7 +97,7 @@ public final class TesseractOcr {
     if (!useVietOcr && !FeaturePlugins.isOcrAvailable(context, featureId)) {
       return null;
     }
-    if (!DeviceLicenseManager.allows(context, "ocr")) {
+    if (!MeridianReaderGate.isEnabled(context) || !DeviceLicenseManager.allows(context, "ocr")) {
       return null;
     }
     OfflineModels.Group group =
@@ -176,7 +177,7 @@ public final class TesseractOcr {
 
   @Nullable
   private static List<TextLine> recognize(Context context, Bitmap bitmap, boolean includeWords) {
-    if (!DeviceLicenseManager.allows(context, "ocr")) {
+    if (!MeridianReaderGate.isEnabled(context) || !DeviceLicenseManager.allows(context, "ocr")) {
       return null;
     }
     if (!isDataDownloaded(context)) {

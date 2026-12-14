@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.recognition
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.app.AlertDialog
 import android.graphics.Bitmap
 import android.os.Handler
@@ -172,6 +173,7 @@ internal class LiveLotteryDialog(
   }
 
   private fun captureTicket() {
+    if (dismissed || !MeridianReaderGate.check(activity)) return
     if (captureInFlight) return
     if (!onlineQuery.isReady()) {
       updateResult(activity.getString(R.string.live_recognition_lottery_online_required))
@@ -203,7 +205,7 @@ internal class LiveLotteryDialog(
             image.close()
           }
           handler.post {
-            if (dismissed || sessionToken != token) return@post
+            if (dismissed || sessionToken != token || !MeridianReaderGate.isEnabled(activity)) return@post
             if (jpeg == null) {
               captureInFlight = false
               updateButtons()
@@ -212,7 +214,7 @@ internal class LiveLotteryDialog(
             }
             val engine = addon ?: return@post
             onlineQuery.ask(engine.prompt, jpeg, wantsJson = true) { response, error ->
-              if (dismissed || sessionToken != token) return@ask
+              if (dismissed || sessionToken != token || !MeridianReaderGate.isEnabled(activity)) return@ask
               captureInFlight = false
               if (error != null) {
                 updateButtons()
@@ -267,15 +269,16 @@ internal class LiveLotteryDialog(
 
   private fun checkLastTicketResult() {
     val ticket = lastTicket ?: return
-    if (checkInFlight) return
+    if (dismissed || checkInFlight || !MeridianReaderGate.check(activity)) return
     val token = sessionToken
     checkInFlight = true
     updateButtons()
     updateResult(activity.getString(R.string.live_recognition_lottery_checking))
     lookupFuture = lookupWorker.submit {
+      if (!MeridianReaderGate.isEnabled(activity)) return@submit
       val checkResult = addon?.checkOnline(ticket) ?: LotteryCheckResult.Unavailable(missingPackMessage())
       handler.post {
-        if (dismissed || sessionToken != token) return@post
+        if (dismissed || sessionToken != token || !MeridianReaderGate.isEnabled(activity)) return@post
         checkInFlight = false
         updateButtons()
         updateResult(checkResult.message)
@@ -313,7 +316,7 @@ internal class LiveLotteryDialog(
     val token = ++sessionToken
     val future = ProcessCameraProvider.getInstance(activity)
     future.addListener({
-      if (dismissed || sessionToken != token) return@addListener
+      if (dismissed || sessionToken != token || !MeridianReaderGate.isEnabled(activity)) return@addListener
       try {
         val provider = future.get()
         cameraProvider = provider
@@ -363,46 +366,26 @@ internal class LiveLotteryDialog(
   }
 
   private fun showSavedTicketsDialog() {
-    val saved = LotteryTicketStore.list(activity)
-    if (saved.isEmpty()) {
+    if (LotteryTicketStore.list(activity).isEmpty()) {
       updateResult(activity.getString(R.string.live_recognition_lottery_saved_empty))
       return
     }
-    val labels = saved.map { it.summary() }.toTypedArray()
-    AlertDialog.Builder(activity)
-      .setTitle(activity.getString(R.string.live_recognition_lottery_saved_list, saved.size))
-      .setItems(labels) { _, which ->
-        val selected = saved.getOrNull(which) ?: return@setItems
-        showSavedTicketActions(selected)
-      }
-      .setNegativeButton(R.string.live_recognition_close, null)
-      .show()
-  }
-
-  private fun showSavedTicketActions(saved: SavedLotteryTicket) {
-    AlertDialog.Builder(activity)
-      .setMessage(saved.summary())
-      .setPositiveButton(R.string.live_recognition_lottery_recheck) { _, _ ->
-        recheckSavedTicket(saved)
-      }
-      .setNeutralButton(R.string.live_recognition_lottery_delete) { _, _ ->
-        LotteryTicketStore.delete(activity, saved.id)
-        LotteryCheckReceiver.rescheduleAllPending(activity)
-        refreshSavedCountButton()
-        updateResult(activity.getString(R.string.live_recognition_lottery_deleted))
-      }
-      .setNegativeButton(R.string.live_recognition_close, null)
-      .show()
+    showSavedLotteryTickets(activity, {
+      refreshSavedCountButton()
+      if (!dismissed) updateResult(activity.getString(R.string.live_recognition_lottery_deleted))
+    }, ::recheckSavedTicket)
   }
 
   private fun recheckSavedTicket(saved: SavedLotteryTicket) {
-    if (checkInFlight) return
+    if (dismissed || checkInFlight || !MeridianReaderGate.check(activity)) return
     val token = sessionToken
     checkInFlight = true
     updateButtons()
     updateResult(activity.getString(R.string.live_recognition_lottery_checking))
     lookupFuture = lookupWorker.submit {
+      if (!MeridianReaderGate.isEnabled(activity)) return@submit
       val result = addon?.checkOnline(saved.ticket) ?: LotteryCheckResult.Unavailable(missingPackMessage())
+      if (dismissed || sessionToken != token || !MeridianReaderGate.isEnabled(activity)) return@submit
       val updated = when (result) {
         is LotteryCheckResult.Won -> saved.copy(status = SavedTicketStatus.WON, lastResultMessage = result.message)
         is LotteryCheckResult.NotWon -> saved.copy(status = SavedTicketStatus.NOT_WON, lastResultMessage = result.message)
@@ -413,7 +396,7 @@ internal class LiveLotteryDialog(
         LotteryCheckReceiver.rescheduleAllPending(activity)
       }
       handler.post {
-        if (dismissed || sessionToken != token) return@post
+        if (dismissed || sessionToken != token || !MeridianReaderGate.isEnabled(activity)) return@post
         checkInFlight = false
         updateButtons()
         refreshSavedCountButton()
@@ -432,6 +415,7 @@ internal class LiveLotteryDialog(
   }
 
   private fun updateResult(message: String) {
+    if (dismissed || !MeridianReaderGate.isEnabled(activity)) return
     resultText?.text = message
     speak(message, true)
   }
@@ -469,4 +453,34 @@ internal class LiveLotteryDialog(
     private const val MAX_UPLOAD_DIM = 1280
     private const val JPEG_QUALITY = 80
   }
+}
+
+internal fun showSavedLotteryTickets(
+  activity: ComponentActivity,
+  onDeleted: () -> Unit,
+  recheck: ((SavedLotteryTicket) -> Unit)? = null,
+) {
+  val saved = LotteryTicketStore.list(activity)
+  if (saved.isEmpty()) return
+  AlertDialog.Builder(activity)
+    .setTitle(activity.getString(R.string.live_recognition_lottery_saved_list, saved.size))
+    .setItems(saved.map { it.summary() }.toTypedArray()) { _, which ->
+      val item = saved.getOrNull(which) ?: return@setItems
+      val actions = AlertDialog.Builder(activity)
+        .setMessage(item.summary())
+        .setNeutralButton(R.string.live_recognition_lottery_delete) { _, _ ->
+          LotteryTicketStore.delete(activity, item.id)
+          LotteryCheckReceiver.rescheduleAllPending(activity)
+          onDeleted()
+        }
+        .setNegativeButton(R.string.live_recognition_close, null)
+      if (recheck != null && MeridianReaderGate.isEnabled(activity)) {
+        actions.setPositiveButton(R.string.live_recognition_lottery_recheck) { _, _ ->
+          if (MeridianReaderGate.check(activity)) recheck(item)
+        }
+      }
+      actions.show()
+    }
+    .setNegativeButton(R.string.live_recognition_close, null)
+    .show()
 }

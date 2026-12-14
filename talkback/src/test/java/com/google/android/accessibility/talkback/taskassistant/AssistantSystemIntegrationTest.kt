@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import com.google.android.accessibility.talkback.appstore.selectMeridianReader
 import android.app.assist.AssistContent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -34,6 +35,7 @@ class AssistantSystemIntegrationTest {
     .getDeclaredField("instance").apply { isAccessible = true }
 
   @Before fun isolateService() {
+    selectMeridianReader(true)
     SpeechShadow.spoken.clear()
     previousService = serviceField().get(null)
     serviceField().set(null, null)

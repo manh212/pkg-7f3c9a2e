@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.recognition
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -38,7 +39,7 @@ class LotteryCheckReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent?) {
     val action = intent?.action ?: return
     val appContext = context.applicationContext
-    if (!TalkBackService.isServiceActive()) {
+    if (!TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(context)) {
       cancelAlarm(appContext)
       return
     }
@@ -72,7 +73,10 @@ class LotteryCheckReceiver : BroadcastReceiver() {
         earliestPending = minOf(earliestPending, saved.nextCheckAtMs)
         continue
       }
-      when (val result = engine.checkOnline(saved.ticket)) {
+      if (!TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(context)) return
+      val result = engine.checkOnline(saved.ticket)
+      if (!TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(context)) return
+      when (result) {
         is LotteryCheckResult.Won -> {
           val updated = saved.copy(
             status = SavedTicketStatus.WON,
@@ -174,7 +178,7 @@ class LotteryCheckReceiver : BroadcastReceiver() {
     @JvmStatic
     fun rescheduleAllPending(context: Context) {
       val appContext = context.applicationContext
-      if (!TalkBackService.isServiceActive()) {
+      if (!TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(context)) {
         cancelAlarm(appContext)
         return
       }

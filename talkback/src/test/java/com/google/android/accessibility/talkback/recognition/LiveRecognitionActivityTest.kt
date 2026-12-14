@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.recognition
 
+import com.google.android.accessibility.talkback.appstore.selectMeridianReader
 import android.Manifest
 import android.hardware.Sensor
 import android.hardware.SensorManager
@@ -40,6 +41,8 @@ import org.robolectric.shadows.ShadowSensor
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LiveRecognitionActivityTest {
+  @org.junit.Before fun selectReader() { selectMeridianReader(true) }
+
   @After fun tearDown() {
     FeaturePlugins.clearTestOverrides()
   }
@@ -156,6 +159,60 @@ class LiveRecognitionActivityTest {
     controller.create(Bundle()).start().resume()
     assertNull(shadowOf(controller.get()).lastRequestedPermission)
     assertFalse(controller.get().isEnabled(RecognitionMode.TEXT))
+    controller.pause().stop().destroy()
+  }
+
+  @Test fun otherReaderCannotStartDetectorsOrRequestCameraFromShortcut() {
+    selectMeridianReader(false)
+    RecognitionMode.entries.mapNotNull { it.pluginId }.forEach { FeaturePlugins.setInstalledForTest(it, true) }
+    val controller = Robolectric.buildActivity(LiveRecognitionActivity::class.java)
+    controller.get().intent.putExtra(LiveRecognitionActivity.EXTRA_MODE, RecognitionMode.CURRENCY.name)
+    controller.setup()
+    val activity = controller.get()
+    RecognitionMode.entries.forEach { activity.toggle(it) }
+    activity.toggleFlash()
+    assertNull(shadowOf(activity).lastRequestedPermission)
+    assertFalse(activity.isFlashEnabled())
+    assertTrue(RecognitionMode.entries.none { activity.isEnabled(it) })
+    controller.pause().stop().destroy()
+  }
+
+  @Test fun disablingReaderClosesActiveLightDialogAndDoesNotRestartIt() {
+    FeaturePlugins.setInstalledForTest(FeaturePlugins.LIGHT, true)
+    val controller = Robolectric.buildActivity(LiveRecognitionActivity::class.java).setup()
+    val activity = controller.get()
+    val sensors = activity.getSystemService(SensorManager::class.java)!!
+    shadowOf(sensors).addSensor(ShadowSensor.newInstance(Sensor.TYPE_LIGHT))
+    activity.toggle(RecognitionMode.LIGHT)
+    assertTrue(activity.isEnabled(RecognitionMode.LIGHT))
+    selectMeridianReader(false)
+    shadowOf(android.os.Looper.getMainLooper()).idle()
+    assertFalse(activity.isEnabled(RecognitionMode.LIGHT))
+    selectMeridianReader(true)
+    shadowOf(android.os.Looper.getMainLooper()).idle()
+    assertFalse(activity.isEnabled(RecognitionMode.LIGHT))
+    controller.pause().stop().destroy()
+  }
+
+  @Test fun savedTicketRemainsReadableAndDeletableWithoutCameraOrRecheck() {
+    selectMeridianReader(false)
+    val app = org.robolectric.RuntimeEnvironment.getApplication()
+    val ticket = ParsedLotteryTicket.Traditional(null, "Mẫu", "01/01/2026", "123456")
+    val saved = LotteryTicketStore.saveNew(app, ticket)
+    val controller = Robolectric.buildActivity(LiveRecognitionActivity::class.java).setup()
+    val activity = controller.get()
+    val label = activity.getString(R.string.live_recognition_lottery_saved_list, 1)
+    descendants(activity.window.decorView).filterIsInstance<Button>().first { it.text == label }.performClick()
+    val list = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().listView
+    assertTrue(list.adapter.getItem(0).toString().contains("Mẫu"))
+    list.performItemClick(list.adapter.getView(0, null, list), 0, 0L)
+    shadowOf(android.os.Looper.getMainLooper()).idle()
+    val actions = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+    assertFalse(actions.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.visibility == View.VISIBLE)
+    actions.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).performClick()
+    shadowOf(android.os.Looper.getMainLooper()).idle()
+    assertTrue(LotteryTicketStore.list(app).none { it.id == saved.id })
+    assertNull(shadowOf(activity).lastRequestedPermission)
     controller.pause().stop().destroy()
   }
 

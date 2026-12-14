@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.taskassistant
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -31,6 +32,12 @@ class AssistantSpeechInput internal constructor(
   @Volatile private var transcriber: SpeechTranscriber? = null
   @Volatile private var generation = 0L
   private var finish: (() -> Unit)? = null
+  private var stopWatching: Runnable? = null
+
+  private fun stopWatchingReader() {
+    stopWatching?.run()
+    stopWatching = null
+  }
 
   private class CaptureSession(val listener: Consumer<Boolean>?) {
     var recorder: AudioCapture? = null
@@ -48,8 +55,9 @@ class AssistantSpeechInput internal constructor(
 
   fun start(done: (Result<String>) -> Unit): Boolean {
     cancel()
-    if (!AssistantRecognition.ready(context)) return false
+    if (!MeridianReaderGate.isEnabled(context) || !AssistantRecognition.ready(context)) return false
     val token = generation
+    stopWatching = MeridianReaderGate.watch(context) { if (generation == token) cancel() }
     val session = CaptureSession(captureStateListener)
     capture = session
     AssistantInteraction.setBusy("speech-input", true)
@@ -80,12 +88,12 @@ class AssistantSpeechInput internal constructor(
           if (token != generation) return@post
           worker.execute {
             val result = runCatching {
-              check(token == generation) { "Đã hủy" }
+              check(token == generation && MeridianReaderGate.isEnabled(context)) { "Đã hủy" }
               val engine = AssistantRecognition.newEngine(context)
                 ?: error("Hãy cập nhật Trợ lý Meridian trong Kho ứng dụng")
               transcriber = engine
               try {
-                if (token != generation) { engine.cancel(); error("Đã hủy") }
+                if (token != generation || !MeridianReaderGate.isEnabled(context)) { engine.cancel(); error("Đã hủy") }
                 engine.transcribe(AudioCapture.toFloats(pcm), "vi")?.trim()
                   ?.takeIf(AssistantLanguage::usable) ?: error("Chưa nghe rõ, hãy nói lại.")
               } finally {
@@ -97,7 +105,8 @@ class AssistantSpeechInput internal constructor(
                 timers.removeCallbacksAndMessages(null)
                 AssistantInteraction.setBusy("speech-input", false)
                 trace("turn=$token; phase=result; success=${result.isSuccess}")
-                done(result)
+                stopWatchingReader()
+                if (MeridianReaderGate.isEnabled(context)) done(result)
               }
             }
           }
@@ -113,7 +122,9 @@ class AssistantSpeechInput internal constructor(
       }
       main.post {
         if (token != generation || capture !== session) { prepared.getOrNull()?.close(); return@post }
+        if (!MeridianReaderGate.isEnabled(context)) { prepared.getOrNull()?.close(); cancel(); return@post }
         if (prepared.isFailure) {
+          stopWatchingReader()
           capture = null
           finish = null
           AssistantInteraction.setBusy("speech-input", false)
@@ -144,6 +155,7 @@ class AssistantSpeechInput internal constructor(
         )
         session.recorder = recorder
         if (!recorder.start()) {
+          stopWatchingReader()
           capture = null
           finish = null
           detector.close()
@@ -181,6 +193,7 @@ class AssistantSpeechInput internal constructor(
   fun stop() { finish?.invoke() }
 
   fun cancel() {
+    stopWatchingReader()
     generation++
     timers.removeCallbacksAndMessages(null)
     val session = capture

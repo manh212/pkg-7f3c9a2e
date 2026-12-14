@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.recognition
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.app.AlertDialog
 import android.app.KeyguardManager
 import android.content.Context
@@ -66,7 +67,7 @@ import kotlin.math.atan2
 internal class GuidedPhotoDialog(
   private val activity: ComponentActivity,
   private val serviceReady: () -> Boolean = {
-    TalkBackService.isServiceActive() && !PauseController.isPaused()
+    MeridianReaderGate.isEnabled(activity) && TalkBackService.isServiceActive() && !PauseController.isPaused()
   },
   private val requestProvider: () -> ListenableFuture<ProcessCameraProvider> = {
     ProcessCameraProvider.getInstance(activity)

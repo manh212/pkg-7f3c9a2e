@@ -6589,7 +6589,8 @@ public class TalkBackService extends AccessibilityServiceCompat
 
 
   public boolean processVoiceCommandFromAssistant(@Nullable String spokenText) {
-    if (voiceCommandProcessor == null || spokenText == null || spokenText.trim().isEmpty()) {
+    if (!com.google.android.accessibility.talkback.taskassistant.AssistantAvailability.available(this)
+        || voiceCommandProcessor == null || spokenText == null || spokenText.trim().isEmpty()) {
       return false;
     }
     return voiceCommandProcessor.handleDirectFromAssistant(spokenText);
@@ -6597,7 +6598,8 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   public boolean processVoiceCommandFromAssistant(
       @Nullable String spokenText, java.util.function.Consumer<Boolean> completion) {
-    if (voiceCommandProcessor == null || spokenText == null || spokenText.trim().isEmpty()) {
+    if (!com.google.android.accessibility.talkback.taskassistant.AssistantAvailability.available(this)
+        || voiceCommandProcessor == null || spokenText == null || spokenText.trim().isEmpty()) {
       completion.accept(false);
       return false;
     }
@@ -6614,7 +6616,8 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   public boolean requestVoiceConfirmation(
       @Nullable String question, @Nullable Runnable onYes, Runnable onNo) {
-    if (voiceCommandProcessor == null
+    if (!com.google.android.accessibility.talkback.taskassistant.AssistantAvailability.available(this)
+        || voiceCommandProcessor == null
         || question == null
         || question.trim().isEmpty()
         || onYes == null) {
@@ -6624,7 +6627,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   public boolean startAssistantVoiceListening() {
-    if (pipeline == null) {
+    if (pipeline == null || !com.google.android.accessibility.talkback.taskassistant.AssistantAvailability.available(this)) {
       return false;
     }
     return pipeline.getFeedbackReturner().returnFeedback(
@@ -6634,7 +6637,8 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   public boolean requestVoiceAnswer(String question, java.util.function.Consumer<String> answer) {
-    return voiceCommandProcessor != null && answer != null && question != null && !question.trim().isEmpty()
+    return com.google.android.accessibility.talkback.taskassistant.AssistantAvailability.available(this)
+        && voiceCommandProcessor != null && answer != null && question != null && !question.trim().isEmpty()
         && voiceCommandProcessor.requestAnswerFromAssistant(question, answer);
   }
 

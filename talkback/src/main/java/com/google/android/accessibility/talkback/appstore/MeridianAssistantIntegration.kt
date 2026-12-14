@@ -35,6 +35,7 @@ import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSp
 import com.google.android.accessibility.talkback.assistantvoice.AssistantSoundEffects
 import com.google.android.accessibility.talkback.taskassistant.TaskAiCatalog
 import com.google.android.accessibility.talkback.taskassistant.TaskAiPicker
+import com.google.android.accessibility.talkback.taskassistant.AssistantAvailability
 import com.google.android.accessibility.talkback.taskassistant.TaskAssistant
 import com.google.android.accessibility.talkback.training.VoiceCommandHelpInitiator
 import com.google.android.accessibility.utils.SharedPreferencesUtils
@@ -114,6 +115,7 @@ object MeridianAssistantIntegration {
    */
   @JvmStatic
   fun handleVoiceCommand(context: Context, text: String): Boolean {
+    if (!AssistantAvailability.available(context)) return false
     if (inPluginDispatch.get() == true || !com.google.android.accessibility.talkback.taskassistant.AssistantLanguage.usable(text)) return false
     val plugin = getPlugin(context) ?: return false
     inPluginDispatch.set(true)
@@ -147,6 +149,7 @@ object MeridianAssistantIntegration {
 
   @JvmStatic
   fun triggerAssistant(context: Context, initialQuery: String? = null): Boolean {
+    if (!MeridianReaderGate.check(context) || !AssistantAvailability.available(context)) return false
     val plugin = getPlugin(context)
     if (plugin == null) {
       Toast.makeText(
@@ -167,12 +170,13 @@ object MeridianAssistantIntegration {
         SharedPreferencesUtils.getSharedPreferences(context)
 
       override fun reportAssistantEvent(context: Context, event: String) {
+        if (event != "cancel" && !MeridianReaderGate.isEnabled(context)) return
         if (event !in setOf("processing", "waiting", "success", "error", "cancel")) return
         AssistantSoundEffects.reportEvent(context.applicationContext, event)
       }
 
       override fun speak(context: Context, text: String) {
-        if (com.google.android.accessibility.talkback.pause.PauseController.isPaused()) return
+        if (!AssistantAvailability.available(context)) return
         if (context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return
         LogUtils.i(TAG, "reply=%s", text.take(1500))
         com.google.android.accessibility.talkback.taskassistant.AssistantRequestTrace.note("plugin_reply")
@@ -182,7 +186,7 @@ object MeridianAssistantIntegration {
               AssistantVoiceSpeaker.OWNER_ASSISTANT,
               text,
               fallback = {
-                TalkBackService.getInstance()?.speechController?.speak(text, null,
+                if (AssistantAvailability.available(context)) TalkBackService.getInstance()?.speechController?.speak(text, null,
                   AssistantVoicePrefs.speechOptions(context,
                     com.google.android.accessibility.utils.output.SpeechController.SpeakOptions.create()
                       .setQueueMode(com.google.android.accessibility.utils.output.SpeechController.QUEUE_MODE_QUEUE)
@@ -195,16 +199,19 @@ object MeridianAssistantIntegration {
       }
 
       override fun openAssistantDialog(context: Context) {
+        if (!MeridianReaderGate.check(context) || !AssistantAvailability.available(context)) return
         TalkBackService.getInstance()?.let { TaskAssistant.show(it) }
       }
 
       override fun runTaskPrompt(context: Context, prompt: String) {
+        if (!AssistantAvailability.available(context)) return
         TalkBackService.getInstance()?.let { service ->
           TaskAssistant.runFromVoice(service, prompt)
         }
       }
 
       override fun runHostVoiceCommand(context: Context, text: String): Boolean {
+        if (!AssistantAvailability.available(context)) return false
         val service = TalkBackService.getInstance() ?: return false
         return service.processVoiceCommandFromAssistant(text) || TaskAssistant.runFromVoice(service, text)
       }

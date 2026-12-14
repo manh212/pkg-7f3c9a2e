@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.imagecaption
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -126,11 +127,13 @@ object RemoteOcr {
     featureId: String = FeaturePlugins.OCR,
   ): List<TesseractOcr.TextLine>? {
     val app = context.applicationContext
+    if (!MeridianReaderGate.isEnabled(app)) return null
     synchronized(lock) { appContext = app }
     ipc.removeCallbacks(unbindIdle)
     val id = NEXT_ID.incrementAndGet()
     val future = CompletableFuture<Reply>()
     pending[id] = future
+    val stopWatching = MeridianReaderGate.watch(app) { future.complete(Reply(MSG_STOPPED, null)) }
     var imageFile: File? = null
     try {
       val messenger = connect(app, id)
@@ -142,6 +145,7 @@ object RemoteOcr {
       request.data.putBoolean(OcrService.KEY_INCLUDE_WORDS, includeWords)
       request.data.putBoolean(OcrService.KEY_CAMERA, camera)
       request.data.putString(OcrService.KEY_FEATURE, featureId)
+      if (future.isDone || !MeridianReaderGate.isEnabled(app)) return null
       messenger.send(request)
       val reply =
         try {
@@ -150,6 +154,7 @@ object RemoteOcr {
           LogUtils.w(TAG, "OCR did not answer within %d s", RECOGNIZE_TIMEOUT_SECONDS)
           return null
         }
+      if (!MeridianReaderGate.isEnabled(app)) return null
       return when (reply.what) {
         OcrService.MSG_RESULT -> parse(reply.json)
         MSG_STOPPED -> {
@@ -169,6 +174,7 @@ object RemoteOcr {
       LogUtils.w(TAG, "Could not run OCR in its process: %s", e.message ?: e.toString())
       return null
     } finally {
+      stopWatching.run()
       pending.remove(id)
       sentOn.remove(id)
       imageFile?.delete()

@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.dictation
 
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import android.app.Service
 import android.content.Intent
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins
@@ -46,6 +47,7 @@ class SodaService : Service() {
 
   private fun recognize(id: Int, audio: ParcelFileDescriptor, reply: Messenger) {
     try {
+      check(MeridianReaderGate.isEnabled(this)) { "Nhập giọng nói đang tắt." }
       val models = SodaModels.get(this)
       check(models.isEngineInstalled()) { "SODA data unavailable" }
       val plugin = checkNotNull(feature.value) { "Offline dictation package unavailable" }
