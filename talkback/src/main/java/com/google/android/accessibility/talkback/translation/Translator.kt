@@ -258,6 +258,7 @@ class Translator(context: Context) {
   ): Translation {
     val request =
       when (service) {
+        TranslationService.GOOGLE_TRANSLATE -> TranslationApis.googleTranslate(text, from, to)
         TranslationService.GOOGLE_CLOUD -> TranslationApis.googleCloud(key, text, from, to)
         TranslationService.DEEPL -> TranslationApis.deepL(key, text, from, to, locale)
         TranslationService.MICROSOFT -> TranslationApis.microsoft(key, region, text, from, to)
@@ -271,6 +272,7 @@ class Translator(context: Context) {
     }
     return try {
       when (service) {
+        TranslationService.GOOGLE_TRANSLATE -> TranslationApis.parseGoogleTranslate(body, to)
         TranslationService.GOOGLE_CLOUD -> TranslationApis.parseGoogleCloud(body, to)
         TranslationService.DEEPL -> TranslationApis.parseDeepL(body, to)
         TranslationService.MICROSOFT -> TranslationApis.parseMicrosoft(body, to)

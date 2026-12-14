@@ -3,6 +3,7 @@
   <string name="translation_title">Dịch</string>
   <string name="translation_service_on_device">Trên thiết bị</string>
   <string name="translation_service_ai">Dịch vụ AI</string>
+  <string name="translation_service_google_translate">Google Dịch</string>
   <string name="translation_service_google_cloud">Google Cloud Translation</string>
   <string name="translation_service_deepl">DeepL</string>
   <string name="translation_service_microsoft">Microsoft Translator</string>

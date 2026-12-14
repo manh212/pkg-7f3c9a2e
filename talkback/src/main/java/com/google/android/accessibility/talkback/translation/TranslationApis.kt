@@ -63,6 +63,27 @@ object TranslationApis {
 
   data class Request(val url: String, val headers: Map<String, String>, val body: String)
 
+  fun googleTranslate(text: String, from: String?, to: String): Request {
+    val sl = if (from == null) "auto" else googleCode(from)
+    val tl = googleCode(to)
+    val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=$sl&tl=$tl&dt=t"
+    val body = "q=" + java.net.URLEncoder.encode(text, "UTF-8")
+    return Request(url, mapOf("Content-Type" to "application/x-www-form-urlencoded; charset=UTF-8"), body)
+  }
+
+  @Throws(JSONException::class)
+  fun parseGoogleTranslate(body: String, to: String): Translation {
+    val root = JSONArray(body)
+    val parts = root.getJSONArray(0)
+    val out = StringBuilder()
+    for (i in 0 until parts.length()) {
+      val item = parts.optJSONArray(i)
+      if (item != null && !item.isNull(0)) out.append(item.getString(0))
+    }
+    val detected = TranslationLanguages.normalize(root.optString(2))
+    return Translation(out.toString().trim(), detected, to)
+  }
+
   fun googleCloud(apiKey: String, text: String, from: String?, to: String): Request {
     val body = JSONObject().put("q", text).put("target", googleCode(to)).put("format", "text")
     if (from != null) body.put("source", googleCode(from))

@@ -48,7 +48,7 @@ import org.json.JSONObject
  */
 @Keep
 object PluginManager {
-  const val HOST_API_VERSION = 22
+  const val HOST_API_VERSION = 23
   const val TYPE_KEYBOARD = "keyboard"
   const val TYPE_APP = "app"
   const val TYPE_FEATURE = "feature"

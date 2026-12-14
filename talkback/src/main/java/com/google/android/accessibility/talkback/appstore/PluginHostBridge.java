@@ -9,6 +9,7 @@ import com.google.android.accessibility.talkback.texteditor.TextFileOpenActivity
 import android.speech.RecognizerIntent;
 import com.google.android.accessibility.talkback.clipboard.ClipboardHistory;
 import com.google.android.accessibility.talkback.translation.OfflineTranslator;
+import com.google.android.accessibility.talkback.translation.Translator;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -490,23 +491,42 @@ public final class PluginHostBridge {
         .start();
   }
 
-  /** Translates text using Meridian's built-in offline translator. */
+  /** Translates text using Meridian's configured translation service. */
   public static void translateText(
       @NonNull Context context, @NonNull String text, @NonNull Consumer<String> callback) {
-    try {
-      OfflineTranslator translator = new OfflineTranslator(context.getApplicationContext());
-      translator.translate(
-          text,
-          new OfflineTranslator.TranslateCallback() {
-            @Override
-            public void onSuccess(String translatedText) {
-              callback.accept(translatedText == null ? "" : translatedText);
-            }
+    translateText(context, text, null, null, callback);
+  }
 
-            @Override
-            public void onFailure() {
-              callback.accept("");
+  /**
+   * Translates text between optional source/target language codes using Meridian's configured
+   * translation service (Google Translate, On-Device, AI, Google Cloud, DeepL, Microsoft, LibreTranslate).
+   */
+  public static void translateText(
+      @NonNull Context context,
+      @NonNull String text,
+      @Nullable String fromLang,
+      @Nullable String toLang,
+      @NonNull Consumer<String> callback) {
+    try {
+      Translator translator = new Translator(context.getApplicationContext());
+      translator.translateUnlimitedCancellable(
+          text,
+          fromLang,
+          toLang,
+          result -> {
+            if (result instanceof Translator.Result.Downloading) {
+              return kotlin.Unit.INSTANCE;
             }
+            String out = "";
+            if (result instanceof Translator.Result.Done) {
+              out = ((Translator.Result.Done) result).getTranslation().getText();
+            }
+            try {
+              translator.shutdown();
+            } catch (Throwable ignored) {
+            }
+            callback.accept(out == null ? "" : out);
+            return kotlin.Unit.INSTANCE;
           });
     } catch (Throwable ignored) {
       callback.accept("");

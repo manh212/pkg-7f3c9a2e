@@ -37,6 +37,7 @@ enum class TranslationService(
   ON_DEVICE("on_device", R.string.translation_service_on_device),
 
   AI("ai", R.string.translation_service_ai),
+  GOOGLE_TRANSLATE("google_translate", R.string.translation_service_google_translate),
   GOOGLE_CLOUD(
     "google_cloud",
     R.string.translation_service_google_cloud,
