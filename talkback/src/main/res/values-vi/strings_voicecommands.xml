@@ -196,7 +196,7 @@
   <string name="voice_param_item_goto">đi tới mục,tới mục,đến mục</string>
   <string name="voice_param_item">mục</string>
   <string name="voice_param_number_word">số</string>
-  <string name="voice_param_call">gọi điện cho,gọi điện đến,gọi điện,gọi cho,gọi đến số,gọi số,gọi,quay số</string>
+  <string name="voice_param_call">gọi điện thoại,gọi điện cho,gọi điện đến,gọi điện,gọi cho,gọi đến số,gọi số,gọi,quay số</string>
   <string name="voice_editor_select">chọn câu này,chọn đoạn này,chọn phần này</string>
   <string name="voice_editor_delete">xóa đoạn,xóa phần đã chọn,xóa câu này</string>
   <string name="voice_editor_read">đọc lại,đọc câu này,đọc đoạn này</string>

@@ -43,20 +43,37 @@ object VoiceCommandPhoneNumbers {
   }
 
   /** What a sentence asks about calling, once its call phrases are taken off. */
-  sealed class Request {
+  sealed class Request(val route: CallRoute = CallRoute()) {
     /** The call phrases alone: who to call still has to be asked for. */
     object AskNumber : Request()
+    class AskVia(route: CallRoute) : Request(route)
 
     /** Words followed the call phrases, but they form no usable target. */
     object InvalidNumber : Request()
 
     /** A whole phone number was dictated after the call phrases. */
-    class Number(val number: String, val app: VoiceCommandMessages.App? = null) : Request()
+    class Number @JvmOverloads constructor(
+      val number: String, val app: VoiceCommandMessages.App? = null, phone: Boolean = false,
+    ) : Request(CallRoute(app, phone))
 
     /** A contact name was spoken after the call phrases (e.g. "gọi điện cho An"). */
-    class Contact(val name: String, val app: VoiceCommandMessages.App? = null) : Request()
+    class Contact @JvmOverloads constructor(
+      val name: String, val app: VoiceCommandMessages.App? = null, phone: Boolean = false,
+    ) : Request(CallRoute(app, phone))
   }
 
+  /** An explicit system call is distinct from an unspecified platform (the assistant preference). */
+  data class CallRoute(val app: VoiceCommandMessages.App? = null, val phone: Boolean = false) {
+    init { require(app == null || !phone) }
+  }
+
+  private val PHONE_VIA = listOf("qua", "bang").flatMap { via ->
+    listOf(listOf(via, "sim"), listOf(via, "dien", "thoai"))
+  }
+  private val TOOL_PHRASES = setOf(
+    "goi nhom", "goi lai cuoc goi nho", "goi lai so vua goi",
+    "goi lai so gan nhat", "goi lai nguoi vua goi",
+  )
   private const val MIN_DIGITS = 3
   private const val MAX_DIGITS = 15
   private const val PLUS_WORD = "cong"
@@ -106,7 +123,9 @@ object VoiceCommandPhoneNumbers {
     }
     val prefix = keywords.callTokenSets.firstOrNull { plainWords.startsWith(it) } ?: return null
     var index = prefix.size
-    var chosenApp: VoiceCommandMessages.App? = null
+    // Do not treat the rest of these complete tool commands as a person's name.
+    if (prefix == listOf("goi") && plainWords.joinToString(" ") in TOOL_PHRASES) return null
+    val route = CallRoute(phone = prefix == listOf("goi", "dien", "thoai"))
     // A tail introduced as a number ("gọi số…", "call number…") must be a number:
     // anything else is an invalid number, never a contact name.
     var numberExpected = prefix.lastOrNull() == "so" || prefix.lastOrNull() == "number"
@@ -120,30 +139,50 @@ object VoiceCommandPhoneNumbers {
         index += 2
       } else break
     }
-    if (index >= plainWords.size) {
-      return Request.AskNumber
-    }
+    val target = if (index >= plainWords.size) "" else rawWords.drop(rawIndexForPlain[index]).joinToString(" ")
+    return parseTarget(target, messageKeywords, route, numberExpected)
+  }
 
-    var restRaw = rawWords.subList(rawIndexForPlain[index], rawWords.size).joinToString(" ").trim()
-    if (messageKeywords != null) {
+  /** Reuse the channel from the question unless the answer names a different one. */
+  @JvmStatic
+  fun parseTarget(
+    text: String,
+    messageKeywords: VoiceCommandMessages.Keywords?,
+    initial: CallRoute,
+    numberExpected: Boolean,
+  ): Request {
+    var route = initial
+    var restRaw = text.trim()
+    val words = restRaw.split(Regex("\\s+"))
+    val folded = words.map { plain(it) }
+    // Require a connector: "gọi Thoại" and "gọi cho Điện Thoại" are contact names.
+    val leadingPhone = PHONE_VIA.firstOrNull { folded.startsWith(it) }
+    val trailingPhone = PHONE_VIA.firstOrNull { folded.takeLast(it.size) == it }
+    if (leadingPhone != null) {
+      route = CallRoute(phone = true)
+      restRaw = stripLeadingConnectors(words.drop(leadingPhone.size).joinToString(" "))
+    } else if (trailingPhone != null) {
+      route = CallRoute(phone = true)
+      restRaw = words.dropLast(trailingPhone.size).joinToString(" ")
+    } else if (messageKeywords != null) {
       val leading = VoiceCommandMessages.leadingApp(restRaw, messageKeywords)
       if (leading.first != null) {
-        chosenApp = leading.first
+        route = CallRoute(leading.first)
         restRaw = stripLeadingConnectors(leading.second)
       }
       val trailing = VoiceCommandMessages.extractTrailingApp(restRaw, messageKeywords)
       if (trailing.first != null) {
-        if (chosenApp == null) chosenApp = trailing.first
+        if (leading.first == null) route = CallRoute(trailing.first)
         restRaw = trailing.second.trim()
       }
     }
     if (restRaw.isBlank()) {
-      return Request.AskNumber
+      return if (route.phone || route.app != null) Request.AskVia(route) else Request.AskNumber
     }
 
-    parseNumber(restRaw)?.let { return Request.Number(it, chosenApp) }
+    parseNumber(restRaw)?.let { return Request.Number(it, route.app, route.phone) }
     if (numberExpected) return Request.InvalidNumber
-    return Request.Contact(restRaw, chosenApp)
+    return Request.Contact(restRaw, route.app, route.phone)
   }
 
   /** Strips leading Vietnamese/English recipient connectors while preserving original case/accents. */

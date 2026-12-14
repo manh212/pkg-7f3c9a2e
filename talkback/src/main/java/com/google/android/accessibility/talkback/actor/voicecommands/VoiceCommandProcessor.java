@@ -214,7 +214,7 @@ public class VoiceCommandProcessor {
   private final Runnable describeTimeout = this::onDescribeTimeout;
   private int phraseStage;
   private int dialStage;
-  private VoiceCommandMessages.App dialApp;
+  private VoiceCommandPhoneNumbers.CallRoute dialRoute;
   private int callGeneration;
   private int messageStage;
   private String messageName;
@@ -1925,7 +1925,7 @@ public class VoiceCommandProcessor {
     mainHandler.removeCallbacks(confirmationTimeout);
     clearPhraseDialogue();
     dialStage = DIAL_STAGE_NONE;
-    dialApp = null;
+    dialRoute = null;
     callGeneration++;
     messageGeneration++;
     describeRequestId++;
@@ -2108,12 +2108,14 @@ public class VoiceCommandProcessor {
   }
 
   /* Asks who to call (name or phone number) when the user only said "gọi điện", and listens. */
-  private void askDialNumber(VoiceCommandMessages.App app) {
+  private void askDialNumber(VoiceCommandPhoneNumbers.CallRoute route, String missing) {
     dialStage = DIAL_STAGE_NUMBER;
-    dialApp = app;
+    dialRoute = route;
     mainHandler.removeCallbacks(dialStageTimeout);
     mainHandler.postDelayed(dialStageTimeout, SPEECH_MAX_MS + CONFIRMATION_TIMEOUT_MS);
-    speakDelayed(service.getString(R.string.voice_call_ask_number));
+    String question = service.getString(R.string.voice_call_ask_number);
+    speakDelayed(missing == null ? question
+        : service.getString(R.string.voice_message_no_contact, missing) + ". " + question);
     if (confirmationSession != null) {
       confirmationSession.requestListenAgain();
     }
@@ -2127,16 +2129,16 @@ public class VoiceCommandProcessor {
     }
     if (dialStage != DIAL_STAGE_NONE) {
       dialStage = DIAL_STAGE_NONE;
-      dialApp = null;
+      dialRoute = null;
       speakDelayed(service.getString(R.string.voice_commands_confirm_cancelled));
     }
   }
 
   /* Takes the spoken answer to "Bạn muốn gọi cho ai hoặc số nào?" — accepts either a number or a contact name. */
   private void handleDialAnswer(String command) {
-    VoiceCommandMessages.App app = dialApp;
+    VoiceCommandPhoneNumbers.CallRoute route = dialRoute;
     dialStage = DIAL_STAGE_NONE;
-    dialApp = null;
+    dialRoute = null;
     if (VoiceCommandPhrases.isCancel(command, phraseKeywords())) {
       speakDelayed(service.getString(R.string.voice_commands_confirm_cancelled));
       return;
@@ -2147,34 +2149,38 @@ public class VoiceCommandProcessor {
       noteCommandRan();
       return;
     }
-    kotlin.Pair<VoiceCommandMessages.App, String> trailing =
-        VoiceCommandMessages.extractTrailingApp(trimmed, messageKeywords());
-    if (trailing.getFirst() != null) {
-      if (app == null) {
-        app = trailing.getFirst();
-      }
-      trimmed = trailing.getSecond().trim();
-    }
-    String number = VoiceCommandPhoneNumbers.parseNumber(trimmed);
-    if (number != null) {
-      openCallForTarget(VoiceCommandPhoneNumbers.grouped(number), number, app);
-      return;
-    }
-    resolveCallContact(trimmed, app);
+    handleCallRequest(VoiceCommandPhoneNumbers.parseTarget(trimmed, messageKeywords(), route, false));
   }
 
-  /* Resolves a spoken contact name for calling, then shows all available calling platforms. */
-  private void resolveCallContact(String who, VoiceCommandMessages.App app) {
-    if (app == null) {
+  private void handleCallRequest(VoiceCommandPhoneNumbers.Request call) {
+    if (call instanceof VoiceCommandPhoneNumbers.Request.Number) {
+      String number = ((VoiceCommandPhoneNumbers.Request.Number) call).getNumber();
+      openCallForTarget(VoiceCommandPhoneNumbers.grouped(number), number, call.getRoute());
+    } else if (call instanceof VoiceCommandPhoneNumbers.Request.Contact) {
+      resolveCallContact(
+          ((VoiceCommandPhoneNumbers.Request.Contact) call).getName(), call.getRoute());
+    } else if (call instanceof VoiceCommandPhoneNumbers.Request.AskNumber
+        || call instanceof VoiceCommandPhoneNumbers.Request.AskVia) {
+      askDialNumber(call.getRoute(), null);
+    } else {
+      speakDelayed(service.getString(R.string.voice_call_number_not_understood));
+      noteCommandRan();
+    }
+  }
+
+  /* Resolves a spoken contact name without losing a previously chosen platform. */
+  private void resolveCallContact(String who, VoiceCommandPhoneNumbers.CallRoute route) {
+    VoiceCommandMessages.App app = route.getApp();
+    if (!route.getPhone() && app == null) {
       String platform = defaultCallPlatformPref();
       if ("zalo".equals(platform) || "messenger".equals(platform) || "telegram".equals(platform) || "whatsapp".equals(platform)) {
         VoiceCommandMessages.App selected = VoiceCommandMessages.App.valueOf(platform.toUpperCase(java.util.Locale.ROOT));
-        openCallForTarget(who, "", selected);
+        openCallForTarget(who, "", new VoiceCommandPhoneNumbers.CallRoute(selected, false));
         return;
       }
     }
     if (app != null && app != VoiceCommandMessages.App.SMS) {
-      openCallForTarget(who, "", app);
+      openCallForTarget(who, "", route);
       return;
     }
     if (!VoiceCommandContacts.canRead(service)) {
@@ -2198,7 +2204,7 @@ public class VoiceCommandProcessor {
                     contactPending = false;
                     if (found.getNumber() != null) {
                       VoiceCommandContacts.Number contact = found.getNumber();
-                      openCallForTarget(contact.getName(), contact.getNumber(), app);
+                      openCallForTarget(contact.getName(), contact.getNumber(), route);
                       return;
                     }
                     if (!found.getNames().isEmpty()) {
@@ -2209,13 +2215,19 @@ public class VoiceCommandProcessor {
                           service.getString(R.string.voice_call_choose_contact_title),
                           choices,
                           pickedName -> {
-                            resolveCallContact(pickedName, app);
+                            resolveCallContact(pickedName, route);
                             return kotlin.Unit.INSTANCE;
                           });
                       handleVoiceCommandRecognized(VOICE_COMMAND_TYPE_DIAL);
                       return;
                     }
-                    if ("ask".equals(defaultCallPlatformPref())) {
+                    String pref = defaultCallPlatformPref();
+                    if (route.getPhone() || "phone".equals(pref) || "sim".equals(pref)) {
+                      // No usable number: never substitute a social call for a phone call.
+                      askDialNumber(route, who);
+                      return;
+                    }
+                    if ("ask".equals(pref)) {
                       VoiceCommandCallDialog.showCallPlatforms(service, who, "", () -> kotlin.Unit.INSTANCE);
                     } else {
                       speakDelayed(service.getString(R.string.voice_message_no_contact, who));
@@ -2258,9 +2270,10 @@ public class VoiceCommandProcessor {
   }
 
   private void openCallForTarget(
-      String displayName, String number, VoiceCommandMessages.App app) {
+      String displayName, String number, VoiceCommandPhoneNumbers.CallRoute route) {
+    VoiceCommandMessages.App app = route.getApp();
     if (app == null) {
-      String pref = defaultCallPlatformPref();
+      String pref = route.getPhone() ? "phone" : defaultCallPlatformPref();
       if ("phone".equals(pref) || "sim".equals(pref)) {
         VoiceCommandCallDialog.placeCall(
             service,
@@ -2794,20 +2807,7 @@ public class VoiceCommandProcessor {
     VoiceCommandPhoneNumbers.Request call =
         VoiceCommandPhoneNumbers.parseCommand(command, phoneKeywords(), messageKeywords());
     if (call != null) {
-      if (call instanceof VoiceCommandPhoneNumbers.Request.Number) {
-        VoiceCommandPhoneNumbers.Request.Number req = (VoiceCommandPhoneNumbers.Request.Number) call;
-        openCallForTarget(
-            VoiceCommandPhoneNumbers.grouped(req.getNumber()), req.getNumber(), req.getApp());
-      } else if (call instanceof VoiceCommandPhoneNumbers.Request.Contact) {
-        VoiceCommandPhoneNumbers.Request.Contact req =
-            (VoiceCommandPhoneNumbers.Request.Contact) call;
-        resolveCallContact(req.getName(), req.getApp());
-      } else if (call instanceof VoiceCommandPhoneNumbers.Request.AskNumber) {
-        askDialNumber(null);
-      } else {
-        speakDelayed(service.getString(R.string.voice_call_number_not_understood));
-        noteCommandRan();
-      }
+      handleCallRequest(call);
       return true;
     }
     VoiceCommandParameters.Keywords keywords = parameterKeywords();

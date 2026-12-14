@@ -57,6 +57,63 @@ class VoiceCommandLifecycleTest {
     }
   }
 
+  @Test fun realCallPhrasesDistinguishAContactFromThePhoneChannel() {
+    val (service, _) = processor()
+    val calls = VoiceCommandPhoneNumbers.Keywords.from(service)
+    val messages = VoiceCommandMessages.Keywords.from(service)
+    fun parse(text: String) = VoiceCommandPhoneNumbers.parseCommand(text, calls, messages)
+    for (phrase in listOf("gọi điện thoại", "GOI DIEN THOAI!", "gọi qua SIM")) {
+      val request = parse(phrase) as VoiceCommandPhoneNumbers.Request.AskVia
+      assertTrue(request.route.phone)
+      assertNull(request.route.app)
+    }
+    val person = parse("gọi Thoại") as VoiceCommandPhoneNumbers.Request.Contact
+    assertEquals("Thoại", person.name)
+    assertFalse(person.route.phone)
+    val sim = parse("gọi điện thoại cho An") as VoiceCommandPhoneNumbers.Request.Contact
+    assertEquals("An", sim.name)
+    assertTrue(sim.route.phone)
+    val via = parse("gọi qua Messenger") as VoiceCommandPhoneNumbers.Request.AskVia
+    val answer = VoiceCommandPhoneNumbers.parseTarget("An", messages, via.route, false)
+    assertEquals(VoiceCommandMessages.App.MESSENGER, answer.route.app)
+    val change = VoiceCommandPhoneNumbers.parseTarget("An qua SIM", messages, via.route, false)
+    assertTrue(change.route.phone)
+    assertNull(change.route.app)
+    assertNull(parse("gọi nhóm"))
+    assertNull(parse("gọi lại cuộc gọi nhỡ"))
+  }
+
+  @Test fun phonePromptCarriesSystemRouteIntoTheAnswerAndUsesDialWithoutPermission() {
+    val (service, processor) = processor()
+    val app = shadowOf(service.application)
+    app.denyPermissions(android.Manifest.permission.CALL_PHONE)
+    com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(service)
+      .edit().putString("pref_assistant_default_call_platform", "messenger")
+      .putBoolean("pref_assistant_confirm_before_send", false).commit()
+    try {
+      assertTrue(processor.handleSpeechCommand("gọi điện thoại", false))
+      assertTrue(processor.hasPendingWork())
+      assertNull(app.nextStartedActivity)
+      assertTrue(processor.handleSpeechCommand("2025550101", false))
+      val intent = requireNotNull(app.nextStartedActivity)
+      assertEquals(android.content.Intent.ACTION_DIAL, intent.action)
+      assertEquals("tel:2025550101", intent.dataString)
+      assertNull(app.nextStartedActivity)
+      assertFalse(processor.hasPendingWork())
+    } finally {
+      processor.cancelAllWork()
+    }
+  }
+
+  @Test fun cancelledPhonePromptCannotLeakItsRoute() {
+    val (service, processor) = processor()
+    assertTrue(processor.handleSpeechCommand("gọi điện thoại", false))
+    assertTrue(processor.hasPendingWork())
+    assertTrue(processor.handleSpeechCommand("hủy", false))
+    assertFalse(processor.hasPendingWork())
+    assertNull(shadowOf(service.application).nextStartedActivity)
+  }
+
   @Test fun anAiSubmitStillRequiresConfirmationAndCannotRepeatSending() {
     val (service, processor) = processor()
     val interpretation = VoiceCommandAi.Interpretation.Action(
