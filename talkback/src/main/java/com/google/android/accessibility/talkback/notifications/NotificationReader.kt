@@ -18,7 +18,6 @@ package com.google.android.accessibility.talkback.notifications
 
 import android.app.KeyguardManager
 import android.app.Notification
-import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -172,6 +171,7 @@ object NotificationReader {
     val settings: NotificationSettings,
     val recorded: Boolean = true,
     val automatic: Boolean = true,
+    val requiresUnlock: Boolean = false,
   ) {
     var started = false
     var cancelled = false
@@ -192,7 +192,8 @@ object NotificationReader {
     var voiceListener: NotificationVoice.Listener? = null
 
     fun copy() =
-      Readout(info, decision, text, settings, recorded = false, automatic = automatic).also {
+      Readout(info, decision, text, settings, recorded = false, automatic = automatic,
+        requiresUnlock = requiresUnlock).also {
         it.translationChecked = translationChecked
         it.translated = translated
       }
@@ -475,6 +476,7 @@ object NotificationReader {
     notification: Notification,
     touching: Boolean,
     dnd: Boolean,
+    maskSms: Boolean = false,
   ): Boolean {
     val context = context ?: return false
     if (stateReader == null) return false
@@ -482,7 +484,7 @@ object NotificationReader {
     if (NotificationInfo.isSamsungPlaceholder(packageName, notification)) return true
     val touchBehavior = settings(context).touch
     if (touching && touchBehavior == TouchBehavior.SKIP) {
-      noteUnread(packageName, notification, Outcome.TOUCHING)
+      noteUnread(packageName, notification, Outcome.TOUCHING, maskSms)
       return true
     }
     // Read right away, or held until the touch ends.
@@ -491,21 +493,21 @@ object NotificationReader {
       when (settings(context).dnd) {
         DndMode.ALL -> {}
         DndMode.NONE -> {
-          noteUnread(packageName, notification, Outcome.DO_NOT_DISTURB)
+          noteUnread(packageName, notification, Outcome.DO_NOT_DISTURB, maskSms)
           return true
         }
         DndMode.ALLOWED -> {
           // The event is used after it is handled.
           @Suppress("DEPRECATION") val copy = event?.let { AccessibilityEvent.obtain(it) }
           whenDndDecided(packageName, notification, 1) { allowed ->
-            if (allowed) read(packageName, copy, notification, hold)
-            else noteUnread(packageName, notification, Outcome.DO_NOT_DISTURB)
+            if (allowed) read(packageName, copy, notification, hold, maskSms)
+            else noteUnread(packageName, notification, Outcome.DO_NOT_DISTURB, maskSms)
           }
           return true
         }
       }
     }
-    read(packageName, event, notification, hold)
+    read(packageName, event, notification, hold, maskSms)
     return true
   }
 
@@ -537,18 +539,11 @@ object NotificationReader {
   fun onListenerPosted(packageName: String, notification: Notification, importance: Int) {
     if (!TalkBackService.isServiceActive()) return
     val context = context ?: return
-    val flags = notification.flags
-    if (packageName == context.packageName ||
-      notification.category == Notification.CATEGORY_CALL ||
-      notification.category == Notification.CATEGORY_PROGRESS ||
-      (notification.extras?.getInt(Notification.EXTRA_PROGRESS_MAX, 0) ?: 0) > 0 ||
-      flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0 ||
-      flags and Notification.FLAG_GROUP_SUMMARY != 0 ||
-      importance < NotificationManager.IMPORTANCE_LOW ||
-      !settings(context).enabled
-    ) {
-      return
-    }
+    val own = packageName == context.packageName
+    if (!NotificationListenerPolicy.accepts(own, notification, importance) || !settings(context).enabled) return
+    // The only admitted self-posts are incoming Store SMS. Never expand their private content
+    // merely because the user unlocked during the listener or Do Not Disturb wait.
+    val maskSms = own && smsLocked(context)
     val key = eventKey(packageName, notification)
     val epoch = translationEpoch
     handler.postAtTime(
@@ -556,10 +551,11 @@ object NotificationReader {
         if (epoch != translationEpoch || this.context == null || !TalkBackService.isServiceActive()) {
           return@postAtTime
         }
-        if (readsFromListener() || recentEvents.none { it.first == key }) {
+        val seen = recentEvents.any { it.first == key }
+        if (NotificationListenerPolicy.shouldHandle(own, seen, readsFromListener())) {
           LogUtils.d(TAG, "No accessibility event for a notification of %s; handling it", packageName)
           val dnd = SettingsUtils.getDoNotDisturbState(context) > 0
-          handle(packageName, null, notification, touching = isTouching(), dnd = dnd)
+          handle(packageName, null, notification, touching = isTouching(), dnd = dnd, maskSms = maskSms)
         }
       },
       LISTENER_POST_TOKEN,
@@ -609,19 +605,30 @@ object NotificationReader {
     event: AccessibilityEvent?,
     notification: Notification,
     holdForTouch: Boolean,
+    maskSms: Boolean,
   ) {
     val context = context ?: return
     val stateReader = stateReader ?: return
     val settings = settings(context)
-    val info = NotificationInfo.from(packageName, appName(context, packageName), notification)
+    val sms = packageName == context.packageName && NotificationListenerPolicy.isIncomingSms(notification)
+    val redact = maskSms || (sms && smsLocked(context))
+    val original = NotificationInfo.from(packageName, appName(context, packageName), notification)
     val categoryName =
       EventTypeNotificationStateChangedFeedbackRule.getNotificationCategoryStateText(context, notification)
         .toString()
-    val time = DateTimeUtils.formatTime(context, info.postedAtMillis.takeIf { it > 0 } ?: System.currentTimeMillis())
+    val time = DateTimeUtils.formatTime(context, original.postedAtMillis.takeIf { it > 0 } ?: System.currentTimeMillis())
+    // Keep normal word/rule/duplicate checks on the original, but expose no private SMS fields
+    // to history, scripts, translation, or speech on the lock screen.
+    val result =
+      decider.decide(original, settings, stateReader.read(settings), System.currentTimeMillis(), categoryName, time)
+    val info = if (redact) NotificationListenerPolicy.redact(original) else original
     val decision =
-      decider.decide(info, settings, stateReader.read(settings), System.currentTimeMillis(), categoryName, time)
+      if (redact) {
+        val label = if (result.private) info.appName else categoryName.ifBlank { info.appName }
+        NotificationListenerPolicy.redact(result, notification.visibility, label)
+      } else result
     var text: CharSequence = decision.text
-    if (decision.read) {
+    if (decision.read && !redact) {
       // Scripts that change spoken notifications see the text the settings made, also for one
       // from the notification listener, which comes without an event.
       @Suppress("DEPRECATION")
@@ -654,7 +661,7 @@ object NotificationReader {
     if (!decision.priority && FullScreenMonitor.shouldDeferRegularNotifications(context)) {
       return
     }
-    val readout = Readout(info, decision, text, settings)
+    val readout = Readout(info, decision, text, settings, requiresUnlock = sms && !redact)
     val next = { if (holdForTouch) holdForTouch(readout) else schedule(readout) }
 
     val translated = {
@@ -712,10 +719,22 @@ object NotificationReader {
     noteUnread(packageName, notification, outcome)
   }
 
-  private fun noteUnread(packageName: String, notification: Notification, outcome: Outcome) {
+  private fun smsLocked(context: Context): Boolean =
+    !ScreenState.isOn(context) ||
+      context.getSystemService(KeyguardManager::class.java)?.let { it.isDeviceLocked || it.isKeyguardLocked } != false
+
+  private fun noteUnread(
+    packageName: String,
+    notification: Notification,
+    outcome: Outcome,
+    maskSms: Boolean = false,
+  ) {
     val context = context ?: return
     if (notification.category == Notification.CATEGORY_CALL || !settings(context).history) return
-    val info = NotificationInfo.from(packageName, appName(context, packageName), notification)
+    val original = NotificationInfo.from(packageName, appName(context, packageName), notification)
+    val redact = maskSms || (packageName == context.packageName &&
+      NotificationListenerPolicy.isIncomingSms(notification) && smsLocked(context))
+    val info = if (redact) NotificationListenerPolicy.redact(original) else original
     NotificationHistory.add(NotificationHistory.Entry(info, System.currentTimeMillis(), outcome, info.content, emptyList()))
   }
 
@@ -935,10 +954,19 @@ object NotificationReader {
     handler.postDelayed(readout.speak, delay)
   }
 
+  private fun relocked(readout: Readout): Boolean =
+    readout.requiresUnlock && context?.let { smsLocked(it) } != false
+
   private fun speak(readout: Readout, repeat: Boolean = false) {
     waiting.remove(readout)
     heldForSpeech.remove(readout)
     if (readout.cancelled || !TalkBackService.isServiceActive()) return
+    // The phone can relock while speech is waiting for a touch, a delay or another voice.
+    if (relocked(readout)) {
+      readout.cancelled = true
+      record(readout, Outcome.LOCKED)
+      return
+    }
     if (readout.automatic && context?.let { settings(it).enabled } != true) {
       readout.cancelled = true
       record(readout, Outcome.SPEECH_OFF)
@@ -1018,7 +1046,7 @@ object NotificationReader {
     if (voice != null && !isSilenced(overMedia, duringCalls)) {
       if (settings.soundBefore) feedback.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.notification_before))
       whenSandFlyIsQuiet(SystemClock.uptimeMillis(), waitsForReading) {
-        if (readout.cancelled || isSilenced(overMedia, duringCalls)) {
+        if (readout.cancelled || relocked(readout) || isSilenced(overMedia, duringCalls)) {
           if (!readout.cancelled) readout.silenced = true
           onDone(readout, SpeechController.STATUS_INTERRUPTED)
           return@whenSandFlyIsQuiet
@@ -1065,7 +1093,7 @@ object NotificationReader {
   private fun speakInSandFlyVoice(readout: Readout, flags: Int, sound: Boolean) {
     val feedback = feedback ?: return
     val settings = readout.settings
-    if (isSilenced(settings.media != MediaBehavior.SKIP, settings.duringCalls)) {
+    if (relocked(readout) || isSilenced(settings.media != MediaBehavior.SKIP, settings.duringCalls)) {
       LogUtils.d(TAG, "Not reading a notification of %s while speech is silenced", readout.info.packageName)
       readout.silenced = true
       onDone(readout, SpeechController.STATUS_INTERRUPTED)
