@@ -1547,9 +1547,9 @@ public class EventFilter {
     }
   }
 
+  private void prepareSwipeTargets() {
     boolean allowRetry = !waitingForIdle;
     waitingForIdle = false;
-  private void prepareSwipeTargets() {
     if (!preparationEnabled()) {
       return;
     }
