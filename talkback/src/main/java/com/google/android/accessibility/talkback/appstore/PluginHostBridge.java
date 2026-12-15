@@ -736,6 +736,15 @@ public final class PluginHostBridge {
       @Nullable Bundle extras,
       boolean foreground) {
     if (!MeridianReaderGate.canStart(context, pluginId)) return false;
+    if (MusicServiceRoute.PLUGIN_ID.equals(pluginId) || MusicServiceRoute.TARGET_CLASS.equals(targetClass)) {
+      if (!MusicServiceRoute.exact(pluginId, targetClass)) return false;
+      try {
+        MusicServiceRoute.start(context, MusicServiceRoute.serviceIntent(context, null), foreground);
+        return true;
+      } catch (RuntimeException denied) {
+        return false;
+      }
+    }
     try {
       Intent intent =
           new Intent(context, PluginProxyService.class)

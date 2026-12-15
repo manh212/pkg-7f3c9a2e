@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.appstore;
 
 import android.app.Service;
 import android.content.Intent;
+import android.os.Build;
 import android.os.IBinder;
 import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
@@ -24,6 +25,10 @@ public final class PluginProxyService extends Service {
 
   @Override
   public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
+    if (MusicServiceRoute.claimsMusic(intent)) {
+      forwardLegacyMusic(intent, startId);
+      return START_NOT_STICKY;
+    }
     boolean newDelegate = false;
     if (intent != null) {
       String pluginId = intent.getStringExtra(EXTRA_PLUGIN_ID);
@@ -48,6 +53,24 @@ public final class PluginProxyService extends Service {
       return START_NOT_STICKY;
     }
     return delegate.onStartCommand(intent, flags, startId);
+  }
+
+  private void forwardLegacyMusic(@Nullable Intent intent, int startId) {
+    boolean fromForeground = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+        && MusicServiceRoute.fromForeground(this, intent);
+    boolean temporaryForeground = fromForeground
+        && MusicForegroundStart.promoteIfIdle(this, MusicForegroundStart.LEGACY_RELAY_ID);
+    try {
+      Intent target = MusicServiceRoute.copyToMusic(this, intent);
+      if (target != null && MeridianReaderGate.canStart(this, MusicServiceRoute.PLUGIN_ID)) {
+        MusicServiceRoute.start(this, target, fromForeground);
+      }
+    } catch (RuntimeException denied) {
+      LogUtils.w(TAG, "Unable to forward a legacy Music command: %s", denied.getClass().getSimpleName());
+    } finally {
+      if (temporaryForeground) stopForeground(STOP_FOREGROUND_REMOVE);
+      if (delegate == null) stopSelf(startId);
+    }
   }
 
   private void ensureDelegate(String pluginId, String targetClass) {
@@ -107,6 +130,7 @@ public final class PluginProxyService extends Service {
   @Nullable
   @Override
   public IBinder onBind(@Nullable Intent intent) {
+    if (MusicServiceRoute.claimsMusic(intent)) return null;
     if (intent != null && delegate == null) {
       String pluginId = intent.getStringExtra(EXTRA_PLUGIN_ID);
       String targetClass = intent.getStringExtra(EXTRA_TARGET_CLASS);

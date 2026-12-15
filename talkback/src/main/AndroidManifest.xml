@@ -1043,6 +1043,10 @@
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service
+            android:name="com.google.android.accessibility.talkback.appstore.MusicPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <service
             android:name="com.google.android.accessibility.talkback.appstore.PluginProxyService"
             android:exported="false"
             android:foregroundServiceType="microphone|camera|mediaPlayback|mediaProjection|dataSync|specialUse" />
