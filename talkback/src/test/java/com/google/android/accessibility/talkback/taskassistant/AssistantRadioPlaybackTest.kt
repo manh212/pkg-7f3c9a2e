@@ -5,10 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 
-@RunWith(RobolectricTestRunner::class)
 class AssistantRadioPlaybackTest {
   @Test fun idleRadioRepliesRemainSilentForBothOldAndNewPlugins() {
     for (tool in listOf("radio_stop", "radio_toggle_pause", "radio_now_playing")) {
