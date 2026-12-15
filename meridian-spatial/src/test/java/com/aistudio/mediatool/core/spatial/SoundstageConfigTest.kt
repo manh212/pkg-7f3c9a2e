@@ -126,7 +126,8 @@ class SoundstageConfigTest {
         assertEquals(SoundstageMode.MULTI_LAYER, live.mode)
         assertEquals(HeadphoneEqPreset.HARMAN_BALANCED, live.headphoneEqPreset)
         assertEquals(AcousticRoomPreset.CLUB_STAGE, live.roomPreset)
-        assertEquals(SpatialAuxEffect.CHORUS, live.auxEffect)
+        assertEquals(SpatialAuxEffect.OFF, live.auxEffect)
+        assertEquals(0.0f, live.auxEffectMix, 0f)
 
         val orbit = SoundstageQuickPreset.ORBIT_8D.applyTo(base)
         assertEquals(SoundstageMotionMode.ORBIT_360, orbit.motionMode)
