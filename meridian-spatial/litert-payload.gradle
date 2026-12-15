@@ -18,20 +18,14 @@ dependencies {
     }
 }
 def output = layout.buildDirectory.dir('generated/spatialLiteRuntime')
-def unpack = tasks.register('prepareSpatialLiteRuntime', Sync) {
+def script = file('prepare_litert.py')
+// Use an isolated process just as for the codec. No Project/zipTree access during execution.
+def unpack = tasks.register('prepareSpatialLiteRuntime', Exec) {
     inputs.files(apiInput, runtime)
-    from(runtime.elements.map { archives -> archives.collect { zipTree(it.asFile) } })
-    include 'classes.jar', 'jni/arm64-v8a/libLiteRt.so', 'jni/arm64-v8a/libLiteRtClGlAccelerator.so'
-    into(output)
+    inputs.file(script)
+    outputs.dir(output)
     doFirst {
-        def verify = { File file, String digest ->
-            def hash = java.security.MessageDigest.getInstance('SHA-256')
-            file.eachByte(65536) { bytes, count -> hash.update(bytes, 0, count) }
-            if (hash.digest().encodeHex().toString() != digest)
-                throw new GradleException('Unexpected LiteRT payload: ' + file.name)
-        }
-        verify(runtime.singleFile, '6bbbf3e1fedb7504d9f4ea492b9ee35b9d6e1185476601c987d7ec88a4ba31ed')
-        verify(apiInput.singleFile, '985e2fe0924312c903f8bab3914bd63f9a38dc268543dab1d29f00762fb9ab20')
+        commandLine('python3', script, runtime.singleFile, apiInput.singleFile, output.get().asFile)
     }
 }
 dependencies.add('implementation', files(output.map { it.file('classes.jar') }).builtBy(unpack))

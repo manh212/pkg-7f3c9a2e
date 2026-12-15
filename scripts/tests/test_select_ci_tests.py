@@ -59,6 +59,15 @@ class SelectionTests(unittest.TestCase):
     def classes(self, plan):
         return {name for command in plan["commands"] for name in command["classes"]}
 
+    def test_standalone_spatial_library_uses_unflavored_debug_task(self):
+        self.files["settings.gradle"] += "include ':meridian-spatial'\n"
+        self.files["meridian-spatial/build.gradle"] = ""
+        path = "meridian-spatial/src/test/java/com/aistudio/mediatool/RegistryTest.kt"
+        self.files[path] = "package com.aistudio.mediatool\nclass RegistryTest { @Test fun works() {} }\n"
+        commands = {c["module"]: c["argv"] for c in self.plan("settings.gradle")["commands"]}
+        self.assertIn(":meridian-spatial:testDebugUnitTest", commands["meridian-spatial"])
+        self.assertIn(":talkback:testPhoneDebugUnitTest", commands["talkback"])
+
     def test_documents_skip_application_validation(self):
         plan = self.plan("README.md", "AGENTS.md", "docs/ux-guidelines.md", "release-notes/1.md")
         self.assertFalse(plan["application"])

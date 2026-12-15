@@ -427,7 +427,8 @@ def plan_tests(changed, files, previous=None, force_all=None):
     commands = []
     for module in sorted({tests[path]["module"] for path in selected}):
         classes = sorted({tests[path]["class"] for path in selected if tests[path]["module"] == module})
-        command = ["./gradlew", names[module] + ":testPhoneDebugUnitTest", "--console=plain"]
+        unit_task = "testDebugUnitTest" if module == "meridian-spatial" else "testPhoneDebugUnitTest"
+        command = ["./gradlew", names[module] + ":" + unit_task, "--console=plain"]
         if module not in whole_modules:
             for name in classes:
                 command.extend(["--tests", name])

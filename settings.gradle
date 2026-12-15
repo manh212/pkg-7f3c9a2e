@@ -10,6 +10,23 @@ dependencyResolutionManagement {
     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
     repositories {
         google()
+        // GitHub-hosted runners share Maven Central rate limits. This is an
+        // HTTPS mirror of Central, not a different library or a version fallback.
+        if (System.getenv('GITHUB_ACTIONS') == 'true') {
+            maven {
+                url 'https://maven-central.storage-download.googleapis.com/maven2/'
+                content {
+                    includeGroup 'org.jetbrains.kotlinx'
+                    includeGroup 'org.jetbrains.kotlin'
+                    includeGroup 'com.microsoft.onnxruntime'
+                    includeGroup 'dev.ffmpegkit-maintained'
+                    includeGroup 'com.arthenica'
+                    includeGroup 'com.squareup.okio'
+                    includeGroup 'com.squareup.okhttp3'
+                    includeGroup 'org.json'
+                }
+            }
+        }
         mavenCentral()
         maven { url 'https://jitpack.io' }
     }
