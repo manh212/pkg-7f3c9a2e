@@ -21,6 +21,7 @@ import com.aistudio.mediatool.core.spatial.*
 import com.ngocnhi.meridianmusic.MmOriginalSpatial
 import java.io.File
 import kotlinx.coroutines.*
+import kotlinx.coroutines.android.asCoroutineDispatcher
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -57,11 +58,13 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val original = loadSpatialSelection(appContext)
-    private fun roomRevision() = appContext.getSharedPreferences("soundstage_3d_prefs", Context.MODE_PRIVATE)
-        .getLong("music_room_revision", 0)
+    private fun roomRevision() = runCatching {
+        appContext.getSharedPreferences("soundstage_3d_prefs", Context.MODE_PRIVATE)
+            .getLong("music_room_revision", 0L)
+    }.getOrDefault(0L)
     private val originalRoomRevision = roomRevision()
     private var config = original.musicOutputConfig()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(SupervisorJob() + main.asCoroutineDispatcher("MusicSpatialPlayer-main").immediate)
     private var preparingScene: Job? = null
     private var scene: MusicQueueScene? = null
     private var sceneEpoch = 0

@@ -273,7 +273,7 @@ object DiagnosticLogger {
                 }
                 isEnabledMethod = null
                 logMethod = null
-                resolved = true
+                if (appContext != null) resolved = true
                 if (lastError != null) {
                     Log.w(TAG, "ScreenReaderLogBridge unavailable: ${lastError.javaClass.simpleName}: ${lastError.message}")
                 }

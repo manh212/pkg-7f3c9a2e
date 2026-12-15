@@ -582,73 +582,87 @@ object BrirAssetStore {
 object SoundstagePreferences {
     private const val PREFS_NAME = "soundstage_3d_prefs"
 
+    private fun Map<String, *>.safeString(key: String): String? = this[key] as? String
+    private fun Map<String, *>.safeBoolean(key: String, default: Boolean): Boolean = when (val v = this[key]) {
+        is Boolean -> v
+        is String -> v.toBooleanStrictOrNull() ?: default
+        else -> default
+    }
+    private fun Map<String, *>.safeFloat(key: String, default: Float): Float = when (val v = this[key]) {
+        is Number -> v.toFloat().takeIf(Float::isFinite) ?: default
+        is String -> v.toFloatOrNull()?.takeIf(Float::isFinite) ?: default
+        else -> default
+    }
+
     fun load(context: Context): SoundstageConfig {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val rawMode = SoundstageMode.fromName(prefs.getString("mode", null))
-        val rawBrirPreset = BundledBrirPreset.fromName(prefs.getString("brir_preset", null))
+        val all = prefs.all
+        val rawMode = SoundstageMode.fromName(all.safeString("mode"))
+        val rawBrirPreset = BundledBrirPreset.fromName(all.safeString("brir_preset"))
         val migratedMode = if (rawMode == SoundstageMode.FULL_MIX && rawBrirPreset != BundledBrirPreset.NONE) {
             SoundstageMode.BRIR_ROOM
         } else {
             rawMode
         }
-        val savedRoomId = prefs.getString("selected_brir_room_id", null)
+        val savedRoomId = all.safeString("selected_brir_room_id")
             ?: rawBrirPreset.takeIf { it.assetFileName != null }?.let { "builtin_${it.name.lowercase()}" }
+        val preserveBass = all.safeBoolean("preserve_bass", true)
         return SoundstageConfig(
             mode = migratedMode,
-            enabled = prefs.getBoolean("enabled", true),
-            widthPercent = prefs.getFloat("width_percent", 100f),
-            elevationDeg = prefs.getFloat("elevation_deg", 0f),
-            azimuthDeg = prefs.getFloat("azimuth_deg", 0f),
-            distanceM = prefs.getFloat("distance_m", 1.5f),
-            roomPreset = AcousticRoomPreset.fromName(prefs.getString("room_preset", null)),
-            roomWet = prefs.getFloat("room_wet", 0.25f),
-            preserveBass = prefs.getBoolean("preserve_bass", true),
-            customSofaPath = prefs.getString("custom_sofa_path", null),
+            enabled = all.safeBoolean("enabled", true),
+            widthPercent = all.safeFloat("width_percent", 100f),
+            elevationDeg = all.safeFloat("elevation_deg", 0f),
+            azimuthDeg = all.safeFloat("azimuth_deg", 0f),
+            distanceM = all.safeFloat("distance_m", 1.5f),
+            roomPreset = AcousticRoomPreset.fromName(all.safeString("room_preset")),
+            roomWet = all.safeFloat("room_wet", 0.25f),
+            preserveBass = preserveBass,
+            customSofaPath = all.safeString("custom_sofa_path"),
             brirPreset = rawBrirPreset,
-            customBrirPath = prefs.getString("custom_brir_path", null),
+            customBrirPath = all.safeString("custom_brir_path"),
             selectedBrirRoomId = savedRoomId,
-            selectedEnvironmentPresetId = prefs.getString("selected_environment_preset_id", null),
-            brirSurroundUpmix = prefs.getBoolean("brir_surround_upmix", true),
-            brirWet = prefs.getFloat("brir_wet", 1.0f),
-            brirPreserveBass = prefs.getBoolean("brir_preserve_bass", prefs.getBoolean("preserve_bass", true)),
-            surroundPreserveBass = prefs.getBoolean("surround_preserve_bass", false),
-            preferredStemModelId = prefs.getString("preferred_stem_model_id", null),
-            exportFormat = SoundstageExportFormat.fromName(prefs.getString("export_format", null)),
-            autoPlayOnSelect = prefs.getBoolean("auto_play_on_select", false),
-            headphoneEqPreset = HeadphoneEqPreset.fromName(prefs.getString("headphone_eq_preset", null)),
-            customEqPath = prefs.getString("custom_eq_path", null),
-            graphicEqEnabled = prefs.getBoolean("graphic_eq_enabled", false),
-            graphicEqGainsDb = GraphicEqualizer.decode(prefs.getString("graphic_eq_gains_db", null)),
-            queueSpeakerPoses = QueueSpeakerPoses.decode(prefs.getString("queue_speaker_poses", null)),
-            sourceRadiusM = prefs.getFloat("source_radius_m", 0.35f),
-            reverbDecayScale = prefs.getFloat("reverb_decay_scale", 1.0f),
-            reverbBrightness = prefs.getFloat("reverb_brightness", 1.0f),
-            motionMode = SoundstageMotionMode.fromName(prefs.getString("motion_mode", null)),
-            motionSpeedHz = prefs.getFloat("motion_speed_hz", 0.08f),
-            externalization = prefs.getFloat("externalization", 0.50f),
-            auxEffect = SpatialAuxEffect.fromName(prefs.getString("aux_effect", null)),
-            auxEffectMix = prefs.getFloat("aux_effect_mix", 0.25f),
-            playbackSpeed = prefs.getFloat("playback_speed", 1.0f),
-            pitchSemitones = prefs.getFloat("pitch_semitones", 0.0f),
-            bassBoostDb = prefs.getFloat("bass_boost_db", 0.0f),
-            trebleBoostDb = prefs.getFloat("treble_boost_db", 0.0f),
+            selectedEnvironmentPresetId = all.safeString("selected_environment_preset_id"),
+            brirSurroundUpmix = all.safeBoolean("brir_surround_upmix", true),
+            brirWet = all.safeFloat("brir_wet", 1.0f),
+            brirPreserveBass = all.safeBoolean("brir_preserve_bass", preserveBass),
+            surroundPreserveBass = all.safeBoolean("surround_preserve_bass", false),
+            preferredStemModelId = all.safeString("preferred_stem_model_id"),
+            exportFormat = SoundstageExportFormat.fromName(all.safeString("export_format")),
+            autoPlayOnSelect = all.safeBoolean("auto_play_on_select", false),
+            headphoneEqPreset = HeadphoneEqPreset.fromName(all.safeString("headphone_eq_preset")),
+            customEqPath = all.safeString("custom_eq_path"),
+            graphicEqEnabled = all.safeBoolean("graphic_eq_enabled", false),
+            graphicEqGainsDb = GraphicEqualizer.decode(all.safeString("graphic_eq_gains_db")),
+            queueSpeakerPoses = QueueSpeakerPoses.decode(all.safeString("queue_speaker_poses")),
+            sourceRadiusM = all.safeFloat("source_radius_m", 0.35f),
+            reverbDecayScale = all.safeFloat("reverb_decay_scale", 1.0f),
+            reverbBrightness = all.safeFloat("reverb_brightness", 1.0f),
+            motionMode = SoundstageMotionMode.fromName(all.safeString("motion_mode")),
+            motionSpeedHz = all.safeFloat("motion_speed_hz", 0.08f),
+            externalization = all.safeFloat("externalization", 0.50f),
+            auxEffect = SpatialAuxEffect.fromName(all.safeString("aux_effect")),
+            auxEffectMix = all.safeFloat("aux_effect_mix", 0.25f),
+            playbackSpeed = all.safeFloat("playback_speed", 1.0f),
+            pitchSemitones = all.safeFloat("pitch_semitones", 0.0f),
+            bassBoostDb = all.safeFloat("bass_boost_db", 0.0f),
+            trebleBoostDb = all.safeFloat("treble_boost_db", 0.0f),
             layerPoses = buildMap {
                 for (layer in SoundstageLayer.entries) {
                     val keyPrefix = "layer_${layer.name}_"
-                    if (prefs.contains("${keyPrefix}width")) {
+                    if (all.containsKey("${keyPrefix}width")) {
                         val def = SoundstageConfig.defaultLayerPose(layer)
                         put(
                             layer,
                             LayerSpatialPose(
-                                widthPercent = prefs.getFloat("${keyPrefix}width", def.widthPercent),
-                                elevationDeg = prefs.getFloat("${keyPrefix}el", def.elevationDeg),
-                                azimuthDeg = prefs.getFloat("${keyPrefix}az", def.azimuthDeg),
-                                distanceM = prefs.getFloat("${keyPrefix}dist", def.distanceM),
-                                gainDb = prefs.getFloat("${keyPrefix}gain", def.gainDb),
-                                muted = prefs.getBoolean("${keyPrefix}mute", def.muted),
-                                solo = prefs.getBoolean("${keyPrefix}solo", def.solo),
-                                reverbSend = prefs.getFloat("${keyPrefix}reverb", def.reverbSend),
-                                loop = prefs.getBoolean("${keyPrefix}loop", def.loop),
+                                widthPercent = all.safeFloat("${keyPrefix}width", def.widthPercent),
+                                elevationDeg = all.safeFloat("${keyPrefix}el", def.elevationDeg),
+                                azimuthDeg = all.safeFloat("${keyPrefix}az", def.azimuthDeg),
+                                distanceM = all.safeFloat("${keyPrefix}dist", def.distanceM),
+                                gainDb = all.safeFloat("${keyPrefix}gain", def.gainDb),
+                                muted = all.safeBoolean("${keyPrefix}mute", def.muted),
+                                solo = all.safeBoolean("${keyPrefix}solo", def.solo),
+                                reverbSend = all.safeFloat("${keyPrefix}reverb", def.reverbSend),
+                                loop = all.safeBoolean("${keyPrefix}loop", def.loop),
                             ),
                         )
                     }

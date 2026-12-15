@@ -2,6 +2,8 @@ package com.aistudio.mediatool
 
 import android.content.Context
 import android.media.AudioDeviceInfo
+import android.os.Handler
+import android.os.Looper
 import android.net.Uri
 import com.aistudio.mediatool.core.diagnostics.DiagnosticLogger
 import com.aistudio.mediatool.core.spatial.SoundstageConfig
@@ -20,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -48,7 +51,7 @@ internal class RoomQueueEngine(
 ) {
     private val app = context.applicationContext
     private val closed = AtomicBoolean(false)
-    private val callbackScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val callbackScope = CoroutineScope(SupervisorJob() + Handler(Looper.getMainLooper()).asCoroutineDispatcher("RoomQueueEngine-main").immediate)
     @Volatile var config = initial
         private set
     @Volatile var player: EnvironmentAudioPlayer? = null
