@@ -145,7 +145,7 @@ class AllFiveTiersVoiceAssistantAuditTest {
   }
 
   @Test
-  fun tier4_assistantToolsRegistersAllNineProvidersAndLanguageNormalizationWorks() {
+  fun tier4_assistantToolsRegistersAllTenProvidersAndLanguageNormalizationWorks() {
     assertEquals(
       setOf(
         "casio_calculator",
@@ -157,10 +157,12 @@ class AllFiveTiersVoiceAssistantAuditTest {
         "meridian_sms",
         "meridian_phone",
         "meridian_docbao",
+        "meridian_music",
       ),
       AssistantTools.PROVIDERS.keys,
     )
     assertEquals("com.audiobook.blind.DocBaoToolProvider", AssistantTools.PROVIDERS["meridian_docbao"])
+    assertEquals("com.ngocnhi.meridianmusic.MusicToolProvider", AssistantTools.PROVIDERS["meridian_music"])
     assertTrue(AssistantLanguage.affirmative("Đúng rồi"))
     assertTrue(AssistantLanguage.negative("Không phải"))
     assertTrue(AssistantLanguage.informationQuestion("Hôm nay thứ mấy?"))
