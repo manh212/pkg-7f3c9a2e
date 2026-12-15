@@ -154,7 +154,14 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
             })
 
             addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) = fail(IOException(error), "effect_source")
+                override fun onPlayerError(error: PlaybackException) {
+                    val stage = when (error.errorCode) {
+                        PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED -> "output_open"
+                        PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED -> "output_write"
+                        else -> "effect_source"
+                    }
+                    fail(IOException(error), stage)
+                }
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (released || cancelled) return
                     if (playbackState == Player.STATE_READY) ready.countDown()
@@ -397,9 +404,14 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     }
 
     override fun start() {
-        check(!released && !cancelled && failure == null && ready.count == 0L)
-        updateHeadTracking(loadSpatialSelection(appContext))
-        scene?.start() ?: engine.play()
+        try {
+            check(!released && !cancelled && failure == null && ready.count == 0L)
+            updateHeadTracking(loadSpatialSelection(appContext))
+            scene?.start() ?: engine.play()
+        } catch (e: IllegalStateException) {
+            if (failureStage.isEmpty()) failureStage = "effect_start"
+            throw e
+        }
     }
 
     override fun pause() {

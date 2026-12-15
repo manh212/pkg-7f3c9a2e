@@ -35,8 +35,9 @@ internal class MusicQueueMulti(
 
     private fun reportError(message: String) {
         val hrtf = player.hrtfStatus.value
-        val invalidHrtf = hrtf.failed && hrtf.requestedPath != null
-        error(message, if (invalidHrtf) "hrtf_unavailable" else null,
+        val stage = player.queueFailureStage
+        val invalidHrtf = stage == "hrtf_unavailable" || stage == null && hrtf.failed && hrtf.requestedPath != null
+        error(message, stage ?: "hrtf_unavailable".takeIf { invalidHrtf },
             invalidHrtf && hrtf.loaded && player.isPlaying.value)
     }
 

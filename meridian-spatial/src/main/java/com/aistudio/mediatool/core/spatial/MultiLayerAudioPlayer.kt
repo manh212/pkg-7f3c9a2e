@@ -180,6 +180,9 @@ class MultiLayerAudioPlayer(
 
     fun queueSessionId(): Int = output?.audioSessionId ?: AudioManager.AUDIO_SESSION_ID_GENERATE
 
+    @Volatile internal var queueFailureStage: String? = null
+        private set
+
     private val desiredConfig = AtomicReference(initialConfig.normalized())
     private val customSpeakerPoses = AtomicReference<List<LayerSpatialPose>?>(null)
     @Volatile private var desiredYawDeg = 0f
@@ -528,7 +531,9 @@ class MultiLayerAudioPlayer(
 
     fun play(): Unit = synchronized(playbackLock) {
         if (released.get() || loading || loadedTracks.isEmpty() || playing.get()) return@synchronized
+        queueFailureStage = null
         if (!requestPlaybackAudioFocus()) {
+            queueFailureStage = "output_start"
             onInitError?.invoke("Không thể xin quyền phát âm thanh. Hãy thử lại.")
             return@synchronized
         }
@@ -620,40 +625,42 @@ class MultiLayerAudioPlayer(
             _hrtfStatus.value = PreviewHrtfStatus(pending = true, requestedPath = desiredConfig.get().customSofaPath)
             val numObjects = tracks.size
             val rate = tracks.first().sampleRate.coerceIn(8_000, 192_000)
-            val minBuf = AudioTrack.getMinBufferSize(
-                rate,
-                AudioFormat.CHANNEL_OUT_STEREO,
-                AudioFormat.ENCODING_PCM_FLOAT,
-            ).coerceAtLeast(BLOCK_FRAMES * BYTES_PER_FRAME * 4)
-
-            val audioTrack = try { AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .apply {
-                            if (Build.VERSION.SDK_INT >= 32) {
-                                setIsContentSpatialized(true)
-                                setSpatializationBehavior(AudioAttributes.SPATIALIZATION_BEHAVIOR_NEVER)
+            var minBuf = BLOCK_FRAMES * BYTES_PER_FRAME * 4
+            val audioTrack = try {
+                minBuf = AudioTrack.getMinBufferSize(
+                    rate,
+                    AudioFormat.CHANNEL_OUT_STEREO,
+                    AudioFormat.ENCODING_PCM_FLOAT,
+                ).coerceAtLeast(minBuf)
+                AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .apply {
+                                if (Build.VERSION.SDK_INT >= 32) {
+                                    setIsContentSpatialized(true)
+                                    setSpatializationBehavior(AudioAttributes.SPATIALIZATION_BEHAVIOR_NEVER)
+                                }
                             }
-                        }
-                        .build(),
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setSampleRate(rate)
-                        .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                        .build(),
-                )
-                .setBufferSizeInBytes(if (Build.VERSION.SDK_INT >= 24) maxOf(minBuf, BLOCK_FRAMES * BYTES_PER_FRAME * 8) else minBuf)
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .build()
+                            .build(),
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setSampleRate(rate)
+                            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                            .build(),
+                    )
+                    .setBufferSizeInBytes(if (Build.VERSION.SDK_INT >= 24) maxOf(minBuf, BLOCK_FRAMES * BYTES_PER_FRAME * 8) else minBuf)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build()
             } catch (error: Exception) {
                 playing.set(false)
                 _isPlaying.value = false
                 abandonPlaybackAudioFocus()
                 _hrtfStatus.value = PreviewHrtfStatus()
+                queueFailureStage = "output_open"
                 onInitError?.invoke(error.message ?: "Không thể mở thiết bị phát Float32.")
                 return@launch
             }
@@ -687,15 +694,23 @@ class MultiLayerAudioPlayer(
             var activeSpeed = appliedConfig.playbackSpeed
             var activePitch = appliedConfig.pitchSemitones
 
+            var playbackParamsCustomized = false
             fun applyAudioTrackPlaybackParams(cfg: SoundstageConfig) {
-                val params = audioTrack.playbackParams
-                params.speed = cfg.playbackSpeed
-                params.pitch = cfg.pitchFactor()
+                if (externalTransport && !SpatialTrackStartup.requiresPlaybackParams(
+                        cfg.playbackSpeed, cfg.pitchSemitones, playbackParamsCustomized
+                    )
+                ) return
                 try {
+                    // Preserve the backend's existing fallback/stretch settings for
+                    // a real change. The neutral fresh queue does not need a write.
+                    val params = audioTrack.playbackParams
+                    params.speed = cfg.playbackSpeed
+                    params.pitch = cfg.pitchFactor()
                     audioTrack.playbackParams = params
                     val actual = audioTrack.playbackParams
                     check(kotlin.math.abs(actual.speed - cfg.playbackSpeed) <= 0.005f &&
                         kotlin.math.abs(actual.pitch - cfg.pitchFactor()) <= 0.005f)
+                    playbackParamsCustomized = cfg.playbackSpeed != 1f || cfg.pitchSemitones != 0f
                 } catch (error: Exception) {
                     throw IllegalStateException("Thiết bị không áp dụng được tốc độ hoặc cao độ đã chọn; đã dừng phát.", error)
                 }
@@ -703,12 +718,15 @@ class MultiLayerAudioPlayer(
 
             var nativeSession: MultiSpatialSessionHandle? = null
             var readAhead: PcmReadAhead? = null
+            var phase = "output_open"
+            val startup = SpatialTrackStartup()
             try {
                 check(audioTrack.state == AudioTrack.STATE_INITIALIZED &&
                     audioTrack.sampleRate == rate && audioTrack.channelCount == 2 &&
                     audioTrack.audioFormat == AudioFormat.ENCODING_PCM_FLOAT) {
                     "Thiết bị không mở được đường phát Float32 stereo $rate Hz."
                 }
+                phase = "native_init"
                 var activeSession = RealtimeSpatialBridge.createMultiSession(
                     sampleRate = rate,
                     numObjects = numObjects,
@@ -733,8 +751,10 @@ class MultiLayerAudioPlayer(
                 activeSession.setHeadphoneEq(resolveEq(appliedConfig))
                 activeSession.reset()
                 _hrtfStatus.value = PreviewHrtfStatus(loaded = true, activePath = activeSofaPath)
+                phase = "output_parameters"
                 applyAudioTrackPlaybackParams(appliedConfig)
 
+                phase = "decoded_input"
                 val stream = PcmReadAhead(tracks.map { it.pcmFile }, tracks.map { it.frames }.toLongArray(),
                     rate, BLOCK_FRAMES, totalFrames)
                 readAhead = stream
@@ -759,7 +779,24 @@ class MultiLayerAudioPlayer(
                 val performance = SpatialPerformanceMonitor("multi_layer_speaker")
                 val bufferController = SpatialAudioBufferController(audioTrack, BLOCK_FRAMES, minBuf / BYTES_PER_FRAME, "multi_layer_speaker")
                 var duckEnvelope = 1f
-                fun writeOutput(frames: Int) {
+                suspend fun writeOutput(frames: Int): Boolean {
+                    phase = "output_start"
+                    while (isActive && !released.get()) {
+                        val resumed = synchronized(playbackLock) {
+                            if (!playing.get() || released.get()) {
+                                if (!released.get() && audioTrack.playState == AudioTrack.PLAYSTATE_PLAYING) audioTrack.pause()
+                                false
+                            } else {
+                                if (seekTargetFrame.get() >= 0L) return false
+                                if (audioTrack.playState != AudioTrack.PLAYSTATE_PLAYING) audioTrack.play()
+                                true
+                            }
+                        }
+                        if (resumed) break
+                        _isPlaying.first { it }
+                    }
+                    if (!isActive || released.get()) return false
+                    phase = "output_write"
                     val samples = frames * 2
                     val targetDuck = focusDuckGain
                     val step = 1f / (rate * 0.02f)
@@ -773,13 +810,16 @@ class MultiLayerAudioPlayer(
                         val count = audioTrack.write(mixedOutput, offset, samples - offset, AudioTrack.WRITE_BLOCKING)
                         check(count > 0 && count % 2 == 0) { "AudioTrack write failed: $count" }
                         offset += count
+                        startup.submitted(count)
                         queuedFrames += count / 2
                     }
                     updatePlayedFrames()
                     bufferController.observe(performance.sampleTrack(audioTrack))
+                    return offset == samples
                 }
                 // Include consumer stalls and copies in the p99/deadline histogram.
                 fun renderBlock(started: Long = System.nanoTime()) {
+                    phase = "native_render"
                     activeSession.processMultiInterleaved(flatInputs, mixedOutput, BLOCK_FRAMES)
                     val fade = transition
                     val old = previousSession
@@ -790,9 +830,9 @@ class MultiLayerAudioPlayer(
                     }
                     performance.recordRender(System.nanoTime() - started, BLOCK_FRAMES, rate, activeSpeed)
                 }
-                var currentFrame = (_positionMs.value * rate / 1_000L).coerceIn(0L, totalFrames)
-
-                if (playing.get() && !released.get()) audioTrack.play()
+                var currentFrame = SpatialTrackStartup.initialFrame(
+                    seekTargetFrame.getAndSet(-1L), _positionMs.value, rate, totalFrames,
+                )
                 while (isActive && !released.get()) {
                     if (!playing.get()) {
                         if (audioTrack.playState == AudioTrack.PLAYSTATE_PLAYING) {
@@ -803,21 +843,22 @@ class MultiLayerAudioPlayer(
                         _isPlaying.first { it }
                         drainWaitStarted = 0L
                         continue
-                    } else if (audioTrack.playState != AudioTrack.PLAYSTATE_PLAYING) {
-                        audioTrack.play()
                     }
 
                     val pendingSeek = seekTargetFrame.getAndSet(-1L)
                     if (pendingSeek >= 0L) {
                         currentFrame = pendingSeek.coerceIn(0L, totalFrames)
-                        audioTrack.pause()
-                        audioTrack.flush()
+                        if (startup.takeFlush()) {
+                            phase = "output_drain"
+                            audioTrack.pause()
+                            audioTrack.flush()
+                            resetTrackClock()
+                        }
+                        phase = "native_render"
                         activeSession.reset()
                         finishTransition()
                         drainRemaining = -1
                         drainWaitStarted = 0L
-                        resetTrackClock()
-                        if (playing.get()) audioTrack.play()
                     }
 
                     if (currentFrame >= totalFrames) {
@@ -828,8 +869,7 @@ class MultiLayerAudioPlayer(
                             Arrays.fill(flatInputs, 0f)
                             renderBlock()
                             val count = minOf(BLOCK_FRAMES, drainRemaining)
-                            writeOutput(count)
-                            drainRemaining -= count
+                            if (writeOutput(count)) drainRemaining -= count
                             continue
                         }
                         // The AudioTrack buffer is not empty merely because the last write returned.
@@ -841,12 +881,16 @@ class MultiLayerAudioPlayer(
                                 delay(10)
                                 continue
                             }
+                            queueFailureStage = "output_drain"
                             onInitError?.invoke("Thiết bị âm thanh không xác nhận đã phát hết bộ đệm.")
                         }
                         drainWaitStarted = 0L
-                        audioTrack.pause()
-                        audioTrack.flush()
-                        resetTrackClock()
+                        phase = "output_drain"
+                        if (startup.takeFlush()) {
+                            audioTrack.pause()
+                            audioTrack.flush()
+                            resetTrackClock()
+                        }
                         currentFrame = 0L
                         drainRemaining = -1
                         _positionMs.value = 0L
@@ -859,6 +903,7 @@ class MultiLayerAudioPlayer(
                         continue
                     }
 
+                    phase = "native_render"
                     val curYaw = desiredYawDeg
                     val curPitch = desiredPitchDeg
                     if (kotlin.math.abs(curYaw - appliedYaw) > 0.25f || kotlin.math.abs(curPitch - appliedPitch) > 0.25f) {
@@ -927,6 +972,7 @@ class MultiLayerAudioPlayer(
                         if (kotlin.math.abs(target.playbackSpeed - activeSpeed) > 0.005f ||
                             kotlin.math.abs(target.pitchSemitones - activePitch) > 0.05f
                         ) {
+                            phase = "output_parameters"
                             applyAudioTrackPlaybackParams(target)
                             activeSpeed = target.playbackSpeed
                             activePitch = target.pitchSemitones
@@ -958,25 +1004,34 @@ class MultiLayerAudioPlayer(
                         }
                     }
                     val readStarted = System.nanoTime()
+                    phase = "decoded_input"
                     stream.read(currentFrame, loops, flatInputs)
                     performance.recordDiskRead(System.nanoTime() - readStarted)
                     renderBlock(readStarted)
-                    currentFrame += framesToRead
+                    val nextFrame = currentFrame + framesToRead
                     var framesToWrite = framesToRead
-                    if (currentFrame >= totalFrames) {
-                        drainRemaining = maxOf(activeSession.drainFrames(), previousSession?.drainFrames() ?: 0)
-                        val padding = minOf(BLOCK_FRAMES - framesToRead, drainRemaining)
+                    var nextDrain = drainRemaining
+                    if (nextFrame >= totalFrames) {
+                        nextDrain = maxOf(activeSession.drainFrames(), previousSession?.drainFrames() ?: 0)
+                        val padding = minOf(BLOCK_FRAMES - framesToRead, nextDrain)
                         framesToWrite += padding
-                        drainRemaining -= padding
+                        nextDrain -= padding
                     }
-                    writeOutput(framesToWrite)
-                    _positionMs.value = currentFrame * 1_000L / rate
+                    if (writeOutput(framesToWrite)) {
+                        currentFrame = nextFrame
+                        drainRemaining = nextDrain
+                        if (seekTargetFrame.get() < 0L) _positionMs.value = currentFrame * 1_000L / rate
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 _hrtfStatus.value = PreviewHrtfStatus(failed = !_hrtfStatus.value.loaded, requestedPath = activeSofaPath)
+                queueFailureStage = phase
                 onInitError?.invoke(error.message ?: "Không thể phát với HRTF đã chọn.")
+            } catch (_: LinkageError) {
+                queueFailureStage = phase
+                onInitError?.invoke("Không thể khởi tạo bộ xử lý âm thanh 3D.")
             } finally {
                 playing.set(false)
                 _isPlaying.value = false
