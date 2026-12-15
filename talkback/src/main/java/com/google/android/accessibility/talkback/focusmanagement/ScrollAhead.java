@@ -102,6 +102,10 @@ public final class ScrollAhead {
   private @Nullable AccessibilityNodeInfoCompat recentlyCancelledFocused;
   private boolean recentlyCancelledForward = true;
   private long recentlyCancelledUptime;
+  private int focusLossWindowId = -1;
+  private int consecutiveFocusLosses;
+  private long lastFocusLossUptime;
+  private long throttledWindowUntilUptime;
 
   ScrollAhead(FocusProcessorForLogicalNavigation navigation) {
     this.navigation = navigation;
@@ -174,6 +178,11 @@ public final class ScrollAhead {
     if (!enabled || node == null || node.isEditable()) {
       return;
     }
+    long now = SystemClock.uptimeMillis();
+    if (node.getWindowId() == focusLossWindowId && now < throttledWindowUntilUptime) {
+      LogUtils.d(TAG, "Dynamically throttling scroll-ahead in window %d after focus losses.", focusLossWindowId);
+      return;
+    }
     focused = node;
     pages = 0;
     pageItemBounds = null;
@@ -214,9 +223,23 @@ public final class ScrollAhead {
       return;
     }
     LogUtils.i(TAG, "The page moved the focused item at %s off screen.", bounds);
+    long now = SystemClock.uptimeMillis();
+    int winId = node.getWindowId();
+    if (winId == focusLossWindowId && now - lastFocusLossUptime <= 30_000L) {
+      consecutiveFocusLosses++;
+    } else {
+      focusLossWindowId = winId;
+      consecutiveFocusLosses = 1;
+    }
+    lastFocusLossUptime = now;
+    if (consecutiveFocusLosses >= 2) {
+      throttledWindowUntilUptime = now + 15_000L;
+      LogUtils.w(TAG, "Throttling scroll-ahead for window %d for 15s after %d consecutive focus losses.",
+          winId, consecutiveFocusLosses);
+    }
     FocusProcessorForLogicalNavigation.distrustPage(list);
     TraversalTreeCache.rememberScrolledAway(
-        node.getWindowId(), bounds, pageListBounds, deltaSumAtScroll, scrollForward);
+        winId, bounds, pageListBounds, deltaSumAtScroll, scrollForward);
   }
 
   /** The least shift, in pixels, taken as scroll deltas in pixels rather than Compose's 1 each. */
@@ -323,6 +346,9 @@ public final class ScrollAhead {
             pages);
     if (plan == null) {
       if (nextShown[0] && pages > 0) {
+        if (node.getWindowId() == focusLossWindowId) {
+          consecutiveFocusLosses = 0;
+        }
         LogUtils.d(
             TAG,
             "%s item on screen after scrolling ahead %d pages.",

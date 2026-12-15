@@ -6,6 +6,7 @@ import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -451,9 +452,12 @@ object LauncherRuntimeBridge {
     notificationRequestRunning = true
     if (!notificationWorker.post {
         runCatching {
-          val active = activeNotifications(context, listener)
-          val counts = snapshotCounts(active)
-          val notifications = if (countsOnly) arrayListOf() else snapshot(active)
+          val active = activeNotifications(context, listener, includePluginCounts = true)
+          val counts = snapshotCounts(context, active)
+          // Same-package messages are counted by plugin only. Do not expose their
+          // private payloads or PendingIntents to the launcher.
+          val notifications = if (countsOnly) arrayListOf() else
+            snapshot(active.filterNot { it.packageName == context.packageName })
           val ready = listener === NotificationListService.instance &&
             TalkBackService.isServiceActive() && canReadNotifications(context)
           sendState(context, receiver, if (ready) counts else null, if (ready) notifications else arrayListOf(), includeLayout = !countsOnly)
@@ -508,10 +512,31 @@ object LauncherRuntimeBridge {
     context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true &&
       NotificationListService.isAccessGranted(context)
 
-  private fun activeNotifications(context: Context, listener: NotificationListService) =
+  private fun notificationBucket(context: Context, item: StatusBarNotification): String? {
+    val pkg = item.packageName ?: return null
+    if (pkg != context.packageName) return pkg
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+    val ch = item.notification?.channelId ?: return null
+    return when {
+      ch.startsWith("doc_bao_") -> "plugin:meridian_docbao"
+      ch == "tin_moi" || ch == "tin_moi_am_rieng" || ch == "thong_tin" -> "plugin:meridian_sms"
+      ch == "incoming" || ch == "ongoing" || ch == "missed" || ch == "blocked" || ch == "sos" -> "plugin:meridian_phone"
+      ch == "fm_smart_downloads" || ch == "file_ops" || ch == "wifi_share" -> "plugin:meridian_file_manager"
+      ch == "radio_playback" || ch == "radio_notice" -> "plugin:meridian_radio"
+      ch == "meridian_music_playback" -> "plugin:meridian_music"
+      ch == "recording" || ch == "recording_done" || ch == "recorder_playback" || ch == "call_speaker" -> "plugin:meridian_recorder"
+      else -> null
+    }
+  }
+
+  private fun activeNotifications(
+    context: Context,
+    listener: NotificationListService,
+    includePluginCounts: Boolean = false,
+  ) =
     listener.activeNotifications.orEmpty().filter {
-      it.user == Process.myUserHandle() && it.packageName != context.packageName &&
-        it.notification != null
+      it.user == Process.myUserHandle() && it.notification != null &&
+        (it.packageName != context.packageName || (includePluginCounts && notificationBucket(context, it) != null))
     }
 
   internal fun readLatestNotification(context: Context, speak: Consumer<String>) {
@@ -569,11 +594,11 @@ object LauncherRuntimeBridge {
     return result
   }
 
-  private fun snapshotCounts(items: List<StatusBarNotification>): Bundle {
+  private fun snapshotCounts(context: Context, items: List<StatusBarNotification>): Bundle {
     val fresh = HashMap<String, Int>()
     val summaryOnly = HashMap<String, Int>()
     for (item in items) {
-      val pkg = item.packageName ?: continue
+      val pkg = notificationBucket(context, item) ?: continue
       val notice = item.notification ?: continue
       if (pkg == "android" || item.isOngoing || !item.isClearable) continue
       val summary = (notice.flags and Notification.FLAG_GROUP_SUMMARY) != 0

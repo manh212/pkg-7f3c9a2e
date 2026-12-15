@@ -45,7 +45,7 @@ class AiProviderFragment : TalkbackBaseFragment() {
   private val provider: AiProvider by lazy {
     AiProvider.of(arguments?.getString(ARG_PROVIDER)) ?: AiProvider.OTHER
   }
-  private val prefs by lazy { SharedPreferencesUtils.getSharedPreferences(requireContext()) }
+  private val prefs by lazy { SharedPreferencesUtils.getSharedPreferences(requireContext().applicationContext) }
 
   override fun getTitle(): CharSequence =
     getString(R.string.title_ai_provider_settings, getString(provider.label))
@@ -174,12 +174,13 @@ class AiProviderFragment : TalkbackBaseFragment() {
       .setView(padded(address))
       .setPositiveButton(R.string.gemini_api_key_save) { _, _ ->
         val text = address.text.toString().trim()
+        val ctx = context ?: return@setPositiveButton
         if (text.isNotEmpty() && !AiService.isValidAddress(text)) {
-          Toast.makeText(requireContext(), R.string.ai_service_address_invalid, Toast.LENGTH_LONG).show()
+          Toast.makeText(ctx, R.string.ai_service_address_invalid, Toast.LENGTH_LONG).show()
         } else {
           AiProvider.setOtherAddress(prefs, text)
           AiProvider.afterSetUpChanged(prefs, provider)
-          build()
+          if (isAdded) build()
         }
       }
       .setNegativeButton(android.R.string.cancel, null)

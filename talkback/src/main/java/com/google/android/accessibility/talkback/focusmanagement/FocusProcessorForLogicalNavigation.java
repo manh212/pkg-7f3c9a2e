@@ -7413,11 +7413,19 @@ public class FocusProcessorForLogicalNavigation {
       AccessibilityNodeInfoCompat currentFocus =
           accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
       final AutoScrollCallback autoScrollCallback = detachScrollCallback();
+      boolean pivotRecycledInScrolledList =
+          currentFocus != null
+              && autoScrollCallback.pivot != null
+              && !currentFocus.equals(autoScrollCallback.pivot)
+              && AccessibilityNodeInfoUtils.hasAncestor(currentFocus, scrolledNode)
+              && !autoScrollCallback.pivot.refresh();
       if (currentFocus == null
           || currentFocus.equals(autoScrollCallback.pivot)
-          || fellToContainer(currentFocus, scrolledNode, autoScrollCallback.pivot)) {
+          || fellToContainer(currentFocus, scrolledNode, autoScrollCallback.pivot)
+          || pivotRecycledInScrolledList) {
         // Prevent changing the focus if it has already been changed, e.g., by another actor.
-        // In the onAutoScrolled method, we will assign a new scrollCallback.
+        // If the pivot itself was recycled by the scrolled list (e.g., Facebook feed cards),
+        // continue auto-scroll resolution rather than abandoning focus on the recycled replacement.
         autoScrollCallback.onAutoScrolled(scrolledNode, eventId, scrollDeltaX, scrollDeltaY);
       } else {
         LogUtils.w(TAG, "Skip onAutoScrolled because currentFocus is assigned by another actor.");

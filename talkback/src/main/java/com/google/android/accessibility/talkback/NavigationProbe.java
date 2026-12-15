@@ -42,6 +42,8 @@ final class NavigationProbe {
   private final Handler main = new Handler(Looper.getMainLooper());
   private volatile int generation;
   private boolean waitingForWeb;
+  private int consecutiveWinTimeouts;
+  private long winBackoffUntilUptime;
 
   static String summary() {
     return "Window probes=" + windows + " confirmed=" + ready
@@ -171,8 +173,20 @@ final class NavigationProbe {
   void window(TalkBackService service, int previous, long started, EventId eventId) {
     cancel();
     if (previous < 0) return;
+    if (winBackoffUntilUptime > 0L && SystemClock.uptimeMillis() < winBackoffUntilUptime) {
+      return;
+    }
     windows.incrementAndGet();
     check(service, previous, started, eventId, generation, 0);
+  }
+
+  private void recordWinTimeout() {
+    winTimeout.incrementAndGet();
+    int timeouts = ++consecutiveWinTimeouts;
+    if (timeouts >= 3) {
+      long backoffMs = Math.min(30_000L, 5_000L * (timeouts - 2));
+      winBackoffUntilUptime = SystemClock.uptimeMillis() + backoffMs;
+    }
   }
 
   private void check(TalkBackService service, int previous, long started, EventId eventId,
@@ -182,7 +196,7 @@ final class NavigationProbe {
       return;
     }
     if (step == CHECKS_MS.length) {
-      winTimeout.incrementAndGet();
+      recordWinTimeout();
       return;
     }
     long delay = Math.max(0L, started + CHECKS_MS[step] - SystemClock.uptimeMillis());
@@ -193,7 +207,7 @@ final class NavigationProbe {
         return;
       }
       if (workerElapsed < 0 || workerElapsed >= 320) {
-        winTimeout.incrementAndGet();
+        recordWinTimeout();
         return;
       }
       int found = -1;
@@ -215,7 +229,7 @@ final class NavigationProbe {
           return;
         }
         if (mainElapsed < 0 || mainElapsed >= 350) {
-          winTimeout.incrementAndGet();
+          recordWinTimeout();
           return;
         }
         if (!service.probingWindow(previous)) {
@@ -224,6 +238,8 @@ final class NavigationProbe {
         }
         if (candidate >= 0) {
           if (service.confirmWindow(previous, candidate, started, eventId)) {
+            consecutiveWinTimeouts = 0;
+            winBackoffUntilUptime = 0L;
             ready.incrementAndGet();
             winConfirmTotalMs.addAndGet((int) Math.max(0L, SystemClock.uptimeMillis() - started));
             return;

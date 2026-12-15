@@ -917,6 +917,10 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     ensureWatchdogLocked()
   }
 
+  private var consecutiveMMapStalls = 0
+  private var lastMMapStallUptime = 0L
+  @Volatile private var mmapStallFallbackUntilUptime = 0L
+
   /** Schedules the stall watchdog if not already running. Called with [lock] held. */
   private fun ensureWatchdogLocked() {
     if (watchdog != null || released || broken) return
@@ -957,6 +961,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       }
       val stuckFor = now - lastWrite
       val extra = if (waking) WAKE_STUCK_MS else 0L
+      if (stuckFor <= WRITE_STUCK_MS + extra && now - lastMMapStallUptime > 15_000L) {
+        consecutiveMMapStalls = 0
+      }
       if (clips.isEmpty() && (streams.isEmpty() || held)) {
         if (inBlockingWrite && stuckFor > WRITE_STUCK_MS + extra && !remakeTrack) {
           remakeTrack = true
@@ -975,6 +982,22 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         giveUp()
       } else if (stuckFor > WRITE_STUCK_MS + extra && !remakeTrack) {
         // Android stopped taking audio on this track, such as after its output changed.
+        if (nativeOutput?.isMMapUsed == true) {
+          consecutiveMMapStalls++
+          lastMMapStallUptime = now
+          if (consecutiveMMapStalls >= 2) {
+            LogUtils.w(
+              TAG,
+              "AAudio MMAP stalled %d times in a row (%d ms); falling back dynamically to AudioTrack for 60s",
+              consecutiveMMapStalls,
+              stuckFor,
+            )
+            consecutiveMMapStalls = 0
+            mmapStallFallbackUntilUptime = now + 60_000L
+          }
+        } else {
+          consecutiveMMapStalls = 0
+        }
         LogUtils.w(TAG, "Track took no audio for %d ms, making a new one", stuckFor)
         remakeTrack = true
         interrupt(nativeOutput, track)
@@ -1496,6 +1519,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       (yieldedForExternalPlayback || isVeryFastAudioActive())) {
       yieldedForExternalPlayback = true
       aaudioStatus = "yielded_for_external_audio"
+    } else if (!manual && SystemClock.uptimeMillis() < mmapStallFallbackUntilUptime) {
+      aaudioStatus = "audiotrack_after_mmap_stalls"
     } else if (!manual && isHeadphoneOutputActive()) {
       aaudioStatus = "audiotrack_for_headphones"
     } else if (preferredAAudioProfile == NativeAAudioOutput.PROFILE_USE_AUDIOTRACK) {

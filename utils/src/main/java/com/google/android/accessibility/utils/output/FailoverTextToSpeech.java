@@ -2265,7 +2265,6 @@ public class FailoverTextToSpeech {
 
   public String navigationCacheSummary() {
     String state = !LatencyExperiments.preparePcm() ? "disabled by settings"
-        : VoiceProfiles.isProfileActive() || hasSelectedEngineVoice() ? "unavailable for selected voices"
         : lowLatencyPlayer() == null ? "requires local audio playback"
         : navigationPcmCache == null ? "waiting for eligible preparation" : "active";
     return "Navigation PCM availability: " + state + "\n"
@@ -2279,7 +2278,7 @@ public class FailoverTextToSpeech {
     // Performance.onPreparedSpeechWork is synchronized, so counting here — this runs on
     // the main thread — is thread-safe.
     if (!LatencyExperiments.preparePcm()) return;
-    if (!isReady() || VoiceProfiles.isProfileActive() || hasSelectedEngineVoice()
+    if (!isReady()
         || TextUtils.isEmpty(text) || ttsEngine == null) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREPARE_DROP_PCM_GATE);
       return;
@@ -2378,8 +2377,6 @@ public class FailoverTextToSpeech {
             && compressorSettings == null
             && ttsEngine != null
             && LatencyExperiments.preparePcm()
-            && !VoiceProfiles.isProfileActive()
-            && !hasSelectedEngineVoice()
             && (!(text instanceof android.text.Spanned spanned)
                 || spanned.getSpans(0, text.length(), TtsSpan.class).length == 0);
     if (pcmCacheEligible && cache == null) {
@@ -2405,7 +2402,8 @@ public class FailoverTextToSpeech {
         } catch (RuntimeException ignored) {
         }
       }
-      float[] prepared = cache.find(
+      // An unnamed voice must not reuse another profile's prepared speech.
+      float[] prepared = cacheVoiceName == null ? null : cache.find(
           text, ttsEngine, cacheLocale, bundle, player.getSampleRate(), chunkIndex, cacheVoiceName);
       Performance.getInstance().onNavigationPcmCacheResult(utteranceId, prepared != null);
       if (prepared != null) {

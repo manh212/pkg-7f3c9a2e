@@ -2459,7 +2459,8 @@ public class AccessibilityNodeInfoUtils {
                 || MessengerAccessibilityHelper.isGroupedCard(node)
                 || FacebookAccessibilityHelper.isGroupedCard(node)
                 || GrabAccessibilityHelper.isGroupedCard(node)
-                || BeAccessibilityHelper.isGroupedCard(node)))
+                || BeAccessibilityHelper.isGroupedCard(node)
+                || AppEnhancementPlugins.isGroupedCard(node)))
         || isActionableForAccessibility(node)
         || isAdjustableSlider(node);
   }
@@ -2484,7 +2485,8 @@ public class AccessibilityNodeInfoUtils {
                     || MessengerAccessibilityHelper.isGroupedCard(node)
                     || FacebookAccessibilityHelper.isGroupedCard(node)
                     || GrabAccessibilityHelper.isGroupedCard(node)
-                    || BeAccessibilityHelper.isGroupedCard(node)))
+                    || BeAccessibilityHelper.isGroupedCard(node)
+                    || AppEnhancementPlugins.isGroupedCard(node)))
             || isActionableForAccessibility(node)
             || isAdjustableSlider(node));
   }

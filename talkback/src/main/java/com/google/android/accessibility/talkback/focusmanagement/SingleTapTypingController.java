@@ -77,6 +77,15 @@ public class SingleTapTypingController {
     }
   }
 
+  /** Re-arms the keyboard passthrough region after the screen turns back on. */
+  public void onScreenInteractive() {
+    if (!enabled || paused || !explorationEnabled || !FeatureSupport.supportPassthrough()) {
+      return;
+    }
+    regionSet = false;
+    updateRegion();
+  }
+
   public void shutdown() {
     enabled = false;
     keyboardWindowPresentCallback = null;

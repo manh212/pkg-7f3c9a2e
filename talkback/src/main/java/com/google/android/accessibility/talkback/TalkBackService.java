@@ -901,6 +901,10 @@ public class TalkBackService extends AccessibilityServiceCompat
   // TYPE_TOUCH_INTERACTION_END will be considered as passthrough window.
   private final com.google.android.accessibility.talkback.volume.TouchVolumeState touchVolumeState =
       new com.google.android.accessibility.talkback.volume.TouchVolumeState();
+  private boolean touchInteractionActive;
+  private int pendingServiceFlagsMask;
+  private int pendingServiceFlagsValue;
+  private @Nullable CharSequence pendingPackageFlagsPackage;
 
   /**
    * The service flags that make Android set up touch exploration again when they change, ending
@@ -1464,9 +1468,11 @@ public class TalkBackService extends AccessibilityServiceCompat
       recordingFocusGuard.onTouchStart();
     }
     if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
+      touchInteractionActive = true;
       LatencyExperiments.onTouch(true);
       PerformanceHintHelper.onTouchInteractionStart();
     } else if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END) {
+      touchInteractionActive = false;
       LatencyExperiments.onTouch(false);
       if (eventFilter != null) {
         eventFilter.onTouchInteractionEnded();
@@ -1478,6 +1484,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (strict || backgroundEventGate == null
         || backgroundEventGate.onAccessibilityEvent(event, receivedAt)) {
       handleAccessibilityEvent(event, receivedAt);
+    }
+    if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END) {
+      flushPendingServiceFlags();
     }
   }
 
@@ -1589,7 +1598,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     int eventType = event.getEventType();
     if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         || eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
-      updatePackageSpecificServiceFlags(event.getPackageName());
+      updatePackageSpecificServiceFlags(event);
     }
     if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         || eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
@@ -2406,10 +2415,12 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   private void forgetTouchInteraction(String reason, boolean cancelKeyboard) {
+    touchInteractionActive = false;
     if (cancelKeyboard && accessibilityFocusInterpreter != null) {
       accessibilityFocusInterpreter.cancelDirectKeyboardTouch(SystemClock.uptimeMillis(), -1);
     }
     if (!touchVolumeState.isTouching()) {
+      flushPendingServiceFlags();
       return;
     }
     Log.i(TAG, "Touch interaction ended without its event: " + reason);
@@ -2418,6 +2429,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       processorVolumeStream.forgetTouchInteraction();
     }
     NotificationReader.onTouchEnded();
+    flushPendingServiceFlags();
   }
 
   /** Runs an action from the gesture catalog, as if it had been assigned to a gesture. */
@@ -3889,6 +3901,8 @@ public class TalkBackService extends AccessibilityServiceCompat
           if (!isInteractive) {
             // Android cancels the touch, which ends with no TYPE_TOUCH_INTERACTION_END.
             forgetTouchInteraction("screen off");
+          } else if (singleTapTypingController != null) {
+            singleTapTypingController.onScreenInteractive();
           }
           if (backTapCommands != null) {
             backTapCommands.onScreenChanged(isInteractive);
@@ -4301,6 +4315,26 @@ public class TalkBackService extends AccessibilityServiceCompat
    * Giỏ hàng, Tin nhắn) xuất hiện lại trong thứ tự vuốt trái/phải bình thường mà không làm nặng
    * cây trợ năng của các ứng dụng khác.
    */
+  private void updatePackageSpecificServiceFlags(@Nullable AccessibilityEvent event) {
+    if (event == null) {
+      return;
+    }
+    if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
+      AccessibilityNodeInfo source = event.getSource();
+      if (source != null) {
+        try {
+          AccessibilityWindowInfo win = source.getWindow();
+          if (win != null && win.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+            return;
+          }
+        } finally {
+          source.recycle();
+        }
+      }
+    }
+    updatePackageSpecificServiceFlags(event.getPackageName());
+  }
+
   private void updatePackageSpecificServiceFlags(@Nullable CharSequence packageName) {
     if (packageName == null
         || packageName.length() == 0
@@ -4317,6 +4351,11 @@ public class TalkBackService extends AccessibilityServiceCompat
     boolean wantIncludeNotImportant =
         com.google.android.accessibility.utils.ShopeeAccessibilityHelper.isShopeePackage(pkg)
             || com.google.android.accessibility.utils.ZaloAccessibilityHelper.isZaloPackage(pkg);
+    if (touchInteractionActive) {
+      // The last eligible window wins, even if it returns to the current setting.
+      pendingPackageFlagsPackage = pkg;
+      return;
+    }
     if (wantIncludeNotImportant == includeNotImportantViewsForPackage) {
       return;
     }
@@ -5770,6 +5809,23 @@ public class TalkBackService extends AccessibilityServiceCompat
     // 2. newValue is false and current value of the requested flags are all clear.
     boolean noChange = newValue ? ((info.flags & flags) == flags) : ((info.flags & flags) == 0);
     if (noChange) {
+      // A later request can undo a pending change before the finger lifts.
+      pendingServiceFlagsMask &= ~flags;
+      pendingServiceFlagsValue &= ~flags;
+      return;
+    }
+
+    // Never call setServiceInfo with TOUCH_EXPLORATION_SETUP_FLAGS while a finger is down:
+    // Android tears down TouchExplorer mid-touch and drops TYPE_TOUCH_INTERACTION_END, which
+    // cancels Mode 5 (SINGLE_TAP_TO_TYPE) on the first touch into the keyboard.
+    if (touchInteractionActive && (flags & TOUCH_EXPLORATION_SETUP_FLAGS) != 0) {
+      pendingServiceFlagsMask |= flags;
+      if (newValue) {
+        pendingServiceFlagsValue |= flags;
+      } else {
+        pendingServiceFlagsValue &= ~flags;
+      }
+      LogUtils.v(TAG, "Deferred service flag change 0x%X=%s until touch ends", flags, newValue);
       return;
     }
 
@@ -5785,6 +5841,31 @@ public class TalkBackService extends AccessibilityServiceCompat
       forgetTouchInteraction("touch exploration set up again");
     }
     updateExtendedGestures();
+  }
+
+  private void flushPendingServiceFlags() {
+    if (touchInteractionActive) {
+      return;
+    }
+    int mask = pendingServiceFlagsMask;
+    int value = pendingServiceFlagsValue;
+    pendingServiceFlagsMask = 0;
+    pendingServiceFlagsValue = 0;
+    if (mask != 0) {
+      int enableFlags = mask & value;
+      int disableFlags = mask & ~value;
+      if (enableFlags != 0) {
+        applyRequestedServiceFlag(enableFlags, true);
+      }
+      if (disableFlags != 0) {
+        applyRequestedServiceFlag(disableFlags, false);
+      }
+    }
+    CharSequence pendingPkg = pendingPackageFlagsPackage;
+    pendingPackageFlagsPackage = null;
+    if (pendingPkg != null) {
+      updatePackageSpecificServiceFlags(pendingPkg);
+    }
   }
 
   public boolean openSystemNotificationShade() {
