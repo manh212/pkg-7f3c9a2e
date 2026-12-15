@@ -48,16 +48,57 @@ class RoomSpeakerLayoutTest {
 
     @Test fun editorPlacesOnlyExplicitMonoOrStereoGeometryAndKeepsSavedGroups() {
         val listener = ListenerPose(x = 0f, y = 0f, z = 1.5f)
-        val mono = RoomSpeakerLayout.atListener(listener, RoomDimensions(), stereo = false)
-        assertEquals(1, mono.size)
-        assertFalse(mono.single().stereoLeft)
-        assertTrue(mono.single().y > listener.y)
-        val stereo = RoomSpeakerLayout.atListener(listener, RoomDimensions(), stereo = true)
+        val wall = WallObstacle(id = "divider", centerY = 0.5f)
+        val stereo = RoomSpeakerLayout.atListener(listener, RoomDimensions(), listOf(wall), stereo = true)
         assertEquals(2, stereo.size)
         assertTrue(stereo.first().stereoLeft)
         assertTrue(stereo.last().stereoRight)
-        assertTrue(stereo.first().x < stereo.last().x)
+        assertEquals(-1f, stereo.first().x, 1e-4f)
+        assertEquals(1f, stereo.last().x, 1e-4f)
+        stereo.forEach {
+            assertEquals(1.5f, it.y, 1e-4f)
+            assertEquals(listener.z, it.z, 1e-4f)
+            assertEquals(-180f, it.yaw, 1e-4f)
+        }
         val json = org.json.JSONArray().put(stereo.first().json()).put(stereo.last().json()).toString()
         assertEquals(stereo, RoomSpeakerLayouts.decode(json))
+    }
+
+    @Test fun newMonoUsesOriginalOrientationAndClampsAllRoomBoundaries() {
+        val room = RoomDimensions()
+        val east = ListenerPose(x = 0f, y = 0f, z = 1.65f, yawDeg = 90f)
+        val clear = RoomSpeakerLayout.atListener(east, room, emptyList(), stereo = false).single()
+        assertEquals(0.9f, clear.x, 1e-4f)
+        assertEquals(0f, clear.y, 1e-4f)
+        assertEquals(east.z, clear.z, 1e-4f)
+        assertEquals(-90f, clear.yaw, 1e-4f)
+        assertFalse(clear.stereoLeft || clear.stereoRight)
+
+        val nearEdge = east.copy(x = 2.7f, y = 3.7f, z = 3.15f, yawDeg = 45f)
+        val edge = RoomSpeakerLayout.atListener(nearEdge, room, emptyList(), stereo = false).single()
+        assertEquals(2.88f, edge.x, 1e-4f)
+        assertEquals(3.84f, edge.y, 1e-4f)
+        assertEquals(3.05f, edge.z, 1e-4f)
+
+        val low = east.copy(z = 0f)
+        assertEquals(0.15f, RoomSpeakerLayout.atListener(low, room, emptyList(), stereo = false).single().z, 1e-4f)
+    }
+
+    @Test fun newMonoStopsAtListenerWhenThinWallBlocksThePlacementPath() {
+        val room = RoomDimensions()
+        val listener = ListenerPose(x = 0.2f, y = 0f, z = 1.65f, yawDeg = 0f)
+        val wall = WallObstacle(id = "thin", centerY = 0.5f, thickness = 0.1f)
+        val blocked = RoomSpeakerLayout.atListener(listener, room, listOf(wall), stereo = false).single()
+        assertEquals(listener.x, blocked.x, 1e-4f)
+        assertEquals(listener.y, blocked.y, 1e-4f)
+        assertEquals(listener.z, blocked.z, 1e-4f)
+
+        val lowWall = wall.copy(centerZ = 0.5f, height = 1f)
+        val clear = RoomSpeakerLayout.atListener(listener, room, listOf(lowWall), stereo = false).single()
+        assertEquals(0.9f, clear.y, 1e-4f)
+
+        val saved = clear.copy(x = -0.4f, z = 1.25f, gain = 1.2f, radius = 0.45f, direction = 0.6f, solo = true)
+        val json = org.json.JSONArray().put(saved.json()).toString()
+        assertEquals(listOf(saved), RoomSpeakerLayouts.decode(json))
     }
 }

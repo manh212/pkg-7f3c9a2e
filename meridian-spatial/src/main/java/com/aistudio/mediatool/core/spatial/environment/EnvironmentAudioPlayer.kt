@@ -866,7 +866,7 @@ class EnvironmentAudioPlayer(
     ): Result<List<PlacedAudioDevice>> = withContext(Dispatchers.IO) {
         runCatching {
             check(layoutOnly)
-            registerEditableLayout(RoomSpeakerLayout.atListener(listenerPose, roomDims(), stereo), notify = true)
+            registerEditableLayout(RoomSpeakerLayout.atListener(listenerPose, roomDims(), roomPreset.walls, stereo), notify = true)
         }
     }
 

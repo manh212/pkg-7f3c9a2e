@@ -27,21 +27,28 @@ internal data class RoomSpeakerLayout(
     )
 
     companion object {
-        fun atListener(listener: ListenerPose, room: RoomDimensions, stereo: Boolean): List<RoomSpeakerLayout> {
+        fun atListener(
+            listener: ListenerPose,
+            room: RoomDimensions,
+            walls: List<WallObstacle>,
+            stereo: Boolean,
+        ): List<RoomSpeakerLayout> {
+            val yaw = ((listener.yawDeg + 180f) + 540f) % 360f - 180f
+            if (!stereo) {
+                val (x, y, z) = roomPositionInFrontOf(room, walls, listener, monoSpeakerOffsetM(room))
+                return listOf(RoomSpeakerLayout(x, y, z, yaw = yaw))
+            }
             val angle = Math.toRadians(listener.yawDeg.toDouble())
             val frontX = sin(angle).toFloat()
             val frontY = cos(angle).toFloat()
             val rightX = cos(angle).toFloat()
             val rightY = -sin(angle).toFloat()
             val smallSide = minOf(room.widthX, room.lengthY)
-            val forward = if (stereo) minOf(1.5f, smallSide * 0.28f).coerceAtLeast(0.6f)
-                else minOf(0.9f, smallSide * 0.22f).coerceAtLeast(0.45f)
-            val yaw = ((listener.yawDeg + 180f) + 540f) % 360f - 180f
+            val forward = minOf(1.5f, smallSide * 0.28f).coerceAtLeast(0.6f)
             fun speaker(side: Float, left: Boolean = false, right: Boolean = false) = RoomSpeakerLayout(
                 listener.x + frontX * forward + rightX * side, listener.y + frontY * forward + rightY * side,
                 listener.z, yaw = yaw, stereoLeft = left, stereoRight = right,
             )
-            if (!stereo) return listOf(speaker(0f))
             val span = minOf(1.0f, smallSide * 0.20f).coerceAtLeast(0.45f)
             return listOf(speaker(-span, left = true), speaker(span, right = true))
         }

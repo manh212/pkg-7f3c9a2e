@@ -83,7 +83,7 @@ internal class RoomQueueEngine(
         preset = selected
         val saved = EnvironmentRoomPreferences.load(app)
         val dims = RoomDimensions(selected.widthX, selected.lengthY, selected.heightZ)
-        val listener = findSafeListenerSpawnPose(dims, selected.walls, 1.4f)
+        val listener = findSafeListenerSpawnPose(dims, selected.walls)
         DiagnosticLogger.info(
             "RoomQueueEngine", "open_start",
             fields = mapOf(

@@ -177,6 +177,7 @@ class AcousticEnvironmentModelsTest {
         val openSpawn = findSafeListenerSpawnPose(room, emptyList())
         assertEquals(0f, openSpawn.x, 1e-4f)
         assertEquals(0f, openSpawn.y, 1e-4f)
+        assertEquals(1.65f, openSpawn.z, 1e-4f)
 
         val centerWall = WallObstacle(
             id = "w_center",
@@ -198,6 +199,21 @@ class AcousticEnvironmentModelsTest {
         )
         assertTrue(shifted.x in -room.widthX * 0.5f..room.widthX * 0.5f)
         assertTrue(shifted.y in -room.lengthY * 0.5f..room.lengthY * 0.5f)
+        assertEquals(1.65f, shifted.z, 1e-4f)
+    }
+
+    @Test
+    fun spawnChecksWallsAtOriginalEarHeightAndRespectsCeiling() {
+        val room = RoomDimensions(widthX = 4f, lengthY = 5f, heightZ = 2f)
+        val lowWall = WallObstacle(id = "low", centerZ = 0.75f, height = 1.5f)
+        val original = findSafeListenerSpawnPose(room, listOf(lowWall))
+        assertEquals(1.65f, original.z, 1e-4f)
+        assertEquals(0f, original.x, 1e-4f)
+        assertEquals(0f, original.y, 1e-4f)
+
+        val lower = findSafeListenerSpawnPose(room, listOf(lowWall), preferredZ = 1.4f)
+        assertEquals(-0.75f, lower.y, 1e-4f)
+        assertEquals(1.75f, findSafeListenerSpawnPose(room, emptyList(), preferredZ = 3f).z, 1e-4f)
     }
 
     @Test

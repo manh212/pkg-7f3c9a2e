@@ -114,6 +114,8 @@ import com.aistudio.mediatool.core.spatial.environment.SavedEnvironmentPreset
 import com.aistudio.mediatool.core.spatial.environment.findCollidingWallObstacleSegment
 import com.aistudio.mediatool.core.spatial.environment.findSafeListenerSpawnPose
 import com.aistudio.mediatool.core.spatial.environment.findSafeStandPoseNearSource
+import com.aistudio.mediatool.core.spatial.environment.monoSpeakerOffsetM
+import com.aistudio.mediatool.core.spatial.environment.roomPositionInFrontOf
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
@@ -428,9 +430,8 @@ private fun EnvironmentEditor(
         performanceWarning?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
 
-    val startZ = remember(roomDims) { 1.65f.coerceIn(0.4f, roomDims.heightZ - 0.25f) }
     var listenerPose by remember(safePreset.id) {
-        mutableStateOf(musicSession?.listenerPose ?: findSafeListenerSpawnPose(roomDims, safePreset.walls, startZ))
+        mutableStateOf(musicSession?.listenerPose ?: findSafeListenerSpawnPose(roomDims, safePreset.walls))
     }
     SideEffect { musicSession?.listenerPose = listenerPose }
     var musicMode by remember(musicSession) { mutableStateOf(musicSession?.mode ?: RoomMusicMode.EDIT) }
@@ -540,31 +541,8 @@ private fun EnvironmentEditor(
         pitchDeg = hPitch.coerceIn(-85f, 85f),
     )
 
-    fun positionInFrontOf(pose: ListenerPose, distanceM: Float): Triple<Float, Float, Float> {
-        val yawRad = Math.toRadians(pose.yawDeg.toDouble())
-        val fwdX = sin(yawRad).toFloat()
-        val fwdY = cos(yawRad).toFloat()
-        val halfX = roomDims.widthX * 0.48f
-        val halfY = roomDims.lengthY * 0.48f
-        val targetX = (pose.x + fwdX * distanceM).coerceIn(-halfX, halfX)
-        val targetY = (pose.y + fwdY * distanceM).coerceIn(-halfY, halfY)
-        val targetZ = pose.z.coerceIn(0.15f, roomDims.heightZ - 0.15f)
-        val blocked = findCollidingWallObstacleSegment(
-            walls = safePreset.walls,
-            fromX = pose.x,
-            fromY = pose.y,
-            fromZ = pose.z,
-            toX = targetX,
-            toY = targetY,
-            toZ = targetZ,
-            listenerRadiusM = 0.12f,
-        )
-        return if (blocked != null) {
-            Triple(pose.x, pose.y, targetZ)
-        } else {
-            Triple(targetX, targetY, targetZ)
-        }
-    }
+    fun positionInFrontOf(pose: ListenerPose, distanceM: Float): Triple<Float, Float, Float> =
+        roomPositionInFrontOf(roomDims, safePreset.walls, pose, distanceM)
 
     fun syncHeldSpeakerWithPose(pose: ListenerPose) {
         val heldId = heldDeviceId ?: return
@@ -812,7 +790,7 @@ private fun EnvironmentEditor(
                     speak(err.message ?: "Không nạp được cặp loa Stereo.")
                 }
             } else {
-                val frontDist = minOf(0.9f, minOf(roomDims.widthX, roomDims.lengthY) * 0.22f).coerceAtLeast(0.45f)
+                val frontDist = monoSpeakerOffsetM(roomDims)
                 val (placeX, placeY, placeZ) = positionInFrontOf(pos, frontDist)
                 val speakerYaw = ((pos.yawDeg + 180f) + 540f) % 360f - 180f
                 val result = player.addDeviceAt(
@@ -2171,7 +2149,7 @@ private fun EnvironmentEditor(
             }
 
             EnvironmentRoomAction.RESET_LISTENER_POSITION -> {
-                val resetPose = findSafeListenerSpawnPose(roomDims, safePreset.walls, startZ)
+                val resetPose = findSafeListenerSpawnPose(roomDims, safePreset.walls)
                 listenerPose = resetPose
                 val effNext = effectiveListenerPose(resetPose)
                 player.updateListenerPose(effNext)

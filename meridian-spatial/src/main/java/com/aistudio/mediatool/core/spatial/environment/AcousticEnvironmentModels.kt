@@ -484,6 +484,40 @@ fun findCollidingWallObstacleSegment(
     return bestHit
 }
 
+internal fun roomPositionInFrontOf(
+    room: RoomDimensions,
+    walls: List<WallObstacle>,
+    pose: ListenerPose,
+    distanceM: Float,
+): Triple<Float, Float, Float> {
+    val yawRad = Math.toRadians(pose.yawDeg.toDouble())
+    val fwdX = sin(yawRad).toFloat()
+    val fwdY = cos(yawRad).toFloat()
+    val halfX = room.widthX * 0.48f
+    val halfY = room.lengthY * 0.48f
+    val targetX = (pose.x + fwdX * distanceM).coerceIn(-halfX, halfX)
+    val targetY = (pose.y + fwdY * distanceM).coerceIn(-halfY, halfY)
+    val targetZ = pose.z.coerceIn(0.15f, room.heightZ - 0.15f)
+    val blocked = findCollidingWallObstacleSegment(
+        walls = walls,
+        fromX = pose.x,
+        fromY = pose.y,
+        fromZ = pose.z,
+        toX = targetX,
+        toY = targetY,
+        toZ = targetZ,
+        listenerRadiusM = 0.12f,
+    )
+    return if (blocked != null) {
+        Triple(pose.x, pose.y, targetZ)
+    } else {
+        Triple(targetX, targetY, targetZ)
+    }
+}
+
+internal fun monoSpeakerOffsetM(room: RoomDimensions): Float =
+    minOf(0.9f, minOf(room.widthX, room.lengthY) * 0.22f).coerceAtLeast(0.45f)
+
 fun findSafeListenerSpawnPose(
     room: RoomDimensions,
     walls: List<WallObstacle>,
