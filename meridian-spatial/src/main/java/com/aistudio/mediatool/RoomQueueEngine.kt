@@ -4,7 +4,6 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.net.Uri
 import com.aistudio.mediatool.core.spatial.SoundstageConfig
-import com.aistudio.mediatool.core.spatial.headphoneEqCacheKey
 import com.aistudio.mediatool.core.spatial.resolveHeadphoneEq
 import com.aistudio.mediatool.core.spatial.environment.EnvironmentAudioPlayer
 import com.aistudio.mediatool.core.spatial.environment.EnvironmentPresetStore
@@ -106,7 +105,7 @@ internal class RoomQueueEngine(
     fun update(config: SoundstageConfig) {
         val old = this.config
         this.config = config
-        if (config.headphoneEqCacheKey() != old.headphoneEqCacheKey()) {
+        if (config.originalEqCacheKey != old.originalEqCacheKey) {
             player?.updateHeadphoneEq(config.resolveHeadphoneEq())
         }
     }
