@@ -112,6 +112,10 @@ import com.aistudio.mediatool.core.spatial.environment.GesturePoint
 import com.aistudio.mediatool.core.spatial.environment.ListenerPose
 import com.aistudio.mediatool.core.spatial.environment.RoomDimensions
 import com.aistudio.mediatool.core.spatial.environment.SavedEnvironmentPreset
+import com.aistudio.mediatool.core.spatial.environment.EnvironmentPresetStore
+import com.aistudio.mediatool.core.spatial.environment.RoomSpeakerLayout
+import com.aistudio.mediatool.core.spatial.environment.SpeakerType
+import com.aistudio.mediatool.core.spatial.environment.WallObstacle
 import com.aistudio.mediatool.core.spatial.environment.findCollidingWallObstacleSegment
 import com.aistudio.mediatool.core.spatial.environment.findSafeListenerSpawnPose
 import com.aistudio.mediatool.core.spatial.environment.findSafeStandPoseNearSource
@@ -1596,6 +1600,18 @@ private fun EnvironmentEditor(
         }
     }
 
+    val roomMaterialAdvancedItems = listOf(
+        RoomEditorItem.ABSORPTION_LOW,
+        RoomEditorItem.ABSORPTION_MID,
+        RoomEditorItem.ABSORPTION_HIGH,
+        RoomEditorItem.SCATTERING,
+        RoomEditorItem.TRANSMISSION_LOW,
+        RoomEditorItem.TRANSMISSION_MID,
+        RoomEditorItem.TRANSMISSION_HIGH,
+        RoomEditorItem.RESET_MATERIAL_COEFFS,
+        RoomEditorItem.HELP,
+    )
+
     fun handleRoomEditorActivate(item: RoomEditorItem) {
         when (item) {
             RoomEditorItem.CEILING_TOGGLE -> handleRoomEditorAdjust(item, isUp = true)
@@ -1907,18 +1923,6 @@ private fun EnvironmentEditor(
         RoomEditorItem.MATERIAL_ADVANCED,
         RoomEditorItem.HELP,
     )
-    val roomMaterialAdvancedItems = listOf(
-        RoomEditorItem.ABSORPTION_LOW,
-        RoomEditorItem.ABSORPTION_MID,
-        RoomEditorItem.ABSORPTION_HIGH,
-        RoomEditorItem.SCATTERING,
-        RoomEditorItem.TRANSMISSION_LOW,
-        RoomEditorItem.TRANSMISSION_MID,
-        RoomEditorItem.TRANSMISSION_HIGH,
-        RoomEditorItem.RESET_MATERIAL_COEFFS,
-        RoomEditorItem.HELP,
-    )
-
     fun handleSpeakerDetailAdjust(dev: EnvironmentAudioPlayer.PlacedAudioDevice, item: SpeakerControlItem, isUp: Boolean) {
         deleteConfirmArmedForId = null
         val sign = if (isUp) 1f else -1f
