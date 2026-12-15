@@ -84,6 +84,7 @@ JNIEXPORT jboolean JNICALL Java_com_google_android_accessibility_luamemory_LuaMe
     JNIEnv *env, jclass clazz, jlong handle, jboolean enforced) {
   Budget *budget = (Budget *)(intptr_t)handle;
   if (budget == NULL) return JNI_FALSE;
+  if (enforced == JNI_TRUE && !meridian_guard_is_ok()) return JNI_FALSE;
   jboolean was = budget->enforced ? JNI_TRUE : JNI_FALSE;
   budget->enforced = enforced == JNI_TRUE;
   return was;

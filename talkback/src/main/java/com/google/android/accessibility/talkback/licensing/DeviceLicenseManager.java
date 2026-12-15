@@ -1,7 +1,6 @@
 package com.google.android.accessibility.talkback.licensing;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.Build;
 import android.os.SystemClock;
 import android.provider.Settings;
 import androidx.core.os.UserManagerCompat;
@@ -42,7 +41,15 @@ public final class DeviceLicenseManager {
   private static final String STATE_REVOKED = EndpointCodec.decode("oZdnXyQL6Q", 211);
   private static final String STATE_SUSPENDED = EndpointCodec.decode("rItuTD4U_d2z", 223);
   private static final String KIND_TRIAL = EndpointCodec.decode("kXZKIw0", 229);
-  private static final String ROBO_FP = EndpointCodec.decode("nWFPIwfvyryVb0Y", 239);
+  private static final String STATE_ACTIVE_ENC = "pId3SzcF";
+  private static final long NONCE_PUBKEY = 0x1F4A8C2E9B71D305L;
+  private static final long EXPECTED_PUBKEY_MASK = 0xC0D495C41388E291L;
+  private static final long NONCE_STATE = 0x6C29E517A403B8D1L;
+  private static final long EXPECTED_STATE_MASK = 0xEE07AD90EF765E3DL;
+  private static final long NONCE_LICENSE = 0x3A7F19C4E8205B6DL;
+  private static final long EXPECTED_LICENSE_MASK = 0xDE6483D944D4D69FL;
+  private static final long NONCE_FEATURE = 0x71E204B9C658AD3FL;
+  private static final long EXPECTED_FEATURE_MASK = 0x37EFA912E7A34D71L;
 
   private static final long INTEGRITY_REFRESH_MS = 45_000L;
   private static final ExecutorService INTEGRITY_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
@@ -72,23 +79,28 @@ public final class DeviceLicenseManager {
     return encoded == null || encoded.isEmpty() ? "" : EndpointCodec.decode(encoded, 149);
   }
 
-  public static boolean recoveryConfigured() {
-    return recoveryPublicKey().startsWith(PUB_PREFIX);
+  private static String verifiedRecoveryPublicKey() {
+    String encoded = BuildConfig.SANDFLY_RECOVERY_PUBLIC_KEY_ENC;
+    if (encoded == null || encoded.isEmpty() || !LuaMemory.INSTANCE.isAvailable()) return "";
+    int seed = (149 ^ (int) ((LuaMemory.deriveRuntimeMask(NONCE_PUBKEY) ^ EXPECTED_PUBKEY_MASK) & 0xFFL)) & 0xFF;
+    return EndpointCodec.decode(encoded, seed);
   }
 
-  private static boolean isUnitTestRuntime() {
-    return ROBO_FP.equalsIgnoreCase(Build.FINGERPRINT);
+  private static String derivedActiveState() {
+    if (!LuaMemory.INSTANCE.isAvailable()) return "";
+    int seed = (197 ^ (int) ((LuaMemory.deriveRuntimeMask(NONCE_STATE) ^ EXPECTED_STATE_MASK) & 0xFFL)) & 0xFF;
+    return EndpointCodec.decode(STATE_ACTIVE_ENC, seed);
+  }
+
+  public static boolean recoveryConfigured() {
+    return recoveryPublicKey().startsWith(PUB_PREFIX);
   }
 
   private static boolean evaluateRuntimeIntegritySync(Context context) {
     if (!configured()) return false;
     if (ApkSignatureVerifier.runtimeSeal(context) != ApkSignatureVerifier.SEAL_OK) return false;
-    if (LuaMemory.INSTANCE.isAvailable()) {
-      if (LuaMemory.runtimeEnvStatus() != 0x3E7B1D49) return false;
-    } else if (!isUnitTestRuntime()) {
-      return false;
-    }
-    return true;
+    if (!LuaMemory.INSTANCE.isAvailable()) return false;
+    return LuaMemory.runtimeEnvStatus() == 0x3E7B1D49;
   }
 
   private static void scheduleIntegrityRefresh(Context context) {
@@ -109,9 +121,6 @@ public final class DeviceLicenseManager {
   }
 
   public static boolean verifyRuntimeIntegrity(Context context) {
-    if (isUnitTestRuntime()) {
-      return !configured() || evaluateRuntimeIntegritySync(context);
-    }
     if (!configured()) return false;
     int state = cachedIntegrityState;
     long now = SystemClock.elapsedRealtime();
@@ -121,12 +130,31 @@ public final class DeviceLicenseManager {
     return state >= 0;
   }
 
+  public static long integrityGateToken(Context context, long nonce) {
+    long mask = LuaMemory.deriveRuntimeMask(nonce);
+    if (!verifyRuntimeIntegrity(context)) {
+      return mask ^ 0x55AA55AA55AA55AAL;
+    }
+    return mask;
+  }
+
+  public static long runtimeGateToken(Context context, long nonce) {
+    long mask = LuaMemory.deriveRuntimeMask(nonce);
+    if (restricted(context)) {
+      return mask ^ 0x33CC33CC33CC33CCL;
+    }
+    if (!verifyRuntimeIntegrity(context)) {
+      return mask ^ 0x55AA55AA55AA55AAL;
+    }
+    return mask;
+  }
+
   public static String recoveryRequest(Context context) throws Exception {
     return RecoveryProtocol.request(context.getPackageName(),
         Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID));
   }
   public static void prepareDirectBoot(Context context) {
-    if (!isUnitTestRuntime() && configured()) {
+    if (configured()) {
       scheduleIntegrityRefresh(context);
     }
     if (!UserManagerCompat.isUserUnlocked(context)) return;
@@ -333,12 +361,6 @@ public final class DeviceLicenseManager {
 
   public static boolean restricted(Context context) {
     if (!configured()) return true;
-    if (isUnitTestRuntime()) {
-      boolean blocked = evaluateRestrictionSync(context);
-      lastRestriction = blocked;
-      lastRestrictionCheck = SystemClock.elapsedRealtime();
-      return blocked;
-    }
     long now = SystemClock.elapsedRealtime();
     long checkedAt = lastRestrictionCheck;
     if (checkedAt >= 0) {
@@ -366,9 +388,12 @@ public final class DeviceLicenseManager {
     try {
       prefs(context);
       if (!recoveryConfigured() || !ApkSignatureVerifier.isOfficial(context)
-          || !recentlyVerified(context)) return false;
+          || !recentlyVerified(context)
+          || LuaMemory.deriveRuntimeMask(NONCE_LICENSE) != EXPECTED_LICENSE_MASK) return false;
       LicensePolicy online = policy(context);
-      return online != null && online.active(policyTime(context, online));
+      return online != null
+          && derivedActiveState().equals(online.state)
+          && online.active(policyTime(context, online));
     } catch (Exception error) {
       return false;
     }
@@ -383,7 +408,7 @@ public final class DeviceLicenseManager {
     }
     String request = recoveryRequest(context);
     String cached = prefs(context).getString(KEY_POLICY, "");
-    String pubKey = recoveryPublicKey();
+    String pubKey = verifiedRecoveryPublicKey();
     LicensePolicy next = LicensePolicy.verify(request, license,
         RecoveryProtocol.publicKey(pubKey));
     LicensePolicy old = null;
@@ -416,7 +441,7 @@ public final class DeviceLicenseManager {
     CachedPolicy cached = verifiedPolicy;
     if (cached != null && cached.token.equals(token) && cached.request.equals(request)) return cached.policy;
     LicensePolicy policy = LicensePolicy.verify(request, token,
-        RecoveryProtocol.publicKey(recoveryPublicKey()));
+        RecoveryProtocol.publicKey(verifiedRecoveryPublicKey()));
     verifiedPolicy = new CachedPolicy(token, request, policy);
     return policy;
   }
@@ -441,9 +466,12 @@ public final class DeviceLicenseManager {
   public static boolean allows(Context context, String feature) {
     if (!LicensePolicy.FEATURES.contains(feature) || !recoveryConfigured()) return false;
     try {
-      if (!recentlyVerified(context) || !ApkSignatureVerifier.isOfficial(context)) return false;
+      if (!recentlyVerified(context) || !ApkSignatureVerifier.isOfficial(context)
+          || LuaMemory.deriveRuntimeMask(NONCE_FEATURE) != EXPECTED_FEATURE_MASK) return false;
       LicensePolicy online = policy(context);
-      return online != null && online.allows(feature, policyTime(context, online));
+      return online != null
+          && derivedActiveState().equals(online.state)
+          && online.allows(feature, policyTime(context, online));
     } catch (Exception error) {
       return false;
     }

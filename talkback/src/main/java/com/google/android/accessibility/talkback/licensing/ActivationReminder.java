@@ -51,7 +51,7 @@ public final class ActivationReminder {
               stopCountdown();
               return;
             }
-            if (!DeviceLicenseManager.verifyRuntimeIntegrity(service)) {
+            if (DeviceLicenseManager.integrityGateToken(service, 0x4D83A1F629C07E5BL) != 0x256E851CDF0DE5C7L) {
               stopCountdown();
               serviceRef.clear();
               try {

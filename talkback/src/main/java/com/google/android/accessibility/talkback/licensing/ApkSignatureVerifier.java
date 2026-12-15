@@ -8,14 +8,12 @@ import android.content.pm.SigningInfo;
 import android.os.Build;
 import com.google.android.accessibility.luamemory.LuaMemory;
 import com.google.android.accessibility.talkback.BuildConfig;
-import io.meridian.licensing.EndpointCodec;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
 final class ApkSignatureVerifier {
   static final int SEAL_OK = 0x5A3C9E17;
   private static final int SEAL_FAILED = -1;
-  private static final String ROBO_FP = EndpointCodec.decode("nWFPIwfvyryVb0Y", 239);
 
   // XOR-masked official signing certificate SHA-256 digest (no plaintext hex in DEX).
   private static final byte[] MASKED_CERT_SHA256 = new byte[] {
@@ -66,14 +64,13 @@ final class ApkSignatureVerifier {
         verifiedSeal = SEAL_FAILED;
         return 0;
       }
-      if (LuaMemory.INSTANCE.isAvailable()) {
-        int nativeSeal = LuaMemory.verifyRuntimeSeal(context.getPackageName(), certBytes);
-        if (nativeSeal != SEAL_OK) {
-          return 0;
-        }
-      } else if (!ROBO_FP.equalsIgnoreCase(Build.FINGERPRINT)) {
-        // Reject if libsandfly_lua_memory.so was stripped/deleted from the APK on a real device.
+      if (!LuaMemory.INSTANCE.isAvailable()) {
+        // Reject if libsandfly_lua_memory.so was stripped/deleted from the APK.
         verifiedSeal = SEAL_FAILED;
+        return 0;
+      }
+      int nativeSeal = LuaMemory.verifyRuntimeSeal(context.getPackageName(), certBytes);
+      if (nativeSeal != SEAL_OK) {
         return 0;
       }
       verifiedSeal = SEAL_OK;

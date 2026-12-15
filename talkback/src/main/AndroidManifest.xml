@@ -1008,6 +1008,29 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name="com.google.android.accessibility.talkback.appstore.MusicOpenActivity"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Meridian Music"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter android:label="Meridian Music">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter android:label="Meridian Music">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- Universal proxy components for future Meridian .mpk plugins -->
         <activity
             android:name="com.google.android.accessibility.talkback.appstore.PluginProxyActivity"

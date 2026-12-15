@@ -50,6 +50,7 @@ object AssistantToolRouter {
     val hasSms = context == null || PluginManager.isInstalled(context, "meridian_sms")
     val hasPhone = context == null || PluginManager.isInstalled(context, "meridian_phone")
     val hasFileManager = context == null || PluginManager.isInstalled(context, "meridian_file_manager")
+    val hasMusic = context == null || PluginManager.isInstalled(context, "meridian_music")
     val hasCasio = context != null && PluginManager.isInstalled(context, "casio_calculator")
     val hasLauncher = context == null || PluginManager.isInstalled(context, "meridian_launcher")
     val hasBraille = context == null || PluginManager.isInstalled(context, "braille_keyboard")
@@ -57,6 +58,9 @@ object AssistantToolRouter {
 
     if (hasRadio) {
       routeRadio(raw, clean)?.let { return it }
+    }
+    if (hasMusic) {
+      routeMusic(clean)?.let { return it }
     }
 
     if (hasSms) {
@@ -100,6 +104,103 @@ object AssistantToolRouter {
       "ve\\s+te\\s+ve|ve\\s+o\\s+ve|ve\\s+o\\s+hat|hat\\s+te\\s+ve|ve\\s+te\\s+xe|" +
       "giao\\s+thong|(?:dai\\s+)?tieng\\s+noi\\s+viet\\s+nam|truyen\\s+hinh\\s+vinh\\s+long|bong\\s+da\\s+tv|the\\s+thao\\s+tv)(?![a-z0-9])"
   )
+
+
+  private fun routeMusic(clean: String): Route? {
+    if (multiStepConnector.containsMatchIn(clean)) return null
+    if (clean == "mo meridian music" || clean == "mo trinh phat nhac" || clean == "mo ung dung nghe nhac" || clean == "mo nhac meridian") {
+      return Route.DirectCall("tool:meridian_music/music_open", JSONObject())
+    }
+    if (clean == "tam dung nhac" || clean == "dung tam nhac") {
+      return Route.DirectCall("tool:meridian_music/music_play_pause", JSONObject().put("action", "pause"))
+    }
+    if (clean == "tiep tuc phat nhac" || clean == "phat tiep nhac") {
+      return Route.DirectCall("tool:meridian_music/music_play_pause", JSONObject().put("action", "play"))
+    }
+    if (clean == "phat tam dung nhac") {
+      return Route.DirectCall("tool:meridian_music/music_play_pause", JSONObject().put("action", "toggle"))
+    }
+    if (clean == "bai hat tiep theo" || clean == "bai nhac tiep theo" || clean == "chuyen bai tiep theo") {
+      return Route.DirectCall("tool:meridian_music/music_next", JSONObject())
+    }
+    if (clean == "bai hat truoc" || clean == "bai nhac truoc" || clean == "quay lai bai truoc") {
+      return Route.DirectCall("tool:meridian_music/music_previous", JSONObject())
+    }
+    if (clean == "dung phat nhac" || clean == "tat nhac") {
+      return Route.DirectCall("tool:meridian_music/music_stop", JSONObject())
+    }
+    if (clean == "dang phat bai gi" || clean == "dang nghe bai gi" || clean == "dang phat bai hat gi") {
+      return Route.DirectCall("tool:meridian_music/music_now_playing", JSONObject())
+    }
+    if (clean == "danh dau vi tri nhac" || clean == "them dau trang nhac" || clean == "danh dau bai hat") {
+      return Route.DirectCall("tool:meridian_music/music_add_bookmark", JSONObject())
+    }
+    if (clean == "doc dau trang nhac" || clean == "danh sach dau trang nhac" || clean == "xem dau trang nhac") {
+      return Route.DirectCall("tool:meridian_music/music_list_bookmarks", JSONObject())
+    }
+    if (clean == "dau trang nhac tiep theo" || clean == "nhay toi dau trang tiep theo") {
+      return Route.DirectCall("tool:meridian_music/music_jump_bookmark", JSONObject().put("direction", "next"))
+    }
+    if (clean == "dau trang nhac truoc" || clean == "quay lai dau trang truoc") {
+      return Route.DirectCall("tool:meridian_music/music_jump_bookmark", JSONObject().put("direction", "prev"))
+    }
+    if (clean == "phat nhac yeu thich" || clean == "mo nhac yeu thich" || clean == "phat danh sach yeu thich") {
+      return Route.DirectCall("tool:meridian_music/music_play_favorites", JSONObject())
+    }
+    if (clean == "phat tiep bai gan nhat" || clean == "mo bai nghe gan day") {
+      return Route.DirectCall("tool:meridian_music/music_resume_last", JSONObject())
+    }
+    if (clean == "huy hen gio tat nhac" || clean == "tat hen gio nhac") {
+      return Route.DirectCall("tool:meridian_music/music_sleep_timer", JSONObject().put("minutes", 0))
+    }
+    Regex("^(?:hen\\s+gio\\s+tat\\s+nhac|tat\\s+nhac\\s+sau)\\s+(\\d+)\\s+phut$").matchEntire(clean)?.let { m ->
+      val mins = m.groupValues[1].toIntOrNull()
+      if (mins != null && mins > 0) {
+        return Route.DirectCall("tool:meridian_music/music_sleep_timer", JSONObject().put("minutes", mins))
+      }
+    }
+    Regex("^tua\\s+(toi|nhanh|lui|lai)\\s+(\\d+)\\s+giay(?:\\s+nhac)?$").matchEntire(clean)?.let { m ->
+      val sec = m.groupValues[2].toIntOrNull()
+      if (sec != null && sec > 0) {
+        val signed = if (m.groupValues[1] == "lui" || m.groupValues[1] == "lai") -sec else sec
+        return Route.DirectCall("tool:meridian_music/music_seek", JSONObject().put("seconds", signed).put("mode", "relative"))
+      }
+    }
+    if (clean == "tua toi nhac" || clean == "tua nhanh nhac") {
+      return Route.DirectCall("tool:meridian_music/music_seek", JSONObject().put("seconds", 15).put("mode", "relative"))
+    }
+    if (clean == "tua lui nhac" || clean == "tua lai nhac") {
+      return Route.DirectCall("tool:meridian_music/music_seek", JSONObject().put("seconds", -15).put("mode", "relative"))
+    }
+    if (clean == "toc do nhac binh thuong" || clean == "dat toc do nhac 1x") {
+      return Route.DirectCall("tool:meridian_music/music_set_speed", JSONObject().put("speed", 1.0))
+    }
+    if (clean == "cao do nhac binh thuong" || clean == "dat cao do nhac 1x") {
+      return Route.DirectCall("tool:meridian_music/music_set_pitch", JSONObject().put("pitch", 1.0))
+    }
+    if (clean == "bat phong am thanh 3d" || clean == "bat san khau 3d") {
+      return Route.DirectCall("tool:meridian_music/music_set_soundstage", JSONObject().put("enabled", true))
+    }
+    if (clean == "tat phong am thanh 3d" || clean == "tat san khau 3d") {
+      return Route.DirectCall("tool:meridian_music/music_set_soundstage", JSONObject().put("enabled", false))
+    }
+    if (clean == "bat san khau da lop" || clean == "bat san khau da lop 3d") {
+      return Route.DirectCall("tool:meridian_music/music_set_soundstage", JSONObject().put("enabled", true).put("mode", "multi"))
+    }
+    if (clean == "phong thu wdr" || clean == "bat phong thu wdr") {
+      return Route.DirectCall("tool:meridian_music/music_set_soundstage", JSONObject().put("enabled", true).put("brir", "wdr"))
+    }
+    if (clean == "phong hoa nhac" || clean == "bat phong hoa nhac") {
+      return Route.DirectCall("tool:meridian_music/music_set_soundstage", JSONObject().put("enabled", true).put("room", "concert").put("brir", "none"))
+    }
+    if (clean == "bat bu tai nghe harman" || clean == "bu tai nghe harman") {
+      return Route.DirectCall("tool:meridian_music/music_set_soundstage", JSONObject().put("headphone_eq", "harman"))
+    }
+    if (clean == "tat bu tai nghe") {
+      return Route.DirectCall("tool:meridian_music/music_set_soundstage", JSONObject().put("headphone_eq", "off"))
+    }
+    return null
+  }
 
   private fun routeRadio(raw: String, clean: String): Route? {
     if (multiStepConnector.containsMatchIn(clean) &&

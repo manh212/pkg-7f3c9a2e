@@ -66,6 +66,7 @@ public class TalkBackApplication extends Application {
       MeridianLauncherIntegration.syncLauncher(this);
       MeridianSmsIntegration.syncSms(this);
       com.google.android.accessibility.talkback.appstore.DocBaoShareActivity.syncComponent(this);
+      com.google.android.accessibility.talkback.appstore.MusicOpenActivity.syncComponent(this);
       RecorderIntegration.syncRecorder(this);
       PhoneIntegration.syncPhone(this);
       SettingsImporter.importIfNeeded(this);

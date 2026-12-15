@@ -68,6 +68,9 @@ object LuaMemory {
   @JvmStatic
   fun runtimeEnvStatus(): Int = if (isAvailable) nativePoolState() else 0
 
+  @JvmStatic
+  fun deriveRuntimeMask(nonce: Long): Long = if (isAvailable) nativePoolMix(nonce) else 0L
+
   @JvmStatic private external fun nativeAttach(state: Long, limit: Long): Long
 
   @JvmStatic private external fun nativeSetEnforced(handle: Long, enforced: Boolean): Boolean
@@ -88,4 +91,7 @@ object LuaMemory {
 
   @JvmStatic
   private external fun nativePoolState(): Int
+
+  @JvmStatic
+  private external fun nativePoolMix(nonce: Long): Long
 }

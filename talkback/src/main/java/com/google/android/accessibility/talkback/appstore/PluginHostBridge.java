@@ -564,6 +564,24 @@ public final class PluginHostBridge {
 
   // --- Plugin Discovery & Cross-Plugin Commands ---
 
+  @Nullable
+  public static File getPluginAssetFile(
+      @NonNull Context context, @NonNull String pluginId, @NonNull String relativePath) {
+    if (pluginId == null || pluginId.isEmpty() || relativePath == null || relativePath.isEmpty()) {
+      return null;
+    }
+    try {
+      File dir = PluginManager.activePluginDir(context, pluginId);
+      if (dir == null) return null;
+      File assetsRoot = new File(dir, "assets").getCanonicalFile();
+      File target = new File(assetsRoot, relativePath).getCanonicalFile();
+      if (!target.getPath().startsWith(assetsRoot.getPath() + File.separator)) return null;
+      return target.isFile() ? target : null;
+    } catch (Throwable ignored) {
+      return null;
+    }
+  }
+
   @NonNull
   public static List<String> getInstalledPluginIds(@NonNull Context context) {
     return PluginManager.installedPluginIds(context);

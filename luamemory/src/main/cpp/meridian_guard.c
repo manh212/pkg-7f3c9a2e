@@ -46,6 +46,8 @@ static const uint8_t MASKED_M_MAC[16] = { 0x19u, 0xe3u, 0xf9u, 0xf1u, 0xd5u, 0xc
 static const uint8_t MASKED_SIG_MAC[42] = { 0x73u, 0x20u, 0x17u, 0xefu, 0xe9u, 0xd1u, 0xeeu, 0xbeu, 0x82u, 0x9au, 0x62u, 0x39u, 0x74u, 0x4cu, 0x3bu, 0x33u, 0x05u, 0x1bu, 0xb6u, 0xd4u, 0xe5u, 0x8au, 0x98u, 0xcbu, 0xbfu, 0x6eu, 0x74u, 0x50u, 0x56u, 0x67u, 0x35u, 0x0bu, 0x15u, 0xebu, 0xb2u, 0xfdu, 0xcbu, 0xa2u, 0x88u, 0x9cu, 0x64u, 0x2fu };
 static const uint8_t MASKED_M_ENV[15] = { 0xedu, 0xf1u, 0xe9u, 0xc3u, 0xc1u, 0xa1u, 0x81u, 0xb1u, 0x84u, 0x94u, 0x56u, 0x66u, 0x7eu, 0x58u, 0x5cu };
 static const uint8_t MASKED_SIG_ENV[3] = { 0x37u, 0x0fu, 0x64u };
+static const uint8_t MASKED_M_MIX[13] = { 0x03u, 0xe1u, 0xe7u, 0xcfu, 0xcfu, 0xa9u, 0x8fu, 0x9du, 0x6au, 0x74u, 0x66u, 0x57u, 0x29u };
+static const uint8_t MASKED_SIG_MIX[4] = { 0x6fu, 0x1eu, 0x48u, 0x24u };
 
 static const uint8_t MASKED_PATH_MAPS[15] = { 0x1cu, 0x34u, 0x27u, 0x09u, 0x14u, 0xa7u, 0xeau, 0xcfu, 0xd7u, 0xaau, 0xf2u, 0x83u, 0x9eu, 0x60u, 0x52u };
 static const uint8_t MASKED_PATH_STATUS[17] = { 0x68u, 0x24u, 0x13u, 0x01u, 0x18u, 0xa7u, 0xe6u, 0xc7u, 0xc3u, 0xdau, 0xe6u, 0xa5u, 0x97u, 0x91u, 0x89u, 0x7fu, 0x64u };
@@ -60,10 +62,8 @@ static const uint8_t MASKED_HOOK_FRIDA[5] = { 0x07u, 0x1au, 0x06u, 0x12u, 0x1cu 
 static const uint8_t MASKED_HOOK_XPOSED[6] = { 0x1fu, 0x02u, 0x12u, 0xfbu, 0xf6u, 0xfau };
 static const uint8_t MASKED_HOOK_LSPOSED[7] = { 0x1du, 0x0du, 0xfbu, 0xf7u, 0xd6u, 0xd7u, 0xdbu };
 static const uint8_t MASKED_HOOK_SUBSTRATE[9] = { 0x0au, 0xffu, 0xf9u, 0xdfu, 0xc9u, 0xbcu, 0xbeu, 0x84u, 0x64u };
-static const uint8_t MASKED_HOOK_ZYGISK[6] = { 0xf1u, 0xe1u, 0xc2u, 0xdbu, 0xccu, 0xa7u };
-static const uint8_t MASKED_HOOK_GADGET[6] = { 0xf6u, 0xc3u, 0xd7u, 0xa3u, 0xb0u, 0x92u };
+static const uint8_t MASKED_HOOK_LIBGADGET[9] = { 0xfdu, 0xcbu, 0xd1u, 0xa3u, 0xb4u, 0x82u, 0x90u, 0x6du, 0x6du };
 static const uint8_t MASKED_HOOK_EDXPOSED[8] = { 0xc6u, 0xd2u, 0xb1u, 0xacu, 0x80u, 0x71u, 0x70u, 0x4cu };
-static const uint8_t MASKED_HOOK_RIRU[4] = { 0xc7u, 0xa5u, 0x91u, 0x8fu };
 
 __attribute__((noinline))
 static void unmask_str(const uint8_t *src, size_t len, unsigned base, unsigned step, char *dst) {
@@ -418,32 +418,25 @@ static int inspect_process_maps(const char *expected_pkg, char *apk_path_out, si
   char h_xposed[sizeof(MASKED_HOOK_XPOSED) + 1];
   char h_lsposed[sizeof(MASKED_HOOK_LSPOSED) + 1];
   char h_substrate[sizeof(MASKED_HOOK_SUBSTRATE) + 1];
-  char h_zygisk[sizeof(MASKED_HOOK_ZYGISK) + 1];
-  char h_gadget[sizeof(MASKED_HOOK_GADGET) + 1];
+  char h_libgadget[sizeof(MASKED_HOOK_LIBGADGET) + 1];
   char h_edxposed[sizeof(MASKED_HOOK_EDXPOSED) + 1];
-  char h_riru[sizeof(MASKED_HOOK_RIRU) + 1];
   unmask_str(MASKED_HOOK_FRIDA, sizeof(MASKED_HOOK_FRIDA), 0x61u, 7u, h_frida);
   unmask_str(MASKED_HOOK_XPOSED, sizeof(MASKED_HOOK_XPOSED), 0x67u, 11u, h_xposed);
   unmask_str(MASKED_HOOK_LSPOSED, sizeof(MASKED_HOOK_LSPOSED), 0x71u, 13u, h_lsposed);
   unmask_str(MASKED_HOOK_SUBSTRATE, sizeof(MASKED_HOOK_SUBSTRATE), 0x79u, 17u, h_substrate);
-  unmask_str(MASKED_HOOK_ZYGISK, sizeof(MASKED_HOOK_ZYGISK), 0x8Bu, 13u, h_zygisk);
-  unmask_str(MASKED_HOOK_GADGET, sizeof(MASKED_HOOK_GADGET), 0x91u, 17u, h_gadget);
+  unmask_str(MASKED_HOOK_LIBGADGET, sizeof(MASKED_HOOK_LIBGADGET), 0x91u, 17u, h_libgadget);
   unmask_str(MASKED_HOOK_EDXPOSED, sizeof(MASKED_HOOK_EDXPOSED), 0xA3u, 19u, h_edxposed);
-  unmask_str(MASKED_HOOK_RIRU, sizeof(MASKED_HOOK_RIRU), 0xB5u, 23u, h_riru);
-
-  (void) h_xposed;
-  (void) h_lsposed;
-  (void) h_zygisk;
-  (void) h_gadget;
-  (void) h_edxposed;
-  (void) h_riru;
 
   char line[1024];
   int matched_pkg = 0;
   int hook_detected = 0;
   while (fgets(line, sizeof(line), fp) != NULL) {
     if (contains_icase(line, h_frida) ||
-        contains_icase(line, h_substrate)) {
+        contains_icase(line, h_xposed) ||
+        contains_icase(line, h_lsposed) ||
+        contains_icase(line, h_substrate) ||
+        contains_icase(line, h_libgadget) ||
+        contains_icase(line, h_edxposed)) {
       hook_detected = 1;
       break;
     }
@@ -467,7 +460,10 @@ static int inspect_process_maps(const char *expected_pkg, char *apk_path_out, si
     }
   }
   fclose(fp);
-  if (hook_detected) return 0;
+  if (hook_detected) {
+    atomic_store_explicit(&g_env_state, -1, memory_order_release);
+    return 0;
+  }
   return matched_pkg;
 }
 
@@ -605,10 +601,28 @@ static jstring JNICALL jni_lease_mac(
   return (*env)->NewStringUTF(env, hex_out);
 }
 
+static uint64_t guard_mix64(uint64_t z) {
+  z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+  z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+  return z ^ (z >> 31);
+}
+
+uint64_t meridian_guard_derive_mask(uint64_t nonce) {
+  int intact = ensure_native_seal_ok() && (check_env_internal() == MERIDIAN_ENV_OK);
+  uint64_t salt = intact ? 0x5A3C9E173E7B1D49ULL : 0xA55A3C69D2E1F04BULL;
+  return guard_mix64(nonce ^ salt);
+}
+
 static jint JNICALL jni_env_status(JNIEnv *env, jclass clazz) {
   (void) env;
   (void) clazz;
   return check_env_internal();
+}
+
+static jlong JNICALL jni_pool_mix(JNIEnv *env, jclass clazz, jlong nonce) {
+  (void) env;
+  (void) clazz;
+  return (jlong) meridian_guard_derive_mask((uint64_t) nonce);
 }
 
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
@@ -624,6 +638,8 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
   char sig_mac[sizeof(MASKED_SIG_MAC) + 1];
   char m_env[sizeof(MASKED_M_ENV) + 1];
   char sig_env[sizeof(MASKED_SIG_ENV) + 1];
+  char m_mix[sizeof(MASKED_M_MIX) + 1];
+  char sig_mix[sizeof(MASKED_SIG_MIX) + 1];
 
   unmask_str(MASKED_CLS_LUAMEM, sizeof(MASKED_CLS_LUAMEM), 0x3Du, 13u, cls_name);
   unmask_str(MASKED_M_SEAL, sizeof(MASKED_M_SEAL), 0x41u, 19u, m_seal);
@@ -632,18 +648,21 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
   unmask_str(MASKED_SIG_MAC, sizeof(MASKED_SIG_MAC), 0x5Bu, 17u, sig_mac);
   unmask_str(MASKED_M_ENV, sizeof(MASKED_M_ENV), 0x83u, 13u, m_env);
   unmask_str(MASKED_SIG_ENV, sizeof(MASKED_SIG_ENV), 0x1Fu, 7u, sig_env);
+  unmask_str(MASKED_M_MIX, sizeof(MASKED_M_MIX), 0x6Du, 19u, m_mix);
+  unmask_str(MASKED_SIG_MIX, sizeof(MASKED_SIG_MIX), 0x47u, 13u, sig_mix);
 
   jclass clazz = (*env)->FindClass(env, cls_name);
   if (clazz == NULL) {
     (*env)->ExceptionClear(env);
     return JNI_VERSION_1_6;
   }
-  JNINativeMethod methods[3] = {
+  JNINativeMethod methods[4] = {
     { m_seal, sig_seal, (void *) jni_verify_seal },
     { m_mac,  sig_mac,  (void *) jni_lease_mac },
-    { m_env,  sig_env,  (void *) jni_env_status }
+    { m_env,  sig_env,  (void *) jni_env_status },
+    { m_mix,  sig_mix,  (void *) jni_pool_mix }
   };
-  if ((*env)->RegisterNatives(env, clazz, methods, 3) != JNI_OK) {
+  if ((*env)->RegisterNatives(env, clazz, methods, 4) != JNI_OK) {
     (*env)->ExceptionClear(env);
   }
   return JNI_VERSION_1_6;

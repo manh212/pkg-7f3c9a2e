@@ -21,6 +21,8 @@ object PluginStateCleaner {
   private const val PREFS_VNSPEAK = "vnspeak_voice"
   private const val RADIO_PLUGIN_ID = "meridian_radio"
   private const val PREFS_RADIO = "RadioAppPrefs"
+  private const val MUSIC_PLUGIN_ID = "meridian_music"
+  private const val PREFS_MUSIC = "meridian_music"
 
   @JvmStatic
   fun isUninstalledPluginCommand(context: Context, value: String?): Boolean {
@@ -59,6 +61,11 @@ object PluginStateCleaner {
     ) {
       return true
     }
+    if (prefsName == PREFS_MUSIC &&
+      !PluginManager.isInstalled(context, MUSIC_PLUGIN_ID)
+    ) {
+      return true
+    }
     return false
   }
 
@@ -75,6 +82,7 @@ object PluginStateCleaner {
     MeridianLauncherIntegration.syncLauncher(app)
     MeridianSmsIntegration.syncSms(app)
     DocBaoShareActivity.syncComponent(app)
+    MusicOpenActivity.syncComponent(app)
     RecorderIntegration.syncRecorder(app)
     PhoneIntegration.syncPhone(app)
   }
@@ -158,6 +166,10 @@ object PluginStateCleaner {
       clearPrefsIfNonEmpty(context, PREFS_RADIO)
       deleteRecursivelyQuietly(File(context.filesDir, "catalog"))
       deleteRecursivelyQuietly(File(context.cacheDir, "epg518"))
+    }
+    if (!PluginManager.isInstalled(context, MUSIC_PLUGIN_ID)) {
+      clearPrefsIfNonEmpty(context, PREFS_MUSIC)
+      PluginHostBridge.unregisterBootReceiver(context, MUSIC_PLUGIN_ID)
     }
     val shortcutPrefs = context.getSharedPreferences(PREFS_COMMAND_SHORTCUTS, Context.MODE_PRIVATE)
     val tokens = shortcutPrefs.all

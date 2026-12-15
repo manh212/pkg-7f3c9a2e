@@ -86,6 +86,11 @@ public final class LicenseVerificationUpgradeTest {
     protected static boolean isOfficial(Context context) {
       return official;
     }
+
+    @Implementation
+    protected static int runtimeSeal(Context context) {
+      return official ? ApkSignatureVerifier.SEAL_OK : 0;
+    }
   }
 
   @Implements(value = LuaMemory.class, isInAndroidSdk = false)
@@ -96,6 +101,20 @@ public final class LicenseVerificationUpgradeTest {
     @Implementation
     protected boolean isAvailable() {
       return available;
+    }
+
+    @Implementation
+    protected static int runtimeEnvStatus() {
+      return available ? 0x3E7B1D49 : 0;
+    }
+
+    @Implementation
+    protected static long deriveRuntimeMask(long nonce) {
+      if (!available) return 0L;
+      long z = nonce ^ 0x5A3C9E173E7B1D49L;
+      z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+      z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+      return z ^ (z >>> 31);
     }
 
     @Implementation
