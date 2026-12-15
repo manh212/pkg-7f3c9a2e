@@ -81,4 +81,13 @@ class RoomMusicGesturesTest {
         assertEquals(1, writes)
         assertFalse(enterRoom().needsGuide)
     }
+
+    @Test
+    fun multiFingerAndCornerGesturesDoNotNavigateTheMusicQueue() {
+        for (gesture in listOf(EnvironmentGestureId.SWIPE_2_LEFT, EnvironmentGestureId.SWIPE_2_RIGHT,
+            EnvironmentGestureId.SWIPE_UP_RIGHT, EnvironmentGestureId.TAP_1_1)) {
+            val resolved = RoomMusicGesture.resolve(RoomMusicMode.PLAYBACK, gesture, true, bindings.actionFor(gesture))
+            assertTrue(resolved.command == null)
+        }
+    }
 }

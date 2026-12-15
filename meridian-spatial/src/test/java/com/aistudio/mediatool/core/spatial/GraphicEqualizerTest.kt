@@ -91,4 +91,17 @@ class GraphicEqualizerTest {
         }
         assertTrue(base.copy(customEqPath = null).withMusicEqProfile(HeadphoneEqPreset.CUSTOM_AUTOEQ.name).graphicEqEnabled)
     }
+
+    @Test fun reenableEqUsesCurrentToneAndPlaybackValuesNotOldValues() {
+        val before = SoundstageConfig(headphoneEqPreset = HeadphoneEqPreset.STUDIO_NEUTRAL,
+            playbackSpeed = 1.2f, pitchSemitones = -1f, bassBoostDb = 1f)
+        val originalProfile = before.musicEqProfile()
+        val off = before.withMusicEqProfile(null)
+        val now = off.copy(playbackSpeed = 1.6f, pitchSemitones = 4f, bassBoostDb = 6f)
+        val backOn = now.withMusicEqProfile(originalProfile)
+        assertEquals(HeadphoneEqPreset.STUDIO_NEUTRAL, backOn.headphoneEqPreset)
+        assertEquals(1.6f, backOn.playbackSpeed, 0f)
+        assertEquals(4f, backOn.pitchSemitones, 0f)
+        assertEquals(6f, backOn.bassBoostDb, 0f)
+    }
 }
