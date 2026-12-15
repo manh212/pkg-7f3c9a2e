@@ -36,6 +36,8 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import com.aistudio.mediatool.ui.screens.MeridianRoomTouch
+import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.Feedback
 import com.google.android.accessibility.talkback.Feedback.PassThroughMode.Action.DIRECT_TOUCH_REGION
 import com.google.android.accessibility.talkback.Pipeline
@@ -117,6 +119,9 @@ class DirectTouchController(
   // while direct touch is off.
   private var partRegionSent = false
   private var paused = false
+  private val roomTouch = (service as? TalkBackService)?.let {
+    SpatialRoomTouchHost(it, { !paused && screenInteractive && displayOn }, ::publishRegion)
+  }
 
   // The system holds preference listeners weakly, so this must stay a field.
   private val prefsListener =
@@ -144,6 +149,7 @@ class DirectTouchController(
   private var lastNavBarButtonTime = 0L
 
   init {
+    if (roomTouch != null) MeridianRoomTouch.host = roomTouch
     DirectTouchSettings.migrateNavBarSetting(prefs, liftToActivateKey)
     prefs.registerOnSharedPreferenceChangeListener(prefsListener)
     service.contentResolver.registerContentObserver(
@@ -167,6 +173,10 @@ class DirectTouchController(
    * field taking focus.
    */
   fun onRawAccessibilityEvent(event: AccessibilityEvent) {
+    if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+      event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+      roomTouch?.refresh()
+    }
     if (paused || !(isSilentDirectTyping() || usesVietnameseKeyboardDirectTouch())) return
     val shouldRefresh = DirectTouchRegions.reassertsRegion(event.eventType) ||
       (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED && event.source?.isEditable == true)
@@ -241,6 +251,7 @@ class DirectTouchController(
    */
   private fun onScreenStateChanged() {
     if (!screenInteractive || !displayOn) {
+      roomTouch?.release()
       handler.removeCallbacks(reevaluate)
       val wasActive = active
       active = false
@@ -265,6 +276,7 @@ class DirectTouchController(
     handler.removeCallbacks(reevaluate)
     handler.removeCallbacks(recheck)
     if (paused) {
+      roomTouch?.release()
       silentKeyboardIds = emptySet()
       if (active || partRegionSent) clearRegion()
       partRegionSent = false
@@ -274,6 +286,7 @@ class DirectTouchController(
   }
 
   fun shutdown() {
+    roomTouch?.close()
     prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
     service.contentResolver.unregisterContentObserver(keyboardObserver)
     handler.removeCallbacks(reevaluate)
@@ -750,11 +763,14 @@ class DirectTouchController(
   private fun clearRegion() = sendRegion(Region())
 
   private fun sendRegion(region: Region) {
+    if (roomTouch != null) roomTouch.setOrdinary(region) else publishRegion(region)
+  }
+
+  private fun publishRegion(region: Region): Boolean =
     feedback.returnFeedback(
       Performance.EVENT_ID_UNTRACKED,
       Feedback.passThroughMode(DIRECT_TOUCH_REGION, region),
     )
-  }
 
   private fun displayBounds(): Rect =
     Rect(service.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds)

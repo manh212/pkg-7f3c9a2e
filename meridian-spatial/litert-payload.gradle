@@ -1,0 +1,39 @@
+// LiteRT 2.1.6 publishes both AARs with byte-identical manifests, R.txt,
+// proguard.txt, licenses and no resources. Keep litert-api as an Android
+// dependency, including all transitive dependencies. Add the implementation's
+// own JAR and two ARM64 libraries only. Never turn off AGP namespace checks.
+def runtime = configurations.create('spatialLiteRuntime') {
+    canBeConsumed = false
+    transitive = false
+}
+def apiInput = configurations.create('spatialLiteApiMetadata') {
+    canBeConsumed = false
+    transitive = false
+}
+dependencies {
+    spatialLiteRuntime 'com.google.ai.edge.litert:litert:2.1.6@aar'
+    spatialLiteApiMetadata 'com.google.ai.edge.litert:litert-api:2.1.6@aar'
+    implementation('com.google.ai.edge.litert:litert-api:2.1.6') {
+        version { strictly '2.1.6' }
+    }
+}
+def output = layout.buildDirectory.dir('generated/spatialLiteRuntime')
+def unpack = tasks.register('prepareSpatialLiteRuntime', Sync) {
+    inputs.files(apiInput, runtime)
+    from(runtime.elements.map { archives -> archives.collect { zipTree(it.asFile) } })
+    include 'classes.jar', 'jni/arm64-v8a/libLiteRt.so', 'jni/arm64-v8a/libLiteRtClGlAccelerator.so'
+    into(output)
+    doFirst {
+        def verify = { File file, String digest ->
+            def hash = java.security.MessageDigest.getInstance('SHA-256')
+            file.eachByte(65536) { bytes, count -> hash.update(bytes, 0, count) }
+            if (hash.digest().encodeHex().toString() != digest)
+                throw new GradleException('Unexpected LiteRT payload: ' + file.name)
+        }
+        verify(runtime.singleFile, '6bbbf3e1fedb7504d9f4ea492b9ee35b9d6e1185476601c987d7ec88a4ba31ed')
+        verify(apiInput.singleFile, '985e2fe0924312c903f8bab3914bd63f9a38dc268543dab1d29f00762fb9ab20')
+    }
+}
+dependencies.add('implementation', files(output.map { it.file('classes.jar') }).builtBy(unpack))
+android.sourceSets.main.jniLibs.srcDir(files(output.map { it.dir('jni') }).builtBy(unpack))
+tasks.named('preBuild').configure { dependsOn(unpack) }

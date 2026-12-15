@@ -262,6 +262,16 @@ jobs:
           mapfile -t inputs < <(find talkback/build/intermediates utils/build/intermediates material/preference/build/intermediates build/intermediates -type f \( -name "classes.jar" -o -name "R.jar" \) 2>/dev/null)
           python3 scripts/export_plugin_host_stubs.py --output build/outputs/meridian-apks/meridian-host-stubs.jar "${inputs[@]}"
 
+      - name: Check spatial payload and ARM64 page alignment
+        run: |
+          set -euo pipefail
+          python3 meridian-spatial/check-apk.py build/outputs/meridian-apks/meridian-phone-debug.apk
+          out=build/outputs/meridian-apks
+          python3 meridian-spatial/package_sources.py "$out"
+          python3 meridian-spatial/verify_distribution.py "$out" --apk "$out/meridian-phone-debug.apk"
+          (cd "$out" && sha256sum -c spatial-sources.sha256)
+          ./gradlew :meridian-spatial:testDebugUnitTest --console=plain
+
       - name: Verify native library compression in the APK
         run: |
           set -euo pipefail
@@ -485,6 +495,9 @@ jobs:
           name: apks
           path: |
             build/outputs/meridian-apks/*.apk
+            build/outputs/meridian-apks/meridian-spatial-relink.zip
+            build/outputs/meridian-apks/meridian-codec-sources.zip
+            build/outputs/meridian-apks/spatial-sources.sha256
             build/outputs/meridian-apks/meridian-host-stubs.jar
           if-no-files-found: error
 
@@ -769,6 +782,10 @@ jobs:
             exit 1
           fi
           cp "$apk" meridian.apk
+          product_dir=$(dirname "$apk")
+          companions=(meridian-spatial-relink.zip meridian-codec-sources.zip spatial-sources.sha256)
+          for file in "${companions[@]}"; do cp "$product_dir/$file" "$file"; done
+          sha256sum -c spatial-sources.sha256
 
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             tag=$GITHUB_REF_NAME
@@ -786,8 +803,11 @@ jobs:
                 echo "* Khắc phục các lỗi được người dùng báo cáo."
                 echo "* Cải thiện hiệu suất và độ ổn định trên các thiết bị Android được hỗ trợ."
               fi
+            echo
+            echo "Meridian Music: các bản ghi ASH chỉ dùng phi thương mại (CC BY-NC-SA 4.0). Nguồn tương ứng và tài liệu liên kết lại đính kèm."
+            echo "Mã nguồn: https://github.com/manh212/pkg-7f3c9a2e/tree/$hash/meridian-spatial"
             } > release-notes.md
-            gh release create "$tag" meridian.apk --verify-tag --latest \
+            gh release create "$tag" "${companions[@]}" meridian.apk --verify-tag --latest \
               --title "Meridian ${tag#v}" --notes-file release-notes.md
             exit 0
           fi
@@ -796,16 +816,20 @@ jobs:
             echo "build: $count"
             echo
             echo "Khắc phục các lỗi được người dùng báo cáo và cải thiện hiệu suất, độ ổn định."
+            echo
+            echo "Meridian Music: các bản ghi ASH chỉ dùng phi thương mại (CC BY-NC-SA 4.0). Nguồn tương ứng và tài liệu liên kết lại đính kèm."
+            echo "Mã nguồn: https://github.com/manh212/pkg-7f3c9a2e/tree/$hash/meridian-spatial"
           } > release-notes.md
           title="Development build $count ($short)"
           tag=dev
           if gh release view "$tag" > /dev/null 2>&1; then
             git tag -f "$tag" "$GITHUB_SHA"
             git push -f origin "refs/tags/$tag"
+            gh release upload "$tag" "${companions[@]}" --clobber
             gh release upload "$tag" meridian.apk --clobber
             gh release edit "$tag" --title "$title" --notes-file release-notes.md --prerelease --latest=false
           else
-            gh release create "$tag" meridian.apk --prerelease --latest=false --target "$GITHUB_SHA" --title "$title" --notes-file release-notes.md
+            gh release create "$tag" "${companions[@]}" meridian.apk --prerelease --latest=false --target "$GITHUB_SHA" --title "$title" --notes-file release-notes.md
           fi
 
       - name: Mirror release to data repo
@@ -819,16 +843,21 @@ jobs:
           short=${hash:0:7}
           apk=$(find apks -name "meridian-phone-debug.apk" | head -n 1)
           cp "$apk" meridian.apk
+          product_dir=$(dirname "$apk")
+          companions=(meridian-spatial-relink.zip meridian-codec-sources.zip spatial-sources.sha256)
+          for file in "${companions[@]}"; do cp "$product_dir/$file" "$file"; done
+          sha256sum -c spatial-sources.sha256
           repo="manh212/meridian-data"
 
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             tag=$GITHUB_REF_NAME
             title="Meridian ${tag#v}"
             if gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
+              gh release upload "$tag" "${companions[@]}" --clobber --repo "$repo"
               gh release upload "$tag" meridian.apk --clobber --repo "$repo"
               gh release edit "$tag" --title "$title" --notes-file release-notes.md --repo "$repo"
             else
-              gh release create "$tag" meridian.apk --repo "$repo" --latest --title "$title" --notes-file release-notes.md
+              gh release create "$tag" "${companions[@]}" meridian.apk --repo "$repo" --latest --title "$title" --notes-file release-notes.md
             fi
             exit 0
           fi
@@ -836,12 +865,16 @@ jobs:
             echo "build: $count"
             echo
             echo "Khắc phục các lỗi được người dùng báo cáo và cải thiện hiệu suất, độ ổn định."
+            echo
+            echo "Meridian Music: các bản ghi ASH chỉ dùng phi thương mại (CC BY-NC-SA 4.0). Nguồn tương ứng và tài liệu liên kết lại đính kèm."
+            echo "Mã nguồn: https://github.com/manh212/pkg-7f3c9a2e/tree/$hash/meridian-spatial"
           } > release-notes.md
           title="Development build $count ($short)"
           tag=dev
           if gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
+            gh release upload "$tag" "${companions[@]}" --clobber --repo "$repo"
             gh release upload "$tag" meridian.apk --clobber --repo "$repo"
             gh release edit "$tag" --title "$title" --notes-file release-notes.md --prerelease --latest=false --repo "$repo"
           else
-            gh release create "$tag" meridian.apk --repo "$repo" --prerelease --latest=false --title "$title" --notes-file release-notes.md
+            gh release create "$tag" "${companions[@]}" meridian.apk --repo "$repo" --prerelease --latest=false --title "$title" --notes-file release-notes.md
           fi

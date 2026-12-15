@@ -28,6 +28,8 @@ Meridian is maintained by manh212 and references source code from Google TalkBac
 
 Meridian is licensed under the Apache License 2.0. See [LICENSE](LICENSE).
 
+Third-party assets and libraries have separate terms. The four adapted ASH recordings in Meridian Music are CC BY-NC-SA 4.0, for noncommercial use only. See the [spatial notices](meridian-spatial/SPATIAL-NOTICES.md) and [source and relink guide](meridian-spatial/SPATIAL-RELINK.md).
+
 The emoji names are from the [Unicode CLDR](https://cldr.unicode.org/) and the Unicode emoji data, copyright Unicode, Inc., used under the Unicode License v3, which is in `utils/src/main/assets/emoji_names/LICENSE`.
 
 Scripts run in [Lua 5.4](https://www.lua.org/), copyright Lua.org, PUC-Rio, through [LuaJava](https://github.com/gudzpoz/luajava), copyright gudzpoz, both used under the MIT License. The license texts are in `talkback/src/phone/assets/scripting/LICENSE-luajava`, which is in the APK.

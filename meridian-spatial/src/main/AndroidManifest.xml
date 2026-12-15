@@ -1,0 +1,25 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application>
+        <activity android:name="com.aistudio.mediatool.MeridianSpatialActivity"
+            android:exported="false" android:launchMode="singleTop" />
+        <activity-alias android:name="com.aistudio.mediatool.MainActivity"
+            android:targetActivity="com.aistudio.mediatool.MeridianSpatialActivity"
+            android:exported="false" />
+        <service android:name=".core.media.MediaProcessingForegroundService"
+            android:exported="false" android:foregroundServiceType="mediaProcessing" />
+        <service android:name=".core.ml.StemService"
+            android:exported="false" android:foregroundServiceType="mediaProcessing" />
+        <provider android:name="com.ngocnhi.meridianmusic.SpatialResultProvider"
+            android:authorities="${applicationId}.provider"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/meridian_spatial_results" />
+        </provider>
+    </application>
+</manifest>

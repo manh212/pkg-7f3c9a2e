@@ -1,0 +1,91 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+def standaloneSpatial = project.hasProperty('standaloneSpatial')
+if (standaloneSpatial) apply plugin: 'org.jetbrains.kotlin.android'
+android {
+    namespace = 'com.aistudio.mediatool'
+    compileSdk = standaloneSpatial ? 36 : 37
+    ndkVersion = standaloneSpatial ? '27.2.12479018' : '27.3.13750724'
+    defaultConfig {
+        minSdk = 24
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild {
+            cmake {
+                arguments "-DCMAKE_PROJECT_mediatool_spatial_INCLUDE=" + file('pinned-spatial.cmake').absolutePath
+                cppFlags '-std=c++17'
+                arguments '-DANDROID_STL=c++_shared', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+                if (project.hasProperty('openalSrc')) arguments "-DFETCHCONTENT_SOURCE_DIR_OPENAL_SOFT=${project.property('openalSrc')}"
+                if (project.hasProperty('oboeSrc')) arguments "-DFETCHCONTENT_SOURCE_DIR_OBOE=${project.property('oboeSrc')}"
+            }
+        }
+        buildConfigField 'boolean', 'SPATIAL_FLOAT_PREVIEW', 'true'
+        buildConfigField 'String', 'VERSION_NAME', '"1.3.3"'
+        buildConfigField 'int', 'VERSION_CODE', '8'
+        consumerProguardFiles 'consumer-rules.pro', 'consumer-bridge.pro'
+        testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures { compose = true; buildConfig = true }
+    externalNativeBuild { cmake { path = file('src/main/cpp/CMakeLists.txt'); version = '3.22.1' } }
+    androidResources { noCompress += ['tflite', 'wav', 'ogg'] }
+    packaging { jniLibs { pickFirsts += ['lib/**/libc++_shared.so'] } }
+}
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        freeCompilerArgs.add('-Xjvm-default=all')
+    }
+}
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2026.06.00"))
+    implementation("androidx.core:core-ktx:1.18.0")
+    api("androidx.activity:activity-compose:1.12.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
+    implementation("androidx.navigation:navigation-compose:2.9.6")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.media3:media3-common:1.8.0")
+    implementation("androidx.media3:media3-exoplayer:1.8.0")
+    implementation("androidx.media3:media3-ui:1.8.0")
+    implementation("androidx.media3:media3-transformer:1.8.0")
+    implementation("androidx.media3:media3-effect:1.8.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.29.0")
+    implementation("com.arthenica:smart-exception-java:0.2.1")
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2'
+    testImplementation 'org.json:json:20250517'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
+}
+
+apply from: 'litert-payload.gradle'
+apply from: 'isolated-codec.gradle'
+
+// Keep CMake's original source-relative path and inputs. The decoder is local and offline.
+def steamScript = file('prepare_steam.py')
+def prepareSteam = tasks.register('prepareSpatialSteamAudio', Exec) {
+    inputs.files(steamScript, file('distribution/libphonon.so.xz'))
+    outputs.file(file('src/main/jniLibs/arm64-v8a/libphonon.so'))
+    commandLine('python3', steamScript)
+}
+tasks.named('preBuild').configure { dependsOn(prepareSteam) }
+tasks.configureEach {
+    if (name.startsWith('configureCMake') || name.startsWith('buildCMake') ||
+        name.endsWith('JniLibFolders') || name.endsWith('JniLibsProjectOnly')) {
+        dependsOn(prepareSteam)
+    }
+}

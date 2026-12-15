@@ -1,0 +1,64 @@
+package com.ngocnhi.meridianmusic
+
+import com.aistudio.mediatool.core.spatial.*
+import org.junit.Assert.*
+import org.junit.Test
+import java.nio.file.Files
+
+class MmOriginalSpatialTest {
+    @Test fun freshOffButPreserveLayeredState() {
+        assertFalse(MmOriginalSpatial.initialConfig(emptyMap<String, Any>()).enabled)
+        val old = mapOf("sp_mode" to 1, "sp_enabled" to true, "sp_brir" to 3, "sp_l3_g" to -2.5f, "sp_l2_s" to true)
+        val c = MmOriginalSpatial.initialConfig(old)
+        assertTrue(c.enabled)
+        assertEquals(SoundstageMode.MULTI_LAYER, c.mode)
+        assertEquals(BundledBrirPreset.KU100_STUDIO, c.brirPreset)
+        assertEquals(-2.5f, c.poseFor(SoundstageLayer.OTHER).gainDb, 0f)
+        assertTrue(c.poseFor(SoundstageLayer.BASS).solo)
+        assertEquals(0.25f, c.poseFor(SoundstageLayer.BASS).reverbSend, 0f)
+    }
+    @Test fun originalIdMappingIsNotOrdinal() {
+        val presets = listOf("WDR_CONTROL_ROOM", "BINAURAL_LISTENING_ROOM", "KU100_STUDIO", "FABIAN_STUDIO", "CUSTOM")
+        presets.forEachIndexed { i, value ->
+            val c = MmOriginalSpatial.initialConfig(mapOf("sp_brir" to i+1, "sp_heq" to 8, "sp_heq_path" to "/music/demo.txt"))
+            assertEquals(SoundstageMode.BRIR_ROOM, c.mode)
+            assertEquals(value, c.brirPreset.name)
+            assertEquals(HeadphoneEqPreset.CUSTOM_AUTOEQ, c.headphoneEqPreset)
+            assertEquals("/music/demo.txt", c.customEqPath)
+        }
+        assertEquals(HeadphoneEqPreset.OFF, MmOriginalSpatial.initialConfig(mapOf("sp_heq" to 3)).headphoneEqPreset)
+    }
+    @Test fun importAcceptsOnlyOriginalBytesAndDoesNotOverwriteOrLeakTemps() {
+        val dir = Files.createTempDirectory("spatial-checkpoint").toFile()
+        try {
+            val target = dir.resolve("model")
+            val hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+            for (data in listOf("ab", "abcd", "xyz", "")) {
+                assertFalse(MmOriginalSpatial.importVerified(target, 3, hash) { data.byteInputStream() })
+                assertEquals(0, dir.listFiles()!!.size)
+            }
+            assertTrue(MmOriginalSpatial.importVerified(target, 3, hash) { "abc".byteInputStream() })
+            assertFalse(MmOriginalSpatial.importVerified(target, 3, hash) { error("must not reopen") })
+            assertEquals("abc", target.readText())
+            assertEquals(1, dir.listFiles()!!.size)
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun noOverwriteOrPartialModel() {
+        val dir = Files.createTempDirectory("spatial-import").toFile()
+        try {
+            val src = dir.resolve("source").apply { writeText("abc") }
+            val dst = dir.resolve("copy")
+            val hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+            assertFalse(MmOriginalSpatial.copyVerified(src, dst, 3, "bad"))
+            assertFalse(dst.exists())
+            assertTrue(MmOriginalSpatial.copyVerified(src, dst, 3, hash))
+            assertEquals("abc", dst.readText())
+            dst.writeText("kept")
+            assertFalse(MmOriginalSpatial.copyVerified(src, dst, 3, hash))
+            assertEquals("abc", src.readText())
+            assertEquals("kept", dst.readText())
+            assertEquals(2, dir.listFiles()!!.size)
+        } finally { dir.deleteRecursively() }
+    }
+}

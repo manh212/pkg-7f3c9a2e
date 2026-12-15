@@ -1,0 +1,22 @@
+// Keep the original FFmpegKit JAR and raw notices. The vendor manifest
+// declares only minSdk 24 (this module's minimum), and consumer-rules.pro
+// already keeps all FFmpegKit classes. No transitive library in its POM.
+def codec = configurations.create('spatialCodecAar') {
+    canBeConsumed = false
+    transitive = false
+}
+dependencies.add(codec.name, 'dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.7@aar')
+def dest = layout.buildDirectory.dir('generated/spatialCodec')
+def isolator = file('isolate_ffmpeg.py')
+def prepareCodec = tasks.register('prepareIsolatedSpatialCodec', Exec) {
+    inputs.files(codec)
+    inputs.file(isolator)
+    outputs.dir(dest)
+    doFirst {
+        commandLine('python3', isolator, codec.singleFile, dest.get().asFile)
+    }
+}
+dependencies.add('implementation', files(dest.map { it.file('classes.jar') }).builtBy(prepareCodec))
+android.sourceSets.main.jniLibs.srcDir(files(dest.map { it.dir('jni') }).builtBy(prepareCodec))
+android.sourceSets.main.res.srcDir(files(dest.map { it.dir('res') }).builtBy(prepareCodec))
+tasks.named('preBuild').configure { dependsOn(prepareCodec) }

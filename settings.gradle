@@ -18,6 +18,7 @@ dependencyResolutionManagement {
 rootProject.name = 'meridian'
 
 include ':talkback'
+include ':meridian-spatial'
 include ':utils'
 include ':proguard'
 include ':luamemory'
