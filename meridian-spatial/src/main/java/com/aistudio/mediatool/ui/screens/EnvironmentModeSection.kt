@@ -70,6 +70,7 @@ fun EnvironmentModeSection(
     onEnterEnvironment: (SavedEnvironmentPreset) -> Unit,
     listeningLayout: Boolean = false,
     allowEnter: Boolean = true,
+    showSpeakerHint: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -167,6 +168,10 @@ fun EnvironmentModeSection(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                 )
             }
+        }
+
+        if (listeningLayout && showSpeakerHint) {
+            Text("Hãy đặt một loa trước", style = MaterialTheme.typography.bodySmall)
         }
 
         if (!listeningLayout || activePreset != null && allowEnter) {

@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.aistudio.mediatool.core.diagnostics.DiagnosticLogger
 import com.aistudio.mediatool.core.spatial.*
+import com.aistudio.mediatool.core.spatial.environment.RoomSpeakerLayouts
 import com.ngocnhi.meridianmusic.MmOriginalSpatial
 import java.io.File
 import kotlinx.coroutines.*
@@ -40,6 +41,12 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         @JvmStatic fun spatialContract(): String = "meridian-spatial/v1:5581135300e51288fa08d23e49cbeb5a81fcc13184f53008a9dfda7453260254"
         @JvmStatic fun transportVersion(): Int = 3
         @JvmStatic fun settingsVersion(): Int = 1
+        @JvmStatic fun roomNeedsSpeaker(context: Context): Boolean {
+            val config = loadSpatialSelection(context)
+            if (!config.enabled || config.mode != SoundstageMode.ENVIRONMENT_3D) return false
+            val room = RoomSpeakerLayouts.listeningRoom(context, config.selectedEnvironmentPresetId) ?: return false
+            return RoomSpeakerLayouts.load(context, room.id).isEmpty()
+        }
         @JvmStatic fun initialize(context: Context) = MmOriginalSpatial.initialize(context)
 
         /** Optional capability; an older MPK remains compatible with the model contract above. */
@@ -94,7 +101,8 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         )
     }
 
-    fun effectState(): String = status
+    fun effectState(): String = if ((scene as? MusicQueueRoom)?.waitingForSpeaker() == true)
+        RoomSpeakerLayouts.WAITING else status
     fun effectLayers(): String = layers
     fun effectNote(): String = effectNote
     fun effectFailure(): String = failureStage
@@ -391,6 +399,12 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
             }
         }
         if (released || cancelled) return
+        if (roomNeedsSpeaker(appContext)) {
+            failureStage = ""
+            status = RoomSpeakerLayouts.WAITING
+            ready.countDown()
+            return
+        }
         status = "fallback"
         DiagnosticLogger.warn(
             "MusicSpatialPlayer", "queue_effect_fallback",
@@ -455,6 +469,7 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
                 "MusicSpatialPlayer", "start",
                 fields = mapOf("mode" to original.mode.name, "status" to status, "has_scene" to (scene != null)),
             )
+            if (effectState() == RoomSpeakerLayouts.WAITING) return
             updateHeadTracking(loadSpatialSelection(appContext))
             scene?.start() ?: engine.play()
         } catch (e: IllegalStateException) {

@@ -9,10 +9,8 @@ import com.aistudio.mediatool.core.diagnostics.DiagnosticLogger
 import com.aistudio.mediatool.core.spatial.SoundstageConfig
 import com.aistudio.mediatool.core.spatial.resolveHeadphoneEq
 import com.aistudio.mediatool.core.spatial.environment.EnvironmentAudioPlayer
-import com.aistudio.mediatool.core.spatial.environment.EnvironmentPresetStore
 import com.aistudio.mediatool.core.spatial.environment.EnvironmentRoomPreferences
 import com.aistudio.mediatool.core.spatial.environment.RoomSourceUnavailable
-import com.aistudio.mediatool.core.spatial.environment.RoomSpeakerLayout
 import com.aistudio.mediatool.core.spatial.environment.RoomSpeakerLayouts
 import com.aistudio.mediatool.core.spatial.environment.restoreRoomSpeakers
 import com.aistudio.mediatool.core.spatial.environment.SavedEnvironmentPreset
@@ -78,9 +76,7 @@ internal class RoomQueueEngine(
         input = uri
         initializationFailure = "room_unavailable"
         val c = config
-        val presets = EnvironmentPresetStore.loadPresets(app)
-        val selected = (presets.firstOrNull { it.id == c.selectedEnvironmentPresetId }
-            ?: presets.firstOrNull() ?: run {
+        val selected = (RoomSpeakerLayouts.listeningRoom(app, c.selectedEnvironmentPresetId) ?: run {
                 DiagnosticLogger.error("RoomQueueEngine", "no_environment_presets")
                 return@withContext false
             }).normalized()
@@ -129,8 +125,7 @@ internal class RoomQueueEngine(
             check(env.isNativeReady) { "Steam Audio native engine is not ready" }
             env.updateListenerPose(listener)
             val savedLayout = RoomSpeakerLayouts.load(app, selected.id)
-                .ifEmpty { listOf(RoomSpeakerLayout(listener.x, listener.y + 0.9f, listener.z)) }
-            env.restoreRoomSpeakers(uri, savedLayout, listener)
+            if (savedLayout.isNotEmpty()) env.restoreRoomSpeakers(uri, savedLayout, listener)
             currentCoroutineContext().ensureActive()
             synchronized(this@RoomQueueEngine) {
                 check(!closed.get())
@@ -217,6 +212,7 @@ internal class RoomQueueEngine(
         }
     }
 
+    val waitingForSpeaker: Boolean get() = player?.placedDevices?.value?.isEmpty() == true
     val durationMs: Long get() = player?.queueDurationMs() ?: 0L
     val positionMs: Long get() = player?.queuePositionMs() ?: 0L
     val isPlaying: Boolean get() = player?.isPlaying?.value == true

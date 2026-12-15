@@ -5,6 +5,7 @@
     public static void resetSoundstageControls(android.content.Context);
     public static int transportVersion();
     public static int settingsVersion();
+    public static boolean roomNeedsSpeaker(android.content.Context);
     public java.lang.String effectState();
     public java.lang.String effectLayers();
     public java.lang.String effectNote();

@@ -36,18 +36,67 @@ class RoomMusicGesturesTest {
     }
 
     @Test
-    fun onlyCanvasDoubleTapSwitchesAndLegacyBindingsAreNotChanged() {
-        val doubleTap = EnvironmentGestureId.TAP_1_2
-        assertEquals(EnvironmentRoomAction.TOGGLE_PLAY_ALL, bindings.actionFor(doubleTap))
+    fun threeFingerSingleTapSwitchesAndTwoFingerSingleTapTogglesInEitherModeOnlyOnCanvas() {
+        val three = EnvironmentGestureId.TAP_3_1
+        val two = EnvironmentGestureId.TAP_2_1
         for (mode in RoomMusicMode.entries) {
-            assertEquals(RoomMusicGesture.SWITCH, RoomMusicGesture.resolve(mode, doubleTap, true, bindings.actionFor(doubleTap)))
-            assertEquals(RoomMusicGesture.IGNORE, RoomMusicGesture.resolve(mode, doubleTap, false, bindings.actionFor(doubleTap)))
+            assertEquals(RoomMusicGesture.SWITCH, RoomMusicGesture.resolve(mode, three, true, bindings.actionFor(three)))
+            assertEquals("toggle_play_pause", RoomMusicGesture.resolve(mode, two, true, bindings.actionFor(two)).command)
+            for (tap in listOf(two, three)) {
+                val outside = RoomMusicGesture.resolve(mode, tap, false, bindings.actionFor(tap))
+                assertTrue(outside.command == null)
+                assertFalse(outside == RoomMusicGesture.SWITCH)
+            }
             assertEquals(mode, mode.toggle().toggle())
         }
-        assertFalse(doubleTap in roomRebindChoices(true))
-        assertTrue(doubleTap in roomRebindChoices(false))
-        val serialized = EnvironmentGestureBindingsStore.toJson(bindings)
-        assertEquals(bindings, EnvironmentGestureBindingsStore.fromJson(serialized))
+    }
+
+    @Test
+    fun legacyOneFingerDoubleTapAndSavedBindingsArePreservedInEditing() {
+        val doubleTap = EnvironmentGestureId.TAP_1_2
+        assertEquals(EnvironmentRoomAction.TOGGLE_PLAY_ALL, bindings.actionFor(doubleTap))
+        assertEquals(RoomMusicGesture.EDIT, RoomMusicGesture.resolve(RoomMusicMode.EDIT, doubleTap, true, bindings.actionFor(doubleTap)))
+        assertEquals(RoomMusicGesture.EDIT, RoomMusicGesture.resolve(RoomMusicMode.EDIT, doubleTap, false, bindings.actionFor(doubleTap)))
+        assertEquals(RoomMusicGesture.IGNORE, RoomMusicGesture.resolve(RoomMusicMode.PLAYBACK, doubleTap, true, bindings.actionFor(doubleTap)))
+        val customized = bindings.assign(EnvironmentRoomAction.TURN_AROUND, doubleTap).map
+        assertTrue(doubleTap in EnvironmentGestureId.assignableEntries)
+        val serialized = EnvironmentGestureBindingsStore.toJson(customized)
+        assertEquals(EnvironmentRoomAction.TURN_AROUND, EnvironmentGestureBindingsStore.fromJson(serialized).actionFor(doubleTap))
+    }
+
+    @Test
+    fun newTapRequiresShortStationaryConcurrentTouchesStartingOnCanvas() {
+        fun chord(fingers: Int, peak: Int = fingers, onCanvas: Boolean = true,
+                  spread: Long = 70, length: Long = 150, travel: Float = 0f) =
+            isRoomMusicTapChord(fingers, peak, onCanvas, spread, length, travel, 24f)
+
+        assertTrue(chord(2))
+        assertTrue(chord(3))
+        assertFalse(chord(3, peak = 2))
+        assertFalse(chord(4, peak = 3))
+        assertFalse(chord(3, onCanvas = false))
+        assertFalse(chord(2, spread = 141))
+        assertFalse(chord(2, length = 341))
+        assertFalse(chord(2, travel = 625f))
+    }
+
+    @Test
+    fun laterChordJoinsByDownTimeAndNeverSendsBothSingleAndRepeatedTapCommands() {
+        val up = 1000L
+        assertTrue(canJoinRoomTapSeries(2, true, up + 379, 2, true, up))
+        assertFalse(canJoinRoomTapSeries(2, true, up + 381, 2, true, up))
+        assertFalse(canJoinRoomTapSeries(2, false, up + 60, 2, true, up))
+        assertFalse(canJoinRoomTapSeries(3, true, up + 60, 2, true, up))
+        for (fingers in 2..3) {
+            for (count in 2..3) {
+                val resolved = checkNotNull(EnvironmentGestureId.tapFor(fingers, count))
+                for (mode in RoomMusicMode.entries) {
+                    val route = RoomMusicGesture.resolve(mode, resolved, true, bindings.actionFor(resolved))
+                    assertTrue(route.command == null)
+                    assertFalse(route == RoomMusicGesture.SWITCH)
+                }
+            }
+        }
     }
 
     @Test

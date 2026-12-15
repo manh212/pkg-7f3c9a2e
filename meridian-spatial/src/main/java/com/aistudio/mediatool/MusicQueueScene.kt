@@ -80,6 +80,7 @@ internal class MusicQueueRoom(
     suspend fun open(uri: Uri) = engine.open(uri)
     fun activate() = engine.activate()
     fun initializationFailure() = engine.initializationFailure
+    fun waitingForSpeaker() = engine.waitingForSpeaker
     override fun start() { engine.play() }
     override fun pause() { engine.pause() }
     override fun seek(ms: Long) { engine.seek(ms) }

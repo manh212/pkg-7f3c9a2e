@@ -6,6 +6,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.cos
+import kotlin.math.sin
 
 internal data class RoomSpeakerLayout(
     val x: Float, val y: Float, val z: Float,
@@ -25,6 +27,25 @@ internal data class RoomSpeakerLayout(
     )
 
     companion object {
+        fun atListener(listener: ListenerPose, room: RoomDimensions, stereo: Boolean): List<RoomSpeakerLayout> {
+            val angle = Math.toRadians(listener.yawDeg.toDouble())
+            val frontX = sin(angle).toFloat()
+            val frontY = cos(angle).toFloat()
+            val rightX = cos(angle).toFloat()
+            val rightY = -sin(angle).toFloat()
+            val smallSide = minOf(room.widthX, room.lengthY)
+            val forward = if (stereo) minOf(1.5f, smallSide * 0.28f).coerceAtLeast(0.6f)
+                else minOf(0.9f, smallSide * 0.22f).coerceAtLeast(0.45f)
+            val yaw = ((listener.yawDeg + 180f) + 540f) % 360f - 180f
+            fun speaker(side: Float, left: Boolean = false, right: Boolean = false) = RoomSpeakerLayout(
+                listener.x + frontX * forward + rightX * side, listener.y + frontY * forward + rightY * side,
+                listener.z, yaw = yaw, stereoLeft = left, stereoRight = right,
+            )
+            if (!stereo) return listOf(speaker(0f))
+            val span = minOf(1.0f, smallSide * 0.20f).coerceAtLeast(0.45f)
+            return listOf(speaker(-span, left = true), speaker(span, right = true))
+        }
+
         fun from(json: JSONObject): RoomSpeakerLayout {
             fun number(field: String, default: Double, min: Double, max: Double) =
                 json.optDouble(field, default).takeIf { it.isFinite() }
@@ -41,11 +62,29 @@ internal data class RoomSpeakerLayout(
 }
 
 internal object RoomSpeakerLayouts {
-    private fun prefs(context: Context) =
-        context.getSharedPreferences("music_room_speaker_layout_v1", Context.MODE_PRIVATE)
+    const val PREFS_NAME = "music_room_speaker_layout_v1"
+    const val WAITING = "waiting_speaker"
 
-    fun load(context: Context, id: String): List<RoomSpeakerLayout> = runCatching {
-        val value = prefs(context).getString(id, null)?.takeIf { it.length <= 4096 } ?: return emptyList()
+    fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private data class Library(val context: Context, val revision: Long, val presets: List<SavedEnvironmentPreset>)
+    @Volatile private var library: Library? = null
+
+    fun listeningRoom(context: Context, selectedId: String?): SavedEnvironmentPreset? {
+        val app = context.applicationContext
+        val revision = runCatching { EnvironmentPresetStore.roomRevision(app) }.getOrDefault(Long.MIN_VALUE)
+        val presets = library?.takeIf { it.context === app && it.revision == revision }?.presets
+            ?: EnvironmentPresetStore.loadPresets(app).also { resolved ->
+                if (revision != Long.MIN_VALUE) library = Library(app, revision, resolved)
+            }
+        return presets.firstOrNull { it.id == selectedId } ?: presets.firstOrNull()
+    }
+
+    fun load(context: Context, id: String): List<RoomSpeakerLayout> =
+        decode(runCatching { prefs(context).getString(id, null) }.getOrNull())
+
+    internal fun decode(saved: String?): List<RoomSpeakerLayout> = runCatching {
+        val value = saved?.takeIf { it.length <= 4096 } ?: return emptyList()
         val array = JSONArray(value)
         List(array.length().coerceAtMost(EnvironmentAudioPlayer.MAX_DEVICES)) { i ->
             RoomSpeakerLayout.from(array.getJSONObject(i))

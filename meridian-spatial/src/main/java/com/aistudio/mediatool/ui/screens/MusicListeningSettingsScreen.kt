@@ -46,6 +46,7 @@ import com.aistudio.mediatool.core.spatial.SoundstageMotionMode
 import com.aistudio.mediatool.core.spatial.SoundstagePreferences
 import com.aistudio.mediatool.core.spatial.resolveHeadphoneEq
 import com.aistudio.mediatool.core.spatial.environment.SavedEnvironmentPreset
+import com.aistudio.mediatool.core.spatial.environment.RoomSpeakerLayouts
 import com.aistudio.mediatool.loadSpatialSelection
 import com.aistudio.mediatool.ui.components.ToolScaffold
 import kotlinx.coroutines.Dispatchers
@@ -161,7 +162,8 @@ internal fun MusicListeningSettingsScreen(panel: MusicSettingsPanel, onNavigateB
                     }
                     if (config.enabled) {
                         val status = when {
-                            queue.state == "idle" && queue.source == null && queue.title == null -> "Chưa chọn bài."
+                            config.mode != SoundstageMode.ENVIRONMENT_3D && queue.state == "idle" &&
+                                queue.source == null && queue.title == null -> "Chưa chọn bài."
                             queue.state == "preparing" || queue.effect == "buffering" || queue.effect == "buffering_room" -> "Đang nạp âm thanh."
                             queue.effect == "fallback" -> queue.note ?: "Hiệu ứng chưa dùng được với bài này. Đang giữ âm thanh gốc."
                             queue.effect == "active" -> null
@@ -171,22 +173,48 @@ internal fun MusicListeningSettingsScreen(panel: MusicSettingsPanel, onNavigateB
                     }
                     when (config.mode) {
                         SoundstageMode.BRIR_ROOM -> QueueBrirSettings(config, update)
-                        SoundstageMode.ENVIRONMENT_3D -> EnvironmentModeSection(
-                            selectedPresetId = config.selectedEnvironmentPresetId,
-                            onSelectedPresetIdChange = { id -> update { it.copy(selectedEnvironmentPresetId = id) } },
-                            onEnterEnvironment = { room ->
-                                update { it.copy(selectedEnvironmentPresetId = room.id) }
-                                activeRoom = room
-                            },
-                            listeningLayout = true,
-                            allowEnter = config.enabled,
-                        )
+                        SoundstageMode.ENVIRONMENT_3D -> {
+                            val needsSpeaker = observeRoomSpeakerHint(config.selectedEnvironmentPresetId)
+                            EnvironmentModeSection(
+                                selectedPresetId = config.selectedEnvironmentPresetId,
+                                onSelectedPresetIdChange = { id -> update { it.copy(selectedEnvironmentPresetId = id) } },
+                                onEnterEnvironment = { room ->
+                                    update { it.copy(selectedEnvironmentPresetId = room.id) }
+                                    activeRoom = room
+                                },
+                                listeningLayout = true,
+                                allowEnter = config.enabled,
+                                showSpeakerHint = needsSpeaker,
+                            )
+                        }
                         else -> QueueMixSettings(config, update)
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun observeRoomSpeakerHint(selectedId: String?): Boolean {
+    val context = LocalContext.current
+    val resolvedRoom by produceState<Pair<String?, SavedEnvironmentPreset?>?>(null, context, selectedId) {
+        value = selectedId to withContext(Dispatchers.IO) { RoomSpeakerLayouts.listeningRoom(context, selectedId) }
+    }
+    val room = resolvedRoom?.takeIf { it.first == selectedId }?.second
+    val prefs = remember(context) { RoomSpeakerLayouts.prefs(context) }
+    var needSpeaker by remember(room?.id) { mutableStateOf(false) }
+    DisposableEffect(room?.id, prefs) {
+        val id = room?.id
+        fun refresh() { needSpeaker = id != null && RoomSpeakerLayouts.load(context, id).isEmpty() }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == id) refresh()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        refresh()
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return needSpeaker
 }
 
 @Composable

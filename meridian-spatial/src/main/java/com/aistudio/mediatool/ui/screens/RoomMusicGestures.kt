@@ -15,6 +15,7 @@ internal enum class RoomMusicGesture(val command: String? = null) {
     EDIT,
     IGNORE,
     SWITCH,
+    TOGGLE_PLAY_PAUSE("toggle_play_pause"),
     SEEK_FORWARD("seek_forward"),
     SEEK_BACK("seek_back"),
     PREVIOUS("previous"),
@@ -27,7 +28,13 @@ internal enum class RoomMusicGesture(val command: String? = null) {
             onCanvas: Boolean,
             editAction: EnvironmentRoomAction?,
         ): RoomMusicGesture {
-            if (gesture == EnvironmentGestureId.TAP_1_2) return if (onCanvas) SWITCH else IGNORE
+            if (onCanvas) {
+                when (gesture) {
+                    EnvironmentGestureId.TAP_3_1 -> return SWITCH
+                    EnvironmentGestureId.TAP_2_1 -> return TOGGLE_PLAY_PAUSE
+                    else -> Unit
+                }
+            }
             if (mode == RoomMusicMode.EDIT) return EDIT
             if (onCanvas) {
                 when (gesture) {
@@ -43,8 +50,34 @@ internal enum class RoomMusicGesture(val command: String? = null) {
     }
 }
 
-internal fun roomRebindChoices(isMusicRoom: Boolean): List<EnvironmentGestureId> =
-    EnvironmentGestureId.assignableEntries.filterNot { isMusicRoom && it == EnvironmentGestureId.TAP_1_2 }
+internal fun isRoomMusicTap(gesture: EnvironmentGestureId): Boolean =
+    gesture == EnvironmentGestureId.TAP_2_1 || gesture == EnvironmentGestureId.TAP_3_1
+
+internal const val ROOM_MULTI_TAP_WINDOW_MS = 380L
+
+internal fun isRoomMusicTapChord(
+    fingers: Int,
+    peakConcurrentFingers: Int,
+    allStartedOnCanvas: Boolean,
+    downSpreadMs: Long,
+    durationMs: Long,
+    maxTravelSquared: Float,
+    travelLimitPx: Float,
+): Boolean =
+    fingers in 2..3 && peakConcurrentFingers == fingers && allStartedOnCanvas &&
+        downSpreadMs in 0L..140L && durationMs in downSpreadMs..340L &&
+        maxTravelSquared in 0f..(travelLimitPx * travelLimitPx)
+
+internal fun canJoinRoomTapSeries(
+    fingers: Int,
+    onCanvas: Boolean,
+    nextDownMs: Long,
+    pendingFingers: Int,
+    pendingOnCanvas: Boolean,
+    priorUpMs: Long,
+): Boolean =
+    fingers == pendingFingers && onCanvas == pendingOnCanvas &&
+        nextDownMs - priorUpMs in 0L..ROOM_MULTI_TAP_WINDOW_MS
 
 internal class RoomMusicSession(acceptedGuide: Boolean, private val persistGuideAcceptance: () -> Unit) {
     var needsGuide = !acceptedGuide

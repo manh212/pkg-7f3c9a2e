@@ -75,6 +75,7 @@ class EnvironmentAudioPlayer(
     val simulationWorkerThreads: Int = 2,
     val dspWorkerThreads: Int = 2,
     val queueOwned: Boolean = false,
+    private val layoutOnly: Boolean = false,
 ) {
     data class PlacedAudioDevice(
         val id: String,
@@ -186,6 +187,7 @@ class EnvironmentAudioPlayer(
     @Volatile private var queueGain = 1f
     private val queueFinished = AtomicBoolean(false)
     private val queueTransport = RoomQueueTransport()
+    @Volatile private var emptyQueuePositionMs: Long = 0L
     private val deviceLock = Any()
     private val importMutex = Mutex()
     private var queueSourceUri: Uri? = null
@@ -358,8 +360,12 @@ class EnvironmentAudioPlayer(
             event = "env_player_init",
             fields = mapOf("native_ready" to (bridge?.isOpen == true), "has_sofa" to (sofaHrtfPath != null)),
         )
-        scope.launch { preloadSpatialSfxAssets() }
-        startAudioEngine()
+        if (layoutOnly) {
+            renderIdle.set(true)
+        } else {
+            scope.launch { preloadSpatialSfxAssets() }
+            startAudioEngine()
+        }
         startSimulationDiagnostics()
     }
 
@@ -399,7 +405,7 @@ class EnvironmentAudioPlayer(
     }
 
     private fun resumeMusicPlayback() = synchronized(focusLock) {
-        if (!qualityChanging.get() && requestPlaybackAudioFocus()) {
+        if (!layoutOnly && !qualityChanging.get() && requestPlaybackAudioFocus()) {
             outputNeedsUserResume = false
             _playbackError.value = null
             _performanceWarning.value = null
@@ -550,7 +556,7 @@ class EnvironmentAudioPlayer(
         seqCounter: AtomicLong,
         isFootstep: Boolean,
     ) {
-        if (released.get() || qualityChanging.get() || outputNeedsUserResume || hardStopRequested.get() || !requestPlaybackAudioFocus()) return
+        if (layoutOnly || queueOwned && _placedDevices.value.isEmpty() || released.get() || qualityChanging.get() || outputNeedsUserResume || hardStopRequested.get() || !requestPlaybackAudioFocus()) return
         val seq = synchronized(sfxLock) {
             if (qualityChanging.get()) return
             if (isFootstep) footstepPreparing = true else worldPreparing = true
@@ -847,6 +853,48 @@ class EnvironmentAudioPlayer(
             }
         }
     }
+
+    /** Load or add user-placed geometry with no source, decoder, file or audio output. */
+    internal suspend fun restoreEditableRoomLayout(layout: List<RoomSpeakerLayout>) {
+        check(layoutOnly)
+        withContext(Dispatchers.IO) { registerEditableLayout(layout, notify = false) }
+    }
+
+    internal suspend fun placeEditableSpeaker(
+        listenerPose: ListenerPose,
+        stereo: Boolean,
+    ): Result<List<PlacedAudioDevice>> = withContext(Dispatchers.IO) {
+        runCatching {
+            check(layoutOnly)
+            registerEditableLayout(RoomSpeakerLayout.atListener(listenerPose, roomDims(), stereo), notify = true)
+        }
+    }
+
+    private fun registerEditableLayout(entries: List<RoomSpeakerLayout>, notify: Boolean): List<PlacedAudioDevice> =
+        synchronized(deviceLock) {
+            check(layoutOnly && !released.get())
+            val free = (0 until MAX_DEVICES).filter { index -> devices.none { it.slotIndex == index } }
+            require(entries.size <= free.size) { "Không đủ vị trí loa trống." }
+            val placed = ArrayList<PlacedAudioDevice>(entries.size)
+            var stereoGroup: String? = null
+            for ((index, geometry) in entries.withIndex()) {
+                if (geometry.stereoLeft && entries.getOrNull(index + 1)?.stereoRight == true)
+                    stereoGroup = "stereo_" + UUID.randomUUID()
+                val id = "layout_" + UUID.randomUUID()
+                val device = geometry.apply(PlacedAudioDevice(
+                    id = id, slotIndex = free[index], displayName = "Loa", x = geometry.x,
+                    y = geometry.y, z = geometry.z, pcmFile = File(cacheDir, id),
+                    totalFrames = 0L, isPlaying = false, looping = false, stereoGroupId = stereoGroup,
+                ))
+                val point = EnvironmentMixPolicy.source(device, device.slotIndex, false, roomDims())
+                placed += device.copy(x = point.x, y = point.y, z = point.z)
+                if (geometry.stereoRight) stereoGroup = null
+            }
+            devices.addAll(placed)
+            _placedDevices.value = devices.toList()
+            if (notify) queueOnLayout?.invoke(_placedDevices.value)
+            placed
+        }
 
     suspend fun addDeviceFromFile(
         file: File,
@@ -1220,7 +1268,7 @@ class EnvironmentAudioPlayer(
     }
 
     fun toggleDevicePlayback(deviceId: String): PlacedAudioDevice? {
-        if (qualityChanging.get()) return null
+        if (layoutOnly || qualityChanging.get()) return null
         val updated = updateDeviceOrGroup(deviceId) { target, item ->
             if (!target.isPlaying && deviceCursorFrames[item.slotIndex].get() >= item.totalFrames) {
                 pendingSeekFrames[item.slotIndex].set(0L)
@@ -1294,7 +1342,12 @@ class EnvironmentAudioPlayer(
             } else {
                 listOf(target)
             }
-            retiringSlots.addAll(toRemove.map { it.slotIndex })
+            if (queueOwned && toRemove.size == devices.size) {
+                emptyQueuePositionMs = queuePositionMs()
+                queueFinished.set(false)
+                hardStopRequested.set(true)
+            }
+            if (!layoutOnly) retiringSlots.addAll(toRemove.map { it.slotIndex })
             devices.removeAll { rem -> toRemove.any { it.id == rem.id } }
             _placedDevices.value = devices.toList()
             queueOnLayout?.invoke(_placedDevices.value)
@@ -1331,7 +1384,7 @@ class EnvironmentAudioPlayer(
                 ),
             )
         }
-        synchronized(deviceLock) { retirementReadySlots.addAll(removedList.map { it.slotIndex }) }
+        if (!layoutOnly) synchronized(deviceLock) { retirementReadySlots.addAll(removedList.map { it.slotIndex }) }
         return removedList.firstOrNull { it.id == deviceId } ?: removedList.firstOrNull()
     }
 
@@ -1415,9 +1468,9 @@ class EnvironmentAudioPlayer(
 
     internal fun queueDurationMs(): Long = (_placedDevices.value.maxOfOrNull { it.totalFrames } ?: 0L) * 1000L / SAMPLE_RATE
 
-    internal fun queuePositionMs(): Long = (_placedDevices.value.maxOfOrNull {
+    internal fun queuePositionMs(): Long = _placedDevices.value.maxOfOrNull {
         deviceCursorFrames[it.slotIndex].get()
-    } ?: 0L) * 1000L / SAMPLE_RATE
+    }?.let { it * 1000L / SAMPLE_RATE } ?: emptyQueuePositionMs
 
     internal fun seekQueue(ms: Long) {
         queueFinished.set(false)
@@ -1433,7 +1486,7 @@ class EnvironmentAudioPlayer(
 
     internal fun playQueue() = synchronized(focusLock) start@{
         queueFinished.set(false)
-        if (released.get()) return@start
+        if (layoutOnly || released.get()) return@start
         synchronized(deviceLock) {
             if (devices.isEmpty()) return@start
             queueTransport.play()
@@ -1488,7 +1541,7 @@ class EnvironmentAudioPlayer(
     internal fun setQueueGain(gain: Float) { queueGain = gain }
 
     fun toggleAllPlayback(): Boolean {
-        if (qualityChanging.get()) return false
+        if (layoutOnly || qualityChanging.get()) return false
         val next = !globalPlaying.get()
         if (next) {
             synchronized(deviceLock) {
@@ -1587,7 +1640,7 @@ class EnvironmentAudioPlayer(
     }
 
     private fun startAudioEngine() {
-        if (released.get() || !isNativeReady || playbackJob?.isActive == true) return
+        if (layoutOnly || released.get() || !isNativeReady || playbackJob?.isActive == true) return
         playbackJob = scope.launch(renderDispatcher) {
             runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
             runPlaybackLoop()

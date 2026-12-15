@@ -5,14 +5,12 @@ import androidx.compose.runtime.key
 import com.aistudio.mediatool.MusicPlaybackRoom
 import com.aistudio.mediatool.RoomQueueEngine
 import com.aistudio.mediatool.core.spatial.environment.RoomSpeakerLayouts
-import com.aistudio.mediatool.core.spatial.environment.restoreRoomSpeakers
 import androidx.activity.result.contract.ActivityResultContracts
 import com.aistudio.mediatool.core.spatial.environment.EnvironmentFileBrowser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.net.Uri
 import android.os.Build
-import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -236,7 +234,7 @@ internal fun InteractiveEnvironmentOverlay(
     var showRoomGuide by remember(musicSession) { mutableStateOf(musicSession?.needsGuide == true) }
     val active by MusicPlaybackRoom.active.collectAsState()
     val shared = active?.takeIf { preferQueue && it.preset?.id == preset.id && it.player != null }
-    if (preferQueue && shared == null) {
+    if (preferQueue && !listeningOnly && shared == null) {
         Dialog(onDismissRequest = onClose) {
             Surface(shape = MaterialTheme.shapes.large) {
                 Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -259,8 +257,8 @@ internal fun InteractiveEnvironmentOverlay(
                 Text(
                     "Khi vào phòng, bạn ở chế độ chỉnh sửa. Mặc định, vuốt một ngón để di chuyển. " +
                         "Vuốt hai ngón lên để thêm loa, xuống để nhấc hoặc đặt loa.\n\n" +
-                        "Chạm đúp một ngón trên sơ đồ phòng để đổi chế độ. Khi phát nhạc: " +
-                        "vuốt lên để tua đi, xuống để tua lại, trái về bài trước, phải sang bài sau.\n\n" +
+                        "Chạm một lần bằng ba ngón trên sơ đồ để đổi chế độ; hai ngón để phát hoặc tạm dừng. " +
+                        "Trong chế độ phát nhạc, vuốt lên để tua đi, xuống để tua lại, trái về bài trước, phải sang bài sau.\n\n" +
                         "Chạm ba lần bằng hai ngón để xem bảng cử chỉ.",
                 )
             },
@@ -312,6 +310,7 @@ private fun EnvironmentEditor(
         mutableStateOf<Result<EnvironmentAudioPlayer>?>(null)
     }
     val sharedInput = shared?.input
+    val layoutOnly = listeningOnly && shared == null
     val session = remember(engineLoad) {
         RoomSongSession(if (!listeningOnly && shared == null) song
             else RoomSong.from((sharedInput?.toString() ?: song?.uriText), song?.label, song?.positionMs ?: 0L, false))
@@ -337,14 +336,13 @@ private fun EnvironmentEditor(
                     initialPlaybackBuffer = savedRoomSettings.playbackBuffer,
                     simulationWorkerThreads = savedRoomSettings.simulationThreads,
                     dspWorkerThreads = savedRoomSettings.dspThreads,
+                    queueOwned = layoutOnly,
+                    layoutOnly = layoutOnly,
                 )
                 val local = checkNotNull(owned)
                 check(local.isNativeReady) { "Không thể nạp HRTF hoặc Steam Audio ở chất lượng đã chọn." }
-                if (listeningOnly && song != null) {
-                    val dims = roomDims
-                    val listener = findSafeListenerSpawnPose(dims, safePreset.walls, 1.4f)
-                    val layout = RoomSpeakerLayouts.load(context, safePreset.id)
-                    if (layout.isNotEmpty()) local.restoreRoomSpeakers(Uri.parse(song.uriText), layout, listener)
+                if (layoutOnly) {
+                    local.restoreEditableRoomLayout(RoomSpeakerLayouts.load(context, safePreset.id))
                     local.queueOnLayout = { devices -> RoomSpeakerLayouts.save(context, safePreset.id, devices) }
                 }
             }
@@ -414,6 +412,10 @@ private fun EnvironmentEditor(
     val floorMat = safePreset.floorMaterial ?: safePreset.defaultMaterial
     val isSoftFloor = !safePreset.hasFloor || floorMat == AcousticMaterialPreset.CARPET || floorMat == AcousticMaterialPreset.HEAVY_CURTAIN || floorMat == AcousticMaterialPreset.ACOUSTIC_FOAM
     val placedDevices by player.placedDevices.collectAsState()
+    fun roomFeedback(action: () -> Unit) {
+        if (!listeningOnly || player.placedDevices.value.isNotEmpty()) action()
+    }
+
     val isPlaying by player.isPlaying.collectAsState()
     val playbackError by player.playbackError.collectAsState()
     LaunchedEffect(playbackError) {
@@ -456,7 +458,7 @@ private fun EnvironmentEditor(
         lastTapTimeMs = 0L
     }
     var roomGestureMap by remember { mutableStateOf(EnvironmentGestureBindingsStore.load(context)) }
-    val rebindChoices = remember(listeningOnly) { roomRebindChoices(listeningOnly) }
+    val rebindChoices = EnvironmentGestureId.assignableEntries
     var rebindingAction by remember { mutableStateOf<EnvironmentRoomAction?>(null) }
 
     var showSaveDialog by remember { mutableStateOf(false) }
@@ -696,7 +698,7 @@ private fun EnvironmentEditor(
         if (ttsReady && !touchExplorationEnabled && !announcedWelcome) {
             announcedWelcome = true
             musicSession?.announcedWelcome = true
-            sfx.playEnter()
+            roomFeedback { sfx.playEnter() }
             speak(if (listeningOnly) musicMode.title else "Đã vào ${safePreset.name}.")
         }
     }
@@ -756,7 +758,7 @@ private fun EnvironmentEditor(
                     speak("Đã đặt cặp Stereo ${devL.slotIndex + 1} và ${devR.slotIndex + 1}.")
                 }.onFailure { err ->
                     vibrate(90L, 255)
-                    sfx.playLimitError()
+                    roomFeedback { sfx.playLimitError() }
                     speak(err.message ?: "Không nạp được cặp loa Stereo.")
                 }
             } else {
@@ -779,7 +781,7 @@ private fun EnvironmentEditor(
                     speak("Đã đặt loa ${dev.slotIndex + 1}.")
                 }.onFailure { err ->
                     vibrate(90L, 255)
-                    sfx.playLimitError()
+                    roomFeedback { sfx.playLimitError() }
                     session.failed(player.placedDevices.value.isEmpty())
                     val error = err.message ?: "Không nạp được tệp âm thanh."
                     if (ttsReady) speak(error) else Toast.makeText(context, error, Toast.LENGTH_LONG).show()
@@ -790,13 +792,37 @@ private fun EnvironmentEditor(
     }
 
     LaunchedEffect(player, touchExplorationEnabled) {
-        if (shared != null) return@LaunchedEffect
+        if (shared != null || layoutOnly) return@LaunchedEffect
         session.takeSeed(!touchExplorationEnabled && !isLoadingDevice, player.placedDevices.value.isEmpty())?.let { source ->
             loadSelectedAudioFile(Uri.parse(source.uriText), source.label, asStereoPair = false)
         }
     }
 
-    fun promptOrAddAudioFile(uri: Uri, displayName: String) {
+    fun placeEditableSpeaker(asStereoPair: Boolean) {
+        if (!layoutOnly || isLoadingDevice) return
+        val pos = effectiveListenerPose()
+        menuState = EnvironmentMenuState.ROOM
+        isLoadingDevice = true
+        scope.launch {
+            try {
+                player.placeEditableSpeaker(pos, asStereoPair).onSuccess { added ->
+                    vibrate(45L, 200)
+                    val labels = added.joinToString(" và ") { (it.slotIndex + 1).toString() }
+                    speak(if (asStereoPair) "Đã đặt cặp Stereo $labels." else "Đã đặt loa $labels.")
+                }.onFailure {
+                    if (it is CancellationException) throw it
+                    vibrate(90L, 255)
+                    roomFeedback { sfx.playLimitError() }
+                    speak("Không đặt được loa.")
+                }
+            } finally {
+                isLoadingDevice = false
+            }
+        }
+    }
+
+    fun promptOrAddAudioFile(uri: Uri?, displayName: String) {
+        if (uri == null && !layoutOnly) return
         val freeSlots = EnvironmentAudioPlayer.MAX_DEVICES - placedDevices.size
         if (freeSlots >= 2) {
             pendingAddUri = uri
@@ -804,10 +830,12 @@ private fun EnvironmentEditor(
             focusedAddModeIdx = 0
             menuState = EnvironmentMenuState.ADD_MODE_MENU
             vibrate(30L, 150)
-            sfx.playMenuOpen()
+            roomFeedback { sfx.playMenuOpen() }
             speak("Chọn kiểu đặt loa. ${AddSpeakerModeOption.entries[0].labelVi}.")
-        } else {
+        } else if (uri != null) {
             loadSelectedAudioFile(uri, displayName, asStereoPair = false)
+        } else {
+            placeEditableSpeaker(asStereoPair = false)
         }
     }
 
@@ -867,16 +895,16 @@ private fun EnvironmentEditor(
                 )
                 result.onSuccess { res ->
                     onExportReady(res.outputPathOrUri)
-                    sfx.playDevicePlace()
+                    roomFeedback { sfx.playDevicePlace() }
                     Toast.makeText(context, "Đã lưu: ${res.savedDisplayName}", Toast.LENGTH_LONG).show()
                     speak("Đã lưu ${res.savedDisplayName}.")
                 }.onFailure { err ->
-                    sfx.playLimitError()
+                    roomFeedback { sfx.playLimitError() }
                     Toast.makeText(context, err.message ?: "Lưu thất bại", Toast.LENGTH_LONG).show()
                     speak(err.message ?: "Lưu thất bại.")
                 }
             } catch (cancelled: CancellationException) {
-                sfx.playMenuClose()
+                roomFeedback { sfx.playMenuClose() }
                 speak("Đã hủy lưu.")
                 throw cancelled
             } catch (error: Exception) {
@@ -1000,7 +1028,7 @@ private fun EnvironmentEditor(
                 liveSimOptions = nextOpts
                 player.updateSimulationOptions(nextOpts)
                 vibrate(20L, 120)
-                sfx.playAdjustTick(isUp)
+                roomFeedback { sfx.playAdjustTick(isUp) }
                 speak("Độ vang phòng ${(nextVal * 100f).roundToInt()} phần trăm.")
             }
             EnvironmentSettingItem.DIRECT_MIX -> {
@@ -1009,19 +1037,19 @@ private fun EnvironmentEditor(
                 liveSimOptions = nextOpts
                 player.updateSimulationOptions(nextOpts)
                 vibrate(20L, 120)
-                sfx.playAdjustTick(isUp)
+                roomFeedback { sfx.playAdjustTick(isUp) }
                 speak("Âm trực tiếp ${(nextVal * 100f).roundToInt()} phần trăm.")
             }
             EnvironmentSettingItem.MOVEMENT_MODE -> {
                 moveRelativeToFacing = !moveRelativeToFacing
                 vibrate(25L, 140)
-                sfx.playAdjustTick(moveRelativeToFacing)
+                roomFeedback { sfx.playAdjustTick(moveRelativeToFacing) }
                 speak(describeEnvSetting(item))
             }
             EnvironmentSettingItem.HEAD_TRACKING -> {
                 if (!headTracker.isAvailable) {
                     vibrate(60L, 200)
-                    sfx.playLimitError()
+                    roomFeedback { sfx.playLimitError() }
                     speak("Không có cảm biến xoay.")
                 } else {
                     val next = !headTrackingEnabled
@@ -1031,14 +1059,14 @@ private fun EnvironmentEditor(
                         headTracker.recenter()
                     }
                     vibrate(25L, 140)
-                    sfx.playAdjustTick(next)
+                    roomFeedback { sfx.playAdjustTick(next) }
                     speak("Xoay theo điện thoại: ${if (next) "Bật" else "Tắt"}.")
                 }
             }
             EnvironmentSettingItem.RECENTER_HEAD_TRACKING -> {
                 if (!headTrackingEnabled) {
                     vibrate(60L, 200)
-                    sfx.playLimitError()
+                    roomFeedback { sfx.playLimitError() }
                     speak("Chưa bật xoay.")
                 } else {
                     headTracker.recenter()
@@ -1048,7 +1076,7 @@ private fun EnvironmentEditor(
                     uiHeadYawDeg = 0f
                     player.updateListenerPose(effectiveListenerPose())
                     vibrate(25L, 140)
-                    sfx.playTurnTick()
+                    roomFeedback { sfx.playTurnTick() }
                     speak("Đã căn giữa.")
                 }
             }
@@ -1060,7 +1088,7 @@ private fun EnvironmentEditor(
                 val options = hrtfOptions
                 if (options.size <= 1) {
                     vibrate(60L, 200)
-                    sfx.playLimitError()
+                    roomFeedback { sfx.playLimitError() }
                     speak("Không có HRTF khác.")
                     return
                 }
@@ -1077,12 +1105,12 @@ private fun EnvironmentEditor(
                         activeHrtfLabel = nextLabel
                         onSofaHrtfChanged(nextPath)
                         vibrate(25L, 140)
-                        sfx.playAdjustTick(isUp)
+                        roomFeedback { sfx.playAdjustTick(isUp) }
                         speak("HRTF: $nextLabel.")
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        sfx.playLimitError()
+                        roomFeedback { sfx.playLimitError() }
                         speak(error.message ?: "Không thể nạp HRTF.")
                         Toast.makeText(context, error.message ?: "Không thể nạp HRTF.", Toast.LENGTH_LONG).show()
                     } finally {
@@ -1102,7 +1130,7 @@ private fun EnvironmentEditor(
                 activeEqProfile = profile
                 onHeadphoneEqPresetChanged(nextPreset)
                 vibrate(25L, 140)
-                sfx.playAdjustTick(isUp)
+                roomFeedback { sfx.playAdjustTick(isUp) }
                 speak("Bù tai nghe: ${nextPreset.label}.")
             }
             EnvironmentSettingItem.DOPPLER -> {
@@ -1110,7 +1138,7 @@ private fun EnvironmentEditor(
                 player.updateSimulationOptions(next)
                 liveSimOptions = next
                 vibrate(25L, 140)
-                sfx.playAdjustTick(next.enableDoppler)
+                roomFeedback { sfx.playAdjustTick(next.enableDoppler) }
                 speak(describeEnvSetting(item))
             }
             EnvironmentSettingItem.DSP_THREADS -> {
@@ -1151,12 +1179,12 @@ private fun EnvironmentEditor(
                         player.changeQuality(nextOpts)
                         liveSimOptions = nextOpts
                         vibrate(25L, 140)
-                        sfx.playAdjustTick(isUp)
+                        roomFeedback { sfx.playAdjustTick(isUp) }
                         speak(describeEnvSetting(item))
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        sfx.playLimitError()
+                        roomFeedback { sfx.playLimitError() }
                         speak(error.message ?: "Không thể chuyển chất lượng.")
                         Toast.makeText(context, error.message ?: "Không thể chuyển chất lượng.", Toast.LENGTH_LONG).show()
                     } finally {
@@ -1214,7 +1242,8 @@ private fun EnvironmentEditor(
             "Quay lại. Vuốt xuống rồi trái.",
             "Về phòng. Chạm đúp 2 ngón.",
         ) + if (listeningOnly) listOf(
-            "Đổi chế độ. Chạm đúp một ngón trên sơ đồ phòng.",
+            "Đổi chế độ. Chạm một lần bằng ba ngón trên sơ đồ phòng.",
+            "Phát hoặc tạm dừng. Chạm một lần bằng hai ngón trên sơ đồ phòng.",
             "Chế độ phát nhạc. Vuốt lên tua đi, xuống tua lại, trái về bài trước, phải sang bài sau.",
         ) else emptyList()
     }
@@ -1231,8 +1260,8 @@ private fun EnvironmentEditor(
             index in actions.indices -> {
                 val action = actions[index]
                 val bound = roomGestureMap.gestureFor(action)
-                if (listeningOnly && bound == EnvironmentGestureId.TAP_1_2) {
-                    "${action.labelVi}. Chạm đúp đang dùng để đổi chế độ. Chọn để gán cử chỉ khác."
+                if (listeningOnly && bound != null && isRoomMusicTap(bound)) {
+                    "${action.labelVi}. ${bound.labelVi} ngoài sơ đồ phòng khi chỉnh sửa."
                 } else if (bound != null) "${action.labelVi}. ${bound.labelVi}." else "${action.labelVi}. Chưa gán."
             }
             hasReset && index == actions.size -> "Đặt lại cử chỉ mặc định."
@@ -1258,7 +1287,7 @@ private fun EnvironmentEditor(
         deleteConfirmArmedForId = null
         rebindingAction = null
         vibrate(30L, 140)
-        sfx.playMenuClose()
+        roomFeedback { sfx.playMenuClose() }
         speak("Về phòng.")
     }
 
@@ -1268,7 +1297,7 @@ private fun EnvironmentEditor(
         focusedSpeakerListIdx = focusedSpeakerListIdx.coerceIn(0, total - 1)
         deleteConfirmArmedForId = null
         vibrate(35L, 160)
-        sfx.playMenuOpen()
+        roomFeedback { sfx.playMenuOpen() }
         if (focusedSpeakerListIdx == placedDevices.size) {
             speak("Menu. Thiết lập môi trường.")
         } else {
@@ -1343,7 +1372,7 @@ private fun EnvironmentEditor(
                 player.play3dWallBump(impactX, impactY, impactZ)
             } else {
                 vibrate(40L, 150)
-                sfx.playLimitError()
+                roomFeedback { sfx.playLimitError() }
             }
             val wallLabel = when {
                 rawY > halfY -> if (safePreset.hasNorthWall) "Chạm tường Bắc" else "Chạm mép Bắc"
@@ -1386,55 +1415,55 @@ private fun EnvironmentEditor(
             SpeakerControlItem.PLAY_PAUSE -> {
                 val updated = player.toggleDevicePlayback(dev.id) ?: return
                 vibrate(25L, 140)
-                sfx.playAdjustTick(updated.isPlaying)
+                roomFeedback { sfx.playAdjustTick(updated.isPlaying) }
                 speak(if (updated.isPlaying) "Đang phát loa ${updated.slotIndex + 1}." else "Đã tạm dừng loa ${updated.slotIndex + 1}.")
             }
             SpeakerControlItem.SEEK -> {
                 val pair = player.seekDeviceBySeconds(dev.id, sign * 5f) ?: return
                 vibrate(20L, 120)
-                sfx.playAdjustTick(isUp)
+                roomFeedback { sfx.playAdjustTick(isUp) }
                 speak("${if (isUp) "Tua tới" else "Tua lùi"}: ${formatTimeVi(pair.first)} trên ${formatTimeVi(pair.second)}.")
             }
             SpeakerControlItem.LOOP -> {
                 val updated = player.toggleDeviceLoop(dev.id) ?: return
                 vibrate(25L, 130)
-                sfx.playAdjustTick(updated.looping)
+                roomFeedback { sfx.playAdjustTick(updated.looping) }
                 speak("Lặp lại: ${if (updated.looping) "Bật" else "Tắt"}.")
             }
             SpeakerControlItem.VOLUME -> {
                 val updated = player.adjustDeviceGain(dev.id, sign * 0.10f) ?: return
                 vibrate(20L, 120)
-                sfx.playAdjustTick(isUp)
+                roomFeedback { sfx.playAdjustTick(isUp) }
                 speak("Âm lượng ${(updated.gain * 100f).roundToInt()} phần trăm.")
             }
             SpeakerControlItem.MUTE -> {
                 val updated = player.toggleDeviceMute(dev.id) ?: return
                 vibrate(25L, 130)
-                sfx.playAdjustTick(!updated.muted)
+                roomFeedback { sfx.playAdjustTick(!updated.muted) }
                 speak("Tắt tiếng: ${if (updated.muted) "Bật" else "Tắt"}.")
             }
             SpeakerControlItem.SOLO -> {
                 val updated = player.toggleDeviceSolo(dev.id) ?: return
                 vibrate(25L, 130)
-                sfx.playAdjustTick(updated.solo)
+                roomFeedback { sfx.playAdjustTick(updated.solo) }
                 speak("Nghe riêng: ${if (updated.solo) "Bật" else "Tắt"}.")
             }
             SpeakerControlItem.SOURCE_WIDTH -> {
                 val updated = player.adjustDeviceRadius(dev.id, sign * 0.15f) ?: return
                 vibrate(20L, 120)
-                sfx.playAdjustTick(isUp)
+                roomFeedback { sfx.playAdjustTick(isUp) }
                 speak("Độ rộng nguồn âm ${formatCoord(updated.radiusM)} mét.")
             }
             SpeakerControlItem.DIRECTIVITY -> {
                 val updated = player.adjustDeviceDirectivity(dev.id, sign * 0.25f) ?: return
                 vibrate(20L, 120)
-                sfx.playAdjustTick(isUp)
+                roomFeedback { sfx.playAdjustTick(isUp) }
                 speak("Tính định hướng ${(updated.directivityWeight * 100f).roundToInt()} phần trăm.")
             }
             SpeakerControlItem.SPEAKER_YAW -> {
                 val updated = player.rotateDeviceYaw(dev.id, sign * 45f) ?: return
                 vibrate(20L, 120)
-                sfx.playTurnTick()
+                roomFeedback { sfx.playTurnTick() }
                 speak("Hướng quay loa: ${formatFacingVi(updated.yawDeg)}.")
             }
             else -> {
@@ -1496,12 +1525,6 @@ private fun EnvironmentEditor(
             }
 
             SpeakerControlItem.DELETE_SPEAKER -> {
-                if (listeningOnly && placedDevices.none {
-                    it.id != dev.id && (dev.stereoGroupId == null || it.stereoGroupId != dev.stereoGroupId)
-                }) {
-                    speak("Giữ ít nhất một loa trong phòng.")
-                    return
-                }
                 if (deleteConfirmArmedForId != dev.id) {
                     deleteConfirmArmedForId = dev.id
                     vibrate(40L, 180)
@@ -1515,7 +1538,7 @@ private fun EnvironmentEditor(
                         heldDeviceId = null
                     }
                     vibrate(60L, 220)
-                    sfx.playLimitError()
+                    roomFeedback { sfx.playLimitError() }
                     val deletedLabel = if (dev.stereoGroupId != null) "cặp loa Stereo" else "loa ${dev.slotIndex + 1}"
                     if (remaining.isEmpty()) {
                         menuState = EnvironmentMenuState.ROOM
@@ -1542,13 +1565,13 @@ private fun EnvironmentEditor(
                 EnvironmentGesture.MOVE_EAST -> {
                     focusedSpeakerListIdx = (focusedSpeakerListIdx + 1) % total
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     announceFocusedSpeakerItem(list, focusedSpeakerListIdx)
                 }
                 EnvironmentGesture.MOVE_WEST -> {
                     focusedSpeakerListIdx = (focusedSpeakerListIdx - 1 + total) % total
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     announceFocusedSpeakerItem(list, focusedSpeakerListIdx)
                 }
                 EnvironmentGesture.EXIT_ENVIRONMENT -> closeMenuToRoom()
@@ -1561,13 +1584,13 @@ private fun EnvironmentEditor(
                 EnvironmentGesture.MOVE_EAST -> {
                     focusedEnvSettingIdx = (focusedEnvSettingIdx + 1) % items.size
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(describeEnvSetting(items[focusedEnvSettingIdx]))
                 }
                 EnvironmentGesture.MOVE_WEST -> {
                     focusedEnvSettingIdx = (focusedEnvSettingIdx - 1 + items.size) % items.size
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(describeEnvSetting(items[focusedEnvSettingIdx]))
                 }
                 EnvironmentGesture.MOVE_NORTH -> handleEnvSettingAdjust(currentItem, isUp = true)
@@ -1575,7 +1598,7 @@ private fun EnvironmentEditor(
                 EnvironmentGesture.EXIT_ENVIRONMENT -> {
                     menuState = EnvironmentMenuState.SPEAKER_LIST
                     vibrate(25L, 130)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     announceFocusedSpeakerItem(placedDevices, focusedSpeakerListIdx)
                 }
                 else -> Unit
@@ -1587,7 +1610,7 @@ private fun EnvironmentEditor(
                     if (list.isNotEmpty()) {
                         focusedBrowserIdx = (focusedBrowserIdx + 1) % list.size
                         vibrate(20L, 110)
-                        sfx.playMenuTick()
+                        roomFeedback { sfx.playMenuTick() }
                         announceBrowserEntry(list[focusedBrowserIdx])
                     }
                 }
@@ -1595,14 +1618,14 @@ private fun EnvironmentEditor(
                     if (list.isNotEmpty()) {
                         focusedBrowserIdx = (focusedBrowserIdx - 1 + list.size) % list.size
                         vibrate(20L, 110)
-                        sfx.playMenuTick()
+                        roomFeedback { sfx.playMenuTick() }
                         announceBrowserEntry(list[focusedBrowserIdx])
                     }
                 }
                 EnvironmentGesture.EXIT_ENVIRONMENT -> {
                     if (browserFolderKey != null) {
                         vibrate(25L, 130)
-                        sfx.playMenuTick()
+                        roomFeedback { sfx.playMenuTick() }
                         openBrowserFolder(null, announceTitle = true)
                     } else {
                         closeMenuToRoom()
@@ -1616,13 +1639,13 @@ private fun EnvironmentEditor(
                 EnvironmentGesture.MOVE_EAST -> {
                     focusedAddModeIdx = (focusedAddModeIdx + 1) % options.size
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(options[focusedAddModeIdx].labelVi)
                 }
                 EnvironmentGesture.MOVE_WEST -> {
                     focusedAddModeIdx = (focusedAddModeIdx - 1 + options.size) % options.size
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(options[focusedAddModeIdx].labelVi)
                 }
                 EnvironmentGesture.EXIT_ENVIRONMENT -> {
@@ -1637,13 +1660,13 @@ private fun EnvironmentEditor(
                 EnvironmentGesture.MOVE_EAST -> {
                     focusedSaveOptionIdx = (focusedSaveOptionIdx + 1) % options.size
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(options[focusedSaveOptionIdx].labelVi)
                 }
                 EnvironmentGesture.MOVE_WEST -> {
                     focusedSaveOptionIdx = (focusedSaveOptionIdx - 1 + options.size) % options.size
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(options[focusedSaveOptionIdx].labelVi)
                 }
                 EnvironmentGesture.EXIT_ENVIRONMENT -> closeMenuToRoom()
@@ -1655,13 +1678,13 @@ private fun EnvironmentEditor(
                 EnvironmentGesture.MOVE_EAST -> {
                     focusedGestureIdx = (focusedGestureIdx + 1) % total
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(describeGestureGuideItem(focusedGestureIdx))
                 }
                 EnvironmentGesture.MOVE_WEST -> {
                     focusedGestureIdx = (focusedGestureIdx - 1 + total) % total
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(describeGestureGuideItem(focusedGestureIdx))
                 }
                 EnvironmentGesture.EXIT_ENVIRONMENT -> closeMenuToRoom()
@@ -1677,20 +1700,20 @@ private fun EnvironmentEditor(
                 EnvironmentGesture.MOVE_EAST -> {
                     focusedRebindIdx = (focusedRebindIdx + 1) % candidates.size
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(describeRebindCandidate(targetAction, candidates[focusedRebindIdx]))
                 }
                 EnvironmentGesture.MOVE_WEST -> {
                     focusedRebindIdx = (focusedRebindIdx - 1 + candidates.size) % candidates.size
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(describeRebindCandidate(targetAction, candidates[focusedRebindIdx]))
                 }
                 EnvironmentGesture.EXIT_ENVIRONMENT -> {
                     rebindingAction = null
                     menuState = EnvironmentMenuState.GESTURE_GUIDE
                     vibrate(25L, 130)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(describeGestureGuideItem(focusedGestureIdx))
                 }
                 else -> Unit
@@ -1708,14 +1731,14 @@ private fun EnvironmentEditor(
                     deleteConfirmArmedForId = null
                     focusedControlIdx = (focusedControlIdx + 1) % items.size
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(describeSpeakerControl(dev, items[focusedControlIdx]))
                 }
                 EnvironmentGesture.MOVE_WEST -> {
                     deleteConfirmArmedForId = null
                     focusedControlIdx = (focusedControlIdx - 1 + items.size) % items.size
                     vibrate(20L, 110)
-                    sfx.playMenuTick()
+                    roomFeedback { sfx.playMenuTick() }
                     speak(describeSpeakerControl(dev, items[focusedControlIdx]))
                 }
                 EnvironmentGesture.MOVE_NORTH -> handleSpeakerDetailAdjust(dev, currentItem, isUp = true)
@@ -1753,7 +1776,7 @@ private fun EnvironmentEditor(
                     focusedEnvSettingIdx = 0
                     menuState = EnvironmentMenuState.ENVIRONMENT_SETTINGS
                     vibrate(35L, 160)
-                    sfx.playMenuOpen()
+                    roomFeedback { sfx.playMenuOpen() }
                     speak("Thiết lập môi trường. ${describeEnvSetting(environmentItems[0])}")
                     return
                 }
@@ -1794,7 +1817,7 @@ private fun EnvironmentEditor(
                 val entry = list[focusedBrowserIdx.coerceIn(0, list.lastIndex)]
                 if (entry.isFolder) {
                     vibrate(25L, 130)
-                    sfx.playMenuOpen()
+                    roomFeedback { sfx.playMenuOpen() }
                     openBrowserFolder(if (entry.isParent) null else entry.folderKey, announceTitle = true)
                 } else {
                     val chosenUri = entry.contentUri ?: return
@@ -1806,12 +1829,15 @@ private fun EnvironmentEditor(
                 val uri = pendingAddUri
                 val name = pendingAddName
                 pendingAddUri = null
-                if (uri == null) {
-                    closeMenuToRoom()
-                    return
-                }
                 val option = AddSpeakerModeOption.entries[focusedAddModeIdx.coerceIn(0, AddSpeakerModeOption.entries.lastIndex)]
-                loadSelectedAudioFile(uri, name, asStereoPair = option == AddSpeakerModeOption.STEREO_PAIR)
+                val stereo = option == AddSpeakerModeOption.STEREO_PAIR
+                if (uri != null) {
+                    loadSelectedAudioFile(uri, name, asStereoPair = stereo)
+                } else if (layoutOnly) {
+                    placeEditableSpeaker(asStereoPair = stereo)
+                } else {
+                    closeMenuToRoom()
+                }
             }
             EnvironmentMenuState.SAVE_MENU -> {
                 val option = SaveMenuOption.entries[focusedSaveOptionIdx.coerceIn(0, SaveMenuOption.entries.lastIndex)]
@@ -1824,7 +1850,7 @@ private fun EnvironmentEditor(
                     SaveMenuOption.MANUAL_NAME -> {
                         menuState = EnvironmentMenuState.ROOM
                         vibrate(35L, 160)
-                        sfx.playMenuOpen()
+                        roomFeedback { sfx.playMenuOpen() }
                         saveFileNameInput = ""
                         showSaveDialog = true
                         speak("Nhập tên tệp.")
@@ -1852,14 +1878,14 @@ private fun EnvironmentEditor(
                         focusedRebindIdx = candidates.indexOf(current).coerceAtLeast(0)
                         menuState = EnvironmentMenuState.GESTURE_REBIND
                         vibrate(35L, 160)
-                        sfx.playMenuOpen()
+                        roomFeedback { sfx.playMenuOpen() }
                         speak("${action.labelVi}. ${describeRebindCandidate(action, candidates[focusedRebindIdx])}")
                     }
                     hasReset && focusedGestureIdx == actions.size -> {
                         roomGestureMap = EnvironmentGestureBindingsStore.resetAll(context)
                         focusedGestureIdx = 0
                         vibrate(30L, 150)
-                        sfx.playAdjustTick(false)
+                        roomFeedback { sfx.playAdjustTick(false) }
                         speak("Đã đặt lại cử chỉ.")
                     }
                     else -> speak(describeGestureGuideItem(focusedGestureIdx))
@@ -1878,7 +1904,7 @@ private fun EnvironmentEditor(
                 rebindingAction = null
                 menuState = EnvironmentMenuState.GESTURE_GUIDE
                 vibrate(30L, 150)
-                sfx.playAdjustTick(true)
+                roomFeedback { sfx.playAdjustTick(true) }
                 val swapped = res.swappedAction
                 if (swapped != null) {
                     speak("Đã đổi ${targetAction.labelVi} và ${swapped.labelVi}.")
@@ -1953,7 +1979,7 @@ private fun EnvironmentEditor(
 
             EnvironmentRoomAction.EXIT_ENVIRONMENT -> {
                 vibrate(40L, 180)
-                sfx.playExit()
+                roomFeedback { sfx.playExit() }
                 onExit()
             }
 
@@ -1974,8 +2000,10 @@ private fun EnvironmentEditor(
                     speak("Đang nạp tệp.")
                 } else if (placedDevices.size >= EnvironmentAudioPlayer.MAX_DEVICES) {
                     vibrate(80L, 240)
-                    sfx.playLimitError()
+                    roomFeedback { sfx.playLimitError() }
                     speak("Đã đủ ${EnvironmentAudioPlayer.MAX_DEVICES} loa.")
+                } else if (layoutOnly) {
+                    promptOrAddAudioFile(null, "Loa")
                 } else if (sharedInput != null) {
                     promptOrAddAudioFile(sharedInput, session.song?.label ?: "Bài đang nghe")
                 } else if (session.song != null) {
@@ -1984,11 +2012,11 @@ private fun EnvironmentEditor(
                     speak("Chưa có bài đang nghe.")
                 } else if (EnvironmentFileBrowser.hasAudioStoragePermission(context)) {
                     vibrate(35L, 160)
-                    sfx.playMenuOpen()
+                    roomFeedback { sfx.playMenuOpen() }
                     openBrowserFolder(EnvironmentFileBrowser.loadLastFolder(context), announceTitle = true)
                 } else {
                     vibrate(35L, 160)
-                    sfx.playMenuOpen()
+                    roomFeedback { sfx.playMenuOpen() }
                     showStoragePermissionDialog = true
                     speak("Cần cấp quyền truy cập tệp.")
                 }
@@ -2000,7 +2028,7 @@ private fun EnvironmentEditor(
                     val target = player.findNearestDevice(listenerPose.x, listenerPose.y, listenerPose.z, 0.85f)
                     if (target == null) {
                         vibrate(70L, 220)
-                        sfx.playLimitError()
+                        roomFeedback { sfx.playLimitError() }
                         speak("Không có loa nào ở tọa độ này.")
                     } else {
                         heldDeviceId = target.id
@@ -2028,14 +2056,14 @@ private fun EnvironmentEditor(
                 if (listeningOnly) return
                 if (placedDevices.isEmpty()) {
                     vibrate(70L, 220)
-                    sfx.playLimitError()
+                    roomFeedback { sfx.playLimitError() }
                     speak("Chưa có loa nào để lưu.")
                 } else {
                     player.pauseAll()
                     focusedSaveOptionIdx = 0
                     menuState = EnvironmentMenuState.SAVE_MENU
                     vibrate(40L, 180)
-                    sfx.playMenuOpen()
+                    roomFeedback { sfx.playMenuOpen() }
                     speak("Lưu tệp. ${SaveMenuOption.entries[0].labelVi}.")
                 }
             }
@@ -2050,7 +2078,7 @@ private fun EnvironmentEditor(
                 player.updateListenerPose(effNext)
                 syncHeldSpeakerWithPose(effNext)
                 vibrate(25L, 120)
-                sfx.playTurnTick()
+                roomFeedback { sfx.playTurnTick() }
                 speak("Hướng ${formatFacingVi(nextYaw)}")
             }
 
@@ -2062,7 +2090,7 @@ private fun EnvironmentEditor(
                 player.updateListenerPose(effNext)
                 syncHeldSpeakerWithPose(effNext)
                 vibrate(25L, 120)
-                sfx.playTurnTick()
+                roomFeedback { sfx.playTurnTick() }
                 speak("Hướng ${formatFacingVi(nextYaw)}")
             }
 
@@ -2099,14 +2127,14 @@ private fun EnvironmentEditor(
                 player.updateListenerPose(effNext)
                 syncHeldSpeakerWithPose(effNext)
                 vibrate(30L, 150)
-                sfx.playTurnTick()
+                roomFeedback { sfx.playTurnTick() }
                 speak("Về giữa phòng.")
             }
 
             EnvironmentRoomAction.RECENTER_HEAD_TRACKING -> {
                 if (!headTracker.isAvailable) {
                     vibrate(60L, 200)
-                    sfx.playLimitError()
+                    roomFeedback { sfx.playLimitError() }
                     speak("Không có cảm biến xoay.")
                 } else {
                     if (!headTrackingEnabled) {
@@ -2120,7 +2148,7 @@ private fun EnvironmentEditor(
                     uiHeadYawDeg = 0f
                     player.updateListenerPose(effectiveListenerPose())
                     vibrate(25L, 140)
-                    sfx.playTurnTick()
+                    roomFeedback { sfx.playTurnTick() }
                     speak("Đã căn giữa.")
                 }
             }
@@ -2142,7 +2170,7 @@ private fun EnvironmentEditor(
                         }
                     }
                     vibrate(25L, 130)
-                    sfx.playAdjustTick(isFwd)
+                    roomFeedback { sfx.playAdjustTick(isFwd) }
                     speak(if (isFwd) "Tua tới 10 giây." else "Tua lùi 10 giây.")
                 }
             }
@@ -2155,7 +2183,7 @@ private fun EnvironmentEditor(
                 player.updateListenerPose(effNext)
                 syncHeldSpeakerWithPose(effNext)
                 vibrate(25L, 120)
-                sfx.playTurnTick()
+                roomFeedback { sfx.playTurnTick() }
                 speak("Hướng ${formatFacingVi(effNext.yawDeg)}")
             }
 
@@ -2174,7 +2202,7 @@ private fun EnvironmentEditor(
                         }
                     }
                     vibrate(25L, 140)
-                    sfx.playAdjustTick(false)
+                    roomFeedback { sfx.playAdjustTick(false) }
                     speak("Về đầu bài.")
                 }
             }
@@ -2191,7 +2219,7 @@ private fun EnvironmentEditor(
                 focusedEnvSettingIdx = 0
                 menuState = EnvironmentMenuState.ENVIRONMENT_SETTINGS
                 vibrate(35L, 160)
-                sfx.playMenuOpen()
+                roomFeedback { sfx.playMenuOpen() }
                 speak("Thiết lập môi trường. ${describeEnvSetting(environmentItems[0])}")
             }
         }
@@ -2203,7 +2231,7 @@ private fun EnvironmentEditor(
             rebindingAction = null
             menuState = EnvironmentMenuState.GESTURE_GUIDE
             vibrate(35L, 160)
-            sfx.playMenuOpen()
+            roomFeedback { sfx.playMenuOpen() }
             speak("Bảng cử chỉ. ${describeGestureGuideItem(0)}")
             return
         }
@@ -2228,12 +2256,7 @@ private fun EnvironmentEditor(
         if (musicSession != null) {
             val routed = RoomMusicGesture.resolve(musicMode, gestureId, onCanvas, action)
             if (routed == RoomMusicGesture.SWITCH) {
-                val next = musicMode.toggle()
-                if (next == RoomMusicMode.PLAYBACK && !musicTransport.getBoolean("room_commands_available", false)) {
-                    speak("Hãy cập nhật Nghe nhạc để dùng cử chỉ phát nhạc.")
-                    return
-                }
-                musicMode = next
+                musicMode = musicMode.toggle()
                 musicSession.mode = musicMode
                 vibrate(30L, 150)
                 speak(musicMode.title)
@@ -2242,21 +2265,34 @@ private fun EnvironmentEditor(
             if (routed == RoomMusicGesture.IGNORE) return
             val command = routed.command
             if (command != null) {
-                if (musicTransport.getBoolean("room_commands_available", false) &&
-                    musicTransport.getString("state", "idle") != "idle"
-                ) {
-                    musicTransport.edit()
-                        .putString("room_command", command)
-                        .putString("room_command_seq", UUID.randomUUID().toString())
-                        .apply()
+                val toggle = routed == RoomMusicGesture.TOGGLE_PLAY_PAUSE
+                if (musicTransport.getString("state", "idle") == "idle") {
+                    if (toggle) speak("Chưa có bài đang nghe.")
+                    return
                 }
+                if (!musicTransport.getBoolean("room_commands_available", false) ||
+                    (toggle && !musicTransport.getBoolean("room_toggle_available", false))
+                ) {
+                    speak("Hãy cập nhật Nghe nhạc để dùng cử chỉ phát nhạc.")
+                    return
+                }
+                musicTransport.edit()
+                    .putString("room_command", command)
+                    .putString("room_command_seq", UUID.randomUUID().toString())
+                    .apply()
                 return
             }
         }
         if (action != null) executeRoomAction(action)
     }
 
-    fun handleRawGestureId(raw: EnvironmentGestureId, onCanvas: Boolean, canDispatch: () -> Boolean) {
+    fun handleRawGestureId(
+        raw: EnvironmentGestureId,
+        onCanvas: Boolean,
+        downMs: Long,
+        upMs: Long,
+        canDispatch: () -> Boolean,
+    ) {
         if (!canDispatch()) {
             resetPendingTaps()
             return
@@ -2269,15 +2305,14 @@ private fun EnvironmentEditor(
             else -> 0
         }
         if (tapFingers > 0) {
-            val now = SystemClock.uptimeMillis()
-            if (pendingTapFingers == tapFingers && pendingTapOnCanvas == onCanvas && now - lastTapTimeMs <= 420L) {
+            if (canJoinRoomTapSeries(tapFingers, onCanvas, downMs, pendingTapFingers, pendingTapOnCanvas, lastTapTimeMs)) {
                 pendingTapCount += 1
             } else {
                 pendingTapFingers = tapFingers
                 pendingTapCount = 1
                 pendingTapOnCanvas = onCanvas
             }
-            lastTapTimeMs = now
+            lastTapTimeMs = upMs
             pendingTapJob?.cancel()
 
             val needWaitForTriple = tapFingers >= 2 ||
@@ -2292,7 +2327,7 @@ private fun EnvironmentEditor(
             }
 
             pendingTapJob = scope.launch {
-                delay(380L)
+                delay(ROOM_MULTI_TAP_WINDOW_MS)
                 pendingTapJob = null
                 resetPendingTaps()
                 if (resolved != null && canDispatch()) dispatchPhysicalGesture(resolved, onCanvas)
@@ -2403,6 +2438,18 @@ private fun EnvironmentEditor(
                                     isOnRoomCanvas(roomLayout, canvasLayout, firstDown.position)
                                 if (!currentCanDispatch() || downChanges.isEmpty()) return@awaitEachGesture
                                 val startTimeMs = firstDown.uptimeMillis
+                                if (onCanvas && pendingTapCount in 1..2 && pendingTapFingers in 2..3 &&
+                                    pendingTapOnCanvas && startTimeMs - lastTapTimeMs in 0L..ROOM_MULTI_TAP_WINDOW_MS
+                                ) {
+                                    pendingTapJob?.cancel()
+                                    pendingTapJob = null
+                                }
+                                var peakConcurrentFingers = downChanges.size
+                                var lastPointerDownTimeMs = startTimeMs
+                                var allStartedOnCanvas = onCanvas && downChanges.all {
+                                    isOnRoomCanvas(roomLayout, canvasLayout, it.position)
+                                }
+                                var maximumTravelSquared = 0f
                                 val pointerStarts = LinkedHashMap<PointerId, Offset>()
                                 val pointerLasts = LinkedHashMap<PointerId, Offset>()
                                 val singlePath = ArrayList<GesturePoint>(64)
@@ -2427,9 +2474,21 @@ private fun EnvironmentEditor(
                                         return@awaitEachGesture
                                     }
                                     val active = event.changes.filter { it.pressed }
+                                    peakConcurrentFingers = maxOf(peakConcurrentFingers, active.size)
                                     for (c in event.changes) {
                                         if (c.pressed && !pointerStarts.containsKey(c.id)) {
                                             pointerStarts[c.id] = c.position
+                                            lastPointerDownTimeMs = maxOf(lastPointerDownTimeMs, c.uptimeMillis)
+                                            if (allStartedOnCanvas && !isOnRoomCanvas(roomLayout, canvasLayout, c.position)) {
+                                                allStartedOnCanvas = false
+                                            }
+                                        }
+                                        if (onCanvas) {
+                                            pointerStarts[c.id]?.let { start ->
+                                                val dx = c.position.x - start.x
+                                                val dy = c.position.y - start.y
+                                                maximumTravelSquared = maxOf(maximumTravelSquared, dx * dx + dy * dy)
+                                            }
                                         }
                                         pointerLasts[c.id] = c.position
                                         c.consume()
@@ -2480,8 +2539,18 @@ private fun EnvironmentEditor(
                                     )
                                 }
 
-                                if (recognized != null) {
-                                    currentGestureHandler(recognized, onCanvas, currentCanDispatch)
+                                val invalidRoomTap = onCanvas && recognized != null && isRoomMusicTap(recognized) &&
+                                    !isRoomMusicTapChord(
+                                        maxPointers,
+                                        peakConcurrentFingers,
+                                        allStartedOnCanvas,
+                                        lastPointerDownTimeMs - startTimeMs,
+                                        durationMs,
+                                        maximumTravelSquared,
+                                        maxTapMovePx,
+                                    )
+                                if (recognized != null && !invalidRoomTap) {
+                                    currentGestureHandler(recognized, onCanvas, startTimeMs, endTimeMs, currentCanDispatch)
                                 } else {
                                     resetPendingTaps()
                                 }
@@ -2767,7 +2836,7 @@ private fun EnvironmentEditor(
                                 .fillMaxWidth()
                                 .swipeDownLeftToExit(minFirstLegPx, minSecondLegPx) {
                                     showSaveDialog = false
-                                    sfx.playMenuClose()
+                                    roomFeedback { sfx.playMenuClose() }
                                     speak("Về phòng.")
                                 },
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -2802,7 +2871,7 @@ private fun EnvironmentEditor(
                             "Cấp quyền truy cập tệp một lần để duyệt thư mục và chọn nhạc trực tiếp trong môi trường 3D mà không cần bật tắt TalkBack.",
                             modifier = Modifier.swipeDownLeftToExit(minFirstLegPx, minSecondLegPx) {
                                 showStoragePermissionDialog = false
-                                sfx.playMenuClose()
+                                roomFeedback { sfx.playMenuClose() }
                                 speak("Về phòng.")
                             },
                         )

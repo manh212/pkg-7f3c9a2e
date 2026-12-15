@@ -36,4 +36,28 @@ class RoomSpeakerLayoutTest {
         assertTrue(saved.stereoRight)
         assertFalse(saved.stereoLeft)
     }
+
+    @Test fun absentAndExplicitlyEmptyLayoutsNeverInventASpeaker() {
+        assertTrue(RoomSpeakerLayouts.decode(null).isEmpty())
+        assertTrue(RoomSpeakerLayouts.decode("[]").isEmpty())
+        assertTrue(RoomSpeakerLayouts.decode("not a room").isEmpty())
+        val existing = RoomSpeakerLayout(-1.5f, 1.8f, 1.1f, yaw = 90f, gain = 0.8f, solo = true)
+        val json = org.json.JSONArray().put(existing.json()).toString()
+        assertEquals(listOf(existing), RoomSpeakerLayouts.decode(json))
+    }
+
+    @Test fun editorPlacesOnlyExplicitMonoOrStereoGeometryAndKeepsSavedGroups() {
+        val listener = ListenerPose(x = 0f, y = 0f, z = 1.5f)
+        val mono = RoomSpeakerLayout.atListener(listener, RoomDimensions(), stereo = false)
+        assertEquals(1, mono.size)
+        assertFalse(mono.single().stereoLeft)
+        assertTrue(mono.single().y > listener.y)
+        val stereo = RoomSpeakerLayout.atListener(listener, RoomDimensions(), stereo = true)
+        assertEquals(2, stereo.size)
+        assertTrue(stereo.first().stereoLeft)
+        assertTrue(stereo.last().stereoRight)
+        assertTrue(stereo.first().x < stereo.last().x)
+        val json = org.json.JSONArray().put(stereo.first().json()).put(stereo.last().json()).toString()
+        assertEquals(stereo, RoomSpeakerLayouts.decode(json))
+    }
 }
