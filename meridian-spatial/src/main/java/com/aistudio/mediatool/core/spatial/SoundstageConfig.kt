@@ -502,7 +502,11 @@ object BrirAssetStore {
         // An explicit room is authoritative. A missing asset must not change the
         // measured room/HRTF, including when opening an old preset.
         v.selectedBrirRoomId?.takeIf { it.isNotBlank() }?.let { roomId ->
-            return BrirRoomStore.resolveFilePath(context, roomId)
+            BrirRoomStore.resolveFilePath(context, roomId)?.let { return it }
+            com.aistudio.mediatool.core.diagnostics.DiagnosticLogger.warn(
+                "BrirAssetStore", "selected_room_missing_fallback",
+                fields = mapOf("room_id" to roomId, "brir_preset" to v.brirPreset.name),
+            )
         }
         return when (v.brirPreset) {
             BundledBrirPreset.NONE -> BrirRoomStore.loadAll(context).firstOrNull()

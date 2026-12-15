@@ -944,6 +944,16 @@ class EnvironmentAudioPlayer(
                     val cmd = "-y -i \"$sourcePath\" -vn -ac 1 -ar $SAMPLE_RATE -f f32le \"${pcmFile.absolutePath}\""
                     val session = OwnedFfmpeg.execute(cmd)
                     if (!ReturnCode.isSuccess(session.returnCode) || !pcmFile.isFile || pcmFile.length() < 4L || pcmFile.length() % 4L != 0L) {
+                        DiagnosticLogger.error(
+                            component = "EnvironmentAudioPlayer",
+                            event = "ffmpeg_decode_failed",
+                            message = session.failStackTrace ?: session.output?.takeLast(300),
+                            fields = mapOf(
+                                "return_code" to session.returnCode?.value,
+                                "pcm_exists" to pcmFile.isFile,
+                                "pcm_bytes" to if (pcmFile.isFile) pcmFile.length() else -1L,
+                            ),
+                        )
                         throw RoomSourceUnavailable("Không giải mã được tệp âm thanh.")
                     }
                 }

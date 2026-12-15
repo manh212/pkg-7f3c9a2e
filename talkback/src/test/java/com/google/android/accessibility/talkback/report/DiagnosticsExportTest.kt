@@ -310,6 +310,30 @@ class DiagnosticsExportTest {
     assertFalse(DiagnosticsExport.redactRecentLog(prefix + start + "private" + end).contains("private"))
   }
 
+  @Test
+  fun redactRecentLog_preservesMeridianMusicAndSpatialDiagnosticsWithStackTraces() {
+    val raw =
+      listOf(
+        "18:15:36.854 I/talkback: MeridianMusic: [player] creating MusicSpatialPlayer mode=BRIR_ROOM enabled=true",
+        "18:15:36.855 W/talkback: MeridianMusic: Khởi tạo Không gian 3D",
+        "java.lang.IllegalStateException: test boom",
+        "\tat com.aistudio.mediatool.MusicSpatialPlayer.<init>(MusicSpatialPlayer.kt:75)",
+        "18:15:36.856 E/talkback: MeridianSpatial: [RoomQueueEngine/open_failed] room native error {stage=room_native}",
+        "18:15:36.857 I/talkback: FailoverTextToSpeech: Speak: Private screen text",
+        "continuation line that should stay hidden",
+      ).joinToString("\n")
+
+    val redacted = DiagnosticsExport.redactRecentLog(raw)
+
+    assertTrue(redacted.contains("creating MusicSpatialPlayer mode=BRIR_ROOM enabled=true"))
+    assertTrue(redacted.contains("java.lang.IllegalStateException: test boom"))
+    assertTrue(redacted.contains("MusicSpatialPlayer.<init>(MusicSpatialPlayer.kt:75)"))
+    assertTrue(redacted.contains("[RoomQueueEngine/open_failed] room native error {stage=room_native}"))
+    assertTrue(redacted.contains("Speak: [redacted]"))
+    assertFalse(redacted.contains("Private screen text"))
+    assertFalse(redacted.contains("continuation line that should stay hidden"))
+  }
+
   @Test fun hoverTimingHasNoFreeText() {
     val prefix = "18:56:12.962 W/talkback: Performance: "
     for (row in listOf("Delayed hover id=194 delivery=80 composed=-1 queued=2147",

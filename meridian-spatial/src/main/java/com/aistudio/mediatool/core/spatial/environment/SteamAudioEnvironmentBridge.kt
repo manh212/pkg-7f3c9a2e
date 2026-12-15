@@ -502,7 +502,12 @@ class SteamAudioEnvironmentBridge private constructor(
                 System.loadLibrary("mediatool_spatial")
                 nativeLoaded = true
                 true
-            } catch (_: UnsatisfiedLinkError) {
+            } catch (e: UnsatisfiedLinkError) {
+                com.aistudio.mediatool.core.diagnostics.DiagnosticLogger.error(
+                    "SteamAudioBridge", "native_load_failed",
+                    message = e.message ?: "UnsatisfiedLinkError",
+                    error = e,
+                )
                 false
             }
         }
@@ -521,8 +526,20 @@ class SteamAudioEnvironmentBridge private constructor(
         ): SteamAudioEnvironmentBridge? {
             if (maxOrder !in 1..EnvironmentQualityTier.MAX_AMBISONICS_ORDER ||
                 qualityTier.ambisonicsOrder > maxOrder || !maxDurationSec.isFinite() ||
-                qualityTier.durationSec > maxDurationSec) return null
-            if (simulationThreads !in 2..4 || dspThreads !in 1..4) return null
+                qualityTier.durationSec > maxDurationSec) {
+                com.aistudio.mediatool.core.diagnostics.DiagnosticLogger.error(
+                    "SteamAudioBridge", "create_invalid_order_or_duration",
+                    fields = mapOf("maxOrder" to maxOrder, "tierOrder" to qualityTier.ambisonicsOrder, "maxDurationSec" to maxDurationSec),
+                )
+                return null
+            }
+            if (simulationThreads !in 2..4 || dspThreads !in 1..4) {
+                com.aistudio.mediatool.core.diagnostics.DiagnosticLogger.error(
+                    "SteamAudioBridge", "create_invalid_threads",
+                    fields = mapOf("simThreads" to simulationThreads, "dspThreads" to dspThreads),
+                )
+                return null
+            }
             if (!ensureNativeLoaded()) return null
             val bridge = SteamAudioEnvironmentBridge(0L, sampleRate, frameSize, maxSources)
             val handle = HrtfSelection.withPinned(sofaPath) {
@@ -531,10 +548,20 @@ class SteamAudioEnvironmentBridge private constructor(
                         sofaPath.takeIf { HrtfSelection.isFile(it) }, lazyMusicSlots, qualityTier.fullConvolution, simulationThreads, dspThreads)
                 }
             }
-            if (handle == 0L) return null
+            if (handle == 0L) {
+                com.aistudio.mediatool.core.diagnostics.DiagnosticLogger.error(
+                    "SteamAudioBridge", "native_create_returned_zero",
+                    fields = mapOf("rate" to sampleRate, "tier" to qualityTier.name, "sofa" to (sofaPath != null)),
+                )
+                return null
+            }
             bridge.handleRef.set(handle)
             bridge.resourceLease = MediaResourceManager.registerNativeSession()
             if (!bridge.updateSimulationOptions(EnvironmentSimulationOptions(qualityTier = qualityTier))) {
+                com.aistudio.mediatool.core.diagnostics.DiagnosticLogger.error(
+                    "SteamAudioBridge", "update_sim_options_failed",
+                    fields = mapOf("tier" to qualityTier.name),
+                )
                 bridge.close()
                 return null
             }

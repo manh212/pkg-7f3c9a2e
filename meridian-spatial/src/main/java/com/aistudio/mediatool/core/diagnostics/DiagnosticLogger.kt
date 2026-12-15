@@ -247,23 +247,35 @@ object DiagnosticLogger {
             if (resolved) return
             synchronized(this) {
                 if (resolved) return
-                try {
-                    val loader = DiagnosticLogger::class.java.classLoader ?: ClassLoader.getSystemClassLoader()
-                    val cls = Class.forName(HOST_LOG_CLASS, false, loader)
-                    isEnabledMethod = cls.getMethod("isEnabled")
-                    logMethod = cls.getMethod(
-                        "log",
-                        String::class.java,
-                        Int::class.javaPrimitiveType,
-                        Throwable::class.java,
-                        String::class.java,
-                        Array<Any>::class.java,
-                    )
-                } catch (_: Throwable) {
-                    isEnabledMethod = null
-                    logMethod = null
-                } finally {
-                    resolved = true
+                val loaders = listOfNotNull(
+                    appContext?.classLoader,
+                    DiagnosticLogger::class.java.classLoader,
+                    ClassLoader.getSystemClassLoader(),
+                ).distinct()
+                var lastError: Throwable? = null
+                for (loader in loaders) {
+                    try {
+                        val cls = Class.forName(HOST_LOG_CLASS, false, loader)
+                        isEnabledMethod = cls.getMethod("isEnabled")
+                        logMethod = cls.getMethod(
+                            "log",
+                            String::class.java,
+                            Int::class.javaPrimitiveType,
+                            Throwable::class.java,
+                            String::class.java,
+                            Array<Any>::class.java,
+                        )
+                        resolved = true
+                        return
+                    } catch (e: Throwable) {
+                        lastError = e
+                    }
+                }
+                isEnabledMethod = null
+                logMethod = null
+                resolved = true
+                if (lastError != null) {
+                    Log.w(TAG, "ScreenReaderLogBridge unavailable: ${lastError.javaClass.simpleName}: ${lastError.message}")
                 }
             }
         }
@@ -283,7 +295,7 @@ object DiagnosticLogger {
                 val sb = StringBuilder(160)
                 sb.append('[').append(record.component).append('/').append(record.event).append(']')
                 if (!record.message.isNullOrBlank()) {
-                    sb.append(' ').append(record.message)
+                    sb.append(' ').append(record.message.replace('\n', ' '))
                 }
                 if (record.fields.isNotEmpty()) {
                     sb.append(" {")
@@ -295,9 +307,16 @@ object DiagnosticLogger {
                     }
                     sb.append('}')
                 }
-                logFn.invoke(null, HOST_TAG, priority, record.error, "%s", arrayOf<Any>(sb.toString()))
-            } catch (_: Throwable) {
-                // Never break audio pipeline if screen reader log bridge is unavailable.
+                logFn.invoke(null, HOST_TAG, priority, null, "%s", arrayOf<Any>(sb.toString()))
+                val err = record.error
+                if (err != null) {
+                    val traceLines = Log.getStackTraceString(err).lineSequence().filter { it.isNotBlank() }.take(16)
+                    for (traceLine in traceLines) {
+                        logFn.invoke(null, HOST_TAG, priority, null, "%s", arrayOf<Any>("  $traceLine"))
+                    }
+                }
+            } catch (e: Throwable) {
+                Log.w(TAG, "ScreenReaderLogBridge forward failed: ${e.javaClass.simpleName}")
             }
         }
     }
