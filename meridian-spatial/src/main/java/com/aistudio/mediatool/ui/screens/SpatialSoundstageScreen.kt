@@ -1756,28 +1756,6 @@ fun SpatialSoundstageScreen(
                 }
             }
 
-            if ((listening && !isEnvironmentMode) || (startInAudioControls && page == SpatialListeningPage.AUDIO)) {
-                ToolSectionCard(title = "Tốc độ và cao độ") {
-                    val semiRounded = config.pitchSemitones.roundToInt()
-                    val semiText = if (semiRounded > 0) "+$semiRounded nửa cung" else "$semiRounded nửa cung"
-                    AccessibleValueSlider(
-                        label = "Cao độ",
-                        valueDescription = "$semiText",
-                        value = config.pitchSemitones,
-                        onValueChange = { updateConfig(config.copy(pitchSemitones = it.roundToInt().toFloat())) },
-                        valueRange = -12f..12f,
-                        steps = 23,
-                    )
-                    AccessibleValueSlider(
-                        label = "Tốc độ phát",
-                        valueDescription = "${String.format(Locale.US, "%.2fx", config.playbackSpeed)}",
-                        value = config.playbackSpeed,
-                        onValueChange = { updateConfig(config.copy(playbackSpeed = it)) },
-                        valueRange = 0.5f..2.0f,
-                    )
-                }
-            }
-
             if (page == SpatialListeningPage.AUDIO) {
                 ToolSectionCard(title = "Bộ chỉnh âm") {
                     SpatialEqControls(

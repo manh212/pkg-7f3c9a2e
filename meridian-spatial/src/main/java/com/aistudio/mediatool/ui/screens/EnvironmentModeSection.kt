@@ -70,12 +70,12 @@ fun EnvironmentModeSection(
     onEnterEnvironment: (SavedEnvironmentPreset) -> Unit,
     listeningLayout: Boolean = false,
     allowEnter: Boolean = true,
-    showSpeakerHint: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var presets by remember { mutableStateOf<List<SavedEnvironmentPreset>>(emptyList()) }
+    var presetSelectionReady by remember { mutableStateOf(false) }
     var showPickerDialog by remember { mutableStateOf(false) }
     var editingPreset by remember { mutableStateOf<SavedEnvironmentPreset?>(null) }
     var isCreatingNew by remember { mutableStateOf(false) }
@@ -88,6 +88,7 @@ fun EnvironmentModeSection(
     LaunchedEffect(Unit) {
         val loaded = withContext(Dispatchers.IO) { EnvironmentPresetStore.loadPresets(context) }
         presets = loaded
+        presetSelectionReady = true
         if (selectedPresetId == null || loaded.none { it.id == selectedPresetId }) {
             loaded.firstOrNull()?.let { onSelectedPresetIdChange(it.id) }
         }
@@ -170,11 +171,7 @@ fun EnvironmentModeSection(
             }
         }
 
-        if (listeningLayout && showSpeakerHint) {
-            Text("Hãy đặt một loa trước", style = MaterialTheme.typography.bodySmall)
-        }
-
-        if (!listeningLayout || activePreset != null && allowEnter) {
+        if (listeningLayout || activePreset != null && allowEnter) {
             Button(
                 onClick = {
                     if (activePreset != null) {
@@ -184,7 +181,7 @@ fun EnvironmentModeSection(
                         editingPreset = SavedEnvironmentPreset(id = "", name = "")
                     }
                 },
-                enabled = activePreset != null && allowEnter,
+                enabled = allowEnter && presetSelectionReady,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(if (listeningLayout) "Vào phòng" else "Đi vào môi trường")

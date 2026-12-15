@@ -8,7 +8,6 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.log2
 
 object MmOriginalSpatial {
     private val importRunning = AtomicBoolean(false)
@@ -18,7 +17,15 @@ object MmOriginalSpatial {
         com.aistudio.mediatool.core.diagnostics.DiagnosticLogger.initialize(app)
         val target = app.getSharedPreferences("soundstage_3d_prefs", Context.MODE_PRIVATE)
         val old = app.getSharedPreferences("meridian_music", Context.MODE_PRIVATE)
+        // Determine freshness before removing obsolete keys: don't run the old
+        // migration for an existing Soundstage on an upgrade.
         if (target.all.isEmpty()) SoundstagePreferences.save(app, initialConfig(old.all))
+        if (target.contains("playback_speed") || target.contains("pitch_semitones")) {
+            target.edit().remove("playback_speed").remove("pitch_semitones").apply()
+        }
+        if (old.contains("speed") || old.contains("pitch")) {
+            old.edit().remove("speed").remove("pitch").apply()
+        }
         if (Build.VERSION.SDK_INT < 26 || !importRunning.compareAndSet(false, true)) return
         val root = app.filesDir
         val spec = StemModelRegistry.demucsFourStem.modelSpec
@@ -142,8 +149,6 @@ object MmOriginalSpatial {
             customEqPath = text("sp_heq_path"),
             motionMode = if (old["sp_traj"] == 1) SoundstageMotionMode.ORBIT_360 else SoundstageMotionMode.STATIC,
             motionSpeedHz = if (old["sp_traj"] == 1) 1f / number("sp_cycle", 9f).coerceIn(3f,30f) else 0.08f,
-            playbackSpeed = number("speed", 1f),
-            pitchSemitones = 12f * log2(number("pitch", 1f).coerceIn(0.5f, 2f)),
             layerPoses = poses,
         ).normalized()
     }

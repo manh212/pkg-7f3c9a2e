@@ -50,28 +50,15 @@ internal enum class MusicSettingsPanel(val title: String) {
     SPATIAL("Không gian 3D"),
     LEGACY_AUDIO("Âm thanh"),
     EQUALIZER("Bộ chỉnh âm"),
-    SPEED_PITCH("Tốc độ và cao độ"),
     BASS_TREBLE("Âm trầm và âm cao");
 
     companion object {
         fun from(value: String?) = when (value) {
-            "audio" -> LEGACY_AUDIO
+            "audio", "speed_pitch" -> LEGACY_AUDIO
             "eq" -> EQUALIZER
-            "speed_pitch" -> SPEED_PITCH
             "bass_treble" -> BASS_TREBLE
             else -> SPATIAL
         }
-    }
-}
-
-@Composable
-internal fun MusicSpeedPitchSettings(config: SoundstageConfig, update: UpdateMusicConfig) {
-    val speed = String.format(Locale.US, "%.2f", config.playbackSpeed).replace('.', ',')
-    CompactMusicSlider("Tốc độ", config.playbackSpeed, 0.5f..2f, "lần", visible = "${speed}×", spoken = "$speed lần") { v ->
-        update { it.copy(playbackSpeed = v) }
-    }
-    CompactMusicSlider("Cao độ", config.pitchSemitones, -12f..12f, "nửa cung", 23) { v ->
-        update { it.copy(pitchSemitones = v.roundToInt().toFloat()) }
     }
 }
 

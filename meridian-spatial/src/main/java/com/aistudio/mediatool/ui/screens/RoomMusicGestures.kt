@@ -92,3 +92,21 @@ internal class RoomMusicSession(acceptedGuide: Boolean, private val persistGuide
         needsGuide = false
     }
 }
+
+/** Local feedback is used only for an explicit room transport action. With a
+ * current track the compatible MPK owns the pause/intent and its announcement. */
+internal fun roomMusicFeedback(
+    toggle: Boolean,
+    empty: Boolean,
+    enabled: Boolean,
+    idle: Boolean,
+    receiver: Boolean,
+    supportsToggle: Boolean,
+    receiverAnnouncesEmpty: Boolean,
+): String? = when {
+    toggle && empty && (!enabled || idle || !receiver || !receiverAnnouncesEmpty) -> "Hãy đặt một loa trước"
+    toggle && !enabled -> "Bật 3D để phát trong phòng."
+    toggle && idle -> "Chưa chọn bài."
+    !receiver || toggle && !supportsToggle -> "Hãy cập nhật Nghe nhạc để dùng cử chỉ phát nhạc."
+    else -> null
+}

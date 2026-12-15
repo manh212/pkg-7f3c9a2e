@@ -265,7 +265,7 @@ class EnvironmentAudioPlayer(
     @Volatile internal var currentSofaPath = sofaHrtfPath
         private set
     private val initialPlan = EnvironmentReflectionPlan.resolve(roomAcoustics, simulationOptions)
-    private val bridge: SteamAudioEnvironmentBridge? = SteamAudioEnvironmentBridge.create(
+    private val bridge: SteamAudioEnvironmentBridge? = if (layoutOnly) null else SteamAudioEnvironmentBridge.create(
         sampleRate = SAMPLE_RATE,
         frameSize = FRAME_SIZE,
         maxSources = TOTAL_BRIDGE_SOURCES,
@@ -1671,7 +1671,7 @@ class EnvironmentAudioPlayer(
         val planarIn = FloatArray(TOTAL_BRIDGE_SOURCES * BLOCK_FRAMES)
         val stereoOut = FloatArray(BLOCK_FRAMES * 2)
         val performance = SpatialPerformanceMonitor("steam_audio_environment")
-        val ultraLoad = UltraRealtimeLoadGuard()
+        val ultraLoad = UltraRealtimeLoadGuard.forStandalonePreview(queueOwned)
         val finished = BooleanArray(MAX_DEVICES)
         var output: EnvironmentRealtimeOutput? = null
         var idleWaitStarted = 0L
@@ -1684,7 +1684,7 @@ class EnvironmentAudioPlayer(
             renderHint = null
             idleWaitStarted = 0L
             performance.markTrackIdle()
-            ultraLoad.reset()
+            ultraLoad?.reset()
         }
         try {
             while (scope.isActive && !released.get()) {
@@ -1868,10 +1868,10 @@ class EnvironmentAudioPlayer(
                     if (released.get() || hardStopRequested.get()) continue
                     val underruns = activeOutput.sample(performance)
                     if (musicActive && simulationOptions.qualityTier.fullConvolution) {
-                        if (ultraLoad.observe(renderNanos, underruns)) {
+                        if (ultraLoad?.observe(renderNanos, underruns) == true) {
                             _performanceWarning.value = "Thiết bị đang quá tải khi phát Ultra. Chất lượng vẫn được giữ nguyên."
                         }
-                    } else ultraLoad.reset()
+                    } else ultraLoad?.reset()
                     releaseDrainedSlots(b)
                     // Finish a device only after its final PCM block has been rendered.
                     if (finished.any { it }) synchronized(deviceLock) {

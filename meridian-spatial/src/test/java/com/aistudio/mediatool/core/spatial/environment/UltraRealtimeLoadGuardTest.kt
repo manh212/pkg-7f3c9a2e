@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class UltraRealtimeLoadGuardTest {
+    @Test fun estimatedLoadDoesNotProduceAPreviewWarningForTheMusicQueue() {
+        assertNull(UltraRealtimeLoadGuard.forStandalonePreview(queueOwned = true))
+        assertNotNull(UltraRealtimeLoadGuard.forStandalonePreview(queueOwned = false))
+    }
+
     @Test fun repeatedOverloadWarnsOnceWithoutReactingToIsolatedSpikes() {
         val g = UltraRealtimeLoadGuard(windowBlocks = 10, deadlineNanos = 100)
         repeat(10) { assertFalse(g.observe(101, 0)) }

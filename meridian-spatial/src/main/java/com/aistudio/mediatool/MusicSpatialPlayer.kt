@@ -95,8 +95,6 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
                 "brir_preset" to original.brirPreset.name,
                 "env_preset" to original.selectedEnvironmentPresetId,
                 "sofa" to (original.customSofaPath != null),
-                "speed" to original.playbackSpeed,
-                "pitch_st" to original.pitchSemitones,
             ),
         )
     }
@@ -524,19 +522,11 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     }
     override fun getPlaybackParams(): PlaybackParams {
         if (!constructed) return super.getPlaybackParams()
-        val value = if (single.isInitialized()) engine.playbackParameters
-            else PlaybackParameters(config.playbackSpeed, config.pitchFactor())
-        return PlaybackParams().allowDefaults().setSpeed(value.speed).setPitch(value.pitch)
+        return PlaybackParams().allowDefaults().setSpeed(1f).setPitch(1f)
     }
-    override fun setPlaybackParams(params: PlaybackParams) {
-        if (!constructed) return
-        if (single.isInitialized()) engine.playbackParameters = PlaybackParameters(params.speed, params.pitch)
-        else {
-            val updated = loadSpatialSelection(appContext)
-            config = updated.musicOutputConfig()
-            scene?.update(updated)
-        }
-    }
+    // The compatibility method remains callable by old MPKs; they cannot
+    // reintroduce arbitrary rate or pitch into the shared host transport.
+    override fun setPlaybackParams(params: PlaybackParams) = Unit
     override fun setVolume(left: Float, right: Float) {
         if (!constructed) return
         gain = minOf(left, right).coerceIn(0f, 1f)

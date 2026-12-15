@@ -3,9 +3,27 @@ package com.ngocnhi.meridianmusic
 import com.aistudio.mediatool.core.spatial.*
 import org.junit.Assert.*
 import org.junit.Test
+import com.aistudio.mediatool.musicPlaybackAtNormalRate
 import java.nio.file.Files
 
 class MmOriginalSpatialTest {
+    @Test fun retiredMusicRateDoesNotResetSpatialEqOrTone() {
+        val saved = SoundstageConfig(
+            enabled = true,
+            mode = SoundstageMode.ENVIRONMENT_3D,
+            selectedEnvironmentPresetId = "saved-room",
+            playbackSpeed = .75f,
+            pitchSemitones = 4f,
+            bassBoostDb = 3f,
+            trebleBoostDb = -2f,
+            graphicEqEnabled = true,
+            graphicEqGainsDb = List(10) { (it - 5).toFloat() },
+        )
+        assertEquals(saved.copy(playbackSpeed = 1f, pitchSemitones = 0f), saved.musicPlaybackAtNormalRate())
+        assertEquals(1f, MmOriginalSpatial.initialConfig(mapOf("speed" to .8f, "pitch" to 1.5f)).playbackSpeed, 0f)
+        assertEquals(0f, MmOriginalSpatial.initialConfig(mapOf("speed" to .8f, "pitch" to 1.5f)).pitchSemitones, 0f)
+    }
+
     @Test fun freshOffButPreserveLayeredState() {
         assertFalse(MmOriginalSpatial.initialConfig(emptyMap<String, Any>()).enabled)
         val old = mapOf("sp_mode" to 1, "sp_enabled" to true, "sp_brir" to 3, "sp_l3_g" to -2.5f, "sp_l2_s" to true)

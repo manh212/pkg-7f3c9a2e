@@ -24,5 +24,10 @@ internal fun loadSpatialSelection(context: Context): SoundstageConfig {
             config.copy(mode = SoundstageMode.FULL_MIX)
         else -> config
     }
-    return resolved
+    return resolved.musicPlaybackAtNormalRate()
 }
+
+/** Meridian has one transport at native rate; saved template files remain readable. */
+internal fun SoundstageConfig.musicPlaybackAtNormalRate(): SoundstageConfig =
+    if (playbackSpeed == 1f && pitchSemitones == 0f) this
+    else copy(playbackSpeed = 1f, pitchSemitones = 0f)

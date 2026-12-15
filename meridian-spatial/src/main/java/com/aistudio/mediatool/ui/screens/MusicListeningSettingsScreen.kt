@@ -23,7 +23,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,8 +45,8 @@ import com.aistudio.mediatool.core.spatial.SoundstageMotionMode
 import com.aistudio.mediatool.core.spatial.SoundstagePreferences
 import com.aistudio.mediatool.core.spatial.resolveHeadphoneEq
 import com.aistudio.mediatool.core.spatial.environment.SavedEnvironmentPreset
-import com.aistudio.mediatool.core.spatial.environment.RoomSpeakerLayouts
 import com.aistudio.mediatool.loadSpatialSelection
+import com.aistudio.mediatool.musicPlaybackAtNormalRate
 import com.aistudio.mediatool.ui.components.ToolScaffold
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -90,7 +89,7 @@ internal fun MusicListeningSettingsScreen(panel: MusicSettingsPanel, onNavigateB
     BackHandler(enabled = nestedLegacyScreen, onBack = closePanel)
     val update: UpdateMusicConfig = { transform ->
         val current = loadSpatialSelection(context)
-        val rawNext = transform(current).normalized()
+        val rawNext = transform(current).normalized().musicPlaybackAtNormalRate()
         val next = if (rawNext.mode !in MUSIC_SPATIAL_MODES) rawNext.copy(mode = SoundstageMode.FULL_MIX) else rawNext
         if (current != next) {
             SoundstagePreferences.save(context, next)
@@ -138,13 +137,11 @@ internal fun MusicListeningSettingsScreen(panel: MusicSettingsPanel, onNavigateB
             when (visiblePanel) {
                 MusicSettingsPanel.LEGACY_AUDIO -> listOf(
                     "eq" to MusicSettingsPanel.EQUALIZER.title,
-                    "speed_pitch" to MusicSettingsPanel.SPEED_PITCH.title,
                     "bass_treble" to MusicSettingsPanel.BASS_TREBLE.title,
                 ).forEach { (key, label) ->
                     OutlinedButton(onClick = { legacyDestination = key }, modifier = Modifier.fillMaxWidth()) { Text(label) }
                 }
                 MusicSettingsPanel.EQUALIZER -> MusicEqualizerSettings(config, update)
-                MusicSettingsPanel.SPEED_PITCH -> MusicSpeedPitchSettings(config, update)
                 MusicSettingsPanel.BASS_TREBLE -> MusicBassTrebleSettings(config, update)
                 MusicSettingsPanel.SPATIAL -> {
                     val selectedModeIdx = MUSIC_SPATIAL_MODES.indexOf(config.mode).coerceAtLeast(0)
@@ -174,7 +171,6 @@ internal fun MusicListeningSettingsScreen(panel: MusicSettingsPanel, onNavigateB
                     when (config.mode) {
                         SoundstageMode.BRIR_ROOM -> QueueBrirSettings(config, update)
                         SoundstageMode.ENVIRONMENT_3D -> {
-                            val needsSpeaker = observeRoomSpeakerHint(config.selectedEnvironmentPresetId)
                             EnvironmentModeSection(
                                 selectedPresetId = config.selectedEnvironmentPresetId,
                                 onSelectedPresetIdChange = { id -> update { it.copy(selectedEnvironmentPresetId = id) } },
@@ -183,8 +179,6 @@ internal fun MusicListeningSettingsScreen(panel: MusicSettingsPanel, onNavigateB
                                     activeRoom = room
                                 },
                                 listeningLayout = true,
-                                allowEnter = config.enabled,
-                                showSpeakerHint = needsSpeaker,
                             )
                         }
                         else -> QueueMixSettings(config, update)
@@ -193,28 +187,6 @@ internal fun MusicListeningSettingsScreen(panel: MusicSettingsPanel, onNavigateB
             }
         }
     }
-}
-
-@Composable
-private fun observeRoomSpeakerHint(selectedId: String?): Boolean {
-    val context = LocalContext.current
-    val resolvedRoom by produceState<Pair<String?, SavedEnvironmentPreset?>?>(null, context, selectedId) {
-        value = selectedId to withContext(Dispatchers.IO) { RoomSpeakerLayouts.listeningRoom(context, selectedId) }
-    }
-    val room = resolvedRoom?.takeIf { it.first == selectedId }?.second
-    val prefs = remember(context) { RoomSpeakerLayouts.prefs(context) }
-    var needSpeaker by remember(room?.id) { mutableStateOf(false) }
-    DisposableEffect(room?.id, prefs) {
-        val id = room?.id
-        fun refresh() { needSpeaker = id != null && RoomSpeakerLayouts.load(context, id).isEmpty() }
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == id) refresh()
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        refresh()
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    return needSpeaker
 }
 
 @Composable
@@ -240,6 +212,7 @@ private fun MusicQueueRoom(
         onSofaHrtfChanged = { path -> update { it.copy(customSofaPath = path) } },
         preferQueue = true,
         listeningOnly = true,
+        roomPlaybackEnabled = config.enabled,
         onClose = onClose,
     )
 }

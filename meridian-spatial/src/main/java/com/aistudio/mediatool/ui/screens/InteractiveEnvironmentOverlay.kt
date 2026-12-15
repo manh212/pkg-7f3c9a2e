@@ -221,6 +221,7 @@ internal fun InteractiveEnvironmentOverlay(
     onExportReady: (String) -> Unit = {},
     preferQueue: Boolean = false,
     listeningOnly: Boolean = false,
+    roomPlaybackEnabled: Boolean = true,
 ) {
     val context = LocalContext.current
     val guidePrefs = remember(context) {
@@ -270,7 +271,7 @@ internal fun InteractiveEnvironmentOverlay(
     key(shared) {
         EnvironmentEditor(preset, song, onSongChosen, onSongPosition, eqForPreset, sofaHrtfPath, headphoneEq,
             headphoneEqPreset, customEqPath, exportFormat, onSofaHrtfChanged,
-            onHeadphoneEqPresetChanged, onClose, hrtfLabel, onExportReady, shared, listeningOnly, musicSession)
+            onHeadphoneEqPresetChanged, onClose, hrtfLabel, onExportReady, shared, listeningOnly, roomPlaybackEnabled, musicSession)
     }
 }
 
@@ -293,6 +294,7 @@ private fun EnvironmentEditor(
     onExportReady: (String) -> Unit,
     shared: RoomQueueEngine?,
     listeningOnly: Boolean,
+    roomPlaybackEnabled: Boolean,
     musicSession: RoomMusicSession?,
 ) {
     val context = LocalContext.current
@@ -340,7 +342,7 @@ private fun EnvironmentEditor(
                     layoutOnly = layoutOnly,
                 )
                 val local = checkNotNull(owned)
-                check(local.isNativeReady) { "Không thể nạp HRTF hoặc Steam Audio ở chất lượng đã chọn." }
+                check(layoutOnly || local.isNativeReady) { "Không thể nạp HRTF hoặc Steam Audio ở chất lượng đã chọn." }
                 if (layoutOnly) {
                     local.restoreEditableRoomLayout(RoomSpeakerLayouts.load(context, safePreset.id))
                     local.queueOnLayout = { devices -> RoomSpeakerLayouts.save(context, safePreset.id, devices) }
@@ -434,6 +436,19 @@ private fun EnvironmentEditor(
     var musicMode by remember(musicSession) { mutableStateOf(musicSession?.mode ?: RoomMusicMode.EDIT) }
     val musicTransport = remember(context) {
         context.applicationContext.getSharedPreferences("spatial_music_transport", Context.MODE_PRIVATE)
+    }
+    var playbackRequested by remember(musicTransport) {
+        mutableStateOf(musicTransport.getBoolean("playback_requested", false))
+    }
+    DisposableEffect(musicTransport, listeningOnly) {
+        if (!listeningOnly) return@DisposableEffect onDispose { }
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == null || key == "playback_requested")
+                playbackRequested = prefs.getBoolean("playback_requested", false)
+        }
+        musicTransport.registerOnSharedPreferenceChangeListener(listener)
+        playbackRequested = musicTransport.getBoolean("playback_requested", false)
+        onDispose { musicTransport.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var roomLayout by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var canvasLayout by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -613,6 +628,41 @@ private fun EnvironmentEditor(
         if (ttsReady && !touchExplorationEnabled) {
             tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "env_${System.nanoTime()}")
         }
+    }
+
+    fun announceRoomPlayFeedback(message: String) {
+        // There is no repeatable live region and no lingering hint placed in
+        // the focus order. Deliver the explicit command feedback once.
+        if (touchExplorationEnabled || !ttsReady) {
+            @Suppress("DEPRECATION")
+            hostView.announceForAccessibility(message)
+        } else {
+            tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "room_${System.nanoTime()}")
+        }
+    }
+
+    fun sendRoomTransport(command: String) {
+        val toggle = command == "toggle_play_pause"
+        val state = musicTransport.getString("state", "idle")
+        val hasCommand = musicTransport.getBoolean("room_commands_available", false)
+        val compatibleToggle = musicTransport.getBoolean("room_play_hint_available", false)
+        roomMusicFeedback(
+            toggle = toggle,
+            empty = placedDevices.isEmpty(),
+            enabled = roomPlaybackEnabled,
+            idle = state == "idle",
+            receiver = hasCommand,
+            supportsToggle = musicTransport.getBoolean("room_toggle_available", false),
+            receiverAnnouncesEmpty = compatibleToggle,
+        )?.let {
+            announceRoomPlayFeedback(it)
+            return
+        }
+        if (!roomPlaybackEnabled || state == "idle") return
+        musicTransport.edit()
+            .putString("room_command", command)
+            .putString("room_command_seq", UUID.randomUUID().toString())
+            .apply()
     }
 
     fun vibrate(durationMs: Long, amplitude: Int = 140) {
@@ -1985,7 +2035,7 @@ private fun EnvironmentEditor(
 
             EnvironmentRoomAction.TOGGLE_PLAY_ALL -> {
                 if (listeningOnly) {
-                    speak("Dùng nút phát hoặc dừng của Nghe nhạc.")
+                    sendRoomTransport("toggle_play_pause")
                 } else if (placedDevices.isEmpty()) {
                     speak("Chưa có loa nào.")
                 } else {
@@ -2265,21 +2315,7 @@ private fun EnvironmentEditor(
             if (routed == RoomMusicGesture.IGNORE) return
             val command = routed.command
             if (command != null) {
-                val toggle = routed == RoomMusicGesture.TOGGLE_PLAY_PAUSE
-                if (musicTransport.getString("state", "idle") == "idle") {
-                    if (toggle) speak("Chưa có bài đang nghe.")
-                    return
-                }
-                if (!musicTransport.getBoolean("room_commands_available", false) ||
-                    (toggle && !musicTransport.getBoolean("room_toggle_available", false))
-                ) {
-                    speak("Hãy cập nhật Nghe nhạc để dùng cử chỉ phát nhạc.")
-                    return
-                }
-                musicTransport.edit()
-                    .putString("room_command", command)
-                    .putString("room_command_seq", UUID.randomUUID().toString())
-                    .apply()
+                sendRoomTransport(command)
                 return
             }
         }
@@ -2801,6 +2837,12 @@ private fun EnvironmentEditor(
                         }
 
                         if (listeningOnly) {
+                            if (menuState == EnvironmentMenuState.ROOM) {
+                                TextButton(onClick = {
+                                    resetPendingTaps()
+                                    sendRoomTransport("toggle_play_pause")
+                                }) { Text(if (roomPlaybackEnabled && playbackRequested) "Tạm dừng" else "Phát") }
+                            }
                             TextButton(onClick = {
                                 resetPendingTaps()
                                 onExit()

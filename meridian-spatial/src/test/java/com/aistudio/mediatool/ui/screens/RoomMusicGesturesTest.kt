@@ -14,6 +14,20 @@ import org.junit.Test
 class RoomMusicGesturesTest {
     private val bindings = EnvironmentGestureMap.defaultMap()
 
+    @Test fun localRoomFeedbackOnlyOnAnExplicitPlayWithoutAReceiver() {
+        fun play(empty: Boolean, enabled: Boolean, idle: Boolean, receiver: Boolean, current: Boolean) =
+            roomMusicFeedback(true, empty, enabled, idle, receiver, current, current)
+        val place = "Hãy đặt một loa trước"
+        assertEquals(place, play(true, false, true, false, false))
+        assertEquals(place, play(true, true, true, true, true))
+        assertEquals(place, play(true, true, false, true, false))
+        assertEquals(null, play(true, true, false, true, true)) // receiver decides Play vs Pause
+        assertEquals(null, play(false, true, false, true, true))
+        assertEquals("Chưa chọn bài.", play(false, true, true, false, false))
+        assertEquals("Bật 3D để phát trong phòng.", play(false, false, false, true, true))
+        assertEquals(null, roomMusicFeedback(false, true, true, false, true, true, true))
+    }
+
     @Test
     fun straightSwipesControlPlaybackOnlyOnTheCanvas() {
         val directions = listOf(

@@ -642,8 +642,6 @@ object SoundstagePreferences {
             externalization = all.safeFloat("externalization", 0.50f),
             auxEffect = SpatialAuxEffect.fromName(all.safeString("aux_effect")),
             auxEffectMix = all.safeFloat("aux_effect_mix", 0.25f),
-            playbackSpeed = all.safeFloat("playback_speed", 1.0f),
-            pitchSemitones = all.safeFloat("pitch_semitones", 0.0f),
             bassBoostDb = all.safeFloat("bass_boost_db", 0.0f),
             trebleBoostDb = all.safeFloat("treble_boost_db", 0.0f),
             layerPoses = buildMap {
@@ -729,8 +727,8 @@ object SoundstagePreferences {
             .putFloat("externalization", v.externalization)
             .putString("aux_effect", v.auxEffect.name)
             .putFloat("aux_effect_mix", v.auxEffectMix)
-            .putFloat("playback_speed", v.playbackSpeed)
-            .putFloat("pitch_semitones", v.pitchSemitones)
+            .remove("playback_speed")
+            .remove("pitch_semitones")
             .putFloat("bass_boost_db", v.bassBoostDb)
             .putFloat("treble_boost_db", v.trebleBoostDb)
             .apply {

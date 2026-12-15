@@ -16,6 +16,11 @@ internal class UltraRealtimeLoadGuard(
     private var warned = false
     init { require(windowBlocks > 0 && deadlineNanos > 0) }
 
+    companion object {
+        fun forStandalonePreview(queueOwned: Boolean): UltraRealtimeLoadGuard? =
+            if (queueOwned) null else UltraRealtimeLoadGuard()
+    }
+
     fun observe(renderNanos: Long, underrunDelta: Long): Boolean {
         blocks++
         if (renderNanos > deadlineNanos) misses++
