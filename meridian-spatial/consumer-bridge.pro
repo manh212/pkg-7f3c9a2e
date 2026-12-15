@@ -4,6 +4,7 @@
     public static void initialize(android.content.Context);
     public static void resetSoundstageControls(android.content.Context);
     public static int transportVersion();
+    public static int settingsVersion();
     public java.lang.String effectState();
     public java.lang.String effectLayers();
     public java.lang.String effectNote();

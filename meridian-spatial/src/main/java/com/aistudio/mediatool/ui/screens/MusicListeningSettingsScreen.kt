@@ -1,10 +1,7 @@
 package com.aistudio.mediatool.ui.screens
 
-import android.content.Context
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +24,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -49,16 +46,11 @@ import com.aistudio.mediatool.core.spatial.SoundstagePreferences
 import com.aistudio.mediatool.core.spatial.resolveHeadphoneEq
 import com.aistudio.mediatool.core.spatial.environment.SavedEnvironmentPreset
 import com.aistudio.mediatool.loadSpatialSelection
-import com.aistudio.mediatool.ui.components.AccessibleSwitchRow
-import com.aistudio.mediatool.ui.components.AccessibleValueSlider
 import com.aistudio.mediatool.ui.components.ToolScaffold
-import java.io.File
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private typealias UpdateMusicConfig = ((SoundstageConfig) -> SoundstageConfig) -> Unit
+internal typealias UpdateMusicConfig = ((SoundstageConfig) -> SoundstageConfig) -> Unit
 
 internal data class MusicQueueSnapshot(
     val source: String?,
@@ -81,13 +73,19 @@ internal data class MusicQueueSnapshot(
 
 /** Settings only: this screen never owns, seeks, replaces or stops the Music queue. */
 @Composable
-internal fun MusicListeningSettingsScreen(audioSettings: Boolean, onNavigateBack: () -> Unit) {
+internal fun MusicListeningSettingsScreen(panel: MusicSettingsPanel, onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val transport = remember(context) { context.getSharedPreferences("spatial_music_transport", Context.MODE_PRIVATE) }
     var queue by remember(transport) { mutableStateOf(MusicQueueSnapshot.from(transport)) }
     var config by remember(context) { mutableStateOf(loadSpatialSelection(context)) }
     var activeRoom by remember { mutableStateOf<SavedEnvironmentPreset?>(null) }
     val scroll = rememberScrollState()
+    var legacyDestination by rememberSaveable { mutableStateOf<String?>(null) }
+    val visiblePanel = if (panel == MusicSettingsPanel.LEGACY_AUDIO && legacyDestination != null)
+        MusicSettingsPanel.from(legacyDestination) else panel
+    val nestedLegacyScreen = visiblePanel != panel
+    val closePanel = if (nestedLegacyScreen) ({ legacyDestination = null }) else onNavigateBack
+    BackHandler(enabled = nestedLegacyScreen, onBack = closePanel)
     val update: UpdateMusicConfig = { transform ->
         val current = loadSpatialSelection(context)
         val rawNext = transform(current).normalized()
@@ -110,7 +108,8 @@ internal fun MusicListeningSettingsScreen(audioSettings: Boolean, onNavigateBack
         }
         config = next
     }
-    DisposableEffect(transport) {
+    DisposableEffect(transport, panel) {
+        if (panel != MusicSettingsPanel.SPATIAL) return@DisposableEffect onDispose { }
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
             if (key == null || key in setOf("source", "label", "state", "effect_state", "effect_note")) {
                 queue = MusicQueueSnapshot.from(p)
@@ -129,44 +128,60 @@ internal fun MusicListeningSettingsScreen(audioSettings: Boolean, onNavigateBack
         return
     }
 
-    ToolScaffold(title = if (audioSettings) "Bộ chỉnh âm" else "Không gian 3D", onNavigateBack = onNavigateBack) { padding ->
+    ToolScaffold(title = visiblePanel.title, onNavigateBack = closePanel) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (audioSettings) {
-                MusicToneSettings(config, update)
-            } else {
-                val selectedModeIdx = MUSIC_SPATIAL_MODES.indexOf(config.mode).coerceAtLeast(0)
-                QueueChoice("Chế độ", MUSIC_SPATIAL_MODES.map { it.label }, selectedModeIdx) { index ->
-                    val chosen = MUSIC_SPATIAL_MODES.getOrElse(index) { SoundstageMode.FULL_MIX }
-                    update { current -> current.copy(mode = chosen) }
+            when (visiblePanel) {
+                MusicSettingsPanel.LEGACY_AUDIO -> listOf(
+                    "eq" to MusicSettingsPanel.EQUALIZER.title,
+                    "speed_pitch" to MusicSettingsPanel.SPEED_PITCH.title,
+                    "bass_treble" to MusicSettingsPanel.BASS_TREBLE.title,
+                ).forEach { (key, label) ->
+                    OutlinedButton(onClick = { legacyDestination = key }, modifier = Modifier.fillMaxWidth()) { Text(label) }
                 }
-                AccessibleSwitchRow(label = "Bật hiệu ứng 3D", checked = config.enabled, onCheckedChange = { on -> update { it.copy(enabled = on) } })
-                if (config.enabled) {
-                    val status = when {
-                        queue.state == "idle" && queue.source == null && queue.title == null -> "Chưa có bài đang phát."
-                        queue.state == "preparing" || queue.effect == "buffering" || queue.effect == "buffering_room" -> "Đang nạp âm thanh."
-                        queue.effect == "fallback" -> queue.note ?: "Hiệu ứng chưa dùng được với bài này. Đang giữ âm thanh gốc."
-                        queue.effect == "active" -> null
-                        queue.source == null && queue.title != null -> "Hiệu ứng này cần bài có sẵn trên máy."
-                        else -> null
+                MusicSettingsPanel.EQUALIZER -> MusicEqualizerSettings(config, update)
+                MusicSettingsPanel.SPEED_PITCH -> MusicSpeedPitchSettings(config, update)
+                MusicSettingsPanel.BASS_TREBLE -> MusicBassTrebleSettings(config, update)
+                MusicSettingsPanel.SPATIAL -> {
+                    val selectedModeIdx = MUSIC_SPATIAL_MODES.indexOf(config.mode).coerceAtLeast(0)
+                    CompactMusicSwitch("Bật 3D", config.enabled) { on -> update { it.copy(enabled = on) } }
+                    MusicChoice("Chế độ", MUSIC_SPATIAL_MODES.map {
+                        when (it) {
+                            SoundstageMode.FULL_MIX -> "Toàn bản nhạc"
+                            SoundstageMode.BRIR_ROOM -> "Phòng thu thật"
+                            SoundstageMode.ENVIRONMENT_3D -> "Phòng ảo"
+                            else -> it.label
+                        }
+                    }, selectedModeIdx) { index ->
+                        val chosen = MUSIC_SPATIAL_MODES.getOrElse(index) { SoundstageMode.FULL_MIX }
+                        update { current -> current.copy(mode = chosen) }
                     }
-                    if (status != null) Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                }
-                when (config.mode) {
-                    SoundstageMode.BRIR_ROOM -> QueueBrirSettings(config, update)
-                    SoundstageMode.ENVIRONMENT_3D -> EnvironmentModeSection(
-                        selectedPresetId = config.selectedEnvironmentPresetId,
-                        onSelectedPresetIdChange = { id -> update { it.copy(selectedEnvironmentPresetId = id) } },
-                        onEnterEnvironment = { room ->
-                            update { it.copy(selectedEnvironmentPresetId = room.id) }
-                            activeRoom = room
-                        },
-                        listeningLayout = true,
-                        allowEnter = config.enabled,
-                    )
-                    else -> QueueMixSettings(config, update)
+                    if (config.enabled) {
+                        val status = when {
+                            queue.state == "idle" && queue.source == null && queue.title == null -> "Chưa chọn bài."
+                            queue.state == "preparing" || queue.effect == "buffering" || queue.effect == "buffering_room" -> "Đang nạp âm thanh."
+                            queue.effect == "fallback" -> queue.note ?: "Hiệu ứng chưa dùng được với bài này. Đang giữ âm thanh gốc."
+                            queue.effect == "active" -> null
+                            else -> null
+                        }
+                        if (status != null) Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                    when (config.mode) {
+                        SoundstageMode.BRIR_ROOM -> QueueBrirSettings(config, update)
+                        SoundstageMode.ENVIRONMENT_3D -> EnvironmentModeSection(
+                            selectedPresetId = config.selectedEnvironmentPresetId,
+                            onSelectedPresetIdChange = { id -> update { it.copy(selectedEnvironmentPresetId = id) } },
+                            onEnterEnvironment = { room ->
+                                update { it.copy(selectedEnvironmentPresetId = room.id) }
+                                activeRoom = room
+                            },
+                            listeningLayout = true,
+                            allowEnter = config.enabled,
+                        )
+                        else -> QueueMixSettings(config, update)
+                    }
                 }
             }
         }
@@ -204,7 +219,7 @@ private fun MusicQueueRoom(
 private fun QueueMixSettings(config: SoundstageConfig, update: UpdateMusicConfig) {
     val rooms = AcousticRoomPreset.entries
     val motion = SoundstageMotionMode.entries
-    QueueChoice("Phòng nghe", rooms.map { it.label }, config.roomPreset.ordinal) { i ->
+    MusicChoice("Phòng nghe", rooms.map { it.label }, config.roomPreset.ordinal) { i ->
         update { it.copy(roomPreset = rooms[i]) }
     }
     val context = LocalContext.current
@@ -213,15 +228,15 @@ private fun QueueMixSettings(config: SoundstageConfig, update: UpdateMusicConfig
             ?.getDefaultSensor(android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR) != null
     }
     val visibleMotion = motion.filter { it != SoundstageMotionMode.HEAD_TRACKING || carriesHeadMotion }
-    QueueChoice("Chuyển động âm thanh", visibleMotion.map { it.label }, visibleMotion.indexOf(config.motionMode)) { i ->
+    MusicChoice("Chuyển động", visibleMotion.map { it.label }, visibleMotion.indexOf(config.motionMode)) { i ->
         update { it.copy(motionMode = visibleMotion[i]) }
     }
-    PoseSlider("Độ rộng", config.widthPercent, 0f..150f, "phần trăm") { v -> update { it.copy(widthPercent = v) } }
-    PoseSlider("Góc ngang", config.azimuthDeg, -180f..180f, "độ") { v -> update { it.copy(azimuthDeg = v) } }
-    PoseSlider("Chiều cao", config.elevationDeg, -60f..90f, "độ") { v -> update { it.copy(elevationDeg = v) } }
-    PoseSlider("Khoảng cách", config.distanceM, 0.8f..5.0f, "mét") { v -> update { it.copy(distanceM = v) } }
+    CompactMusicSlider("Độ rộng", config.widthPercent, 0f..150f, "phần trăm") { v -> update { it.copy(widthPercent = v) } }
+    CompactMusicSlider("Góc ngang", config.azimuthDeg, -180f..180f, "độ") { v -> update { it.copy(azimuthDeg = v) } }
+    CompactMusicSlider("Góc cao", config.elevationDeg, -60f..90f, "độ") { v -> update { it.copy(elevationDeg = v) } }
+    CompactMusicSlider("Khoảng cách", config.distanceM, 0.8f..5.0f, "mét") { v -> update { it.copy(distanceM = v) } }
     if (config.roomPreset != AcousticRoomPreset.OFF) {
-        PoseSlider("Độ vang", config.roomWet * 100, 0f..100f, "phần trăm") { v -> update { it.copy(roomWet = v / 100f) } }
+        CompactMusicSlider("Độ vang", config.roomWet * 100, 0f..100f, "phần trăm") { v -> update { it.copy(roomWet = v / 100f) } }
     }
 }
 
@@ -242,101 +257,32 @@ private fun QueueBrirSettings(config: SoundstageConfig, update: UpdateMusicConfi
             }
         }
     }
-    val activeId = config.selectedBrirRoomId ?: BrirRoomStore.defaultRooms()
-        .firstOrNull { it.assetFileName == config.brirPreset.assetFileName }?.id
+    val activeId = options.firstOrNull { it.id == config.selectedBrirRoomId }?.id
+        ?: when (config.brirPreset) {
+            BundledBrirPreset.NONE -> options.firstOrNull()?.id
+            BundledBrirPreset.CUSTOM -> null
+            else -> options.firstOrNull { it.assetFileName == config.brirPreset.assetFileName }?.id
+        }
     if (options.isNotEmpty()) {
-        QueueChoice("Phòng đo thật", options.map { it.name }, options.indexOfFirst { it.id == activeId },
+        MusicChoice("Phòng đo thật", options.map { it.name }, options.indexOfFirst { it.id == activeId },
             unset = if (config.customBrirPath != null) "Phòng tùy chỉnh đã lưu" else "Chọn phòng") { i ->
             update { it.copy(selectedBrirRoomId = options[i].id) }
         }
     }
-    if (activeId != null || config.brirPreset != BundledBrirPreset.NONE) {
-        AccessibleSwitchRow(
-            label = "Giữ âm trầm gốc",
+    if (options.isNotEmpty() || activeId != null || config.brirPreset != BundledBrirPreset.NONE) {
+        CompactMusicSwitch(
+            label = "Giữ âm trầm",
             checked = config.effectivePreserveBass(),
             onCheckedChange = { value -> update { it.copy(brirPreserveBass = value) } },
         )
-        PoseSlider("Mức hiệu ứng phòng", config.brirWet * 100, 0f..100f, "phần trăm") { v ->
+        CompactMusicSlider("Mức hiệu ứng", config.brirWet * 100, 0f..100f, "phần trăm") { v ->
             update { it.copy(brirWet = v / 100f) }
         }
     }
 }
 
 @Composable
-private fun MusicToneSettings(config: SoundstageConfig, update: UpdateMusicConfig) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var importError by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            importError = false
-            val newPath = withContext(Dispatchers.IO) {
-                runCatching {
-                    val dir = File(context.filesDir, "autoeq").apply { mkdirs() }
-                    val target = File.createTempFile("profile_", ".txt", dir)
-                    try {
-                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                            val output = java.io.ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            while (true) {
-                                val size = input.read(buffer)
-                                if (size < 0) break
-                                check(output.size() + size <= 262144)
-                                output.write(buffer, 0, size)
-                            }
-                            output.toByteArray()
-                        } ?: error("Không mở được tệp")
-                        check(bytes.isNotEmpty())
-                        check(com.aistudio.mediatool.core.spatial.HeadphoneEqParser
-                            .parse(bytes.toString(Charsets.UTF_8)).bands.isNotEmpty())
-                        target.writeBytes(bytes)
-                        target.absolutePath
-                    } catch (error: Exception) {
-                        target.delete()
-                        throw error
-                    }
-                }.getOrNull()
-            }
-            if (newPath == null) importError = true else update {
-                it.copy(
-                    customEqPath = newPath,
-                    headphoneEqPreset = com.aistudio.mediatool.core.spatial.HeadphoneEqPreset.CUSTOM_AUTOEQ,
-                    graphicEqEnabled = false,
-                )
-            }
-        }
-    }
-    AccessibleValueSlider(
-        label = "Tốc độ phát", value = config.playbackSpeed, valueRange = 0.5f..2f,
-        valueDescription = String.format(java.util.Locale.US, "%.2f lần", config.playbackSpeed),
-        onValueChange = { v -> update { it.copy(playbackSpeed = v) } },
-    )
-    PoseSlider("Cao độ", config.pitchSemitones, -12f..12f, "nửa cung", 23) { v ->
-        update { it.copy(pitchSemitones = v.roundToInt().toFloat()) }
-    }
-    SpatialEqControls(config, { selected -> update { current ->
-        current.copy(
-            headphoneEqPreset = selected.headphoneEqPreset,
-            graphicEqEnabled = selected.graphicEqEnabled,
-            graphicEqGainsDb = selected.graphicEqGainsDb,
-        )
-    } }, { runCatching { picker.launch(arrayOf("text/*", "*/*")) }.onFailure { importError = true } })
-    if (importError) Text("Không đọc được cấu hình AutoEQ.")
-    PoseSlider("Âm trầm", config.bassBoostDb, -6f..9f, "dB") { v -> update { it.copy(bassBoostDb = v) } }
-    PoseSlider("Âm cao", config.trebleBoostDb, -6f..6f, "dB") { v -> update { it.copy(trebleBoostDb = v) } }
-}
-
-@Composable
-private fun PoseSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String,
-                       steps: Int = 0, onUpdate: (Float) -> Unit) {
-    val spoken = if (unit == "mét") String.format(java.util.Locale.US, "%.1f", value)
-        else value.roundToInt().toString()
-    AccessibleValueSlider(label = label, valueDescription = "$spoken $unit", value = value,
-        valueRange = range, steps = steps, onValueChange = onUpdate)
-}
-
-@Composable
-private fun QueueChoice(label: String, values: List<String>, selectedIndex: Int, unset: String = "Chọn", onSelect: (Int) -> Unit) {
+internal fun MusicChoice(label: String, values: List<String>, selectedIndex: Int, unset: String = "Chọn", onSelect: (Int) -> Unit) {
     var show by remember { mutableStateOf(false) }
     val current = values.getOrElse(selectedIndex) { unset }
     Box(Modifier.fillMaxWidth()) {

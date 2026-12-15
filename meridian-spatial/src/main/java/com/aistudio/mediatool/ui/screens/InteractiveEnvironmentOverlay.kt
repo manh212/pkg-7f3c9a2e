@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -39,6 +40,8 @@ import com.aistudio.mediatool.core.DocumentUtils
 import com.aistudio.mediatool.core.GetContentWithMimeTypes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -61,6 +65,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +75,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -110,6 +117,7 @@ import com.aistudio.mediatool.core.spatial.environment.findCollidingWallObstacle
 import com.aistudio.mediatool.core.spatial.environment.findSafeListenerSpawnPose
 import com.aistudio.mediatool.core.spatial.environment.findSafeStandPoseNearSource
 import java.util.Locale
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -216,6 +224,16 @@ internal fun InteractiveEnvironmentOverlay(
     preferQueue: Boolean = false,
     listeningOnly: Boolean = false,
 ) {
+    val context = LocalContext.current
+    val guidePrefs = remember(context) {
+        context.applicationContext.getSharedPreferences("mediatool_env_gesture_bindings", Context.MODE_PRIVATE)
+    }
+    val musicSession = remember(preset.id, listeningOnly, guidePrefs) {
+        if (listeningOnly) RoomMusicSession(guidePrefs.getBoolean("music_room_gesture_guide_v1", false)) {
+            guidePrefs.edit().putBoolean("music_room_gesture_guide_v1", true).apply()
+        } else null
+    }
+    var showRoomGuide by remember(musicSession) { mutableStateOf(musicSession?.needsGuide == true) }
     val active by MusicPlaybackRoom.active.collectAsState()
     val shared = active?.takeIf { preferQueue && it.preset?.id == preset.id && it.player != null }
     if (preferQueue && shared == null) {
@@ -229,10 +247,32 @@ internal fun InteractiveEnvironmentOverlay(
         }
         return
     }
+    if (showRoomGuide && musicSession != null) {
+        fun closeGuide(accept: Boolean) {
+            musicSession.closeGuide(accept)
+            showRoomGuide = false
+        }
+        AlertDialog(
+            onDismissRequest = { closeGuide(false) },
+            title = { Text("Cử chỉ phòng ảo") },
+            text = {
+                Text(
+                    "Khi vào phòng, bạn ở chế độ chỉnh sửa. Mặc định, vuốt một ngón để di chuyển. " +
+                        "Vuốt hai ngón lên để thêm loa, xuống để nhấc hoặc đặt loa.\n\n" +
+                        "Chạm đúp một ngón trên sơ đồ phòng để đổi chế độ. Khi phát nhạc: " +
+                        "vuốt lên để tua đi, xuống để tua lại, trái về bài trước, phải sang bài sau.\n\n" +
+                        "Chạm ba lần bằng hai ngón để xem bảng cử chỉ.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { closeGuide(true) }) { Text("Đã hiểu") } },
+            dismissButton = { TextButton(onClick = { closeGuide(false) }) { Text("Để sau") } },
+        )
+        return
+    }
     key(shared) {
         EnvironmentEditor(preset, song, onSongChosen, onSongPosition, eqForPreset, sofaHrtfPath, headphoneEq,
             headphoneEqPreset, customEqPath, exportFormat, onSofaHrtfChanged,
-            onHeadphoneEqPresetChanged, onClose, hrtfLabel, onExportReady, shared, listeningOnly)
+            onHeadphoneEqPresetChanged, onClose, hrtfLabel, onExportReady, shared, listeningOnly, musicSession)
     }
 }
 
@@ -255,6 +295,7 @@ private fun EnvironmentEditor(
     onExportReady: (String) -> Unit,
     shared: RoomQueueEngine?,
     listeningOnly: Boolean,
+    musicSession: RoomMusicSession?,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -385,8 +426,15 @@ private fun EnvironmentEditor(
 
     val startZ = remember(roomDims) { 1.65f.coerceIn(0.4f, roomDims.heightZ - 0.25f) }
     var listenerPose by remember(safePreset.id) {
-        mutableStateOf(findSafeListenerSpawnPose(roomDims, safePreset.walls, startZ))
+        mutableStateOf(musicSession?.listenerPose ?: findSafeListenerSpawnPose(roomDims, safePreset.walls, startZ))
     }
+    SideEffect { musicSession?.listenerPose = listenerPose }
+    var musicMode by remember(musicSession) { mutableStateOf(musicSession?.mode ?: RoomMusicMode.EDIT) }
+    val musicTransport = remember(context) {
+        context.applicationContext.getSharedPreferences("spatial_music_transport", Context.MODE_PRIVATE)
+    }
+    var roomLayout by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var canvasLayout by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var stepMeters by remember { mutableFloatStateOf(savedRoomSettings.stepMeters) }
     var heldDeviceId by remember { mutableStateOf<String?>(null) }
     var lastNearbyDeviceId by remember { mutableStateOf<String?>(null) }
@@ -396,9 +444,19 @@ private fun EnvironmentEditor(
 
     var pendingTapFingers by remember { mutableIntStateOf(0) }
     var pendingTapCount by remember { mutableIntStateOf(0) }
+    var pendingTapOnCanvas by remember { mutableStateOf(false) }
     var lastTapTimeMs by remember { mutableLongStateOf(0L) }
     var pendingTapJob by remember { mutableStateOf<Job?>(null) }
+    fun resetPendingTaps() {
+        pendingTapJob?.cancel()
+        pendingTapJob = null
+        pendingTapFingers = 0
+        pendingTapCount = 0
+        pendingTapOnCanvas = false
+        lastTapTimeMs = 0L
+    }
     var roomGestureMap by remember { mutableStateOf(EnvironmentGestureBindingsStore.load(context)) }
+    val rebindChoices = remember(listeningOnly) { roomRebindChoices(listeningOnly) }
     var rebindingAction by remember { mutableStateOf<EnvironmentRoomAction?>(null) }
 
     var showSaveDialog by remember { mutableStateOf(false) }
@@ -530,7 +588,7 @@ private fun EnvironmentEditor(
     val touchExplorationEnabled by remember {
         derivedStateOf { systemExploration && !roomGestures }
     }
-    var announcedWelcome by remember { mutableStateOf(false) }
+    var announcedWelcome by remember { mutableStateOf(musicSession?.announcedWelcome == true) }
 
     var ttsReady by remember { mutableStateOf(false) }
     val tts = remember {
@@ -607,7 +665,7 @@ private fun EnvironmentEditor(
                 Lifecycle.Event.ON_PAUSE -> {
                     headTracker.stop()
                     if (shared == null) player.pauseAll()
-                    pendingTapJob?.cancel()
+                    resetPendingTaps()
                     tts.stop()
                 }
                 Lifecycle.Event.ON_RESUME -> if (headTrackingEnabled) headTracker.start()
@@ -624,7 +682,7 @@ private fun EnvironmentEditor(
     DisposableEffect(Unit) {
         onDispose {
             exportJob?.cancel()
-            pendingTapJob?.cancel()
+            resetPendingTaps()
             sfx.close()
             runCatching {
                 tts.stop()
@@ -637,10 +695,9 @@ private fun EnvironmentEditor(
         player.updateListenerPose(effectiveListenerPose())
         if (ttsReady && !touchExplorationEnabled && !announcedWelcome) {
             announcedWelcome = true
+            musicSession?.announcedWelcome = true
             sfx.playEnter()
-            speak(
-                "Đã vào ${safePreset.name}.",
-            )
+            speak(if (listeningOnly) musicMode.title else "Đã vào ${safePreset.name}.")
         }
     }
 
@@ -1148,7 +1205,7 @@ private fun EnvironmentEditor(
             "Xóa loa này"
     }
 
-    val fixedGestureGuides = remember {
+    val fixedGestureGuides = remember(listeningOnly) {
         listOf(
             "Bảng cử chỉ. ${EnvironmentGestureId.TAP_2_3.labelVi}.",
             "Chuyển mục menu. Vuốt trái hoặc phải.",
@@ -1156,7 +1213,10 @@ private fun EnvironmentEditor(
             "Chọn mục. Chạm đúp 1 ngón.",
             "Quay lại. Vuốt xuống rồi trái.",
             "Về phòng. Chạm đúp 2 ngón.",
-        )
+        ) + if (listeningOnly) listOf(
+            "Đổi chế độ. Chạm đúp một ngón trên sơ đồ phòng.",
+            "Chế độ phát nhạc. Vuốt lên tua đi, xuống tua lại, trái về bài trước, phải sang bài sau.",
+        ) else emptyList()
     }
 
     fun gestureGuideTotalCount(): Int =
@@ -1171,7 +1231,9 @@ private fun EnvironmentEditor(
             index in actions.indices -> {
                 val action = actions[index]
                 val bound = roomGestureMap.gestureFor(action)
-                if (bound != null) "${action.labelVi}. ${bound.labelVi}." else "${action.labelVi}. Chưa gán."
+                if (listeningOnly && bound == EnvironmentGestureId.TAP_1_2) {
+                    "${action.labelVi}. Chạm đúp đang dùng để đổi chế độ. Chọn để gán cử chỉ khác."
+                } else if (bound != null) "${action.labelVi}. ${bound.labelVi}." else "${action.labelVi}. Chưa gán."
             }
             hasReset && index == actions.size -> "Đặt lại cử chỉ mặc định."
             else -> {
@@ -1610,7 +1672,7 @@ private fun EnvironmentEditor(
                 menuState = EnvironmentMenuState.GESTURE_GUIDE
                 return
             }
-            val candidates = EnvironmentGestureId.assignableEntries
+            val candidates = rebindChoices
             when (gesture) {
                 EnvironmentGesture.MOVE_EAST -> {
                     focusedRebindIdx = (focusedRebindIdx + 1) % candidates.size
@@ -1784,7 +1846,7 @@ private fun EnvironmentEditor(
                 when {
                     focusedGestureIdx in actions.indices -> {
                         val action = actions[focusedGestureIdx]
-                        val candidates = EnvironmentGestureId.assignableEntries
+                        val candidates = rebindChoices
                         val current = roomGestureMap.gestureFor(action)
                         rebindingAction = action
                         focusedRebindIdx = candidates.indexOf(current).coerceAtLeast(0)
@@ -1808,7 +1870,7 @@ private fun EnvironmentEditor(
                     menuState = EnvironmentMenuState.GESTURE_GUIDE
                     return
                 }
-                val candidates = EnvironmentGestureId.assignableEntries
+                val candidates = rebindChoices
                 val candidate = candidates[focusedRebindIdx.coerceIn(0, candidates.lastIndex)]
                 val res = roomGestureMap.assign(targetAction, candidate)
                 roomGestureMap = res.map
@@ -2135,7 +2197,7 @@ private fun EnvironmentEditor(
         }
     }
 
-    fun dispatchPhysicalGesture(gestureId: EnvironmentGestureId) {
+    fun dispatchPhysicalGesture(gestureId: EnvironmentGestureId, onCanvas: Boolean) {
         if (gestureId == EnvironmentGestureId.TAP_2_3) {
             focusedGestureIdx = 0
             rebindingAction = null
@@ -2163,12 +2225,42 @@ private fun EnvironmentEditor(
         }
 
         val action = roomGestureMap.actionFor(gestureId)
-        if (action != null) {
-            executeRoomAction(action)
+        if (musicSession != null) {
+            val routed = RoomMusicGesture.resolve(musicMode, gestureId, onCanvas, action)
+            if (routed == RoomMusicGesture.SWITCH) {
+                val next = musicMode.toggle()
+                if (next == RoomMusicMode.PLAYBACK && !musicTransport.getBoolean("room_commands_available", false)) {
+                    speak("Hãy cập nhật Nghe nhạc để dùng cử chỉ phát nhạc.")
+                    return
+                }
+                musicMode = next
+                musicSession.mode = musicMode
+                vibrate(30L, 150)
+                speak(musicMode.title)
+                return
+            }
+            if (routed == RoomMusicGesture.IGNORE) return
+            val command = routed.command
+            if (command != null) {
+                if (musicTransport.getBoolean("room_commands_available", false) &&
+                    musicTransport.getString("state", "idle") != "idle"
+                ) {
+                    musicTransport.edit()
+                        .putString("room_command", command)
+                        .putString("room_command_seq", UUID.randomUUID().toString())
+                        .apply()
+                }
+                return
+            }
         }
+        if (action != null) executeRoomAction(action)
     }
 
-    fun handleRawGestureId(raw: EnvironmentGestureId) {
+    fun handleRawGestureId(raw: EnvironmentGestureId, onCanvas: Boolean, canDispatch: () -> Boolean) {
+        if (!canDispatch()) {
+            resetPendingTaps()
+            return
+        }
         val tapFingers = when (raw) {
             EnvironmentGestureId.TAP_1_1 -> 1
             EnvironmentGestureId.TAP_2_1 -> 2
@@ -2177,60 +2269,39 @@ private fun EnvironmentEditor(
             else -> 0
         }
         if (tapFingers > 0) {
-            val now = System.currentTimeMillis()
-            if (pendingTapFingers == tapFingers && now - lastTapTimeMs <= 420L) {
+            val now = SystemClock.uptimeMillis()
+            if (pendingTapFingers == tapFingers && pendingTapOnCanvas == onCanvas && now - lastTapTimeMs <= 420L) {
                 pendingTapCount += 1
             } else {
                 pendingTapFingers = tapFingers
                 pendingTapCount = 1
+                pendingTapOnCanvas = onCanvas
             }
             lastTapTimeMs = now
             pendingTapJob?.cancel()
 
-            if (menuState != EnvironmentMenuState.ROOM && tapFingers == 1 && pendingTapCount == 2) {
-                pendingTapFingers = 0
-                pendingTapCount = 0
-                lastTapTimeMs = 0L
-                dispatchPhysicalGesture(EnvironmentGestureId.TAP_1_2)
+            val needWaitForTriple = tapFingers >= 2 ||
+                (musicMode == RoomMusicMode.EDIT && roomGestureMap.actionFor(EnvironmentGestureId.TAP_1_3) != null)
+            val immediate = pendingTapCount >= 3 ||
+                (pendingTapCount == 2 && tapFingers == 1 && (menuState != EnvironmentMenuState.ROOM || !needWaitForTriple))
+            val resolved = EnvironmentGestureId.tapFor(tapFingers, pendingTapCount)
+            if (immediate) {
+                resetPendingTaps()
+                if (resolved != null) dispatchPhysicalGesture(resolved, onCanvas)
                 return
             }
 
-            if (pendingTapCount >= 3) {
-                val resolved = EnvironmentGestureId.tapFor(tapFingers, 3)
-                pendingTapFingers = 0
-                pendingTapCount = 0
-                lastTapTimeMs = 0L
-                if (resolved != null) dispatchPhysicalGesture(resolved)
-                return
-            }
-
-            val needWaitForTriple = tapFingers >= 2 || roomGestureMap.actionFor(EnvironmentGestureId.TAP_1_3) != null
-            if (!needWaitForTriple && tapFingers == 1 && pendingTapCount == 2) {
-                pendingTapFingers = 0
-                pendingTapCount = 0
-                lastTapTimeMs = 0L
-                dispatchPhysicalGesture(EnvironmentGestureId.TAP_1_2)
-                return
-            }
-
-            val scheduledFingers = pendingTapFingers
-            val scheduledCount = pendingTapCount
             pendingTapJob = scope.launch {
                 delay(380L)
-                pendingTapFingers = 0
-                pendingTapCount = 0
-                lastTapTimeMs = 0L
-                val resolved = EnvironmentGestureId.tapFor(scheduledFingers, scheduledCount)
-                if (resolved != null) dispatchPhysicalGesture(resolved)
+                pendingTapJob = null
+                resetPendingTaps()
+                if (resolved != null && canDispatch()) dispatchPhysicalGesture(resolved, onCanvas)
             }
             return
         }
 
-        pendingTapJob?.cancel()
-        pendingTapFingers = 0
-        pendingTapCount = 0
-        lastTapTimeMs = 0L
-        dispatchPhysicalGesture(raw)
+        resetPendingTaps()
+        dispatchPhysicalGesture(raw, onCanvas)
     }
 
     val minFirstLegPx = with(density) { 48.dp.toPx() }
@@ -2242,20 +2313,26 @@ private fun EnvironmentEditor(
         onDismissRequest = { if (!isSwitchingQuality) onExit() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        val dialogView = LocalView.current
+        val canDispatch = {
+            dialogView.hasWindowFocus() && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                !isSwitchingQuality && !showSaveDialog && !showStoragePermissionDialog && !isExporting &&
+                (!systemExploration || roomGestures)
+        }
+        val currentCanDispatch by rememberUpdatedState(canDispatch)
+        val currentGestureHandler by rememberUpdatedState(::handleRawGestureId)
         BindRoomGestures(
             enabled = systemExploration && !showSaveDialog && !showStoragePermissionDialog &&
                 !isExporting && !isSwitchingQuality,
         ) { active ->
             if (roomGestures && !active) {
-                pendingTapJob?.cancel()
-                pendingTapCount = 0
-                pendingTapFingers = 0
-                lastTapTimeMs = 0L
+                resetPendingTaps()
                 tts.stop()
             }
             roomGestures = active
         }
         BackHandler {
+            resetPendingTaps()
             if (isSwitchingQuality) return@BackHandler
             if (touchExplorationEnabled && !showSaveDialog && !showStoragePermissionDialog && !isExporting) {
                 onExit()
@@ -2306,93 +2383,107 @@ private fun EnvironmentEditor(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clearAndSetSemantics {
+                        .then(if (listeningOnly) Modifier else Modifier.clearAndSetSemantics {
                             contentDescription = safePreset.name
                             onClick(label = "Thoát môi trường") {
                                 onExit()
                                 true
                             }
-                        }
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
+                        })
+                        .onGloballyPositioned { roomLayout = it }
+                        .pointerInput(listeningOnly) {
+                            awaitEachGesture {
+                                val firstDown = awaitFirstDown(requireUnconsumed = false)
+                                if (firstDown.isConsumed) {
+                                    resetPendingTaps()
+                                    return@awaitEachGesture
+                                }
+                                val downChanges = currentEvent.changes.filter { it.pressed && !it.isConsumed }
+                                val onCanvas = listeningOnly && menuState == EnvironmentMenuState.ROOM &&
+                                    isOnRoomCanvas(roomLayout, canvasLayout, firstDown.position)
+                                if (!currentCanDispatch() || downChanges.isEmpty()) return@awaitEachGesture
+                                val startTimeMs = firstDown.uptimeMillis
+                                val pointerStarts = LinkedHashMap<PointerId, Offset>()
+                                val pointerLasts = LinkedHashMap<PointerId, Offset>()
+                                val singlePath = ArrayList<GesturePoint>(64)
+
+                                for (c in downChanges) {
+                                    pointerStarts[c.id] = c.position
+                                    pointerLasts[c.id] = c.position
+                                    c.consume()
+                                }
+                                if (pointerStarts.size == 1) {
+                                    val p = downChanges.first().position
+                                    singlePath.add(GesturePoint(p.x, p.y))
+                                }
+
+                                var maxPointers = pointerStarts.size
+                                var endTimeMs: Long
+
                                 while (true) {
-                                    var event = awaitPointerEvent()
-                                    val downChanges = event.changes.filter { it.pressed }
-                                    if (downChanges.isEmpty()) continue
-
-                                    val startTimeMs = System.currentTimeMillis()
-                                    val pointerStarts = LinkedHashMap<PointerId, Offset>()
-                                    val pointerLasts = LinkedHashMap<PointerId, Offset>()
-                                    val singlePath = ArrayList<GesturePoint>(64)
-
-                                    for (c in downChanges) {
-                                        pointerStarts[c.id] = c.position
+                                    val event = awaitPointerEvent()
+                                    if (event.changes.any { it.isConsumed } || !currentCanDispatch()) {
+                                        resetPendingTaps()
+                                        return@awaitEachGesture
+                                    }
+                                    val active = event.changes.filter { it.pressed }
+                                    for (c in event.changes) {
+                                        if (c.pressed && !pointerStarts.containsKey(c.id)) {
+                                            pointerStarts[c.id] = c.position
+                                        }
                                         pointerLasts[c.id] = c.position
                                         c.consume()
                                     }
-                                    if (pointerStarts.size == 1) {
-                                        val p = downChanges.first().position
+                                    if (pointerStarts.size > maxPointers) {
+                                        maxPointers = pointerStarts.size
+                                    }
+                                    if (maxPointers == 1) {
+                                        val p = pointerLasts[firstDown.id] ?: firstDown.position
                                         singlePath.add(GesturePoint(p.x, p.y))
                                     }
-
-                                    var maxPointers = pointerStarts.size
-
-                                    while (true) {
-                                        event = awaitPointerEvent()
-                                        val active = event.changes.filter { it.pressed }
-                                        for (c in event.changes) {
-                                            if (c.pressed && !pointerStarts.containsKey(c.id)) {
-                                                pointerStarts[c.id] = c.position
-                                            }
-                                            pointerLasts[c.id] = c.position
-                                            c.consume()
-                                        }
-                                        if (pointerStarts.size > maxPointers) {
-                                            maxPointers = pointerStarts.size
-                                        }
-                                        if (maxPointers == 1 && active.size == 1) {
-                                            val p = active.first().position
-                                            singlePath.add(GesturePoint(p.x, p.y))
-                                        }
-                                        if (active.isEmpty()) break
+                                    if (active.isEmpty()) {
+                                        endTimeMs = event.changes.maxOf { it.uptimeMillis }
+                                        break
                                     }
+                                }
 
-                                    val durationMs = System.currentTimeMillis() - startTimeMs
-                                    val recognized = if (maxPointers >= 2) {
-                                        var sumDx = 0f
-                                        var sumDy = 0f
-                                        var count = 0
-                                        for ((id, startPos) in pointerStarts) {
-                                            val endPos = pointerLasts[id] ?: continue
-                                            sumDx += (endPos.x - startPos.x)
-                                            sumDy += (endPos.y - startPos.y)
-                                            count++
-                                        }
-                                        if (count > 0) {
-                                            EnvironmentGestureClassifier.classifyMultiFingerId(
-                                                fingerCount = maxPointers.coerceIn(2, 4),
-                                                dxAvg = sumDx / count,
-                                                dyAvg = sumDy / count,
-                                                durationMs = durationMs,
-                                                minSwipePx = minTwoFingerSwipePx,
-                                                maxTapMovePx = maxTapMovePx,
-                                            )
-                                        } else {
-                                            null
-                                        }
-                                    } else {
-                                        EnvironmentGestureClassifier.classifySingleFingerId(
-                                            points = singlePath,
-                                            minFirstLegPx = minFirstLegPx,
-                                            minSecondLegPx = minSecondLegPx,
+                                val durationMs = (endTimeMs - startTimeMs).coerceAtLeast(0L)
+                                val recognized = if (maxPointers >= 2) {
+                                    var sumDx = 0f
+                                    var sumDy = 0f
+                                    var count = 0
+                                    for ((id, startPos) in pointerStarts) {
+                                        val endPos = pointerLasts[id] ?: continue
+                                        sumDx += (endPos.x - startPos.x)
+                                        sumDy += (endPos.y - startPos.y)
+                                        count++
+                                    }
+                                    if (count > 0) {
+                                        EnvironmentGestureClassifier.classifyMultiFingerId(
+                                            fingerCount = maxPointers.coerceIn(2, 4),
+                                            dxAvg = sumDx / count,
+                                            dyAvg = sumDy / count,
                                             durationMs = durationMs,
+                                            minSwipePx = minTwoFingerSwipePx,
                                             maxTapMovePx = maxTapMovePx,
                                         )
+                                    } else {
+                                        null
                                     }
+                                } else {
+                                    EnvironmentGestureClassifier.classifySingleFingerId(
+                                        points = singlePath,
+                                        minFirstLegPx = minFirstLegPx,
+                                        minSecondLegPx = minSecondLegPx,
+                                        durationMs = durationMs,
+                                        maxTapMovePx = maxTapMovePx,
+                                    )
+                                }
 
-                                    if (recognized != null) {
-                                        handleRawGestureId(recognized)
-                                    }
+                                if (recognized != null) {
+                                    currentGestureHandler(recognized, onCanvas, currentCanDispatch)
+                                } else {
+                                    resetPendingTaps()
                                 }
                             }
                         },
@@ -2423,6 +2514,9 @@ private fun EnvironmentEditor(
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                             )
+                            if (listeningOnly && menuState == EnvironmentMenuState.ROOM) {
+                                Text(musicMode.title, style = MaterialTheme.typography.titleSmall)
+                            }
                             Text(
                                 text = "X: ${formatCoord(listenerPose.x)}m · Y: ${formatCoord(listenerPose.y)}m · Z: ${formatCoord(listenerPose.z)}m · Trước mặt: ${formatFacingVi(effectiveListenerPose(hYaw = if (headTrackingEnabled) uiHeadYawDeg else 0f).yawDeg)}",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -2441,7 +2535,8 @@ private fun EnvironmentEditor(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)
-                                    .padding(vertical = 20.dp),
+                                    .padding(vertical = 20.dp)
+                                    .onGloballyPositioned { canvasLayout = it },
                             ) {
                                 val pad = 32f
                                 val availW = (size.width - pad * 2f).coerceAtLeast(10f)
@@ -2600,7 +2695,7 @@ private fun EnvironmentEditor(
                                     )
                                 } else if (menuState == EnvironmentMenuState.GESTURE_REBIND) {
                                     val targetAction = rebindingAction
-                                    val candidates = EnvironmentGestureId.assignableEntries
+                                    val candidates = rebindChoices
                                     val safeIdx = focusedRebindIdx.coerceIn(0, candidates.lastIndex)
                                     if (targetAction != null) {
                                         Text(
@@ -2636,7 +2731,14 @@ private fun EnvironmentEditor(
                             }
                         }
 
-                        if (lastSpokenText.isNotBlank()) {
+                        if (listeningOnly) {
+                            TextButton(onClick = {
+                                resetPendingTaps()
+                                onExit()
+                            }) { Text("Đóng phòng") }
+                        }
+
+                        if (lastSpokenText.isNotBlank() && (!listeningOnly || lastSpokenText != musicMode.title)) {
                             Text(
                                 text = lastSpokenText,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -2759,6 +2861,12 @@ private fun EnvironmentEditor(
 
         }
     }
+}
+
+private fun isOnRoomCanvas(room: LayoutCoordinates?, canvas: LayoutCoordinates?, point: Offset): Boolean {
+    if (room?.isAttached != true || canvas?.isAttached != true) return false
+    val local = canvas.localPositionOf(room, point)
+    return local.x >= 0 && local.y >= 0 && local.x < canvas.size.width && local.y < canvas.size.height
 }
 
 private fun formatCoord(value: Float): String {

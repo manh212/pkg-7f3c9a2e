@@ -144,12 +144,12 @@ fun EnvironmentModeSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        val activeLabel = activePreset?.name ?: "Chưa chọn môi trường"
+        val activeLabel = activePreset?.name ?: if (listeningLayout) "Chưa chọn" else "Chưa chọn môi trường"
         OutlinedButton(
             onClick = { showPickerDialog = true },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(if (listeningLayout) "Chọn phòng: $activeLabel" else "Môi trường (Preset): $activeLabel")
+            Text(if (listeningLayout) "Phòng: $activeLabel" else "Môi trường (Preset): $activeLabel")
         }
 
         if (activePreset != null && !listeningLayout) {
@@ -169,19 +169,21 @@ fun EnvironmentModeSection(
             }
         }
 
-        Button(
-            onClick = {
-                if (activePreset != null) {
-                    onEnterEnvironment(activePreset)
-                } else {
-                    isCreatingNew = true
-                    editingPreset = SavedEnvironmentPreset(id = "", name = "")
-                }
-            },
-            enabled = activePreset != null && allowEnter,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (listeningLayout) "Mở trình tương tác 3D" else "Đi vào môi trường")
+        if (!listeningLayout || activePreset != null && allowEnter) {
+            Button(
+                onClick = {
+                    if (activePreset != null) {
+                        onEnterEnvironment(activePreset)
+                    } else {
+                        isCreatingNew = true
+                        editingPreset = SavedEnvironmentPreset(id = "", name = "")
+                    }
+                },
+                enabled = activePreset != null && allowEnter,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (listeningLayout) "Vào phòng" else "Đi vào môi trường")
+            }
         }
     }
 
@@ -189,7 +191,7 @@ fun EnvironmentModeSection(
     if (showPickerDialog) {
         AlertDialog(
             onDismissRequest = { showPickerDialog = false },
-            title = { Text("Chọn Môi trường 3D") },
+            title = { Text(if (listeningLayout) "Chọn phòng" else "Chọn Môi trường 3D") },
             text = {
                 Column(
                     modifier = Modifier
@@ -206,8 +208,8 @@ fun EnvironmentModeSection(
                                 .fillMaxWidth()
                                 .semantics(mergeDescendants = true) { selected = isSelected }
                                 .combinedClickable(
-                                    onClickLabel = "Chọn môi trường ${preset.name}",
-                                    onLongClickLabel = "Tùy chọn sửa, đổi tên, xuất, nhập, xóa cho ${preset.name}",
+                                    onClickLabel = if (listeningLayout) "Chọn phòng" else "Chọn môi trường ${preset.name}",
+                                    onLongClickLabel = if (listeningLayout) "Tùy chọn phòng" else "Tùy chọn sửa, đổi tên, xuất, nhập, xóa cho ${preset.name}",
                                     onClick = {
                                         onSelectedPresetIdChange(preset.id)
                                         showPickerDialog = false
@@ -225,7 +227,7 @@ fun EnvironmentModeSection(
                                     text = preset.name,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 )
-                                Text(
+                                if (!listeningLayout) Text(
                                     text = preset.summaryText(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -255,7 +257,7 @@ fun EnvironmentModeSection(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Nhập môi trường từ tệp (.json)")
+                        Text(if (listeningLayout) "Nhập phòng" else "Nhập môi trường từ tệp (.json)")
                     }
                     FilledTonalButton(
                         onClick = {
@@ -265,7 +267,7 @@ fun EnvironmentModeSection(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("+ Tạo mới")
+                        Text(if (listeningLayout) "Tạo phòng" else "+ Tạo mới")
                     }
                 }
             },

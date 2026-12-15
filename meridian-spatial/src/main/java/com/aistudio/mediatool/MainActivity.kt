@@ -12,6 +12,7 @@ import com.aistudio.mediatool.core.MediaResourceManager
 import com.aistudio.mediatool.core.diagnostics.DiagnosticLogger
 import com.aistudio.mediatool.core.ml.StemService
 import com.aistudio.mediatool.ui.screens.MusicListeningSettingsScreen
+import com.aistudio.mediatool.ui.screens.MusicSettingsPanel
 import com.aistudio.mediatool.ui.theme.MediaToolTheme
 import com.ngocnhi.meridianmusic.MmOriginalSpatial
 
@@ -45,11 +46,11 @@ abstract class MainActivity : ComponentActivity() {
         DiagnosticLogger.initialize(applicationContext)
         MmOriginalSpatial.initialize(applicationContext)
         StemService.restorePersistedState(applicationContext)
-        val startInAudioControls = intent.getStringExtra("music.spatial.panel") == "audio"
+        val panel = MusicSettingsPanel.from(intent.getStringExtra("music.spatial.panel"))
         setContent {
             MediaToolTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    MusicListeningSettingsScreen(startInAudioControls, ::finish)
+                    MusicListeningSettingsScreen(panel, ::finish)
                 }
             }
         }

@@ -57,4 +57,38 @@ class GraphicEqualizerTest {
         assertEquals(enabled, enabled.musicOutputConfig())
         assertEquals(dry, config.copy(enabled = true, mode = SoundstageMode.ENVIRONMENT_3D).musicOutputConfig())
     }
+
+    @Test fun musicSwitchPausesOnlyEqAndRestoresManualBands() {
+        val gains = GraphicEqualizer.flat.mapIndexed { i, db -> if (i == 5) 4f else db }
+        val listening = SoundstageConfig(
+            mode = SoundstageMode.BRIR_ROOM, enabled = true,
+            playbackSpeed = 1.25f, pitchSemitones = -4f, bassBoostDb = 3f, trebleBoostDb = -2f,
+            graphicEqGainsDb = gains, customEqPath = "/test/eq.txt",
+        ).withMusicEqProfile(MUSIC_EQ_GRAPHIC)
+        val previous = listening.musicEqProfile()
+        val off = listening.withMusicEqProfile(null)
+        assertNull(off.musicEqProfile())
+        assertEquals(HeadphoneEqPreset.OFF, off.headphoneEqPreset)
+        assertEquals(2, off.resolveHeadphoneEq().bands.size)
+        assertEquals(3, listening.resolveHeadphoneEq().bands.size)
+        assertEquals(listening, off.withMusicEqProfile(previous))
+        assertEquals(gains, off.graphicEqGainsDb)
+        assertEquals(1.25f, off.playbackSpeed, 0f)
+        assertEquals(-4f, off.pitchSemitones, 0f)
+        assertEquals(3f, off.bassBoostDb, 0f)
+        assertEquals(-2f, off.trebleBoostDb, 0f)
+        assertTrue(off.enabled)
+        assertEquals(SoundstageMode.BRIR_ROOM, off.mode)
+    }
+
+    @Test fun musicSwitchRestoresFactoryAndAutoEqChoicesWithoutErasingManualBands() {
+        val base = SoundstageConfig(graphicEqGainsDb = List(10) { -2f }, customEqPath = "/test/profile.txt")
+        for (preset in listOf(HeadphoneEqPreset.HARMAN_BALANCED, HeadphoneEqPreset.CUSTOM_AUTOEQ)) {
+            val listening = base.withMusicEqProfile(preset.name)
+            assertEquals(preset, listening.headphoneEqPreset)
+            assertFalse(listening.graphicEqEnabled)
+            assertEquals(listening, listening.withMusicEqProfile(null).withMusicEqProfile(listening.musicEqProfile()))
+        }
+        assertTrue(base.copy(customEqPath = null).withMusicEqProfile(HeadphoneEqPreset.CUSTOM_AUTOEQ.name).graphicEqEnabled)
+    }
 }

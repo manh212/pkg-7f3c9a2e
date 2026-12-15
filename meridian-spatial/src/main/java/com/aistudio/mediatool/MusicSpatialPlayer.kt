@@ -39,11 +39,13 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         /** Registry identity shared with the Music plugin, including the pinned weight digests. */
         @JvmStatic fun spatialContract(): String = "meridian-spatial/v1:5581135300e51288fa08d23e49cbeb5a81fcc13184f53008a9dfda7453260254"
         @JvmStatic fun transportVersion(): Int = 3
+        @JvmStatic fun settingsVersion(): Int = 1
         @JvmStatic fun initialize(context: Context) = MmOriginalSpatial.initialize(context)
 
         /** Optional capability; an older MPK remains compatible with the model contract above. */
         @JvmStatic fun resetSoundstageControls(context: Context) {
             val current = loadSpatialSelection(context)
+            context.getSharedPreferences(MUSIC_EQ_UI_PREFS, Context.MODE_PRIVATE).edit().remove(MUSIC_EQ_LAST_PROFILE).apply()
             SoundstagePreferences.save(context, SoundstageConfig(
                 enabled = false,
                 customEqPath = current.customEqPath,
