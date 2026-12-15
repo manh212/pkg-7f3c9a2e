@@ -15,6 +15,7 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils
  */
 class MeridianSmsThreadActivity : Activity() {
   private var delegate: PluginActivityDelegate? = null
+  private var unregisterBackCallback: Runnable? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -29,6 +30,7 @@ class MeridianSmsThreadActivity : Activity() {
     val created =
       runCatching {
         MeridianSmsIntegration.getHost(this)?.createThreadDelegate()?.also {
+          unregisterBackCallback = PluginActivityBack.register(this, ::handleBack)
           it.onCreate(this, savedInstanceState)
         }
       }
@@ -62,6 +64,8 @@ class MeridianSmsThreadActivity : Activity() {
   }
 
   override fun onDestroy() {
+    unregisterBackCallback?.run()
+    unregisterBackCallback = null
     dispatch("onDestroy") { it.onDestroy() }
     delegate = null
     super.onDestroy()
@@ -104,6 +108,12 @@ class MeridianSmsThreadActivity : Activity() {
 
   @Deprecated("Deprecated in Java")
   override fun onBackPressed() {
+    handleBack()
+  }
+
+  @Suppress("DEPRECATION")
+  private fun handleBack() {
+    if (isFinishing || isDestroyed) return
     val handled =
       runCatching { delegate?.onBackPressed() == true }
         .onFailure { LogUtils.e(TAG, it, "Failed meridian_sms onBackPressed") }

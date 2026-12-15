@@ -19,8 +19,10 @@ public class PluginProxyActivity extends Activity {
   public static final String EXTRA_TARGET_CLASS = "meridian.plugin.target_class";
 
   @Nullable private PluginActivityDelegate delegate;
+  @Nullable private PluginAppHost appHost;
   @Nullable private String activeId;
   @Nullable private Runnable releaseReaderWatch;
+  @Nullable private Runnable unregisterBackCallback;
 
   @Override
   protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -45,11 +47,15 @@ public class PluginProxyActivity extends Activity {
     }
     try {
       Object instance = loaded.getDeclaredConstructor().newInstance();
+      if (instance instanceof PluginActivityDelegate || instance instanceof PluginAppHost) {
+        unregisterBackCallback = PluginActivityBack.register(this, this::handleBack);
+      }
       if (instance instanceof PluginActivityDelegate) {
         delegate = (PluginActivityDelegate) instance;
         delegate.onCreate(this, savedInstanceState);
       } else if (instance instanceof PluginAppHost) {
-        setContentView(((PluginAppHost) instance).onCreateView(this, savedInstanceState));
+        appHost = (PluginAppHost) instance;
+        setContentView(appHost.onCreateView(this, savedInstanceState));
       } else {
         finish();
       }
@@ -87,6 +93,10 @@ public class PluginProxyActivity extends Activity {
 
   @Override
   protected void onDestroy() {
+    if (unregisterBackCallback != null) {
+      unregisterBackCallback.run();
+      unregisterBackCallback = null;
+    }
     if (releaseReaderWatch != null) releaseReaderWatch.run();
     if (delegate != null) delegate.onDestroy();
     super.onDestroy();
@@ -125,9 +135,23 @@ public class PluginProxyActivity extends Activity {
 
   @Override
   public void onBackPressed() {
-    if (delegate != null && delegate.onBackPressed()) {
-      return;
-    }
-    super.onBackPressed();
+    handleBack();
+  }
+
+  @SuppressWarnings("deprecation")
+  private void handleBack() {
+    if (isFinishing() || isDestroyed()) return;
+    dispatchPluginBack(delegate, appHost, super::onBackPressed);
+  }
+
+  static void dispatchPluginBack(
+      @Nullable PluginActivityDelegate delegate,
+      @Nullable PluginAppHost appHost,
+      Runnable platformBack) {
+    boolean handled =
+        delegate != null
+            ? delegate.onBackPressed()
+            : appHost != null && appHost.onBackPressed();
+    if (!handled) platformBack.run();
   }
 }
