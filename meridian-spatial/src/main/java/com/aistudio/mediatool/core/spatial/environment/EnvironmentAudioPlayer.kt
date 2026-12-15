@@ -771,12 +771,13 @@ class EnvironmentAudioPlayer(
                 check(engine.updateSimulationOptions(next, nextPlan)) {
                     "Không thể chuẩn bị chất lượng đã chọn. Cấu hình trước đó được giữ nguyên."
                 }
-                try {
+                val field = try {
                     engine.runSimulationSync()
                     check(engine.isFullConvolution() == next.qualityTier.fullConvolution)
-                    val field = checkNotNull(engine.readAmbisonicsDiagnostics())
-                    check(field.activeOrder == next.qualityTier.ambisonicsOrder &&
-                        field.capacityChannels == next.qualityTier.reflectionCapacityChannels)
+                    val verified = checkNotNull(engine.readAmbisonicsDiagnostics())
+                    check(verified.activeOrder == next.qualityTier.ambisonicsOrder &&
+                        verified.capacityChannels == next.qualityTier.reflectionCapacityChannels)
+                    verified
                 } catch (e: Exception) {
                     restoreRoomConfiguration(e) {
                         check(engine.updateSimulationOptions(old, oldPlan))
