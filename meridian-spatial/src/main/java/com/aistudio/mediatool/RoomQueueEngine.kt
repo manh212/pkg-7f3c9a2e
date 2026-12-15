@@ -11,11 +11,11 @@ import com.aistudio.mediatool.core.spatial.resolveHeadphoneEq
 import com.aistudio.mediatool.core.spatial.environment.EnvironmentAudioPlayer
 import com.aistudio.mediatool.core.spatial.environment.EnvironmentRoomPreferences
 import com.aistudio.mediatool.core.spatial.environment.RoomSourceUnavailable
+import com.aistudio.mediatool.core.spatial.environment.RoomListenerPoses
 import com.aistudio.mediatool.core.spatial.environment.RoomSpeakerLayouts
 import com.aistudio.mediatool.core.spatial.environment.restoreRoomSpeakers
 import com.aistudio.mediatool.core.spatial.environment.SavedEnvironmentPreset
 import com.aistudio.mediatool.core.spatial.environment.RoomDimensions
-import com.aistudio.mediatool.core.spatial.environment.findSafeListenerSpawnPose
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -81,9 +81,9 @@ internal class RoomQueueEngine(
                 return@withContext false
             }).normalized()
         preset = selected
-        val saved = EnvironmentRoomPreferences.load(app)
+        val saved = EnvironmentRoomPreferences.load(app, selected.id)
         val dims = RoomDimensions(selected.widthX, selected.lengthY, selected.heightZ)
-        val listener = findSafeListenerSpawnPose(dims, selected.walls)
+        val listener = RoomListenerPoses.load(app, selected.id, dims, selected.walls)
         DiagnosticLogger.info(
             "RoomQueueEngine", "open_start",
             fields = mapOf(

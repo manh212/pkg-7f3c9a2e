@@ -101,13 +101,14 @@ enum class SoundstageQuickPreset(val label: String) {
             widthPercent = 100f,
             elevationDeg = 0f,
             azimuthDeg = 0f,
-            distanceM = 1.4f,
+            distanceM = 1.35f,
             roomPreset = AcousticRoomPreset.STUDIO,
-            roomWet = 0.20f,
-            reverbDecayScale = 0.85f,
+            roomWet = 0.16f,
+            reverbDecayScale = 0.80f,
             reverbBrightness = 1.0f,
             externalization = 0.65f,
-            sourceRadiusM = 0.35f,
+            preserveBass = true,
+            sourceRadiusM = 0.20f,
             motionMode = SoundstageMotionMode.STATIC,
             auxEffect = SpatialAuxEffect.OFF,
             layerPoses = mapOf(
@@ -124,16 +125,17 @@ enum class SoundstageQuickPreset(val label: String) {
             bassBoostDb = 0.0f,
             trebleBoostDb = 0.0f,
             enabled = true,
-            widthPercent = 110f,
+            widthPercent = 95f,
             elevationDeg = 4f,
             azimuthDeg = 0f,
             distanceM = 1.2f,
             roomPreset = AcousticRoomPreset.STUDIO,
-            roomWet = 0.22f,
-            reverbDecayScale = 0.95f,
+            roomWet = 0.16f,
+            reverbDecayScale = 0.85f,
             reverbBrightness = 1.05f,
-            externalization = 0.60f,
-            sourceRadiusM = 0.30f,
+            externalization = 0.65f,
+            preserveBass = true,
+            sourceRadiusM = 0.20f,
             motionMode = SoundstageMotionMode.STATIC,
             auxEffect = SpatialAuxEffect.OFF,
             layerPoses = mapOf(
@@ -151,18 +153,19 @@ enum class SoundstageQuickPreset(val label: String) {
             trebleBoostDb = 0.0f,
             enabled = true,
             widthPercent = 120f,
-            elevationDeg = 6f,
+            elevationDeg = 5f,
             azimuthDeg = 0f,
-            distanceM = 1.9f,
+            distanceM = 1.85f,
             roomPreset = AcousticRoomPreset.CLUB_STAGE,
-            roomWet = 0.34f,
-            reverbDecayScale = 1.15f,
-            reverbBrightness = 1.05f,
+            roomWet = 0.30f,
+            reverbDecayScale = 1.10f,
+            reverbBrightness = 1.02f,
             externalization = 0.78f,
-            sourceRadiusM = 0.55f,
+            preserveBass = true,
+            sourceRadiusM = 0.40f,
             motionMode = SoundstageMotionMode.STATIC,
-            auxEffect = SpatialAuxEffect.CHORUS,
-            auxEffectMix = 0.16f,
+            auxEffect = SpatialAuxEffect.OFF,
+            auxEffectMix = 0.0f,
             layerPoses = mapOf(
                 SoundstageLayer.VOCALS to LayerSpatialPose(widthPercent = 45f, elevationDeg = 6f, distanceM = 1.45f, reverbSend = 0.60f),
                 SoundstageLayer.DRUMS to LayerSpatialPose(widthPercent = 105f, elevationDeg = -4f, distanceM = 2.3f, reverbSend = 0.95f),
@@ -177,16 +180,17 @@ enum class SoundstageQuickPreset(val label: String) {
             bassBoostDb = 0.0f,
             trebleBoostDb = 0.0f,
             enabled = true,
-            widthPercent = 105f,
+            widthPercent = 100f,
             elevationDeg = 4f,
             azimuthDeg = 0f,
             distanceM = 1.6f,
             roomPreset = AcousticRoomPreset.CONCERT_HALL,
-            roomWet = 0.30f,
-            reverbDecayScale = 1.0f,
+            roomWet = 0.26f,
+            reverbDecayScale = 0.95f,
             reverbBrightness = 1.0f,
-            externalization = 0.75f,
-            sourceRadiusM = 0.40f,
+            externalization = 0.78f,
+            preserveBass = true,
+            sourceRadiusM = 0.25f,
             motionMode = SoundstageMotionMode.ORBIT_360,
             motionSpeedHz = 0.08f,
             auxEffect = SpatialAuxEffect.OFF,
@@ -197,16 +201,17 @@ enum class SoundstageQuickPreset(val label: String) {
             bassBoostDb = 0.0f,
             trebleBoostDb = 0.0f,
             enabled = true,
-            widthPercent = 130f,
-            elevationDeg = 10f,
+            widthPercent = 125f,
+            elevationDeg = 8f,
             azimuthDeg = 0f,
-            distanceM = 2.4f,
+            distanceM = 2.3f,
             roomPreset = AcousticRoomPreset.CONCERT_HALL,
-            roomWet = 0.42f,
-            reverbDecayScale = 1.30f,
-            reverbBrightness = 0.92f,
+            roomWet = 0.36f,
+            reverbDecayScale = 1.25f,
+            reverbBrightness = 0.90f,
             externalization = 0.85f,
-            sourceRadiusM = 0.70f,
+            preserveBass = true,
+            sourceRadiusM = 0.45f,
             motionMode = SoundstageMotionMode.STATIC,
             auxEffect = SpatialAuxEffect.OFF,
             layerPoses = mapOf(
@@ -256,6 +261,17 @@ enum class SoundstageQuickPreset(val label: String) {
             auxEffect = SpatialAuxEffect.OFF,
         )
     }.normalized()
+
+    companion object {
+        /** Clean quick presets for Meridian Music (no speed or pitch changes). */
+        val MUSIC_CLEAN_PRESETS: List<SoundstageQuickPreset> = listOf(
+            STUDIO_NEAR,
+            VOCAL_FOCUS,
+            LIVE_STAGE,
+            ORBIT_8D,
+            CONCERT_HALL,
+        )
+    }
 }
 
 enum class HoaOrder(val order: Int, val label: String) {
@@ -708,7 +724,7 @@ object SoundstagePreferences {
             .putFloat("room_wet", v.roomWet)
             .putBoolean("preserve_bass", v.preserveBass)
             .remove("hoa_order")
-            .putString("brir_preset", v.brirPreset.name)
+            .putString("brir_preset", if (v.mode == SoundstageMode.BRIR_ROOM) v.brirPreset.name else BundledBrirPreset.NONE.name)
             .putBoolean("brir_surround_upmix", v.brirSurroundUpmix)
             .putFloat("brir_wet", v.brirWet)
             .putBoolean("brir_preserve_bass", v.brirPreserveBass ?: v.preserveBass)

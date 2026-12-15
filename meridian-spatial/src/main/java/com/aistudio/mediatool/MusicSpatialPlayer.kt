@@ -128,7 +128,6 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
             val singleConfig = if (status == "fallback")
                 next.copy(enabled = false).musicOutputConfig() else config
             spatialProcessor.updateConfig(singleConfig)
-            engine.playbackParameters = PlaybackParameters(singleConfig.playbackSpeed, singleConfig.pitchFactor())
         }
         return true
     }
@@ -554,6 +553,19 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         ready.countDown()
         main.post { if (!released) closeCurrent() }
     }
+    private fun runOnMainBlocking(action: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action()
+            return
+        }
+        val done = CountDownLatch(1)
+        if (main.post {
+                try { action() } finally { done.countDown() }
+            }) {
+            runCatching { done.await(2, TimeUnit.SECONDS) }
+        }
+    }
+
     override fun release() {
         if (!constructed) {
             super.release()
@@ -562,11 +574,15 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         if (released) return
         released = true
         ready.countDown()
-        closeCurrent()
-        scope.cancel()
         completion = null
         error = null
-        try { if (single.isInitialized()) engine.release() } finally {
+        try {
+            runOnMainBlocking {
+                closeCurrent()
+                scope.cancel()
+                if (single.isInitialized()) engine.release()
+            }
+        } finally {
             try { spatialProcessor.release() } finally { super.release() }
         }
     }

@@ -15,6 +15,9 @@
 #include <string>
 #include <thread>
 #include <vector>
+#if defined(__ANDROID__) || defined(__linux__)
+#include <sys/resource.h>
+#endif
 
 #include "headphone_eq.h"
 #include "openal_spatial_common.h"
@@ -226,6 +229,7 @@ public:
         sampleRate_ = std::max(16000, std::min(96000, sampleRate));
         frameSize_ = std::max(128, std::min(2048, frameSize));
         numSources_ = std::max(1, std::min(kMaxEnvironmentSources, maxSources));
+        lazyMusicSlots_ = std::max(0, std::min(numSources_, lazyMusicSlots));
         if (!supportsAmbisonics(maxOrder)) {
             errorOut = "Ambisonics order exceeds supported binaural decoder";
             return false;
@@ -640,7 +644,11 @@ public:
             // 50 ms reflection deadline rather than silently ignoring incremental movement.
             if (!needsSimulation) return;
             directDirty_ = true;
-            reflectionsDirty_ = true;
+            // Dedicated SFX slots (footsteps/world cues) use direct + binaural HRTF only;
+            // never trigger a full-room reflection ray-trace storm on every footstep.
+            if (!isSfxSlot(index)) {
+                reflectionsDirty_ = true;
+            }
         }
         workerCv_.notify_one();
     }
@@ -2110,8 +2118,9 @@ private:
             anyActiveSource = true;
 
             IPLSimulationInputs inputs{};
+            const bool slotUseReflections = qSnap.enableReflections && !isSfxSlot(s);
             inputs.flags = static_cast<IPLSimulationFlags>(
-                IPL_SIMULATIONFLAGS_DIRECT | (qSnap.enableReflections ? IPL_SIMULATIONFLAGS_REFLECTIONS : 0)
+                IPL_SIMULATIONFLAGS_DIRECT | (slotUseReflections ? IPL_SIMULATIONFLAGS_REFLECTIONS : 0)
             );
             int dFlags = IPL_DIRECTSIMULATIONFLAGS_DISTANCEATTENUATION;
             if (qSnap.enableAirAbsorption) dFlags |= IPL_DIRECTSIMULATIONFLAGS_AIRABSORPTION;
@@ -2200,8 +2209,28 @@ private:
         }
     }
 
+    bool isSfxSlot(int index) const {
+        return lazyMusicSlots_ > 0 && index >= lazyMusicSlots_;
+    }
+
+    std::chrono::milliseconds adaptiveReflectionIntervalLocked() const {
+        int activeMusic = 0;
+        for (int s = 0; s < numSources_; ++s) {
+            if (sourceSpecs_[static_cast<size_t>(s)].active && !isSfxSlot(s)) {
+                ++activeMusic;
+            }
+        }
+        if (activeMusic >= 4) return std::chrono::milliseconds(240);
+        if (activeMusic == 3) return std::chrono::milliseconds(150);
+        return std::chrono::milliseconds(50);
+    }
+
     void simulationWorkerLoop() {
-        constexpr auto kMinReflInterval = std::chrono::milliseconds(50);
+#if defined(__ANDROID__) || defined(__linux__)
+        // Keep background ray-tracing below real-time audio priority so walking
+        // with 3-6 active speakers never starves the audio/DSP render threads.
+        setpriority(PRIO_PROCESS, 0, 10);
+#endif
         while (!stopWorker_.load(std::memory_order_acquire)) {
             {
                 std::unique_lock<std::mutex> lock(stateMutex_);
@@ -2212,7 +2241,7 @@ private:
                 if (stopWorker_.load(std::memory_order_acquire)) break;
                 // Do not poll/sleep while waiting for the next allowed reflection update.
                 if (!sceneDirty_ && !directDirty_ && reflectionsDirty_) {
-                    const auto due = lastReflRunTime_ + kMinReflInterval;
+                    const auto due = lastReflRunTime_ + adaptiveReflectionIntervalLocked();
                     if (std::chrono::steady_clock::now() < due) {
                         workerCv_.wait_until(lock, due, [this]() {
                             return stopWorker_.load(std::memory_order_acquire) || sceneDirty_ || directDirty_;
@@ -2229,7 +2258,8 @@ private:
             {
                 std::lock_guard<std::mutex> lock(stateMutex_);
                 if (stopWorker_.load(std::memory_order_acquire)) break;
-                const bool reflReady = std::chrono::steady_clock::now() - lastReflRunTime_ >= kMinReflInterval;
+                const auto minInterval = adaptiveReflectionIntervalLocked();
+                const bool reflReady = std::chrono::steady_clock::now() - lastReflRunTime_ >= minInterval;
                 needScene = sceneDirty_;
                 needDirect = directDirty_ || sceneDirty_;
                 needRefl = sceneDirty_ || (reflectionsDirty_ && reflReady);
@@ -2335,6 +2365,7 @@ private:
     std::atomic<bool> reflectionResetPending_{false};
     std::thread workerThread_;
     std::chrono::steady_clock::time_point lastReflRunTime_{};
+    int lazyMusicSlots_ = 0;
     bool sceneDirty_ = false;
     bool directDirty_ = false;
     bool reflectionsDirty_ = false;

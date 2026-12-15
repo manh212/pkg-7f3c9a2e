@@ -3,6 +3,8 @@ package com.aistudio.mediatool.ui.screens
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -25,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -35,6 +39,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.aistudio.mediatool.MUSIC_SPATIAL_MODES
+import com.aistudio.mediatool.core.DocumentUtils
 import com.aistudio.mediatool.core.diagnostics.DiagnosticLogger
 import com.aistudio.mediatool.core.spatial.AcousticRoomPreset
 import com.aistudio.mediatool.core.spatial.BrirRoomStore
@@ -44,12 +49,16 @@ import com.aistudio.mediatool.core.spatial.SoundstageConfig
 import com.aistudio.mediatool.core.spatial.SoundstageMode
 import com.aistudio.mediatool.core.spatial.SoundstageMotionMode
 import com.aistudio.mediatool.core.spatial.SoundstagePreferences
+import com.aistudio.mediatool.core.spatial.SoundstageQuickPreset
 import com.aistudio.mediatool.core.spatial.resolveHeadphoneEq
 import com.aistudio.mediatool.core.spatial.environment.SavedEnvironmentPreset
 import com.aistudio.mediatool.loadSpatialSelection
 import com.aistudio.mediatool.musicPlaybackAtNormalRate
 import com.aistudio.mediatool.ui.components.ToolScaffold
+import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal typealias UpdateMusicConfig = ((SoundstageConfig) -> SoundstageConfig) -> Unit
@@ -156,7 +165,13 @@ internal fun MusicListeningSettingsScreen(panel: MusicSettingsPanel, onNavigateB
                         }
                     }, selectedModeIdx) { index ->
                         val chosen = MUSIC_SPATIAL_MODES.getOrElse(index) { SoundstageMode.FULL_MIX }
-                        update { current -> current.copy(mode = chosen) }
+                        update { current ->
+                            if (chosen == SoundstageMode.FULL_MIX) {
+                                current.copy(mode = chosen, brirPreset = BundledBrirPreset.NONE)
+                            } else {
+                                current.copy(mode = chosen)
+                            }
+                        }
                     }
                     if (config.enabled) {
                         val status = when {
@@ -220,9 +235,30 @@ private fun MusicQueueRoom(
 
 @Composable
 private fun QueueMixSettings(config: SoundstageConfig, update: UpdateMusicConfig) {
+    val quickPresets = SoundstageQuickPreset.MUSIC_CLEAN_PRESETS
+    var selectedPresetIdx by rememberSaveable { mutableStateOf(-1) }
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
+
+    MusicChoice(
+        label = "Cấu hình nhanh",
+        values = quickPresets.map { it.label },
+        selectedIndex = selectedPresetIdx,
+        unset = "Tùy chỉnh",
+    ) { i ->
+        val preset = quickPresets.getOrNull(i) ?: return@MusicChoice
+        selectedPresetIdx = i
+        update { current ->
+            preset.applyTo(current).copy(
+                mode = SoundstageMode.FULL_MIX,
+                brirPreset = BundledBrirPreset.NONE,
+            )
+        }
+    }
+
     val rooms = AcousticRoomPreset.entries
     val motion = SoundstageMotionMode.entries
     MusicChoice("Phòng nghe", rooms.map { it.label }, config.roomPreset.ordinal) { i ->
+        selectedPresetIdx = -1
         update { it.copy(roomPreset = rooms[i]) }
     }
     val context = LocalContext.current
@@ -232,22 +268,141 @@ private fun QueueMixSettings(config: SoundstageConfig, update: UpdateMusicConfig
     }
     val visibleMotion = motion.filter { it != SoundstageMotionMode.HEAD_TRACKING || carriesHeadMotion }
     MusicChoice("Chuyển động", visibleMotion.map { it.label }, visibleMotion.indexOf(config.motionMode)) { i ->
+        selectedPresetIdx = -1
         update { it.copy(motionMode = visibleMotion[i]) }
     }
-    CompactMusicSlider("Độ rộng", config.widthPercent, 0f..150f, "phần trăm") { v -> update { it.copy(widthPercent = v) } }
-    CompactMusicSlider("Góc ngang", config.azimuthDeg, -180f..180f, "độ") { v -> update { it.copy(azimuthDeg = v) } }
-    CompactMusicSlider("Góc cao", config.elevationDeg, -60f..90f, "độ") { v -> update { it.copy(elevationDeg = v) } }
-    CompactMusicSlider("Khoảng cách", config.distanceM, 0.8f..5.0f, "mét") { v -> update { it.copy(distanceM = v) } }
+    CompactMusicSlider("Độ rộng", config.widthPercent, 0f..150f, "phần trăm") { v ->
+        selectedPresetIdx = -1
+        update { it.copy(widthPercent = v) }
+    }
+    CompactMusicSlider("Góc ngang", config.azimuthDeg, -180f..180f, "độ") { v ->
+        selectedPresetIdx = -1
+        update { it.copy(azimuthDeg = v) }
+    }
+    CompactMusicSlider("Góc cao", config.elevationDeg, -60f..90f, "độ") { v ->
+        selectedPresetIdx = -1
+        update { it.copy(elevationDeg = v) }
+    }
+    CompactMusicSlider("Khoảng cách", config.distanceM, 0.8f..5.0f, "mét") { v ->
+        selectedPresetIdx = -1
+        update { it.copy(distanceM = v) }
+    }
     if (config.roomPreset != AcousticRoomPreset.OFF) {
-        CompactMusicSlider("Độ vang", config.roomWet * 100, 0f..100f, "phần trăm") { v -> update { it.copy(roomWet = v / 100f) } }
+        CompactMusicSlider("Độ vang", config.roomWet * 100, 0f..100f, "phần trăm") { v ->
+            selectedPresetIdx = -1
+            update { it.copy(roomWet = v / 100f) }
+        }
+    }
+
+    OutlinedButton(
+        onClick = { showAdvanced = !showAdvanced },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            if (showAdvanced) "Ẩn tùy chỉnh nâng cao" else "Tùy chỉnh nâng cao",
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            if (showAdvanced) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = null,
+        )
+    }
+    if (showAdvanced) {
+        if (config.motionMode == SoundstageMotionMode.ORBIT_360 || config.motionMode == SoundstageMotionMode.SWAY_FRONT) {
+            val cycleSec = String.format(Locale.US, "%.1f", 1f / config.motionSpeedHz.coerceAtLeast(0.02f)).replace('.', ',')
+            CompactMusicSlider(
+                label = "Tốc độ chuyển động",
+                value = config.motionSpeedHz,
+                range = 0.02f..0.35f,
+                unit = "giây/vòng",
+                visible = "$cycleSec s",
+                spoken = "$cycleSec giây mỗi vòng",
+            ) { v ->
+                selectedPresetIdx = -1
+                update { it.copy(motionSpeedHz = v) }
+            }
+        }
+        CompactMusicSwitch(
+            label = "Giữ âm trầm",
+            checked = config.preserveBass,
+            onCheckedChange = { value ->
+                selectedPresetIdx = -1
+                update { it.copy(preserveBass = value) }
+            },
+        )
+        CompactMusicSlider("Độ tách khỏi đầu", config.externalization * 100f, 0f..100f, "phần trăm") { v ->
+            selectedPresetIdx = -1
+            update { it.copy(externalization = v / 100f) }
+        }
+        if (config.roomPreset != AcousticRoomPreset.OFF) {
+            CompactMusicSlider("Độ dài vang", config.reverbDecayScale * 100f, 40f..200f, "phần trăm") { v ->
+                selectedPresetIdx = -1
+                update { it.copy(reverbDecayScale = v / 100f) }
+            }
+            CompactMusicSlider("Độ sáng vang", config.reverbBrightness * 100f, 20f..150f, "phần trăm") { v ->
+                selectedPresetIdx = -1
+                update { it.copy(reverbBrightness = v / 100f) }
+            }
+        }
     }
 }
 
 @Composable
 private fun QueueBrirSettings(config: SoundstageConfig, update: UpdateMusicConfig) {
     val context = LocalContext.current
-    val rooms by produceState<List<SavedBrirRoom>?>(null, context) {
+    val scope = rememberCoroutineScope()
+    var roomReloadTick by remember { mutableStateOf(0) }
+    var importNotice by remember { mutableStateOf<String?>(null) }
+    val rooms by produceState<List<SavedBrirRoom>?>(null, context, roomReloadTick) {
         value = withContext(Dispatchers.IO) { BrirRoomStore.loadAll(context) }
+    }
+    val importBrirPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        importNotice = "Đang nhập tệp BRIR..."
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val displayName = DocumentUtils.displayName(context, uri)
+                    val ext = displayName.substringAfterLast('.', "wav").lowercase()
+                        .takeIf { it == "wav" || it == "irs" } ?: "wav"
+                    val baseName = displayName.substringBeforeLast('.').trim().take(60).ifBlank { "Phòng BRIR tùy chỉnh" }
+                    val tmpDir = File(context.cacheDir, "brir_staging").apply { mkdirs() }
+                    val temp = File(tmpDir, "import_${System.currentTimeMillis()}.$ext")
+                    try {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            temp.outputStream().use { out ->
+                                val buffer = ByteArray(16384)
+                                var total = 0L
+                                val maxBytes = 16L * 1024L * 1024L
+                                while (true) {
+                                    val n = input.read(buffer)
+                                    if (n < 0) break
+                                    total += n
+                                    require(total <= maxBytes) { "Tệp BRIR vượt quá giới hạn 16 MB" }
+                                    out.write(buffer, 0, n)
+                                }
+                            }
+                        } ?: error("Không thể mở tệp BRIR")
+                        BrirRoomStore.addRoom(context, baseName, temp, ext)
+                    } finally {
+                        temp.delete()
+                    }
+                }
+            }
+            result.onSuccess { (created, _) ->
+                roomReloadTick++
+                importNotice = "Đã nhập phòng ${created.name}."
+                update {
+                    it.copy(
+                        mode = SoundstageMode.BRIR_ROOM,
+                        selectedBrirRoomId = created.id,
+                        brirPreset = BundledBrirPreset.NONE,
+                    )
+                }
+            }.onFailure { err ->
+                importNotice = err.message ?: "Không nhập được tệp BRIR (.wav)."
+            }
+        }
     }
     val options = rooms.orEmpty()
     LaunchedEffect(options, config.selectedBrirRoomId, config.brirPreset) {
@@ -269,8 +424,20 @@ private fun QueueBrirSettings(config: SoundstageConfig, update: UpdateMusicConfi
     if (options.isNotEmpty()) {
         MusicChoice("Phòng đo thật", options.map { it.name }, options.indexOfFirst { it.id == activeId },
             unset = if (config.customBrirPath != null) "Phòng tùy chỉnh đã lưu" else "Chọn phòng") { i ->
-            update { it.copy(selectedBrirRoomId = options[i].id) }
+            update { it.copy(selectedBrirRoomId = options[i].id, brirPreset = BundledBrirPreset.NONE) }
         }
+    }
+    OutlinedButton(
+        onClick = {
+            runCatching { importBrirPicker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/*", "*/*")) }
+                .onFailure { importNotice = "Không mở được trình chọn tệp." }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text("Nhập tệp BRIR (.wav)")
+    }
+    importNotice?.let { msg ->
+        Text(msg, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
     if (options.isNotEmpty() || activeId != null || config.brirPreset != BundledBrirPreset.NONE) {
         CompactMusicSwitch(

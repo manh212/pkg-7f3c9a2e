@@ -91,9 +91,12 @@ class EnvironmentAudioPlayer(
         val looping: Boolean = true,
         val muted: Boolean = false,
         val solo: Boolean = false,
-        val radiusM: Float = 0.25f,
-        val directivityWeight: Float = 0.0f,
+        val radiusM: Float = RoomSpeakerAcousticProfile.DEFAULT_CUSTOM.radiusM,
+        val directivityWeight: Float = RoomSpeakerAcousticProfile.DEFAULT_CUSTOM.directivityWeight,
+        val directivityPower: Float = 1.5f,
         val yawDeg: Float = 180.0f,
+        val pitchDeg: Float = 0.0f,
+        val speakerType: SpeakerType = SpeakerType.FULL_RANGE,
         val stereoGroupId: String? = null,
         val loopSeam: EnvironmentLoopSeam? = null,
     ) {
@@ -164,7 +167,7 @@ class EnvironmentAudioPlayer(
 
     private val appContext = context.applicationContext
     private var roomPreset: SavedEnvironmentPreset = initialPreset.normalized()
-    private val roomAcoustics = roomPreset.toEnvironmentConfig()
+    @Volatile private var roomAcoustics = roomPreset.toEnvironmentConfig()
     // Fail before opening threads/cache/native resources. Never silently select Balanced.
     @Volatile private var simulationOptions: EnvironmentSimulationOptions = EnvironmentMixPolicy.options(initialOptions).also { requested ->
         if (requested.qualityTier.fullConvolution || requested.longRoomIr) {
@@ -217,6 +220,7 @@ class EnvironmentAudioPlayer(
     private val retirementReadySlots = mutableSetOf<Int>() // reader closed; wait for audio thread to drain
     private val slotOwners = arrayOfNulls<String>(MAX_DEVICES)
     private val slotIoLocks = Array(MAX_DEVICES) { Any() }
+    private val slotToneProcessors = Array(MAX_DEVICES) { SpeakerToneProcessor(SAMPLE_RATE.toFloat()) }
     private val sfxLock = Any()
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val focusLock = Any()
@@ -555,10 +559,10 @@ class EnvironmentAudioPlayer(
         clipGain: Float,
         seqCounter: AtomicLong,
         isFootstep: Boolean,
-    ) {
-        if (layoutOnly || queueOwned && _placedDevices.value.isEmpty() || released.get() || qualityChanging.get() || outputNeedsUserResume || hardStopRequested.get() || !requestPlaybackAudioFocus()) return
+    ): Boolean {
+        if (layoutOnly || released.get() || qualityChanging.get() || outputNeedsUserResume || hardStopRequested.get() || !requestPlaybackAudioFocus()) return false
         val seq = synchronized(sfxLock) {
-            if (qualityChanging.get()) return
+            if (qualityChanging.get()) return false
             if (isFootstep) footstepPreparing = true else worldPreparing = true
             seqCounter.incrementAndGet()
         }
@@ -572,6 +576,9 @@ class EnvironmentAudioPlayer(
             gain = sourceGain,
             active = true,
         ).clampedTo(roomDims())
+        // When 2+ speakers are actively playing, let the background simulation worker
+        // handle direct updates instead of blocking on simRunMutex_ every footstep.
+        val skipSyncDirect = globalPlaying.get() && _placedDevices.value.size >= 2
         scope.launch {
             try {
                 synchronized(sfxLock) {
@@ -580,7 +587,9 @@ class EnvironmentAudioPlayer(
                     bridge?.updateSource(src)
                     if (isFootstep) footstepSlotActive = true else worldSlotActive = true
                 }
-                bridge?.runDirectSimulationSync()
+                if (!skipSyncDirect) {
+                    bridge?.runDirectSimulationSync()
+                }
                 synchronized(sfxLock) {
                     if (released.get() || seqCounter.get() != seq || hardStopRequested.get()) return@synchronized
                     if (isFootstep) footstepSlotActive = true else worldSlotActive = true
@@ -596,9 +605,10 @@ class EnvironmentAudioPlayer(
                 }
             }
         }
+        return true
     }
 
-    fun play3dFootstep(listenerPose: ListenerPose, isSoftFloor: Boolean) {
+    fun play3dFootstep(listenerPose: ListenerPose, isSoftFloor: Boolean): Boolean {
         val hardVariants = pcmFootstepHardVariants
         val hardClip = if (hardVariants.isNotEmpty()) {
             val idx = footstepVariantIndex % hardVariants.size
@@ -610,13 +620,13 @@ class EnvironmentAudioPlayer(
         val clip = (if (isSoftFloor) pcmFootstepCarpet else hardClip)
             ?: hardClip
             ?: pcmFootstepCarpet
-            ?: return
+            ?: return false
         footstepLeftRightToggle = !footstepLeftRightToggle
         val sideOffset = if (footstepLeftRightToggle) -0.18f else 0.18f
         val yawRad = Math.toRadians(listenerPose.yawDeg.toDouble())
         val footX = listenerPose.x + (cos(yawRad) * sideOffset).toFloat()
         val footY = listenerPose.y - (sin(yawRad) * sideOffset).toFloat()
-        triggerSpatialSfx(
+        return triggerSpatialSfx(
             slotIndex = SLOT_SFX_FOOTSTEP,
             label = "Footstep",
             x = footX,
@@ -632,9 +642,9 @@ class EnvironmentAudioPlayer(
         )
     }
 
-    fun play3dWallBump(impactX: Float, impactY: Float, impactZ: Float) {
-        val clip = pcmWallBump ?: return
-        triggerSpatialSfx(
+    fun play3dWallBump(impactX: Float, impactY: Float, impactZ: Float): Boolean {
+        val clip = pcmWallBump ?: return false
+        return triggerSpatialSfx(
             slotIndex = SLOT_SFX_WORLD,
             label = "WallBump",
             x = impactX,
@@ -650,10 +660,10 @@ class EnvironmentAudioPlayer(
         )
     }
 
-    fun play3dElevate(listenerPose: ListenerPose, isUp: Boolean) {
-        val clip = (if (isUp) pcmElevateUp else pcmElevateDown) ?: return
+    fun play3dElevate(listenerPose: ListenerPose, isUp: Boolean): Boolean {
+        val clip = (if (isUp) pcmElevateUp else pcmElevateDown) ?: return false
         val targetZ = if (isUp) listenerPose.z + 0.55f else listenerPose.z - 0.55f
-        triggerSpatialSfx(
+        return triggerSpatialSfx(
             slotIndex = SLOT_SFX_WORLD,
             label = "Elevate",
             x = listenerPose.x,
@@ -688,8 +698,10 @@ class EnvironmentAudioPlayer(
     }
 
     private fun pushSourceToBridgeLocked(dev: PlacedAudioDevice) {
-        val audible = EnvironmentMixPolicy.isAudible(dev, EnvironmentMixPolicy.hasSolo(devices))
-        val clamped = EnvironmentMixPolicy.source(dev, dev.slotIndex, audible, roomDims())
+        val anySolo = EnvironmentMixPolicy.hasSolo(devices)
+        val activeCount = devices.count { EnvironmentMixPolicy.isAudible(it, anySolo) }.coerceAtLeast(1)
+        val audible = EnvironmentMixPolicy.isAudible(dev, anySolo)
+        val clamped = EnvironmentMixPolicy.source(dev, dev.slotIndex, audible, roomDims(), activeSpeakerCount = activeCount)
         bridge?.updateSource(clamped)
     }
 
@@ -698,6 +710,36 @@ class EnvironmentAudioPlayer(
     }
 
     @Volatile private var pendingListenerPose: ListenerPose? = null
+
+    fun updateRoomPreset(nextPreset: SavedEnvironmentPreset): Boolean {
+        val normalized = nextPreset.normalized()
+        val nextConfig = normalized.toEnvironmentConfig()
+        roomPreset = normalized
+        roomAcoustics = nextConfig
+        val applied = if (layoutOnly || released.get()) {
+            true
+        } else {
+            bridge?.updateRoomGeometry(nextConfig.room, nextConfig.surfaces, nextConfig.walls) ?: false
+        }
+        synchronized(deviceLock) {
+            val dims = nextConfig.room
+            var clampedAny = false
+            for (i in devices.indices) {
+                val dev = devices[i]
+                val pt = EnvironmentMixPolicy.source(dev, dev.slotIndex, false, dims)
+                if (pt.x != dev.x || pt.y != dev.y || pt.z != dev.z) {
+                    devices[i] = dev.copy(x = pt.x, y = pt.y, z = pt.z)
+                    clampedAny = true
+                }
+            }
+            if (clampedAny) {
+                _placedDevices.value = devices.toList()
+                queueOnLayout?.invoke(_placedDevices.value)
+            }
+            syncAllSourcesLocked()
+        }
+        return applied
+    }
 
     fun updateListenerPose(pose: ListenerPose) {
         val safe = pose.clampedTo(roomDims())
@@ -866,7 +908,18 @@ class EnvironmentAudioPlayer(
     ): Result<List<PlacedAudioDevice>> = withContext(Dispatchers.IO) {
         runCatching {
             check(layoutOnly)
-            registerEditableLayout(RoomSpeakerLayout.atListener(listenerPose, roomDims(), roomPreset.walls, stereo), notify = true)
+            val existing = synchronized(deviceLock) { devices.map { Triple(it.x, it.y, it.z) } }
+            registerEditableLayout(
+                RoomSpeakerLayout.atListener(
+                    listener = listenerPose,
+                    room = roomDims(),
+                    walls = roomPreset.walls,
+                    stereo = stereo,
+                    roomId = roomPreset.id,
+                    existing = existing,
+                ),
+                notify = true,
+            )
         }
     }
 
@@ -1029,6 +1082,8 @@ class EnvironmentAudioPlayer(
                 active = true,
             ).clampedTo(roomDims())
 
+            val projectedCount = synchronized(deviceLock) { devices.size + 1 }
+            val roomProfile = RoomSpeakerAcousticProfile.forRoom(roomPreset.id, totalSpeakerCount = projectedCount)
             val loopSeam = try { EnvironmentLoopSeam.read(listOf(pcmFile), frames, SAMPLE_RATE).single() }
             catch (error: Throwable) { deleteStagedPcm(); throw error }
             val device = PlacedAudioDevice(
@@ -1041,6 +1096,8 @@ class EnvironmentAudioPlayer(
                 pcmFile = pcmFile,
                 totalFrames = frames,
                 isPlaying = autoPlay,
+                radiusM = roomProfile.radiusM,
+                directivityWeight = roomProfile.directivityWeight,
                 yawDeg = ((yawDeg % 360f) + 540f) % 360f - 180f,
                 loopSeam = loopSeam,
             )
@@ -1147,35 +1204,18 @@ class EnvironmentAudioPlayer(
                 error("Môi trường 3D đã đóng")
             }
             val frames = pcmFileL.length() / 4L
-            val yawRad = Math.toRadians(listenerPose.yawDeg.toDouble())
-            val fwdX = sin(yawRad).toFloat()
-            val fwdY = cos(yawRad).toFloat()
-            val rightX = cos(yawRad).toFloat()
-            val rightY = -sin(yawRad).toFloat()
             val dims = roomDims()
-            val forwardDist = minOf(1.5f, minOf(dims.widthX, dims.lengthY) * 0.28f).coerceAtLeast(0.6f)
-            val halfSpan = minOf(1.0f, minOf(dims.widthX, dims.lengthY) * 0.20f).coerceAtLeast(0.45f)
-            val speakerYaw = ((listenerPose.yawDeg + 180f) + 540f) % 360f - 180f
-
-            val clampedL = EnvironmentSource(
-                index = slotL,
-                label = "$displayName (Trái)",
-                x = listenerPose.x + fwdX * forwardDist - rightX * halfSpan,
-                y = listenerPose.y + fwdY * forwardDist - rightY * halfSpan,
-                z = listenerPose.z,
-                yawDeg = speakerYaw,
-                active = true,
-            ).clampedTo(dims)
-
-            val clampedR = EnvironmentSource(
-                index = slotR,
-                label = "$displayName (Phải)",
-                x = listenerPose.x + fwdX * forwardDist + rightX * halfSpan,
-                y = listenerPose.y + fwdY * forwardDist + rightY * halfSpan,
-                z = listenerPose.z,
-                yawDeg = speakerYaw,
-                active = true,
-            ).clampedTo(dims)
+            val existingCoords = synchronized(deviceLock) { devices.map { Triple(it.x, it.y, it.z) } }
+            val stereoGeometry = RoomSpeakerLayout.atListener(
+                listener = listenerPose,
+                room = dims,
+                walls = roomPreset.walls,
+                stereo = true,
+                roomId = roomPreset.id,
+                existing = existingCoords,
+            )
+            val geomL = stereoGeometry[0]
+            val geomR = stereoGeometry[1]
 
             val loopSeams = try { EnvironmentLoopSeam.read(listOf(pcmFileL, pcmFileR), frames, SAMPLE_RATE) }
             catch (error: Throwable) { deleteStagedPcm(); throw error }
@@ -1183,13 +1223,15 @@ class EnvironmentAudioPlayer(
                 id = idL,
                 slotIndex = slotL,
                 displayName = "$displayName (Trái)",
-                x = clampedL.x,
-                y = clampedL.y,
-                z = clampedL.z,
+                x = geomL.x,
+                y = geomL.y,
+                z = geomL.z,
                 pcmFile = pcmFileL,
                 totalFrames = frames,
                 isPlaying = autoPlay,
-                yawDeg = speakerYaw,
+                radiusM = geomL.radius,
+                directivityWeight = geomL.direction,
+                yawDeg = geomL.yaw,
                 stereoGroupId = groupId,
                 loopSeam = loopSeams[0],
             )
@@ -1197,13 +1239,15 @@ class EnvironmentAudioPlayer(
                 id = idR,
                 slotIndex = slotR,
                 displayName = "$displayName (Phải)",
-                x = clampedR.x,
-                y = clampedR.y,
-                z = clampedR.z,
+                x = geomR.x,
+                y = geomR.y,
+                z = geomR.z,
                 pcmFile = pcmFileR,
                 totalFrames = frames,
                 isPlaying = autoPlay,
-                yawDeg = speakerYaw,
+                radiusM = geomR.radius,
+                directivityWeight = geomR.direction,
+                yawDeg = geomR.yaw,
                 stereoGroupId = groupId,
                 loopSeam = loopSeams[1],
             )
@@ -1322,15 +1366,43 @@ class EnvironmentAudioPlayer(
         updateDeviceOrGroup(deviceId) { target, item -> item.copy(solo = !target.solo) }
 
     fun adjustDeviceRadius(deviceId: String, deltaMeters: Float): PlacedAudioDevice? =
-        updateDevice(deviceId) { it.copy(radiusM = (it.radiusM + deltaMeters).coerceIn(0.05f, 1.5f)) }
+        updateDeviceOrGroup(deviceId) { target, item ->
+            item.copy(radiusM = (target.radiusM + deltaMeters).coerceIn(0.05f, 1.5f))
+        }
 
     fun adjustDeviceDirectivity(deviceId: String, delta: Float): PlacedAudioDevice? =
-        updateDevice(deviceId) { it.copy(directivityWeight = (it.directivityWeight + delta).coerceIn(0.0f, 1.0f)) }
+        updateDeviceOrGroup(deviceId) { target, item ->
+            item.copy(directivityWeight = (target.directivityWeight + delta).coerceIn(0.0f, 1.0f))
+        }
 
     fun rotateDeviceYaw(deviceId: String, deltaDeg: Float): PlacedAudioDevice? =
         updateDevice(deviceId) {
             val nextYaw = ((it.yawDeg + deltaDeg) + 540f) % 360f - 180f
             it.copy(yawDeg = nextYaw)
+        }
+
+    fun adjustDevicePitch(deviceId: String, deltaDeg: Float): PlacedAudioDevice? =
+        updateDeviceOrGroup(deviceId) { target, item ->
+            item.copy(pitchDeg = (target.pitchDeg + deltaDeg).coerceIn(-90f, 90f))
+        }
+
+    fun adjustDeviceDirectivityPower(deviceId: String, delta: Float): PlacedAudioDevice? =
+        updateDeviceOrGroup(deviceId) { target, item ->
+            val next = (kotlin.math.round((target.directivityPower + delta) * 10f) / 10f).coerceIn(0.5f, 8.0f)
+            item.copy(directivityPower = next)
+        }
+
+    fun setDeviceSpeakerType(deviceId: String, type: SpeakerType): PlacedAudioDevice? =
+        updateDeviceOrGroup(deviceId) { _, item ->
+            // Applies the speaker type's authentic spatial radiation without ever restricting or moving X/Y/Z.
+            val roomFallback = RoomSpeakerAcousticProfile.forRoom(roomPreset.id, totalSpeakerCount = devices.size.coerceAtLeast(1))
+            item.copy(
+                speakerType = type,
+                radiusM = type.defaultRadiusM ?: roomFallback.radiusM,
+                directivityWeight = type.defaultDirectivityWeight ?: roomFallback.directivityWeight,
+                directivityPower = type.defaultDirectivityPower ?: 1.5f,
+                pitchDeg = type.defaultPitchDeg ?: 0f,
+            )
         }
 
     fun removeDevice(deviceId: String): PlacedAudioDevice? {
@@ -1827,7 +1899,13 @@ class EnvironmentAudioPlayer(
                                 deviceCursorFrames[slot].addAndGet(readFrames.toLong())
                                 written += readFrames
                             }
-                            if (!audible) java.util.Arrays.fill(planarIn, baseOffset, baseOffset + BLOCK_FRAMES, 0f)
+                            if (!audible) {
+                                java.util.Arrays.fill(planarIn, baseOffset, baseOffset + BLOCK_FRAMES, 0f)
+                            } else {
+                                val tone = slotToneProcessors[slot]
+                                tone.configure(dev.speakerType)
+                                tone.process(planarIn, baseOffset, BLOCK_FRAMES)
+                            }
                             finished[slot] = !dev.looping && deviceCursorFrames[slot].get() >= dev.totalFrames
                         }
                     }
@@ -1845,12 +1923,9 @@ class EnvironmentAudioPlayer(
                 performance.recordRender(renderNanos, BLOCK_FRAMES, SAMPLE_RATE)
                 renderHint?.report(System.nanoTime() - workStarted)
                 if (rendered) {
-                    val duck = focusDuckGain * queueGain
-                    if (duck < 0.999f) {
-                        for (i in stereoOut.indices) {
-                            stereoOut[i] *= duck
-                        }
-                    }
+                    val audibleCount = snapshot.count { EnvironmentMixPolicy.isAudible(it, anySolo) }.coerceAtLeast(1)
+                    val outGain = focusDuckGain * queueGain * EnvironmentMixPolicy.multiSpeakerOutputMakeup(audibleCount)
+                    EnvironmentMixPolicy.applyOutputGainWithSoftCeiling(stereoOut, outGain)
                     var offset = 0
                     var lastProgress = android.os.SystemClock.elapsedRealtime()
                     while (offset < stereoOut.size && !released.get() && !hardStopRequested.get()) {

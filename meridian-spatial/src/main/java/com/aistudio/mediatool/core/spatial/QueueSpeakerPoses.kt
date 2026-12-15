@@ -21,12 +21,10 @@ internal object QueueSpeakerPoses {
 }
 
 /** A structural change that requires reopening the decoder, not pausing every EQ slider tick. */
-internal fun SoundstageConfig.queueSessionKey(): List<Any?> =
-    if (!enabled) listOf(false) else listOf(
-        true, mode,
-        selectedBrirRoomId.takeIf { mode == SoundstageMode.BRIR_ROOM },
-        brirPreset.takeIf { mode == SoundstageMode.BRIR_ROOM },
-        customBrirPath.takeIf { mode == SoundstageMode.BRIR_ROOM },
-        selectedEnvironmentPresetId.takeIf { mode == SoundstageMode.ENVIRONMENT_3D },
-        customSofaPath.takeIf { mode != SoundstageMode.BRIR_ROOM },
-    )
+internal fun SoundstageConfig.queueSessionKey(): List<Any?> = when {
+    !enabled -> listOf(false)
+    mode == SoundstageMode.ENVIRONMENT_3D -> listOf(true, SoundstageMode.ENVIRONMENT_3D, selectedEnvironmentPresetId)
+    // FULL_MIX and BRIR_ROOM share the same ExoPlayer + SpatialAudioProcessor pipeline,
+    // which crossfades room/SOFA/mode changes smoothly via SpatialTransition without reopening.
+    else -> listOf(true, "SINGLE_MIX")
+}

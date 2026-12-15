@@ -28,6 +28,7 @@ internal enum class RoomMusicGesture(val command: String? = null) {
             onCanvas: Boolean,
             editAction: EnvironmentRoomAction?,
         ): RoomMusicGesture {
+            if (gesture == EnvironmentGestureId.TAP_1_3) return SWITCH
             if (onCanvas) {
                 when (gesture) {
                     EnvironmentGestureId.TAP_3_1 -> return SWITCH

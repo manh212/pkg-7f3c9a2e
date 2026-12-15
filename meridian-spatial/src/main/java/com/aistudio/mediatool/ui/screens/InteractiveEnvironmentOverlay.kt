@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.key
 import com.aistudio.mediatool.MusicPlaybackRoom
 import com.aistudio.mediatool.RoomQueueEngine
+import com.aistudio.mediatool.core.spatial.environment.RoomListenerPoses
 import com.aistudio.mediatool.core.spatial.environment.RoomSpeakerLayouts
 import androidx.activity.result.contract.ActivityResultContracts
 import com.aistudio.mediatool.core.spatial.environment.EnvironmentFileBrowser
@@ -144,6 +145,11 @@ private enum class EnvironmentMenuState {
     SAVE_MENU,
     GESTURE_GUIDE,
     GESTURE_REBIND,
+    OPTION_GUIDE,
+    ROOM_EDITOR,
+    ENVIRONMENT_ADVANCED,
+    ROOM_MATERIAL_ADVANCED,
+    SPEAKER_ADVANCED,
 }
 
 private enum class AddSpeakerModeOption(val labelVi: String) {
@@ -154,6 +160,7 @@ private enum class AddSpeakerModeOption(val labelVi: String) {
 private enum class EnvironmentSettingItem(val titleVi: String) {
     REFLECTIONS_MIX("Độ vang phòng"),
     DIRECT_MIX("Âm trực tiếp"),
+    ROOM_EDITOR("Chỉnh phòng và vật liệu"),
     MOVEMENT_MODE("Kiểu di chuyển"),
     HEAD_TRACKING("Xoay theo điện thoại"),
     RECENTER_HEAD_TRACKING("Căn giữa góc xoay"),
@@ -165,6 +172,8 @@ private enum class EnvironmentSettingItem(val titleVi: String) {
     SIMULATION_THREADS("Luồng mô phỏng"),
     DSP_THREADS("Luồng xử lý DSP Ultra"),
     DOPPLER("Doppler"),
+    ADVANCED_SETTINGS("Cài đặt nâng cao"),
+    HELP("Hướng dẫn"),
 }
 
 private enum class SaveMenuOption(val labelVi: String) {
@@ -178,15 +187,46 @@ private enum class SpeakerControlItem(val titleVi: String) {
     SEEK("Tua thời gian"),
     LOOP("Lặp lại"),
     VOLUME("Âm lượng"),
+    SPEAKER_TYPE("Loại loa"),
     MUTE("Tắt tiếng"),
     SOLO("Nghe riêng"),
     SOURCE_WIDTH("Độ rộng nguồn âm"),
     DIRECTIVITY("Tính định hướng của loa"),
+    DIRECTIVITY_POWER("Độ hẹp chùm định hướng"),
     SPEAKER_YAW("Hướng quay mặt loa"),
+    SPEAKER_PITCH("Góc ngẩng cúi mặt loa"),
     TELEMETRY("Thông tin âm học"),
     MOVE_SPEAKER_HERE("Đặt loa tại vị trí của tôi"),
     TELEPORT_TO_SPEAKER("Đi tới vị trí loa này"),
+    SPEAKER_ADVANCED("Cài đặt nâng cao"),
     DELETE_SPEAKER("Xóa loa này"),
+    HELP("Hướng dẫn"),
+}
+
+private enum class RoomEditorItem(val titleVi: String) {
+    ROOM_WIDTH("Chiều rộng phòng (X)"),
+    ROOM_LENGTH("Chiều dài phòng (Y)"),
+    ROOM_HEIGHT("Chiều cao trần (Z)"),
+    FLOOR_MATERIAL("Vật liệu sàn"),
+    CEILING_TOGGLE("Trần nhà"),
+    CEILING_MATERIAL("Vật liệu trần"),
+    ALL_WALLS_MATERIAL("Vật liệu tường chung"),
+    NORTH_WALL("Tường Bắc"),
+    SOUTH_WALL("Tường Nam"),
+    EAST_WALL("Tường Đông"),
+    WEST_WALL("Tường Tây"),
+    ADD_WALL_OBSTACLE("Thêm vách ngăn trước mặt"),
+    REMOVE_LAST_WALL("Xóa vách ngăn gần nhất"),
+    ABSORPTION_LOW("Hút âm trầm"),
+    ABSORPTION_MID("Hút âm trung"),
+    ABSORPTION_HIGH("Hút âm cao"),
+    SCATTERING("Độ tán xạ bề mặt"),
+    TRANSMISSION_LOW("Xuyên âm trầm"),
+    TRANSMISSION_MID("Xuyên âm trung"),
+    TRANSMISSION_HIGH("Xuyên âm cao"),
+    RESET_MATERIAL_COEFFS("Đặt lại hệ số vật liệu"),
+    MATERIAL_ADVANCED("Cài đặt nâng cao"),
+    HELP("Hướng dẫn"),
 }
 
 /**
@@ -304,12 +344,12 @@ private fun EnvironmentEditor(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
-    val safePreset = remember(preset) { preset.normalized() }
+    var safePreset by remember(preset.id) { mutableStateOf(preset.normalized()) }
     val roomDims = remember(safePreset) { RoomDimensions(safePreset.widthX, safePreset.lengthY, safePreset.heightZ) }
 
     // Room creation can allocate large native convolution/simulation buffers.
     // Never do it in Compose's main-thread remember calculation.
-    val savedRoomSettings = remember { EnvironmentRoomPreferences.load(context) }
+    val savedRoomSettings = remember(safePreset.id) { EnvironmentRoomPreferences.load(context, safePreset.id) }
     val engineLoad = remember(safePreset.id) {
         mutableStateOf<Result<EnvironmentAudioPlayer>?>(null)
     }
@@ -431,9 +471,20 @@ private fun EnvironmentEditor(
     }
 
     var listenerPose by remember(safePreset.id) {
-        mutableStateOf(musicSession?.listenerPose ?: findSafeListenerSpawnPose(roomDims, safePreset.walls))
+        mutableStateOf(
+            musicSession?.listenerPose
+                ?: RoomListenerPoses.load(context, safePreset.id, roomDims, safePreset.walls),
+        )
     }
     SideEffect { musicSession?.listenerPose = listenerPose }
+    val latestListenerPose = rememberUpdatedState(listenerPose)
+    LaunchedEffect(safePreset.id, listenerPose) {
+        delay(250L)
+        RoomListenerPoses.save(context, safePreset.id, listenerPose)
+    }
+    DisposableEffect(safePreset.id) {
+        onDispose { RoomListenerPoses.save(context, safePreset.id, latestListenerPose.value) }
+    }
     var musicMode by remember(musicSession) { mutableStateOf(musicSession?.mode ?: RoomMusicMode.EDIT) }
     val musicTransport = remember(context) {
         context.applicationContext.getSharedPreferences("spatial_music_transport", Context.MODE_PRIVATE)
@@ -484,6 +535,13 @@ private fun EnvironmentEditor(
     var exportJob by remember { mutableStateOf<Job?>(null) }
     var exportStopping by remember { mutableStateOf(false) }
     var focusedGestureIdx by remember { mutableIntStateOf(0) }
+    var focusedOptionGuideIdx by remember { mutableIntStateOf(0) }
+    var optionGuideReturnMenu by remember { mutableStateOf(EnvironmentMenuState.SPEAKER_LIST) }
+    var focusedRoomEditorIdx by remember { mutableIntStateOf(0) }
+    var focusedEnvAdvancedIdx by remember { mutableIntStateOf(0) }
+    var focusedRoomMatAdvancedIdx by remember { mutableIntStateOf(0) }
+    var focusedSpeakerAdvancedIdx by remember { mutableIntStateOf(0) }
+    var newObstacleMaterialIdx by remember { mutableIntStateOf(1) } // default CONCRETE
     var focusedRebindIdx by remember { mutableIntStateOf(0) }
     var showStoragePermissionDialog by remember { mutableStateOf(false) }
 
@@ -526,6 +584,7 @@ private fun EnvironmentEditor(
                     simulationThreads = simulationThreads,
                     dspThreads = dspThreads,
                 ),
+                roomId = safePreset.id,
             )
         }
     }
@@ -790,17 +849,23 @@ private fun EnvironmentEditor(
                     speak(err.message ?: "Không nạp được cặp loa Stereo.")
                 }
             } else {
-                val frontDist = monoSpeakerOffsetM(roomDims)
-                val (placeX, placeY, placeZ) = positionInFrontOf(pos, frontDist)
-                val speakerYaw = ((pos.yawDeg + 180f) + 540f) % 360f - 180f
+                val existingCoords = player.placedDevices.value.map { Triple(it.x, it.y, it.z) }
+                val monoGeom = RoomSpeakerLayout.atListener(
+                    listener = pos,
+                    room = roomDims,
+                    walls = safePreset.walls,
+                    stereo = false,
+                    roomId = safePreset.id,
+                    existing = existingCoords,
+                ).single()
                 val result = player.addDeviceAt(
                     uri = uri,
                     displayName = displayName,
-                    x = placeX,
-                    y = placeY,
-                    z = placeZ,
+                    x = monoGeom.x,
+                    y = monoGeom.y,
+                    z = monoGeom.z,
                     autoPlay = false,
-                    yawDeg = speakerYaw,
+                    yawDeg = monoGeom.yaw,
                 )
                 result.onSuccess { dev ->
                     alignSong(uri, displayName, listOf(dev))
@@ -999,10 +1064,14 @@ private fun EnvironmentEditor(
     }
 
     fun announceFocusedSpeakerItem(list: List<EnvironmentAudioPlayer.PlacedAudioDevice>, idx: Int) {
-        val total = list.size + 1
+        val total = list.size + 2
         val safeIdx = idx.coerceIn(0, total - 1)
         if (safeIdx == list.size) {
             speak("Thiết lập môi trường.")
+            return
+        }
+        if (safeIdx == list.size + 1) {
+            speak("Hướng dẫn.")
             return
         }
         val dev = list[safeIdx]
@@ -1020,6 +1089,8 @@ private fun EnvironmentEditor(
             "Độ vang phòng: ${(liveSimOptions.reflectionsMix * 100f).roundToInt()}%"
         EnvironmentSettingItem.DIRECT_MIX ->
             "Âm trực tiếp: ${(liveSimOptions.directMix * 100f).roundToInt()}%"
+        EnvironmentSettingItem.ROOM_EDITOR ->
+            "Chỉnh phòng và vật liệu (${safePreset.walls.size} vách ngăn)"
         EnvironmentSettingItem.MOVEMENT_MODE ->
             "Kiểu di chuyển: ${if (moveRelativeToFacing) "Hướng mặt" else "La bàn"}"
         EnvironmentSettingItem.HEAD_TRACKING ->
@@ -1031,9 +1102,9 @@ private fun EnvironmentEditor(
         EnvironmentSettingItem.RECENTER_HEAD_TRACKING -> "Căn giữa góc xoay"
         EnvironmentSettingItem.HRTF -> "HRTF: $activeHrtfLabel"
         EnvironmentSettingItem.HEADPHONE_EQ -> "Bù tai nghe: ${activeEqPreset.label}"
-        EnvironmentSettingItem.DSP_THREADS -> "Luồng xử lý DSP Ultra: $dspThreads. Hiện tại ${player.dspWorkerThreads}. Áp dụng khi mở phòng lần sau. Một luồng là đường đối chiếu tuần tự; không thay đổi IR, Ambisonics hoặc HRTF."
-        EnvironmentSettingItem.SIMULATION_THREADS -> "Luồng mô phỏng: $simulationThreads. Hiện tại ${player.simulationWorkerThreads}. Áp dụng khi mở phòng lần sau; không đổi chất lượng âm học."
-        EnvironmentSettingItem.PLAYBACK_BUFFER -> "Bộ đệm phát: ${playbackBuffer.label}. Áp dụng khi mở đường phát tiếp theo; bộ đệm lớn tăng độ trễ điều khiển, không đổi chất lượng âm."
+        EnvironmentSettingItem.DSP_THREADS -> "Luồng DSP Ultra: $dspThreads (hiện tại ${player.dspWorkerThreads})"
+        EnvironmentSettingItem.SIMULATION_THREADS -> "Luồng mô phỏng: $simulationThreads (hiện tại ${player.simulationWorkerThreads})"
+        EnvironmentSettingItem.PLAYBACK_BUFFER -> "Bộ đệm phát: ${playbackBuffer.label}"
         EnvironmentSettingItem.DOPPLER -> "Doppler: ${if (liveSimOptions.enableDoppler) "Bật" else "Tắt"}"
         EnvironmentSettingItem.LIVE_QUALITY -> "Chất lượng: " + when (liveSimOptions.qualityTier) {
             EnvironmentQualityTier.MOBILE_BALANCED -> "Cân bằng"
@@ -1044,6 +1115,8 @@ private fun EnvironmentEditor(
             val mode = if (liveSimOptions.qualityTier.fullConvolution || liveSimOptions.longRoomIr) "Tự nhiên" else "Tiêu chuẩn"
             "Thời lượng phản xạ: $mode"
         }
+        EnvironmentSettingItem.ADVANCED_SETTINGS -> "Cài đặt nâng cao"
+        EnvironmentSettingItem.HELP -> "Hướng dẫn"
     }
 
     fun handleEnvSettingAdjust(item: EnvironmentSettingItem, isUp: Boolean) {
@@ -1220,6 +1293,18 @@ private fun EnvironmentEditor(
                     }
                 }
             }
+            EnvironmentSettingItem.ROOM_EDITOR -> {
+                vibrate(15L, 80)
+                speak("Chỉnh phòng và vật liệu. Chạm đúp để mở.")
+            }
+            EnvironmentSettingItem.ADVANCED_SETTINGS -> {
+                vibrate(15L, 80)
+                speak("Cài đặt nâng cao. Chạm đúp để mở.")
+            }
+            EnvironmentSettingItem.HELP -> {
+                vibrate(15L, 80)
+                speak("Hướng dẫn")
+            }
         }
     }
 
@@ -1241,6 +1326,8 @@ private fun EnvironmentEditor(
             "Lặp lại: ${if (dev.looping) "Bật" else "Tắt"}"
         SpeakerControlItem.VOLUME ->
             "Âm lượng: ${(dev.gain * 100f).roundToInt()}%"
+        SpeakerControlItem.SPEAKER_TYPE ->
+            "Loại loa: ${dev.speakerType.displayNameVi}"
         SpeakerControlItem.MUTE ->
             "Tắt tiếng: ${if (dev.muted) "Bật" else "Tắt"}"
         SpeakerControlItem.SOLO ->
@@ -1249,16 +1336,333 @@ private fun EnvironmentEditor(
             "Độ rộng: ${formatCoord(dev.radiusM)} mét"
         SpeakerControlItem.DIRECTIVITY ->
             "Định hướng: ${(dev.directivityWeight * 100f).roundToInt()}%"
+        SpeakerControlItem.DIRECTIVITY_POWER ->
+            "Độ hẹp chùm định hướng: ${formatCoord(dev.directivityPower)}"
         SpeakerControlItem.SPEAKER_YAW ->
             "Hướng loa: ${formatFacingVi(dev.yawDeg)}"
+        SpeakerControlItem.SPEAKER_PITCH -> {
+            val p = dev.pitchDeg.roundToInt()
+            when {
+                p > 0 -> "Góc ngẩng cúi: Ngẩng $p độ"
+                p < 0 -> "Góc ngẩng cúi: Cúi ${-p} độ"
+                else -> "Góc ngẩng cúi: Ngang 0 độ"
+            }
+        }
         SpeakerControlItem.TELEMETRY ->
             "Thông tin âm học"
         SpeakerControlItem.MOVE_SPEAKER_HERE ->
             "Đặt loa tại vị trí của tôi"
         SpeakerControlItem.TELEPORT_TO_SPEAKER ->
             "Đi tới loa này"
+        SpeakerControlItem.SPEAKER_ADVANCED ->
+            "Cài đặt nâng cao"
         SpeakerControlItem.DELETE_SPEAKER ->
             "Xóa loa này"
+        SpeakerControlItem.HELP ->
+            "Hướng dẫn"
+    }
+
+    val optionGuideItems = remember {
+        listOf(
+            "Âm lượng: Chỉnh to nhỏ riêng cho từng loa.",
+            "Loại loa: Chọn 1 trong 13 kiểu loa thật (Toàn dải, Kiểm âm, Bookshelf, Cột, Mành, 360 độ, Kèn, Line Array, Trung tâm, Treo trần, Siêu trầm, Siêu Treble, Radio cổ), tự chỉnh chất âm và hướng phủ mà vẫn đặt tự do mọi vị trí.",
+            "Tắt tiếng: Tắt tạm loa này mà không xóa.",
+            "Nghe riêng: Chỉ nghe một mình loa này, tạm tắt các loa khác.",
+            "Độ rộng nguồn âm: Nhỏ thì vị trí sắc nét, lớn thì tiếng tỏa rộng hơn.",
+            "Tính định hướng: 0% tỏa đều mọi hướng, 50% hướng ra trước rõ nhất, 100% dội hai chiều trước sau.",
+            "Độ hẹp chùm định hướng: Từ 0.5 đến 8.0, số càng cao chùm âm phía trước càng gom hẹp.",
+            "Hướng quay mặt loa: Xoay mặt loa hướng về phía bạn để nghe rõ nhất.",
+            "Góc ngẩng cúi mặt loa: Chúc mặt loa xuống khi treo cao hoặc ngẩng lên khi đặt thấp.",
+            "Chỉnh phòng và vật liệu: Đổi kích thước Rộng Dài Cao, vật liệu sàn, trần, 4 mặt tường, thêm hoặc xóa vách ngăn ngay trong phòng.",
+            "Hệ số vật liệu chi tiết: Tinh chỉnh mức hút âm trầm trung cao, độ tán xạ và độ xuyên âm qua tường.", 
+            "Thông tin âm học: Đọc khoảng cách, mức bị tường chắn và độ vang của loa.",
+            "Đặt loa tại vị trí của tôi: Đưa loa về ngay trước mặt bạn.",
+            "Đi tới vị trí loa này: Dịch chuyển bạn tới đứng trước loa.",
+            "Độ vang phòng: Tăng để phòng vang hơn, giảm để tiếng gọn hơn.",
+            "Âm trực tiếp: Tăng để nghe rõ tiếng đi thẳng từ loa tới tai.",
+            "Kiểu di chuyển: Hướng mặt đi theo hướng nhìn, La bàn đi cố định Đông Tây Nam Bắc.",
+            "Xoay theo điện thoại: Xoay điện thoại để xoay đầu trong phòng ảo.",
+            "HRTF: Đổi bộ mô phỏng tai nghe 3D.",
+            "Chất lượng và Thời lượng phản xạ: Mức cao vang thật hơn nhưng tốn pin hơn; Tự nhiên giữ đuôi vang dài cho phòng lớn.",
+            "Bộ đệm phát: Lớn hơn ít giật tiếng, nhỏ hơn phản hồi nhanh hơn.",
+            "Doppler: Đổi cao độ nhẹ khi bạn đi nhanh ngang qua loa.",
+        )
+    }
+
+    fun openOptionGuide(returnTo: EnvironmentMenuState) {
+        optionGuideReturnMenu = returnTo
+        focusedOptionGuideIdx = 0
+        menuState = EnvironmentMenuState.OPTION_GUIDE
+        vibrate(35L, 160)
+        roomFeedback { sfx.playMenuOpen() }
+        speak("Hướng dẫn. ${optionGuideItems[0]}")
+    }
+
+    val roomSelectableMaterials = EnvironmentPresetStore.selectableMaterials
+
+    fun applyRoomPresetEdit(updated: SavedEnvironmentPreset, spoken: String) {
+        val norm = updated.normalized()
+        safePreset = norm
+        val nextDims = RoomDimensions(norm.widthX, norm.lengthY, norm.heightZ)
+        val clampedListener = listenerPose.clampedTo(nextDims)
+        if (clampedListener != listenerPose) {
+            listenerPose = clampedListener
+            player.updateListenerPose(effectiveListenerPose(clampedListener))
+        }
+        player.updateRoomPreset(norm)
+        scope.launch(Dispatchers.IO) {
+            runCatching { EnvironmentPresetStore.updatePreset(context, norm) }
+        }
+        vibrate(25L, 130)
+        speak(spoken)
+    }
+
+    fun cycleWallSurface(
+        enabled: Boolean,
+        current: AcousticMaterialPreset?,
+        fallback: AcousticMaterialPreset,
+        isUp: Boolean,
+    ): Pair<Boolean, AcousticMaterialPreset?> {
+        // Order: OPEN (false) -> selectableMaterials...
+        val idx = if (!enabled) 0 else (roomSelectableMaterials.indexOf(current ?: fallback).coerceAtLeast(0) + 1)
+        val total = roomSelectableMaterials.size + 1
+        val nextIdx = (idx + if (isUp) 1 else total - 1) % total
+        return if (nextIdx == 0) false to null else true to roomSelectableMaterials[nextIdx - 1]
+    }
+
+    fun formatPctOrDefault(v: Float?): String =
+        if (v == null) "Mặc định theo vật liệu" else "${(v * 100f).roundToInt()}%"
+
+    fun describeRoomEditorItem(item: RoomEditorItem): String = when (item) {
+        RoomEditorItem.ROOM_WIDTH -> "Chiều rộng phòng: ${formatCoord(safePreset.widthX)} mét"
+        RoomEditorItem.ROOM_LENGTH -> "Chiều dài phòng: ${formatCoord(safePreset.lengthY)} mét"
+        RoomEditorItem.ROOM_HEIGHT -> "Chiều cao trần: ${formatCoord(safePreset.heightZ)} mét"
+        RoomEditorItem.FLOOR_MATERIAL ->
+            "Vật liệu sàn: ${if (!safePreset.hasFloor) "Mở (không sàn)" else (safePreset.floorMaterial ?: safePreset.defaultMaterial).displayNameVi}"
+        RoomEditorItem.CEILING_TOGGLE ->
+            "Trần nhà: ${if (safePreset.hasCeiling) "Kín" else "Mở trần"}"
+        RoomEditorItem.CEILING_MATERIAL ->
+            "Vật liệu trần: ${if (!safePreset.hasCeiling) "Đang mở trần" else (safePreset.ceilingMaterial ?: safePreset.defaultMaterial).displayNameVi}"
+        RoomEditorItem.ALL_WALLS_MATERIAL ->
+            "Vật liệu tường chung: ${safePreset.defaultMaterial.displayNameVi}"
+        RoomEditorItem.NORTH_WALL ->
+            "Tường Bắc: ${if (!safePreset.hasNorthWall) "Mở" else (safePreset.northMaterial ?: safePreset.defaultMaterial).displayNameVi}"
+        RoomEditorItem.SOUTH_WALL ->
+            "Tường Nam: ${if (!safePreset.hasSouthWall) "Mở" else (safePreset.southMaterial ?: safePreset.defaultMaterial).displayNameVi}"
+        RoomEditorItem.EAST_WALL ->
+            "Tường Đông: ${if (!safePreset.hasEastWall) "Mở" else (safePreset.eastMaterial ?: safePreset.defaultMaterial).displayNameVi}"
+        RoomEditorItem.WEST_WALL ->
+            "Tường Tây: ${if (!safePreset.hasWestWall) "Mở" else (safePreset.westMaterial ?: safePreset.defaultMaterial).displayNameVi}"
+        RoomEditorItem.ADD_WALL_OBSTACLE -> {
+            val mat = roomSelectableMaterials[newObstacleMaterialIdx.coerceIn(0, roomSelectableMaterials.lastIndex)]
+            "Thêm vách ngăn trước mặt: ${mat.displayNameVi} (hiện có ${safePreset.walls.size})"
+        }
+        RoomEditorItem.REMOVE_LAST_WALL ->
+            if (safePreset.walls.isEmpty()) "Xóa vách ngăn gần nhất: Chưa có vách ngăn"
+            else "Xóa vách ngăn gần nhất: ${safePreset.walls.last().label} (${safePreset.walls.size} vách)"
+        RoomEditorItem.ABSORPTION_LOW -> "Hút âm trầm: ${formatPctOrDefault(safePreset.absorptionLowOverride)}"
+        RoomEditorItem.ABSORPTION_MID -> "Hút âm trung: ${formatPctOrDefault(safePreset.absorptionMidOverride)}"
+        RoomEditorItem.ABSORPTION_HIGH -> "Hút âm cao: ${formatPctOrDefault(safePreset.absorptionHighOverride)}"
+        RoomEditorItem.SCATTERING -> "Độ tán xạ bề mặt: ${formatPctOrDefault(safePreset.scatteringOverride)}"
+        RoomEditorItem.TRANSMISSION_LOW -> "Xuyên âm trầm: ${formatPctOrDefault(safePreset.transmissionLowOverride)}"
+        RoomEditorItem.TRANSMISSION_MID -> "Xuyên âm trung: ${formatPctOrDefault(safePreset.transmissionMidOverride)}"
+        RoomEditorItem.TRANSMISSION_HIGH -> "Xuyên âm cao: ${formatPctOrDefault(safePreset.transmissionHighOverride)}"
+        RoomEditorItem.RESET_MATERIAL_COEFFS -> "Đặt lại hệ số vật liệu về mặc định"
+        RoomEditorItem.MATERIAL_ADVANCED -> "Cài đặt nâng cao"
+        RoomEditorItem.HELP -> "Hướng dẫn"
+    }
+
+    fun stepOptionalCoeff(current: Float?, fallback: Float, isUp: Boolean, minVal: Float, maxVal: Float): Float {
+        val base = current ?: fallback
+        val delta = if (isUp) 0.05f else -0.05f
+        return (round((base + delta) * 20f) / 20f).coerceIn(minVal, maxVal)
+    }
+
+    fun handleRoomEditorAdjust(item: RoomEditorItem, isUp: Boolean) {
+        val baseMat = safePreset.defaultMaterial
+        val dimDelta = if (isUp) 0.5f else -0.5f
+        when (item) {
+            RoomEditorItem.ROOM_WIDTH -> {
+                val nextW = (round((safePreset.widthX + dimDelta) * 2f) / 2f).coerceIn(2.0f, 40.0f)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(safePreset.copy(widthX = nextW), "Chiều rộng ${formatCoord(nextW)} mét.")
+            }
+            RoomEditorItem.ROOM_LENGTH -> {
+                val nextL = (round((safePreset.lengthY + dimDelta) * 2f) / 2f).coerceIn(2.0f, 50.0f)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(safePreset.copy(lengthY = nextL), "Chiều dài ${formatCoord(nextL)} mét.")
+            }
+            RoomEditorItem.ROOM_HEIGHT -> {
+                val nextH = (round((safePreset.heightZ + dimDelta) * 2f) / 2f).coerceIn(2.0f, 20.0f)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(safePreset.copy(heightZ = nextH), "Chiều cao trần ${formatCoord(nextH)} mét.")
+            }
+            RoomEditorItem.FLOOR_MATERIAL -> {
+                val (en, mat) = cycleWallSurface(safePreset.hasFloor, safePreset.floorMaterial, baseMat, isUp)
+                val next = safePreset.copy(hasFloor = en, floorMaterial = mat)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(next, "Sàn: ${if (!en) "Mở" else (mat ?: baseMat).displayNameVi}.")
+            }
+            RoomEditorItem.CEILING_TOGGLE -> {
+                val next = safePreset.copy(hasCeiling = !safePreset.hasCeiling)
+                roomFeedback { sfx.playAdjustTick(next.hasCeiling) }
+                applyRoomPresetEdit(next, "Trần nhà: ${if (next.hasCeiling) "Kín" else "Mở trần"}.")
+            }
+            RoomEditorItem.CEILING_MATERIAL -> {
+                val (en, mat) = cycleWallSurface(safePreset.hasCeiling, safePreset.ceilingMaterial, baseMat, isUp)
+                val next = safePreset.copy(hasCeiling = en, ceilingMaterial = mat)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(next, "Trần: ${if (!en) "Mở trần" else (mat ?: baseMat).displayNameVi}.")
+            }
+            RoomEditorItem.ALL_WALLS_MATERIAL -> {
+                val curIdx = roomSelectableMaterials.indexOf(baseMat).coerceAtLeast(0)
+                val nextMat = roomSelectableMaterials[(curIdx + if (isUp) 1 else roomSelectableMaterials.size - 1) % roomSelectableMaterials.size]
+                val next = safePreset.copy(
+                    defaultMaterial = nextMat,
+                    northMaterial = null, southMaterial = null, eastMaterial = null, westMaterial = null,
+                )
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(next, "Vật liệu tường chung: ${nextMat.displayNameVi}.")
+            }
+            RoomEditorItem.NORTH_WALL -> {
+                val (en, mat) = cycleWallSurface(safePreset.hasNorthWall, safePreset.northMaterial, baseMat, isUp)
+                val next = safePreset.copy(hasNorthWall = en, northMaterial = mat)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(next, "Tường Bắc: ${if (!en) "Mở" else (mat ?: baseMat).displayNameVi}.")
+            }
+            RoomEditorItem.SOUTH_WALL -> {
+                val (en, mat) = cycleWallSurface(safePreset.hasSouthWall, safePreset.southMaterial, baseMat, isUp)
+                val next = safePreset.copy(hasSouthWall = en, southMaterial = mat)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(next, "Tường Nam: ${if (!en) "Mở" else (mat ?: baseMat).displayNameVi}.")
+            }
+            RoomEditorItem.EAST_WALL -> {
+                val (en, mat) = cycleWallSurface(safePreset.hasEastWall, safePreset.eastMaterial, baseMat, isUp)
+                val next = safePreset.copy(hasEastWall = en, eastMaterial = mat)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(next, "Tường Đông: ${if (!en) "Mở" else (mat ?: baseMat).displayNameVi}.")
+            }
+            RoomEditorItem.WEST_WALL -> {
+                val (en, mat) = cycleWallSurface(safePreset.hasWestWall, safePreset.westMaterial, baseMat, isUp)
+                val next = safePreset.copy(hasWestWall = en, westMaterial = mat)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(next, "Tường Tây: ${if (!en) "Mở" else (mat ?: baseMat).displayNameVi}.")
+            }
+            RoomEditorItem.ADD_WALL_OBSTACLE -> {
+                newObstacleMaterialIdx = (newObstacleMaterialIdx + if (isUp) 1 else roomSelectableMaterials.size - 1) % roomSelectableMaterials.size
+                vibrate(20L, 120)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                speak("Vật liệu vách mới: ${roomSelectableMaterials[newObstacleMaterialIdx].displayNameVi}. Chạm đúp để đặt.")
+            }
+            RoomEditorItem.ABSORPTION_LOW -> {
+                val nextVal = stepOptionalCoeff(safePreset.absorptionLowOverride, baseMat.absorptionLow, isUp, 0.05f, 0.95f)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(safePreset.copy(absorptionLowOverride = nextVal), "Hút âm trầm ${(nextVal * 100f).roundToInt()} phần trăm.")
+            }
+            RoomEditorItem.ABSORPTION_MID -> {
+                val nextVal = stepOptionalCoeff(safePreset.absorptionMidOverride, baseMat.absorptionMid, isUp, 0.05f, 0.95f)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(safePreset.copy(absorptionMidOverride = nextVal), "Hút âm trung ${(nextVal * 100f).roundToInt()} phần trăm.")
+            }
+            RoomEditorItem.ABSORPTION_HIGH -> {
+                val nextVal = stepOptionalCoeff(safePreset.absorptionHighOverride, baseMat.absorptionHigh, isUp, 0.05f, 0.95f)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(safePreset.copy(absorptionHighOverride = nextVal), "Hút âm cao ${(nextVal * 100f).roundToInt()} phần trăm.")
+            }
+            RoomEditorItem.SCATTERING -> {
+                val nextVal = stepOptionalCoeff(safePreset.scatteringOverride, baseMat.scattering, isUp, 0.0f, 1.0f)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(safePreset.copy(scatteringOverride = nextVal), "Độ tán xạ ${(nextVal * 100f).roundToInt()} phần trăm.")
+            }
+            RoomEditorItem.TRANSMISSION_LOW -> {
+                val nextVal = stepOptionalCoeff(safePreset.transmissionLowOverride, baseMat.transmissionLow, isUp, 0.0f, 1.0f)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(safePreset.copy(transmissionLowOverride = nextVal), "Xuyên âm trầm ${(nextVal * 100f).roundToInt()} phần trăm.")
+            }
+            RoomEditorItem.TRANSMISSION_MID -> {
+                val nextVal = stepOptionalCoeff(safePreset.transmissionMidOverride, baseMat.transmissionMid, isUp, 0.0f, 1.0f)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(safePreset.copy(transmissionMidOverride = nextVal), "Xuyên âm trung ${(nextVal * 100f).roundToInt()} phần trăm.")
+            }
+            RoomEditorItem.TRANSMISSION_HIGH -> {
+                val nextVal = stepOptionalCoeff(safePreset.transmissionHighOverride, baseMat.transmissionHigh, isUp, 0.0f, 1.0f)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                applyRoomPresetEdit(safePreset.copy(transmissionHighOverride = nextVal), "Xuyên âm cao ${(nextVal * 100f).roundToInt()} phần trăm.")
+            }
+            else -> {
+                vibrate(15L, 80)
+                speak(describeRoomEditorItem(item))
+            }
+        }
+    }
+
+    fun handleRoomEditorActivate(item: RoomEditorItem) {
+        when (item) {
+            RoomEditorItem.CEILING_TOGGLE -> handleRoomEditorAdjust(item, isUp = true)
+            RoomEditorItem.ADD_WALL_OBSTACLE -> {
+                if (safePreset.walls.size >= 32) {
+                    roomFeedback { sfx.playLimitError() }
+                    speak("Đã đạt tối đa 32 vách ngăn.")
+                    return
+                }
+                val pose = effectiveListenerPose()
+                val rad = Math.toRadians(pose.yawDeg.toDouble())
+                val dist = minOf(1.4f, minOf(roomDims.widthX, roomDims.lengthY) * 0.28f).coerceAtLeast(0.75f)
+                val cx = (pose.x + sin(rad).toFloat() * dist).coerceIn(-roomDims.widthX * 0.44f, roomDims.widthX * 0.44f)
+                val cy = (pose.y + cos(rad).toFloat() * dist).coerceIn(-roomDims.lengthY * 0.44f, roomDims.lengthY * 0.44f)
+                val matPreset = roomSelectableMaterials[newObstacleMaterialIdx.coerceIn(0, roomSelectableMaterials.lastIndex)]
+                val wallH = minOf(2.6f, roomDims.heightZ * 0.92f).coerceAtLeast(1.0f)
+                val wallW = minOf(2.0f, minOf(roomDims.widthX, roomDims.lengthY) * 0.45f).coerceAtLeast(0.8f)
+                val newWall = WallObstacle(
+                    id = "wall_${java.util.UUID.randomUUID().toString().take(8)}",
+                    label = "Vách ${matPreset.displayNameVi} ${safePreset.walls.size + 1}",
+                    centerX = cx,
+                    centerY = cy,
+                    centerZ = wallH * 0.5f,
+                    width = wallW,
+                    height = wallH,
+                    thickness = 0.2f,
+                    yawDeg = pose.yawDeg,
+                    material = matPreset.toMaterial(),
+                ).clampedTo(roomDims)
+                val next = safePreset.copy(walls = safePreset.walls + newWall)
+                roomFeedback { sfx.playAdjustTick(true) }
+                applyRoomPresetEdit(next, "Đã đặt ${newWall.label} trước mặt.")
+            }
+            RoomEditorItem.REMOVE_LAST_WALL -> {
+                if (safePreset.walls.isEmpty()) {
+                    roomFeedback { sfx.playLimitError() }
+                    speak("Chưa có vách ngăn nào.")
+                    return
+                }
+                val removed = safePreset.walls.last()
+                val next = safePreset.copy(walls = safePreset.walls.dropLast(1))
+                roomFeedback { sfx.playAdjustTick(false) }
+                applyRoomPresetEdit(next, "Đã xóa ${removed.label}.")
+            }
+            RoomEditorItem.RESET_MATERIAL_COEFFS -> {
+                val next = safePreset.copy(
+                    absorptionLowOverride = null,
+                    absorptionMidOverride = null,
+                    absorptionHighOverride = null,
+                    scatteringOverride = null,
+                    transmissionLowOverride = null,
+                    transmissionMidOverride = null,
+                    transmissionHighOverride = null,
+                )
+                roomFeedback { sfx.playAdjustTick(true) }
+                applyRoomPresetEdit(next, "Đã đặt lại hệ số vật liệu theo mặc định.")
+            }
+            RoomEditorItem.MATERIAL_ADVANCED -> {
+                focusedRoomMatAdvancedIdx = 0
+                menuState = EnvironmentMenuState.ROOM_MATERIAL_ADVANCED
+                vibrate(35L, 160)
+                roomFeedback { sfx.playMenuOpen() }
+                speak("Cài đặt nâng cao. ${describeRoomEditorItem(roomMaterialAdvancedItems[0])}")
+            }
+            RoomEditorItem.HELP -> openOptionGuide(menuState)
+            else -> speak(describeRoomEditorItem(item))
+        }
     }
 
     val fixedGestureGuides = remember(listeningOnly) {
@@ -1321,16 +1725,18 @@ private fun EnvironmentEditor(
 
     fun openSpeakerMenu() {
         menuState = EnvironmentMenuState.SPEAKER_LIST
-        val total = placedDevices.size + 1
+        val total = placedDevices.size + 2
         focusedSpeakerListIdx = focusedSpeakerListIdx.coerceIn(0, total - 1)
         deleteConfirmArmedForId = null
         vibrate(35L, 160)
         roomFeedback { sfx.playMenuOpen() }
-        if (focusedSpeakerListIdx == placedDevices.size) {
-            speak("Menu. Thiết lập môi trường.")
-        } else {
-            val dev = placedDevices[focusedSpeakerListIdx]
-            speak("Menu loa. Loa ${dev.slotIndex + 1}, ${dev.displayName}.")
+        when (focusedSpeakerListIdx) {
+            placedDevices.size -> speak("Menu. Thiết lập môi trường.")
+            placedDevices.size + 1 -> speak("Menu. Hướng dẫn.")
+            else -> {
+                val dev = placedDevices[focusedSpeakerListIdx]
+                speak("Menu loa. Loa ${dev.slotIndex + 1}, ${dev.displayName}.")
+            }
         }
     }
 
@@ -1361,7 +1767,9 @@ private fun EnvironmentEditor(
         )
         if (hitObstacle != null) {
             vibrate(75L, 240)
-            player.play3dWallBump(hitObstacle.impactX, hitObstacle.impactY, hitObstacle.impactZ)
+            if (!player.play3dWallBump(hitObstacle.impactX, hitObstacle.impactY, hitObstacle.impactZ)) {
+                sfx.playWallBump()
+            }
             speak("Chạm ${hitObstacle.wall.label}")
             return
         }
@@ -1397,7 +1805,9 @@ private fun EnvironmentEditor(
                     rawZ < minZ -> 0.10f
                     else -> next.z
                 }
-                player.play3dWallBump(impactX, impactY, impactZ)
+                if (!player.play3dWallBump(impactX, impactY, impactZ)) {
+                    sfx.playWallBump()
+                }
             } else {
                 vibrate(40L, 150)
                 roomFeedback { sfx.playLimitError() }
@@ -1414,9 +1824,13 @@ private fun EnvironmentEditor(
         } else {
             vibrate(32L, 175)
             if (dz != 0f) {
-                player.play3dElevate(next, dz > 0f)
+                if (!player.play3dElevate(next, dz > 0f)) {
+                    sfx.playElevate(dz > 0f)
+                }
             } else {
-                player.play3dFootstep(next, isSoftFloor)
+                if (!player.play3dFootstep(next, isSoftFloor)) {
+                    sfx.playFootstep(isSoftFloor)
+                }
             }
             val nearby = if (heldDeviceId == null) player.findNearestDevice(next.x, next.y, next.z, 0.75f) else null
             if (nearby != null && nearby.id != lastNearbyDeviceId) {
@@ -1428,13 +1842,82 @@ private fun EnvironmentEditor(
         }
     }
 
-    val speakerItems = if (!listeningOnly) SpeakerControlItem.entries else SpeakerControlItem.entries.filterNot {
-        it == SpeakerControlItem.PLAY_PAUSE || it == SpeakerControlItem.SEEK || it == SpeakerControlItem.LOOP
+    val speakerAdvancedItems = listOf(
+        SpeakerControlItem.DIRECTIVITY_POWER,
+        SpeakerControlItem.TELEMETRY,
+        SpeakerControlItem.HELP,
+    )
+    val speakerItems = buildList {
+        if (!listeningOnly) {
+            add(SpeakerControlItem.PLAY_PAUSE)
+            add(SpeakerControlItem.SEEK)
+            add(SpeakerControlItem.LOOP)
+        }
+        add(SpeakerControlItem.VOLUME)
+        add(SpeakerControlItem.SPEAKER_TYPE)
+        add(SpeakerControlItem.MUTE)
+        add(SpeakerControlItem.SOLO)
+        add(SpeakerControlItem.SOURCE_WIDTH)
+        add(SpeakerControlItem.DIRECTIVITY)
+        add(SpeakerControlItem.SPEAKER_YAW)
+        add(SpeakerControlItem.SPEAKER_PITCH)
+        add(SpeakerControlItem.MOVE_SPEAKER_HERE)
+        add(SpeakerControlItem.TELEPORT_TO_SPEAKER)
+        add(SpeakerControlItem.SPEAKER_ADVANCED)
+        add(SpeakerControlItem.DELETE_SPEAKER)
+        add(SpeakerControlItem.HELP)
     }
 
-    val environmentItems = if (!listeningOnly) EnvironmentSettingItem.entries else EnvironmentSettingItem.entries.filterNot {
-        it == EnvironmentSettingItem.HEADPHONE_EQ
+    val environmentItems = listOf(
+        EnvironmentSettingItem.REFLECTIONS_MIX,
+        EnvironmentSettingItem.DIRECT_MIX,
+        EnvironmentSettingItem.ROOM_EDITOR,
+        EnvironmentSettingItem.MOVEMENT_MODE,
+        EnvironmentSettingItem.HEAD_TRACKING,
+        EnvironmentSettingItem.RECENTER_HEAD_TRACKING,
+        EnvironmentSettingItem.LIVE_QUALITY,
+        EnvironmentSettingItem.ADVANCED_SETTINGS,
+        EnvironmentSettingItem.HELP,
+    )
+    val environmentAdvancedItems = buildList {
+        add(EnvironmentSettingItem.HRTF)
+        if (!listeningOnly) add(EnvironmentSettingItem.HEADPHONE_EQ)
+        add(EnvironmentSettingItem.IR_DURATION)
+        add(EnvironmentSettingItem.PLAYBACK_BUFFER)
+        add(EnvironmentSettingItem.SIMULATION_THREADS)
+        add(EnvironmentSettingItem.DSP_THREADS)
+        add(EnvironmentSettingItem.DOPPLER)
+        add(EnvironmentSettingItem.HELP)
     }
+
+    val roomEditorItems = listOf(
+        RoomEditorItem.ROOM_WIDTH,
+        RoomEditorItem.ROOM_LENGTH,
+        RoomEditorItem.ROOM_HEIGHT,
+        RoomEditorItem.FLOOR_MATERIAL,
+        RoomEditorItem.CEILING_TOGGLE,
+        RoomEditorItem.CEILING_MATERIAL,
+        RoomEditorItem.ALL_WALLS_MATERIAL,
+        RoomEditorItem.NORTH_WALL,
+        RoomEditorItem.SOUTH_WALL,
+        RoomEditorItem.EAST_WALL,
+        RoomEditorItem.WEST_WALL,
+        RoomEditorItem.ADD_WALL_OBSTACLE,
+        RoomEditorItem.REMOVE_LAST_WALL,
+        RoomEditorItem.MATERIAL_ADVANCED,
+        RoomEditorItem.HELP,
+    )
+    val roomMaterialAdvancedItems = listOf(
+        RoomEditorItem.ABSORPTION_LOW,
+        RoomEditorItem.ABSORPTION_MID,
+        RoomEditorItem.ABSORPTION_HIGH,
+        RoomEditorItem.SCATTERING,
+        RoomEditorItem.TRANSMISSION_LOW,
+        RoomEditorItem.TRANSMISSION_MID,
+        RoomEditorItem.TRANSMISSION_HIGH,
+        RoomEditorItem.RESET_MATERIAL_COEFFS,
+        RoomEditorItem.HELP,
+    )
 
     fun handleSpeakerDetailAdjust(dev: EnvironmentAudioPlayer.PlacedAudioDevice, item: SpeakerControlItem, isUp: Boolean) {
         deleteConfirmArmedForId = null
@@ -1464,6 +1947,14 @@ private fun EnvironmentEditor(
                 roomFeedback { sfx.playAdjustTick(isUp) }
                 speak("Âm lượng ${(updated.gain * 100f).roundToInt()} phần trăm.")
             }
+            SpeakerControlItem.SPEAKER_TYPE -> {
+                val types = SpeakerType.entries
+                val nextType = types[(dev.speakerType.ordinal + if (isUp) 1 else types.size - 1) % types.size]
+                val updated = player.setDeviceSpeakerType(dev.id, nextType) ?: return
+                vibrate(25L, 140)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                speak("Loại loa: ${updated.speakerType.displayNameVi}.")
+            }
             SpeakerControlItem.MUTE -> {
                 val updated = player.toggleDeviceMute(dev.id) ?: return
                 vibrate(25L, 130)
@@ -1483,16 +1974,34 @@ private fun EnvironmentEditor(
                 speak("Độ rộng nguồn âm ${formatCoord(updated.radiusM)} mét.")
             }
             SpeakerControlItem.DIRECTIVITY -> {
-                val updated = player.adjustDeviceDirectivity(dev.id, sign * 0.25f) ?: return
+                val updated = player.adjustDeviceDirectivity(dev.id, sign * 0.10f) ?: return
                 vibrate(20L, 120)
                 roomFeedback { sfx.playAdjustTick(isUp) }
                 speak("Tính định hướng ${(updated.directivityWeight * 100f).roundToInt()} phần trăm.")
+            }
+            SpeakerControlItem.DIRECTIVITY_POWER -> {
+                val updated = player.adjustDeviceDirectivityPower(dev.id, sign * 0.5f) ?: return
+                vibrate(20L, 120)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                speak("Độ hẹp chùm định hướng ${formatCoord(updated.directivityPower)}.")
             }
             SpeakerControlItem.SPEAKER_YAW -> {
                 val updated = player.rotateDeviceYaw(dev.id, sign * 45f) ?: return
                 vibrate(20L, 120)
                 roomFeedback { sfx.playTurnTick() }
                 speak("Hướng quay loa: ${formatFacingVi(updated.yawDeg)}.")
+            }
+            SpeakerControlItem.SPEAKER_PITCH -> {
+                val updated = player.adjustDevicePitch(dev.id, sign * 15f) ?: return
+                vibrate(20L, 120)
+                roomFeedback { sfx.playAdjustTick(isUp) }
+                val p = updated.pitchDeg.roundToInt()
+                val label = when {
+                    p > 0 -> "Ngẩng $p độ"
+                    p < 0 -> "Cúi ${-p} độ"
+                    else -> "Ngang 0 độ"
+                }
+                speak("Góc ngẩng cúi mặt loa: $label.")
             }
             else -> {
                 // Non-adjustable action items ignore up/down swipes to avoid accidental changes.
@@ -1579,6 +2088,18 @@ private fun EnvironmentEditor(
                 }
             }
 
+            SpeakerControlItem.SPEAKER_ADVANCED -> {
+                focusedSpeakerAdvancedIdx = 0
+                menuState = EnvironmentMenuState.SPEAKER_ADVANCED
+                vibrate(35L, 160)
+                roomFeedback { sfx.playMenuOpen() }
+                speak("Cài đặt nâng cao. ${describeSpeakerControl(dev, speakerAdvancedItems[0])}")
+            }
+
+            SpeakerControlItem.HELP -> {
+                openOptionGuide(menuState)
+            }
+
             else -> {
                 speak(describeSpeakerControl(dev, item))
             }
@@ -1588,7 +2109,7 @@ private fun EnvironmentEditor(
     fun handleMenuGesture(gesture: EnvironmentGesture) {
         if (menuState == EnvironmentMenuState.SPEAKER_LIST) {
             val list = placedDevices
-            val total = list.size + 1
+            val total = list.size + 2
             when (gesture) {
                 EnvironmentGesture.MOVE_EAST -> {
                     focusedSpeakerListIdx = (focusedSpeakerListIdx + 1) % total
@@ -1628,6 +2149,32 @@ private fun EnvironmentEditor(
                     vibrate(25L, 130)
                     roomFeedback { sfx.playMenuTick() }
                     announceFocusedSpeakerItem(placedDevices, focusedSpeakerListIdx)
+                }
+                else -> Unit
+            }
+        } else if (menuState == EnvironmentMenuState.ENVIRONMENT_ADVANCED) {
+            val items = environmentAdvancedItems
+            val currentItem = items[focusedEnvAdvancedIdx.coerceIn(0, items.lastIndex)]
+            when (gesture) {
+                EnvironmentGesture.MOVE_EAST -> {
+                    focusedEnvAdvancedIdx = (focusedEnvAdvancedIdx + 1) % items.size
+                    vibrate(20L, 110)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(describeEnvSetting(items[focusedEnvAdvancedIdx]))
+                }
+                EnvironmentGesture.MOVE_WEST -> {
+                    focusedEnvAdvancedIdx = (focusedEnvAdvancedIdx - 1 + items.size) % items.size
+                    vibrate(20L, 110)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(describeEnvSetting(items[focusedEnvAdvancedIdx]))
+                }
+                EnvironmentGesture.MOVE_NORTH -> handleEnvSettingAdjust(currentItem, isUp = true)
+                EnvironmentGesture.MOVE_SOUTH -> handleEnvSettingAdjust(currentItem, isUp = false)
+                EnvironmentGesture.EXIT_ENVIRONMENT -> {
+                    menuState = EnvironmentMenuState.ENVIRONMENT_SETTINGS
+                    vibrate(25L, 130)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(describeEnvSetting(environmentItems[focusedEnvSettingIdx.coerceIn(0, environmentItems.lastIndex)]))
                 }
                 else -> Unit
             }
@@ -1718,6 +2265,105 @@ private fun EnvironmentEditor(
                 EnvironmentGesture.EXIT_ENVIRONMENT -> closeMenuToRoom()
                 else -> Unit
             }
+        } else if (menuState == EnvironmentMenuState.ROOM_EDITOR) {
+            val items = roomEditorItems
+            val currentItem = items[focusedRoomEditorIdx.coerceIn(0, items.lastIndex)]
+            when (gesture) {
+                EnvironmentGesture.MOVE_EAST -> {
+                    focusedRoomEditorIdx = (focusedRoomEditorIdx + 1) % items.size
+                    vibrate(20L, 110)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(describeRoomEditorItem(items[focusedRoomEditorIdx]))
+                }
+                EnvironmentGesture.MOVE_WEST -> {
+                    focusedRoomEditorIdx = (focusedRoomEditorIdx - 1 + items.size) % items.size
+                    vibrate(20L, 110)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(describeRoomEditorItem(items[focusedRoomEditorIdx]))
+                }
+                EnvironmentGesture.MOVE_NORTH -> handleRoomEditorAdjust(currentItem, isUp = true)
+                EnvironmentGesture.MOVE_SOUTH -> handleRoomEditorAdjust(currentItem, isUp = false)
+                EnvironmentGesture.EXIT_ENVIRONMENT -> {
+                    menuState = EnvironmentMenuState.ENVIRONMENT_SETTINGS
+                    vibrate(25L, 130)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(describeEnvSetting(environmentItems[focusedEnvSettingIdx.coerceIn(0, environmentItems.lastIndex)]))
+                }
+                else -> Unit
+            }
+        } else if (menuState == EnvironmentMenuState.ROOM_MATERIAL_ADVANCED) {
+            val items = roomMaterialAdvancedItems
+            val currentItem = items[focusedRoomMatAdvancedIdx.coerceIn(0, items.lastIndex)]
+            when (gesture) {
+                EnvironmentGesture.MOVE_EAST -> {
+                    focusedRoomMatAdvancedIdx = (focusedRoomMatAdvancedIdx + 1) % items.size
+                    vibrate(20L, 110)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(describeRoomEditorItem(items[focusedRoomMatAdvancedIdx]))
+                }
+                EnvironmentGesture.MOVE_WEST -> {
+                    focusedRoomMatAdvancedIdx = (focusedRoomMatAdvancedIdx - 1 + items.size) % items.size
+                    vibrate(20L, 110)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(describeRoomEditorItem(items[focusedRoomMatAdvancedIdx]))
+                }
+                EnvironmentGesture.MOVE_NORTH -> handleRoomEditorAdjust(currentItem, isUp = true)
+                EnvironmentGesture.MOVE_SOUTH -> handleRoomEditorAdjust(currentItem, isUp = false)
+                EnvironmentGesture.EXIT_ENVIRONMENT -> {
+                    menuState = EnvironmentMenuState.ROOM_EDITOR
+                    vibrate(25L, 130)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(describeRoomEditorItem(roomEditorItems[focusedRoomEditorIdx.coerceIn(0, roomEditorItems.lastIndex)]))
+                }
+                else -> Unit
+            }
+        } else if (menuState == EnvironmentMenuState.OPTION_GUIDE) {
+            val total = optionGuideItems.size
+            when (gesture) {
+                EnvironmentGesture.MOVE_EAST -> {
+                    focusedOptionGuideIdx = (focusedOptionGuideIdx + 1) % total
+                    vibrate(20L, 110)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(optionGuideItems[focusedOptionGuideIdx])
+                }
+                EnvironmentGesture.MOVE_WEST -> {
+                    focusedOptionGuideIdx = (focusedOptionGuideIdx - 1 + total) % total
+                    vibrate(20L, 110)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(optionGuideItems[focusedOptionGuideIdx])
+                }
+                EnvironmentGesture.EXIT_ENVIRONMENT -> {
+                    menuState = optionGuideReturnMenu
+                    vibrate(25L, 130)
+                    roomFeedback { sfx.playMenuTick() }
+                    when (optionGuideReturnMenu) {
+                        EnvironmentMenuState.SPEAKER_DETAIL -> {
+                            val dev = placedDevices.firstOrNull { it.id == selectedSpeakerId }
+                            if (dev != null) speak(describeSpeakerControl(dev, speakerItems[focusedControlIdx.coerceIn(0, speakerItems.lastIndex)]))
+                            else announceFocusedSpeakerItem(placedDevices, focusedSpeakerListIdx)
+                        }
+                        EnvironmentMenuState.ENVIRONMENT_SETTINGS -> {
+                            speak(describeEnvSetting(environmentItems[focusedEnvSettingIdx.coerceIn(0, environmentItems.lastIndex)]))
+                        }
+                        EnvironmentMenuState.ENVIRONMENT_ADVANCED -> {
+                            speak(describeEnvSetting(environmentAdvancedItems[focusedEnvAdvancedIdx.coerceIn(0, environmentAdvancedItems.lastIndex)]))
+                        }
+                        EnvironmentMenuState.ROOM_EDITOR -> {
+                            speak(describeRoomEditorItem(roomEditorItems[focusedRoomEditorIdx.coerceIn(0, roomEditorItems.lastIndex)]))
+                        }
+                        EnvironmentMenuState.ROOM_MATERIAL_ADVANCED -> {
+                            speak(describeRoomEditorItem(roomMaterialAdvancedItems[focusedRoomMatAdvancedIdx.coerceIn(0, roomMaterialAdvancedItems.lastIndex)]))
+                        }
+                        EnvironmentMenuState.SPEAKER_ADVANCED -> {
+                            val dev = placedDevices.firstOrNull { it.id == selectedSpeakerId }
+                            if (dev != null) speak(describeSpeakerControl(dev, speakerAdvancedItems[focusedSpeakerAdvancedIdx.coerceIn(0, speakerAdvancedItems.lastIndex)]))
+                            else announceFocusedSpeakerItem(placedDevices, focusedSpeakerListIdx)
+                        }
+                        else -> announceFocusedSpeakerItem(placedDevices, focusedSpeakerListIdx)
+                    }
+                }
+                else -> Unit
+            }
         } else if (menuState == EnvironmentMenuState.GESTURE_REBIND) {
             val targetAction = rebindingAction ?: run {
                 menuState = EnvironmentMenuState.GESTURE_GUIDE
@@ -1780,6 +2426,37 @@ private fun EnvironmentEditor(
                 }
                 else -> Unit
             }
+        } else if (menuState == EnvironmentMenuState.SPEAKER_ADVANCED) {
+            val dev = placedDevices.firstOrNull { it.id == selectedSpeakerId }
+            if (dev == null) {
+                closeMenuToRoom()
+                return
+            }
+            val items = speakerAdvancedItems
+            val currentItem = items[focusedSpeakerAdvancedIdx.coerceIn(0, items.lastIndex)]
+            when (gesture) {
+                EnvironmentGesture.MOVE_EAST -> {
+                    focusedSpeakerAdvancedIdx = (focusedSpeakerAdvancedIdx + 1) % items.size
+                    vibrate(20L, 110)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(describeSpeakerControl(dev, items[focusedSpeakerAdvancedIdx]))
+                }
+                EnvironmentGesture.MOVE_WEST -> {
+                    focusedSpeakerAdvancedIdx = (focusedSpeakerAdvancedIdx - 1 + items.size) % items.size
+                    vibrate(20L, 110)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(describeSpeakerControl(dev, items[focusedSpeakerAdvancedIdx]))
+                }
+                EnvironmentGesture.MOVE_NORTH -> handleSpeakerDetailAdjust(dev, currentItem, isUp = true)
+                EnvironmentGesture.MOVE_SOUTH -> handleSpeakerDetailAdjust(dev, currentItem, isUp = false)
+                EnvironmentGesture.EXIT_ENVIRONMENT -> {
+                    menuState = EnvironmentMenuState.SPEAKER_DETAIL
+                    vibrate(25L, 130)
+                    roomFeedback { sfx.playMenuTick() }
+                    speak(describeSpeakerControl(dev, speakerItems[focusedControlIdx.coerceIn(0, speakerItems.lastIndex)]))
+                }
+                else -> Unit
+            }
         }
     }
 
@@ -1798,7 +2475,7 @@ private fun EnvironmentEditor(
             }
             EnvironmentMenuState.SPEAKER_LIST -> {
                 val list = placedDevices
-                val total = list.size + 1
+                val total = list.size + 2
                 val safeIdx = focusedSpeakerListIdx.coerceIn(0, total - 1)
                 if (safeIdx == list.size) {
                     focusedEnvSettingIdx = 0
@@ -1806,6 +2483,10 @@ private fun EnvironmentEditor(
                     vibrate(35L, 160)
                     roomFeedback { sfx.playMenuOpen() }
                     speak("Thiết lập môi trường. ${describeEnvSetting(environmentItems[0])}")
+                    return
+                }
+                if (safeIdx == list.size + 1) {
+                    openOptionGuide(EnvironmentMenuState.SPEAKER_LIST)
                     return
                 }
                 val dev = list[safeIdx]
@@ -1832,8 +2513,31 @@ private fun EnvironmentEditor(
                     currentItem == EnvironmentSettingItem.DOPPLER
                 ) {
                     handleEnvSettingAdjust(currentItem, isUp = true)
+                } else if (currentItem == EnvironmentSettingItem.ROOM_EDITOR) {
+                    focusedRoomEditorIdx = 0
+                    menuState = EnvironmentMenuState.ROOM_EDITOR
+                    vibrate(35L, 160)
+                    roomFeedback { sfx.playMenuOpen() }
+                    speak("Chỉnh phòng và vật liệu. ${describeRoomEditorItem(roomEditorItems[0])}")
+                } else if (currentItem == EnvironmentSettingItem.ADVANCED_SETTINGS) {
+                    focusedEnvAdvancedIdx = 0
+                    menuState = EnvironmentMenuState.ENVIRONMENT_ADVANCED
+                    vibrate(35L, 160)
+                    roomFeedback { sfx.playMenuOpen() }
+                    speak("Cài đặt nâng cao. ${describeEnvSetting(environmentAdvancedItems[0])}")
+                } else if (currentItem == EnvironmentSettingItem.HELP) {
+                    openOptionGuide(EnvironmentMenuState.ENVIRONMENT_SETTINGS)
                 } else {
                     speak(describeEnvSetting(currentItem))
+                }
+            }
+            EnvironmentMenuState.ENVIRONMENT_ADVANCED -> {
+                val items = environmentAdvancedItems
+                val currentItem = items[focusedEnvAdvancedIdx.coerceIn(0, items.lastIndex)]
+                if (currentItem == EnvironmentSettingItem.HELP) {
+                    openOptionGuide(EnvironmentMenuState.ENVIRONMENT_ADVANCED)
+                } else {
+                    handleEnvSettingAdjust(currentItem, isUp = true)
                 }
             }
             EnvironmentMenuState.FILE_BROWSER -> {
@@ -1893,6 +2597,23 @@ private fun EnvironmentEditor(
                 }
                 val item = speakerItems[focusedControlIdx.coerceIn(0, speakerItems.lastIndex)]
                 handleSpeakerDetailActivate(dev, item)
+            }
+            EnvironmentMenuState.SPEAKER_ADVANCED -> {
+                val dev = placedDevices.firstOrNull { it.id == selectedSpeakerId } ?: run {
+                    closeMenuToRoom()
+                    return
+                }
+                val item = speakerAdvancedItems[focusedSpeakerAdvancedIdx.coerceIn(0, speakerAdvancedItems.lastIndex)]
+                handleSpeakerDetailActivate(dev, item)
+            }
+            EnvironmentMenuState.ROOM_EDITOR -> {
+                handleRoomEditorActivate(roomEditorItems[focusedRoomEditorIdx.coerceIn(0, roomEditorItems.lastIndex)])
+            }
+            EnvironmentMenuState.ROOM_MATERIAL_ADVANCED -> {
+                handleRoomEditorActivate(roomMaterialAdvancedItems[focusedRoomMatAdvancedIdx.coerceIn(0, roomMaterialAdvancedItems.lastIndex)])
+            }
+            EnvironmentMenuState.OPTION_GUIDE -> {
+                speak(optionGuideItems[focusedOptionGuideIdx.coerceIn(0, optionGuideItems.lastIndex)])
             }
             EnvironmentMenuState.GESTURE_GUIDE -> {
                 val actions = EnvironmentRoomAction.entries
@@ -2319,18 +3040,20 @@ private fun EnvironmentEditor(
             else -> 0
         }
         if (tapFingers > 0) {
-            if (canJoinRoomTapSeries(tapFingers, onCanvas, downMs, pendingTapFingers, pendingTapOnCanvas, lastTapTimeMs)) {
+            val effectiveOnCanvas = if (tapFingers == 1 && menuState == EnvironmentMenuState.ROOM) true else onCanvas
+            if (canJoinRoomTapSeries(tapFingers, effectiveOnCanvas, downMs, pendingTapFingers, pendingTapOnCanvas, lastTapTimeMs)) {
                 pendingTapCount += 1
             } else {
                 pendingTapFingers = tapFingers
                 pendingTapCount = 1
-                pendingTapOnCanvas = onCanvas
+                pendingTapOnCanvas = effectiveOnCanvas
             }
             lastTapTimeMs = upMs
             pendingTapJob?.cancel()
 
             val needWaitForTriple = tapFingers >= 2 ||
-                (musicMode == RoomMusicMode.EDIT && roomGestureMap.actionFor(EnvironmentGestureId.TAP_1_3) != null)
+                musicSession != null ||
+                roomGestureMap.actionFor(EnvironmentGestureId.TAP_1_3) != null
             val immediate = pendingTapCount >= 3 ||
                 (pendingTapCount == 2 && tapFingers == 1 && (menuState != EnvironmentMenuState.ROOM || !needWaitForTriple))
             val resolved = EnvironmentGestureId.tapFor(tapFingers, pendingTapCount)
@@ -2591,6 +3314,11 @@ private fun EnvironmentEditor(
                                 EnvironmentMenuState.SAVE_MENU -> "Lưu âm thanh 3D"
                                 EnvironmentMenuState.GESTURE_GUIDE -> "Bảng cử chỉ"
                                 EnvironmentMenuState.GESTURE_REBIND -> rebindingAction?.labelVi ?: "Đổi cử chỉ"
+                                EnvironmentMenuState.OPTION_GUIDE -> "Hướng dẫn"
+                                EnvironmentMenuState.ROOM_EDITOR -> "Chỉnh phòng & vật liệu"
+                                EnvironmentMenuState.ENVIRONMENT_ADVANCED -> "Cài đặt nâng cao · Môi trường"
+                                EnvironmentMenuState.ROOM_MATERIAL_ADVANCED -> "Cài đặt nâng cao · Vật liệu"
+                                EnvironmentMenuState.SPEAKER_ADVANCED -> "Cài đặt nâng cao · Loa"
                             }
                             Text(
                                 text = modeTag,
@@ -2748,6 +3476,13 @@ private fun EnvironmentEditor(
                                         fontWeight = if (envFocused) FontWeight.Bold else FontWeight.Normal,
                                         color = if (envFocused) Color(0xFF58A6FF) else Color(0xFF8B949E),
                                     )
+                                    val guideFocused = focusedSpeakerListIdx == placedDevices.size + 1
+                                    Text(
+                                        text = "${if (guideFocused) "▶ " else "   "}Hướng dẫn",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (guideFocused) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (guideFocused) Color(0xFF58A6FF) else Color(0xFF8B949E),
+                                    )
                                 } else if (menuState == EnvironmentMenuState.ENVIRONMENT_SETTINGS) {
                                     val items = environmentItems
                                     val focusedItem = items[focusedEnvSettingIdx.coerceIn(0, items.lastIndex)]
@@ -2759,6 +3494,82 @@ private fun EnvironmentEditor(
                                     )
                                     Text(
                                         text = describeEnvSetting(focusedItem),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color(0xFFC9D1D9),
+                                    )
+                                } else if (menuState == EnvironmentMenuState.ENVIRONMENT_ADVANCED) {
+                                    val items = environmentAdvancedItems
+                                    val safeIdx = focusedEnvAdvancedIdx.coerceIn(0, items.lastIndex)
+                                    val focusedItem = items[safeIdx]
+                                    Text(
+                                        text = "Mục ${safeIdx + 1}/${items.size}: ${focusedItem.titleVi}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF58A6FF),
+                                    )
+                                    Text(
+                                        text = describeEnvSetting(focusedItem),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color(0xFFC9D1D9),
+                                    )
+                                } else if (menuState == EnvironmentMenuState.ROOM_EDITOR) {
+                                    val items = roomEditorItems
+                                    val safeIdx = focusedRoomEditorIdx.coerceIn(0, items.lastIndex)
+                                    val focusedItem = items[safeIdx]
+                                    Text(
+                                        text = "Mục ${safeIdx + 1}/${items.size}: ${focusedItem.titleVi}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF58A6FF),
+                                    )
+                                    Text(
+                                        text = describeRoomEditorItem(focusedItem),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color(0xFFC9D1D9),
+                                    )
+                                } else if (menuState == EnvironmentMenuState.ROOM_MATERIAL_ADVANCED) {
+                                    val items = roomMaterialAdvancedItems
+                                    val safeIdx = focusedRoomMatAdvancedIdx.coerceIn(0, items.lastIndex)
+                                    val focusedItem = items[safeIdx]
+                                    Text(
+                                        text = "Mục ${safeIdx + 1}/${items.size}: ${focusedItem.titleVi}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF58A6FF),
+                                    )
+                                    Text(
+                                        text = describeRoomEditorItem(focusedItem),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color(0xFFC9D1D9),
+                                    )
+                                } else if (menuState == EnvironmentMenuState.SPEAKER_ADVANCED) {
+                                    val dev = placedDevices.firstOrNull { it.id == selectedSpeakerId }
+                                    val items = speakerAdvancedItems
+                                    val safeIdx = focusedSpeakerAdvancedIdx.coerceIn(0, items.lastIndex)
+                                    val focusedItem = items[safeIdx]
+                                    Text(
+                                        text = "Mục ${safeIdx + 1}/${items.size}: ${focusedItem.titleVi}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF58A6FF),
+                                    )
+                                    if (dev != null) {
+                                        Text(
+                                            text = describeSpeakerControl(dev, focusedItem),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = Color(0xFFC9D1D9),
+                                        )
+                                    }
+                                } else if (menuState == EnvironmentMenuState.OPTION_GUIDE) {
+                                    val safeIdx = focusedOptionGuideIdx.coerceIn(0, optionGuideItems.lastIndex)
+                                    Text(
+                                        text = "Mục ${safeIdx + 1}/${optionGuideItems.size}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF58A6FF),
+                                    )
+                                    Text(
+                                        text = optionGuideItems[safeIdx],
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = Color(0xFFC9D1D9),
                                     )

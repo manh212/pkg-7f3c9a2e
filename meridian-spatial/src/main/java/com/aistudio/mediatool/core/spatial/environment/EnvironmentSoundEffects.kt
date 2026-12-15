@@ -53,6 +53,18 @@ class EnvironmentSoundEffects(context: Context) : Closeable {
     private val idLimitError = loadAsset("env_sfx/limit_error.wav")
     private val idEnter = loadAsset("env_sfx/env_enter.wav")
     private val idExit = loadAsset("env_sfx/env_exit.wav")
+    private val idFootstepHard = intArrayOf(
+        loadAsset("env_sfx/footstep_hard_1.wav"),
+        loadAsset("env_sfx/footstep_hard_2.wav"),
+        loadAsset("env_sfx/footstep_hard_3.wav"),
+        loadAsset("env_sfx/footstep_hard_4.wav"),
+    ).filter { it != 0 }
+    private val idFootstepCarpet = loadAsset("env_sfx/footstep_carpet.ogg")
+    private val idElevateUp = loadAsset("env_sfx/elevate_up.wav")
+    private val idElevateDown = loadAsset("env_sfx/elevate_down.wav")
+    private val idWallBump = loadAsset("env_sfx/wall_bump.wav")
+    private var footstepIdx = 0
+    private var footstepLeftToggle = false
 
     private fun loadAsset(path: String): Int {
         // Primary path: direct AssetFileDescriptor (fast, zero-copy when uncompressed)
@@ -75,17 +87,34 @@ class EnvironmentSoundEffects(context: Context) : Closeable {
         }.getOrDefault(0)
     }
 
-    private fun play(soundId: Int, volume: Float = 0.85f, rate: Float = 1.0f) {
+    private fun play(soundId: Int, volume: Float = 0.85f, rate: Float = 1.0f, leftScale: Float = 1.0f, rightScale: Float = 1.0f) {
         if (released.get() || soundId == 0) return
         val v = volume.coerceIn(0.05f, 1.0f)
+        val lv = (v * leftScale).coerceIn(0.05f, 1.0f)
+        val rv = (v * rightScale).coerceIn(0.05f, 1.0f)
         val r = rate.coerceIn(0.5f, 2.0f)
         if (loadedIds.contains(soundId)) {
-            runCatching { soundPool.play(soundId, v, v, 1, 0, r) }
+            runCatching { soundPool.play(soundId, lv, rv, 1, 0, r) }
         } else {
             pendingPlay[soundId] = v to r
         }
     }
 
+    fun playFootstep(isSoftFloor: Boolean) {
+        val hardId = if (idFootstepHard.isNotEmpty()) {
+            val id = idFootstepHard[footstepIdx % idFootstepHard.size]
+            footstepIdx = (footstepIdx + 1) % idFootstepHard.size
+            id
+        } else 0
+        val soundId = if (isSoftFloor && idFootstepCarpet != 0) idFootstepCarpet else if (hardId != 0) hardId else idFootstepCarpet
+        footstepLeftToggle = !footstepLeftToggle
+        val lScale = if (footstepLeftToggle) 1.0f else 0.78f
+        val rScale = if (footstepLeftToggle) 0.78f else 1.0f
+        play(soundId, volume = if (isSoftFloor) 0.88f else 0.82f, rate = 1.0f, leftScale = lScale, rightScale = rScale)
+    }
+
+    fun playElevate(isUp: Boolean) = play(if (isUp) idElevateUp else idElevateDown, volume = 0.78f, rate = 1.0f)
+    fun playWallBump() = play(idWallBump, volume = 0.88f, rate = 1.0f)
     fun playDevicePlace() = play(idDevicePlace, volume = 0.95f, rate = 1.0f)
     fun playTurnTick() = play(idTurnTick, volume = 0.68f, rate = 1.0f)
     fun playMenuOpen() = play(idMenuOpen, volume = 0.80f, rate = 1.0f)

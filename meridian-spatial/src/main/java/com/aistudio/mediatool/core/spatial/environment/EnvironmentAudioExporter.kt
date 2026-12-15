@@ -130,7 +130,7 @@ object EnvironmentAudioExporter {
                     check(reader.length() == Math.multiplyExact(dev.totalFrames, 4L)) {
                         "Dữ liệu PCM của loa không đầy đủ; không xuất tệp thiếu âm thanh."
                     }
-                    bridge.updateSource(EnvironmentMixPolicy.source(dev, slot, true, dims))
+                    bridge.updateSource(EnvironmentMixPolicy.source(dev, slot, true, dims, activeSpeakerCount = audible.size))
                 }
                 bridge.runSimulationSync()
                 val tier = safeOptions.qualityTier
@@ -155,6 +155,9 @@ object EnvironmentAudioExporter {
                 BufferedOutputStream(FileOutputStream(rawPcm), 65536).use { out ->
 
                     val planarIn = FloatArray(audible.size * BLOCK_FRAMES)
+                    val toneProcessors = Array(audible.size) { idx ->
+                        SpeakerToneProcessor(SAMPLE_RATE.toFloat()).apply { configure(audible[idx].speakerType) }
+                    }
                     val stereoOut = FloatArray(BLOCK_FRAMES * 2)
                     val rawReadBytes = ByteArray(BLOCK_FRAMES * 4)
                     val readBuf = ByteBuffer.wrap(rawReadBytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -218,6 +221,7 @@ object EnvironmentAudioExporter {
                                 cursors[slot] += readFrames.toLong()
                                 written += readFrames
                             }
+                            toneProcessors[slot].process(planarIn, baseOffset, BLOCK_FRAMES)
                         }
 
                         check(bridge.processMultiSourcePlanar(planarIn, audible.size, stereoOut, BLOCK_FRAMES)) {

@@ -55,6 +55,8 @@ class RoomMusicGesturesTest {
         val two = EnvironmentGestureId.TAP_2_1
         for (mode in RoomMusicMode.entries) {
             assertEquals(RoomMusicGesture.SWITCH, RoomMusicGesture.resolve(mode, three, true, bindings.actionFor(three)))
+            assertEquals(RoomMusicGesture.SWITCH, RoomMusicGesture.resolve(mode, EnvironmentGestureId.TAP_1_3, true, bindings.actionFor(EnvironmentGestureId.TAP_1_3)))
+            assertEquals(RoomMusicGesture.SWITCH, RoomMusicGesture.resolve(mode, EnvironmentGestureId.TAP_1_3, false, bindings.actionFor(EnvironmentGestureId.TAP_1_3)))
             assertEquals("toggle_play_pause", RoomMusicGesture.resolve(mode, two, true, bindings.actionFor(two)).command)
             for (tap in listOf(two, three)) {
                 val outside = RoomMusicGesture.resolve(mode, tap, false, bindings.actionFor(tap))

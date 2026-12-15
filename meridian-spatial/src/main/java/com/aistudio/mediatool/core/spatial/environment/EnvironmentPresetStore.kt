@@ -32,6 +32,13 @@ data class SavedEnvironmentPreset(
     val ceilingMaterial: AcousticMaterialPreset? = null,
     val floorMaterial: AcousticMaterialPreset? = null,
     val walls: List<WallObstacle> = emptyList(),
+    val absorptionLowOverride: Float? = null,
+    val absorptionMidOverride: Float? = null,
+    val absorptionHighOverride: Float? = null,
+    val scatteringOverride: Float? = null,
+    val transmissionLowOverride: Float? = null,
+    val transmissionMidOverride: Float? = null,
+    val transmissionHighOverride: Float? = null,
 ) {
     fun normalized(): SavedEnvironmentPreset {
         val dims = RoomDimensions(widthX = widthX, lengthY = lengthY, heightZ = heightZ).sanitized()
@@ -70,11 +77,21 @@ data class SavedEnvironmentPreset(
     fun toEnvironmentConfig(): AcousticEnvironmentConfig {
         val n = normalized()
         val dims = RoomDimensions(widthX = n.widthX, lengthY = n.lengthY, heightZ = n.heightZ)
+        fun applyOverrides(base: AcousticMaterial): AcousticMaterial = base.copy(
+            absorptionLow = n.absorptionLowOverride ?: base.absorptionLow,
+            absorptionMid = n.absorptionMidOverride ?: base.absorptionMid,
+            absorptionHigh = n.absorptionHighOverride ?: base.absorptionHigh,
+            scattering = n.scatteringOverride ?: base.scattering,
+            transmissionLow = n.transmissionLowOverride ?: base.transmissionLow,
+            transmissionMid = n.transmissionMidOverride ?: base.transmissionMid,
+            transmissionHigh = n.transmissionHighOverride ?: base.transmissionHigh,
+        ).sanitized()
+
         fun resolve(enabled: Boolean, overrideMat: AcousticMaterialPreset?): AcousticMaterial =
             if (!enabled) {
                 AcousticMaterialPreset.OPEN_AIR.toMaterial()
             } else {
-                (overrideMat ?: n.defaultMaterial).toMaterial()
+                applyOverrides((overrideMat ?: n.defaultMaterial).toMaterial())
             }
 
         val surfaces = RoomSurfaceMaterials(
@@ -114,6 +131,13 @@ data class SavedEnvironmentPreset(
         n.westMaterial?.let { put("west_material", it.name) }
         n.ceilingMaterial?.let { put("ceiling_material", it.name) }
         n.floorMaterial?.let { put("floor_material", it.name) }
+        n.absorptionLowOverride?.let { put("abs_low", it.toDouble()) }
+        n.absorptionMidOverride?.let { put("abs_mid", it.toDouble()) }
+        n.absorptionHighOverride?.let { put("abs_high", it.toDouble()) }
+        n.scatteringOverride?.let { put("scattering", it.toDouble()) }
+        n.transmissionLowOverride?.let { put("trans_low", it.toDouble()) }
+        n.transmissionMidOverride?.let { put("trans_mid", it.toDouble()) }
+        n.transmissionHighOverride?.let { put("trans_high", it.toDouble()) }
         if (n.walls.isNotEmpty()) {
             val wallsArr = JSONArray()
             n.walls.forEach { w ->
@@ -196,6 +220,13 @@ data class SavedEnvironmentPreset(
                 ceilingMaterial = parseMaterial(obj.optString("ceiling_material", null)),
                 floorMaterial = parseMaterial(obj.optString("floor_material", null)),
                 walls = parseWalls(obj.optJSONArray("walls")),
+                absorptionLowOverride = obj.takeIf { it.has("abs_low") }?.optDouble("abs_low")?.takeIf(Double::isFinite)?.toFloat()?.coerceIn(0.005f, 0.995f),
+                absorptionMidOverride = obj.takeIf { it.has("abs_mid") }?.optDouble("abs_mid")?.takeIf(Double::isFinite)?.toFloat()?.coerceIn(0.005f, 0.995f),
+                absorptionHighOverride = obj.takeIf { it.has("abs_high") }?.optDouble("abs_high")?.takeIf(Double::isFinite)?.toFloat()?.coerceIn(0.005f, 0.995f),
+                scatteringOverride = obj.takeIf { it.has("scattering") }?.optDouble("scattering")?.takeIf(Double::isFinite)?.toFloat()?.coerceIn(0.0f, 1.0f),
+                transmissionLowOverride = obj.takeIf { it.has("trans_low") }?.optDouble("trans_low")?.takeIf(Double::isFinite)?.toFloat()?.coerceIn(0.0f, 1.0f),
+                transmissionMidOverride = obj.takeIf { it.has("trans_mid") }?.optDouble("trans_mid")?.takeIf(Double::isFinite)?.toFloat()?.coerceIn(0.0f, 1.0f),
+                transmissionHighOverride = obj.takeIf { it.has("trans_high") }?.optDouble("trans_high")?.takeIf(Double::isFinite)?.toFloat()?.coerceIn(0.0f, 1.0f),
             ).normalized()
         }
     }

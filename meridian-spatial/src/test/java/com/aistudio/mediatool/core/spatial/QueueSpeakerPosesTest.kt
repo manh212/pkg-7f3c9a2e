@@ -15,11 +15,14 @@ class QueueSpeakerPosesTest {
         val base = SoundstageConfig(mode = SoundstageMode.FULL_MIX)
         assertEquals(base.queueSessionKey(), base.copy(playbackSpeed = .8f, pitchSemitones = 1f, widthPercent = 120f).queueSessionKey())
         assertNotEquals(base.queueSessionKey(), base.copy(enabled = false).queueSessionKey())
-        assertNotEquals(base.queueSessionKey(), base.copy(customSofaPath = "/tmp/a.sofa").queueSessionKey())
+        // FULL_MIX <-> BRIR_ROOM, BRIR room changes, and custom SOFA crossfade seamlessly inside SpatialAudioProcessor.
+        assertEquals(base.queueSessionKey(), base.copy(customSofaPath = "/tmp/a.sofa").queueSessionKey())
         val brir = base.copy(mode = SoundstageMode.BRIR_ROOM, selectedBrirRoomId = "room_a")
-        assertNotEquals(brir.queueSessionKey(), brir.copy(selectedBrirRoomId = "room_b").queueSessionKey())
+        assertEquals(base.queueSessionKey(), brir.queueSessionKey())
+        assertEquals(brir.queueSessionKey(), brir.copy(selectedBrirRoomId = "room_b").queueSessionKey())
         assertEquals(brir.queueSessionKey(), brir.copy(brirWet = 0.5f).queueSessionKey())
         val room = base.copy(mode = SoundstageMode.ENVIRONMENT_3D, selectedEnvironmentPresetId = "a")
+        assertNotEquals(base.queueSessionKey(), room.queueSessionKey())
         assertNotEquals(room.queueSessionKey(), room.copy(selectedEnvironmentPresetId = "b").queueSessionKey())
     }
 }
