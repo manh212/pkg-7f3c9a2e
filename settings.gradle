@@ -15,16 +15,6 @@ dependencyResolutionManagement {
         if (System.getenv('GITHUB_ACTIONS') == 'true') {
             maven {
                 url 'https://maven-central.storage-download.googleapis.com/maven2/'
-                content {
-                    includeGroup 'org.jetbrains.kotlinx'
-                    includeGroup 'org.jetbrains.kotlin'
-                    includeGroup 'com.microsoft.onnxruntime'
-                    includeGroup 'dev.ffmpegkit-maintained'
-                    includeGroup 'com.arthenica'
-                    includeGroup 'com.squareup.okio'
-                    includeGroup 'com.squareup.okhttp3'
-                    includeGroup 'org.json'
-                }
             }
         }
         mavenCentral()
