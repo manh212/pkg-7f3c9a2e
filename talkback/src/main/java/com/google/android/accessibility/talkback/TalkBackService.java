@@ -1862,6 +1862,18 @@ public class TalkBackService extends AccessibilityServiceCompat
   /** Stops all delayed events in the service. */
   public void clearQueues() {
     interruptAllFeedback(/* stopTtsSpeechCompletely= */ false);
+    clearPendingAccessibilityEvents();
+  }
+
+  public void finishCurrentSpeechOnLock() {
+    interruptFullScreenReadActor();
+    if (speechController != null) {
+      speechController.discardQueuedSpeechOnLock();
+    }
+    clearPendingAccessibilityEvents();
+  }
+
+  private void clearPendingAccessibilityEvents() {
     processorEventQueue.clearQueue();
     if (earlyFocusSpeech != null) {
       // A focus spoken early whose event is thrown away must not hide a later focus of its node.

@@ -27,6 +27,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
+import android.hardware.display.DisplayManager;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -63,6 +64,7 @@ import com.google.android.accessibility.utils.output.FailoverTextToSpeech;
 import com.google.android.accessibility.utils.output.FeedbackItem;
 import com.google.android.accessibility.utils.output.SpeechController;
 import com.google.android.accessibility.utils.output.SpeechController.SpeakOptions;
+import com.google.android.accessibility.utils.output.SpeechController.UtteranceCompleteRunnable;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -123,8 +125,75 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
   private boolean isInteractive;
   // Records the default display state.
   private boolean defaultDisplayOn;
-  // Tracks whether display-on time/status has already been announced for the current wake.
-  private boolean announcedForCurrentWake;
+
+  static final class WakeSpeech {
+    private int sequence;
+    private boolean started;
+    private boolean pending;
+    private int attempts;
+    private long clockStartedAt = -1L;
+
+    void reset(boolean consumed) {
+      sequence++;
+      started = consumed;
+      pending = false;
+      attempts = 0;
+      clockStartedAt = -1L;
+    }
+
+    boolean hasStarted() {
+      return started;
+    }
+
+    boolean reserved() {
+      return pending || started || attempts >= 2;
+    }
+
+    int request() {
+      attempts++;
+      pending = true;
+      return ++sequence;
+    }
+
+    boolean awaiting(int ticket) {
+      return ticket == sequence && pending;
+    }
+
+    boolean start(int ticket, boolean hasTime, long now) {
+      if (!awaiting(ticket)) {
+        return false;
+      }
+      pending = false;
+      started = true;
+      if (hasTime) {
+        clockStartedAt = now;
+      }
+      return true;
+    }
+
+    boolean fail(int ticket, boolean retryable) {
+      if (!awaiting(ticket)) {
+        return false;
+      }
+      pending = false;
+      if (!retryable) {
+        attempts = 2;
+      }
+      return !reserved();
+    }
+
+    long clockStartedAt() {
+      return clockStartedAt;
+    }
+  }
+
+  private final WakeSpeech wake = new WakeSpeech();
+  private @Nullable UtteranceCompleteRunnable offSpeech;
+  private @Nullable UtteranceCompleteRunnable wakeSpeech;
+  private int transition;
+  private boolean locked;
+  private final Runnable recheckDisplay = () -> tryInteractiveWake(EVENT_ID_UNTRACKED);
+
   private final DisplayMonitor displayMonitor;
   private boolean enabledTellingTime = true;
 
@@ -141,22 +210,65 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
 
   @Override
   public void onDisplayStateChanged(boolean displayOn) {
-    final boolean preDisplayOn = defaultDisplayOn;
+    final boolean previous = defaultDisplayOn;
     defaultDisplayOn = displayOn;
-    if (!displayOn) {
-      if (!isDeviceInteractive()) {
-        announcedForCurrentWake = false;
-      }
+    if (!monitoring || !TalkBackService.isServiceActive()) {
       return;
     }
-    if (shouldAnnounceForDisplayOn(
-        defaultDisplayOn, preDisplayOn, isDeviceInteractive(), announcedForCurrentWake)) {
-      announcedForCurrentWake = true;
-      // When the display turns on while interactive (e.g., lockscreen or unlock, not AOD
-      // fingerprint touch), announce the current time and status when phone is idle.
-      speakForDisplayOn(EVENT_ID_UNTRACKED);
+    boolean interactive = isDeviceInteractive();
+    if (!displayOn && !interactive && !locked) {
+      resetWake(false);
+      return;
+    }
+    if (displayOn && interactive) {
+      enterInteractiveState();
+      if (shouldAnnounceForDisplayOn(displayOn, previous, interactive, wake.reserved())) {
+        speakForDisplayOn(EVENT_ID_UNTRACKED);
+      }
     }
   }
+
+  private boolean readDefaultDisplay() {
+    DisplayManager displays = service.getSystemService(DisplayManager.class);
+    Display display = displays == null ? null : displays.getDisplay(Display.DEFAULT_DISPLAY);
+    return display == null ? defaultDisplayOn : display.getState() == Display.STATE_ON;
+  }
+
+  private void enterInteractiveState() {
+    isInteractive = true;
+    locked = false;
+    if (offSpeech != null) {
+      cancelAnnouncement(offSpeech);
+      offSpeech = null;
+    }
+  }
+
+  private void tryInteractiveWake(EventId eventId) {
+    if (!monitoring || !TalkBackService.isServiceActive() || !isDeviceInteractive()) {
+      return;
+    }
+    enterInteractiveState();
+    defaultDisplayOn = readDefaultDisplay();
+    if (shouldAnnounceForScreenOn(defaultDisplayOn, wake.reserved())) {
+      speakForDisplayOn(eventId);
+    }
+  }
+
+  private void resetWake(boolean consumed) {
+    transition++;
+    mainHandler.removeCallbacks(recheckDisplay);
+    wake.reset(consumed);
+    lastScreenOnTimeAnnouncementUptimeMs = -1L;
+    cancelAnnouncement(wakeSpeech);
+    wakeSpeech = null;
+  }
+
+  private void cancelAnnouncement(@Nullable UtteranceCompleteRunnable action) {
+    if (action != null && service.getSpeechController() != null) {
+      service.getSpeechController().cancelScreenAnnouncement(action);
+    }
+  }
+
 
   private boolean isDeviceInteractive() {
     PowerManager powerManager = (PowerManager) service.getSystemService(Context.POWER_SERVICE);
@@ -253,7 +365,7 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
     // noinspection deprecation
     isInteractive =
         ((PowerManager) service.getSystemService(Context.POWER_SERVICE)).isInteractive();
-    announcedForCurrentWake = isInteractive;
+    wake.reset(isInteractive);
     isWatch = FormFactorUtils.isAndroidWear();
     executor = Executors.newSingleThreadExecutor();
   }
@@ -268,7 +380,7 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
   }
 
   public void stopMonitoring(Context context) {
-    mainHandler.removeCallbacksAndMessages(null);
+    clearAnnouncements();
     if (monitoring) {
       monitoring = false;
       context.unregisterReceiver(this);
@@ -276,9 +388,16 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
     }
   }
 
+  private void clearAnnouncements() {
+    resetWake(true);
+    cancelAnnouncement(offSpeech);
+    offSpeech = null;
+    mainHandler.removeCallbacksAndMessages(null);
+  }
+
   public void shutdown() {
     executor.shutdownNow();
-    mainHandler.removeCallbacksAndMessages(null);
+    clearAnnouncements();
   }
 
   public void clearListeners() {
@@ -304,7 +423,9 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
           handleRingerModeChanged(
               intent.getIntExtra(AudioManager.EXTRA_RINGER_MODE, AudioManager.RINGER_MODE_NORMAL));
       case Intent.ACTION_SCREEN_ON -> {
-        isInteractive = true;
+        if (isDeviceInteractive()) {
+          enterInteractiveState();
+        }
         service.onTouchExplorationScreenChanged(true);
         AudioDeviceRouter router = AudioDeviceRouter.getInstance();
         if (router != null) {
@@ -314,8 +435,12 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
         handleScreenOn(eventId);
       }
       case Intent.ACTION_SCREEN_OFF -> {
+        if (locked || isDeviceInteractive()) {
+          return;
+        }
+        locked = true;
         isInteractive = false;
-        announcedForCurrentWake = false;
+        resetWake(false);
         service.onTouchExplorationScreenChanged(false);
         VolumeKeyManager.reset();
         AudioDeviceRouter router = AudioDeviceRouter.getInstance();
@@ -326,6 +451,13 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
         handleScreenOff(eventId);
       }
       case Intent.ACTION_USER_PRESENT -> {
+        enterInteractiveState();
+        if (wake.hasStarted()) {
+          mainHandler.removeCallbacks(recheckDisplay);
+          lastScreenOnTimeAnnouncementUptimeMs = -1L;
+        } else {
+          resetWake(true);
+        }
         LauncherBadgeReceiver.notifyLauncher(service);
         AudioDeviceRouter router = AudioDeviceRouter.getInstance();
         if (router != null) {
@@ -341,11 +473,13 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
     // noinspection deprecation
     isInteractive =
         ((PowerManager) service.getSystemService(Context.POWER_SERVICE)).isInteractive();
-    announcedForCurrentWake = isInteractive;
+    locked = !isInteractive;
+    defaultDisplayOn = readDefaultDisplay();
+    resetWake(isInteractive);
   }
 
   public boolean isInteractive() {
-    return isInteractive;
+    return isInteractive || (defaultDisplayOn && isDeviceInteractive());
   }
 
   /**
@@ -396,85 +530,83 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
     }
   }
 
-  private void handleScreenOffInBackgroundThread(EventId eventId) {
-    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(service);
-    final SpannableStringBuilder ttsText = new SpannableStringBuilder();
-    if (ScreenAnnouncementSettings.isOn(prefs, ScreenAnnouncementSettings.SAY_SCREEN_OFF)) {
-      ttsText.append(service.getString(R.string.value_screen_off));
+  enum LockPolicy {
+    CONTINUE, FINISH_CURRENT, STOP
+  }
+
+  static LockPolicy lockPolicy(boolean continueReading, boolean speaking, boolean announce) {
+    if (continueReading && speaking) {
+      return LockPolicy.CONTINUE;
     }
-    // Only announce ringer state if we're not in a call.
+    return speaking && announce ? LockPolicy.FINISH_CURRENT : LockPolicy.STOP;
+  }
+
+  private void announceScreenOff(EventId eventId) {
+    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(service);
+    boolean announce =
+        !isWatch && ScreenAnnouncementSettings.isOn(prefs, ScreenAnnouncementSettings.SAY_SCREEN_OFF);
+    boolean speaking =
+        service.getSpeechController() != null && service.getSpeechController().isSpeaking();
+    LockPolicy policy =
+        lockPolicy(
+            ScreenAnnouncementSettings.isOn(prefs, ScreenAnnouncementSettings.CONTINUE_READING),
+            speaking, announce);
+    switch (policy) {
+      case STOP -> service.clearQueues();
+      case FINISH_CURRENT -> service.finishCurrentSpeechOnLock();
+      case CONTINUE -> {}
+    }
+    if (isWatch) {
+      return;
+    }
+    SpannableStringBuilder text = new SpannableStringBuilder();
+    if (announce) {
+      text.append(service.getString(R.string.value_screen_off));
+    }
     if (isIdle()
         && ScreenAnnouncementSettings.isOn(prefs, ScreenAnnouncementSettings.SCREEN_OFF_RINGER)) {
-      appendRingerStateAnnouncement(ttsText);
+      appendRingerStateAnnouncement(text);
     }
-
-    // Speak "screen off".
-    // REFERTO: Do not have any screen off message and any chime for Android Wear.
-    Feedback.Part.@Nullable Builder feedback = null;
-    if (!isWatch) {
-      // Uninterruptible, so that the lock screen or always-on display appearing right after the
-      // screen turns off does not cut the announcement off.
-      SpeakOptions speakOptions =
+    if (text.length() > 0) {
+      int epoch = transition;
+      offSpeech = status -> {
+        if (epoch == transition) {
+          offSpeech = null;
+        }
+      };
+      SpeakOptions options =
           SpeakOptions.create()
-              .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT_AND_UNINTERRUPTIBLE_BY_NEW_SPEECH)
-              .setFlags(FeedbackItem.FLAG_NO_HISTORY);
-      final float volume;
-      if (ringerMode == AudioManager.RINGER_MODE_NORMAL) {
-        // Gets the volume of Backtalk's sounds, which use the speech volume.
-        final float talkbackVolume =
-            getStreamVolume(FailoverTextToSpeech.getSpeechAudioStream(service));
-        if ((talkbackVolume > 0)
-            && (audioManager.isWiredHeadsetOn() || audioManager.isBluetoothA2dpOn())) {
-          // TODO: refactor the following lines.
-          // Play the ringer beep on the default (music) stream to avoid
-          // issues with ringer audio (e.g. no speech on ICS and
-          // interruption of music on JB). Adjust playback volume to
-          // compensate for music volume.
-          final float ringVolume = getStreamVolume(AudioManager.STREAM_RING);
-          volume = Math.min(1.0f, (ringVolume / talkbackVolume));
-        } else {
-          volume = 1.0f;
-        }
-        // Normally we'll play the volume beep on the ring stream.
-        feedback = Feedback.part().setSound(Feedback.Sound.create(R.raw.screen_off, 1.0f, volume));
-        if (ttsText.length() > 0) {
-          feedback.speech(ttsText, speakOptions);
-        }
-      } else if (ttsText.length() > 0) {
-        feedback = Feedback.speech(ttsText, speakOptions);
-      }
+              .setQueueMode(SpeechController.QUEUE_MODE_UNINTERRUPTIBLE_BY_NEW_SPEECH)
+              .setFlags(FeedbackItem.FLAG_NO_HISTORY
+                  | FeedbackItem.FLAG_SCREEN_OFF
+                  | FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP
+                  | FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_AUDIO_PLAYBACK_ACTIVE)
+              .setCompletedAction(offSpeech);
+      pipeline.returnFeedback(eventId, Feedback.speech(text, options));
     }
+    if (!speaking && ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+      int epoch = transition;
+      executor.execute(() -> playLockSound(eventId, epoch));
+    }
+  }
 
-    // The rest uses the speech queue and the event queues, which only the main thread may use.
-    final Feedback.Part.@Nullable Builder screenOffFeedback = feedback;
+  @SuppressWarnings("deprecation")
+  private void playLockSound(EventId eventId, int epoch) {
+    float speechVolume = getStreamVolume(FailoverTextToSpeech.getSpeechAudioStream(service));
+    float volume =
+        speechVolume > 0 && (audioManager.isWiredHeadsetOn() || audioManager.isBluetoothA2dpOn())
+            ? Math.min(1.0f, getStreamVolume(AudioManager.STREAM_RING) / speechVolume)
+            : 1.0f;
     mainHandler.post(
         () -> {
-          if (isInteractive || !monitoring || !TalkBackService.isServiceActive()) {
-            return;
-          }
-          // Always reset the television remote mode to the standard (navigate) mode on screen off.
-          if (televisionNavigationController != null) {
-            televisionNavigationController.resetToNavigateMode();
-          }
-
-          boolean continueReading =
-              prefs.getBoolean("pref_continue_reading_screen_off", false)
-                  && service.getSpeechController() != null
-                  && service.getSpeechController().isSpeaking();
-          if (continueReading) {
-            // Keep active reading speech playing across screen lock without interrupting or
-            // speaking "screen off" over it.
-            return;
-          }
-
-          // Stop queued speech and events. AccessibilityEventProcessor will block new events.
-          service.clearQueues();
-
-          if (screenOffFeedback != null) {
-            pipeline.returnFeedback(eventId, screenOffFeedback);
+          if (epoch == transition && monitoring && !isInteractive && !isDeviceInteractive()
+              && TalkBackService.isServiceActive()) {
+            pipeline.returnFeedback(eventId,
+                Feedback.part().setSound(Feedback.Sound.create(R.raw.screen_off, 1.0f, volume)));
           }
         });
   }
+
 
   /** Handles when the screen is turned off. Announces "screen off". */
   @SuppressWarnings("deprecation")
@@ -494,15 +626,19 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
       }
     }
 
-    // Move non-ui tasks to background thread
-    executor.execute(() -> handleScreenOffInBackgroundThread(eventId));
+    if (televisionNavigationController != null) {
+      televisionNavigationController.resetToNavigateMode();
+    }
+    announceScreenOff(eventId);
   }
 
   /** Handles when the screen is interactive. */
   private void handleScreenOn(EventId eventId) {
-    if (shouldAnnounceForScreenOn(defaultDisplayOn, announcedForCurrentWake)) {
-      announcedForCurrentWake = true;
-      speakForDisplayOn(eventId);
+    tryInteractiveWake(eventId);
+    if (!wake.reserved() && (!isDeviceInteractive() || !defaultDisplayOn)) {
+      mainHandler.removeCallbacks(recheckDisplay);
+      mainHandler.postDelayed(recheckDisplay, 80L);
+      mainHandler.postDelayed(recheckDisplay, 300L);
     }
     if (!isWatch && ringerMode == AudioManager.RINGER_MODE_NORMAL) {
       final float volume;
@@ -530,35 +666,63 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
    * Handles when the display is turned on. Announces the current time and the current ringer state
    * when phone is idle.
    */
+  @SuppressWarnings("deprecation")
   private void speakForDisplayOn(EventId eventId) {
-    final SpannableStringBuilder ttsText = new SpannableStringBuilder();
-
-    if (isIdle()) {
-      // Need the old version to support version older than JB_MR1
-      // noinspection deprecation
-      if (Settings.Secure.getInt(
-              service.getContentResolver(), Settings.Secure.DEVICE_PROVISIONED, 0)
-          != 0) {
-        appendCurrentTimeAnnouncementIfNeeded(ttsText);
-        appendStatusAnnouncement(ttsText);
-      } else {
-        // Device is not ready, just speak screen on
-        ttsText.append(service.getString(R.string.value_screen_on));
-      }
+    if (!monitoring || !TalkBackService.isServiceActive() || !isIdle() || wake.reserved()) {
+      return;
+    }
+    SpannableStringBuilder text = new SpannableStringBuilder();
+    boolean hasTime;
+    if (Settings.Secure.getInt(
+            service.getContentResolver(), Settings.Secure.DEVICE_PROVISIONED, 0)
+        != 0) {
+      appendCurrentTimeAnnouncementIfNeeded(text);
+      hasTime = text.length() > 0;
+      appendStatusAnnouncement(text);
+    } else {
+      text.append(service.getString(R.string.value_screen_on));
+      hasTime = false;
+    }
+    if (text.length() == 0) {
+      return;
     }
 
-    SpeakOptions speakOptions =
+    int ticket = wake.request();
+    wakeSpeech = status -> {
+      if (wake.fail(ticket, status == SpeechController.STATUS_ERROR)) {
+        mainHandler.postDelayed(recheckDisplay, 120L);
+      }
+    };
+    SpeakOptions options =
         SpeakOptions.create()
-            // Uses QUEUE_MODE_UNINTERRUPTIBLE_BY_NEW_SPEECH so that time announcement does not
-            // interrupt DeviceUnlocked speech and REFERTO won't be interrupted by the
-            // following selected text.
             .setQueueMode(SpeechController.QUEUE_MODE_GLOBALLY_UNINTERRUPTED)
             .setFlags(
                 FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_AUDIO_PLAYBACK_ACTIVE
                     | FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP
-                    | FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME);
+                    | FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)
+            .setStartingAction(
+                () -> {
+                  if (wake.start(ticket, hasTime, SystemClock.uptimeMillis())) {
+                    lastScreenOnTimeAnnouncementUptimeMs = wake.clockStartedAt();
+                  }
+                })
+            .setCompletedAction(wakeSpeech);
 
-    pipeline.returnFeedback(eventId, Feedback.speech(ttsText, speakOptions));
+    if (!pipeline.returnFeedback(eventId, Feedback.speech(text, options))) {
+      if (wake.fail(ticket, true)) {
+        mainHandler.postDelayed(recheckDisplay, 120L);
+      }
+      return;
+    }
+    mainHandler.postDelayed(
+        () -> {
+          if (wake.awaiting(ticket)) {
+            wake.fail(ticket, false);
+            cancelAnnouncement(wakeSpeech);
+            wakeSpeech = null;
+          }
+        },
+        2000L);
   }
 
   /**
@@ -613,6 +777,9 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
     }
 
     final String currentTime = DateTimeUtils.getCurrentTime(service, timeFormat);
+    if (TextUtils.isEmpty(currentTime)) {
+      return;
+    }
     // While the stopwatch runs, how long it has run is said in place of the time alone.
     String elapsed = Stopwatch.elapsedText(service);
     if (elapsed != null) {
@@ -621,7 +788,6 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
     } else {
       StringBuilderUtils.appendWithSeparator(builder, currentTime);
     }
-    lastScreenOnTimeAnnouncementUptimeMs = SystemClock.uptimeMillis();
   }
 
   /**

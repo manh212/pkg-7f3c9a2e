@@ -161,6 +161,7 @@ public class SpeechControllerImpl implements SpeechController {
   static final String SPEECH_PARAM_NATIVE_PLAYBACK = "sandfly.nativePlayback";
   private static final long BILINGUAL_PAUSE_MS = 750;
   private long bilingualInterruptionGeneration;
+  private long screenSpeechGeneration;
   private final Set<Object> externalSpeech = new HashSet<>();
   private final Set<Object> blockingExternalSpeech = new HashSet<>();
   private boolean keepScreenOnWhileSpeaking;
@@ -1626,13 +1627,17 @@ public class SpeechControllerImpl implements SpeechController {
     @Nullable SpeechHold hold = speechHold;
     if (hold != null && !fromScript && !released && !TextUtils.isEmpty(text)) {
       @Nullable Bundle heldParams = speechParams;
+      long screenGeneration = screenSpeechGeneration;
       boolean held =
           hold.hold(
               text,
               queueMode,
               flags,
               heldText -> {
-                if (heldText == null) {
+                if (heldText == null
+                    || (screenGeneration != screenSpeechGeneration
+                        && (flags & (FeedbackItem.FLAG_SCREEN_OFF
+                            | FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)) != 0)) {
                   if (completedAction != null) {
                     completedAction.run(STATUS_INTERRUPTED);
                   }
@@ -1948,7 +1953,9 @@ public class SpeechControllerImpl implements SpeechController {
       }
       return;
     }
-    if (item.getUtteranceGroup() != UTTERANCE_GROUP_KEYBOARD
+    boolean screenTransition = item.hasFlag(FeedbackItem.FLAG_SCREEN_OFF)
+        || item.hasFlag(FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME);
+    if (!screenTransition && item.getUtteranceGroup() != UTTERANCE_GROUP_KEYBOARD
         && failoverTts.isAlwaysInterruptSpeechOn()) {
       queueMode |= QUEUE_MODE_BIT_INTERRUPT;
     }
@@ -1988,7 +1995,7 @@ public class SpeechControllerImpl implements SpeechController {
             && sinceLastGuardMs <= RAPID_BOUNCE_DUPLICATE_GUARD_MS;
     if ((item.hasFlag(FeedbackItem.FLAG_SKIP_DUPLICATE)
             && (hasItemOnQueueOrSpeaking(item, expectedUtteranceId) || recentDuplicate))
-        || rapidBounceDuplicate) {
+        || (rapidBounceDuplicate && !screenTransition)) {
       Iterator<UtteranceCompleteAction> iterator = mUtteranceCompleteActions.iterator();
       while (iterator.hasNext()) {
         UtteranceCompleteAction utteranceCompleteAction = iterator.next();
@@ -2107,7 +2114,9 @@ public class SpeechControllerImpl implements SpeechController {
       }
     }
     Performance.getInstance().onFeedbackComposed(item.getEventId(), item.getFirstSpokenText());
-    if (item.hasFlag(FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)) {
+    if (item.hasFlag(FeedbackItem.FLAG_SCREEN_OFF)) {
+      feedbackQueue.add(0, item);
+    } else if (item.hasFlag(FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)) {
       feedbackQueue.add(0, item);
       if (currentFeedbackItem != null && !currentFeedbackItem.isGloballyUninterruptible()) {
         feedbackQueue.add(1, currentFeedbackItem);
@@ -2309,7 +2318,9 @@ public class SpeechControllerImpl implements SpeechController {
     }
     speechWaits.remove(item);
     Performance.getInstance().onNavigationInterrupted(item.getUtteranceId());
-    if (item.getUtteranceGroup() == UTTERANCE_GROUP_KEYBOARD && !item.getUtteranceId().isEmpty()) {
+    if ((item.getUtteranceGroup() == UTTERANCE_GROUP_KEYBOARD
+            || item.hasFlag(FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME))
+        && !item.getUtteranceId().isEmpty()) {
       int utteranceIndex = parseUtteranceId(item.getUtteranceId());
       mUtteranceStartActions.removeIf(action -> action.utteranceIndex == utteranceIndex);
     }
@@ -2576,6 +2587,22 @@ public class SpeechControllerImpl implements SpeechController {
       return;
     }
     stopCurrentItem();
+  }
+
+  public void discardQueuedSpeechOnLock() {
+    List<FeedbackItem> removed;
+    synchronized (feedbackQueue) {
+      removed = new ArrayList<>(feedbackQueue);
+      feedbackQueue.clear();
+    }
+    for (FeedbackItem item : removed) {
+      notifyItemInterrupted(item);
+    }
+  }
+
+  public void cancelScreenAnnouncement(UtteranceCompleteRunnable action) {
+    screenSpeechGeneration++;
+    stopItem(action);
   }
 
   /**

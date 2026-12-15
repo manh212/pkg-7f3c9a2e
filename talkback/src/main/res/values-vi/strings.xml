@@ -26,7 +26,7 @@
   <string name="value_ringer_vibrate">Chuông rung.</string>
   <string name="value_ringer_silent">Chuông im lặng.</string>
   <string name="value_screen_on">Màn hình bật.</string>
-  <string name="value_screen_off">Màn hình tắt.</string>
+  <string name="value_screen_off">Đã tắt màn hình</string>
   <string name="value_device_unlocked">Đã mở khóa thiết bị.</string>
   <string name="title_pref_speech_volume">Âm lượng giọng nói</string>
   <string name="title_pref_verbose_scroll_announcement">Luôn đọc số mục trong danh sách</string>

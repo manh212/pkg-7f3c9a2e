@@ -113,6 +113,7 @@ public class FeedbackItem {
 
   public static final int FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP = 0x20000;
   public static final int FLAG_PRIORITY_SCREEN_ON_TIME = 0x40000;
+  public static final int FLAG_SCREEN_OFF = 0x80000;
 
   /** Unique ID defining this generated feedback */
   private String mUtteranceId = "";
@@ -496,6 +497,7 @@ public class FeedbackItem {
       case FLAG_RATE_IS_ABSOLUTE -> "FLAG_RATE_IS_ABSOLUTE";
       case FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP -> "FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP";
       case FLAG_PRIORITY_SCREEN_ON_TIME -> "FLAG_PRIORITY_SCREEN_ON_TIME";
+      case FLAG_SCREEN_OFF -> "FLAG_SCREEN_OFF";
       default -> null;
     };
   }

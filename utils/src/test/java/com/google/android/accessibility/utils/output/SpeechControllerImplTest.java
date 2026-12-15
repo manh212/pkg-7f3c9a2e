@@ -862,4 +862,73 @@ public class SpeechControllerImplTest {
         0, null, trackedNavigation());
     assertEquals(List.of("protected utterance"), failoverTts.spokenTexts);
   }
+
+  private void completeItem(SpeechControllerImpl controller, int index) throws Exception {
+    var complete = SpeechControllerImpl.class.getDeclaredMethod(
+        "onFragmentCompleted", String.class, boolean.class, boolean.class, boolean.class);
+    complete.setAccessible(true);
+    complete.invoke(controller, "talkback_" + index, true, true, true);
+  }
+
+  private SpeechController.UtteranceCompleteRunnable announceLock(SpeechControllerImpl controller) {
+    SpeechController.UtteranceCompleteRunnable done = status -> {};
+    controller.speak(
+        "screen off",
+        Performance.EVENT_ID_UNTRACKED,
+        SpeechController.SpeakOptions.create()
+            .setFlags(FeedbackItem.FLAG_SCREEN_OFF | FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP)
+            .setQueueMode(SpeechController.QUEUE_MODE_UNINTERRUPTIBLE_BY_NEW_SPEECH)
+            .setCompletedAction(done));
+    return done;
+  }
+
+  @Test
+  public void lockFinishesCurrentThenAnnouncesThenContinues() throws Exception {
+    speak(speechController, "current", SpeechController.QUEUE_MODE_QUEUE);
+    speak(speechController, "next", SpeechController.QUEUE_MODE_QUEUE);
+    announceLock(speechController);
+    assertEquals(List.of("current"), failoverTts.spokenTexts);
+    completeItem(speechController, 0);
+    assertEquals(List.of("current", "screen off"), failoverTts.spokenTexts);
+    completeItem(speechController, 1);
+    assertEquals(List.of("current", "screen off", "next"), failoverTts.spokenTexts);
+  }
+
+  @Test
+  public void lockWithoutContinuationDropsOnlyWaitingItemsBeforeAnnouncement() throws Exception {
+    speak(speechController, "current", SpeechController.QUEUE_MODE_QUEUE);
+    speak(speechController, "next", SpeechController.QUEUE_MODE_QUEUE);
+    speechController.discardQueuedSpeechOnLock();
+    announceLock(speechController);
+    assertEquals(List.of("current"), failoverTts.spokenTexts);
+    completeItem(speechController, 0);
+    completeItem(speechController, 1);
+    assertEquals(List.of("current", "screen off"), failoverTts.spokenTexts);
+  }
+
+  @Test
+  public void lockNeverInterruptsEvenWhenAlwaysInterruptIsEnabled() throws Exception {
+    SpeechControllerImpl controller = controllerWithAlwaysInterrupt(true);
+    speak(controller, "current", SpeechController.QUEUE_MODE_QUEUE);
+    announceLock(controller);
+    assertEquals(List.of("current"), activeTts.spokenTexts);
+    completeItem(controller, 0);
+    assertEquals(List.of("current", "screen off"), activeTts.spokenTexts);
+  }
+
+  @Test
+  public void lockWhenIdleSpeaksImmediately() {
+    announceLock(speechController);
+    assertEquals(List.of("screen off"), failoverTts.spokenTexts);
+  }
+
+  @Test
+  public void fastWakeRemovesOnlyThePendingLockAnnouncement() throws Exception {
+    speak(speechController, "current", SpeechController.QUEUE_MODE_QUEUE);
+    speak(speechController, "next", SpeechController.QUEUE_MODE_QUEUE);
+    var off = announceLock(speechController);
+    speechController.cancelScreenAnnouncement(off);
+    completeItem(speechController, 0);
+    assertEquals(List.of("current", "next"), failoverTts.spokenTexts);
+  }
 }
