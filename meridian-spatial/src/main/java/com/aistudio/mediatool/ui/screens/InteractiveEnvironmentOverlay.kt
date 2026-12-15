@@ -192,8 +192,12 @@ private enum class SpeakerControlItem(val titleVi: String) {
  * - Swipe Down then Left (↓←) or 2-finger double tap: Return directly to the room.
  */
 @Composable
-fun InteractiveEnvironmentOverlay(
+internal fun InteractiveEnvironmentOverlay(
     preset: SavedEnvironmentPreset,
+    song: RoomSong?,
+    onSongChosen: (Uri, String) -> Unit,
+    onSongPosition: (String, Long, Boolean) -> Unit,
+    eqForPreset: (HeadphoneEqPreset) -> HeadphoneEqProfile,
     sofaHrtfPath: String? = null,
     headphoneEq: HeadphoneEqProfile? = null,
     headphoneEqPreset: HeadphoneEqPreset = HeadphoneEqPreset.OFF,
@@ -201,7 +205,7 @@ fun InteractiveEnvironmentOverlay(
     exportFormat: com.aistudio.mediatool.core.spatial.SoundstageExportFormat = com.aistudio.mediatool.core.spatial.SoundstageExportFormat.DEFAULT,
     onSofaHrtfChanged: (String?) -> Unit = {},
     onHeadphoneEqPresetChanged: (HeadphoneEqPreset) -> Unit = {},
-    onExit: () -> Unit,
+    onClose: () -> Unit,
     hrtfLabel: String? = null,
     onExportReady: (String) -> Unit = {},
 ) {
@@ -218,6 +222,14 @@ fun InteractiveEnvironmentOverlay(
     val savedRoomSettings = remember { EnvironmentRoomPreferences.load(context) }
     val engineLoad = remember(safePreset.id) {
         mutableStateOf<Result<EnvironmentAudioPlayer>?>(null)
+    }
+    val session = remember(engineLoad) { RoomSongSession(song) }
+    DisposableEffect(session, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) session.pause()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(engineLoad) {
         var owned: EnvironmentAudioPlayer? = null
@@ -252,7 +264,7 @@ fun InteractiveEnvironmentOverlay(
     val engineResult = engineLoad.value
     val player = engineResult?.getOrNull()
     if (player == null) {
-        Dialog(onDismissRequest = onExit) {
+        Dialog(onDismissRequest = onClose) {
             Surface(shape = MaterialTheme.shapes.large) {
                 Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -265,11 +277,23 @@ fun InteractiveEnvironmentOverlay(
                     } else {
                         Text(engineResult.exceptionOrNull()?.message ?: "Hãy giải phóng bộ nhớ rồi thử lại.")
                     }
-                    TextButton(onClick = onExit) { Text(if (engineResult == null) "Hủy" else "Đóng") }
+                    TextButton(onClick = onClose) { Text(if (engineResult == null) "Hủy" else "Đóng") }
                 }
             }
         }
         return
+    }
+    val onExit: () -> Unit = {
+        val first = player.placedDevices.value.firstOrNull()
+        val source = session.song
+        if (source != null && first != null) {
+            player.getDeviceTimeSeconds(first.id)?.let { (seconds, _) ->
+                onSongPosition(source.uriText, (seconds * 1000.0).toLong(), player.isPlaying.value)
+            }
+        }
+        session.pause()
+        player.pauseAll()
+        onClose()
     }
     val initialHrtfLabel = if (!HrtfSelection.isFile(sofaHrtfPath)) "Steam Audio mặc định"
         else hrtfLabel ?: "SOFA cá nhân"
@@ -520,7 +544,12 @@ fun InteractiveEnvironmentOverlay(
         }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE -> headTracker.stop()
+                Lifecycle.Event.ON_PAUSE -> {
+                    headTracker.stop()
+                    player.pauseAll()
+                    pendingTapJob?.cancel()
+                    tts.stop()
+                }
                 Lifecycle.Event.ON_RESUME -> if (headTrackingEnabled) headTracker.start()
                 else -> Unit
             }
@@ -555,6 +584,34 @@ fun InteractiveEnvironmentOverlay(
         }
     }
 
+    fun alignSong(uri: Uri, name: String, devices: List<EnvironmentAudioPlayer.PlacedAudioDevice>) {
+        val source = RoomSong.from(uri.toString(), name, 0L, false) ?: return
+        if (session.accept(source)) onSongChosen(uri, name)
+        val current = session.song ?: return
+        if (current.uriText != source.uriText) return
+        val previous = player.placedDevices.value.firstOrNull { item -> devices.none { it.id == item.id } }
+        val position = previous?.let { player.getDeviceTimeSeconds(it.id)?.first } ?: (current.positionMs / 1000f)
+        val first = devices.first()
+        if (position > 0f && position < first.durationSeconds) player.seekDeviceBySeconds(first.id, position)
+        val foreground = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+            !touchExplorationEnabled && !isExporting && !isSwitchingQuality
+        if (previous == null) {
+            if (session.resumeOnce() && foreground) player.toggleDevicePlayback(first.id)
+        } else if (player.isPlaying.value && foreground) {
+            player.toggleDevicePlayback(first.id)
+        } else if (previous.isPlaying) {
+            session.joinOnResume(first.id)
+        }
+    }
+
+    LaunchedEffect(isPlaying) {
+        if (isPlaying && player.isPlaying.value && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            session.pending().forEach { id ->
+                if (player.placedDevices.value.any { it.id == id && !it.isPlaying }) player.toggleDevicePlayback(id)
+            }
+        }
+    }
+
     fun loadSelectedAudioFile(uri: Uri, displayName: String, asStereoPair: Boolean) {
         if (isLoadingDevice) return
         val pos = effectiveListenerPose()
@@ -572,6 +629,7 @@ fun InteractiveEnvironmentOverlay(
                     autoPlay = false,
                 )
                 result.onSuccess { (devL, devR) ->
+                    alignSong(uri, displayName, listOf(devL, devR))
                     vibrate(45L, 200)
                     player.play3dDeviceCue(devL.x, devL.y, devL.z, isPickup = false)
                     speak("Đã đặt cặp Stereo ${devL.slotIndex + 1} và ${devR.slotIndex + 1}.")
@@ -594,16 +652,25 @@ fun InteractiveEnvironmentOverlay(
                     yawDeg = speakerYaw,
                 )
                 result.onSuccess { dev ->
+                    alignSong(uri, displayName, listOf(dev))
                     vibrate(45L, 200)
                     player.play3dDeviceCue(dev.x, dev.y, dev.z, isPickup = false)
                     speak("Đã đặt loa ${dev.slotIndex + 1}.")
                 }.onFailure { err ->
                     vibrate(90L, 255)
                     sfx.playLimitError()
-                    speak(err.message ?: "Không nạp được tệp âm thanh.")
+                    session.failed(player.placedDevices.value.isEmpty())
+                    val error = err.message ?: "Không nạp được tệp âm thanh."
+                    if (ttsReady) speak(error) else Toast.makeText(context, error, Toast.LENGTH_LONG).show()
                 }
             }
             } finally { isLoadingDevice = false }
+        }
+    }
+
+    LaunchedEffect(player, touchExplorationEnabled) {
+        session.takeSeed(!touchExplorationEnabled && !isLoadingDevice, player.placedDevices.value.isEmpty())?.let { source ->
+            loadSelectedAudioFile(Uri.parse(source.uriText), source.label, asStereoPair = false)
         }
     }
 
@@ -907,7 +974,7 @@ fun InteractiveEnvironmentOverlay(
                 }
                 val curIdx = available.indexOf(activeEqPreset).coerceAtLeast(0)
                 val nextPreset = available[(curIdx + if (isUp) 1 else available.size - 1) % available.size]
-                val profile = HeadphoneEqParser.resolve(nextPreset, customEqPath)
+                val profile = eqForPreset(nextPreset)
                 player.updateHeadphoneEq(profile)
                 activeEqPreset = nextPreset
                 activeEqProfile = profile
@@ -1764,6 +1831,8 @@ fun InteractiveEnvironmentOverlay(
                     vibrate(80L, 240)
                     sfx.playLimitError()
                     speak("Đã đủ ${EnvironmentAudioPlayer.MAX_DEVICES} loa.")
+                } else if (session.song != null) {
+                    session.song?.let { promptOrAddAudioFile(Uri.parse(it.uriText), it.label) }
                 } else if (EnvironmentFileBrowser.hasAudioStoragePermission(context)) {
                     vibrate(35L, 160)
                     sfx.playMenuOpen()

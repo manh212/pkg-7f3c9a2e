@@ -36,11 +36,23 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         /** Registry identity shared with the Music plugin, including the pinned weight digests. */
         @JvmStatic fun spatialContract(): String = "meridian-spatial/v1:5581135300e51288fa08d23e49cbeb5a81fcc13184f53008a9dfda7453260254"
         @JvmStatic fun initialize(context: Context) = MmOriginalSpatial.initialize(context)
+
+        /** Optional capability; an older MPK remains compatible with the model contract above. */
+        @JvmStatic fun resetSoundstageControls(context: Context) {
+            val current = loadSpatialSelection(context)
+            SoundstagePreferences.save(context, SoundstageConfig(
+                enabled = false,
+                customEqPath = current.customEqPath,
+                preferredStemModelId = current.preferredStemModelId,
+                exportFormat = current.exportFormat,
+                autoPlayOnSelect = current.autoPlayOnSelect,
+            ))
+        }
     }
 
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
-    private val config = loadSpatialSelection(appContext)
+    private val config = loadSpatialSelection(appContext).musicOutputConfig()
     private val ready = CountDownLatch(1)
     @Volatile private var failure: IOException? = null
     @Volatile private var released = false
@@ -173,7 +185,7 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     }
     override fun start() {
         check(!released && !cancelled && failure == null && ready.count == 0L)
-        if (config.mode != SoundstageMode.BRIR_ROOM && config.motionMode == SoundstageMotionMode.HEAD_TRACKING)
+        if (config.enabled && config.mode != SoundstageMode.BRIR_ROOM && config.motionMode == SoundstageMotionMode.HEAD_TRACKING)
             tracker.start()
         engine.play()
     }

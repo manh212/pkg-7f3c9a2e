@@ -112,3 +112,21 @@ Steam Audio is stored losslessly compressed as distribution/libphonon.so.xz.
 This is the same pinned input as in meridian-data. Gradle runs the offline
 prepare_steam.py before the native build; run it manually before standalone
 CMake, ORIGINAL.sha256 verification or packaging the relink companion.
+
+## Meridian's manual EQ controls
+
+Meridian adds a ten-band manual profile using the existing MediaTool parametric
+filter bank. The original parser, factory coefficients, JNI signal-processing
+algorithms, and AI model registry are not changed. The native bank accepts
+twelve filters: ten manual or ten AutoEQ filters, plus existing bass/treble
+shelves. Choosing a factory preset or AutoEQ disables manual EQ without erasing
+the last ten gains. All compatible preview and export paths resolve one profile.
+The standard player applies it to unrendered local files, even with 3D off.
+A completed scene render is not processed with the EQ and transport a second time.
+Network / legacy decoders do not receive the profile. Pitch and speed use the
+original independent Media3/AudioTrack parameters on the compatible path.
+
+ORIGINAL.sha256 still records the upstream inputs. Meridian changes the
+configuration, preview and render routing files to pass the manual profile
+through; this is not byte-for-byte parity for those files. Kit weights and the
+core native filter implementation should still match the recorded inputs.

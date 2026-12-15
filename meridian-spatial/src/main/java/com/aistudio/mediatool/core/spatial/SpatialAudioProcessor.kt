@@ -82,11 +82,9 @@ class SpatialAudioProcessor(
             "$rate|SOFA|${cfg.customSofaPath}|$activeInputMask"
         }
 
-    private fun eqKey(cfg: SoundstageConfig): String =
-        "${cfg.headphoneEqPreset}|${cfg.customEqPath}|${cfg.bassBoostDb}|${cfg.trebleBoostDb}"
+    private fun eqKey(cfg: SoundstageConfig): String = cfg.originalEqCacheKey
 
-    private fun resolveEq(cfg: SoundstageConfig): HeadphoneEqProfile =
-        HeadphoneEqParser.resolveWithTone(cfg.headphoneEqPreset, cfg.customEqPath, cfg.bassBoostDb, cfg.trebleBoostDb)
+    private fun resolveEq(cfg: SoundstageConfig): HeadphoneEqProfile = cfg.resolveHeadphoneEq()
 
     private fun prepareSession(cfg: SoundstageConfig, rate: Int, allowFallback: Boolean, channelMask: Int): PreparedSession {
         return try {

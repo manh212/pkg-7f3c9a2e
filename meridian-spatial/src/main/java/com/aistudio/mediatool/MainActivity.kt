@@ -60,10 +60,11 @@ abstract class MainActivity : ComponentActivity() {
         }
         val label = intent.getStringExtra("music.spatial.label")
         val position = intent.getLongExtra("music.spatial.position", 0L).coerceAtLeast(0)
+        val startInAudioControls = intent.getStringExtra("music.spatial.panel") == "audio"
         setContent {
             MediaToolTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    SpatialNavigation(source, label, position, ::finish) { output ->
+                    SpatialNavigation(source, label, position, startInAudioControls, ::finish) { output ->
                         setResult(RESULT_OK, android.content.Intent().putExtra("music.spatial.output", output))
                         finish()
                     }
@@ -90,7 +91,14 @@ abstract class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SpatialNavigation(source: Uri?, label: String?, position: Long, close: () -> Unit, playExport: (String) -> Unit) {
+private fun SpatialNavigation(
+    source: Uri?,
+    label: String?,
+    position: Long,
+    startInAudioControls: Boolean,
+    close: () -> Unit,
+    playExport: (String) -> Unit,
+) {
     val nav = rememberNavController()
     val back: () -> Unit = { if (!nav.popBackStack()) close() }
     val analyze: (Uri) -> Unit = { nav.navigate(Route.AudioAnalyzer.forSources(it)) }
@@ -107,6 +115,7 @@ private fun SpatialNavigation(source: Uri?, label: String?, position: Long, clos
                     initialLabel = if (initial) label else null,
                     initialPosition = if (initial) position else 0L,
                     onPlayExport = playExport,
+                    startInAudioControls = startInAudioControls,
                     onSourceSeeded = { page.savedStateHandle["seeded"] = true },
                     onOpenStem = { uri, name ->
                         page.savedStateHandle.set("stemUri", uri?.toString())

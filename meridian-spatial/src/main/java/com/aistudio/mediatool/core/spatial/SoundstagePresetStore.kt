@@ -24,6 +24,8 @@ data class SavedSoundstagePreset(
         autoPlayOnSelect = current.autoPlayOnSelect,
         headphoneEqPreset = current.headphoneEqPreset,
         customEqPath = current.customEqPath,
+        graphicEqEnabled = current.graphicEqEnabled,
+        graphicEqGainsDb = current.graphicEqGainsDb,
     ).normalized()
 }
 

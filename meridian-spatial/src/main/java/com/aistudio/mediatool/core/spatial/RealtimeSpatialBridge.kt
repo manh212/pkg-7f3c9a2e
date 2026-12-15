@@ -103,7 +103,7 @@ object RealtimeSpatialBridge {
         outputPcm.delete()
         val v = config.normalized()
         if (inputChannels > 2 && brirPath.isNullOrEmpty()) SpatialInputFormat.requireKnownLayout(inputChannels, channelMask)
-        val eq = HeadphoneEqParser.resolveWithTone(v.headphoneEqPreset, v.customEqPath, v.bassBoostDb, v.trebleBoostDb)
+        val eq = v.resolveHeadphoneEq()
         if (v.mode == SoundstageMode.BRIR_ROOM || !brirPath.isNullOrEmpty()) {
             require(!brirPath.isNullOrEmpty() && File(brirPath).isFile) { "Không tìm thấy BRIR đã chọn; không xuất bằng engine khác." }
         }
@@ -189,7 +189,7 @@ object RealtimeSpatialBridge {
         outputPcm.delete()
         val v = config.normalized()
         val normPoses = poses.map { it.normalized() }
-        val eq = HeadphoneEqParser.resolveWithTone(v.headphoneEqPreset, v.customEqPath, v.bassBoostDb, v.trebleBoostDb)
+        val eq = v.resolveHeadphoneEq()
         val ok = HrtfSelection.withPinned(v.customSofaPath) { nativeRenderMultiFiles(
             inputPaths = inputPcmFiles.map { it.absolutePath }.toTypedArray(),
             outputPath = outputPcm.absolutePath,

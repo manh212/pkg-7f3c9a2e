@@ -68,6 +68,7 @@ fun EnvironmentModeSection(
     selectedPresetId: String?,
     onSelectedPresetIdChange: (String?) -> Unit,
     onEnterEnvironment: (SavedEnvironmentPreset) -> Unit,
+    listeningLayout: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -147,10 +148,10 @@ fun EnvironmentModeSection(
             onClick = { showPickerDialog = true },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Môi trường (Preset): $activeLabel")
+            Text(if (listeningLayout) "Chọn phòng: $activeLabel" else "Môi trường (Preset): $activeLabel")
         }
 
-        if (activePreset != null) {
+        if (activePreset != null && !listeningLayout) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -179,7 +180,7 @@ fun EnvironmentModeSection(
             enabled = activePreset != null,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Đi vào môi trường")
+            Text(if (listeningLayout) "Mở trình tương tác 3D" else "Đi vào môi trường")
         }
     }
 

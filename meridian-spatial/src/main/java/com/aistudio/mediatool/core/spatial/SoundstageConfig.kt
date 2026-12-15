@@ -402,7 +402,13 @@ data class SoundstageConfig(
     val bassBoostDb: Float = 0.0f,
     val trebleBoostDb: Float = 0.0f,
     val layerPoses: Map<SoundstageLayer, LayerSpatialPose> = emptyMap(),
+    val graphicEqEnabled: Boolean = false,
+    val graphicEqGainsDb: List<Float> = GraphicEqualizer.flat,
 ) {
+    internal val originalEqCacheKey: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        makeHeadphoneEqCacheKey()
+    }
+
     fun normalized(): SoundstageConfig {
         fun finite(v: Float, fallback: Float): Float = if (v.isFinite()) v else fallback
         return copy(
@@ -429,6 +435,7 @@ data class SoundstageConfig(
             customBrirPath = customBrirPath?.trim()?.takeIf(String::isNotEmpty),
             selectedBrirRoomId = selectedBrirRoomId?.trim()?.takeIf(String::isNotEmpty),
             preferredStemModelId = preferredStemModelId?.trim()?.takeIf(String::isNotEmpty),
+            graphicEqGainsDb = GraphicEqualizer.sanitize(graphicEqGainsDb),
             customEqPath = customEqPath?.trim()?.takeIf(String::isNotEmpty),
             layerPoses = layerPoses.mapValues { (_, pose) -> pose.normalized() },
         )
@@ -603,6 +610,8 @@ object SoundstagePreferences {
             autoPlayOnSelect = prefs.getBoolean("auto_play_on_select", false),
             headphoneEqPreset = HeadphoneEqPreset.fromName(prefs.getString("headphone_eq_preset", null)),
             customEqPath = prefs.getString("custom_eq_path", null),
+            graphicEqEnabled = prefs.getBoolean("graphic_eq_enabled", false),
+            graphicEqGainsDb = GraphicEqualizer.decode(prefs.getString("graphic_eq_gains_db", null)),
             sourceRadiusM = prefs.getFloat("source_radius_m", 0.35f),
             reverbDecayScale = prefs.getFloat("reverb_decay_scale", 1.0f),
             reverbBrightness = prefs.getFloat("reverb_brightness", 1.0f),
@@ -687,6 +696,8 @@ object SoundstagePreferences {
             .putString("export_format", v.exportFormat.name)
             .putBoolean("auto_play_on_select", v.autoPlayOnSelect)
             .putString("headphone_eq_preset", v.headphoneEqPreset.name)
+            .putBoolean("graphic_eq_enabled", v.graphicEqEnabled)
+            .putString("graphic_eq_gains_db", GraphicEqualizer.encode(v.graphicEqGainsDb))
             .putFloat("source_radius_m", v.sourceRadiusM)
             .putFloat("reverb_decay_scale", v.reverbDecayScale)
             .putFloat("reverb_brightness", v.reverbBrightness)

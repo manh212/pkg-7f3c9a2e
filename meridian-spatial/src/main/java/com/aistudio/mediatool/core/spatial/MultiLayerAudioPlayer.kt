@@ -632,10 +632,8 @@ class MultiLayerAudioPlayer(
             var appliedCustomPoses = customSpeakerPoses.get()
             var appliedYaw = 0f
             var appliedPitch = 0f
-            fun eqKey(cfg: SoundstageConfig) =
-                "${cfg.headphoneEqPreset}|${cfg.customEqPath}|${cfg.bassBoostDb}|${cfg.trebleBoostDb}"
-            fun resolveEq(cfg: SoundstageConfig) = HeadphoneEqParser.resolveWithTone(
-                cfg.headphoneEqPreset, cfg.customEqPath, cfg.bassBoostDb, cfg.trebleBoostDb)
+            fun eqKey(cfg: SoundstageConfig) = cfg.originalEqCacheKey
+            fun resolveEq(cfg: SoundstageConfig) = cfg.resolveHeadphoneEq()
             var activeEqKey = eqKey(appliedConfig)
             var failedEqKey: String? = null
             var failedSofaKey: String? = null
