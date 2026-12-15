@@ -12,14 +12,14 @@ class QueueSpeakerPosesTest {
     }
 
     @Test fun livePitchAndPoseDontAbandonTheCurrentQueueSource() {
-        val base = SoundstageConfig(mode = SoundstageMode.MULTI_SPEAKER)
-        assertEquals(base.queueSessionKey(), base.copy(playbackSpeed = .8f, pitchSemitones = 1f,
-            queueSpeakerPoses = base.queueSpeakerPoses.map { it.copy(muted = true) }).queueSessionKey())
-        assertNotEquals(base.queueSessionKey(), base.copy(queueSpeakerPoses = base.queueSpeakerPoses.take(1)).queueSessionKey())
+        val base = SoundstageConfig(mode = SoundstageMode.FULL_MIX)
+        assertEquals(base.queueSessionKey(), base.copy(playbackSpeed = .8f, pitchSemitones = 1f, widthPercent = 120f).queueSessionKey())
         assertNotEquals(base.queueSessionKey(), base.copy(enabled = false).queueSessionKey())
+        assertNotEquals(base.queueSessionKey(), base.copy(customSofaPath = "/tmp/a.sofa").queueSessionKey())
+        val brir = base.copy(mode = SoundstageMode.BRIR_ROOM, selectedBrirRoomId = "room_a")
+        assertNotEquals(brir.queueSessionKey(), brir.copy(selectedBrirRoomId = "room_b").queueSessionKey())
+        assertEquals(brir.queueSessionKey(), brir.copy(brirWet = 0.5f).queueSessionKey())
         val room = base.copy(mode = SoundstageMode.ENVIRONMENT_3D, selectedEnvironmentPresetId = "a")
         assertNotEquals(room.queueSessionKey(), room.copy(selectedEnvironmentPresetId = "b").queueSessionKey())
-        val multilayer = base.copy(mode = SoundstageMode.MULTI_LAYER)
-        assertNotEquals(multilayer.queueSessionKey(), multilayer.copy(preferredStemModelId = "a").queueSessionKey())
     }
 }

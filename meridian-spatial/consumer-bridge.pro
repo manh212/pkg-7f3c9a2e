@@ -11,3 +11,7 @@
     public boolean reloadSoundstage();
 }
 -keep class com.aistudio.mediatool.MeridianSpatialActivity { *; }
+-keep class com.google.android.libraries.accessibility.utils.log.LogUtils {
+    public static boolean isEnabled();
+    public static void log(java.lang.String, int, java.lang.Throwable, java.lang.String, java.lang.Object[]);
+}

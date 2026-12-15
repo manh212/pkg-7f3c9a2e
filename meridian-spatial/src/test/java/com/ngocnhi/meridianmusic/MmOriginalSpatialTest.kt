@@ -11,7 +11,7 @@ class MmOriginalSpatialTest {
         val old = mapOf("sp_mode" to 1, "sp_enabled" to true, "sp_brir" to 3, "sp_l3_g" to -2.5f, "sp_l2_s" to true)
         val c = MmOriginalSpatial.initialConfig(old)
         assertTrue(c.enabled)
-        assertEquals(SoundstageMode.MULTI_LAYER, c.mode)
+        assertEquals(SoundstageMode.BRIR_ROOM, c.mode)
         assertEquals(BundledBrirPreset.KU100_STUDIO, c.brirPreset)
         assertEquals(-2.5f, c.poseFor(SoundstageLayer.OTHER).gainDb, 0f)
         assertTrue(c.poseFor(SoundstageLayer.BASS).solo)

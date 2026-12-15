@@ -5,12 +5,24 @@ import com.aistudio.mediatool.core.spatial.SoundstageConfig
 import com.aistudio.mediatool.core.spatial.SoundstageMode
 import com.aistudio.mediatool.core.spatial.SoundstagePreferences
 
-// MediaTool supports an old format that stored BRIR without a mode. Meridian imports
-// an explicit mode. A remembered room must not silently turn Full mix back into BRIR.
+internal val MUSIC_SPATIAL_MODES: List<SoundstageMode> = listOf(
+    SoundstageMode.FULL_MIX,
+    SoundstageMode.BRIR_ROOM,
+    SoundstageMode.ENVIRONMENT_3D,
+)
+
+// MediaTool supports an old format that stored BRIR without a mode, as well as legacy
+// multi-layer / multi-speaker modes. Meridian Music exposes only the 3 active modes.
 internal fun loadSpatialSelection(context: Context): SoundstageConfig {
     val config = SoundstagePreferences.load(context)
     val saved = context.getSharedPreferences("soundstage_3d_prefs", Context.MODE_PRIVATE)
         .getString("mode", null)
-    return if (saved == SoundstageMode.FULL_MIX.name && config.mode == SoundstageMode.BRIR_ROOM)
-        config.copy(mode = SoundstageMode.FULL_MIX) else config
+    val resolved = when {
+        saved == SoundstageMode.FULL_MIX.name && config.mode == SoundstageMode.BRIR_ROOM ->
+            config.copy(mode = SoundstageMode.FULL_MIX)
+        config.mode !in MUSIC_SPATIAL_MODES ->
+            config.copy(mode = SoundstageMode.FULL_MIX)
+        else -> config
+    }
+    return resolved
 }

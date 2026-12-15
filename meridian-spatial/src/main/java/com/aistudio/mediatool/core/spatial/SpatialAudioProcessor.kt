@@ -394,13 +394,31 @@ class SpatialAudioProcessor(
             }
         }
         if (transition == null && activeKey != key && failedKey != key) {
+            if (session != null && !spatialCanOverlapSessions(appContext)) {
+                DiagnosticLogger.info(
+                    component = "SpatialAudioProcessor",
+                    event = "release_for_low_ram_switch",
+                    fields = mapOf("mode" to target.mode.name, "sampleRate" to rate, "key" to key),
+                )
+                releaseSession()
+            }
             val coldStart = session == null
             if (!_hrtfStatus.value.pending || _hrtfStatus.value.requestedPath != target.customSofaPath) {
                 _hrtfStatus.value = _hrtfStatus.value.copy(pending = true, failed = false, requestedPath = target.customSofaPath)
             }
             val mask = activeInputMask
+            DiagnosticLogger.info(
+                component = "SpatialAudioProcessor",
+                event = "prepare_session_request",
+                fields = mapOf(
+                    "mode" to target.mode.name,
+                    "sampleRate" to rate,
+                    "coldStart" to coldStart,
+                    "brirRoom" to target.selectedBrirRoomId,
+                    "brirPreset" to target.brirPreset.name,
+                ),
+            )
             preparation.request(key) {
-                check(coldStart || spatialCanOverlapSessions(appContext)) { "Bộ nhớ đang thấp; giữ Không gian 3D hiện tại. Hãy thử lại sau khi giải phóng bộ nhớ." }
                 prepareSession(target, rate, coldStart, mask)
             }
         }

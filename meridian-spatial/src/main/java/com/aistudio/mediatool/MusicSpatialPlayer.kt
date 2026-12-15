@@ -16,12 +16,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.aistudio.mediatool.core.diagnostics.DiagnosticLogger
 import com.aistudio.mediatool.core.spatial.*
 import com.ngocnhi.meridianmusic.MmOriginalSpatial
 import java.io.File
-import com.aistudio.mediatool.core.ml.MusicStemIndex
-import com.aistudio.mediatool.ui.screens.LegacyStemSet
-import com.aistudio.mediatool.core.SpatialStorageBudget
 import kotlinx.coroutines.*
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
@@ -74,6 +72,22 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     private var gain = 1f
     private var output: AudioDeviceInfo? = null
 
+    init {
+        DiagnosticLogger.info(
+            "MusicSpatialPlayer", "created",
+            fields = mapOf(
+                "enabled" to original.enabled,
+                "mode" to original.mode.name,
+                "brir_room" to original.selectedBrirRoomId,
+                "brir_preset" to original.brirPreset.name,
+                "env_preset" to original.selectedEnvironmentPresetId,
+                "sofa" to (original.customSofaPath != null),
+                "speed" to original.playbackSpeed,
+                "pitch_st" to original.pitchSemitones,
+            ),
+        )
+    }
+
     fun effectState(): String = status
     fun effectLayers(): String = layers
     fun effectNote(): String = effectNote
@@ -82,12 +96,24 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     fun reloadSoundstage(): Boolean {
         val next = loadSpatialSelection(appContext)
         if (original.queueSessionKey() != next.queueSessionKey() ||
-            next.enabled && next.mode == SoundstageMode.ENVIRONMENT_3D && originalRoomRevision != roomRevision()) return false
+            next.enabled && next.mode == SoundstageMode.ENVIRONMENT_3D && originalRoomRevision != roomRevision()) {
+            DiagnosticLogger.info(
+                "MusicSpatialPlayer", "reload_requires_reopen",
+                fields = mapOf(
+                    "old_mode" to original.mode.name,
+                    "new_mode" to next.mode.name,
+                    "old_enabled" to original.enabled,
+                    "new_enabled" to next.enabled,
+                    "status" to status,
+                ),
+            )
+            return false
+        }
         config = next.musicOutputConfig()
         scene?.update(next)
         if (isPlaying) updateHeadTracking(next)
         if (single.isInitialized()) {
-            val singleConfig = if (status == "fallback" || status == "waiting_stems")
+            val singleConfig = if (status == "fallback")
                 next.copy(enabled = false).musicOutputConfig() else config
             spatialProcessor.updateConfig(singleConfig)
             engine.playbackParameters = PlaybackParameters(singleConfig.playbackSpeed, singleConfig.pitchFactor())
@@ -105,8 +131,15 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     private val spatialProcessor = SpatialAudioProcessor(appContext, config,
         onRequiredHrtfError = { message -> main.post {
             val mode = loadSpatialSelection(appContext).mode
-            fail(IOException(message), if (mode == SoundstageMode.BRIR_ROOM) "brir_unavailable" else "hrtf_unavailable")
+            val stage = if (mode == SoundstageMode.BRIR_ROOM) "brir_unavailable" else "hrtf_unavailable"
+            DiagnosticLogger.error(
+                "MusicSpatialPlayer", "required_spatial_asset_error",
+                message = message,
+                fields = mapOf("mode" to mode.name, "stage" to stage),
+            )
+            fail(IOException(message), stage)
         } }) { message ->
+        DiagnosticLogger.warn("MusicSpatialPlayer", "processor_notice", message = message)
         main.post { if (!released && !cancelled) Toast.makeText(appContext, message, Toast.LENGTH_LONG).show() }
     }
     private val tracker = HeadTrackingController(appContext) { yaw, pitch ->
@@ -160,11 +193,28 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
                         PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED -> "output_write"
                         else -> "effect_source"
                     }
+                    DiagnosticLogger.error(
+                        "MusicSpatialPlayer", "exo_player_error",
+                        message = error.message ?: error.errorCodeName,
+                        fields = mapOf(
+                            "mode" to original.mode.name,
+                            "stage" to stage,
+                            "error_code" to error.errorCode,
+                            "error_name" to error.errorCodeName,
+                        ),
+                        error = error,
+                    )
                     fail(IOException(error), stage)
                 }
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (released || cancelled) return
-                    if (playbackState == Player.STATE_READY) ready.countDown()
+                    if (playbackState == Player.STATE_READY) {
+                        DiagnosticLogger.info(
+                            "MusicSpatialPlayer", "exo_ready",
+                            fields = mapOf("mode" to original.mode.name, "status" to status),
+                        )
+                        ready.countDown()
+                    }
                     if (playbackState == Player.STATE_ENDED) {
                         tracker.stop()
                         completion?.onCompletion(this@MusicSpatialPlayer)
@@ -182,6 +232,17 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         if (released || cancelled || failure != null) return
         if (stage.isNotEmpty()) failureStage = stage
         failure = problem
+        DiagnosticLogger.error(
+            "MusicSpatialPlayer", "fail",
+            message = problem.message ?: problem.javaClass.simpleName,
+            fields = mapOf(
+                "mode" to original.mode.name,
+                "stage" to failureStage,
+                "status" to status,
+                "during_prepare" to (ready.count > 0),
+            ),
+            error = problem,
+        )
         tracker.stop()
         scene?.pause()
         if (single.isInitialized()) engine.pause()
@@ -202,37 +263,54 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     override fun prepare() {
         check(Looper.myLooper() != Looper.getMainLooper())
         val uri = checkNotNull(source)
-        if (original.enabled && (original.mode == SoundstageMode.MULTI_LAYER ||
-                original.mode == SoundstageMode.MULTI_SPEAKER || original.mode == SoundstageMode.ENVIRONMENT_3D)) {
+        DiagnosticLogger.info(
+            "MusicSpatialPlayer", "prepare_start",
+            fields = mapOf(
+                "mode" to original.mode.name,
+                "enabled" to original.enabled,
+                "scheme" to uri.scheme,
+            ),
+        )
+        if (original.enabled && original.mode == SoundstageMode.ENVIRONMENT_3D) {
             main.post {
                 if (!released && !cancelled) preparingScene = scope.launch { prepareSceneOrDry(uri) }
             }
         } else {
-            if (!original.enabled) status = "off" else status = "active"
+            status = if (!original.enabled) "off" else "active"
             try { prepareSingle(uri) } catch (error: Exception) {
                 failureStage = "effect_source"
+                DiagnosticLogger.error(
+                    "MusicSpatialPlayer", "prepare_single_failed",
+                    message = error.message ?: error.javaClass.simpleName,
+                    fields = mapOf("mode" to original.mode.name),
+                    error = error,
+                )
                 throw error
             }
         }
         if (!ready.await(30, TimeUnit.SECONDS)) {
             if (failureStage.isEmpty()) failureStage = timeoutStage()
+            DiagnosticLogger.error(
+                "MusicSpatialPlayer", "prepare_timeout",
+                fields = mapOf("mode" to original.mode.name, "stage" to failureStage),
+            )
             cancelled = true
             main.post { if (!released) closeCurrent() }
             throw IOException("Hết thời gian mở âm thanh không gian")
         }
         failure?.let { throw it }
         if (released || cancelled) throw IOException("Đã hủy phát")
+        DiagnosticLogger.info(
+            "MusicSpatialPlayer", "prepare_complete",
+            fields = mapOf("mode" to original.mode.name, "status" to status, "stage" to failureStage),
+        )
     }
 
     private fun timeoutStage() =
         if (original.mode == SoundstageMode.ENVIRONMENT_3D) "room_timeout" else "effect_timeout"
 
-    private fun sceneFailure(): String = when (original.mode) {
-        SoundstageMode.MULTI_LAYER -> "stem_source"
-        SoundstageMode.MULTI_SPEAKER -> "speaker_source"
-        SoundstageMode.ENVIRONMENT_3D -> "room_native"
-        else -> "effect_source"
-    }
+    private fun sceneFailure(): String =
+        if (original.mode == SoundstageMode.ENVIRONMENT_3D) "room_native" else "effect_source"
 
     private suspend fun prepareSceneOrDry(uri: Uri) {
         val id = ++sceneEpoch
@@ -259,41 +337,12 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         }
         var candidate: MusicQueueScene? = null
         try {
-            val opened = withTimeoutOrNull(if (original.mode == SoundstageMode.ENVIRONMENT_3D) 22_000L else 14_000L) {
-                when (original.mode) {
-                    SoundstageMode.MULTI_LAYER -> {
-                        val stems = withContext(Dispatchers.IO) {
-                            MusicStemIndex.find(appContext, uri, original.preferredStemModelId)
-                        }
-                        val renderer = MusicQueueMulti(appContext, original, completed, failed)
-                        candidate = renderer
-                        if (stems != null) {
-                            val ok = renderer.stems(uri, stems)
-                            if (ok) layers = stems.joinToString(",") { it.first.name }
-                            ok
-                        } else {
-                            val reused = original.preferredStemModelId == null && loadOldStems(uri, renderer)
-                            if (!reused) {
-                                status = "waiting_stems"
-                                failureStage = "waiting_stems"
-                            }
-                            reused
-                        }
-                    }
-                    SoundstageMode.MULTI_SPEAKER -> {
-                        val renderer = MusicQueueMulti(appContext, original, completed, failed)
-                        candidate = renderer
-                        renderer.speakers(uri, original)
-                    }
-                    SoundstageMode.ENVIRONMENT_3D -> {
-                        val renderer = MusicQueueRoom(appContext, original, completed) { problem ->
-                            failed(problem, "room_output", false)
-                        }
-                        candidate = renderer
-                        renderer.open(uri)
-                    }
-                    else -> false
+            val opened = withTimeoutOrNull(22_000L) {
+                val renderer = MusicQueueRoom(appContext, original, completed) { problem ->
+                    failed(problem, "room_output", false)
                 }
+                candidate = renderer
+                renderer.open(uri)
             }
             if (opened == true && openingError == null && !released && !cancelled) {
                 scene = checkNotNull(candidate)
@@ -309,11 +358,21 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
                 else (candidate as? MusicQueueRoom)?.initializationFailure() ?: openingError ?: sceneFailure()
         } catch (cancel: CancellationException) {
             throw cancel
-        } catch (_: Exception) {
-            // Play only the dry song if an original scene cannot initialize.
+        } catch (e: Exception) {
+            DiagnosticLogger.error(
+                "MusicSpatialPlayer", "prepare_scene_exception",
+                message = e.message ?: e.javaClass.simpleName,
+                fields = mapOf("mode" to original.mode.name),
+                error = e,
+            )
             if (failureStage.isEmpty()) failureStage = sceneFailure()
-        } catch (_: LinkageError) {
-            // Unavailable optional native room backend; keep the ordinary track usable.
+        } catch (e: LinkageError) {
+            DiagnosticLogger.error(
+                "MusicSpatialPlayer", "prepare_scene_linkage_error",
+                message = e.message ?: e.javaClass.simpleName,
+                fields = mapOf("mode" to original.mode.name),
+                error = e,
+            )
             if (failureStage.isEmpty()) failureStage = sceneFailure()
         } finally {
             if (candidate != null) {
@@ -322,8 +381,8 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
             }
         }
         if (released || cancelled) return
-        if (status != "waiting_stems") status = "fallback"
-        com.aistudio.mediatool.core.diagnostics.DiagnosticLogger.info(
+        status = "fallback"
+        DiagnosticLogger.warn(
             "MusicSpatialPlayer", "queue_effect_fallback",
             fields = mapOf("mode" to original.mode.name, "stage" to failureStage),
         )
@@ -337,52 +396,27 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         }
     }
 
-    private suspend fun loadOldStems(uri: Uri, renderer: MusicQueueMulti): Boolean {
-        // Older content:// sidecars were keyed by URI only; cannot safely claim
-        // that these are the samples now behind a mutable document.
-        if (uri.scheme != "file") return false
-        val path = uri.path ?: return false
-        val temp = File(appContext.cacheDir, "queue_legacy_" + java.util.UUID.randomUUID())
-        try {
-            val wav = withContext(Dispatchers.IO) {
-                val old = LegacyStemSet.find(appContext.filesDir, path) ?: return@withContext null
-                SpatialStorageBudget.requireFree(appContext.cacheDir, old.bytesPerTrack * 9L + 176L,
-                    "nạp bản tách cũ")
-                old.wrapCopies(temp)
-            } ?: return false
-            val names = listOf(SoundstageLayer.VOCALS, SoundstageLayer.DRUMS, SoundstageLayer.BASS, SoundstageLayer.OTHER)
-            val ok = renderer.stems(uri, names.zip(wav))
-            if (ok) {
-                layers = names.joinToString(",") { it.name }
-                effectNote = "Đang dùng bản tách cũ của chính bài này."
-            }
-            return ok
-        } finally {
-            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { temp.deleteRecursively() }
-        }
-    }
-
     private fun prepareSingle(uri: Uri) {
         val context = appContext
         val layout = run {
-                    val extractor = android.media.MediaExtractor()
-                    val masks = mutableSetOf<Int>()
-                    try {
-                        extractor.setDataSource(context, uri, null)
-                        for (index in 0 until extractor.trackCount) {
-                            val format = extractor.getTrackFormat(index)
-                            if (format.getString(android.media.MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")) {
-                                val channels = format.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT)
-                                val mask = if (format.containsKey(android.media.MediaFormat.KEY_CHANNEL_MASK))
-                                    format.getInteger(android.media.MediaFormat.KEY_CHANNEL_MASK) else null
-                                com.aistudio.mediatool.core.spatial.SpatialInputFormat.requireKnownLayout(channels, mask)
-                                masks.add(if (channels > 2) checkNotNull(mask) else 0)
-                            }
-                        }
-                        require(masks.isNotEmpty()) { "Không tìm thấy luồng âm thanh." }
-                        require(masks.size == 1) { "Các luồng âm thanh có sơ đồ kênh khác nhau. Hãy chọn tệp chỉ có một sơ đồ kênh." }
-                        masks.single()
-                    } finally { extractor.release() }
+            val extractor = android.media.MediaExtractor()
+            val masks = mutableSetOf<Int>()
+            try {
+                extractor.setDataSource(context, uri, null)
+                for (index in 0 until extractor.trackCount) {
+                    val format = extractor.getTrackFormat(index)
+                    if (format.getString(android.media.MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")) {
+                        val channels = format.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT)
+                        val mask = if (format.containsKey(android.media.MediaFormat.KEY_CHANNEL_MASK))
+                            format.getInteger(android.media.MediaFormat.KEY_CHANNEL_MASK) else null
+                        com.aistudio.mediatool.core.spatial.SpatialInputFormat.requireKnownLayout(channels, mask)
+                        masks.add(if (channels > 2) checkNotNull(mask) else 0)
+                    }
+                }
+                require(masks.isNotEmpty()) { "Không tìm thấy luồng âm thanh." }
+                require(masks.size == 1) { "Các luồng âm thanh có sơ đồ kênh khác nhau. Hãy chọn tệp chỉ có một sơ đồ kênh." }
+                masks.single()
+            } finally { extractor.release() }
         }
         main.post {
             if (!released && !cancelled) {
@@ -406,10 +440,20 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     override fun start() {
         try {
             check(!released && !cancelled && failure == null && ready.count == 0L)
+            DiagnosticLogger.info(
+                "MusicSpatialPlayer", "start",
+                fields = mapOf("mode" to original.mode.name, "status" to status, "has_scene" to (scene != null)),
+            )
             updateHeadTracking(loadSpatialSelection(appContext))
             scene?.start() ?: engine.play()
         } catch (e: IllegalStateException) {
             if (failureStage.isEmpty()) failureStage = "effect_start"
+            DiagnosticLogger.error(
+                "MusicSpatialPlayer", "start_failed",
+                message = e.message ?: "IllegalStateException",
+                fields = mapOf("mode" to original.mode.name, "stage" to failureStage),
+                error = e,
+            )
             throw e
         }
     }

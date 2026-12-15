@@ -15,6 +15,7 @@ object MmOriginalSpatial {
 
     @Synchronized @JvmStatic fun initialize(context: Context) {
         val app = context.applicationContext
+        com.aistudio.mediatool.core.diagnostics.DiagnosticLogger.initialize(app)
         val target = app.getSharedPreferences("soundstage_3d_prefs", Context.MODE_PRIVATE)
         val old = app.getSharedPreferences("meridian_music", Context.MODE_PRIVATE)
         if (target.all.isEmpty()) SoundstagePreferences.save(app, initialConfig(old.all))
@@ -97,7 +98,6 @@ object MmOriginalSpatial {
             else -> BundledBrirPreset.NONE
         }
         val mode = when {
-            old["sp_mode"] == 1 -> SoundstageMode.MULTI_LAYER
             brir != BundledBrirPreset.NONE -> SoundstageMode.BRIR_ROOM
             else -> SoundstageMode.FULL_MIX
         }

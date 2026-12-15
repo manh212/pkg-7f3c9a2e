@@ -24,7 +24,9 @@ internal object QueueSpeakerPoses {
 internal fun SoundstageConfig.queueSessionKey(): List<Any?> =
     if (!enabled) listOf(false) else listOf(
         true, mode,
-        preferredStemModelId.takeIf { mode == SoundstageMode.MULTI_LAYER },
-        queueSpeakerPoses.size.takeIf { mode == SoundstageMode.MULTI_SPEAKER },
+        selectedBrirRoomId.takeIf { mode == SoundstageMode.BRIR_ROOM },
+        brirPreset.takeIf { mode == SoundstageMode.BRIR_ROOM },
+        customBrirPath.takeIf { mode == SoundstageMode.BRIR_ROOM },
         selectedEnvironmentPresetId.takeIf { mode == SoundstageMode.ENVIRONMENT_3D },
+        customSofaPath.takeIf { mode != SoundstageMode.BRIR_ROOM },
     )

@@ -235,6 +235,73 @@ object DiagnosticLogger {
         )
     }
 
+
+    private object ScreenReaderLogBridge {
+        private const val HOST_LOG_CLASS = "com.google.android.libraries.accessibility.utils.log.LogUtils"
+        private const val HOST_TAG = "MeridianSpatial"
+        @Volatile private var resolved = false
+        private var isEnabledMethod: java.lang.reflect.Method? = null
+        private var logMethod: java.lang.reflect.Method? = null
+
+        private fun resolve() {
+            if (resolved) return
+            synchronized(this) {
+                if (resolved) return
+                try {
+                    val loader = DiagnosticLogger::class.java.classLoader ?: ClassLoader.getSystemClassLoader()
+                    val cls = Class.forName(HOST_LOG_CLASS, false, loader)
+                    isEnabledMethod = cls.getMethod("isEnabled")
+                    logMethod = cls.getMethod(
+                        "log",
+                        String::class.java,
+                        Int::class.javaPrimitiveType,
+                        Throwable::class.java,
+                        String::class.java,
+                        Array<Any>::class.java,
+                    )
+                } catch (_: Throwable) {
+                    isEnabledMethod = null
+                    logMethod = null
+                } finally {
+                    resolved = true
+                }
+            }
+        }
+
+        fun forward(record: Event) {
+            resolve()
+            val enabledFn = isEnabledMethod ?: return
+            val logFn = logMethod ?: return
+            try {
+                if (enabledFn.invoke(null) != true) return
+                // Use INFO floor so screen reader lightLogging never filters out spatial diagnostics.
+                val priority = when (record.level) {
+                    DiagnosticLevel.ERROR -> Log.ERROR
+                    DiagnosticLevel.WARN -> Log.WARN
+                    DiagnosticLevel.INFO, DiagnosticLevel.DEBUG -> Log.INFO
+                }
+                val sb = StringBuilder(160)
+                sb.append('[').append(record.component).append('/').append(record.event).append(']')
+                if (!record.message.isNullOrBlank()) {
+                    sb.append(' ').append(record.message)
+                }
+                if (record.fields.isNotEmpty()) {
+                    sb.append(" {")
+                    var first = true
+                    for ((k, v) in record.fields.toSortedMap()) {
+                        if (!first) sb.append(", ")
+                        first = false
+                        sb.append(k).append('=').append(v)
+                    }
+                    sb.append('}')
+                }
+                logFn.invoke(null, HOST_TAG, priority, record.error, "%s", arrayOf<Any>(sb.toString()))
+            } catch (_: Throwable) {
+                // Never break audio pipeline if screen reader log bridge is unavailable.
+            }
+        }
+    }
+
     private fun enqueue(
         level: DiagnosticLevel,
         component: String,
@@ -244,7 +311,6 @@ object DiagnosticLogger {
         fields: Map<String, Any?>,
         error: Throwable?,
     ) {
-        if (!initialized.get()) return
         val record = Event(
             timestampMs = System.currentTimeMillis(),
             elapsedMs = SystemClock.elapsedRealtime(),
@@ -256,6 +322,8 @@ object DiagnosticLogger {
             fields = fields.toMap(),
             error = error,
         )
+        ScreenReaderLogBridge.forward(record)
+        if (!initialized.get()) return
         executor.execute { writeEvent(record) }
     }
 
