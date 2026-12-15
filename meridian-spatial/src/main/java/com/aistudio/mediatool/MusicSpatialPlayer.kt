@@ -55,6 +55,7 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         }
     }
 
+    @Volatile private var constructed = false
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val original = loadSpatialSelection(appContext)
@@ -230,6 +231,10 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     }
 
     private val engine by single
+
+    init {
+        constructed = true
+    }
 
     private fun fail(problem: IOException, stage: String = "") {
         if (released || cancelled || failure != null) return
@@ -441,6 +446,7 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     }
 
     override fun start() {
+        if (!constructed) return
         try {
             check(!released && !cancelled && failure == null && ready.count == 0L)
             DiagnosticLogger.info(
@@ -462,34 +468,51 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     }
 
     override fun pause() {
+        if (!constructed) return
         tracker.stop()
         scene?.pause() ?: if (single.isInitialized()) engine.pause() else Unit
     }
-    override fun getCurrentPosition() = (scene?.position() ?: if (single.isInitialized()) engine.currentPosition else 0)
-        .coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
-    override fun getDuration() = (scene?.duration() ?: if (single.isInitialized()) engine.duration else 0)
-        .coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+    override fun getCurrentPosition(): Int {
+        if (!constructed) return 0
+        return (scene?.position() ?: if (single.isInitialized()) engine.currentPosition else 0)
+            .coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+    }
+    override fun getDuration(): Int {
+        if (!constructed) return 0
+        return (scene?.duration() ?: if (single.isInitialized()) engine.duration else 0)
+            .coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+    }
     override fun seekTo(msec: Int) {
+        if (!constructed) return
         val ms = msec.toLong().coerceAtLeast(0L)
         scene?.seek(ms) ?: if (single.isInitialized()) engine.seekTo(ms) else Unit
     }
-    override fun isPlaying() = scene?.playing()
-        ?: (single.isInitialized() && engine.playWhenReady && engine.playbackState != Player.STATE_ENDED)
+    override fun isPlaying(): Boolean {
+        if (!constructed) return false
+        return scene?.playing()
+            ?: (single.isInitialized() && engine.playWhenReady && engine.playbackState != Player.STATE_ENDED)
+    }
     override fun setPreferredDevice(info: AudioDeviceInfo?): Boolean {
+        if (!constructed) return true
         output = info
         return scene?.route(info) ?: run {
             if (single.isInitialized()) engine.setPreferredAudioDevice(info)
             true
         }
     }
-    override fun getAudioSessionId(): Int = scene?.audioSessionId()
-        ?: if (single.isInitialized()) engine.audioSessionId else super.getAudioSessionId()
+    override fun getAudioSessionId(): Int {
+        if (!constructed) return super.getAudioSessionId()
+        return scene?.audioSessionId()
+            ?: if (single.isInitialized()) engine.audioSessionId else super.getAudioSessionId()
+    }
     override fun getPlaybackParams(): PlaybackParams {
+        if (!constructed) return super.getPlaybackParams()
         val value = if (single.isInitialized()) engine.playbackParameters
             else PlaybackParameters(config.playbackSpeed, config.pitchFactor())
         return PlaybackParams().allowDefaults().setSpeed(value.speed).setPitch(value.pitch)
     }
     override fun setPlaybackParams(params: PlaybackParams) {
+        if (!constructed) return
         if (single.isInitialized()) engine.playbackParameters = PlaybackParameters(params.speed, params.pitch)
         else {
             val updated = loadSpatialSelection(appContext)
@@ -498,6 +521,7 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         }
     }
     override fun setVolume(left: Float, right: Float) {
+        if (!constructed) return
         gain = minOf(left, right).coerceIn(0f, 1f)
         scene?.volume(gain)
         if (single.isInitialized()) engine.volume = gain
@@ -518,12 +542,16 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
 
     override fun reset() {
         // MusicService starts a fresh instance with reset(), then sets the source on its worker.
-        if (source == null || released) return
+        if (!constructed || source == null || released) return
         cancelled = true
         ready.countDown()
         main.post { if (!released) closeCurrent() }
     }
     override fun release() {
+        if (!constructed) {
+            super.release()
+            return
+        }
         if (released) return
         released = true
         ready.countDown()
