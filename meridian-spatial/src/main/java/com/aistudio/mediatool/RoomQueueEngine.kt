@@ -8,6 +8,7 @@ import com.aistudio.mediatool.core.spatial.resolveHeadphoneEq
 import com.aistudio.mediatool.core.spatial.environment.EnvironmentAudioPlayer
 import com.aistudio.mediatool.core.spatial.environment.EnvironmentPresetStore
 import com.aistudio.mediatool.core.spatial.environment.EnvironmentRoomPreferences
+import com.aistudio.mediatool.core.spatial.environment.RoomSourceUnavailable
 import com.aistudio.mediatool.core.spatial.environment.RoomSpeakerLayout
 import com.aistudio.mediatool.core.spatial.environment.RoomSpeakerLayouts
 import com.aistudio.mediatool.core.spatial.environment.restoreRoomSpeakers
@@ -18,6 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
@@ -55,10 +57,16 @@ internal class RoomQueueEngine(
     @Volatile var preset: SavedEnvironmentPreset? = null
         private set
     @Volatile private var gain = 1f
+    @Volatile var initializationFailure: String? = null
+        private set
+    private var hrtfReload: Job? = null
 
     suspend fun open(uri: Uri): Boolean = withContext(Dispatchers.IO) {
-        if (closed.get() || uri.scheme !in setOf("file", "content")) return@withContext false
+        if (closed.get()) return@withContext false
+        initializationFailure = "room_source"
+        if (uri.scheme !in setOf("file", "content")) return@withContext false
         input = uri
+        initializationFailure = "room_unavailable"
         val c = config
         val presets = EnvironmentPresetStore.loadPresets(app)
         val selected = (presets.firstOrNull { it.id == c.selectedEnvironmentPresetId }
@@ -67,12 +75,21 @@ internal class RoomQueueEngine(
         val saved = EnvironmentRoomPreferences.load(app)
         val dims = RoomDimensions(selected.widthX, selected.lengthY, selected.heightZ)
         val listener = findSafeListenerSpawnPose(dims, selected.walls, 1.4f)
-        val env = EnvironmentAudioPlayer(
-            context = app, initialPreset = selected, sofaHrtfPath = c.customSofaPath,
-            headphoneEq = c.resolveHeadphoneEq(), initialOptions = saved.simulationOptions,
-            initialPlaybackBuffer = saved.playbackBuffer, simulationWorkerThreads = saved.simulationThreads,
-            dspWorkerThreads = saved.dspThreads, queueOwned = true,
-        )
+        initializationFailure = "room_native"
+        val env = try {
+            EnvironmentAudioPlayer(
+                context = app, initialPreset = selected, sofaHrtfPath = c.customSofaPath,
+                headphoneEq = c.resolveHeadphoneEq(), initialOptions = saved.simulationOptions,
+                initialPlaybackBuffer = saved.playbackBuffer, simulationWorkerThreads = saved.simulationThreads,
+                dspWorkerThreads = saved.dspThreads, queueOwned = true,
+            )
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            return@withContext false
+        } catch (_: LinkageError) {
+            return@withContext false
+        }
         try {
             check(env.isNativeReady)
             env.updateListenerPose(listener)
@@ -87,7 +104,7 @@ internal class RoomQueueEngine(
                 }
                 env.queueOnLayout = { devices -> RoomSpeakerLayouts.save(app, selected.id, devices) }
                 player = env
-                MusicPlaybackRoom.publish(this@RoomQueueEngine)
+                initializationFailure = null
             }
             callbackScope.launch {
                 env.playbackError.filterNotNull().collect { if (!closed.get()) onError(it) }
@@ -96,17 +113,42 @@ internal class RoomQueueEngine(
         } catch (canceled: CancellationException) {
             if (player !== env) env.release()
             throw canceled
+        } catch (badSource: RoomSourceUnavailable) {
+            initializationFailure = "room_source"
+            if (player !== env) env.release()
+            false
         } catch (_: Exception) {
+            if (player !== env) env.release()
+            false
+        } catch (_: LinkageError) {
             if (player !== env) env.release()
             false
         }
     }
 
+    @Synchronized fun activate() {
+        if (!closed.get() && player != null) MusicPlaybackRoom.publish(this)
+    }
+
     fun update(config: SoundstageConfig) {
         val old = this.config
         this.config = config
-        if (config.originalEqCacheKey != old.originalEqCacheKey) {
-            player?.updateHeadphoneEq(config.resolveHeadphoneEq())
+        val env = player ?: return
+        if (config.originalEqCacheKey != old.originalEqCacheKey) env.updateHeadphoneEq(config.resolveHeadphoneEq())
+        if (old.customSofaPath != config.customSofaPath) {
+            hrtfReload?.cancel()
+            if (env.currentSofaPath != config.customSofaPath) {
+                hrtfReload = callbackScope.launch {
+                    try {
+                        env.changeSofaHrtf(config.customSofaPath)
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        if (!closed.get()) android.widget.Toast.makeText(app,
+                            "Không nạp được HRTF đã chọn. Giữ nguyên HRTF trước đó.", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
         }
     }
 
@@ -114,7 +156,7 @@ internal class RoomQueueEngine(
     val positionMs: Long get() = player?.queuePositionMs() ?: 0L
     val isPlaying: Boolean get() = player?.isPlaying?.value == true
     fun play() { player?.playQueue() }
-    fun pause() { player?.pauseAll() }
+    fun pause() { player?.pauseQueue() }
     fun seek(ms: Long) { player?.seekQueue(ms) }
     fun volume(gain: Float) {
         this.gain = gain.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
@@ -128,7 +170,7 @@ internal class RoomQueueEngine(
         MusicPlaybackRoom.clear(this)
         callbackScope.cancel()
         player?.let {
-            it.pauseAll()
+            it.detachQueue()
             it.queueOnLayout = null
             it.queueOnCompleted = null
             it.releaseAsync()

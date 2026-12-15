@@ -50,6 +50,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 
+internal class RoomSourceUnavailable(message: String, cause: Throwable? = null) :
+    java.io.IOException(message, cause)
+
 /**
  * Real-time multi-device + spatial 3D SFX environment audio engine backed by [SteamAudioEnvironmentBridge].
  *
@@ -182,8 +185,18 @@ class EnvironmentAudioPlayer(
     @Volatile internal var queueOnLayout: ((List<PlacedAudioDevice>) -> Unit)? = null
     @Volatile private var queueGain = 1f
     private val queueFinished = AtomicBoolean(false)
+    private val queueTransport = RoomQueueTransport()
     private val deviceLock = Any()
     private val importMutex = Mutex()
+    private var queueSourceUri: Uri? = null
+    private var queueMonoPcm: File? = null
+    private var queueStereoPcm: Pair<File, File>? = null
+
+    private fun acceptQueueUri(uri: Uri): Boolean {
+        if (!queueOwned) return true
+        if (queueSourceUri == null) queueSourceUri = uri
+        return queueSourceUri == uri
+    }
     private val activeImport = AtomicReference<Job?>(null)
 
     private suspend fun <T> withImport(action: suspend () -> Result<T>): Result<T> = coroutineScope {
@@ -247,6 +260,8 @@ class EnvironmentAudioPlayer(
 
     val currentSimulationOptions: EnvironmentSimulationOptions
         get() = simulationOptions
+    @Volatile internal var currentSofaPath = sofaHrtfPath
+        private set
     private val initialPlan = EnvironmentReflectionPlan.resolve(roomAcoustics, simulationOptions)
     private val bridge: SteamAudioEnvironmentBridge? = SteamAudioEnvironmentBridge.create(
         sampleRate = SAMPLE_RATE,
@@ -710,6 +725,31 @@ class EnvironmentAudioPlayer(
         check(!released.get()) { "Môi trường 3D đã đóng." }
     }
 
+    private fun restoreRoomConfiguration(originalError: Exception, restore: () -> Unit) {
+        try {
+            restore()
+        } catch (restoreError: Exception) {
+            originalError.addSuppressed(restoreError)
+            synchronized(focusLock) {
+                val notify = queueOwned && queueTransport.requested
+                queueTransport.pause()
+                pauseAll()
+                outputNeedsUserResume = true
+                hardStopRequested.set(true)
+                if (notify) _playbackError.value = "Không khôi phục được cấu hình âm thanh 3D."
+            }
+        }
+    }
+
+    private fun finishRoomReconfigure(): Unit = synchronized(focusLock) {
+        qualityChanging.set(false)
+        pendingListenerPose?.let { pose ->
+            pendingListenerPose = null
+            if (!released.get()) bridge?.updateListenerPose(pose)
+        }
+        if (queueOwned && queueTransport.requested && !released.get()) resumeMusicPlayback()
+    }
+
     /** Pauses without resetting any source cursors or discarding the old tail. */
     suspend fun changeQuality(options: EnvironmentSimulationOptions) = withContext(Dispatchers.IO) {
         importMutex.withLock {
@@ -731,30 +771,35 @@ class EnvironmentAudioPlayer(
                 check(engine.updateSimulationOptions(next, nextPlan)) {
                     "Không thể chuẩn bị chất lượng đã chọn. Cấu hình trước đó được giữ nguyên."
                 }
-                engine.runSimulationSync()
+                try {
+                    engine.runSimulationSync()
+                    check(engine.isFullConvolution() == next.qualityTier.fullConvolution)
+                    val field = checkNotNull(engine.readAmbisonicsDiagnostics())
+                    check(field.activeOrder == next.qualityTier.ambisonicsOrder &&
+                        field.capacityChannels == next.qualityTier.reflectionCapacityChannels)
+                } catch (e: Exception) {
+                    restoreRoomConfiguration(e) {
+                        check(engine.updateSimulationOptions(old, oldPlan))
+                        engine.runSimulationSync()
+                    }
+                    throw e
+                }
                 simulationOptions = next
                 _performanceWarning.value = null
-                check(engine.isFullConvolution() == next.qualityTier.fullConvolution)
-                val field = checkNotNull(engine.readAmbisonicsDiagnostics())
-                check(field.activeOrder == next.qualityTier.ambisonicsOrder &&
-                    field.capacityChannels == next.qualityTier.reflectionCapacityChannels)
                 DiagnosticLogger.info("EnvironmentAudioPlayer", "quality_applied", fields = mapOf(
                     "tier" to next.qualityTier.name, "full_convolution" to next.qualityTier.fullConvolution,
                     "ambisonics_order" to field.activeOrder, "ambisonics_capacity_channels" to field.capacityChannels,
                     "ir_duration_sec" to nextPlan.durationSec, "reflection_bounces" to nextPlan.numBounces,
                 ))
             } finally {
-                qualityChanging.set(false)
-                pendingListenerPose?.let { pose ->
-                    pendingListenerPose = null
-                    if (!released.get()) bridge?.updateListenerPose(pose)
-                }
+                finishRoomReconfigure()
             }
         }
     }
 
     suspend fun changeSofaHrtf(nextSofaPath: String?) = withContext(Dispatchers.IO) {
         importMutex.withLock {
+            if (currentSofaPath == nextSofaPath) return@withLock
             check(!released.get() && qualityChanging.compareAndSet(false, true)) { "Đang xử lý môi trường 3D." }
             try {
                 pauseAll()
@@ -763,13 +808,18 @@ class EnvironmentAudioPlayer(
                 check(engine.setSofaHrtf(nextSofaPath)) {
                     "Không thể nạp HRTF đã chọn. Giữ nguyên HRTF trước đó."
                 }
-                engine.runSimulationSync()
-            } finally {
-                qualityChanging.set(false)
-                pendingListenerPose?.let { pose ->
-                    pendingListenerPose = null
-                    if (!released.get()) bridge?.updateListenerPose(pose)
+                try {
+                    engine.runSimulationSync()
+                } catch (e: Exception) {
+                    restoreRoomConfiguration(e) {
+                        check(engine.setSofaHrtf(currentSofaPath))
+                        engine.runSimulationSync()
+                    }
+                    throw e
                 }
+                currentSofaPath = nextSofaPath
+            } finally {
+                finishRoomReconfigure()
             }
         }
     }
@@ -826,6 +876,12 @@ class EnvironmentAudioPlayer(
         yawDeg: Float = 180.0f,
     ): Result<PlacedAudioDevice> = withContext(Dispatchers.IO) {
         withImport {
+        if (!acceptQueueUri(uri)) return@withImport Result.failure(RoomSourceUnavailable("Nguồn của loa đã thay đổi."))
+        val shared = queueMonoPcm
+        if (shared != null) return@withImport addDeviceInternal(
+            sourcePath = "", deleteSourceAfterDecode = false, displayName = displayName,
+            x = x, y = y, z = z, autoPlay = autoPlay, yawDeg = yawDeg, sharedPcm = shared,
+        )
         val tempId = UUID.randomUUID().toString().take(8)
         val srcCopy = File(cacheDir, "env_src_$tempId.tmp")
         val copied = runCatching {
@@ -838,7 +894,7 @@ class EnvironmentAudioPlayer(
             runCatching { srcCopy.delete() }
             val error = copied.exceptionOrNull() ?: IllegalStateException("Không mở được tệp")
             if (error is CancellationException) throw error
-            return@withImport Result.failure(error)
+            return@withImport Result.failure(RoomSourceUnavailable("Không mở được tệp âm thanh.", error))
         }
         try {
         addDeviceInternal(
@@ -850,7 +906,7 @@ class EnvironmentAudioPlayer(
             z = z,
             autoPlay = autoPlay,
             yawDeg = yawDeg,
-        )
+        ).onSuccess { if (queueOwned) queueMonoPcm = it.pcmFile }
         } finally { srcCopy.delete() }
         }
     }
@@ -864,6 +920,7 @@ class EnvironmentAudioPlayer(
         z: Float,
         autoPlay: Boolean,
         yawDeg: Float = 180.0f,
+        sharedPcm: File? = null,
     ): Result<PlacedAudioDevice> = withContext(Dispatchers.IO) {
         runCatching {
             val slotIndex = synchronized(deviceLock) {
@@ -873,17 +930,24 @@ class EnvironmentAudioPlayer(
             }
 
             val id = "dev_${UUID.randomUUID().toString().take(8)}"
-            val pcmFile = File(cacheDir, "$id.f32")
+            val pcmFile = sharedPcm ?: File(cacheDir, "$id.f32")
+            fun deleteStagedPcm() { if (sharedPcm == null) pcmFile.delete() }
             try {
                 check(bridge?.prepareSourceReflection(slotIndex) == true) { "Không đủ tài nguyên để chuẩn bị phản xạ đầy đủ cho loa" }
-                SpatialStorageBudget.requireDecode(File(sourcePath), cacheDir, 1)
-                val cmd = "-y -i \"$sourcePath\" -vn -ac 1 -ar $SAMPLE_RATE -f f32le \"${pcmFile.absolutePath}\""
-                val session = OwnedFfmpeg.execute(cmd)
-                if (!ReturnCode.isSuccess(session.returnCode) || !pcmFile.isFile || pcmFile.length() < 4L || pcmFile.length() % 4L != 0L) {
-                    error("Không giải mã được tệp âm thanh")
+                if (sharedPcm == null) {
+                    try {
+                        SpatialStorageBudget.requireDecode(File(sourcePath), cacheDir, 1)
+                    } catch (e: IllegalArgumentException) {
+                        throw RoomSourceUnavailable(e.message ?: "Không đủ bộ nhớ để giải mã.", e)
+                    }
+                    val cmd = "-y -i \"$sourcePath\" -vn -ac 1 -ar $SAMPLE_RATE -f f32le \"${pcmFile.absolutePath}\""
+                    val session = OwnedFfmpeg.execute(cmd)
+                    if (!ReturnCode.isSuccess(session.returnCode) || !pcmFile.isFile || pcmFile.length() < 4L || pcmFile.length() % 4L != 0L) {
+                        throw RoomSourceUnavailable("Không giải mã được tệp âm thanh.")
+                    }
                 }
             } catch (error: Throwable) {
-                pcmFile.delete()
+                deleteStagedPcm()
                 throw error
             } finally {
                 if (deleteSourceAfterDecode) {
@@ -892,7 +956,7 @@ class EnvironmentAudioPlayer(
             }
 
             if (released.get() || !currentCoroutineContext().isActive) {
-                pcmFile.delete()
+                deleteStagedPcm()
                 currentCoroutineContext().ensureActive()
                 error("Môi trường 3D đã đóng")
             }
@@ -907,7 +971,7 @@ class EnvironmentAudioPlayer(
             ).clampedTo(roomDims())
 
             val loopSeam = try { EnvironmentLoopSeam.read(listOf(pcmFile), frames, SAMPLE_RATE).single() }
-            catch (error: Throwable) { pcmFile.delete(); throw error }
+            catch (error: Throwable) { deleteStagedPcm(); throw error }
             val device = PlacedAudioDevice(
                 id = id,
                 slotIndex = slotIndex,
@@ -923,7 +987,7 @@ class EnvironmentAudioPlayer(
             )
 
             val stagedReader = try { BufferedPcmReader(RandomAccessFile(pcmFile, "r")) }
-            catch (error: Throwable) { pcmFile.delete(); throw error }
+            catch (error: Throwable) { deleteStagedPcm(); throw error }
             synchronized(slotIoLocks[slotIndex]) {
                 runCatching { deviceReaders[slotIndex]?.close() }
                 deviceReaders[slotIndex] = stagedReader
@@ -953,19 +1017,23 @@ class EnvironmentAudioPlayer(
         autoPlay: Boolean = false,
     ): Result<Pair<PlacedAudioDevice, PlacedAudioDevice>> = withContext(Dispatchers.IO) {
         withImport {
+        if (!acceptQueueUri(uri)) return@withImport Result.failure(RoomSourceUnavailable("Nguồn của loa đã thay đổi."))
+        val shared = queueStereoPcm
         val tempId = UUID.randomUUID().toString().take(8)
         val srcCopy = File(cacheDir, "env_stereo_src_$tempId.tmp")
         val copied = runCatching {
-            SpatialStorageBudget.requireFree(cacheDir, SpatialStorageBudget.uriBytes(appContext, uri) ?: 0L, "sao chép nguồn âm")
-            appContext.contentResolver.openInputStream(uri)?.use { input ->
-                SpatialStorageBudget.copyChecked(input, srcCopy)
-            } ?: error("Không mở được tệp âm thanh")
+            if (shared == null) {
+                SpatialStorageBudget.requireFree(cacheDir, SpatialStorageBudget.uriBytes(appContext, uri) ?: 0L, "sao chép nguồn âm")
+                appContext.contentResolver.openInputStream(uri)?.use { input ->
+                    SpatialStorageBudget.copyChecked(input, srcCopy)
+                } ?: error("Không mở được tệp âm thanh")
+            }
         }
         if (copied.isFailure) {
             runCatching { srcCopy.delete() }
             val error = copied.exceptionOrNull() ?: IllegalStateException("Không mở được tệp")
             if (error is CancellationException) throw error
-            return@withImport Result.failure(error)
+            return@withImport Result.failure(RoomSourceUnavailable("Không mở được tệp âm thanh.", error))
         }
 
         try {
@@ -980,33 +1048,42 @@ class EnvironmentAudioPlayer(
             val groupId = "stereo_${UUID.randomUUID().toString().take(8)}"
             val idL = "dev_${UUID.randomUUID().toString().take(8)}"
             val idR = "dev_${UUID.randomUUID().toString().take(8)}"
-            val pcmFileL = File(cacheDir, "$idL.f32")
-            val pcmFileR = File(cacheDir, "$idR.f32")
+            val pcmFileL = shared?.first ?: File(cacheDir, "$idL.f32")
+            val pcmFileR = shared?.second ?: File(cacheDir, "$idR.f32")
+            fun deleteStagedPcm() {
+                if (shared == null) {
+                    pcmFileL.delete()
+                    pcmFileR.delete()
+                }
+            }
 
             try {
                 check(bridge?.prepareSourceReflection(slotL) == true && bridge?.prepareSourceReflection(slotR) == true) {
                     "Không đủ tài nguyên để chuẩn bị phản xạ đầy đủ cho cặp Stereo"
                 }
-                SpatialStorageBudget.requireDecode(srcCopy, cacheDir, 2)
-                val filter = "aformat=sample_rates=$SAMPLE_RATE:channel_layouts=stereo,channelsplit=channel_layout=stereo[L][R]"
-                val cmd = "-y -i \"${srcCopy.absolutePath}\" -vn -filter_complex \"$filter\" -map \"[L]\" -f f32le \"${pcmFileL.absolutePath}\" -map \"[R]\" -f f32le \"${pcmFileR.absolutePath}\""
-                val session = OwnedFfmpeg.execute(cmd)
-                if (!ReturnCode.isSuccess(session.returnCode) || !pcmFileL.isFile || !pcmFileR.isFile ||
-                    pcmFileL.length() < 4L || pcmFileL.length() % 4L != 0L || pcmFileL.length() != pcmFileR.length()) {
-                    runCatching { pcmFileL.delete() }
-                    runCatching { pcmFileR.delete() }
-                    error("Không tách được 2 kênh Stereo từ tệp âm thanh")
+                if (shared == null) {
+                    try {
+                        SpatialStorageBudget.requireDecode(srcCopy, cacheDir, 2)
+                    } catch (e: IllegalArgumentException) {
+                        throw RoomSourceUnavailable(e.message ?: "Không đủ bộ nhớ để giải mã.", e)
+                    }
+                    val filter = "aformat=sample_rates=$SAMPLE_RATE:channel_layouts=stereo,channelsplit=channel_layout=stereo[L][R]"
+                    val cmd = "-y -i \"${srcCopy.absolutePath}\" -vn -filter_complex \"$filter\" -map \"[L]\" -f f32le \"${pcmFileL.absolutePath}\" -map \"[R]\" -f f32le \"${pcmFileR.absolutePath}\""
+                    val session = OwnedFfmpeg.execute(cmd)
+                    if (!ReturnCode.isSuccess(session.returnCode) || !pcmFileL.isFile || !pcmFileR.isFile ||
+                        pcmFileL.length() < 4L || pcmFileL.length() % 4L != 0L || pcmFileL.length() != pcmFileR.length()) {
+                        throw RoomSourceUnavailable("Không tách được 2 kênh Stereo từ tệp âm thanh.")
+                    }
                 }
             } catch (error: Throwable) {
-                pcmFileL.delete()
-                pcmFileR.delete()
+                deleteStagedPcm()
                 throw error
             } finally {
                 runCatching { srcCopy.delete() }
             }
 
             if (released.get() || !currentCoroutineContext().isActive) {
-                pcmFileL.delete(); pcmFileR.delete()
+                deleteStagedPcm()
                 currentCoroutineContext().ensureActive()
                 error("Môi trường 3D đã đóng")
             }
@@ -1042,7 +1119,7 @@ class EnvironmentAudioPlayer(
             ).clampedTo(dims)
 
             val loopSeams = try { EnvironmentLoopSeam.read(listOf(pcmFileL, pcmFileR), frames, SAMPLE_RATE) }
-            catch (error: Throwable) { pcmFileL.delete(); pcmFileR.delete(); throw error }
+            catch (error: Throwable) { deleteStagedPcm(); throw error }
             val devL = PlacedAudioDevice(
                 id = idL,
                 slotIndex = slotL,
@@ -1080,7 +1157,7 @@ class EnvironmentAudioPlayer(
                 stagedR = BufferedPcmReader(RandomAccessFile(pcmFileR, "r"))
             } catch (error: Throwable) {
                 runCatching { stagedL?.close() }
-                pcmFileL.delete(); pcmFileR.delete()
+                deleteStagedPcm()
                 throw error
             }
             synchronized(slotIoLocks[slotL]) {
@@ -1110,6 +1187,7 @@ class EnvironmentAudioPlayer(
             if (autoPlay) {
                 resumeMusicPlayback()
             }
+            if (queueOwned) queueStereoPcm = pcmFileL to pcmFileR
             devL to devR
         }.onFailure { if (it is CancellationException) throw it }
         } finally { srcCopy.delete() }
@@ -1225,7 +1303,7 @@ class EnvironmentAudioPlayer(
                 pendingSeekFrames[removed.slotIndex].set(-1L)
                 loopWrapped[removed.slotIndex] = false
             }
-            runCatching { MediaCachePins.deleteWhenUnused(removed.pcmFile) }
+            if (!queueOwned) runCatching { MediaCachePins.deleteWhenUnused(removed.pcmFile) }
             bridge?.updateSource(
                 EnvironmentSource(
                     index = removed.slotIndex,
@@ -1342,11 +1420,12 @@ class EnvironmentAudioPlayer(
         }
     }
 
-    internal fun playQueue() {
+    internal fun playQueue() = synchronized(focusLock) start@{
         queueFinished.set(false)
-        if (qualityChanging.get() || released.get()) return
+        if (released.get()) return@start
         synchronized(deviceLock) {
-            if (devices.isEmpty()) return
+            if (devices.isEmpty()) return@start
+            queueTransport.play()
             for (i in devices.indices) {
                 val device = devices[i]
                 if (deviceCursorFrames[device.slotIndex].get() >= device.totalFrames) {
@@ -1359,6 +1438,21 @@ class EnvironmentAudioPlayer(
             syncAllSourcesLocked()
         }
         resumeMusicPlayback()
+    }
+
+    internal fun pauseQueue() = synchronized(focusLock) {
+        queueTransport.pause()
+        queueFinished.set(false)
+        pauseAll()
+        hardStopRequested.set(true)
+    }
+
+    internal fun detachQueue() = synchronized(focusLock) {
+        queueTransport.close()
+        queueFinished.set(false)
+        pauseAll()
+        outputNeedsUserResume = true
+        hardStopRequested.set(true)
     }
 
     internal fun joinQueue(ids: List<String>) {
@@ -1571,7 +1665,11 @@ class EnvironmentAudioPlayer(
                     if (!globalPlaying.get() && !preparingSfx) {
                         abandonPlaybackAudioFocus()
                         renderIdle.set(true)
-                        if (queueFinished.getAndSet(false)) queueOnCompleted?.invoke()
+                        val completed = synchronized(focusLock) {
+                            if (!queueFinished.getAndSet(false)) false
+                            else queueTransport.requested.also { queueTransport.pause() }
+                        }
+                        if (completed) queueOnCompleted?.invoke()
                     }
                     Thread.sleep(5)
                     continue
@@ -1762,19 +1860,29 @@ class EnvironmentAudioPlayer(
                           preferAudioTrackAfterFailure = true
                           DiagnosticLogger.info("EnvironmentAudioPlayer", "aaudio_transport_failed", fields = mapOf(
                               "native_error" to t.code, "stream_state" to t.streamState,
-                              "resume_policy" to "explicit_play_exact_float_audiotrack",
+                              "resume_policy" to if (queueOwned) "queue_retry_audiotrack_once" else "explicit_play_exact_float_audiotrack",
                               "cursor_frames" to deviceCursorFrames.map { it.get() }.joinToString(","),
                           ))
                       }
                       synchronized(focusLock) {
-                          outputNeedsUserResume = true
-                          _playbackError.value = if (t is EnvironmentOutputFailure)
-                              "AAudio gián đoạn (mã ${t.code}). Nhấn phát để thử lại bằng AudioTrack Float32. Có thể mất phần âm đã đệm."
-                          else "Đường phát âm thanh bị gián đoạn. Nhấn phát để thử lại."
-                          globalPlaying.set(false)
-                          _isPlaying.value = false
-                          abandonPlaybackAudioFocus()
+                          val recovering = queueOwned && t is EnvironmentOutputFailure &&
+                              queueTransport.recoverAudioTrack(globalPlaying.get() ||
+                                  queueFinished.get() || !renderIdle.get())
                           hardStopRequested.set(true)
+                          if (recovering) {
+                              outputNeedsUserResume = false
+                          } else {
+                              val notify = !queueOwned || queueTransport.requested
+                              if (queueOwned) queueTransport.pause()
+                              outputNeedsUserResume = true
+                              globalPlaying.set(false)
+                              _isPlaying.value = false
+                              queueFinished.set(false)
+                              abandonPlaybackAudioFocus()
+                              if (notify) _playbackError.value = if (t is EnvironmentOutputFailure && !queueOwned)
+                                  "AAudio gián đoạn (mã ${t.code}). Nhấn phát để thử lại bằng AudioTrack Float32. Có thể mất phần âm đã đệm."
+                              else "Đường phát âm thanh 3D bị gián đoạn."
+                          }
                       }
                       resetOutput()
                       Thread.sleep(20)

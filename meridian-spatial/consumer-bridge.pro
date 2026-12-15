@@ -7,6 +7,7 @@
     public java.lang.String effectState();
     public java.lang.String effectLayers();
     public java.lang.String effectNote();
+    public java.lang.String effectFailure();
     public boolean reloadSoundstage();
 }
 -keep class com.aistudio.mediatool.MeridianSpatialActivity { *; }

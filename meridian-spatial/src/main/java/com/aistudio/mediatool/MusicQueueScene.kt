@@ -27,11 +27,18 @@ internal class MusicQueueMulti(
     context: Context,
     config: SoundstageConfig,
     completed: () -> Unit,
-    error: (String) -> Unit,
+    private val error: (message: String, stage: String?, retained: Boolean) -> Unit,
 ) : MusicQueueScene {
     private val app = context.applicationContext
     private val player = MultiLayerAudioPlayer(app, config, externalTransport = true,
-        onCompleted = completed, onInitError = error)
+        onCompleted = completed, onInitError = ::reportError)
+
+    private fun reportError(message: String) {
+        val hrtf = player.hrtfStatus.value
+        val invalidHrtf = hrtf.failed && hrtf.requestedPath != null
+        error(message, if (invalidHrtf) "hrtf_unavailable" else null,
+            invalidHrtf && hrtf.loaded && player.isPlaying.value)
+    }
 
     suspend fun stems(uri: Uri, stems: List<Pair<SoundstageLayer, File>>): Boolean =
         player.loadStems(stems, referenceUri = uri)
@@ -70,6 +77,8 @@ internal class MusicQueueRoom(
 ) : MusicQueueScene {
     private val engine = RoomQueueEngine(context, config, completed, error)
     suspend fun open(uri: Uri) = engine.open(uri)
+    fun activate() = engine.activate()
+    fun initializationFailure() = engine.initializationFailure
     override fun start() { engine.play() }
     override fun pause() { engine.pause() }
     override fun seek(ms: Long) { engine.seek(ms) }

@@ -127,7 +127,7 @@ internal fun MusicListeningSettingsScreen(audioSettings: Boolean, onNavigateBack
         }
     }
     if (activeRoom != null) {
-        MusicQueueRoom(checkNotNull(activeRoom), config) { activeRoom = null }
+        MusicQueueRoom(checkNotNull(activeRoom), config, update) { activeRoom = null }
         return
     }
 
@@ -179,7 +179,12 @@ internal fun MusicListeningSettingsScreen(audioSettings: Boolean, onNavigateBack
 }
 
 @Composable
-private fun MusicQueueRoom(preset: SavedEnvironmentPreset, config: SoundstageConfig, onClose: () -> Unit) {
+private fun MusicQueueRoom(
+    preset: SavedEnvironmentPreset,
+    config: SoundstageConfig,
+    update: UpdateMusicConfig,
+    onClose: () -> Unit,
+) {
     // The queue renderer remains the single audio authority. Neither leaving
     // nor opening this editor changes the selected media or its play state.
     BackHandler(onBack = onClose)
@@ -193,6 +198,7 @@ private fun MusicQueueRoom(preset: SavedEnvironmentPreset, config: SoundstageCon
         headphoneEq = config.resolveHeadphoneEq(),
         headphoneEqPreset = config.headphoneEqPreset,
         customEqPath = config.customEqPath,
+        onSofaHrtfChanged = { path -> update { it.copy(customSofaPath = path) } },
         preferQueue = true,
         listeningOnly = true,
         onClose = onClose,

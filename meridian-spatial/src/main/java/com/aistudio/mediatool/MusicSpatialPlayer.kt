@@ -69,13 +69,15 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     private var sceneEpoch = 0
     @Volatile private var status = "preparing"
     private var layers = ""
-    private var effectNote = ""
+    @Volatile private var effectNote = ""
+    @Volatile private var failureStage = ""
     private var gain = 1f
     private var output: AudioDeviceInfo? = null
 
     fun effectState(): String = status
     fun effectLayers(): String = layers
     fun effectNote(): String = effectNote
+    fun effectFailure(): String = failureStage
 
     fun reloadSoundstage(): Boolean {
         val next = loadSpatialSelection(appContext)
@@ -101,7 +103,10 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     private var completion: OnCompletionListener? = null
     private var error: OnErrorListener? = null
     private val spatialProcessor = SpatialAudioProcessor(appContext, config,
-        onRequiredHrtfError = { message -> main.post { fail(IOException(message)) } }) { message ->
+        onRequiredHrtfError = { message -> main.post {
+            val mode = loadSpatialSelection(appContext).mode
+            fail(IOException(message), if (mode == SoundstageMode.BRIR_ROOM) "brir_unavailable" else "hrtf_unavailable")
+        } }) { message ->
         main.post { if (!released && !cancelled) Toast.makeText(appContext, message, Toast.LENGTH_LONG).show() }
     }
     private val tracker = HeadTrackingController(appContext) { yaw, pitch ->
@@ -149,7 +154,7 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
             })
 
             addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) = fail(IOException(error))
+                override fun onPlayerError(error: PlaybackException) = fail(IOException(error), "effect_source")
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (released || cancelled) return
                     if (playbackState == Player.STATE_READY) ready.countDown()
@@ -166,8 +171,9 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
 
     private val engine by single
 
-    private fun fail(problem: IOException) {
+    private fun fail(problem: IOException, stage: String = "") {
         if (released || cancelled || failure != null) return
+        if (stage.isNotEmpty()) failureStage = stage
         failure = problem
         tracker.stop()
         scene?.pause()
@@ -196,15 +202,29 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
             }
         } else {
             if (!original.enabled) status = "off" else status = "active"
-            prepareSingle(uri)
+            try { prepareSingle(uri) } catch (error: Exception) {
+                failureStage = "effect_source"
+                throw error
+            }
         }
         if (!ready.await(30, TimeUnit.SECONDS)) {
+            if (failureStage.isEmpty()) failureStage = timeoutStage()
             cancelled = true
             main.post { if (!released) closeCurrent() }
             throw IOException("Hết thời gian mở âm thanh không gian")
         }
         failure?.let { throw it }
         if (released || cancelled) throw IOException("Đã hủy phát")
+    }
+
+    private fun timeoutStage() =
+        if (original.mode == SoundstageMode.ENVIRONMENT_3D) "room_timeout" else "effect_timeout"
+
+    private fun sceneFailure(): String = when (original.mode) {
+        SoundstageMode.MULTI_LAYER -> "stem_source"
+        SoundstageMode.MULTI_SPEAKER -> "speaker_source"
+        SoundstageMode.ENVIRONMENT_3D -> "room_native"
+        else -> "effect_source"
     }
 
     private suspend fun prepareSceneOrDry(uri: Uri) {
@@ -219,10 +239,13 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
             Unit
         }
         var openingError: String? = null
-        val failed: (String) -> Unit = { problem ->
+        val failed: (String, String?, Boolean) -> Unit = { problem, stage, retained ->
             main.post {
                 if (id == sceneEpoch && !released && !cancelled) {
-                    if (status == "active") fail(IOException(problem)) else openingError = problem
+                    if (retained && status == "active") {
+                        effectNote = "Không nạp được HRTF mới; vẫn dùng HRTF đang phát."
+                    } else if (status == "active") fail(IOException(problem), stage ?: "effect_output")
+                    else openingError = stage ?: sceneFailure()
                 }
             }
             Unit
@@ -243,7 +266,10 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
                             ok
                         } else {
                             val reused = original.preferredStemModelId == null && loadOldStems(uri, renderer)
-                            if (!reused) status = "waiting_stems"
+                            if (!reused) {
+                                status = "waiting_stems"
+                                failureStage = "waiting_stems"
+                            }
                             reused
                         }
                     }
@@ -253,28 +279,35 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
                         renderer.speakers(uri, original)
                     }
                     SoundstageMode.ENVIRONMENT_3D -> {
-                        val renderer = MusicQueueRoom(appContext, original, completed, failed)
+                        val renderer = MusicQueueRoom(appContext, original, completed) { problem ->
+                            failed(problem, "room_output", false)
+                        }
                         candidate = renderer
                         renderer.open(uri)
                     }
                     else -> false
                 }
-            } == true
-            if (opened && openingError == null && !released && !cancelled) {
+            }
+            if (opened == true && openingError == null && !released && !cancelled) {
                 scene = checkNotNull(candidate)
                 scene?.volume(gain)
                 output?.let { scene?.route(it) }
                 candidate = null
                 status = "active"
+                (scene as? MusicQueueRoom)?.activate()
                 ready.countDown()
                 return
             }
+            if (failureStage.isEmpty()) failureStage = if (opened == null) timeoutStage()
+                else (candidate as? MusicQueueRoom)?.initializationFailure() ?: openingError ?: sceneFailure()
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
             // Play only the dry song if an original scene cannot initialize.
+            if (failureStage.isEmpty()) failureStage = sceneFailure()
         } catch (_: LinkageError) {
             // Unavailable optional native room backend; keep the ordinary track usable.
+            if (failureStage.isEmpty()) failureStage = sceneFailure()
         } finally {
             if (candidate != null) {
                 candidate?.release()
@@ -283,6 +316,10 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         }
         if (released || cancelled) return
         if (status != "waiting_stems") status = "fallback"
+        com.aistudio.mediatool.core.diagnostics.DiagnosticLogger.info(
+            "MusicSpatialPlayer", "queue_effect_fallback",
+            fields = mapOf("mode" to original.mode.name, "stage" to failureStage),
+        )
         layers = ""
         config = original.copy(enabled = false).musicOutputConfig()
         spatialProcessor.updateConfig(config)
