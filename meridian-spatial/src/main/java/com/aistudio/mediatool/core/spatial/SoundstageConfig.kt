@@ -404,6 +404,7 @@ data class SoundstageConfig(
     val layerPoses: Map<SoundstageLayer, LayerSpatialPose> = emptyMap(),
     val graphicEqEnabled: Boolean = false,
     val graphicEqGainsDb: List<Float> = GraphicEqualizer.flat,
+    val queueSpeakerPoses: List<LayerSpatialPose> = QueueSpeakerPoses.defaults,
 ) {
     internal val originalEqCacheKey: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
         makeHeadphoneEqCacheKey()
@@ -436,6 +437,8 @@ data class SoundstageConfig(
             selectedBrirRoomId = selectedBrirRoomId?.trim()?.takeIf(String::isNotEmpty),
             preferredStemModelId = preferredStemModelId?.trim()?.takeIf(String::isNotEmpty),
             graphicEqGainsDb = GraphicEqualizer.sanitize(graphicEqGainsDb),
+            queueSpeakerPoses = queueSpeakerPoses.take(6).map { it.normalized() }
+                .ifEmpty { QueueSpeakerPoses.defaults },
             customEqPath = customEqPath?.trim()?.takeIf(String::isNotEmpty),
             layerPoses = layerPoses.mapValues { (_, pose) -> pose.normalized() },
         )
@@ -612,6 +615,7 @@ object SoundstagePreferences {
             customEqPath = prefs.getString("custom_eq_path", null),
             graphicEqEnabled = prefs.getBoolean("graphic_eq_enabled", false),
             graphicEqGainsDb = GraphicEqualizer.decode(prefs.getString("graphic_eq_gains_db", null)),
+            queueSpeakerPoses = QueueSpeakerPoses.decode(prefs.getString("queue_speaker_poses", null)),
             sourceRadiusM = prefs.getFloat("source_radius_m", 0.35f),
             reverbDecayScale = prefs.getFloat("reverb_decay_scale", 1.0f),
             reverbBrightness = prefs.getFloat("reverb_brightness", 1.0f),
@@ -698,6 +702,7 @@ object SoundstagePreferences {
             .putString("headphone_eq_preset", v.headphoneEqPreset.name)
             .putBoolean("graphic_eq_enabled", v.graphicEqEnabled)
             .putString("graphic_eq_gains_db", GraphicEqualizer.encode(v.graphicEqGainsDb))
+            .putString("queue_speaker_poses", QueueSpeakerPoses.encode(v.queueSpeakerPoses))
             .putFloat("source_radius_m", v.sourceRadiusM)
             .putFloat("reverb_decay_scale", v.reverbDecayScale)
             .putFloat("reverb_brightness", v.reverbBrightness)

@@ -1,6 +1,11 @@
 package com.aistudio.mediatool.ui.screens
 
 import android.content.Context
+import androidx.compose.runtime.key
+import com.aistudio.mediatool.MusicPlaybackRoom
+import com.aistudio.mediatool.RoomQueueEngine
+import com.aistudio.mediatool.core.spatial.environment.RoomSpeakerLayouts
+import com.aistudio.mediatool.core.spatial.environment.restoreRoomSpeakers
 import androidx.activity.result.contract.ActivityResultContracts
 import com.aistudio.mediatool.core.spatial.environment.EnvironmentFileBrowser
 import kotlinx.coroutines.Dispatchers
@@ -208,6 +213,48 @@ internal fun InteractiveEnvironmentOverlay(
     onClose: () -> Unit,
     hrtfLabel: String? = null,
     onExportReady: (String) -> Unit = {},
+    preferQueue: Boolean = false,
+    listeningOnly: Boolean = false,
+) {
+    val active by MusicPlaybackRoom.active.collectAsState()
+    val shared = active?.takeIf { preferQueue && it.preset?.id == preset.id && it.player != null }
+    if (preferQueue && shared == null) {
+        Dialog(onDismissRequest = onClose) {
+            Surface(shape = MaterialTheme.shapes.large) {
+                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Phòng ảo sẽ mở khi bài đang nghe đã sẵn sàng.")
+                    TextButton(onClick = onClose) { Text("Quay lại") }
+                }
+            }
+        }
+        return
+    }
+    key(shared) {
+        EnvironmentEditor(preset, song, onSongChosen, onSongPosition, eqForPreset, sofaHrtfPath, headphoneEq,
+            headphoneEqPreset, customEqPath, exportFormat, onSofaHrtfChanged,
+            onHeadphoneEqPresetChanged, onClose, hrtfLabel, onExportReady, shared, listeningOnly)
+    }
+}
+
+@Composable
+private fun EnvironmentEditor(
+    preset: SavedEnvironmentPreset,
+    song: RoomSong?,
+    onSongChosen: (Uri, String) -> Unit,
+    onSongPosition: (String, Long, Boolean) -> Unit,
+    eqForPreset: (HeadphoneEqPreset) -> HeadphoneEqProfile,
+    sofaHrtfPath: String?,
+    headphoneEq: HeadphoneEqProfile?,
+    headphoneEqPreset: HeadphoneEqPreset,
+    customEqPath: String?,
+    exportFormat: com.aistudio.mediatool.core.spatial.SoundstageExportFormat,
+    onSofaHrtfChanged: (String?) -> Unit,
+    onHeadphoneEqPresetChanged: (HeadphoneEqPreset) -> Unit,
+    onClose: () -> Unit,
+    hrtfLabel: String?,
+    onExportReady: (String) -> Unit,
+    shared: RoomQueueEngine?,
+    listeningOnly: Boolean,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -223,7 +270,11 @@ internal fun InteractiveEnvironmentOverlay(
     val engineLoad = remember(safePreset.id) {
         mutableStateOf<Result<EnvironmentAudioPlayer>?>(null)
     }
-    val session = remember(engineLoad) { RoomSongSession(song) }
+    val sharedInput = shared?.input
+    val session = remember(engineLoad) {
+        RoomSongSession(if (!listeningOnly && shared == null) song
+            else RoomSong.from((sharedInput?.toString() ?: song?.uriText), song?.label, song?.positionMs ?: 0L, false))
+    }
     DisposableEffect(session, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) session.pause()
@@ -232,6 +283,7 @@ internal fun InteractiveEnvironmentOverlay(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(engineLoad) {
+        if (shared != null) return@LaunchedEffect
         var owned: EnvironmentAudioPlayer? = null
         try {
             withContext(Dispatchers.IO) {
@@ -245,7 +297,15 @@ internal fun InteractiveEnvironmentOverlay(
                     simulationWorkerThreads = savedRoomSettings.simulationThreads,
                     dspWorkerThreads = savedRoomSettings.dspThreads,
                 )
-                check(owned?.isNativeReady == true) { "Không thể nạp HRTF hoặc Steam Audio ở chất lượng đã chọn." }
+                val local = checkNotNull(owned)
+                check(local.isNativeReady) { "Không thể nạp HRTF hoặc Steam Audio ở chất lượng đã chọn." }
+                if (listeningOnly && song != null) {
+                    val dims = roomDims
+                    val listener = findSafeListenerSpawnPose(dims, safePreset.walls, 1.4f)
+                    val layout = RoomSpeakerLayouts.load(context, safePreset.id)
+                    if (layout.isNotEmpty()) local.restoreRoomSpeakers(Uri.parse(song.uriText), layout, listener)
+                    local.queueOnLayout = { devices -> RoomSpeakerLayouts.save(context, safePreset.id, devices) }
+                }
             }
             engineLoad.value = Result.success(checkNotNull(owned))
             awaitCancellation()
@@ -262,7 +322,7 @@ internal fun InteractiveEnvironmentOverlay(
         }
     }
     val engineResult = engineLoad.value
-    val player = engineResult?.getOrNull()
+    val player = shared?.player ?: engineResult?.getOrNull()
     if (player == null) {
         Dialog(onDismissRequest = onClose) {
             Surface(shape = MaterialTheme.shapes.large) {
@@ -292,7 +352,7 @@ internal fun InteractiveEnvironmentOverlay(
             }
         }
         session.pause()
-        player.pauseAll()
+        if (shared == null) player.pauseAll()
         onClose()
     }
     val initialHrtfLabel = if (!HrtfSelection.isFile(sofaHrtfPath)) "Steam Audio mặc định"
@@ -546,7 +606,7 @@ internal fun InteractiveEnvironmentOverlay(
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
                     headTracker.stop()
-                    player.pauseAll()
+                    if (shared == null) player.pauseAll()
                     pendingTapJob?.cancel()
                     tts.stop()
                 }
@@ -587,6 +647,10 @@ internal fun InteractiveEnvironmentOverlay(
     fun alignSong(uri: Uri, name: String, devices: List<EnvironmentAudioPlayer.PlacedAudioDevice>) {
         val source = RoomSong.from(uri.toString(), name, 0L, false) ?: return
         if (session.accept(source)) onSongChosen(uri, name)
+        if (shared != null) {
+            player.joinQueue(devices.map { it.id })
+            return
+        }
         val current = session.song ?: return
         if (current.uriText != source.uriText) return
         val previous = player.placedDevices.value.firstOrNull { item -> devices.none { it.id == item.id } }
@@ -669,6 +733,7 @@ internal fun InteractiveEnvironmentOverlay(
     }
 
     LaunchedEffect(player, touchExplorationEnabled) {
+        if (shared != null) return@LaunchedEffect
         session.takeSeed(!touchExplorationEnabled && !isLoadingDevice, player.placedDevices.value.isEmpty())?.let { source ->
             loadSelectedAudioFile(Uri.parse(source.uriText), source.label, asStereoPair = false)
         }
@@ -1244,6 +1309,14 @@ internal fun InteractiveEnvironmentOverlay(
         }
     }
 
+    val speakerItems = if (!listeningOnly) SpeakerControlItem.entries else SpeakerControlItem.entries.filterNot {
+        it == SpeakerControlItem.PLAY_PAUSE || it == SpeakerControlItem.SEEK || it == SpeakerControlItem.LOOP
+    }
+
+    val environmentItems = if (!listeningOnly) EnvironmentSettingItem.entries else EnvironmentSettingItem.entries.filterNot {
+        it == EnvironmentSettingItem.HEADPHONE_EQ
+    }
+
     fun handleSpeakerDetailAdjust(dev: EnvironmentAudioPlayer.PlacedAudioDevice, item: SpeakerControlItem, isUp: Boolean) {
         deleteConfirmArmedForId = null
         val sign = if (isUp) 1f else -1f
@@ -1361,6 +1434,12 @@ internal fun InteractiveEnvironmentOverlay(
             }
 
             SpeakerControlItem.DELETE_SPEAKER -> {
+                if (listeningOnly && placedDevices.none {
+                    it.id != dev.id && (dev.stereoGroupId == null || it.stereoGroupId != dev.stereoGroupId)
+                }) {
+                    speak("Giữ ít nhất một loa trong phòng.")
+                    return
+                }
                 if (deleteConfirmArmedForId != dev.id) {
                     deleteConfirmArmedForId = dev.id
                     vibrate(40L, 180)
@@ -1414,7 +1493,7 @@ internal fun InteractiveEnvironmentOverlay(
                 else -> Unit
             }
         } else if (menuState == EnvironmentMenuState.ENVIRONMENT_SETTINGS) {
-            val items = EnvironmentSettingItem.entries
+            val items = environmentItems
             val currentItem = items[focusedEnvSettingIdx.coerceIn(0, items.lastIndex)]
             when (gesture) {
                 EnvironmentGesture.MOVE_EAST -> {
@@ -1560,7 +1639,7 @@ internal fun InteractiveEnvironmentOverlay(
                 closeMenuToRoom()
                 return
             }
-            val items = SpeakerControlItem.entries
+            val items = speakerItems
             val currentItem = items[focusedControlIdx.coerceIn(0, items.lastIndex)]
             when (gesture) {
                 EnvironmentGesture.MOVE_EAST -> {
@@ -1594,7 +1673,9 @@ internal fun InteractiveEnvironmentOverlay(
     fun handleSingleFingerDoubleTap() {
         when (menuState) {
             EnvironmentMenuState.ROOM -> {
-                if (placedDevices.isEmpty()) {
+                if (listeningOnly) {
+                    speak("Dùng nút phát hoặc dừng của Nghe nhạc.")
+                } else if (placedDevices.isEmpty()) {
                     speak("Chưa có loa nào.")
                 } else {
                     val nowPlaying = player.toggleAllPlayback()
@@ -1611,7 +1692,7 @@ internal fun InteractiveEnvironmentOverlay(
                     menuState = EnvironmentMenuState.ENVIRONMENT_SETTINGS
                     vibrate(35L, 160)
                     sfx.playMenuOpen()
-                    speak("Thiết lập môi trường. ${describeEnvSetting(EnvironmentSettingItem.entries[0])}")
+                    speak("Thiết lập môi trường. ${describeEnvSetting(environmentItems[0])}")
                     return
                 }
                 val dev = list[safeIdx]
@@ -1620,10 +1701,10 @@ internal fun InteractiveEnvironmentOverlay(
                 deleteConfirmArmedForId = null
                 menuState = EnvironmentMenuState.SPEAKER_DETAIL
                 vibrate(35L, 160)
-                speak("Loa ${dev.slotIndex + 1}. ${describeSpeakerControl(dev, SpeakerControlItem.entries[0])}")
+                speak("Loa ${dev.slotIndex + 1}. ${describeSpeakerControl(dev, speakerItems[0])}")
             }
             EnvironmentMenuState.ENVIRONMENT_SETTINGS -> {
-                val items = EnvironmentSettingItem.entries
+                val items = environmentItems
                 val currentItem = items[focusedEnvSettingIdx.coerceIn(0, items.lastIndex)]
                 if (currentItem == EnvironmentSettingItem.MOVEMENT_MODE ||
                     currentItem == EnvironmentSettingItem.HEAD_TRACKING ||
@@ -1694,7 +1775,7 @@ internal fun InteractiveEnvironmentOverlay(
                     closeMenuToRoom()
                     return
                 }
-                val item = SpeakerControlItem.entries[focusedControlIdx.coerceIn(0, SpeakerControlItem.entries.lastIndex)]
+                val item = speakerItems[focusedControlIdx.coerceIn(0, speakerItems.lastIndex)]
                 handleSpeakerDetailActivate(dev, item)
             }
             EnvironmentMenuState.GESTURE_GUIDE -> {
@@ -1815,7 +1896,9 @@ internal fun InteractiveEnvironmentOverlay(
             }
 
             EnvironmentRoomAction.TOGGLE_PLAY_ALL -> {
-                if (placedDevices.isEmpty()) {
+                if (listeningOnly) {
+                    speak("Dùng nút phát hoặc dừng của Nghe nhạc.")
+                } else if (placedDevices.isEmpty()) {
                     speak("Chưa có loa nào.")
                 } else {
                     val nowPlaying = player.toggleAllPlayback()
@@ -1831,8 +1914,12 @@ internal fun InteractiveEnvironmentOverlay(
                     vibrate(80L, 240)
                     sfx.playLimitError()
                     speak("Đã đủ ${EnvironmentAudioPlayer.MAX_DEVICES} loa.")
+                } else if (sharedInput != null) {
+                    promptOrAddAudioFile(sharedInput, session.song?.label ?: "Bài đang nghe")
                 } else if (session.song != null) {
                     session.song?.let { promptOrAddAudioFile(Uri.parse(it.uriText), it.label) }
+                } else if (listeningOnly) {
+                    speak("Chưa có bài đang nghe.")
                 } else if (EnvironmentFileBrowser.hasAudioStoragePermission(context)) {
                     vibrate(35L, 160)
                     sfx.playMenuOpen()
@@ -1876,6 +1963,7 @@ internal fun InteractiveEnvironmentOverlay(
             }
 
             EnvironmentRoomAction.OPEN_SAVE_MENU -> {
+                if (listeningOnly) return
                 if (placedDevices.isEmpty()) {
                     vibrate(70L, 220)
                     sfx.playLimitError()
@@ -1976,6 +2064,7 @@ internal fun InteractiveEnvironmentOverlay(
             }
 
             EnvironmentRoomAction.SEEK_ALL_BACKWARD, EnvironmentRoomAction.SEEK_ALL_FORWARD -> {
+                if (listeningOnly) return
                 val list = placedDevices
                 if (list.isEmpty()) {
                     vibrate(50L, 180)
@@ -2009,6 +2098,7 @@ internal fun InteractiveEnvironmentOverlay(
             }
 
             EnvironmentRoomAction.RESTART_ALL_SPEAKERS -> {
+                if (listeningOnly) return
                 val list = placedDevices
                 if (list.isEmpty()) {
                     vibrate(50L, 180)
@@ -2040,7 +2130,7 @@ internal fun InteractiveEnvironmentOverlay(
                 menuState = EnvironmentMenuState.ENVIRONMENT_SETTINGS
                 vibrate(35L, 160)
                 sfx.playMenuOpen()
-                speak("Thiết lập môi trường. ${describeEnvSetting(EnvironmentSettingItem.entries[0])}")
+                speak("Thiết lập môi trường. ${describeEnvSetting(environmentItems[0])}")
             }
         }
     }
@@ -2481,7 +2571,7 @@ internal fun InteractiveEnvironmentOverlay(
                                         color = if (envFocused) Color(0xFF58A6FF) else Color(0xFF8B949E),
                                     )
                                 } else if (menuState == EnvironmentMenuState.ENVIRONMENT_SETTINGS) {
-                                    val items = EnvironmentSettingItem.entries
+                                    val items = environmentItems
                                     val focusedItem = items[focusedEnvSettingIdx.coerceIn(0, items.lastIndex)]
                                     Text(
                                         text = "Mục ${focusedEnvSettingIdx + 1}/${items.size}: ${focusedItem.titleVi}",
@@ -2527,7 +2617,7 @@ internal fun InteractiveEnvironmentOverlay(
                                     }
                                 } else {
                                     val dev = placedDevices.firstOrNull { it.id == selectedSpeakerId }
-                                    val items = SpeakerControlItem.entries
+                                    val items = speakerItems
                                     val focusedItem = items[focusedControlIdx.coerceIn(0, items.lastIndex)]
                                     Text(
                                         text = "Mục ${focusedControlIdx + 1}/${items.size}: ${focusedItem.titleVi}",

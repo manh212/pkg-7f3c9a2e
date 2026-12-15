@@ -57,6 +57,8 @@ import kotlinx.coroutines.sync.withLock
 class MultiLayerAudioPlayer(
     context: Context,
     initialConfig: SoundstageConfig = SoundstageConfig(),
+    private val externalTransport: Boolean = false,
+    private val onCompleted: (() -> Unit)? = null,
     private val onInitError: ((String) -> Unit)? = null,
 ) {
     data class LoadedStemTrack(
@@ -106,7 +108,7 @@ class MultiLayerAudioPlayer(
     }
 
     init {
-        runCatching {
+        if (!externalTransport) runCatching {
             ContextCompat.registerReceiver(
                 this.context,
                 becomingNoisyReceiver,
@@ -118,6 +120,7 @@ class MultiLayerAudioPlayer(
     }
 
     private fun requestPlaybackAudioFocus(): Boolean {
+        if (externalTransport) return true
         val am = audioManager ?: return false
         if (hasAudioFocus) return true
         val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -149,6 +152,7 @@ class MultiLayerAudioPlayer(
     }
 
     private fun abandonPlaybackAudioFocus() {
+        if (externalTransport) return
         val am = audioManager ?: return
         if (!hasAudioFocus) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -160,6 +164,22 @@ class MultiLayerAudioPlayer(
         hasAudioFocus = false
         focusDuckGain = 1.0f
     }
+    @Volatile private var output: AudioTrack? = null
+    @Volatile private var outputGain = 1f
+    @Volatile private var outputDevice: android.media.AudioDeviceInfo? = null
+
+    fun setQueueVolume(value: Float) {
+        outputGain = value.coerceIn(0f, 1f)
+        output?.let { runCatching { it.setVolume(outputGain) } }
+    }
+
+    fun setQueueDevice(device: android.media.AudioDeviceInfo?): Boolean {
+        outputDevice = device
+        return output?.let { runCatching { it.setPreferredDevice(device) }.getOrDefault(false) } ?: true
+    }
+
+    fun queueSessionId(): Int = output?.audioSessionId ?: AudioManager.AUDIO_SESSION_ID_GENERATE
+
     private val desiredConfig = AtomicReference(initialConfig.normalized())
     private val customSpeakerPoses = AtomicReference<List<LayerSpatialPose>?>(null)
     @Volatile private var desiredYawDeg = 0f
@@ -410,6 +430,15 @@ class MultiLayerAudioPlayer(
             val decoded = mutableListOf<LoadedStemTrack>()
             var maxFrames = 0L
             for ((index, slot) in targetSlots.withIndex()) {
+                // All queue speakers refer to one track. Reuse identical decoded PCM,
+                // but keep independent read cursors, per-speaker positions and gains.
+                val reused = decoded.firstOrNull { it.sourceUriText == slot.sourceUriText &&
+                    it.sampleRate == targetRate && it.layer == SoundstageLayer.OTHER }
+                if (reused != null) {
+                    decoded += reused.copy(speakerId = slot.id)
+                    maxFrames = maxOf(maxFrames, reused.frames)
+                    continue
+                }
                 val cached = existingById[slot.id]
                 if (cached != null && cached.sourceUriText == slot.sourceUriText && cached.pcmFile.isFile && cached.frames > 0L && cached.sampleRate == targetRate) {
                     decoded += cached
@@ -525,6 +554,7 @@ class MultiLayerAudioPlayer(
 
     fun release() {
         if (!released.compareAndSet(false, true)) return
+        if (externalTransport) setQueueVolume(0f)
         activeLoad.get()?.cancel()
         pause()
         if (noisyReceiverRegistered) {
@@ -628,6 +658,11 @@ class MultiLayerAudioPlayer(
                 return@launch
             }
 
+            if (externalTransport) {
+                output = audioTrack
+                runCatching { audioTrack.setVolume(outputGain) }
+                outputDevice?.let { runCatching { audioTrack.setPreferredDevice(it) } }
+            }
             var appliedConfig = desiredConfig.get()
             var appliedCustomPoses = customSpeakerPoses.get()
             var appliedYaw = 0f
@@ -820,6 +855,7 @@ class MultiLayerAudioPlayer(
                         activeSession.reset()
                         finishTransition()
                         abandonPlaybackAudioFocus()
+                        if (externalTransport) onCompleted?.invoke()
                         continue
                     }
 
@@ -952,6 +988,7 @@ class MultiLayerAudioPlayer(
                 nativeSession?.let { preparation.retire(PreparedMulti(it, activeEqKey)) }
                 preparation.close()
                 eqPreparation.close()
+                if (output === audioTrack) output = null
                 runCatching { audioTrack.stop() }
                 runCatching { audioTrack.release() }
             }

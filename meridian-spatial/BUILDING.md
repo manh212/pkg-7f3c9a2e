@@ -130,3 +130,22 @@ ORIGINAL.sha256 still records the upstream inputs. Meridian changes the
 configuration, preview and render routing files to pass the manual profile
 through; this is not byte-for-byte parity for those files. Kit weights and the
 core native filter implementation should still match the recorded inputs.
+
+## Global queue integration (transport contract v3)
+
+The MusicSpatialPlayer capability must be present on both APK and MPK. The
+settings activity reads an app-private snapshot and never starts a parallel
+player. The Music service owns audio focus, media buttons, seek, notifications
+and track transitions. Preset/parameter edits use SoundstagePreferences; scene
+topology changes capture the playhead and reopen only the current queue item.
+
+Full Mix and BRIR still use Media3 and the original binaural processor. The
+multilayer engine uses indexed outputs of the selected exact model or a
+confidently matched old local split. Missing splits leave the track playing
+dry until explicitly separated. Multiple speakers reuse the same decoded PCM
+with independently positioned sources. The room adapter uses the original
+Steam Audio engine and the room layout store. Room playback has no native
+tempo or pitch processing, and preserves those settings for the other modes.
+Only the room path may use bounded preparation of the selected uncached
+online track; unsupported streams continue through their usual player. A
+request generation prevents late work from overriding a newly selected track.

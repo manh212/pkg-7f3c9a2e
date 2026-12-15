@@ -290,10 +290,26 @@ object EnvironmentPresetStore {
         }
     }
 
-    fun savePresets(context: Context, list: List<SavedEnvironmentPreset>) {
+    internal fun roomRevision(context: Context): Long =
+        context.getSharedPreferences("soundstage_3d_prefs", Context.MODE_PRIVATE)
+            .getLong("music_room_revision", 0L)
+
+    @Synchronized fun savePresets(context: Context, list: List<SavedEnvironmentPreset>) {
         val arr = JSONArray()
         list.forEach { arr.put(it.toJsonObject()) }
-        storeFile(context).writeText(arr.toString(2))
+        val base = storeFile(context)
+        val existed = base.isFile
+        val file = android.util.AtomicFile(base)
+        val stream = file.startWrite()
+        try {
+            stream.write(arr.toString(2).toByteArray(Charsets.UTF_8))
+            file.finishWrite(stream)
+        } catch (e: Exception) {
+            file.failWrite(stream)
+            throw e
+        }
+        if (existed) context.getSharedPreferences("soundstage_3d_prefs", Context.MODE_PRIVATE).edit()
+            .putLong("music_room_revision", roomRevision(context) + 1L).apply()
     }
 
     fun addPreset(context: Context, preset: SavedEnvironmentPreset): Pair<SavedEnvironmentPreset, List<SavedEnvironmentPreset>> {

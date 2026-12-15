@@ -26,6 +26,7 @@ data class SavedSoundstagePreset(
         customEqPath = current.customEqPath,
         graphicEqEnabled = current.graphicEqEnabled,
         graphicEqGainsDb = current.graphicEqGainsDb,
+        queueSpeakerPoses = current.queueSpeakerPoses,
     ).normalized()
 }
 

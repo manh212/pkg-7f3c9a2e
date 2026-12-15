@@ -26,7 +26,7 @@ with ZipFile(sys.argv[1]) as apk:
     registry = Path(__file__).resolve().parent / "src/main/java/com/aistudio/mediatool/core/ml/StemModelRegistry.kt"
     contract = b"meridian-spatial/v1:" + sha256(registry.read_bytes()).hexdigest().encode()
     dex = [apk.read(n) for n in apk.namelist() if n.startswith("classes") and n.endswith(".dex")]
-    for key in (contract, b"spatialContract", b"resetSoundstageControls", b"Lcom/aistudio/mediatool/MusicSpatialPlayer;"):
+    for key in (contract, b"spatialContract", b"resetSoundstageControls", b"transportVersion", b"Lcom/aistudio/mediatool/MusicSpatialPlayer;"):
         if not any(key in b for b in dex): raise ValueError("Missing original spatial capability: " + key.decode())
     libs = {Path(n).name: n for n in apk.namelist() if n.startswith('lib/arm64-v8a/') and n.endswith('.so')}
     for name in ('libphonon.so', 'libmediatool_spatial.so', 'libmediatool_analyzer.so',

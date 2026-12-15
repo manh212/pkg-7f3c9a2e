@@ -2572,7 +2572,7 @@ private fun SpatialOptionPicker(
 }
 
 @Composable
-private fun SpatialEqControls(
+internal fun SpatialEqControls(
     config: SoundstageConfig,
     onConfig: (SoundstageConfig) -> Unit,
     onChooseAutoEq: () -> Unit,

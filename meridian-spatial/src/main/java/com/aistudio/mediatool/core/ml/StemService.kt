@@ -150,6 +150,7 @@ class StemService : Service() {
         // processingJob được gán ngay để chặn ACTION_START trùng trong preflight.
         val job = serviceScope.launch(start = CoroutineStart.LAZY) {
             try {
+                val sourceKey = runCatching { MusicStemIndex.sourceKey(this@StemService, uri) }.getOrNull()
                 val preflight = runPreflight(uri, modelDescriptor)
                 val validationStartedAt = SystemClock.elapsedRealtime()
                 require(ModelDownloader(this@StemService).isModelFileValid(model, modelDescriptor.modelSpec)) {
@@ -201,6 +202,10 @@ class StemService : Service() {
                             }
                         }
                         is SeparationState.Success -> {
+                            if (sourceKey != null) runCatching {
+                                if (sourceKey == MusicStemIndex.sourceKey(this@StemService, uri))
+                                    MusicStemIndex.record(this@StemService, sourceKey, modelDescriptor, state)
+                            }
                             val named = StemResultFiles.paths(state)
                             val outputs = named.values.map(::File)
                             saveTask(

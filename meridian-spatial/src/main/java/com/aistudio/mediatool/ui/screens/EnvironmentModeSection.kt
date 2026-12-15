@@ -69,6 +69,7 @@ fun EnvironmentModeSection(
     onSelectedPresetIdChange: (String?) -> Unit,
     onEnterEnvironment: (SavedEnvironmentPreset) -> Unit,
     listeningLayout: Boolean = false,
+    allowEnter: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -177,7 +178,7 @@ fun EnvironmentModeSection(
                     editingPreset = SavedEnvironmentPreset(id = "", name = "")
                 }
             },
-            enabled = activePreset != null,
+            enabled = activePreset != null && allowEnter,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(if (listeningLayout) "Mở trình tương tác 3D" else "Đi vào môi trường")

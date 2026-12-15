@@ -71,6 +71,7 @@ class EnvironmentAudioPlayer(
     initialPlaybackBuffer: EnvironmentPlaybackBuffer = EnvironmentPlaybackBuffer.AUTO,
     val simulationWorkerThreads: Int = 2,
     val dspWorkerThreads: Int = 2,
+    val queueOwned: Boolean = false,
 ) {
     data class PlacedAudioDevice(
         val id: String,
@@ -177,6 +178,10 @@ class EnvironmentAudioPlayer(
     }.asCoroutineDispatcher()
     private val released = AtomicBoolean(false)
     private val globalPlaying = AtomicBoolean(false)
+    @Volatile internal var queueOnCompleted: (() -> Unit)? = null
+    @Volatile internal var queueOnLayout: ((List<PlacedAudioDevice>) -> Unit)? = null
+    @Volatile private var queueGain = 1f
+    private val queueFinished = AtomicBoolean(false)
     private val deviceLock = Any()
     private val importMutex = Mutex()
     private val activeImport = AtomicReference<Job?>(null)
@@ -324,7 +329,7 @@ class EnvironmentAudioPlayer(
                 )
             }
         }
-        runCatching {
+        if (!queueOwned) runCatching {
             ContextCompat.registerReceiver(
                 appContext,
                 becomingNoisyReceiver,
@@ -345,6 +350,7 @@ class EnvironmentAudioPlayer(
 
     private fun requestPlaybackAudioFocus(): Boolean = synchronized(focusLock) {
         if (released.get()) return@synchronized false
+        if (queueOwned) return@synchronized true
         val am = audioManager ?: return@synchronized false
         if (hasAudioFocus) return@synchronized true
         val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -930,6 +936,7 @@ class EnvironmentAudioPlayer(
                 devices.add(device)
                 syncAllSourcesLocked()
                 _placedDevices.value = devices.toList()
+                queueOnLayout?.invoke(_placedDevices.value)
             }
 
             if (autoPlay) {
@@ -1097,6 +1104,7 @@ class EnvironmentAudioPlayer(
                 devices.add(devR)
                 syncAllSourcesLocked()
                 _placedDevices.value = devices.toList()
+                queueOnLayout?.invoke(_placedDevices.value)
             }
 
             if (autoPlay) {
@@ -1200,6 +1208,7 @@ class EnvironmentAudioPlayer(
             retiringSlots.addAll(toRemove.map { it.slotIndex })
             devices.removeAll { rem -> toRemove.any { it.id == rem.id } }
             _placedDevices.value = devices.toList()
+            queueOnLayout?.invoke(_placedDevices.value)
             syncAllSourcesLocked()
             if (devices.isEmpty()) {
                 globalPlaying.set(false)
@@ -1263,6 +1272,7 @@ class EnvironmentAudioPlayer(
             val next = transform(devices[idx])
             devices[idx] = next
             _placedDevices.value = devices.toList()
+            queueOnLayout?.invoke(_placedDevices.value)
             syncAllSourcesLocked()
             next
         }
@@ -1285,6 +1295,7 @@ class EnvironmentAudioPlayer(
                 }
             }
             _placedDevices.value = devices.toList()
+            queueOnLayout?.invoke(_placedDevices.value)
             syncAllSourcesLocked()
             updatedTarget
         }
@@ -1304,6 +1315,72 @@ class EnvironmentAudioPlayer(
                 ?.first
         }
     }
+
+    internal fun applyQueueSpeaker(id: String, layout: RoomSpeakerLayout) {
+        updateDevice(id) { old ->
+            val next = layout.apply(old)
+            val point = EnvironmentMixPolicy.source(next, next.slotIndex, false, roomDims())
+            next.copy(x = point.x, y = point.y, z = point.z, looping = false)
+        }
+    }
+
+    internal fun queueDurationMs(): Long = (_placedDevices.value.maxOfOrNull { it.totalFrames } ?: 0L) * 1000L / SAMPLE_RATE
+
+    internal fun queuePositionMs(): Long = (_placedDevices.value.maxOfOrNull {
+        deviceCursorFrames[it.slotIndex].get()
+    } ?: 0L) * 1000L / SAMPLE_RATE
+
+    internal fun seekQueue(ms: Long) {
+        queueFinished.set(false)
+        val frame = ms.coerceIn(0L, queueDurationMs()) * SAMPLE_RATE / 1000L
+        synchronized(deviceLock) {
+            for (dev in devices) synchronized(slotIoLocks[dev.slotIndex]) {
+                val target = frame.coerceAtMost((dev.totalFrames - 1L).coerceAtLeast(0L))
+                deviceCursorFrames[dev.slotIndex].set(target)
+                pendingSeekFrames[dev.slotIndex].set(target)
+            }
+        }
+    }
+
+    internal fun playQueue() {
+        queueFinished.set(false)
+        if (qualityChanging.get() || released.get()) return
+        synchronized(deviceLock) {
+            if (devices.isEmpty()) return
+            for (i in devices.indices) {
+                val device = devices[i]
+                if (deviceCursorFrames[device.slotIndex].get() >= device.totalFrames) {
+                    pendingSeekFrames[device.slotIndex].set(0L)
+                    deviceCursorFrames[device.slotIndex].set(0L)
+                }
+                devices[i] = device.copy(isPlaying = true, looping = false)
+            }
+            _placedDevices.value = devices.toList()
+            syncAllSourcesLocked()
+        }
+        resumeMusicPlayback()
+    }
+
+    internal fun joinQueue(ids: List<String>) {
+        synchronized(deviceLock) {
+            val reference = devices.asSequence().filterNot { it.id in ids }
+                .maxOfOrNull { deviceCursorFrames[it.slotIndex].get() } ?: 0L
+            for (i in devices.indices) {
+                val device = devices[i]
+                if (device.id !in ids) continue
+                synchronized(slotIoLocks[device.slotIndex]) {
+                    val frame = reference.coerceAtMost((device.totalFrames - 1L).coerceAtLeast(0L))
+                    pendingSeekFrames[device.slotIndex].set(frame)
+                    deviceCursorFrames[device.slotIndex].set(frame)
+                }
+                devices[i] = device.copy(isPlaying = globalPlaying.get(), looping = false)
+            }
+            _placedDevices.value = devices.toList()
+            syncAllSourcesLocked()
+        }
+    }
+
+    internal fun setQueueGain(gain: Float) { queueGain = gain }
 
     fun toggleAllPlayback(): Boolean {
         if (qualityChanging.get()) return false
@@ -1473,7 +1550,9 @@ class EnvironmentAudioPlayer(
                 }
                 val snapshot = _placedDevices.value
                 val anySolo = EnvironmentMixPolicy.hasSolo(snapshot)
-                val musicActive = globalPlaying.get() && snapshot.any { EnvironmentMixPolicy.isAudible(it, anySolo) }
+                val musicActive = globalPlaying.get() && snapshot.any {
+                    if (queueOwned) it.isPlaying else EnvironmentMixPolicy.isAudible(it, anySolo)
+                }
                 val sfxActive = synchronized(sfxLock) { sfxFootstepState.isActive || sfxWorldState.isActive }
                 if (!musicActive && !sfxActive && !b.hasPendingTail()) {
                     releaseDrainedSlots(b)
@@ -1492,6 +1571,7 @@ class EnvironmentAudioPlayer(
                     if (!globalPlaying.get() && !preparingSfx) {
                         abandonPlaybackAudioFocus()
                         renderIdle.set(true)
+                        if (queueFinished.getAndSet(false)) queueOnCompleted?.invoke()
                     }
                     Thread.sleep(5)
                     continue
@@ -1548,7 +1628,8 @@ class EnvironmentAudioPlayer(
                 if (musicActive) {
                     val readStarted = System.nanoTime()
                     for (dev in snapshot) {
-                        if (!EnvironmentMixPolicy.isAudible(dev, anySolo)) continue
+                        val audible = EnvironmentMixPolicy.isAudible(dev, anySolo)
+                        if (!audible && !(queueOwned && dev.isPlaying)) continue
                         val slot = dev.slotIndex
                         synchronized(slotIoLocks[slot]) {
                             if (slotOwners[slot] != dev.id) return@synchronized
@@ -1584,6 +1665,7 @@ class EnvironmentAudioPlayer(
                                 deviceCursorFrames[slot].addAndGet(readFrames.toLong())
                                 written += readFrames
                             }
+                            if (!audible) java.util.Arrays.fill(planarIn, baseOffset, baseOffset + BLOCK_FRAMES, 0f)
                             finished[slot] = !dev.looping && deviceCursorFrames[slot].get() >= dev.totalFrames
                         }
                     }
@@ -1601,7 +1683,7 @@ class EnvironmentAudioPlayer(
                 performance.recordRender(renderNanos, BLOCK_FRAMES, SAMPLE_RATE)
                 renderHint?.report(System.nanoTime() - workStarted)
                 if (rendered) {
-                    val duck = focusDuckGain
+                    val duck = focusDuckGain * queueGain
                     if (duck < 0.999f) {
                         for (i in stereoOut.indices) {
                             stereoOut[i] *= duck
@@ -1646,8 +1728,9 @@ class EnvironmentAudioPlayer(
                             _placedDevices.value = devices.toList()
                             syncAllSourcesLocked()
                             if (devices.none { it.isPlaying }) {
-                                globalPlaying.set(false)
+                                val finishedPlaying = globalPlaying.getAndSet(false)
                                 _isPlaying.value = false
+                                if (finishedPlaying && queueOwned) queueFinished.set(true)
                             }
                         }
                     }
