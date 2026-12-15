@@ -56,11 +56,11 @@ object AssistantToolRouter {
     val hasBraille = context == null || PluginManager.isInstalled(context, "braille_keyboard")
     val hasVietIme = context == null || PluginManager.isInstalled(context, "vietnamese_keyboard")
 
-    if (hasRadio) {
-      routeRadio(raw, clean)?.let { return it }
-    }
     if (hasMusic) {
       routeMusic(clean)?.let { return it }
+    }
+    if (hasRadio) {
+      routeRadio(raw, clean)?.let { return it }
     }
 
     if (hasSms) {
@@ -111,10 +111,12 @@ object AssistantToolRouter {
     if (clean == "mo meridian music" || clean == "mo trinh phat nhac" || clean == "mo ung dung nghe nhac" || clean == "mo nhac meridian") {
       return Route.DirectCall("tool:meridian_music/music_open", JSONObject())
     }
-    if (clean == "tam dung nhac" || clean == "dung tam nhac") {
+    if (clean in setOf("tam dung nhac", "dung tam nhac", "tam dung phat nhac",
+        "tam dung bai hat", "tam dung bai nhac")) {
       return Route.DirectCall("tool:meridian_music/music_play_pause", JSONObject().put("action", "pause"))
     }
-    if (clean == "tiep tuc phat nhac" || clean == "phat tiep nhac") {
+    if (clean in setOf("phat nhac", "tiep tuc phat nhac", "phat tiep nhac",
+        "tiep tuc nghe nhac", "tiep tuc phat bai hat", "phat tiep bai hat")) {
       return Route.DirectCall("tool:meridian_music/music_play_pause", JSONObject().put("action", "play"))
     }
     if (clean == "phat tam dung nhac") {
@@ -219,6 +221,11 @@ object AssistantToolRouter {
     if (Regex("^(?:mo|vao|bat)\\s+(?:ung\\s+dung\\s+|tab\\s+)?(?:tivi|tv|truyen\\s+hinh|tivi\\s+meridian)$").matches(clean)) {
       return Route.DirectCall("tool:meridian_radio/radio_open", JSONObject().put("tab", "tv"))
     }
+    if (clean == "phat radio" || clean == "nghe radio") {
+      return Route.DirectCall("tool:meridian_radio/radio_toggle_pause",
+        JSONObject().put("action", "toggle").put("start_if_idle", true))
+    }
+
     if (Regex("^(?:mo|vao)\\s+(?:radio\\s+va\\s+(?:tivi|truyen\\s+hinh)|(?:tivi|truyen\\s+hinh)\\s+va\\s+radio)$").matches(clean)) {
       return Route.DirectCall("tool:meridian_radio/radio_open", JSONObject())
     }

@@ -114,6 +114,7 @@ class AssistantTools(private val context: Context) {
         val output = runCatching { JSONObject(value) }.getOrElse {
           JSONObject(PluginToolProvider.result("error", "Công cụ trả kết quả không hợp lệ", null))
         }
+        AssistantRadioPlayback.normalize(id, output)
         synchronized(this) {
           revision++
           output.put("tool", id)

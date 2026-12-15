@@ -680,12 +680,13 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     AssistantRequestTrace.note("route=tool_call tool=${route.toolId}")
     LogUtils.i("TaskAssistant", "request=%d route=tool_call tool=%s", requestId, route.toolId)
     tools.execute(route.toolId, route.arguments.toString()) { raw ->
-      announce(formatToolSpeech(raw))
+      formatToolSpeech(raw).takeIf(String::isNotBlank)?.let { announce(it) }
     }
   }
 
   private fun formatToolSpeech(raw: String): String {
     val obj = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return raw
+    if (AssistantRadioPlayback.isSilent(obj.optString("tool"), obj)) return ""
     val message = obj.optString("message").trim()
     val data = obj.opt("data")
     if (data is org.json.JSONObject) {

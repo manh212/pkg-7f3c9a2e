@@ -9,6 +9,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.PluginAppActivity
 import com.google.android.accessibility.talkback.appstore.PluginCommandHost
 import com.google.android.accessibility.talkback.appstore.PluginManager
+import com.google.android.accessibility.talkback.taskassistant.AssistantRadioPlayback
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -177,7 +178,7 @@ object PluginCommands {
             LogUtils.e(TAG, t, "Failed to run plugin command %s/%s", pluginId, cmdId)
             failMsg
           }
-        if (!output.isNullOrEmpty()) {
+        if (!output.isNullOrEmpty() && !AssistantRadioPlayback.silenceLegacyShortcut(pluginId, cmdId, output)) {
           mainHandler.post { speak.accept(output) }
         }
       }

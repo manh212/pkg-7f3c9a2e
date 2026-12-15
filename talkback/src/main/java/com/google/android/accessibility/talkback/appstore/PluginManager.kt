@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.appstore
 
+import com.google.android.accessibility.talkback.taskassistant.AssistantRadioPlayback
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -657,7 +658,7 @@ object PluginManager {
     return runCatching {
       val host = cls.getDeclaredConstructor().newInstance() as? PluginCommandHost ?: return false
       val msg = host.execute(context, null, null)
-      if (!msg.isNullOrBlank()) {
+      if (!msg.isNullOrBlank() && !AssistantRadioPlayback.silenceLegacyShortcut(pluginId, commandId, msg)) {
         RecorderHostBridge.speak(msg, true)
       }
       true
