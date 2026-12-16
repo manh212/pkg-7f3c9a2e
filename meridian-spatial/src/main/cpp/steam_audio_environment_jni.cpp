@@ -259,7 +259,8 @@ Java_com_aistudio_mediatool_core_spatial_environment_SteamAudioEnvironmentBridge
     jfloat directivityPower,
     jfloat yawDeg,
     jfloat pitchDeg,
-    jboolean active
+    jboolean active,
+    jint speakerProfile
 ) {
     auto* session = fromHandle(handle);
     if (!session) return;
@@ -274,6 +275,7 @@ Java_com_aistudio_mediatool_core_spatial_environment_SteamAudioEnvironmentBridge
     spec.yawDeg = static_cast<float>(yawDeg);
     spec.pitchDeg = static_cast<float>(pitchDeg);
     spec.active = (active == JNI_TRUE);
+    spec.speakerProfile = static_cast<int>(speakerProfile);
     session->engine.setSourceSpec(static_cast<int>(sourceIndex), spec);
 }
 

@@ -244,6 +244,7 @@ data class EnvironmentSource(
     val yawDeg: Float = 180.0f,
     val pitchDeg: Float = 0.0f,
     val active: Boolean = true,
+    val speakerType: SpeakerType? = null,
 ) {
     fun clampedTo(room: RoomDimensions): EnvironmentSource {
         val r = room.sanitized()

@@ -104,6 +104,7 @@ class SteamAudioEnvironmentBridge private constructor(
                 yawDeg = source.yawDeg,
                 pitchDeg = source.pitchDeg,
                 active = source.active,
+                speakerProfile = source.speakerType?.nativeProfile ?: 0,
             )
         }
     }
@@ -376,6 +377,7 @@ class SteamAudioEnvironmentBridge private constructor(
         yawDeg: Float,
         pitchDeg: Float,
         active: Boolean,
+        speakerProfile: Int,
     )
 
     private external fun nativeSetQuality(

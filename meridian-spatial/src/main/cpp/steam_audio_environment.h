@@ -25,6 +25,7 @@
 #include "propagation_delay.h"
 #include "environment_ambisonics.h"
 #include "environment_dsp_lane_pool.h"
+#include "environment_acoustic_radiation.h"
 
 namespace mediatool_env {
 
@@ -68,6 +69,11 @@ struct SourceSpec {
     float yawDeg = 180.0f;          // Default facing back toward listener (-Y)
     float pitchDeg = 0.0f;
     bool active = true;
+    int speakerProfile = 0;
+    AcousticBands diffuseResponse{};
+    IPLVector3 speakerAhead{0.0f, 0.0f, 1.0f};
+    IPLVector3 speakerRight{-1.0f, 0.0f, 0.0f};
+    IPLVector3 speakerUp{0.0f, 1.0f, 0.0f};
 };
 
 struct QualitySettings {
@@ -252,8 +258,12 @@ public:
         posSmoothAlpha_ = 1.0f - std::exp(-frameSec / 0.085f);
         oriSmoothAlpha_ = 1.0f - std::exp(-frameSec / 0.035f);
         turnSmoothAlpha_ = 1.0f - std::exp(-frameSec / 0.015f);
-        // 220 Hz 1-pole lowpass coefficient for near-field (< 1 m) bass proximity warmth
-        nearBassCoeff_ = 1.0f - std::exp(-2.0f * 3.14159265358979323846f * 220.0f / static_cast<float>(sampleRate_));
+        const float bandRate = static_cast<float>(sampleRate_);
+        acousticCoefficients_ = {
+            1.0f - std::exp(-2.0f * 3.14159265358979323846f * 550.0f / bandRate),
+            1.0f - std::exp(-2.0f * 3.14159265358979323846f * 3200.0f / bandRate),
+            gainSmoothCoeff_
+        };
         hasRenderedListener_ = false;
 
         IPLContextSettings ctxSettings{};
@@ -372,7 +382,8 @@ public:
             sourceSpecs_[static_cast<size_t>(i)] = spec;
 
             SourceSlot& slot = sources_[static_cast<size_t>(i)];
-            if (iplAudioBufferAllocate(context_, 1, frameSize_, &slot.mono) != IPL_STATUS_SUCCESS) {
+            if (iplAudioBufferAllocate(context_, 1, frameSize_, &slot.mono) != IPL_STATUS_SUCCESS ||
+                iplAudioBufferAllocate(context_, 1, frameSize_, &slot.reflectionMono) != IPL_STATUS_SUCCESS) {
                 errorOut = "Không cấp phát được PCM riêng cho nguồn";
                 shutdown();
                 return false;
@@ -472,6 +483,7 @@ public:
             if (slot.directEffect) iplDirectEffectRelease(&slot.directEffect);
             if (slot.simSource) iplSourceRelease(&slot.simSource);
             if (slot.mono.data) iplAudioBufferFree(context_, &slot.mono);
+            if (slot.reflectionMono.data) iplAudioBufferFree(context_, &slot.reflectionMono);
         }
         if (reflectionMixer_) iplReflectionMixerRelease(&reflectionMixer_);
         releaseExtraReflectionLanes(extraLanes_);
@@ -625,6 +637,7 @@ public:
             clamped.gain = clampF(spec.gain, 0.0f, 2.0f, 1.0f);
             clamped.directivityWeight = clampF(spec.directivityWeight, 0.0f, 1.0f, 0.0f);
             clamped.directivityPower = clampF(spec.directivityPower, 0.5f, 8.0f, 1.0f);
+            clamped.speakerProfile = std::max(0, std::min(13, spec.speakerProfile));
 
             const SourceSpec& prev = sourceSpecs_[static_cast<size_t>(index)];
             if (clamped.x == prev.x && clamped.y == prev.y && clamped.z == prev.z &&
@@ -632,12 +645,27 @@ public:
                 clamped.directivityWeight == prev.directivityWeight &&
                 clamped.directivityPower == prev.directivityPower &&
                 clamped.yawDeg == prev.yawDeg && clamped.pitchDeg == prev.pitchDeg &&
-                clamped.active == prev.active) return;
+                clamped.active == prev.active && clamped.speakerProfile == prev.speakerProfile) return;
             const bool acousticChanged = clamped.x != prev.x || clamped.y != prev.y || clamped.z != prev.z ||
                 clamped.radiusM != prev.radiusM || clamped.directivityWeight != prev.directivityWeight ||
                 clamped.directivityPower != prev.directivityPower || clamped.yawDeg != prev.yawDeg ||
                 clamped.pitchDeg != prev.pitchDeg || clamped.active != prev.active;
             const bool needsSimulation = acousticChanged && (clamped.active || prev.active);
+            clamped.diffuseResponse = prev.diffuseResponse;
+            if (clamped.speakerProfile != prev.speakerProfile || clamped.directivityWeight != prev.directivityWeight ||
+                clamped.directivityPower != prev.directivityPower) {
+                clamped.diffuseResponse = diffuseRadiation(clamped.speakerProfile,
+                    clamped.directivityWeight, clamped.directivityPower);
+            }
+            clamped.speakerAhead = prev.speakerAhead;
+            clamped.speakerRight = prev.speakerRight;
+            clamped.speakerUp = prev.speakerUp;
+            if (clamped.yawDeg != prev.yawDeg || clamped.pitchDeg != prev.pitchDeg) {
+                const auto orientation = poseToSteamSpace(0, 0, 0, clamped.yawDeg, clamped.pitchDeg, 0);
+                clamped.speakerAhead = orientation.ahead;
+                clamped.speakerRight = orientation.right;
+                clamped.speakerUp = orientation.up;
+            }
             sourceSpecs_[static_cast<size_t>(index)] = clamped;
             // Gain is applied by the audio mixer, not the propagation simulator.
             // Accumulate even small source motion/orientation edits until the next existing
@@ -915,13 +943,13 @@ public:
             slot.directTail = false;
             slot.binauralTail = false;
             slot.reflectionTail = false;
-            slot.smoothedNearL = 1.0f;
-            slot.smoothedNearR = 1.0f;
-            slot.smoothedNearBass = 0.0f;
-            slot.nearBassStateL = 0.0f;
-            slot.nearBassStateR = 0.0f;
+            slot.radiation.reset();
+            slot.diffuse.reset();
+            slot.nearLeft.reset();
+            slot.nearRight.reset();
         }
         hasRenderedListener_ = false;
+        nearFieldLoad_ = 0;
         resetReflectionMixers();
         if (ambiDecodeEffect_) iplAmbisonicsDecodeEffectReset(ambiDecodeEffect_);
         for (auto& buf : inputFifo_) {
@@ -1057,7 +1085,8 @@ public:
         if (index < 0 || index >= numSources_) return false;
         const auto& slot = sources_[static_cast<size_t>(index)];
         return slot.propagation.pending() || slot.directTail || slot.binauralTail || slot.reflectionTail ||
-            std::fabs(slot.nearBassStateL) > kTailSilence || std::fabs(slot.nearBassStateR) > kTailSilence;
+            slot.radiation.pending() || slot.diffuse.pending() ||
+            slot.nearLeft.pending() || slot.nearRight.pending();
     }
 
     bool resetSourcePropagation(int index) {
@@ -1457,14 +1486,14 @@ private:
         IPLReflectionEffect reflectionEffect = nullptr;
         IPLSimulationOutputs latestOutputs{};
         IPLAudioBuffer mono{}; // SDK-aligned, dedicated post-gain/delay PCM
+        IPLAudioBuffer reflectionMono{};
         PropagationDelay propagation;
         bool reflectionIrConsumed = false;
         float smoothedGain = 1.0f;
-        float smoothedNearL = 1.0f;
-        float smoothedNearR = 1.0f;
-        float smoothedNearBass = 0.0f;
-        float nearBassStateL = 0.0f;
-        float nearBassStateR = 0.0f;
+        AcousticBandFilter radiation;
+        AcousticBandFilter diffuse;
+        AcousticBandFilter nearLeft;
+        AcousticBandFilter nearRight;
         bool directTail = false;
         bool binauralTail = false;
         bool reflectionTail = false;
@@ -1478,9 +1507,9 @@ private:
 
     struct SourceFrame {
         bool hasInput = false;
-        bool nearPending = false;
         bool active = false;
         bool reflectInput = false;
+        bool filteredReflection = false;
         bool reflectionJob = false;
     };
 
@@ -1514,14 +1543,12 @@ private:
             if (!mixer) for (int c = 0; c < maxAmbisonicChannels_; ++c)
                 std::memset(scratch.data[c], 0, static_cast<size_t>(frameSize_) * sizeof(float));
             if (job.reflectInput) {
-                // Both direct and reflected paths read the same post-propagation
-                // PCM. Steam Audio effects are out-of-place; input is read-only.
                 auto params = renderOutputs_[static_cast<size_t>(s)].reflections;
                 params.type = reflectionType_;
                 params.numChannels = frame.channels;
                 params.irSize = frame.irFrames;
                 slot.reflectionTail = iplReflectionEffectApply(slot.reflectionEffect, &params,
-                    &slot.mono, &scratch, mixer) == IPL_AUDIOEFFECTSTATE_TAILREMAINING;
+                    job.filteredReflection ? &slot.reflectionMono : &slot.mono, &scratch, mixer) == IPL_AUDIOEFFECTSTATE_TAILREMAINING;
                 slot.reflectionIrConsumed = true;
             } else {
                 slot.reflectionTail = iplReflectionEffectGetTail(slot.reflectionEffect, &scratch, mixer)
@@ -1658,15 +1685,26 @@ private:
                     qSnap.enableDoppler, propagationTable_);
             }
             sourceTailPending = sourceTailPending || slot.propagation.pending();
-            const bool nearPending = std::fabs(slot.nearBassStateL) > kTailSilence ||
-                                     std::fabs(slot.nearBassStateR) > kTailSilence;
+            const bool nearPending = slot.nearLeft.pending() || slot.nearRight.pending();
             auto& frame = sourceFrames_[static_cast<size_t>(s)];
             frame.hasInput = hasInput;
-            frame.nearPending = nearPending;
-            frame.active = hasInput || slot.directTail || slot.binauralTail || slot.reflectionTail || nearPending;
+            frame.active = hasInput || slot.directTail || slot.binauralTail || slot.reflectionTail ||
+                nearPending || slot.radiation.pending();
             const auto& simOut = renderOutputs_[static_cast<size_t>(s)];
-            frame.reflectInput = hasInput && slot.reflectionEffect &&
-                qSnap.enableReflections && qSnap.reflectionsMix > 1e-4f && simOut.reflections.ir != nullptr;
+            const bool reflectionReady = slot.reflectionEffect && qSnap.enableReflections &&
+                qSnap.reflectionsMix > 1e-4f && simOut.reflections.ir != nullptr;
+            frame.reflectInput = reflectionReady && (hasInput || slot.diffuse.pending());
+            frame.filteredReflection = false;
+            if (!reflectionReady) {
+                slot.diffuse.reset();
+            } else if (frame.reflectInput) {
+                if (!spec.diffuseResponse.unity() || !slot.diffuse.gains.unity() || slot.diffuse.pending()) {
+                    std::memcpy(slot.reflectionMono.data[0], monoDst, static_cast<size_t>(frameSize_) * sizeof(float));
+                    slot.diffuse.process(slot.reflectionMono.data[0], frameSize_, spec.diffuseResponse, acousticCoefficients_);
+                    frame.filteredReflection = true;
+                }
+            }
+            frame.active = frame.active || frame.reflectInput;
             frame.reflectionJob = slot.reflectionEffect && (frame.reflectInput || slot.reflectionTail);
             if (frame.reflectionJob) {
                 activeMask |= 1u << (s % lanes);
@@ -1692,7 +1730,6 @@ private:
             const auto& frame = sourceFrames_[static_cast<size_t>(s)];
             if (!frame.active) continue;
             const bool hasInput = frame.hasInput;
-            const bool nearPending = frame.nearPending;
             const auto& spec = specsSnap[static_cast<size_t>(s)];
             auto& slot = sources_[static_cast<size_t>(s)];
             const auto& simOut = renderOutputs_[static_cast<size_t>(s)];
@@ -1700,7 +1737,7 @@ private:
             IPLDirectEffectParams directParams = simOut.direct;
             int directFlags = IPL_DIRECTEFFECTFLAGS_APPLYDISTANCEATTENUATION;
             if (qSnap.enableAirAbsorption) directFlags |= IPL_DIRECTEFFECTFLAGS_APPLYAIRABSORPTION;
-            if (spec.directivityWeight > 0.001f) directFlags |= IPL_DIRECTEFFECTFLAGS_APPLYDIRECTIVITY;
+            if (spec.speakerProfile == 0 && spec.directivityWeight > 0.001f) directFlags |= IPL_DIRECTEFFECTFLAGS_APPLYDIRECTIVITY;
             if (qSnap.enableOcclusion) directFlags |= IPL_DIRECTEFFECTFLAGS_APPLYOCCLUSION;
             if (qSnap.enableOcclusion && qSnap.enableTransmission) {
                 directFlags |= IPL_DIRECTEFFECTFLAGS_APPLYTRANSMISSION;
@@ -1719,11 +1756,34 @@ private:
                 directProduced = true;
             }
 
-            // 2. Direct Binaural HRTF spatialization using live listener pose.
             const IPLVector3 srcSteamPos = archToSteam(spec.x, spec.y, spec.z);
-            const IPLVector3 relDir = iplCalculateRelativeDirection(
+            const IPLVector3 toListener{
+                listenerSpace.origin.x - srcSteamPos.x,
+                listenerSpace.origin.y - srcSteamPos.y,
+                listenerSpace.origin.z - srcSteamPos.z
+            };
+            const float distM = std::sqrt(toListener.x * toListener.x + toListener.y * toListener.y +
+                                          toListener.z * toListener.z);
+            AcousticBands radiationTarget{};
+            if (spec.speakerProfile > 0 && spec.directivityWeight > 0.001f && distM > 1e-5f) {
+                const auto dot = [&toListener, distM](const IPLVector3& axis) {
+                    return (toListener.x*axis.x + toListener.y*axis.y + toListener.z*axis.z) / distM;
+                };
+                radiationTarget = speakerRadiation(spec.speakerProfile, spec.directivityWeight,
+                    spec.directivityPower, dot(spec.speakerAhead), dot(spec.speakerRight), dot(spec.speakerUp));
+            }
+            if (!directProduced && slot.radiation.pending()) {
+                std::memset(directOutBuf_.data[0], 0, static_cast<size_t>(frameSize_) * sizeof(float));
+                directProduced = true;
+            }
+            if (directProduced) {
+                slot.radiation.process(directOutBuf_.data[0], frameSize_, radiationTarget, acousticCoefficients_);
+            }
+
+            // 2. Direct Binaural HRTF spatialization using live listener pose.
+            const IPLVector3 relDir = distM > 1e-5f ? iplCalculateRelativeDirection(
                 context_, srcSteamPos, listenerSpace.origin, listenerSpace.ahead, listenerSpace.up
-            );
+            ) : IPLVector3{0.0f, 0.0f, -1.0f};
             IPLBinauralEffectParams binParams{};
             binParams.direction = relDir;
             binParams.interpolation = IPL_HRTFINTERPOLATION_BILINEAR;
@@ -1741,62 +1801,12 @@ private:
                     == IPL_AUDIOEFFECTSTATE_TAILREMAINING;
             }
 
-            // 2b. Near-Field Acoustic Model (< 1.0 m): smooth sub-1m loudness extension,
-            // ear-spacing ILD contrast, and subtle low-frequency proximity warmth.
-            const float sdx = srcSteamPos.x - listenerSpace.origin.x;
-            const float sdy = srcSteamPos.y - listenerSpace.origin.y;
-            const float sdz = srcSteamPos.z - listenerSpace.origin.z;
-            const float distM = std::sqrt(sdx * sdx + sdy * sdy + sdz * sdz);
-            float targetNearL = 1.0f;
-            float targetNearR = 1.0f;
-            float targetNearBass = 0.0f;
-            if (distM < 1.0f) {
-                const float dEff = std::max(distM, 0.20f);
-                const float nf = clampF((1.0f - dEff) / 0.80f, 0.0f, 1.0f, 0.0f);
-                const float nearDistGain = 1.0f / std::pow(dEff, 0.45f);
-                constexpr float kEarHalfSpanM = 0.0875f;
-                constexpr float kFarRefDistM = 1.5f;
-                const float rx = clampF(relDir.x, -1.0f, 1.0f, 0.0f);
-                const float rR = std::sqrt(dEff * dEff + kEarHalfSpanM * kEarHalfSpanM - 2.0f * dEff * kEarHalfSpanM * rx);
-                const float rL = std::sqrt(dEff * dEff + kEarHalfSpanM * kEarHalfSpanM + 2.0f * dEff * kEarHalfSpanM * rx);
-                const float rR0 = std::sqrt(kFarRefDistM * kFarRefDistM + kEarHalfSpanM * kEarHalfSpanM - 2.0f * kFarRefDistM * kEarHalfSpanM * rx);
-                const float rL0 = std::sqrt(kFarRefDistM * kFarRefDistM + kEarHalfSpanM * kEarHalfSpanM + 2.0f * kFarRefDistM * kEarHalfSpanM * rx);
-                const float ildL = clampF((dEff / std::max(rL, 0.05f)) / (kFarRefDistM / rL0), 0.45f, 1.85f, 1.0f);
-                const float ildR = clampF((dEff / std::max(rR, 0.05f)) / (kFarRefDistM / rR0), 0.45f, 1.85f, 1.0f);
-                targetNearL = nearDistGain * (1.0f + nf * (ildL - 1.0f));
-                targetNearR = nearDistGain * (1.0f + nf * (ildR - 1.0f));
-                targetNearBass = 0.38f * nf;
-            }
-            const bool needNearField =
-                distM < 1.0f ||
-                std::fabs(slot.smoothedNearL - 1.0f) > 1e-4f ||
-                std::fabs(slot.smoothedNearR - 1.0f) > 1e-4f ||
-                slot.smoothedNearBass > 1e-4f;
-            if (needNearField || nearPending) {
-                float* binL = binauralTempBuf_.data[0];
-                float* binR = binauralTempBuf_.data[1];
-                float nL = slot.smoothedNearL;
-                float nR = slot.smoothedNearR;
-                float nB = slot.smoothedNearBass;
-                float lpL = slot.nearBassStateL;
-                float lpR = slot.nearBassStateR;
-                for (int i = 0; i < frameSize_; ++i) {
-                    nL += (targetNearL - nL) * gainSmoothCoeff_;
-                    nR += (targetNearR - nR) * gainSmoothCoeff_;
-                    nB += (targetNearBass - nB) * gainSmoothCoeff_;
-                    const float sL = binL[i] * nL;
-                    const float sR = binR[i] * nR;
-                    lpL += (sL - lpL) * nearBassCoeff_;
-                    lpR += (sR - lpR) * nearBassCoeff_;
-                    binL[i] = sL + lpL * nB;
-                    binR[i] = sR + lpR * nB;
-                }
-                slot.smoothedNearL = nL;
-                slot.smoothedNearR = nR;
-                slot.smoothedNearBass = nB;
-                slot.nearBassStateL = lpL;
-                slot.nearBassStateR = lpR;
-            }
+            const float rightCosine = distM > 1e-5f ? clampF(relDir.x, -1.0f, 1.0f, 0.0f) : 0.0f;
+            const bool detailedNearField = activeOrder > 1 && nearFieldLoad_ < 4;
+            slot.nearLeft.process(binauralTempBuf_.data[0], frameSize_,
+                nearFieldPressure(distM, -rightCosine, detailedNearField), acousticCoefficients_);
+            slot.nearRight.process(binauralTempBuf_.data[1], frameSize_,
+                nearFieldPressure(distM, rightCosine, detailedNearField), acousticCoefficients_);
 
             iplAudioBufferMix(context_, &binauralTempBuf_, &directMixBuf_);
 
@@ -1830,8 +1840,8 @@ private:
         const int64_t reflectionNs = elapsedNanos(reflectionStarted);
         for (const auto& slot : sources_) {
             sourceTailPending = sourceTailPending || slot.directTail || slot.binauralTail ||
-                slot.reflectionTail || std::fabs(slot.nearBassStateL) > kTailSilence ||
-                std::fabs(slot.nearBassStateR) > kTailSilence;
+                slot.reflectionTail || slot.radiation.pending() || slot.diffuse.pending() ||
+                slot.nearLeft.pending() || slot.nearRight.pending();
         }
         const auto decodeStarted = DspClock::now();
 
@@ -1899,6 +1909,10 @@ private:
             postQuietBlocks_ = std::min(kPostQuietBlocks, postQuietBlocks_ + 1);
         }
         tailPending_ = sourceTailPending || mixerPending || decodeTail_ || postQuietBlocks_ < kPostQuietBlocks;
+        const int64_t blockBudgetNs = static_cast<int64_t>(frameSize_) * 1000000000LL / sampleRate_;
+        const int64_t workNs = elapsedNanos(prepareStarted);
+        if (workNs > blockBudgetNs * 8 / 10) nearFieldLoad_ = std::min(8, nearFieldLoad_ + 1);
+        else if (workNs < blockBudgetNs * 6 / 10) nearFieldLoad_ = std::max(0, nearFieldLoad_ - 1);
         const int64_t values[12] = {1, workerMask ? 1 : 0, prepareNs, directNs, reflectionNs,
             maxLaneNs, waitNs, decodeNs, elapsedNanos(postStarted), sumLaneNs, usedLanes, reflectionJobs};
         for (size_t i = 0; i < dspStats_.size(); ++i)
@@ -2286,7 +2300,8 @@ private:
     float posSmoothAlpha_ = 0.12f;
     float oriSmoothAlpha_ = 0.26f;
     float turnSmoothAlpha_ = 0.26f;
-    float nearBassCoeff_ = 0.028f;
+    AcousticBandCoefficients acousticCoefficients_{.07f, .34f, .002f};
+    int nearFieldLoad_ = 0;
     float smoothedDirectMix_ = 1.0f;
     float smoothedReflMix_ = 1.0f;
 

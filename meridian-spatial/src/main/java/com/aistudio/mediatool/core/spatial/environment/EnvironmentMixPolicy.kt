@@ -74,6 +74,7 @@ internal object EnvironmentMixPolicy {
             gain = if (active) device.gain * multiSpeakerGainScale(activeSpeakerCount) else 0f,
             directivityWeight = device.directivityWeight, directivityPower = device.directivityPower,
             yawDeg = device.yawDeg, pitchDeg = device.pitchDeg, active = active,
+            speakerType = device.speakerType,
         ).clampedTo(room)
 
     fun options(options: EnvironmentSimulationOptions): EnvironmentSimulationOptions = options.copy(

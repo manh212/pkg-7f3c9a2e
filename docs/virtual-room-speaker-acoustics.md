@@ -1,0 +1,15 @@
+# Virtual room speaker acoustics
+
+Meridian Music passes each virtual speaker's stable acoustic-profile identifier through the shared live/export source configuration. A non-speaker source uses profile zero. The existing room coordinates, source gain, channel assignment, HRTF selection and user directivity controls remain intact.
+
+The direct path models separate low-, mid- and high-frequency polar radiation, including different horizontal and vertical beam widths. A dipole's rear direct signal retains its opposite polarity. Two complementary one-pole splits reconstruct the source exactly when all gains are unity. The reflection simulator retains its broadband ray-based directivity; a cached three-band power correction approximates the change in integrated radiated energy for the diffuse field without tracing three separate rooms. This does not reproduce a measured complex polar response or rear-lobe phase on individual reflection paths.
+
+The speaker-tone stage retains the dedicated Linkwitz–Riley crossover filters for a subwoofer and super-tweeter. Representative enclosure roll-offs and summed crossover all-pass phase are used for other multiway designs. These are speaker archetypes rather than measurements of specific cabinets. Type changes blend old and new filter outputs over 20 ms. The engine still renders one spatial source per virtual speaker, not separate physical drivers.
+
+Near-field pressure is corrected independently for the two ears below one metre, relative to the existing HRTF. The low-frequency approximation uses a truncated rigid-sphere static pressure series; the high-frequency approximation uses geometric ear spacing and a reference distance. Mid-band magnitude interpolates these two approximations. Gain is bounded at close range and transitions continuously to the unchanged far-field signal. The existing common propagation delay and binaural HRTF preserve interaural timing; the near-field model does not add an arbitrary delay or bass boost. The model is an approximation of a distance-variation function, not a measured distance-dependent individual HRTF. It does not model individual pinna parallax or frequency-dependent complex pressure exactly.
+
+The balanced renderer uses fewer series terms. High-detail rendering reduces only the near-field series precision when consecutive render blocks approach their deadline and restores detail when load falls. Per-source buffers and filter state are allocated before playback; no additional HRTF convolutions are required.
+
+References: Brungart and Rabinowitz, JASA 106 (1999), DOI 10.1121/1.427180; Kan, Jin and van Schaik, JASA 125 (2009), DOI 10.1121/1.3081395; Steam Audio C API programmer's guide, distance attenuation and directivity.
+
+Validation: JVM tests cover profile IDs, room source mapping, crossover frequency behavior and block-independent type crossfades. Android instrumentation covers off-axis spectral attenuation, near-ear ILD and continuity at the one-metre transition. Subjective localization, headphone sound quality and real-time render budget still require a phone and listening tests.

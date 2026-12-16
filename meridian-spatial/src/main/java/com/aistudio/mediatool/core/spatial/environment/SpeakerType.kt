@@ -114,6 +114,23 @@ enum class SpeakerType(
         makeupGain = 1.15f,
     );
 
+    internal val nativeProfile: Int
+        get() = when (this) {
+            FULL_RANGE -> 1
+            STUDIO_MONITOR -> 2
+            BOOKSHELF -> 3
+            FLOORSTANDING -> 4
+            DIPOLE_ELECTROSTATIC -> 5
+            OMNIDIRECTIONAL_360 -> 6
+            HORN -> 7
+            LINE_ARRAY -> 8
+            CENTER_VOCAL -> 9
+            CEILING_ATMOS -> 10
+            SUBWOOFER -> 11
+            SUPER_TWEETER -> 12
+            VINTAGE_RADIO -> 13
+        }
+
     companion object {
         fun fromName(raw: String?): SpeakerType =
             if (raw.isNullOrBlank()) FULL_RANGE
@@ -156,28 +173,56 @@ internal class SpeakerToneProcessor(private val sampleRate: Float = 48000f) {
 
     private var activeType: SpeakerType = SpeakerType.FULL_RANGE
     private var stages: Array<Biquad> = emptyArray()
+    private var previousStages: Array<Biquad> = emptyArray()
+    private var previousGain = 1f
+    private val crossfadeFrames = (sampleRate * .020f).toInt().coerceAtLeast(1)
+    private val crossfadeScratch = FloatArray(512)
+    private var crossfadeRemaining = 0
+    private var hasProcessed = false
 
     fun configure(type: SpeakerType) {
         if (type == activeType) return
+        if (hasProcessed) {
+            previousStages = stages
+            previousGain = activeType.makeupGain
+            crossfadeRemaining = crossfadeFrames
+        }
         activeType = type
         stages = buildStages(type, sampleRate)
     }
 
     fun reset() {
         for (s in stages) s.reset()
+        previousStages = emptyArray()
+        crossfadeRemaining = 0
+        hasProcessed = false
     }
 
     fun process(buf: FloatArray, offset: Int, count: Int) {
-        if (stages.isEmpty() && activeType.makeupGain == 1.0f) return
-        for (stage in stages) {
-            stage.processInPlace(buf, offset, count)
-        }
-        val gain = activeType.makeupGain
-        if (gain != 1.0f) {
-            val end = offset + count
-            for (i in offset until end) {
-                buf[i] = (buf[i] * gain).coerceIn(-1.5f, 1.5f)
+        if (count <= 0) return
+        hasProcessed = true
+        var consumed = 0
+        while (consumed < count && crossfadeRemaining > 0) {
+            val n = minOf(count - consumed, crossfadeRemaining, crossfadeScratch.size)
+            val start = offset + consumed
+            System.arraycopy(buf, start, crossfadeScratch, 0, n)
+            applyStages(previousStages, previousGain, crossfadeScratch, 0, n)
+            applyStages(stages, activeType.makeupGain, buf, start, n)
+            for (i in 0 until n) {
+                val mix = (crossfadeFrames - crossfadeRemaining + i + 1).toFloat() / crossfadeFrames
+                buf[start + i] = crossfadeScratch[i] * (1f - mix) + buf[start + i] * mix
             }
+            crossfadeRemaining -= n
+            consumed += n
+            if (crossfadeRemaining == 0) previousStages = emptyArray()
+        }
+        if (consumed < count) applyStages(stages, activeType.makeupGain, buf, offset + consumed, count - consumed)
+    }
+
+    private fun applyStages(filters: Array<Biquad>, gain: Float, buf: FloatArray, offset: Int, count: Int) {
+        for (stage in filters) stage.processInPlace(buf, offset, count)
+        if (gain != 1f) {
+            for (i in offset until offset + count) buf[i] *= gain
         }
     }
 
@@ -208,6 +253,15 @@ internal class SpeakerToneProcessor(private val sampleRate: Float = 48000f) {
                 a1 = (-2.0 * cosW0 / a0).toFloat(),
                 a2 = ((1.0 - alpha) / a0).toFloat(),
             )
+        }
+
+        private fun crossoverPhase(fs: Float, freq: Float): Biquad {
+            val w0 = 2.0 * PI * freq / fs
+            val alpha = sin(w0) / sqrt(2.0)
+            val a0 = 1.0 + alpha
+            val a1 = (-2.0 * cos(w0) / a0).toFloat()
+            val a2 = ((1.0 - alpha) / a0).toFloat()
+            return Biquad(a2, a1, 1f, a1, a2)
         }
 
         private fun peaking(fs: Float, freq: Float, q: Float, gainDb: Float): Biquad {
@@ -262,47 +316,65 @@ internal class SpeakerToneProcessor(private val sampleRate: Float = 48000f) {
         private fun buildStages(type: SpeakerType, fs: Float): Array<Biquad> = when (type) {
             SpeakerType.FULL_RANGE -> emptyArray()
             SpeakerType.STUDIO_MONITOR -> arrayOf(
-                highPass(fs, 45f),
+                highPass(fs, 38f, 0.70710678f),
+                highPass(fs, 38f, 0.70710678f),
+                crossoverPhase(fs, 2200f),
             )
             SpeakerType.BOOKSHELF -> arrayOf(
-                highPass(fs, 55f),
+                highPass(fs, 48f, 0.70710678f),
+                highPass(fs, 48f, 0.70710678f),
+                crossoverPhase(fs, 2400f),
                 peaking(fs, 180f, 0.9f, 2.0f),
                 highShelf(fs, 9000f, -1.0f),
             )
             SpeakerType.FLOORSTANDING -> arrayOf(
+                highPass(fs, 29f, 0.70710678f),
+                highPass(fs, 29f, 0.70710678f),
                 lowShelf(fs, 110f, 3.2f),
+                crossoverPhase(fs, 350f),
+                crossoverPhase(fs, 2600f),
                 peaking(fs, 70f, 1.0f, 1.0f),
                 highShelf(fs, 8000f, 1.0f),
             )
             SpeakerType.DIPOLE_ELECTROSTATIC -> arrayOf(
                 highPass(fs, 70f),
+                highPass(fs, 70f),
                 highShelf(fs, 5000f, 2.8f),
             )
             SpeakerType.OMNIDIRECTIONAL_360 -> arrayOf(
+                highPass(fs, 44f),
+                crossoverPhase(fs, 1900f),
                 peaking(fs, 250f, 0.8f, 1.5f),
                 highShelf(fs, 6000f, 1.2f),
             )
             SpeakerType.HORN -> arrayOf(
                 highPass(fs, 85f),
+                crossoverPhase(fs, 1550f),
                 peaking(fs, 2200f, 1.1f, 3.5f),
                 peaking(fs, 4800f, 1.4f, 2.0f),
             )
             SpeakerType.LINE_ARRAY -> arrayOf(
+                highPass(fs, 50f),
+                crossoverPhase(fs, 1250f),
                 lowShelf(fs, 100f, 2.0f),
                 peaking(fs, 3000f, 1.0f, 2.2f),
                 highShelf(fs, 8000f, 1.5f),
             )
             SpeakerType.CENTER_VOCAL -> arrayOf(
-                highPass(fs, 110f),
+                highPass(fs, 95f),
+                crossoverPhase(fs, 2200f),
                 peaking(fs, 1800f, 0.9f, 3.2f),
                 highShelf(fs, 8000f, -1.5f),
             )
             SpeakerType.CEILING_ATMOS -> arrayOf(
                 highPass(fs, 100f),
+                crossoverPhase(fs, 2800f),
                 highShelf(fs, 4500f, 2.0f),
             )
             // True 4th-order (24 dB/oct) Linkwitz-Riley low-pass at 125 Hz for dedicated Subwoofer
             SpeakerType.SUBWOOFER -> arrayOf(
+                highPass(fs, 21f, 0.70710678f),
+                highPass(fs, 21f, 0.70710678f),
                 lowPass(fs, 125f, 0.70710678f),
                 lowPass(fs, 125f, 0.70710678f),
             )

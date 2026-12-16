@@ -1116,6 +1116,7 @@ class EnvironmentAudioPlayer(
                 runCatching { deviceReaders[slotIndex]?.close() }
                 deviceReaders[slotIndex] = stagedReader
                 slotOwners[slotIndex] = id
+                slotToneProcessors[slotIndex].reset()
                 deviceCursorFrames[slotIndex].set(0L)
                 pendingSeekFrames[slotIndex].set(-1L)
                 loopWrapped[slotIndex] = false
@@ -1275,6 +1276,7 @@ class EnvironmentAudioPlayer(
                 runCatching { deviceReaders[slotL]?.close() }
                 deviceReaders[slotL] = checkNotNull(stagedL)
                 slotOwners[slotL] = idL
+                slotToneProcessors[slotL].reset()
                 deviceCursorFrames[slotL].set(0L)
                 pendingSeekFrames[slotL].set(-1L)
                 loopWrapped[slotL] = false
@@ -1283,6 +1285,7 @@ class EnvironmentAudioPlayer(
                 runCatching { deviceReaders[slotR]?.close() }
                 deviceReaders[slotR] = stagedR
                 slotOwners[slotR] = idR
+                slotToneProcessors[slotR].reset()
                 deviceCursorFrames[slotR].set(0L)
                 pendingSeekFrames[slotR].set(-1L)
                 loopWrapped[slotR] = false
@@ -1457,8 +1460,10 @@ class EnvironmentAudioPlayer(
                     z = removed.z,
                     radiusM = removed.radiusM,
                     directivityWeight = removed.directivityWeight,
-                    directivityPower = 1.5f,
+                    directivityPower = removed.directivityPower,
                     yawDeg = removed.yawDeg,
+                    pitchDeg = removed.pitchDeg,
+                    speakerType = removed.speakerType,
                     gain = 0f,
                     active = false,
                 ),
@@ -1806,6 +1811,9 @@ class EnvironmentAudioPlayer(
                     }
                     resetOutput()
                     b.resetAudioState()
+                    for (slot in 0 until MAX_DEVICES) synchronized(slotIoLocks[slot]) {
+                        slotToneProcessors[slot].reset()
+                    }
                 }
                 val snapshot = _placedDevices.value
                 val anySolo = EnvironmentMixPolicy.hasSolo(snapshot)
@@ -1908,6 +1916,7 @@ class EnvironmentAudioPlayer(
                                 val clampedSeek = pendingSeek.coerceIn(0L, frameLimit - 1L)
                                 reader.seekFrame(clampedSeek)
                                 check(b.resetSourcePropagation(slot)) { "Không thể đặt lại thời gian truyền của loa." }
+                                slotToneProcessors[slot].reset()
                                 deviceCursorFrames[slot].set(clampedSeek)
                                 loopWrapped[slot] = false
                             }
