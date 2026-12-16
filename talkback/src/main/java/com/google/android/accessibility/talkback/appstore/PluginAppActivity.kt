@@ -51,6 +51,11 @@ class PluginAppActivity : Activity() {
       finish()
       return
     }
+    PluginTaskRouter.appIntent(this, pluginId, intent)?.let { target ->
+      startActivity(target)
+      finish()
+      return
+    }
     activeId = pluginId
     releaseReaderWatch = MeridianReaderGate.watchScreen(this, pluginId)
     if (pluginId == PhoneIntegration.PLUGIN_ID) {
@@ -281,6 +286,7 @@ class PluginAppActivity : Activity() {
 
     @JvmStatic
     fun createIntent(context: Context, pluginId: String): Intent {
+      PluginTaskRouter.appIntent(context, pluginId, null)?.let { return it }
       if (pluginId == RecorderIntegration.PLUGIN_ID && RecorderIntegration.isAvailable(context)) {
         return RecorderIntegration.createLaunchIntent(context)
       }

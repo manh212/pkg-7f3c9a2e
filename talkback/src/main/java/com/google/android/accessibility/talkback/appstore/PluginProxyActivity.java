@@ -1,6 +1,7 @@
 package com.google.android.accessibility.talkback.appstore;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.Intent;
 import android.os.Bundle;
 import androidx.annotation.Keep;
@@ -21,6 +22,7 @@ public class PluginProxyActivity extends Activity {
   @Nullable private PluginActivityDelegate delegate;
   @Nullable private PluginAppHost appHost;
   @Nullable private String activeId;
+  @Nullable private String activeClass;
   @Nullable private Runnable releaseReaderWatch;
   @Nullable private Runnable unregisterBackCallback;
 
@@ -30,6 +32,15 @@ public class PluginProxyActivity extends Activity {
     Intent intent = getIntent();
     String pluginId = intent != null ? intent.getStringExtra(EXTRA_PLUGIN_ID) : null;
     String targetClass = intent != null ? intent.getStringExtra(EXTRA_TARGET_CLASS) : null;
+    String owner = taskPluginId();
+    if (owner == null && forwardTaskIntent(intent)) {
+      finish();
+      return;
+    }
+    if (owner != null && !PluginTaskRouter.owns(owner, intent)) {
+      finish();
+      return;
+    }
     if (pluginId == null || pluginId.isEmpty() || targetClass == null || targetClass.isEmpty()) {
       finish();
       return;
@@ -38,9 +49,13 @@ public class PluginProxyActivity extends Activity {
       finish();
       return;
     }
+    if (owner != null && getTitle() != null) {
+      setTaskDescription(new ActivityManager.TaskDescription(getTitle().toString()));
+    }
     activeId = pluginId;
+    activeClass = targetClass;
     releaseReaderWatch = MeridianReaderGate.watchScreen(this, pluginId);
-    Class<?> loaded = PluginManager.loadClassOrNull(this, pluginId, targetClass);
+    Class<?> loaded = loadDelegateClass(pluginId, targetClass);
     if (loaded == null) {
       finish();
       return;
@@ -105,9 +120,33 @@ public class PluginProxyActivity extends Activity {
   @Override
   protected void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
+    if (intent == null) return;
+    String owner = taskPluginId();
+    if (owner == null && forwardTaskIntent(intent)) return;
+    if (owner != null && (activeId == null || !activeId.equals(intent.getStringExtra(EXTRA_PLUGIN_ID))
+        || activeClass == null || !activeClass.equals(intent.getStringExtra(EXTRA_TARGET_CLASS)))) return;
     if (!MeridianReaderGate.checkStart(this, activeId)) return;
+    if (owner != null && PluginTaskRouter.isPlainReopen(intent)) return;
     setIntent(intent);
-    if (delegate != null && intent != null) delegate.onNewIntent(intent);
+    if (delegate != null) delegate.onNewIntent(intent);
+  }
+
+  @Nullable
+  String taskPluginId() {
+    return null;
+  }
+
+  @Nullable
+  Class<?> loadDelegateClass(String pluginId, String targetClass) {
+    return PluginManager.loadClassOrNull(this, pluginId, targetClass);
+  }
+
+  private boolean forwardTaskIntent(@Nullable Intent intent) {
+    Intent routed = PluginTaskRouter.routeProxy(this, intent);
+    if (routed == null) return false;
+    String pluginId = routed.getStringExtra(EXTRA_PLUGIN_ID);
+    if (MeridianReaderGate.checkStart(this, pluginId)) startActivity(routed);
+    return true;
   }
 
   @Override

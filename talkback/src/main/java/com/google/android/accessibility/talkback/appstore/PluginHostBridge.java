@@ -725,7 +725,8 @@ public final class PluginHostBridge {
     if (extras != null) {
       intent.putExtras(extras);
     }
-    RecorderHostBridge.launchPluginActivity(context, intent);
+    Intent routed = PluginTaskRouter.routeProxy(context, intent);
+    RecorderHostBridge.launchPluginActivity(context, routed != null ? routed : intent);
     return true;
   }
 

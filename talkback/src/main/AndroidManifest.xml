@@ -1039,6 +1039,42 @@
             android:launchMode="singleTop"
             android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity
+            android:name="com.google.android.accessibility.talkback.appstore.PluginTaskActivities$Music"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:documentLaunchMode="never"
+            android:exported="false"
+            android:label="Nghe nhạc"
+            android:launchMode="singleTop"
+            android:taskAffinity="${applicationId}.meridian_music"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity
+            android:name="com.google.android.accessibility.talkback.appstore.PluginTaskActivities$News"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:documentLaunchMode="never"
+            android:exported="false"
+            android:label="Đọc Báo"
+            android:launchMode="singleTop"
+            android:taskAffinity="${applicationId}.meridian_docbao"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity
+            android:name="com.google.android.accessibility.talkback.appstore.PluginTaskActivities$Radio"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:documentLaunchMode="never"
+            android:exported="false"
+            android:label="Radio Meridian"
+            android:launchMode="singleTop"
+            android:taskAffinity="${applicationId}.meridian_radio"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity
+            android:name="com.google.android.accessibility.talkback.appstore.PluginTaskActivities$Lyrics"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:documentLaunchMode="never"
+            android:exported="false"
+            android:label="Nhắc lời Meridian"
+            android:launchMode="singleTop"
+            android:taskAffinity="${applicationId}.meridian_lyrics"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity
             android:name="com.google.android.accessibility.talkback.appstore.PluginProxyTranslucentActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />

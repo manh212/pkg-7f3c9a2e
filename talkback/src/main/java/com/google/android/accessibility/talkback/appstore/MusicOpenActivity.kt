@@ -54,7 +54,7 @@ class MusicOpenActivity : Activity() {
             Intent.FLAG_ACTIVITY_SINGLE_TOP
         )
       }
-      startActivity(forward)
+      startActivity(PluginTaskRouter.routeProxy(this, forward) ?: forward)
     }
     finish()
   }
