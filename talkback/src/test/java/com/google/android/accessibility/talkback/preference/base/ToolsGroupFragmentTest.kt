@@ -1,11 +1,14 @@
 package com.google.android.accessibility.talkback.preference.base
 
+import android.content.Intent
 import androidx.fragment.app.FragmentActivity
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.MeridianSmsActivity
 import com.google.android.accessibility.talkback.appstore.PluginAppActivity
 import com.google.android.accessibility.talkback.appstore.PluginManager
+import com.google.android.accessibility.talkback.appstore.PluginProxyActivity
+import com.google.android.accessibility.talkback.appstore.PluginTaskActivities
 import com.google.android.accessibility.talkback.preference.TalkBackPreferenceFilter
 import com.google.android.accessibility.utils.FormFactorUtils
 import java.io.File
@@ -150,12 +153,20 @@ class ToolsGroupFragmentTest {
           "meridian_phone" -> "com.khiemthi.dienthoai.MainActivity"
           "meridian_recorder" -> "vn.ghiam.cuocgoi.MainActivity"
           "meridian_sms" -> MeridianSmsActivity::class.java.name
+          "meridian_radio" -> PluginTaskActivities.Radio::class.java.name
           else -> PluginAppActivity::class.java.name
         },
         intent.component?.className,
       )
-      if (tool.id !in setOf("meridian_phone", "meridian_recorder")) assertEquals(tool.id, intent.getStringExtra(PluginAppActivity.EXTRA_PLUGIN_ID))
-      assertNull(intent.action)
+      if (tool.id == "meridian_radio") {
+        assertEquals(tool.id, intent.getStringExtra(PluginProxyActivity.EXTRA_PLUGIN_ID))
+        assertEquals(Intent.ACTION_MAIN, intent.action)
+      } else {
+        if (tool.id !in setOf("meridian_phone", "meridian_recorder")) {
+          assertEquals(tool.id, intent.getStringExtra(PluginAppActivity.EXTRA_PLUGIN_ID))
+        }
+        assertNull(intent.action)
+      }
     }
   }
 
