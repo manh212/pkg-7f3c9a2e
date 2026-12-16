@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.fragment.app.FragmentActivity
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.appstore.CasioAppActivity
 import com.google.android.accessibility.talkback.appstore.MeridianSmsActivity
 import com.google.android.accessibility.talkback.appstore.PluginAppActivity
 import com.google.android.accessibility.talkback.appstore.PluginManager
@@ -154,6 +155,7 @@ class ToolsGroupFragmentTest {
           "meridian_recorder" -> "vn.ghiam.cuocgoi.MainActivity"
           "meridian_sms" -> MeridianSmsActivity::class.java.name
           "meridian_radio" -> PluginTaskActivities.Radio::class.java.name
+          "casio_calculator" -> CasioAppActivity::class.java.name
           else -> PluginAppActivity::class.java.name
         },
         intent.component?.className,

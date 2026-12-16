@@ -319,6 +319,7 @@ object PluginManager {
         if (expectedPluginId == "meridian_lyrics") PluginHostBridge.closeLyricsPanel()
         pruneOldVersions(root, keep = setOf(manifest.versionCode, previous))
       }
+      CasioPackage.notifyChanged(context, expectedPluginId)
       return manifest
     } catch (e: Exception) {
       makeWritableRecursive(staging)
@@ -340,6 +341,7 @@ object PluginManager {
         root.deleteRecursively()
       }
     }
+    CasioPackage.notifyChanged(context, pluginId)
   }
 
   @JvmStatic
@@ -366,6 +368,7 @@ object PluginManager {
         LogUtils.w(TAG, "Rolling back plugin %s from v%d to v%d", pluginId, state.active, state.previous)
         state = SlotState(active = state.previous, previous = 0, bootFailures = 0)
         writeState(root, state)
+        CasioPackage.notifyChanged(context, pluginId)
         val fallback = createLoaderLocked(context, root, pluginId, state.active)
         if (fallback != null) {
           loaders[pluginId] = LoadedPlugin(state.active, visionVersion(), fallback)
@@ -430,6 +433,7 @@ object PluginManager {
           pluginId, state.active, state.previous, failures)
         loaders.remove(pluginId)
         writeState(root, SlotState(active = state.previous, previous = 0, bootFailures = 0))
+        CasioPackage.notifyChanged(context, pluginId)
         return true
       }
       writeState(root, state.copy(bootFailures = failures))

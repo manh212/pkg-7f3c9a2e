@@ -274,6 +274,20 @@
             android:excludeFromRecents="true"
             android:theme="@style/TalkBackSettings" />
 
+        <provider
+            android:name="com.google.android.accessibility.talkback.MainProcessBootstrapProvider"
+            android:authorities="${applicationId}.main_process_bootstrap"
+            android:directBootAware="true"
+            android:exported="false" />
+
+        <activity
+            android:name="com.google.android.accessibility.talkback.appstore.CasioAppActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:process=":meridian_casio"
+            android:taskAffinity="${applicationId}.meridian_casio"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
         <activity
             android:name="com.google.android.accessibility.talkback.appstore.PluginAppActivity"
             android:documentLaunchMode="intoExisting"
@@ -1082,6 +1096,10 @@
             android:name="com.google.android.accessibility.talkback.appstore.MusicPlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <service
+            android:name="com.google.android.accessibility.talkback.appstore.DocBaoPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback|dataSync" />
         <service
             android:name="com.google.android.accessibility.talkback.appstore.PluginProxyService"
             android:exported="false"

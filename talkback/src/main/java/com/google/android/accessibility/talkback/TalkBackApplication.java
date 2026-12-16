@@ -56,8 +56,10 @@ public class TalkBackApplication extends Application {
 
     // Before anything loads the preferences, so settings from the old app ID are not overwritten.
     // Only Backtalk's main process imports them, not the notification reply's.
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P
-        || getPackageName().equals(Application.getProcessName())) {
+    String process = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        ? Application.getProcessName() : null;
+    if (MainProcessBootstrapProvider.isMainProcess(
+        Build.VERSION.SDK_INT, getPackageName(), process, MainProcessBootstrapProvider.isInstalled())) {
       com.google.android.accessibility.talkback.appstore.KeyboardStore.resumePendingHostUpdates(this);
       AccessibilityBindingDiagnostics.onApplicationCreate(this);
       com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver.register(this);

@@ -4,10 +4,12 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.net.Uri
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.window.OnBackInvokedCallback
@@ -18,11 +20,15 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.R
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.io.File
 
-class PluginAppActivity : Activity() {
+open class PluginAppActivity : Activity() {
+  protected open val fixedPluginId: String? = null
+  private var casioRevision: CasioPackage.Revision? = null
+  private var casioPackageChange: BroadcastReceiver? = null
   private var activeId: String? = null
   private var releaseReaderWatch: Runnable? = null
   private var appHost: PluginAppHost? = null
@@ -30,7 +36,7 @@ class PluginAppActivity : Activity() {
   private var webView: WebView? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    installCrashGuard()
+    if (fixedPluginId == null) installCrashGuard()
     super.onCreate(savedInstanceState)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       val cb = OnBackInvokedCallback { handleBackPress() }
@@ -43,12 +49,17 @@ class PluginAppActivity : Activity() {
     val pluginId =
       intent.getStringExtra(EXTRA_PLUGIN_ID)?.trim()?.takeIf { it.isNotEmpty() }
         ?: intent.data?.host?.trim().orEmpty()
-    if (pluginId.isEmpty() || !PluginManager.isInstalled(this, pluginId)) {
+    if (pluginId.isEmpty() || !acceptsPlugin(pluginId) || !PluginManager.isInstalled(this, pluginId)) {
       finish()
       return
     }
     if (!MeridianReaderGate.checkStart(this, pluginId)) {
       finish()
+      return
+    }
+    if (pluginId == CasioPackage.ID && fixedPluginId == null) {
+      startActivity(createIntent(this, pluginId))
+      if (isTaskRoot) finishAndRemoveTask() else finish()
       return
     }
     PluginTaskRouter.appIntent(this, pluginId, intent)?.let { target ->
@@ -114,7 +125,13 @@ class PluginAppActivity : Activity() {
       failAndFinish()
       return
     }
-    val loaded = PluginManager.loadClassOrNull(this, pluginId, entryClass)
+    val loaded = if (fixedPluginId == CasioPackage.ID) {
+      val required = CasioPackage.revision(this)
+      casioRevision = required
+      required?.let { CasioPackage.load(this, it) }
+    } else {
+      PluginManager.loadClassOrNull(this, pluginId, entryClass)
+    }
     if (loaded == null) {
       failAndFinish()
       return
@@ -127,10 +144,33 @@ class PluginAppActivity : Activity() {
       }
       appHost = instance
       setContentView(instance.onCreateView(this, savedInstanceState))
+      if (fixedPluginId == CasioPackage.ID) watchCasioPackage()
     } catch (t: Throwable) {
       LogUtils.e(TAG, t, "Failed to start native plugin app %s", pluginId)
       failAndFinish()
     }
+  }
+
+  internal fun acceptsPlugin(pluginId: String?): Boolean =
+    fixedPluginId == null || fixedPluginId == pluginId
+
+  private fun checkCasioRevision(): Boolean {
+    if (fixedPluginId != CasioPackage.ID || casioRevision == null) return !isFinishing
+    if (CasioPackage.revision(this) == casioRevision) return !isFinishing
+    finish()
+    return false
+  }
+
+  private fun watchCasioPackage() {
+    val receiver = object : BroadcastReceiver() {
+      override fun onReceive(context: Context?, intent: Intent?) {
+        if (intent?.action == CasioPackage.ACTION_CHANGED) checkCasioRevision()
+      }
+    }
+    ContextCompat.registerReceiver(this, receiver, IntentFilter(CasioPackage.ACTION_CHANGED),
+      ContextCompat.RECEIVER_NOT_EXPORTED)
+    casioPackageChange = receiver
+    checkCasioRevision()
   }
 
   @SuppressLint("SetJavaScriptEnabled")
@@ -191,7 +231,7 @@ class PluginAppActivity : Activity() {
 
   override fun onResume() {
     super.onResume()
-    if (!MeridianReaderGate.canResume(this, activeId)) return
+    if (!MeridianReaderGate.canResume(this, activeId) || !checkCasioRevision()) return
     runCatching { appHost?.onResume() }
       .onFailure { LogUtils.e(TAG, it, "Plugin onResume failed") }
     webView?.onResume()
@@ -206,6 +246,8 @@ class PluginAppActivity : Activity() {
 
   override fun onDestroy() {
     releaseReaderWatch?.run()
+    casioPackageChange?.let { unregisterReceiver(it) }
+    casioPackageChange = null
     runCatching { appHost?.onDestroy() }
       .onFailure { LogUtils.e(TAG, it, "Plugin onDestroy failed") }
     appHost = null
@@ -249,7 +291,8 @@ class PluginAppActivity : Activity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    if (!MeridianReaderGate.checkStart(this, activeId)) return
+    if (!acceptsPlugin(intent.getStringExtra(EXTRA_PLUGIN_ID)) ||
+      !MeridianReaderGate.checkStart(this, activeId) || !checkCasioRevision()) return
     setIntent(intent)
     runCatching { appHost?.onNewIntent(intent) }
       .onFailure { LogUtils.e(TAG, it, "Plugin onNewIntent failed") }
@@ -295,6 +338,7 @@ class PluginAppActivity : Activity() {
       }
       val targetClass =
         when (pluginId) {
+          CasioPackage.ID -> CasioAppActivity::class.java
           VnspeakIntegration.PLUGIN_ID -> VnspeakSettingsActivity::class.java
           MeridianLauncherIntegration.PLUGIN_ID -> MeridianLauncherActivity::class.java
           MeridianSmsIntegration.PLUGIN_ID -> {

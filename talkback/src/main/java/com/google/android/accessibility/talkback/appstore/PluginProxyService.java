@@ -29,6 +29,10 @@ public final class PluginProxyService extends Service {
       forwardLegacyMusic(intent, startId);
       return START_NOT_STICKY;
     }
+    if (DocBaoServiceRoute.claims(intent)) {
+      forwardLegacyDocBao(intent, startId);
+      return START_NOT_STICKY;
+    }
     boolean newDelegate = false;
     if (intent != null) {
       String pluginId = intent.getStringExtra(EXTRA_PLUGIN_ID);
@@ -69,6 +73,24 @@ public final class PluginProxyService extends Service {
       LogUtils.w(TAG, "Unable to forward a legacy Music command: %s", denied.getClass().getSimpleName());
     } finally {
       if (temporaryForeground) stopForeground(STOP_FOREGROUND_REMOVE);
+      if (delegate == null) stopSelf(startId);
+    }
+  }
+
+  private void forwardLegacyDocBao(@Nullable Intent intent, int startId) {
+    Intent target = DocBaoServiceRoute.copy(this, intent);
+    boolean temporary = target != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+        && DocBaoServiceRoute.needsForeground(target)
+        && DocBaoForegroundStart.promoteIfIdle(this, DocBaoForegroundStart.LEGACY_RELAY_ID,
+            DocBaoServiceRoute.foregroundType(target));
+    try {
+      if (target != null && MeridianReaderGate.canStart(this, DocBaoServiceRoute.ID)) {
+        DocBaoServiceRoute.start(this, target);
+      }
+    } catch (RuntimeException denied) {
+      LogUtils.w(TAG, "Unable to forward a legacy DocBao command: %s", denied.getClass().getSimpleName());
+    } finally {
+      if (temporary) stopForeground(STOP_FOREGROUND_REMOVE);
       if (delegate == null) stopSelf(startId);
     }
   }
@@ -130,7 +152,7 @@ public final class PluginProxyService extends Service {
   @Nullable
   @Override
   public IBinder onBind(@Nullable Intent intent) {
-    if (MusicServiceRoute.claimsMusic(intent)) return null;
+    if (MusicServiceRoute.claimsMusic(intent) || DocBaoServiceRoute.claims(intent)) return null;
     if (intent != null && delegate == null) {
       String pluginId = intent.getStringExtra(EXTRA_PLUGIN_ID);
       String targetClass = intent.getStringExtra(EXTRA_TARGET_CLASS);
