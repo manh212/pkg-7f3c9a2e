@@ -20,6 +20,7 @@ public final class MeridianReaderGate {
   private static final String CASIO = "casio_calculator";
   private static final String RADIO = "meridian_radio";
   private static final String LYRICS = "meridian_lyrics";
+  private static final String STUDIO = "meridian_instrumental";
   private static final String MUSIC = "meridian_music";
 
   private MeridianReaderGate() {}
@@ -94,7 +95,7 @@ public final class MeridianReaderGate {
   }
 
   static boolean restricted(String id) {
-    return DOC_BAO.equals(id) || CASIO.equals(id) || RADIO.equals(id) || LYRICS.equals(id) || MUSIC.equals(id);
+    return DOC_BAO.equals(id) || CASIO.equals(id) || RADIO.equals(id) || LYRICS.equals(id) || MUSIC.equals(id) || STUDIO.equals(id);
   }
 
   static boolean canStart(Context context, String id) {
@@ -114,7 +115,7 @@ public final class MeridianReaderGate {
   }
 
   static boolean closeOnDisable(String id) {
-    return DOC_BAO.equals(id) || CASIO.equals(id) || MUSIC.equals(id);
+    return DOC_BAO.equals(id) || CASIO.equals(id) || MUSIC.equals(id) || STUDIO.equals(id);
   }
 
   static boolean canResume(Activity activity, String id) {

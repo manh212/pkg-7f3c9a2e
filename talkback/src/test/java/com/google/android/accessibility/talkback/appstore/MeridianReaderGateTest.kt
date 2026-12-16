@@ -21,7 +21,7 @@ class MeridianReaderGateTest {
   private val app = RuntimeEnvironment.getApplication()
   private val reader = "com.google.android.marvin.talkback.TalkBackService"
   private val own = ComponentName(app.packageName, reader).flattenToString()
-  private val optional = listOf("casio_calculator", "meridian_lyrics", "meridian_docbao", "meridian_radio")
+  private val optional = listOf("meridian_instrumental", "casio_calculator", "meridian_lyrics", "meridian_docbao", "meridian_radio")
 
   private fun setReaders(value: String?) {
     Settings.Secure.putString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, value)
@@ -32,6 +32,7 @@ class MeridianReaderGateTest {
 
   @Test fun onlyTheOwnManifestComponentCounts() {
     assertFalse(MeridianReaderGate.isEnabled(null))
+    assertTrue(MeridianReaderGate.closeOnDisable("meridian_instrumental"))
     setReaders(null)
     assertFalse(MeridianReaderGate.isEnabled(app))
     val others = "other.pkg/$reader:${app.packageName}/.Other:$own" + "Extra"
