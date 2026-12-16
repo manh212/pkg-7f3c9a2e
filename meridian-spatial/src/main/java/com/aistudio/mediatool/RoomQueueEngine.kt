@@ -125,7 +125,10 @@ internal class RoomQueueEngine(
             check(env.isNativeReady) { "Steam Audio native engine is not ready" }
             env.updateListenerPose(listener)
             val savedLayout = RoomSpeakerLayouts.load(app, selected.id)
-            if (savedLayout.isNotEmpty()) env.restoreRoomSpeakers(uri, savedLayout, listener)
+            if (savedLayout.isNotEmpty()) {
+                env.prepareQueuePcm(uri)
+                env.restoreRoomSpeakers(uri, savedLayout, listener)
+            }
             currentCoroutineContext().ensureActive()
             synchronized(this@RoomQueueEngine) {
                 check(!closed.get())
@@ -233,11 +236,13 @@ internal class RoomQueueEngine(
         player?.setQueueGain(this.gain)
     }
 
-    // Oboe/AAudio follows the active system media route; do not fail queue routing requests.
-    fun setPreferredDevice(device: AudioDeviceInfo?): Boolean {
-        if (device != null) {
-            DiagnosticLogger.info("RoomQueueEngine", "preferred_device_ignored", fields = mapOf("device_type" to device.type))
-        }
+    fun setPreferredDevice(device: AudioDeviceInfo?) = player?.requestOutput(device) == true
+
+    fun refreshRoom(): Boolean {
+        val current = player ?: return false
+        val latest = RoomSpeakerLayouts.listeningRoom(app, config.selectedEnvironmentPresetId) ?: return false
+        if (latest.id != preset?.id || !current.updateRoomPreset(latest)) return false
+        preset = latest
         return true
     }
 

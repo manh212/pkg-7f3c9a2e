@@ -47,6 +47,16 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
             val room = RoomSpeakerLayouts.listeningRoom(context, config.selectedEnvironmentPresetId) ?: return false
             return RoomSpeakerLayouts.load(context, room.id).isEmpty()
         }
+        @JvmStatic fun importMusicAsset(context: Context, path: String, brir: Boolean): String {
+            check(Looper.myLooper() != Looper.getMainLooper())
+            val input = File(path)
+            return if (brir) {
+                BrirRoomStore.addRoom(context, input.nameWithoutExtension, input, input.extension).first.id
+            } else {
+                runBlocking { HrtfLibrary(context).importLegacy(input).path }
+            }
+        }
+
         @JvmStatic fun initialize(context: Context) = MmOriginalSpatial.initialize(context)
 
         /** Optional capability; an older MPK remains compatible with the model contract above. */
@@ -72,7 +82,7 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
         appContext.getSharedPreferences("soundstage_3d_prefs", Context.MODE_PRIVATE)
             .getLong("music_room_revision", 0L)
     }.getOrDefault(0L)
-    private val originalRoomRevision = roomRevision()
+    private var appliedRoomRevision = roomRevision()
     private var config = original.musicOutputConfig()
     private val scope = CoroutineScope(SupervisorJob() + main.asCoroutineDispatcher("MusicSpatialPlayer-main").immediate)
     private var preparingScene: Job? = null
@@ -107,8 +117,10 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
 
     fun reloadSoundstage(): Boolean {
         val next = loadSpatialSelection(appContext)
+        val revision = roomRevision()
+        val refreshGeometry = next.enabled && next.mode == SoundstageMode.ENVIRONMENT_3D && appliedRoomRevision != revision
         if (original.queueSessionKey() != next.queueSessionKey() ||
-            next.enabled && next.mode == SoundstageMode.ENVIRONMENT_3D && originalRoomRevision != roomRevision()) {
+            refreshGeometry && (scene as? MusicQueueRoom)?.refreshRoom() != true) {
             DiagnosticLogger.info(
                 "MusicSpatialPlayer", "reload_requires_reopen",
                 fields = mapOf(
@@ -121,6 +133,7 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
             )
             return false
         }
+        appliedRoomRevision = revision
         config = next.musicOutputConfig()
         scene?.update(next)
         if (isPlaying) updateHeadTracking(next)
@@ -508,11 +521,11 @@ class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     }
     override fun setPreferredDevice(info: AudioDeviceInfo?): Boolean {
         if (!constructed) return true
+        val room = scene
+        if (room != null && !room.route(info)) return false
+        if (room == null && single.isInitialized()) engine.setPreferredAudioDevice(info)
         output = info
-        return scene?.route(info) ?: run {
-            if (single.isInitialized()) engine.setPreferredAudioDevice(info)
-            true
-        }
+        return true
     }
     override fun getAudioSessionId(): Int {
         if (!constructed) return super.getAudioSessionId()

@@ -166,11 +166,7 @@ internal fun MusicListeningSettingsScreen(panel: MusicSettingsPanel, onNavigateB
                     }, selectedModeIdx) { index ->
                         val chosen = MUSIC_SPATIAL_MODES.getOrElse(index) { SoundstageMode.FULL_MIX }
                         update { current ->
-                            if (chosen == SoundstageMode.FULL_MIX) {
-                                current.copy(mode = chosen, brirPreset = BundledBrirPreset.NONE)
-                            } else {
-                                current.copy(mode = chosen)
-                            }
+                            current.copy(mode = chosen)
                         }
                     }
                     if (config.enabled) {
@@ -250,7 +246,6 @@ private fun QueueMixSettings(config: SoundstageConfig, update: UpdateMusicConfig
         update { current ->
             preset.applyTo(current).copy(
                 mode = SoundstageMode.FULL_MIX,
-                brirPreset = BundledBrirPreset.NONE,
             )
         }
     }

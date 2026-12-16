@@ -314,10 +314,11 @@ internal fun InteractiveEnvironmentOverlay(
         )
         return
     }
+    var edited by remember(preset.id) { mutableStateOf(preset) }
     key(shared) {
-        EnvironmentEditor(preset, song, onSongChosen, onSongPosition, eqForPreset, sofaHrtfPath, headphoneEq,
+        EnvironmentEditor(edited, song, onSongChosen, onSongPosition, eqForPreset, sofaHrtfPath, headphoneEq,
             headphoneEqPreset, customEqPath, exportFormat, onSofaHrtfChanged,
-            onHeadphoneEqPresetChanged, onClose, hrtfLabel, onExportReady, shared, listeningOnly, roomPlaybackEnabled, musicSession)
+            onHeadphoneEqPresetChanged, onClose, hrtfLabel, onExportReady, shared, listeningOnly, roomPlaybackEnabled, musicSession) { edited = it }
     }
 }
 
@@ -342,6 +343,7 @@ private fun EnvironmentEditor(
     listeningOnly: Boolean,
     roomPlaybackEnabled: Boolean,
     musicSession: RoomMusicSession?,
+    onEdited: (SavedEnvironmentPreset) -> Unit,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -1123,6 +1125,15 @@ private fun EnvironmentEditor(
         EnvironmentSettingItem.HELP -> "Hướng dẫn"
     }
 
+    fun applyMix(next: EnvironmentSimulationOptions): Boolean {
+        if (!player.updateSimulationOptions(next)) {
+            speak("Chưa áp dụng được cài đặt. Vui lòng thử lại.")
+            return false
+        }
+        liveSimOptions = player.currentSimulationOptions
+        return true
+    }
+
     fun handleEnvSettingAdjust(item: EnvironmentSettingItem, isUp: Boolean) {
         if (isSwitchingQuality || isExporting) return
         val sign = if (isUp) 1f else -1f
@@ -1130,8 +1141,7 @@ private fun EnvironmentEditor(
             EnvironmentSettingItem.REFLECTIONS_MIX -> {
                 val nextVal = (round((liveSimOptions.reflectionsMix + sign * 0.10f) * 10f) / 10f).coerceIn(0.0f, 1.5f)
                 val nextOpts = liveSimOptions.copy(reflectionsMix = nextVal, enableReflections = nextVal > 0.001f)
-                liveSimOptions = nextOpts
-                player.updateSimulationOptions(nextOpts)
+                if (!applyMix(nextOpts)) return
                 vibrate(20L, 120)
                 roomFeedback { sfx.playAdjustTick(isUp) }
                 speak("Độ vang phòng ${(nextVal * 100f).roundToInt()} phần trăm.")
@@ -1139,8 +1149,7 @@ private fun EnvironmentEditor(
             EnvironmentSettingItem.DIRECT_MIX -> {
                 val nextVal = (round((liveSimOptions.directMix + sign * 0.10f) * 10f) / 10f).coerceIn(0.5f, 1.5f)
                 val nextOpts = liveSimOptions.copy(directMix = nextVal)
-                liveSimOptions = nextOpts
-                player.updateSimulationOptions(nextOpts)
+                if (!applyMix(nextOpts)) return
                 vibrate(20L, 120)
                 roomFeedback { sfx.playAdjustTick(isUp) }
                 speak("Âm trực tiếp ${(nextVal * 100f).roundToInt()} phần trăm.")
@@ -1240,8 +1249,7 @@ private fun EnvironmentEditor(
             }
             EnvironmentSettingItem.DOPPLER -> {
                 val next = liveSimOptions.copy(enableDoppler = !liveSimOptions.enableDoppler)
-                player.updateSimulationOptions(next)
-                liveSimOptions = next
+                if (!applyMix(next)) return
                 vibrate(25L, 140)
                 roomFeedback { sfx.playAdjustTick(next.enableDoppler) }
                 speak(describeEnvSetting(item))
@@ -1406,17 +1414,19 @@ private fun EnvironmentEditor(
 
     fun applyRoomPresetEdit(updated: SavedEnvironmentPreset, spoken: String) {
         val norm = updated.normalized()
+        if (!player.updateRoomPreset(norm)) {
+            speak("Không thể cập nhật phòng.")
+            return
+        }
         safePreset = norm
+        onEdited(norm)
         val nextDims = RoomDimensions(norm.widthX, norm.lengthY, norm.heightZ)
         val clampedListener = listenerPose.clampedTo(nextDims)
         if (clampedListener != listenerPose) {
             listenerPose = clampedListener
             player.updateListenerPose(effectiveListenerPose(clampedListener))
         }
-        player.updateRoomPreset(norm)
-        scope.launch(Dispatchers.IO) {
-            runCatching { EnvironmentPresetStore.updatePreset(context, norm) }
-        }
+        EnvironmentPresetStore.saveEdit(context, norm)
         vibrate(25L, 130)
         speak(spoken)
     }

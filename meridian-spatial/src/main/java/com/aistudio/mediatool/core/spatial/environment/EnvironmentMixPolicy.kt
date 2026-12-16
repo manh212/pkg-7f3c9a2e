@@ -8,6 +8,9 @@ import kotlin.math.tanh
 
 /** Share speaker semantics, not DSP state, between live and static offline room renders. */
 internal object EnvironmentMixPolicy {
+    inline fun applyToRenderer(layoutOnly: Boolean, apply: () -> Boolean): Boolean =
+        layoutOnly || try { apply() } catch (failure: RuntimeException) { false }
+
     fun hasSolo(devices: List<PlacedAudioDevice>, includePaused: Boolean = false): Boolean =
         devices.any { (includePaused || it.isPlaying) && !it.muted && it.totalFrames > 0L && it.solo }
 

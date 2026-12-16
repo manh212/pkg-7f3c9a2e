@@ -299,7 +299,27 @@ object EnvironmentPresetStore {
 
     private fun storeFile(context: Context): File = File(context.filesDir, FILE_NAME)
 
-    fun loadPresets(context: Context): List<SavedEnvironmentPreset> {
+    private val editWriter by lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
+
+    internal fun saveEdit(context: Context, preset: SavedEnvironmentPreset) {
+        val app = context.applicationContext
+        editWriter.execute {
+            try {
+                synchronized(this) {
+                    val current = loadPresets(app)
+                    if (current.any { it.id == preset.id }) {
+                        savePresets(app, current.map { if (it.id == preset.id) preset else it })
+                    }
+                }
+            } catch (error: Exception) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    android.widget.Toast.makeText(app, "Không lưu được phòng.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    @Synchronized fun loadPresets(context: Context): List<SavedEnvironmentPreset> {
         val f = storeFile(context)
         if (!f.isFile) {
             val seeded = defaultPresets()
@@ -343,7 +363,7 @@ object EnvironmentPresetStore {
             .putLong("music_room_revision", roomRevision(context) + 1L).apply()
     }
 
-    fun addPreset(context: Context, preset: SavedEnvironmentPreset): Pair<SavedEnvironmentPreset, List<SavedEnvironmentPreset>> {
+    @Synchronized fun addPreset(context: Context, preset: SavedEnvironmentPreset): Pair<SavedEnvironmentPreset, List<SavedEnvironmentPreset>> {
         val current = loadPresets(context).toMutableList()
         val created = preset.copy(id = "env_${UUID.randomUUID().toString().take(8)}").normalized()
         current.add(created)
@@ -351,7 +371,7 @@ object EnvironmentPresetStore {
         return created to current
     }
 
-    fun updatePreset(context: Context, preset: SavedEnvironmentPreset): Pair<SavedEnvironmentPreset, List<SavedEnvironmentPreset>> {
+    @Synchronized fun updatePreset(context: Context, preset: SavedEnvironmentPreset): Pair<SavedEnvironmentPreset, List<SavedEnvironmentPreset>> {
         val current = loadPresets(context).toMutableList()
         val normalized = preset.normalized()
         val idx = current.indexOfFirst { it.id == normalized.id }
@@ -360,7 +380,7 @@ object EnvironmentPresetStore {
         return normalized to current
     }
 
-    fun renamePreset(context: Context, id: String, newName: String): List<SavedEnvironmentPreset> {
+    @Synchronized fun renamePreset(context: Context, id: String, newName: String): List<SavedEnvironmentPreset> {
         val trimmed = newName.trim()
         if (trimmed.isEmpty()) return loadPresets(context)
         val updated = loadPresets(context).map { if (it.id == id) it.copy(name = trimmed) else it }
@@ -368,13 +388,13 @@ object EnvironmentPresetStore {
         return updated
     }
 
-    fun deletePreset(context: Context, id: String): List<SavedEnvironmentPreset> {
+    @Synchronized fun deletePreset(context: Context, id: String): List<SavedEnvironmentPreset> {
         val updated = loadPresets(context).filterNot { it.id == id }
         savePresets(context, updated)
         return updated
     }
 
-    fun restoreDefaults(context: Context): List<SavedEnvironmentPreset> {
+    @Synchronized fun restoreDefaults(context: Context): List<SavedEnvironmentPreset> {
         val defaults = defaultPresets()
         savePresets(context, defaults)
         return defaults

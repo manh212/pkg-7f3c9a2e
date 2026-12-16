@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import com.aistudio.mediatool.core.spatial.HrtfSelection
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
@@ -112,49 +114,6 @@ class EnvironmentAudioPlayer(
             get() = samples != null && cursor < (samples?.size ?: 0)
     }
 
-    private class BufferedPcmReader(private val raf: RandomAccessFile) {
-        private val buffer = ByteArray(65536)
-        private val byteBuf = ByteBuffer.wrap(buffer).order(ByteOrder.LITTLE_ENDIAN)
-        private var bufPos = 0
-        private var bufLimit = 0
-
-        fun seekFrame(frame: Long) {
-            bufPos = 0
-            bufLimit = 0
-            raf.seek(frame * 4L)
-        }
-
-        fun readFrames(dst: FloatArray, dstOffset: Int, maxFrames: Int): Int {
-            var totalRead = 0
-            while (totalRead < maxFrames) {
-                val availBytes = bufLimit - bufPos
-                if (availBytes < 4) {
-                    if (availBytes > 0) {
-                        System.arraycopy(buffer, bufPos, buffer, 0, availBytes)
-                    }
-                    val n = raf.read(buffer, availBytes, buffer.size - availBytes)
-                    if (n <= 0) break
-                    bufPos = 0
-                    bufLimit = availBytes + n
-                }
-                val availFrames = (bufLimit - bufPos) / 4
-                if (availFrames <= 0) break
-                val take = minOf(maxFrames - totalRead, availFrames)
-                byteBuf.position(bufPos)
-                for (i in 0 until take) {
-                    dst[dstOffset + totalRead + i] = byteBuf.float
-                }
-                bufPos += take * 4
-                totalRead += take
-            }
-            return totalRead
-        }
-
-        fun close() {
-            raf.close()
-        }
-    }
-
     companion object {
         const val MAX_DEVICES = 6
         private const val SLOT_SFX_FOOTSTEP = 6
@@ -166,11 +125,21 @@ class EnvironmentAudioPlayer(
     }
 
     private val appContext = context.applicationContext
-    private var roomPreset: SavedEnvironmentPreset = initialPreset.normalized()
+    @Volatile private var roomPreset: SavedEnvironmentPreset = initialPreset.normalized()
+    @Volatile private var preferredOutput: AudioDeviceInfo? = null
+
+    internal fun requestOutput(device: AudioDeviceInfo?): Boolean {
+        if (released.get() || layoutOnly || device?.isSink == false) return false
+        if (preferredOutput?.id != device?.id) {
+            preferredOutput = device
+            hardStopRequested.set(true)
+        }
+        return true
+    }
     @Volatile private var roomAcoustics = roomPreset.toEnvironmentConfig()
     // Fail before opening threads/cache/native resources. Never silently select Balanced.
     @Volatile private var simulationOptions: EnvironmentSimulationOptions = EnvironmentMixPolicy.options(initialOptions).also { requested ->
-        if (requested.qualityTier.fullConvolution || requested.longRoomIr) {
+        if (!layoutOnly && (requested.qualityTier.fullConvolution || requested.longRoomIr)) {
             val plan = EnvironmentReflectionPlan.resolve(roomAcoustics, requested)
             EnvironmentQualityAdmission.requireSwitchMemory(appContext, requested.qualityTier, TOTAL_BRIDGE_SOURCES, plan.capacitySec)
         }
@@ -193,6 +162,32 @@ class EnvironmentAudioPlayer(
     @Volatile private var emptyQueuePositionMs: Long = 0L
     private val deviceLock = Any()
     private val importMutex = Mutex()
+    @Volatile private var queuePcm: RoomQueuePcm? = null
+    @Volatile private var deferredSeekFrame = -1L
+
+    internal suspend fun prepareQueuePcm(uri: Uri) {
+        check(queueOwned && !layoutOnly && acceptQueueUri(uri))
+        val pcm = RoomQueuePcm(cacheDir)
+        queuePcm = pcm
+        try {
+            pcm.start(scope, appContext, uri, onComplete = {
+                synchronized(deviceLock) {
+                    for (i in devices.indices) devices[i] = devices[i].copy(totalFrames = pcm.durationFrames)
+                    _placedDevices.value = devices.toList()
+                }
+            }, onError = { message -> _playbackError.value = message })
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            throw RoomSourceUnavailable("Không chuẩn bị được nguồn âm cho Phòng ảo.", error)
+        }
+        queueMonoPcm = pcm.file
+        queueStereoPcm = pcm.file to pcm.file
+    }
+
+    private fun openSpeakerReader(file: File, channel: RoomChannel) =
+        BufferedPcmReader(RandomAccessFile(file, "r"), if (file == queuePcm?.file) channel else RoomChannel.MONO)
+
     private var queueSourceUri: Uri? = null
     private var queueMonoPcm: File? = null
     private var queueStereoPcm: Pair<File, File>? = null
@@ -714,13 +709,14 @@ class EnvironmentAudioPlayer(
     fun updateRoomPreset(nextPreset: SavedEnvironmentPreset): Boolean {
         val normalized = nextPreset.normalized()
         val nextConfig = normalized.toEnvironmentConfig()
+        if (normalized == roomPreset) return true
+        if (released.get()) return false
+        val applied = EnvironmentMixPolicy.applyToRenderer(layoutOnly) {
+            bridge?.updateRoomGeometry(nextConfig.room, nextConfig.surfaces, nextConfig.walls) == true
+        }
+        if (!applied) return false
         roomPreset = normalized
         roomAcoustics = nextConfig
-        val applied = if (layoutOnly || released.get()) {
-            true
-        } else {
-            bridge?.updateRoomGeometry(nextConfig.room, nextConfig.surfaces, nextConfig.walls) ?: false
-        }
         synchronized(deviceLock) {
             val dims = nextConfig.room
             var clampedAny = false
@@ -751,12 +747,15 @@ class EnvironmentAudioPlayer(
     }
 
     // Mix-only changes remain lightweight. Tier changes must drain the old engine.
-    fun updateSimulationOptions(options: EnvironmentSimulationOptions) {
-        val sanitized = EnvironmentMixPolicy.options(options)
-        check(!qualityChanging.get() && sanitized.qualityTier == simulationOptions.qualityTier &&
-            sanitized.longRoomIr == simulationOptions.longRoomIr)
-        check(bridge?.updateSimulationOptions(sanitized, EnvironmentReflectionPlan.resolve(roomAcoustics, sanitized)) == true)
-        simulationOptions = sanitized
+    fun updateSimulationOptions(options: EnvironmentSimulationOptions): Boolean {
+        val next = EnvironmentMixPolicy.options(options)
+        if (released.get() || qualityChanging.get() || next.qualityTier != simulationOptions.qualityTier ||
+            next.longRoomIr != simulationOptions.longRoomIr) return false
+        if (!EnvironmentMixPolicy.applyToRenderer(layoutOnly) {
+                bridge?.updateSimulationOptions(next, EnvironmentReflectionPlan.resolve(roomAcoustics, next)) == true
+            }) return false
+        simulationOptions = next
+        return true
     }
 
     private suspend fun awaitIdle() {
@@ -806,6 +805,10 @@ class EnvironmentAudioPlayer(
                 val next = EnvironmentMixPolicy.options(options)
                 val old = simulationOptions
                 if (next == old) return@withLock
+                if (layoutOnly) {
+                    simulationOptions = next
+                    return@withLock
+                }
                 val oldPlan = EnvironmentReflectionPlan.resolve(roomAcoustics, old)
                 val nextPlan = EnvironmentReflectionPlan.resolve(roomAcoustics, next)
                 if (old.qualityTier.fullConvolution != next.qualityTier.fullConvolution ||
@@ -849,6 +852,11 @@ class EnvironmentAudioPlayer(
     suspend fun changeSofaHrtf(nextSofaPath: String?) = withContext(Dispatchers.IO) {
         importMutex.withLock {
             if (currentSofaPath == nextSofaPath) return@withLock
+            if (layoutOnly) {
+                HrtfSelection.requireUsable(nextSofaPath)
+                currentSofaPath = nextSofaPath
+                return@withLock
+            }
             check(!released.get() && qualityChanging.compareAndSet(false, true)) { "Đang xử lý môi trường 3D." }
             try {
                 pauseAll()
@@ -1072,7 +1080,7 @@ class EnvironmentAudioPlayer(
                 currentCoroutineContext().ensureActive()
                 error("Môi trường 3D đã đóng")
             }
-            val frames = pcmFile.length() / 4L
+            val frames = queuePcm?.durationFrames ?: (pcmFile.length() / 4L)
             val clampedSrc = EnvironmentSource(
                 index = slotIndex,
                 label = displayName,
@@ -1084,7 +1092,7 @@ class EnvironmentAudioPlayer(
 
             val projectedCount = synchronized(deviceLock) { devices.size + 1 }
             val roomProfile = RoomSpeakerAcousticProfile.forRoom(roomPreset.id, totalSpeakerCount = projectedCount)
-            val loopSeam = try { EnvironmentLoopSeam.read(listOf(pcmFile), frames, SAMPLE_RATE).single() }
+            val loopSeam = if (queueOwned) null else try { EnvironmentLoopSeam.read(listOf(pcmFile), frames, SAMPLE_RATE).single() }
             catch (error: Throwable) { deleteStagedPcm(); throw error }
             val device = PlacedAudioDevice(
                 id = id,
@@ -1102,7 +1110,7 @@ class EnvironmentAudioPlayer(
                 loopSeam = loopSeam,
             )
 
-            val stagedReader = try { BufferedPcmReader(RandomAccessFile(pcmFile, "r")) }
+            val stagedReader = try { openSpeakerReader(pcmFile, RoomChannel.MIX) }
             catch (error: Throwable) { deleteStagedPcm(); throw error }
             synchronized(slotIoLocks[slotIndex]) {
                 runCatching { deviceReaders[slotIndex]?.close() }
@@ -1203,7 +1211,7 @@ class EnvironmentAudioPlayer(
                 currentCoroutineContext().ensureActive()
                 error("Môi trường 3D đã đóng")
             }
-            val frames = pcmFileL.length() / 4L
+            val frames = queuePcm?.durationFrames ?: (pcmFileL.length() / 4L)
             val dims = roomDims()
             val existingCoords = synchronized(deviceLock) { devices.map { Triple(it.x, it.y, it.z) } }
             val stereoGeometry = RoomSpeakerLayout.atListener(
@@ -1217,7 +1225,7 @@ class EnvironmentAudioPlayer(
             val geomL = stereoGeometry[0]
             val geomR = stereoGeometry[1]
 
-            val loopSeams = try { EnvironmentLoopSeam.read(listOf(pcmFileL, pcmFileR), frames, SAMPLE_RATE) }
+            val loopSeams = if (queueOwned) null else try { EnvironmentLoopSeam.read(listOf(pcmFileL, pcmFileR), frames, SAMPLE_RATE) }
             catch (error: Throwable) { deleteStagedPcm(); throw error }
             val devL = PlacedAudioDevice(
                 id = idL,
@@ -1233,7 +1241,7 @@ class EnvironmentAudioPlayer(
                 directivityWeight = geomL.direction,
                 yawDeg = geomL.yaw,
                 stereoGroupId = groupId,
-                loopSeam = loopSeams[0],
+                loopSeam = loopSeams?.get(0),
             )
             val devR = PlacedAudioDevice(
                 id = idR,
@@ -1249,15 +1257,15 @@ class EnvironmentAudioPlayer(
                 directivityWeight = geomR.direction,
                 yawDeg = geomR.yaw,
                 stereoGroupId = groupId,
-                loopSeam = loopSeams[1],
+                loopSeam = loopSeams?.get(1),
             )
 
             // Open both files before publishing either channel.
             var stagedL: BufferedPcmReader? = null
             val stagedR: BufferedPcmReader
             try {
-                stagedL = BufferedPcmReader(RandomAccessFile(pcmFileL, "r"))
-                stagedR = BufferedPcmReader(RandomAccessFile(pcmFileR, "r"))
+                stagedL = openSpeakerReader(pcmFileL, RoomChannel.LEFT)
+                stagedR = openSpeakerReader(pcmFileR, RoomChannel.RIGHT)
             } catch (error: Throwable) {
                 runCatching { stagedL?.close() }
                 deleteStagedPcm()
@@ -1538,22 +1546,43 @@ class EnvironmentAudioPlayer(
         }
     }
 
-    internal fun queueDurationMs(): Long = (_placedDevices.value.maxOfOrNull { it.totalFrames } ?: 0L) * 1000L / SAMPLE_RATE
+    internal fun queueDurationMs(): Long =
+        (queuePcm?.durationFrames ?: _placedDevices.value.maxOfOrNull { it.totalFrames } ?: 0L) * 1000L / SAMPLE_RATE
 
-    internal fun queuePositionMs(): Long = _placedDevices.value.maxOfOrNull {
-        deviceCursorFrames[it.slotIndex].get()
-    }?.let { it * 1000L / SAMPLE_RATE } ?: emptyQueuePositionMs
+    internal fun queuePositionMs(): Long {
+        val pending = deferredSeekFrame
+        if (pending >= 0L) return pending * 1000L / SAMPLE_RATE
+        return _placedDevices.value.maxOfOrNull { deviceCursorFrames[it.slotIndex].get() }
+            ?.let { it * 1000L / SAMPLE_RATE } ?: emptyQueuePositionMs
+    }
 
     internal fun seekQueue(ms: Long) {
         queueFinished.set(false)
         val frame = ms.coerceIn(0L, queueDurationMs()) * SAMPLE_RATE / 1000L
         synchronized(deviceLock) {
-            for (dev in devices) synchronized(slotIoLocks[dev.slotIndex]) {
-                val target = frame.coerceAtMost((dev.totalFrames - 1L).coerceAtLeast(0L))
-                deviceCursorFrames[dev.slotIndex].set(target)
-                pendingSeekFrames[dev.slotIndex].set(target)
+            if (queuePcm?.complete == false || deferredSeekFrame >= 0L) deferredSeekFrame = frame
+            else seekQueueLocked(frame)
+        }
+    }
+
+    private fun seekQueueLocked(frame: Long) {
+        for (dev in devices) synchronized(slotIoLocks[dev.slotIndex]) {
+            val target = frame.coerceAtMost(((queuePcm?.durationFrames ?: dev.totalFrames) - 1L).coerceAtLeast(0L))
+            deviceCursorFrames[dev.slotIndex].set(target)
+            pendingSeekFrames[dev.slotIndex].set(target)
+        }
+    }
+
+    private fun queueBlockReady(pcm: RoomQueuePcm, snapshot: List<PlacedAudioDevice>): Boolean {
+        if (deferredSeekFrame >= 0L) synchronized(deviceLock) {
+            val frame = deferredSeekFrame
+            if (frame >= 0L) {
+                if (!pcm.canRead(frame, BLOCK_FRAMES)) return false
+                seekQueueLocked(frame)
+                deferredSeekFrame = -1L
             }
         }
+        return pcm.complete || snapshot.all { !it.isPlaying || pcm.canRead(deviceCursorFrames[it.slotIndex].get(), BLOCK_FRAMES) }
     }
 
     internal fun playQueue() = synchronized(focusLock) start@{
@@ -1564,7 +1593,7 @@ class EnvironmentAudioPlayer(
             queueTransport.play()
             for (i in devices.indices) {
                 val device = devices[i]
-                if (deviceCursorFrames[device.slotIndex].get() >= device.totalFrames) {
+                if (deviceCursorFrames[device.slotIndex].get() >= (queuePcm?.durationFrames ?: device.totalFrames)) {
                     pendingSeekFrames[device.slotIndex].set(0L)
                     deviceCursorFrames[device.slotIndex].set(0L)
                 }
@@ -1599,7 +1628,7 @@ class EnvironmentAudioPlayer(
                 val device = devices[i]
                 if (device.id !in ids) continue
                 synchronized(slotIoLocks[device.slotIndex]) {
-                    val frame = reference.coerceAtMost((device.totalFrames - 1L).coerceAtLeast(0L))
+                    val frame = reference.coerceAtMost(((queuePcm?.durationFrames ?: device.totalFrames) - 1L).coerceAtLeast(0L))
                     pendingSeekFrames[device.slotIndex].set(frame)
                     deviceCursorFrames[device.slotIndex].set(frame)
                 }
@@ -1620,7 +1649,7 @@ class EnvironmentAudioPlayer(
                 if (devices.isNotEmpty() && devices.none { it.isPlaying }) {
                     for (i in devices.indices) {
                         val device = devices[i]
-                        if (deviceCursorFrames[device.slotIndex].get() >= device.totalFrames) {
+                        if (deviceCursorFrames[device.slotIndex].get() >= (queuePcm?.durationFrames ?: device.totalFrames)) {
                             pendingSeekFrames[device.slotIndex].set(0L)
                             deviceCursorFrames[device.slotIndex].set(0L)
                         }
@@ -1820,7 +1849,7 @@ class EnvironmentAudioPlayer(
                 if (hardStopRequested.get() || outputNeedsUserResume) continue
                 val activeOutput = output ?: EnvironmentRealtimeOutput.open(
                     playbackBuffer.targetFrames(simulationOptions.qualityTier.fullConvolution),
-                    preferAudioTrackAfterFailure
+                    preferAudioTrackAfterFailure, preferredOutput
                 ).also {
                     output = it
                     val workerIds = if (simulationOptions.qualityTier.fullConvolution) b.dspWorkerIds() else IntArray(0)
@@ -1854,6 +1883,11 @@ class EnvironmentAudioPlayer(
                     Thread.sleep(1)
                 }
                 if (released.get() || hardStopRequested.get() || (musicActive && !globalPlaying.get())) continue
+                val pcm = queuePcm
+                if (musicActive && pcm != null && !queueBlockReady(pcm, snapshot)) {
+                    Thread.sleep(4)
+                    continue
+                }
                 val workStarted = System.nanoTime()
                 finished.fill(false)
 
@@ -1865,12 +1899,13 @@ class EnvironmentAudioPlayer(
                         val audible = EnvironmentMixPolicy.isAudible(dev, anySolo)
                         if (!audible && !(queueOwned && dev.isPlaying)) continue
                         val slot = dev.slotIndex
+                        val frameLimit = pcm?.durationFrames ?: dev.totalFrames
                         synchronized(slotIoLocks[slot]) {
                             if (slotOwners[slot] != dev.id) return@synchronized
                             val reader = deviceReaders[slot] ?: return@synchronized
                             val pendingSeek = pendingSeekFrames[slot].getAndSet(-1L)
                             if (pendingSeek >= 0L) {
-                                val clampedSeek = pendingSeek.coerceIn(0L, dev.totalFrames - 1L)
+                                val clampedSeek = pendingSeek.coerceIn(0L, frameLimit - 1L)
                                 reader.seekFrame(clampedSeek)
                                 check(b.resetSourcePropagation(slot)) { "Không thể đặt lại thời gian truyền của loa." }
                                 deviceCursorFrames[slot].set(clampedSeek)
@@ -1880,7 +1915,7 @@ class EnvironmentAudioPlayer(
                             val baseOffset = slot * BLOCK_FRAMES
                             while (written < BLOCK_FRAMES) {
                                 val cursor = deviceCursorFrames[slot].get()
-                                val remainInFile = dev.totalFrames - cursor
+                                val remainInFile = frameLimit - cursor
                                 if (remainInFile <= 0) {
                                     if (dev.looping) {
                                         deviceCursorFrames[slot].set(0L)
@@ -1906,7 +1941,7 @@ class EnvironmentAudioPlayer(
                                 tone.configure(dev.speakerType)
                                 tone.process(planarIn, baseOffset, BLOCK_FRAMES)
                             }
-                            finished[slot] = !dev.looping && deviceCursorFrames[slot].get() >= dev.totalFrames
+                            finished[slot] = !dev.looping && deviceCursorFrames[slot].get() >= frameLimit
                         }
                     }
                     performance.recordDiskRead(System.nanoTime() - readStarted)
@@ -1956,7 +1991,7 @@ class EnvironmentAudioPlayer(
                             if (finished[dev.slotIndex] && !dev.looping && dev.isPlaying &&
                                 snapshot.any { it.id == dev.id } &&
                                 pendingSeekFrames[dev.slotIndex].get() < 0L &&
-                                deviceCursorFrames[dev.slotIndex].get() >= dev.totalFrames) {
+                                deviceCursorFrames[dev.slotIndex].get() >= (pcm?.durationFrames ?: dev.totalFrames)) {
                                 devices[i] = dev.copy(isPlaying = false)
                                 changed = true
                             }

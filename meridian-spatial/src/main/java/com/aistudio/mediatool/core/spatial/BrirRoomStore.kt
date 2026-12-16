@@ -97,7 +97,14 @@ object BrirRoomStore {
         val dir = File(context.applicationContext.filesDir, ROOMS_DIR).apply { mkdirs() }
         val id = "user_${UUID.randomUUID().toString().take(8)}"
         val target = File(dir, "$id.$cleanExt")
-        sourceFile.copyTo(target, overwrite = true)
+        require(!target.exists())
+        try {
+            sourceFile.copyTo(target)
+            validateWavFile(target)
+        } catch (failure: Exception) {
+            target.delete()
+            throw failure
+        }
         val created = SavedBrirRoom(
             id = id,
             name = cleanName,

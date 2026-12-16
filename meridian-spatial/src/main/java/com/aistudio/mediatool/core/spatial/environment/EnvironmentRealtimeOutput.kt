@@ -3,6 +3,7 @@ package com.aistudio.mediatool.core.spatial.environment
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.AudioDeviceInfo
 import android.media.AudioRouting
 import android.os.Handler
 import android.os.Looper
@@ -27,15 +28,15 @@ internal interface EnvironmentRealtimeOutput : Closeable {
     fun sample(performance: SpatialPerformanceMonitor): Long
 
     companion object {
-        fun open(targetFrames: Int = 1024, preferAudioTrack: Boolean = false): EnvironmentRealtimeOutput {
+        fun open(targetFrames: Int = 1024, preferAudioTrack: Boolean = false, device: AudioDeviceInfo? = null): EnvironmentRealtimeOutput {
             require(targetFrames in 1024..16384 && targetFrames % 512 == 0)
-            if (!preferAudioTrack && Build.VERSION.SDK_INT >= 27) {
+            if (device == null && !preferAudioTrack && Build.VERSION.SDK_INT >= 27) {
                 val candidate = OboeEnvironmentOutput.tryOpen(targetFrames)
                 if (candidate != null) return candidate
                 DiagnosticLogger.info("EnvironmentAudioPlayer", "oboe_unavailable_audio_track")
             }
             // Fallback only BEFORE rendering/consuming any input for this stream.
-            return TrackEnvironmentOutput(targetFrames)
+            return TrackEnvironmentOutput(targetFrames, device)
         }
     }
 }
@@ -141,7 +142,7 @@ internal class OboeEnvironmentOutput private constructor(override val bufferTarg
     }
 }
 
-internal class TrackEnvironmentOutput(private val requestedTargetFrames: Int = 1024) : EnvironmentRealtimeOutput {
+internal class TrackEnvironmentOutput(private val requestedTargetFrames: Int = 1024, device: AudioDeviceInfo? = null) : EnvironmentRealtimeOutput {
     override val backendName = "AudioTrack"
     private val minBytes = AudioTrack.getMinBufferSize(48_000, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
         .coerceAtLeast(512 * 2 * 4 * 2)
@@ -184,6 +185,7 @@ internal class TrackEnvironmentOutput(private val requestedTargetFrames: Int = 1
         try {
             check(track.state == AudioTrack.STATE_INITIALIZED && track.sampleRate == 48_000 &&
                 track.channelCount == 2 && track.audioFormat == AudioFormat.ENCODING_PCM_FLOAT)
+            check(device == null || track.setPreferredDevice(device)) { "Không thể chọn thiết bị phát." }
             bufferController = SpatialAudioBufferController(track, 512,
                 maxOf(minBytes / 8, requestedTargetFrames), "steam_audio_environment")
             bufferTargetFrames = minOf(requestedTargetFrames, track.bufferSizeInFrames.coerceAtLeast(1))

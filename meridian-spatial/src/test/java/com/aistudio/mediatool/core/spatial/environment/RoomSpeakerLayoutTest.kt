@@ -8,6 +8,13 @@ import org.junit.Test
 import kotlin.math.hypot
 
 class RoomSpeakerLayoutTest {
+    @Test fun emptyEditorAcceptsChangesWithoutCallingNativeRenderer() {
+        assertTrue(EnvironmentMixPolicy.applyToRenderer(true) { error("No renderer") })
+        assertFalse(EnvironmentMixPolicy.applyToRenderer(false) { false })
+        assertFalse(EnvironmentMixPolicy.applyToRenderer(false) { throw IllegalArgumentException() })
+        assertTrue(EnvironmentMixPolicy.applyToRenderer(false) { true })
+    }
+
     @Test fun roundTripPreservesGeometryAndSpeakerSettings() {
         val left = RoomSpeakerLayout(-1.5f, 2.25f, 1.35f, -90f, 1.2f, 0.45f, 0.6f, true, false, true)
         assertEquals(left, RoomSpeakerLayout.from(left.json()))

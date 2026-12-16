@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class QueueSpeakerPosesTest {
+    @Test fun legacyCustomBrirSurvivesModeSwitchUnlessRoomIsSelected() {
+        val none = BundledBrirPreset.NONE
+        assertEquals(BundledBrirPreset.CUSTOM, SoundstagePreferences.restoredBrir(none, null, "/custom.wav"))
+        assertEquals(none, SoundstagePreferences.restoredBrir(none, "user_01", "/custom.wav"))
+        assertEquals(none, SoundstagePreferences.restoredBrir(none, null, ""))
+    }
+
     @Test fun oldSettingsUseLeftAndRightAndNewPositionsRoundTrip() {
         assertEquals(QueueSpeakerPoses.defaults, QueueSpeakerPoses.decode(null))
         assertEquals(QueueSpeakerPoses.defaults, QueueSpeakerPoses.decode("broken"))

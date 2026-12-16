@@ -610,6 +610,9 @@ object SoundstagePreferences {
         else -> default
     }
 
+    internal fun restoredBrir(raw: BundledBrirPreset, room: String?, path: String?): BundledBrirPreset =
+        if (room == null && raw == BundledBrirPreset.NONE && !path.isNullOrBlank()) BundledBrirPreset.CUSTOM else raw
+
     fun load(context: Context): SoundstageConfig {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val all = prefs.all
@@ -625,7 +628,7 @@ object SoundstagePreferences {
         val preserveBass = all.safeBoolean("preserve_bass", true)
         return SoundstageConfig(
             mode = migratedMode,
-            enabled = all.safeBoolean("enabled", true),
+            enabled = all.safeBoolean("enabled", false),
             widthPercent = all.safeFloat("width_percent", 100f),
             elevationDeg = all.safeFloat("elevation_deg", 0f),
             azimuthDeg = all.safeFloat("azimuth_deg", 0f),
@@ -634,7 +637,7 @@ object SoundstagePreferences {
             roomWet = all.safeFloat("room_wet", 0.25f),
             preserveBass = preserveBass,
             customSofaPath = all.safeString("custom_sofa_path"),
-            brirPreset = rawBrirPreset,
+            brirPreset = restoredBrir(rawBrirPreset, savedRoomId, all.safeString("custom_brir_path")),
             customBrirPath = all.safeString("custom_brir_path"),
             selectedBrirRoomId = savedRoomId,
             selectedEnvironmentPresetId = all.safeString("selected_environment_preset_id"),
