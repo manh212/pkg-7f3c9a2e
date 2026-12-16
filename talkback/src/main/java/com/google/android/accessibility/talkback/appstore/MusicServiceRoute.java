@@ -13,6 +13,8 @@ final class MusicServiceRoute {
       "com.google.android.accessibility.talkback.appstore.MusicPlaybackService";
   static final String EXTRA_FOREGROUND = "meridian.music.foreground";
   static final String EXTRA_SEEK_MS = "seek_ms";
+  static final String EXTRA_EXPLICIT = "meridian.music.explicit_command";
+  static final String EXTRA_NOTIFICATION_EPOCH = "meridian.music.notification_epoch";
   private static final String PREFIX = "com.ngocnhi.meridianmusic.";
   static final String SEEK = PREFIX + "SEEK";
 
@@ -69,6 +71,11 @@ final class MusicServiceRoute {
     if (SEEK.equals(action) && seek < 0L) return null;
     Intent target = serviceIntent(context, action);
     if (seek >= 0L) target.putExtra(EXTRA_SEEK_MS, seek);
+    if (action != null && seek < 0L) {
+      long epoch = source.getLongExtra(EXTRA_NOTIFICATION_EPOCH, 0L);
+      if (epoch > 0L) target.putExtra(EXTRA_NOTIFICATION_EPOCH, epoch);
+      else if (source.getBooleanExtra(EXTRA_EXPLICIT, false)) target.putExtra(EXTRA_EXPLICIT, true);
+    }
     if (source.getBooleanExtra(EXTRA_FOREGROUND, false)) target.putExtra(EXTRA_FOREGROUND, true);
     return target;
   }

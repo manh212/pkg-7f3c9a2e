@@ -48,24 +48,14 @@ import kotlinx.coroutines.withContext
 
 internal enum class MusicSettingsPanel(val title: String) {
     SPATIAL("Không gian 3D"),
-    LEGACY_AUDIO("Âm thanh"),
-    EQUALIZER("Bộ chỉnh âm"),
-    BASS_TREBLE("Âm trầm và âm cao");
+    EQUALIZER("Bộ chỉnh âm");
 
     companion object {
         fun from(value: String?) = when (value) {
-            "audio", "speed_pitch" -> LEGACY_AUDIO
-            "eq" -> EQUALIZER
-            "bass_treble" -> BASS_TREBLE
+            "eq", "audio", "speed_pitch", "bass_treble" -> EQUALIZER
             else -> SPATIAL
         }
     }
-}
-
-@Composable
-internal fun MusicBassTrebleSettings(config: SoundstageConfig, update: UpdateMusicConfig) {
-    CompactMusicSlider("Âm trầm", config.bassBoostDb, -6f..9f, "dB") { v -> update { it.copy(bassBoostDb = v) } }
-    CompactMusicSlider("Âm cao", config.trebleBoostDb, -6f..6f, "dB") { v -> update { it.copy(trebleBoostDb = v) } }
 }
 
 @Composable

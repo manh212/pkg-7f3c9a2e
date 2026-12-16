@@ -25,6 +25,7 @@ src/main/cpp/audio_analysis/third_party/pffft/src/simd/pf_float.h
 src/main/cpp/audio_analysis/third_party/pffft/src/simd/pf_neon_float.h
 src/main/cpp/audio_analysis/third_party/pffft/src/simd/pf_scalar_float.h
 src/main/cpp/audio_analysis/third_party/pffft/src/simd/pf_sse1_float.h
+src/main/cpp/environment_acoustic_radiation.h
 src/main/cpp/environment_ambisonics.h
 src/main/cpp/environment_dsp_lane_pool.h
 src/main/cpp/environment_oboe_output_jni.cpp

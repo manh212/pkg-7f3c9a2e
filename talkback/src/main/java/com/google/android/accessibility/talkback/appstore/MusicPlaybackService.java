@@ -1,6 +1,8 @@
 package com.google.android.accessibility.talkback.appstore;
 
 import android.app.Service;
+import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.IBinder;
@@ -14,6 +16,11 @@ public class MusicPlaybackService extends Service {
   @Nullable private PluginServiceHost delegate;
   @Nullable private Runnable releaseReaderWatch;
   private boolean releaseFailed;
+
+  @Keep
+  public static boolean supportsNotificationEpoch() {
+    return true;
+  }
 
   @Override
   public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
@@ -60,6 +67,22 @@ public class MusicPlaybackService extends Service {
   @Nullable
   Class<?> loadDelegateClass() {
     return PluginManager.loadClassOrNull(this, MusicServiceRoute.PLUGIN_ID, MusicServiceRoute.TARGET_CLASS);
+  }
+
+  static boolean isMusicTask(Context context, @Nullable Intent root) {
+    return root != null && new ComponentName(context, PluginTaskActivities.Music.class)
+        .equals(root.getComponent());
+  }
+
+  @Override
+  public void onTaskRemoved(@Nullable Intent rootIntent) {
+    if (delegate == null || !isMusicTask(this, rootIntent)) return;
+    try {
+      delegate.getClass().getMethod("onMusicTaskRemoved").invoke(delegate);
+    } catch (NoSuchMethodException olderPackage) {
+    } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+      LogUtils.w(TAG, "Unable to close idle Music task: %s", failure.getClass().getSimpleName());
+    }
   }
 
   @Override

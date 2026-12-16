@@ -688,7 +688,13 @@ object SoundstagePreferences {
         ).normalized()
     }
 
-    fun save(context: Context, config: SoundstageConfig) {
+    fun save(context: Context, config: SoundstageConfig) =
+        save(context, config, retainLegacyTone = false)
+
+    internal fun saveMusicSelection(context: Context, config: SoundstageConfig) =
+        save(context, config, retainLegacyTone = true)
+
+    private fun save(context: Context, config: SoundstageConfig, retainLegacyTone: Boolean) {
         val v = config.normalized()
         val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
         for (layer in SoundstageLayer.entries) {
@@ -748,9 +754,11 @@ object SoundstagePreferences {
             .putFloat("aux_effect_mix", v.auxEffectMix)
             .remove("playback_speed")
             .remove("pitch_semitones")
-            .putFloat("bass_boost_db", v.bassBoostDb)
-            .putFloat("treble_boost_db", v.trebleBoostDb)
             .apply {
+                if (!retainLegacyTone) {
+                    putFloat("bass_boost_db", v.bassBoostDb)
+                    putFloat("treble_boost_db", v.trebleBoostDb)
+                }
                 if (v.customSofaPath == null) remove("custom_sofa_path")
                 else putString("custom_sofa_path", v.customSofaPath)
                 if (v.customBrirPath == null) remove("custom_brir_path")

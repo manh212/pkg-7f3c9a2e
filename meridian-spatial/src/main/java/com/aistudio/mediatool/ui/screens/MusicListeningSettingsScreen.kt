@@ -54,6 +54,7 @@ import com.aistudio.mediatool.core.spatial.resolveHeadphoneEq
 import com.aistudio.mediatool.core.spatial.environment.SavedEnvironmentPreset
 import com.aistudio.mediatool.loadSpatialSelection
 import com.aistudio.mediatool.musicPlaybackAtNormalRate
+import com.aistudio.mediatool.musicPlaybackWithoutSeparateTone
 import com.aistudio.mediatool.ui.components.ToolScaffold
 import java.io.File
 import java.util.Locale
@@ -91,18 +92,12 @@ internal fun MusicListeningSettingsScreen(panel: MusicSettingsPanel, onNavigateB
     var config by remember(context) { mutableStateOf(loadSpatialSelection(context)) }
     var activeRoom by remember { mutableStateOf<SavedEnvironmentPreset?>(null) }
     val scroll = rememberScrollState()
-    var legacyDestination by rememberSaveable { mutableStateOf<String?>(null) }
-    val visiblePanel = if (panel == MusicSettingsPanel.LEGACY_AUDIO && legacyDestination != null)
-        MusicSettingsPanel.from(legacyDestination) else panel
-    val nestedLegacyScreen = visiblePanel != panel
-    val closePanel = if (nestedLegacyScreen) ({ legacyDestination = null }) else onNavigateBack
-    BackHandler(enabled = nestedLegacyScreen, onBack = closePanel)
     val update: UpdateMusicConfig = { transform ->
         val current = loadSpatialSelection(context)
-        val rawNext = transform(current).normalized().musicPlaybackAtNormalRate()
+        val rawNext = transform(current).normalized().musicPlaybackAtNormalRate().musicPlaybackWithoutSeparateTone()
         val next = if (rawNext.mode !in MUSIC_SPATIAL_MODES) rawNext.copy(mode = SoundstageMode.FULL_MIX) else rawNext
         if (current != next) {
-            SoundstagePreferences.save(context, next)
+            SoundstagePreferences.saveMusicSelection(context, next)
             if (current.mode != next.mode || current.enabled != next.enabled ||
                 current.selectedBrirRoomId != next.selectedBrirRoomId ||
                 current.selectedEnvironmentPresetId != next.selectedEnvironmentPresetId) {
@@ -139,20 +134,13 @@ internal fun MusicListeningSettingsScreen(panel: MusicSettingsPanel, onNavigateB
         return
     }
 
-    ToolScaffold(title = visiblePanel.title, onNavigateBack = closePanel) { padding ->
+    ToolScaffold(title = panel.title, onNavigateBack = onNavigateBack) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            when (visiblePanel) {
-                MusicSettingsPanel.LEGACY_AUDIO -> listOf(
-                    "eq" to MusicSettingsPanel.EQUALIZER.title,
-                    "bass_treble" to MusicSettingsPanel.BASS_TREBLE.title,
-                ).forEach { (key, label) ->
-                    OutlinedButton(onClick = { legacyDestination = key }, modifier = Modifier.fillMaxWidth()) { Text(label) }
-                }
+            when (panel) {
                 MusicSettingsPanel.EQUALIZER -> MusicEqualizerSettings(config, update)
-                MusicSettingsPanel.BASS_TREBLE -> MusicBassTrebleSettings(config, update)
                 MusicSettingsPanel.SPATIAL -> {
                     val selectedModeIdx = MUSIC_SPATIAL_MODES.indexOf(config.mode).coerceAtLeast(0)
                     CompactMusicSwitch("Bật 3D", config.enabled) { on -> update { it.copy(enabled = on) } }

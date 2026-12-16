@@ -4,6 +4,8 @@ import com.aistudio.mediatool.core.spatial.*
 import org.junit.Assert.*
 import org.junit.Test
 import com.aistudio.mediatool.musicPlaybackAtNormalRate
+import com.aistudio.mediatool.musicPlaybackWithoutSeparateTone
+import com.aistudio.mediatool.ui.screens.MusicSettingsPanel
 import java.nio.file.Files
 
 class MmOriginalSpatialTest {
@@ -22,6 +24,37 @@ class MmOriginalSpatialTest {
         assertEquals(saved.copy(playbackSpeed = 1f, pitchSemitones = 0f), saved.musicPlaybackAtNormalRate())
         assertEquals(1f, MmOriginalSpatial.initialConfig(mapOf("speed" to .8f, "pitch" to 1.5f)).playbackSpeed, 0f)
         assertEquals(0f, MmOriginalSpatial.initialConfig(mapOf("speed" to .8f, "pitch" to 1.5f)).pitchSemitones, 0f)
+    }
+
+    @Test fun musicIgnoresOldToneWithoutChangingGraphicEqHeadroomOrRoomSelection() {
+        val bands = listOf(4f, -2f) + List(8) { 0f }
+        val saved = SoundstageConfig(
+            enabled = true,
+            mode = SoundstageMode.ENVIRONMENT_3D,
+            selectedEnvironmentPresetId = "saved-room",
+            preserveBass = true,
+            bassBoostDb = 7f,
+            trebleBoostDb = -4f,
+            graphicEqEnabled = true,
+            graphicEqGainsDb = bands,
+        )
+        val music = saved.musicPlaybackWithoutSeparateTone()
+        assertEquals(saved.copy(bassBoostDb = 0f, trebleBoostDb = 0f), music)
+        assertEquals(listOf(31.5f, 63f), music.resolveHeadphoneEq().bands.map { it.freqHz })
+        assertEquals(-4f, music.resolveHeadphoneEq().preampDb, 0f)
+        assertNotEquals(music.resolveHeadphoneEq(), saved.resolveHeadphoneEq())
+        assertEquals(7f, saved.bassBoostDb, 0f)
+        assertSame(music, music.musicPlaybackWithoutSeparateTone())
+    }
+
+    @Test fun musicHeadphonePresetsStayIdenticalAndRetiredPagesOpenEqualizer() {
+        val p = SoundstageConfig(headphoneEqPreset = HeadphoneEqPreset.HARMAN_BALANCED, bassBoostDb = 3f)
+        val presetOnly = SoundstageConfig(headphoneEqPreset = HeadphoneEqPreset.HARMAN_BALANCED)
+        assertEquals(presetOnly.resolveHeadphoneEq(), p.musicPlaybackWithoutSeparateTone().resolveHeadphoneEq())
+        for (route in listOf("eq", "audio", "speed_pitch", "bass_treble")) {
+            assertEquals(MusicSettingsPanel.EQUALIZER, MusicSettingsPanel.from(route))
+        }
+        assertEquals(MusicSettingsPanel.SPATIAL, MusicSettingsPanel.from(null))
     }
 
     @Test fun freshOffButPreserveLayeredState() {
