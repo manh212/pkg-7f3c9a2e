@@ -68,6 +68,11 @@ class TimerSettingsStructureTest {
       listOf(
         "pref_notification_clock_enabled",
         "pref_notification_clock_hours_screen",
+        "pref_notification_clock_days_screen",
+        "pref_notification_clock_hour_distinct",
+        "pref_notification_clock_skip_dnd",
+        "pref_notification_clock_skip_call",
+        "pref_notification_clock_skip_face_down",
         "pref_notification_clock_interval",
         "pref_notification_clock_format",
         "pref_notification_clock_sound",

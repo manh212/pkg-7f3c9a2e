@@ -361,7 +361,11 @@ class StopwatchHistoryFragment : NotificationCodeFragment(R.string.stopwatch_his
     val entries = Stopwatch.history(context)
     if (entries.isNotEmpty()) {
       val (today, week, month) = Stopwatch.computeStats(entries)
-      val statsCat = screen.category("Thống kê")
+      val statsCat = PreferenceCategory(context).also {
+        it.title = "Thống kê"
+        it.isIconSpaceReserved = false
+        screen.addPreference(it)
+      }
       fun fmt(s: Stopwatch.PeriodStats): String {
         val base = "${s.count} ca · ${Stopwatch.formatElapsed(context, s.totalDurationMillis)}"
         return if (s.totalIncome > 0L) "$base · ${s.totalIncome}" else base

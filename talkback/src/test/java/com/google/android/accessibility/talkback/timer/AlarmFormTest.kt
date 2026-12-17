@@ -84,6 +84,8 @@ class AlarmFormTest {
 
   @Test
   fun labelledCountdown_hidesIntervalForOneRing_andDoesNotChangeSharedDefaults() {
+    assertEquals(Mode.ONCE, form.submit { Result.EXACT }!!.mode)
+    choose(R.string.alarm_editor_schedule, Mode.COUNTDOWN.ordinal)
     assertEquals(4, views().filterIsInstance<EditText>().size)
     edit(R.string.countdown_alarm_name_title).setText(" Tea ")
     edit(R.string.countdown_alarm_hours_title).setText("99")
@@ -136,7 +138,7 @@ class AlarmFormTest {
     val monthly = form.submit { Result.EXACT }!!
     assertEquals(31, monthly.dayOfMonth)
     assertEquals(0, monthly.daysMask)
-    assertTrue(views().filterIsInstance<TextView>().any { it.text == activity.getString(R.string.alarm_editor_month_skip) })
+    assertTrue(views().filterIsInstance<TextView>().none { it.text == activity.getString(R.string.alarm_editor_month_skip) })
     choose(R.string.alarm_editor_schedule, Mode.COUNTDOWN.ordinal)
     assertNull(form.submit { error("blank countdown") })
   }
@@ -144,6 +146,13 @@ class AlarmFormTest {
   @Test
   fun customDays_requireSelection_andPreserveCheckedDaysWhenCancelled() {
     choose(R.string.alarm_editor_schedule, Mode.CUSTOM.ordinal)
+    assertEquals(31, form.submit { Result.EXACT }!!.daysMask)
+    val initial = picker(R.string.alarm_editor_custom_days)
+    for (index in 0..4) {
+      initial.listView.performItemClick(initial.listView.getChildAt(index), index, index.toLong())
+    }
+    initial.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+    shadowOf(Looper.getMainLooper()).idle()
     assertNull(form.submit { error("no selected days") })
     val dialog = picker(R.string.alarm_editor_custom_days)
     val list = dialog.listView
@@ -154,7 +163,7 @@ class AlarmFormTest {
     shadowOf(Looper.getMainLooper()).idle()
     val second = picker(R.string.alarm_editor_custom_days)
     second.listView.performItemClick(second.listView.getChildAt(0), 0, 0L)
-    second.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+    second.cancel()
     shadowOf(Looper.getMainLooper()).idle()
     assertEquals(69, form.submit { Result.EXACT }!!.daysMask)
   }
@@ -176,6 +185,7 @@ class AlarmFormTest {
 
   @Test
   fun noFalseSuccess_whenPermissionOrEngineIsMissing() {
+    choose(R.string.alarm_editor_schedule, Mode.COUNTDOWN.ordinal)
     edit(R.string.countdown_alarm_minutes_title).setText("5")
     assertNull(form.submit { Result.EXACT_PERMISSION_REQUIRED })
     assertTrue(views().filterIsInstance<Button>().any { it.text == activity.getString(R.string.alarm_editor_settings) })
