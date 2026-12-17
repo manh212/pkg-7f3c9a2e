@@ -48,13 +48,10 @@ class SubtitleSettingsFragment : TalkbackBaseFragment(R.xml.subtitle_preferences
       }
     }
     val prefs = SharedPreferencesUtils.getSharedPreferences(requireContext())
-    val voices = listOf("Kore", "Puck", "Charon", "Aoede", "Fenrir", "Leda", "Orus", "Zephyr",
-      "Achird", "Algenib", "Algieba", "Alnilam", "Autonoe", "Callirrhoe", "Despina", "Enceladus",
-      "Erinome", "Gacrux", "Iapetus", "Laomedeia", "Pulcherrima", "Rasalgethi", "Sadachbia",
-      "Sadaltager", "Schedar", "Sulafat", "Umbriel", "Vindemiatrix", "Zubenelgenubi", "Achernar")
+    val voices = GeminiVoices.names
     val sample = findPreference<Preference>(SubtitleSettings.PREVIEW)
     findPreference<ListPreference>(SubtitleSettings.PRESET)?.apply {
-      entries = (listOf("Theo giọng người nói") + voices).toTypedArray<CharSequence>()
+      entries = (listOf("Theo giọng người nói") + voices.map(GeminiVoices::label)).toTypedArray<CharSequence>()
       entryValues = (listOf("") + voices).toTypedArray<CharSequence>()
       summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
       sample?.isEnabled = !value.isNullOrBlank()

@@ -32,7 +32,14 @@ internal class VoicePreview {
     player = null
   }
 
-  fun play(key: String, voice: String, failure: () -> Unit) {
+  fun play(
+    key: String,
+    voice: String,
+    usage: Int = AudioAttributes.USAGE_MEDIA,
+    volume: Int = 100,
+    sample: String = "Xin chào, đây là giọng đọc bản dịch của Meridian.",
+    failure: () -> Unit,
+  ) {
     stop()
     val token = generation
     var received = 0L
@@ -53,7 +60,7 @@ internal class VoicePreview {
       .put("model", "models/" + GeminiLiveProtocol.MODEL)
       .put("generationConfig", config))
     val prompt = JSONObject().put("realtimeInput", JSONObject()
-      .put("text", "Đọc đúng một lần câu sau bằng tiếng Việt. Xin chào, đây là giọng đọc bản dịch của Meridian."))
+      .put("text", "Đọc đúng một lần câu sau bằng tiếng Việt. $sample"))
     val request = Request.Builder()
       .url("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
       .header("x-goog-api-key", key).build()
@@ -80,7 +87,8 @@ internal class VoicePreview {
               if (token != generation || ended || data.isEmpty()) return@post
               try {
                 if (player == null) {
-                  player = StreamingPcmPlayer(24000, 48000, 80, usage = AudioAttributes.USAGE_MEDIA)
+                  player = StreamingPcmPlayer(24000, 48000, 80, usage = usage)
+                  player?.setVolume(volume)
                   player?.start()
                 }
                 if (received + data.size > 480000) { finish(); return@post }

@@ -140,6 +140,8 @@ class LiveRecognitionActivity : ComponentActivity() {
   private var flashAfterResume = false
   private var resumed = false
   private var dialogOpen = false
+  private var descriptionDialog: AlertDialog? = null
+  private var descriptionOutput: DescriptionOutput? = null
   private var pendingPermission: RecognitionMode? = null
   private var initialMode: RecognitionMode? = null
   private var stopWatching: Runnable? = null
@@ -268,6 +270,14 @@ class LiveRecognitionActivity : ComponentActivity() {
       }
       switches[mode] = button
       column.addView(button)
+      if (mode == RecognitionMode.CAMERA_ASSISTANT) {
+        column.addView(Button(this).apply {
+          setText(DescriptionTarget.CAMERA.title)
+          textSize = 20f
+          minHeight = (48 * density).toInt()
+          setOnClickListener { openDescriptionSettings() }
+        })
+      }
     }
     savedTickets = Button(this).apply {
       setOnClickListener { showSavedLotteryTickets(this@LiveRecognitionActivity, ::refreshSavedTickets) }
@@ -370,7 +380,23 @@ class LiveRecognitionActivity : ComponentActivity() {
 
   internal fun isFlashEnabled(): Boolean = flashOn
 
+  private fun openDescriptionSettings() {
+    if (!canUseRotor()) return
+    ScreenAssistant.stopForSettings(this)
+    if (enabled.remove(RecognitionMode.CAMERA_ASSISTANT)) {
+      reconcile()
+      speakMode(RecognitionMode.CAMERA_ASSISTANT)
+    }
+    dialogOpen = true
+    descriptionDialog = showDescriptionSettings(this, DescriptionTarget.CAMERA) {
+      descriptionDialog = null
+      dialogOpen = false
+    }
+  }
+
   private fun dismissAllDialogs() {
+    descriptionDialog?.dismiss()
+    descriptionDialog = null
     activeTextDialog?.dismiss()
     activeTextDialog = null
     activeLotteryDialog?.dismiss()
@@ -655,6 +681,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   internal fun stopAndFinish() { stopRecognition(); finish() }
 
   internal fun skipResult() {
+    descriptionOutput?.interrupt()
     TalkBackService.getInstance()?.speechController?.interrupt(false)
     speakPendingResult(ignoreRecentInput = true)
   }
@@ -673,6 +700,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     TalkBackService.getInstance()?.speechController?.stopUtteranceGroup(SpeechController.UTTERANCE_GROUP_LIVE_RECOGNITION)
     describer?.close()
     describer = null
+    descriptionOutput = null
     cameraState?.removeObservers(this)
     cameraState = null
     boundCamera = null
@@ -776,10 +804,12 @@ class LiveRecognitionActivity : ComponentActivity() {
     return when (val backend = if (assistant) AiBackend.GEMINI else AiBackend.of(this, prefs)) {
       AiBackend.GEMINI -> {
         status.setText(R.string.live_recognition_connecting)
+        descriptionOutput = if (assistant) DescriptionOutput(this, DescriptionTarget.CAMERA.load(prefs)) else null
         GeminiLiveSession(
           GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY),
           if (assistant) "vi-VN" else language,
           assistant = assistant,
+          output = descriptionOutput,
           onReady = { if (generation == token) status.setText(R.string.live_recognition_camera_on) },
           onResult = onResult,
           onFailure = { stopAi(getString(it)) },
@@ -1037,7 +1067,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   private fun speakPendingResult(ignoreRecentInput: Boolean = false) {
     if (!resumed || enabled.isEmpty() || PauseController.isPaused() || pendingResults.isEmpty()) return
     val speech = TalkBackService.getInstance()?.speechController ?: return
-    if (speech.isSpeaking || (!ignoreRecentInput && RecentUserInput.isRecent())) {
+    if (descriptionOutput?.playing == true || speech.isSpeaking || (!ignoreRecentInput && RecentUserInput.isRecent())) {
       LogUtils.v(TAG, "Result waits: speaking=%s", speech.isSpeaking)
       return
     }
@@ -1051,7 +1081,8 @@ class LiveRecognitionActivity : ComponentActivity() {
           announcements.shouldSpeak(source, result.first, now, RecognitionAnnouncements.REPEAT_INTERVAL_MS)) {
         LogUtils.d(TAG, "Speaking %s result, %d ms after it came", source, age)
         status.text = result.first
-        speak(result.first, false)
+        val output = descriptionOutput
+        if (source == SOURCE_AI && output != null) output.speak(result.first) else speak(result.first, false)
         return
       }
       LogUtils.d(TAG, "Dropped %s result, %d characters, %d ms old", source, result.first.length, age)

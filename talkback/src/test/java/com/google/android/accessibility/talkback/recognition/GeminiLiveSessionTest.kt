@@ -175,6 +175,22 @@ class GeminiLiveSessionTest {
     session.close()
   }
 
+  @Test fun interruptionAfterAnswerStartedDiscardsThePendingResult() {
+    val session = connect()
+    receive("""{"setupComplete":{}}""")
+    session.describe("first", setOf(RecognitionMode.SCENES), true)
+    receive("""{"serverContent":{"outputTranscription":{"text":"Old"},"generationComplete":true}}""")
+    receive("""{"serverContent":{"interrupted":true}}""")
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4))
+    assertTrue(results.isEmpty())
+    assertTrue(session.canRequest())
+    session.describe("second", setOf(RecognitionMode.SCENES), true)
+    receive("""{"serverContent":{"outputTranscription":{"text":"New"},"turnComplete":true}}""")
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    assertEquals(listOf("New"), results)
+    session.close()
+  }
+
   @Test fun slowResponseIsDiscardedAndTheNextFrameCanBeRequested() {
     val session = connect()
     receive("""{"setupComplete":{}}""")

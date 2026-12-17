@@ -24,6 +24,7 @@ import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.liveaudio.TranslationDucking
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.actor.gemini.ImageQuestions
 import com.google.android.accessibility.utils.Performance
@@ -46,9 +47,18 @@ object LiveRecognition {
    * Speaks [text] even while other audio plays, as the user turned recognition on. Without
    * [interrupt], it waits for speech that is going on, and can be stopped with the other results.
    */
-  internal fun speak(text: String, interrupt: Boolean) {
+  internal fun speak(text: String, interrupt: Boolean) = speak(text, interrupt, null)
+
+  internal fun speak(text: String, interrupt: Boolean, ducking: TranslationDucking?) {
     TalkBackService.getInstance()?.speechController?.speak(text, Performance.EVENT_ID_UNTRACKED,
       SpeechController.SpeakOptions.create()
+        .apply {
+          if (ducking != null) {
+            val token = Any()
+            setStartingAction { ducking.begin(token) }
+            setCompletedAction { ducking.end(token) }
+          }
+        }
         .setFlags(FeedbackItem.FLAG_FORCE_FEEDBACK_ALL)
         .setUtteranceGroup(
           if (interrupt) SpeechController.UTTERANCE_GROUP_DEFAULT else SpeechController.UTTERANCE_GROUP_LIVE_RECOGNITION)

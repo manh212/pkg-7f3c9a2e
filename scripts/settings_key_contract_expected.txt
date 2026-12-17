@@ -507,6 +507,7 @@ pref_screen_on_mobile_network
 pref_screen_on_ringer
 pref_screen_on_wifi
 pref_screen_assistant
+pref_screen_assistant_settings
 pref_screen_recognition_method
 pref_screen_recognition_settings
 pref_scripts_key

@@ -32,7 +32,7 @@ import org.json.JSONObject
 
 /**
  * One Gemini Live session that describes camera frames. State and callbacks are on the main
- * thread. Nothing is recorded: Gemini's audio answer is dropped and its transcript spoken.
+ * thread.
  */
 internal class GeminiLiveSession(
   apiKey: String,
@@ -42,6 +42,7 @@ internal class GeminiLiveSession(
   private val onFailure: (Int) -> Unit,
   private val screen: Boolean = false,
   private val assistant: Boolean = false,
+  private val output: DescriptionOutput? = null,
   connect: (Request, WebSocketListener) -> WebSocket = { request, listener -> client.newWebSocket(request, listener) },
 ) : FrameDescriber {
   private val handler = Handler(Looper.getMainLooper())
@@ -70,7 +71,7 @@ internal class GeminiLiveSession(
       override fun onOpen(webSocket: WebSocket, response: Response) {
         LogUtils.i(TAG, "Connected, sending setup")
         handler.post {
-          if (!closed && !webSocket.send(GeminiLiveProtocol.setup(GeminiLiveProtocol.MODEL, language, screen))) {
+          if (!closed && !webSocket.send(GeminiLiveProtocol.setup(GeminiLiveProtocol.MODEL, language, screen, output?.settings))) {
             fail(R.string.live_recognition_connection_error)
           }
         }
@@ -102,6 +103,7 @@ internal class GeminiLiveSession(
     pending = true
     answerStarted = false
     response.clear()
+    output?.audio?.clear()
     lastRequest = SystemClock.elapsedRealtime()
     handler.postDelayed(timeout, RESPONSE_TIMEOUT_MS)
     LogUtils.d(TAG, "Sending a frame, %d bytes, for %s", jpeg.length, modes)
@@ -159,6 +161,15 @@ internal class GeminiLiveSession(
       LogUtils.d(TAG, "First answer content %d ms after its frame", SystemClock.elapsedRealtime() - lastRequest)
     }
     if (!answerStarted && !content.optBoolean("generationComplete")) return
+    if (content.optBoolean("interrupted")) {
+      pending = false
+      response.clear()
+      output?.audio?.clear()
+      handler.removeCallbacks(finish)
+      handler.removeCallbacks(timeout)
+      return
+    }
+    output?.audio?.collect(content)
     if (response.accept(content)) {
       LogUtils.d(TAG, "Answer complete %d ms after its frame", SystemClock.elapsedRealtime() - lastRequest)
       // Transcript that is still on its way is part of the answer.
@@ -175,7 +186,10 @@ internal class GeminiLiveSession(
     val age = SystemClock.elapsedRealtime() - lastRequest
     LogUtils.d(TAG, "Answer, %d characters, %d ms after its frame", result.length, age)
     // A slow answer must not describe an old frame as the current surroundings.
-    if (age <= MAX_RESULT_AGE_MS) onResult(result)
+    if (age <= MAX_RESULT_AGE_MS) {
+      output?.complete(result)
+      onResult(result)
+    } else output?.audio?.clear()
   }
 
   /** The Live API closes the session with a reason that names a rejected key or the quota. */
@@ -198,6 +212,7 @@ internal class GeminiLiveSession(
     ready = false
     handler.removeCallbacks(timeout)
     handler.removeCallbacks(finish)
+    output?.close()
     socket.cancel()
   }
 

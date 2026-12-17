@@ -71,6 +71,12 @@ internal object ScreenAssistant {
     current.close()
   }
 
+  fun stopForSettings(context: Context) {
+    val running = active != null
+    stop()
+    if (running) Toast.makeText(context, "Đã dừng mô tả màn hình. Dùng lại lệnh để bắt đầu sau khi cài đặt.", Toast.LENGTH_LONG).show()
+  }
+
   fun toggle(context: Context) {
     if (active != null || consent != null) {
       stop()
@@ -119,6 +125,8 @@ internal object ScreenAssistant {
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private val changes = SceneChanges()
+    private val output = DescriptionOutput(service,
+      DescriptionTarget.SCREEN.load(SharedPreferencesUtils.getSharedPreferences(service)))
     private val announcements = RecognitionAnnouncements()
     private var client: GeminiLiveSession? = null
     private var capturing = false
@@ -136,7 +144,7 @@ internal object ScreenAssistant {
           if (active === this && allowed()) pending = text to SystemClock.elapsedRealtime()
         },
         onFailure = { if (active === this) fail(service.getString(it)) },
-        screen = true)
+        screen = true, output = output)
       handler.postDelayed(tick, 800)
     }
 
@@ -165,9 +173,9 @@ internal object ScreenAssistant {
       handler.postDelayed(tick, 500)
       pending?.let { (text, time) ->
         if (now - time > 5000) pending = null
-        else if (service.speechController?.isSpeaking != true) {
+        else if (!output.playing && service.speechController?.isSpeaking != true) {
           pending = null
-          if (announcements.shouldSpeak("screen", text, now)) LiveRecognition.speak(text, false)
+          if (announcements.shouldSpeak("screen", text, now)) output.speak(text)
         }
       }
       if (capturing || now - started < 1000 || client?.canRequest() != true) return

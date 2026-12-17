@@ -103,6 +103,7 @@ class RecognitionSettingsStructureTest {
         "pref_screen_recognition_method",
         "screen_recognition_privacy",
         "pref_screen_assistant",
+        "pref_screen_assistant_settings",
       ),
       rowsOf(R.xml.screen_recognition_preferences).map { it.first },
     )
