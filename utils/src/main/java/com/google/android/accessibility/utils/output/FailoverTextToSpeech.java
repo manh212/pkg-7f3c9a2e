@@ -651,6 +651,7 @@ public class FailoverTextToSpeech {
         } else if (key != null && key.startsWith(VoiceSwitching.SELECTED_PREFIX)) {
           if (key.equals(VoiceSwitching.selectedKey(InternalAiTts.ENGINE_ID))
               && InternalAiTts.isAiEngine(ttsEngine)) {
+            InternalAiTts.clearReaderCache();
             InternalAiTts.ensureTtsModelDownloading(FailoverTextToSpeech.this.context);
           }
           cachedTtsVoiceName = null;
@@ -1536,6 +1537,7 @@ public class FailoverTextToSpeech {
    * made to this object after calling this method.
    */
   public void shutdown() {
+    if (InternalAiTts.isAiEngine(ttsEngine)) InternalAiTts.clearReaderCache();
     if (navigationPcmCache != null) navigationPcmCache.shutdown();
     navigationPcmCache = null;
     LatencyExperiments.setInputListener(null);
@@ -1661,6 +1663,11 @@ public class FailoverTextToSpeech {
           aiQuality,
           utteranceId,
           new InternalAiTts.UtteranceCallback() {
+            @Override
+            public String readerProfileId() {
+              return activeProfile == null ? "" : activeProfile.id();
+            }
+
             @Override
             public long navigationUptimeMs() {
               return Performance.getInstance().navigationOriginUptimeMs(eventId);
@@ -1957,10 +1964,11 @@ public class FailoverTextToSpeech {
   private void readVoiceProfile(SharedPreferences prefs) {
     VoiceProfile previous = VoiceProfiles.active();
     VoiceProfile profile = VoiceProfiles.readActive(prefs);
+    boolean changed = profile == null ? previous != null : previous == null
+        || !profile.id().equals(previous.id()) || !profile.sameVoiceAs(previous);
+    if (changed) InternalAiTts.clearReaderCache();
     VoiceProfiles.setActive(profile);
-    if (InternalAiTts.isAiEngine(profile == null ? getTargetEngine() : profile.engine())
-        && (profile == null ? previous != null : previous == null
-            || !profile.id().equals(previous.id()) || !profile.sameVoiceAs(previous))) {
+    if (changed && InternalAiTts.isAiEngine(profile == null ? getTargetEngine() : profile.engine())) {
       InternalAiTts.ensureTtsModelDownloading(context);
     }
     if (profile == null ? previous == null : profile.sameVoiceAs(previous)) {
@@ -2400,6 +2408,9 @@ public class FailoverTextToSpeech {
   }
 
   public String navigationCacheSummary() {
+    if (InternalAiTts.isAiEngine(ttsEngine)) {
+      return "AI voice navigation preparation: " + LatencyExperiments.preparePcm();
+    }
     String state = !LatencyExperiments.preparePcm() ? "disabled by settings"
         : lowLatencyPlayer() == null ? "requires local audio playback"
         : navigationPcmCache == null ? "waiting for eligible preparation" : "active";
@@ -2414,6 +2425,12 @@ public class FailoverTextToSpeech {
     // Performance.onPreparedSpeechWork is synchronized, so counting here — this runs on
     // the main thread — is thread-safe.
     if (!LatencyExperiments.preparePcm()) return;
+    if (InternalAiTts.isAiEngine(ttsEngine)) {
+      if (!TextUtils.isEmpty(text) && LatencyExperiments.isCurrentPreparation(preparationGeneration)) {
+        InternalAiTts.prepareReaderSpeech(context, text.toString(), preparationGeneration);
+      }
+      return;
+    }
     if (!isReady() || tts == null
         || TextUtils.isEmpty(text) || ttsEngine == null) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREPARE_DROP_PCM_GATE);
@@ -3499,6 +3516,7 @@ public class FailoverTextToSpeech {
       });
       return;
     }
+    if (InternalAiTts.isAiEngine(ttsEngine)) InternalAiTts.clearReaderCache();
     tempTtsEngine = engine;
     tempTtsForVoiceProfile = switchingForVoiceProfile;
     if (switchingForVoiceProfile) {

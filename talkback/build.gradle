@@ -17,6 +17,7 @@ dependencies {
     // The Lua 5.4 library for each Android ABI, and for the computer that runs the unit tests.
     phoneRuntimeOnly "party.iroiro.luajava:android:${libs.versions.luajava.get()}:lua54@aar"
     testPhoneRuntimeOnly "party.iroiro.luajava:lua54-platform:${libs.versions.luajava.get()}:natives-desktop"
+    implementation "androidx.media3:media3-common:1.8.0"
     implementation libs.onnxruntime.android
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
     implementation libs.opencv

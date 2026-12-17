@@ -112,16 +112,6 @@ object TurboLocalTtsBridge {
             SpeechPiece(it.text, it.boundary.pauseMillis)
         }
 
-    internal fun splitNavigation(text: String, maximum: Int): List<SpeechPiece> {
-        val pieces = splitSpeech(text, maximum)
-        val first = pieces.firstOrNull() ?: return pieces
-        if (first.text.length <= 48) return pieces
-        val shorter = splitSpeech(first.text, 48)
-        if (shorter.size < 2) return pieces
-        val rest = shorter.drop(1).joinToString(" ") { it.text }
-        return listOf(shorter.first(), first.copy(text = rest)) + pieces.drop(1)
-    }
-
     fun pausePaddingSamples(previousTail: Int, next: FloatArray, sampleRate: Int, targetMillis: Int): Int =
         TurboAudioQuality.pausePadding(previousTail, next, sampleRate, targetMillis)
 

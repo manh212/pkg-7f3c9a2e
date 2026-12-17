@@ -175,6 +175,63 @@ class DiagnosticsExportTest {
     assertTrue(snapshot.contains("Split control speech selected: false\n"))
   }
 
+  private fun exportText(): String {
+    val output = java.io.ByteArrayOutputStream()
+    DiagnosticsExport.writeExport(context, output)
+    return output.toString("UTF-8")
+  }
+
+  @Test
+  fun streamKeepsRecentWholeLinesInOrderAndOnlyMasksCredentials() {
+    val old = java.io.File.createTempFile("old", ".txt", context.cacheDir)
+    val current = java.io.File.createTempFile("now", ".txt", context.cacheDir)
+    try {
+      old.writeText("earlier: expired-pass-765\nGiọng nói, Giọng nam\n")
+      current.writeText("Password: false; Checked: true;\npref_last_password = expired-pass-765 (String)\n" +
+        "password=\"private value\" action=swipe\napi_key=secret123&mode=low\ncuối\n")
+      val bytes = java.io.ByteArrayOutputStream()
+      DiagnosticStream(listOf(old, current)).use { it.write(bytes, 1024, "header\n", null) }
+      val text = bytes.toString("UTF-8")
+      assertFalse(text.contains("expired-pass-765"))
+      assertFalse(text.contains("private value"))
+      assertFalse(text.contains("secret123"))
+      assertTrue(text.contains("action=swipe"))
+      assertTrue(text.contains("Password: false; Checked: true;"))
+      assertTrue(text.contains("earlier: [redacted]\nGiọng nói, Giọng nam\n"))
+      assertTrue(text.endsWith("&mode=low\ncuối\n"))
+    } finally {
+      old.delete()
+      current.delete()
+    }
+  }
+
+  @Test
+  fun largeExportKeepsNewestUtf8LinesWithinByteBudget() {
+    val source = java.io.File.createTempFile("large", ".txt", context.cacheDir)
+    val target = java.io.File.createTempFile("out", ".txt", context.cacheDir)
+    try {
+      val line = "chữ ".repeat(400) + "\n"
+      source.bufferedWriter().use { writer ->
+        writer.write("discard oldest\n")
+        repeat(10000) { writer.write(line) }
+        writer.write("cuối\n")
+      }
+      val limit = DiagnosticsExport.EXPORT_BYTES
+      target.outputStream().use { out ->
+        DiagnosticStream(listOf(source)).use { it.write(out, limit, "header\n", null) }
+      }
+      assertTrue(target.length() <= limit && target.length() > limit - 4096)
+      target.bufferedReader().use {
+        assertTrue(it.readLine() == "header")
+        assertTrue(it.readLine() == line.trimEnd())
+        assertTrue(it.lineSequence().last() == "cuối")
+      }
+    } finally {
+      source.delete()
+      target.delete()
+    }
+  }
+
   @Test
   fun buildForExport_includesTheLastQueuedDebugLogLine() {
     assertQueuedLogIsIncluded(export = true)
@@ -192,7 +249,7 @@ class DiagnosticsExportTest {
     repeat(300) { LogUtils.d("Performance", "Prepared speech navigation moves: %d", it) }
 
     val text =
-      if (export) DiagnosticsExport.buildForExport(context) else DiagnosticsExport.build(context)
+      if (export) exportText() else DiagnosticsExport.build(context)
 
     assertTrue(text.contains("D/Performance: Prepared speech navigation moves: 0"))
     assertTrue(text.contains("D/Performance: Prepared speech navigation moves: 299"))
@@ -335,7 +392,7 @@ class DiagnosticsExportTest {
       assertTrue(live.contains("request rejected ([redacted])"))
       assertTrue(live.indexOf("First event") < live.indexOf("request rejected"))
       assertTrue(live.indexOf("request rejected") < live.indexOf("Last event"))
-      val exported = DiagnosticsExport.buildForExport(context)
+      val exported = exportText()
       assertTrue(exported.contains("$keyName = [redacted] (String)"))
       assertFalse(exported.contains(fakeKey))
       assertTrue(prefs.getString(keyName, "") == fakeKey)

@@ -188,16 +188,13 @@ class AiVoicePipelineTest {
     }
 
     @Test
-    fun navigationPreservesTextAndShortensOnlyTheFirstPiece() {
-        val short = "Tin nhắn"
-        assertEquals(TurboLocalTtsBridge.splitSpeech(short), TurboLocalTtsBridge.splitNavigation(short, 140))
-        val text = List(7) { "Đọc nội dung tiếp theo trên màn hình điện thoại" }.joinToString(" ")
-        val original = TurboLocalTtsBridge.splitSpeech(text)
-        val pieces = TurboLocalTtsBridge.splitNavigation(text, 140)
-        assertTrue(pieces.first().text.length < original.first().text.length)
-        assertEquals(original.drop(1), pieces.drop(2))
-        assertEquals(original.first().pauseMillis, pieces[1].pauseMillis)
-        assertEquals(text, pieces.joinToString(" ") { it.text })
+    fun normalSpeechKeepsACompleteGreetingTogether() {
+        val text = "Xin chào các bạn. Hôm nay chúng ta cùng nghe thử giọng đọc tiếng Việt."
+        assertEquals(text, TurboLocalTtsBridge.splitSpeech(text, 140).single().text)
+        val longer = List(5) { text }.joinToString(" ")
+        val pieces = TurboLocalTtsBridge.splitSpeech(longer, 140)
+        assertTrue(pieces.first().text.length > 48)
+        assertEquals(longer, pieces.joinToString(" ") { it.text })
     }
 
     @Test

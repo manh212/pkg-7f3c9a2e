@@ -41,7 +41,15 @@ public final class DiagnosticCredentials {
   private static final Pattern LEGACY_PREF =
       Pattern.compile(
           "(?im)^([^\\r\\n]*?\\b[a-z0-9_-]*(?:api[_-]?key|api[_-]?token|access[_-]?token"
-              + "|subscription[_-]?key)[\\t ]+=[\\t ]+)([^\\r\\n]+?)([\\t ]+\\(String\\)[\\t ]*)$");
+              + "|subscription[_-]?key|password|passwd|pwd)[\\t ]+=[\\t ]+)([^\\r\\n]+?)([\\t ]+\\(String\\)[\\t ]*)$");
+  private static final Pattern CREDENTIAL_LABEL =
+      Pattern.compile("(?i)key|token|authorization|password|passwd|pwd|mật khẩu");
+  private static final Pattern PASSWORD =
+      Pattern.compile(
+          "(?i)(\\b(?:[a-z0-9_-]*password|[a-z0-9_-]*passwd|pwd|mật khẩu)"
+              + "[\"']?[\\t ]*[:=][\\t ]*+)(?!(?:true|false);[\\t ]*(?:checked|scrollable):)"
+              + "(?:\"(?:\\\\.|[^\"\\\\])*+\"|'(?:\\\\.|[^'\\\\])*+'|[^\\r\\n&,;}]++)");
+
   private static final Pattern PROVIDER_KEY =
       Pattern.compile(
           "(?<![A-Za-z0-9_-])(?:AIza[A-Za-z0-9_-]{35}|sk-[A-Za-z0-9_-]{20,}"
@@ -55,7 +63,10 @@ public final class DiagnosticCredentials {
 
   public static boolean isCredentialPreference(String name) {
     String normalized = name.toLowerCase(Locale.ROOT).replace("_", "").replace("-", "");
-    return normalized.endsWith("apikey")
+    return normalized.endsWith("password")
+        || normalized.endsWith("passwd")
+        || normalized.equals("pwd")
+        || normalized.endsWith("apikey")
         || normalized.endsWith("apitoken")
         || normalized.endsWith("accesstoken")
         || normalized.endsWith("subscriptionkey");
@@ -120,6 +131,21 @@ public final class DiagnosticCredentials {
         + "(?![\\p{L}\\p{N}_.-])").matcher(value).replaceAll(MASK);
   }
 
+  public static final class ExportMask {
+    private final Set<String> legacyKeys = new LinkedHashSet<>();
+
+    public void remember(String line) {
+      if (!line.contains("(String)") || !line.contains(" = ")) return;
+      Matcher matcher = LEGACY_PREF.matcher(line);
+      if (matcher.find()) addVariants(legacyKeys, matcher.group(2));
+    }
+
+    public String line(String value) {
+      for (String key : legacyKeys) value = redactExact(value, key);
+      return redact(value);
+    }
+  }
+
   public static String redactExport(String report) {
     Matcher matcher = LEGACY_PREF.matcher(report);
     Set<String> legacyKeys = new LinkedHashSet<>();
@@ -139,13 +165,16 @@ public final class DiagnosticCredentials {
     for (String key : keyVariants) {
       value = redactExact(value, key);
     }
-    Matcher labeled = LABELED.matcher(value);
-    if (labeled.find()) {
-      value = labeled.replaceAll("$1" + MASK);
+    if ((value.indexOf('=') >= 0 || value.indexOf(':') >= 0)
+        && CREDENTIAL_LABEL.matcher(value).find()) {
+      Matcher password = PASSWORD.matcher(value);
+      if (password.find()) value = password.replaceAll("$1" + MASK);
+      Matcher labeled = LABELED.matcher(value);
+      if (labeled.find()) value = labeled.replaceAll("$1" + MASK);
     }
-    Matcher provider = PROVIDER_KEY.matcher(value);
-    if (provider.find()) {
-      value = provider.replaceAll(MASK);
+    if (value.contains("AIza") || value.contains("sk-") || value.contains("gsk_") || value.contains("hf_")) {
+      Matcher provider = PROVIDER_KEY.matcher(value);
+      if (provider.find()) value = provider.replaceAll(MASK);
     }
     return value;
   }

@@ -56,6 +56,7 @@ import com.google.android.libraries.accessibility.utils.log.DiagnosticCredential
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,23 +77,37 @@ object DiagnosticsExport {
     listOf("braille_keyboard", "braille_display", MigrationFiles.STATE_PREFS)
   private const val LOG_LINES = 10_000
   private const val LOG_MAX_CHARS_COPY = 100_000
-  private const val LOG_MAX_CHARS_EXPORT = 20_000_000
+  internal const val EXPORT_BYTES = 20 * 1024 * 1024
   private const val LOG_TIMEOUT_SECONDS = 15L
 
   /** The whole diagnostics text. Slow: it reads the debug log file, or runs logcat. */
   @WorkerThread
   fun build(context: Context): String = buildWithLogCap(context, LOG_MAX_CHARS_COPY)
 
-  /** The whole diagnostics text for the Downloads export, with the full debug log. */
   @WorkerThread
-  fun buildForExport(context: Context): String = buildWithLogCap(context, LOG_MAX_CHARS_EXPORT)
+  fun writeExport(context: Context, destination: OutputStream, limit: Int = EXPORT_BYTES) {
+    val app = context.applicationContext
+    DiagnosticCredentialPrefs.refresh(app)
+    val header = buildString {
+      appendLine("Meridian diagnostics (API credentials and passwords redacted)")
+      appendLine("Generated: " + SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.ROOT).format(Date()))
+      appendLine("Debug logging mode: " + if (LogUtils.isEnabled()) "ON" else "OFF")
+      append(buildSnapshotSections(app))
+      append(buildPerformanceStatsSection())
+      appendLine("== Recent log of the Meridian process ==")
+    }
+    openDebugLog(app).use { logs ->
+      val system = readProcessLogcat(minOf(limit / 5, 2_000_000))
+      logs.write(destination, limit, header, system)
+    }
+  }
 
   @WorkerThread
   private fun buildWithLogCap(context: Context, logMaxChars: Int): String {
     val appContext = context.applicationContext
     DiagnosticCredentialPrefs.refresh(appContext)
     val crashText = CrashLog.read(appContext)
-    val debugLog = readDebugLogFile(appContext, logMaxChars)
+    val debugLog = openDebugLog(appContext).use { it.copyTail(logMaxChars) }
     val logcatCap = minOf(logMaxChars / 2, 2_000_000).coerceAtLeast(16_384)
     val logcatLog = readProcessLogcat(logcatCap)
     val primaryLog = debugLog ?: logcatLog
@@ -392,7 +407,7 @@ object DiagnosticsExport {
   }
 
   @WorkerThread
-  fun saveToDownloads(context: Context, text: String): Boolean {
+  fun saveToDownloads(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
     val resolver = context.contentResolver
     val name =
@@ -404,6 +419,7 @@ object DiagnosticsExport {
         put(MediaStore.Downloads.DISPLAY_NAME, name)
         put(MediaStore.Downloads.MIME_TYPE, "text/plain")
         put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+        put(MediaStore.Downloads.IS_PENDING, 1)
       }
     val uri =
       try {
@@ -414,7 +430,9 @@ object DiagnosticsExport {
       } ?: return false
     return try {
       val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
-      stream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+      stream.use { writeExport(context, it) }
+      val published = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+      if (resolver.update(uri, published, null, null) < 1) throw IOException("Cannot publish diagnostics")
       true
     } catch (e: Exception) {
       // A runtime failure from the resolver must end as a reported failure, not a dead worker.
@@ -633,25 +651,10 @@ object DiagnosticsExport {
       else -> "type $type"
     }
 
-  /** The debug log file's content, newest last, capped like the logcat fallback, or null. */
-  @WorkerThread
-  private fun readDebugLogFile(context: Context, logMaxChars: Int): String? {
-    if (!LogUtils.flushLogFile()) return null
-    val deviceProtected = ContextCompat.createDeviceProtectedStorageContext(context) ?: context
-    val dir = deviceProtected.filesDir
-    val parts =
-      listOf(File(dir, LogUtils.LOG_OLD_FILE_NAME), File(dir, LogUtils.LOG_FILE_NAME))
-        .filter { it.isFile }
-    if (parts.isEmpty()) return null
-    val text =
-      try {
-        parts.joinToString("") { it.bufferedReader().use { reader -> reader.readText() } }
-      } catch (e: IOException) {
-        LogUtils.w(TAG, "Cannot read the debug log file: %s", e)
-        return null
-      }
-    if (text.length <= logMaxChars) return text
-    return text.takeLast(logMaxChars).substringAfter('\n')
+  private fun openDebugLog(context: Context): DiagnosticStream {
+    LogUtils.flushLogFile()
+    val dir = (ContextCompat.createDeviceProtectedStorageContext(context) ?: context).filesDir
+    return DiagnosticStream(listOf(File(dir, LogUtils.LOG_OLD_FILE_NAME), File(dir, LogUtils.LOG_FILE_NAME)))
   }
 
   /** Reads this process's Android logcat buffer (captures native, framework, and android.util.Log). */
@@ -680,7 +683,18 @@ object DiagnosticsExport {
       Thread {
         read.set(
           try {
-            process.inputStream.bufferedReader().use { it.readText() }
+            process.inputStream.bufferedReader().use { source ->
+              val recent = ArrayDeque<String>()
+              var size = 0
+              source.forEachLine { line ->
+                recent.addLast(line)
+                size += line.length + 1
+                while (size > logMaxChars && recent.isNotEmpty()) {
+                  size -= recent.removeFirst().length + 1
+                }
+              }
+              recent.joinToString("\n")
+            }
           } catch (e: IOException) {
             LogUtils.w(TAG, "Cannot read the log: %s", e)
             null

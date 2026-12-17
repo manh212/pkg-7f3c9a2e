@@ -326,7 +326,9 @@ public final class SupportActivity extends Activity {
     int expected = generation;
     SupportClient.WORKER.execute(() -> {
       try {
-        String result = new SupportStore(this).logs().write(DiagnosticsExport.INSTANCE.buildForExport(getApplicationContext()));
+        String result = new SupportStore(this).logs().write(destination ->
+            DiagnosticsExport.INSTANCE.writeExport(getApplicationContext(), destination,
+                SupportAttachment.MAX_BYTES));
         runOnUiThread(() -> {
           if (isFinishing() || isDestroyed() || generation != expected) { discard(result); return; }
           discard(snapshotFile); snapshotFile = result; logReady = true; preparing = false; send.setEnabled(true);

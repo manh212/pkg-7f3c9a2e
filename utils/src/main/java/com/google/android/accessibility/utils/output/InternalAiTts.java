@@ -45,6 +45,10 @@ public final class InternalAiTts {
 
   /** Callback for utterance lifecycle events emitted by the internal AI engine. */
   public interface UtteranceCallback {
+    default @Nullable String readerProfileId() {
+      return null;
+    }
+
     default long navigationUptimeMs() {
       return -1L;
     }
@@ -98,6 +102,10 @@ public final class InternalAiTts {
         int quality,
         @Nullable String utteranceId,
         UtteranceCallback callback);
+
+    default void prepareReaderSpeech(Context context, String text, long generation) {}
+
+    default void clearReaderCache() {}
 
     void stop();
 
@@ -284,6 +292,16 @@ public final class InternalAiTts {
     }
     p.speak(
         context, text, voiceId, rate, pitch, volume, stream, flush, quality, utteranceId, callback);
+  }
+
+  static void prepareReaderSpeech(Context context, String text, long generation) {
+    Provider p = provider;
+    if (p != null) p.prepareReaderSpeech(context, text, generation);
+  }
+
+  static void clearReaderCache() {
+    Provider p = provider;
+    if (p != null) p.clearReaderCache();
   }
 
   public static void stop() {

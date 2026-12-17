@@ -13,6 +13,7 @@ import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeBackend
 import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeProfiles
 import vn.nghetruyen.app.audio.localtts.NeuralTtsMetrics
 import vn.nghetruyen.app.audio.localtts.RemoteModelStore
+import vn.nghetruyen.app.audio.localtts.TurboAudioQuality
 import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
 import kotlin.math.roundToInt
 
@@ -20,21 +21,16 @@ class AiTtsSynthesizer(private val context: Context) {
   companion object {
     private const val TAG = "AiTtsSynthesizer"
     const val SAMPLE_RATE = TurboLocalTtsBridge.SAMPLE_RATE
-    private const val MAX_CACHE_ENTRIES = 24
-    private const val MAX_CACHE_TEXT_LEN = 40
   }
 
   private val runtimeLock = Any()
   @Volatile private var activeRuntime: TurboLocalTtsBridge.RuntimeHandle? = null
   private val cpuOnly = mutableMapOf<String, Pair<String, String>>()
 
-  private data class CacheKey(val model: String, val revision: String, val voice: String, val text: String)
-  private data class Cached(val samples: FloatArray, val backend: LocalTtsRuntimeBackend)
-  private val cacheLock = Any()
-  private val shortCache = object : LinkedHashMap<CacheKey, Cached>(MAX_CACHE_ENTRIES + 1, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, Cached>?): Boolean =
-      size > MAX_CACHE_ENTRIES
-  }
+  internal val cache = ReaderAudioCache()
+
+  internal fun loaded(model: LocalTtsModel): Boolean =
+    activeRuntime?.let { it.modelId == model.id && it.revision == model.revision } == true
 
   private fun describe(handle: TurboLocalTtsBridge.RuntimeHandle): String =
     "model=${handle.modelId} revision=${handle.revision} backend=${handle.profile.backend} threads=${handle.profile.threads} sampleRate=${handle.sampleRate}"
@@ -101,24 +97,22 @@ class AiTtsSynthesizer(private val context: Context) {
       }
     }
 
-  internal fun synthesizeChunkFloats(
+  internal fun synthesizeClip(
     chunk: String,
     voiceId: String,
     model: LocalTtsModel,
     trace: AiVoiceTrace?,
+    session: ReaderAudioCache.Session? = null,
     isActive: () -> Boolean,
-  ): FloatArray? {
+  ): ReaderAudioCache.Clip? {
     if (!isActive()) return null
     val trimmed = chunk.trim()
-    if (trimmed.isEmpty()) return FloatArray(0)
-    val cacheKey = if (trimmed.length <= MAX_CACHE_TEXT_LEN && !TurboLocalTtsBridge.isCustomVoiceId(voiceId)) {
-      CacheKey(model.id, model.revision, voiceId, trimmed)
-    } else null
-    if (cacheKey != null) {
-      val hit = synchronized(cacheLock) { shortCache[cacheKey] }
+    if (trimmed.isEmpty()) return null
+    if (session != null) {
+      val hit = cache.get(session, trimmed)
       if (hit != null) {
-        trace?.mark("cache_hit", "model=${model.id} revision=${model.revision} generatedBy=${hit.backend} threads=4 samples=${hit.samples.size}")
-        return hit.samples.takeIf { isActive() }
+        trace?.mark("cache_hit", "model=${model.id} revision=${model.revision} generatedBy=${hit.backend} bytes=${cache.bytes} samples=${hit.pcm.size}")
+        return hit.takeIf { isActive() }
       }
     }
     return synchronized(runtimeLock) {
@@ -129,7 +123,7 @@ class AiTtsSynthesizer(private val context: Context) {
           if (!isActive()) throw CancellationException("Interrupted")
           val metrics = if (trace == null) null else NeuralTtsMetrics()
           val start = SystemClock.uptimeMillis()
-          trace?.mark("synthesis_begin", "${describe(runtime)} cache=${if (cacheKey == null) "off" else "miss"} qualityCheck=off")
+          trace?.mark("synthesis_begin", "${describe(runtime)} cache=${if (session == null) "off" else "miss"} qualityCheck=off")
           val samples = runBlocking { runtime.synthesize(trimmed, voiceId, metrics, isActive) }
           trace?.mark("synthesis_ready", "synthMs=${SystemClock.uptimeMillis() - start} samples=${samples.size} ${metrics?.attributes()}")
           return samples
@@ -143,10 +137,14 @@ class AiTtsSynthesizer(private val context: Context) {
           render()
         }
         if (!isActive()) return null
-        if (cacheKey != null && samples.isNotEmpty()) {
-          synchronized(cacheLock) { shortCache[cacheKey] = Cached(samples, runtime.profile.backend) }
+        val silence = TurboAudioQuality.edgeSilence(samples, SAMPLE_RATE)
+        val clip = ReaderAudioCache.Clip(floatToPcm16(samples), silence.first, silence.second, runtime.profile.backend)
+        if (!isActive()) return null
+        if (session != null) {
+          cache.put(session, trimmed, clip)
+          trace?.mark("cache_store", "bytes=${cache.bytes}")
         }
-        samples
+        clip
       } catch (_: CancellationException) {
         trace?.mark("synthesis_cancelled")
         null
@@ -169,17 +167,13 @@ class AiTtsSynthesizer(private val context: Context) {
   }
 
   fun trimCache() {
-    synchronized(cacheLock) {
-      shortCache.clear()
-    }
+    cache.clear()
   }
 
   fun close() {
     synchronized(runtimeLock) {
       releaseRuntime()
     }
-    synchronized(cacheLock) {
-      shortCache.clear()
-    }
+    cache.clear()
   }
 }

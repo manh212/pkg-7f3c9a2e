@@ -257,6 +257,10 @@ public final class LatencyExperiments {
     inputListener = listener;
   }
 
+  public static boolean isCurrentPreparation(long generation) {
+    return preparePcm() && preparationSequence.get() == generation;
+  }
+
   public static long beginFocusPreparation() {
     long generation = preparationSequence.incrementAndGet();
     java.util.function.LongConsumer listener = focusListener;

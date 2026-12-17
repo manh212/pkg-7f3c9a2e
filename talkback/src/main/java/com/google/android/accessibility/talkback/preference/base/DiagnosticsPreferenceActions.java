@@ -110,8 +110,7 @@ public final class DiagnosticsPreferenceActions {
   private static void exportToDownloads(Context context) {
     EXECUTOR.execute(
         () -> {
-          String text = DiagnosticsExport.INSTANCE.buildForExport(context);
-          boolean saved = DiagnosticsExport.INSTANCE.saveToDownloads(context, text);
+          boolean saved = DiagnosticsExport.INSTANCE.saveToDownloads(context);
           MAIN_HANDLER.post(
               () ->
                   Toast.makeText(
