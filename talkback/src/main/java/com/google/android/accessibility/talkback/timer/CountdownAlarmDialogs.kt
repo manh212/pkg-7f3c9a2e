@@ -35,8 +35,6 @@ import com.google.android.accessibility.utils.output.SpeechControllerImpl
 
 object CountdownAlarmDialogs {
 
-  private var ringingDialog: AlertDialog? = null
-
   @JvmStatic
   fun showAdd(context: Context, speaker: SpeechControllerImpl?, eventId: EventId) {
     val launched =
@@ -140,47 +138,38 @@ object CountdownAlarmDialogs {
     return dialog
   }
 
-  /** Shows compact ringing overlay with Stop and Snooze (5/10/15m) + volume keys. */
-  internal fun showRinging(context: Context, entry: Entry) {
-    runCatching { ringingDialog?.dismiss() }
-    val title = AlarmLabels.title(context, entry)
+  internal fun showRinging(
+    context: Context,
+    entry: Entry,
+    onAction: (Int?) -> Unit,
+  ): (() -> Unit)? {
     val options = arrayOf("Dừng", "Báo lại 5 phút", "Báo lại 10 phút", "Báo lại 15 phút")
+    val delays = arrayOf(null, 5, 10, 15)
     val dialog =
       AlertDialog.Builder(ContextThemeWrapper(context, R.style.TalkbackBaseTheme))
-        .setTitle(title)
+        .setTitle(AlarmLabels.title(context, entry))
         .setCancelable(false)
-        .setItems(options) { d, which ->
-          d.dismiss()
-          ringingDialog = null
-          when (which) {
-            0 -> NotificationReader.dismissCountdownAlarm()
-            1 -> NotificationReader.snoozeCountdownAlarm(5)
-            2 -> NotificationReader.snoozeCountdownAlarm(10)
-            3 -> NotificationReader.snoozeCountdownAlarm(15)
-          }
-        }
+        .setItems(options, null)
         .create()
-    dialog.setOnKeyListener { d, keyCode, event ->
-      if (event.action == KeyEvent.ACTION_DOWN) {
-        when (keyCode) {
-          KeyEvent.KEYCODE_VOLUME_UP -> {
-            d.dismiss()
-            ringingDialog = null
-            NotificationReader.snoozeCountdownAlarm(5)
-            return@setOnKeyListener true
+    dialog.setOnKeyListener { _, keyCode, event ->
+      when (keyCode) {
+        KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_BACK -> {
+          if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            onAction(if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) 5 else null)
           }
-          KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_BACK -> {
-            d.dismiss()
-            ringingDialog = null
-            NotificationReader.dismissCountdownAlarm()
-            return@setOnKeyListener true
-          }
+          true
         }
+        else -> false
       }
-      false
     }
-    ringingDialog = dialog
-    runCatching { showOverlay(dialog) }
+    return runCatching {
+      showOverlay(dialog)
+      dialog.listView.setOnItemClickListener { _, _, position, _ -> onAction(delays[position]) }
+      val close: () -> Unit = {
+        runCatching { dialog.dismiss() }
+      }
+      close
+    }.getOrNull()
   }
 
   @JvmStatic

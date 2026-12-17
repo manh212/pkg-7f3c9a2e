@@ -5,6 +5,8 @@ import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
+import android.view.KeyEvent
+import androidx.appcompat.app.AlertDialog
 import com.google.android.accessibility.talkback.notifications.AlarmClockIntents
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Mode
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Request
@@ -20,6 +22,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowDialog
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -28,7 +32,26 @@ class AlarmRecurrenceEngineTest {
   private val prefs = SharedPreferencesUtils.getSharedPreferences(context)
   private val manager = context.getSystemService(AlarmManager::class.java)
   private var sounds = 0
-  private val engine = CountdownAlarmEngine(context, { _, _ -> }) { sounds++ }
+  private val said = mutableListOf<String>()
+  private val engine = CountdownAlarmEngine(context, { text, _ -> said += text.toString() }) { sounds++ }
+
+  private data class PresentedAlarm(
+    val entry: CountdownAlarm.Entry,
+    val action: (Int?) -> Unit,
+    var closed: Boolean = false,
+  )
+
+  private fun recordDialogs(): MutableList<PresentedAlarm> {
+    val views = mutableListOf<PresentedAlarm>()
+    engine.showAlarmActions = { _, entry, select ->
+      val presented = PresentedAlarm(entry, select)
+      views.add(presented)
+      val close: () -> Unit = { presented.closed = true }
+      close
+    }
+    return views
+  }
+
   private val countdown =
     Request("Tea", Mode.COUNTDOWN, durationMillis = 600_000L, ringCount = 2, intervalMinutes = 5)
 
@@ -51,10 +74,141 @@ class AlarmRecurrenceEngineTest {
     shadowOf(Looper.getMainLooper()).idle()
   }
 
-  private fun dueNow() {
-    val entry = CountdownAlarm.alarms(context).single()
-    CountdownAlarm.save(context, listOf(entry.copy(deadlineMillis = System.currentTimeMillis() - 1)))
+  private fun dueNow(id: Long = CountdownAlarm.alarms(context).single().id) {
+    val entries = CountdownAlarm.alarms(context)
+    CountdownAlarm.save(context, entries.map {
+      if (it.id == id) it.copy(deadlineMillis = System.currentTimeMillis() - 1) else it
+    })
     tick()
+  }
+
+  private fun addOne(
+    name: String,
+    loop: Boolean = false,
+    mode: Mode = Mode.ONCE,
+    ascendingVolume: Boolean = false,
+  ): Long {
+    assertEquals(Result.EXACT, engine.add(Request(
+      name, mode, hour = 8, durationMillis = 60_000L, ringUntilStopped = loop,
+      ascendingVolume = ascendingVolume,
+    )))
+    return CountdownAlarm.alarms(context).single { it.name == name }.id
+  }
+
+  @Test fun finishedOneTimeAlarm_snoozesFromDisplayedMenuAndRingsOnceForEachPreset() {
+    for ((row, minutes) in listOf(5, 10, 15).withIndex()) {
+      val start = sounds
+      val original = addOne("One time")
+      dueNow(original)
+      assertEquals(start + 1, sounds)
+      assertTrue(CountdownAlarm.alarms(context).isEmpty())
+      val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+      val before = System.currentTimeMillis()
+      dialog.listView.performItemClick(dialog.listView.getChildAt(row + 1), row + 1, row.toLong())
+      val followUp = CountdownAlarm.alarms(context).single()
+      assertEquals("One time", followUp.name)
+      assertNotEquals(original, followUp.id)
+      assertTrue(followUp.deadlineMillis in
+        (before + minutes * 60_000L)..(System.currentTimeMillis() + minutes * 60_000L))
+      assertEquals(followUp.deadlineMillis, manager.nextAlarmClock!!.triggerTime)
+      tick()
+      assertEquals(start + 1, sounds)
+      dueNow(followUp.id)
+      tick()
+      assertEquals(start + 2, sounds)
+      assertTrue(CountdownAlarm.alarms(context).isEmpty())
+      assertNull(manager.nextAlarmClock)
+      val followUpDialog = ShadowDialog.getLatestDialog() as AlertDialog
+      followUpDialog.listView.performItemClick(followUpDialog.listView.getChildAt(0), 0, 0L)
+    }
+  }
+
+  @Test fun volumeUpSnoozesAfterLastVolumeBurstAndBackStopsTheDisplayedAlarm() {
+    dueNow(addOne("Volume", ascendingVolume = true))
+    assertEquals(1, sounds)
+    val first = ShadowDialog.getLatestDialog() as AlertDialog
+    first.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP))
+    val snoozed = CountdownAlarm.alarms(context).single()
+    assertEquals(300_000L, snoozed.durationMillis)
+    assertTrue(snoozed.ascendingVolume)
+    dueNow(snoozed.id)
+    val second = ShadowDialog.getLatestDialog() as AlertDialog
+    second.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+    assertFalse(second.isShowing)
+    assertTrue(CountdownAlarm.alarms(context).isEmpty())
+  }
+
+  @Test fun oneShotDoesNotStopOlderLoop_staleAndRepeatedActionsAreIgnored() {
+    val views = recordDialogs()
+    dueNow(addOne("A", loop = true))
+    val a = views.single()
+    dueNow(addOne("B"))
+    val b = views.last()
+    assertEquals("B", b.entry.name)
+    assertTrue(a.closed)
+    a.action(null)
+    assertFalse(b.closed)
+    b.action(10)
+    val resumed = views.last()
+    assertEquals("A", resumed.entry.name)
+    assertTrue(resumed !== a)
+    a.action(null)
+    b.action(10)
+    assertEquals("B", CountdownAlarm.alarms(context).single().name)
+    assertFalse(resumed.closed)
+    val before = sounds
+    shadowOf(Looper.getMainLooper()).idleFor(4, TimeUnit.SECONDS)
+    assertEquals(before + 1, sounds)
+    resumed.action(null)
+    shadowOf(Looper.getMainLooper()).idleFor(8, TimeUnit.SECONDS)
+    assertEquals(before + 1, sounds)
+    assertTrue(resumed.closed)
+  }
+
+  @Test fun cancellationEditAndServiceStopInvalidateActionsWithoutLosingTheNewSchedule() {
+    val views = recordDialogs()
+    val dailyId = addOne("Daily", mode = Mode.DAILY)
+    dueNow(dailyId)
+    val beforeEdit = views.last()
+    val daily = CountdownAlarm.alarms(context).single()
+    assertEquals(Result.EXACT, engine.update(dailyId, daily.request().copy(hour = 9)))
+    assertTrue(beforeEdit.closed)
+    beforeEdit.action(5)
+    assertEquals(9, CountdownAlarm.alarms(context).single().hour)
+    dueNow(dailyId)
+    val beforeCancel = views.last()
+    beforeEdit.action(null)
+    assertFalse(beforeCancel.closed)
+    engine.cancel(dailyId)
+    beforeCancel.action(10)
+    assertTrue(beforeCancel.closed)
+    assertTrue(CountdownAlarm.alarms(context).isEmpty())
+    dueNow(addOne("Last"))
+    val beforeStop = views.last()
+    engine.stop()
+    engine.start()
+    beforeStop.action(15)
+    assertTrue(beforeStop.closed)
+    assertTrue(CountdownAlarm.alarms(context).isEmpty())
+  }
+
+  @Test fun snoozeOfRecurringAlarmPreservesNextScheduledDateAndDoesNotClaimSuccessWithoutPermission() {
+    val views = recordDialogs()
+    val id = addOne("Daily", mode = Mode.DAILY)
+    dueNow(id)
+    val current = views.single()
+    val nextDate = CountdownAlarm.alarms(context).single()
+    ShadowAlarmManager.setCanScheduleExactAlarms(false)
+    current.action(5)
+    assertFalse(current.closed)
+    assertEquals(listOf(nextDate), CountdownAlarm.alarms(context))
+    assertTrue(said.last().startsWith("Chưa thể báo lại"))
+    ShadowAlarmManager.setCanScheduleExactAlarms(true)
+    current.action(5)
+    assertTrue(current.closed)
+    assertEquals(nextDate, CountdownAlarm.alarms(context).single { it.id == id })
+    val snoozed = CountdownAlarm.alarms(context).single { it.id != id }
+    assertEquals(minOf(snoozed.deadlineMillis, nextDate.deadlineMillis), manager.nextAlarmClock!!.triggerTime)
   }
 
   @Test fun deniedInvalidAndDetachedNeverCreateAnAlarm() {

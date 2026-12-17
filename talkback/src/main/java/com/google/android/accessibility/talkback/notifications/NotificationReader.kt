@@ -420,18 +420,6 @@ object NotificationReader {
     countdown?.setEnabled(id, enabled)
   }
 
-  @JvmStatic
-  @MainThread
-  fun snoozeCountdownAlarm(minutes: Int) {
-    countdown?.snooze(minutes)
-  }
-
-  @JvmStatic
-  @MainThread
-  fun dismissCountdownAlarm() {
-    countdown?.dismissRinging()
-  }
-
   /** The countdown alarms still to fire, the soonest first. */
   @JvmStatic
   fun countdownAlarms(): List<CountdownAlarm.Entry> {

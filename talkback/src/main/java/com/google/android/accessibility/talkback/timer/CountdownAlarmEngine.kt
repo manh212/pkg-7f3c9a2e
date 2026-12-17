@@ -83,17 +83,27 @@ class CountdownAlarmEngine(
     }
   }
 
-  private val ringQueue = ArrayDeque<Entry>()
-  private var activeRinging: Entry? = null
+  private class Occurrence(val entry: Entry)
+
+  private val ringQueue = ArrayDeque<Occurrence>()
+  private val actionable = ArrayDeque<Occurrence>()
+  private var activeRinging: Occurrence? = null
+  private var displayed: Occurrence? = null
+  private var dialogGeneration = 0L
+  private var closeRingingDialog: (() -> Unit)? = null
+  private var lastId = 0L
   private var repeatsLeft = 0
   private var loopCount = 0
   private var savedAlarmVolume: Int? = null
 
+  internal var showAlarmActions: (Context, Entry, (Int?) -> Unit) -> (() -> Unit)? =
+    CountdownAlarmDialogs::showRinging
+
   private val repeatStep = Runnable { ringStep() }
 
   private fun ringStep() {
-    val entry = ringQueue.firstOrNull() ?: return
-    activeRinging = entry
+    val occurrence = activeRinging ?: return
+    val entry = occurrence.entry
     if (entry.ascendingVolume) applyAscendingVolume(loopCount)
     ringOnce(entry)
     loopCount++
@@ -105,11 +115,63 @@ class CountdownAlarmEngine(
     if (repeatsLeft > 0) {
       handler.postDelayed(repeatStep, REPEAT_GAP_MS)
     } else {
-      ringQueue.removeFirst()
-      activeRinging = null
-      restoreVolume()
-      startNextRing()
+      finishRing(occurrence)
     }
+  }
+
+  private fun finishRing(occurrence: Occurrence) {
+    if (activeRinging !== occurrence) return
+    handler.removeCallbacks(repeatStep)
+    activeRinging = null
+    ringQueue.remove(occurrence)
+    repeatsLeft = 0
+    loopCount = 0
+    restoreVolume()
+    startNextRing()
+  }
+
+  private fun addAction(occurrence: Occurrence) {
+    actionable.removeAll { it.entry.id == occurrence.entry.id }
+    actionable.addLast(occurrence)
+    if (actionable.size > MAX_ACTIONABLE_RINGS) {
+      val oldestQuiet = actionable.firstOrNull { it !== activeRinging }
+      if (oldestQuiet != null) actionable.remove(oldestQuiet)
+    }
+    refreshAlarmActions()
+  }
+
+  private fun clearAlarmActions() {
+    dialogGeneration++
+    displayed = null
+    val close = closeRingingDialog
+    closeRingingDialog = null
+    close?.invoke()
+  }
+
+  private fun refreshAlarmActions() {
+    val occurrence = actionable.lastOrNull()
+    if (displayed === occurrence) return
+    clearAlarmActions()
+    if (occurrence == null) return
+    val generation = dialogGeneration
+    displayed = occurrence
+    closeRingingDialog = showAlarmActions(context, occurrence.entry) { minutes ->
+      if (started && generation == dialogGeneration && displayed === occurrence) {
+        if (minutes == null) resolveAction(occurrence) else snooze(occurrence, minutes)
+      }
+    }
+    if (closeRingingDialog == null) displayed = null
+  }
+
+  private fun resolveAction(occurrence: Occurrence) {
+    actionable.remove(occurrence)
+    if (activeRinging === occurrence) finishRing(occurrence)
+    refreshAlarmActions()
+  }
+
+  private fun allocateId(now: Long, entries: List<Entry>): Long {
+    lastId = maxOf(now, lastId + 1, (entries.maxOfOrNull { it.id } ?: 0L) + 1)
+    return lastId
   }
 
   private fun applyAscendingVolume(step: Int) {
@@ -159,6 +221,8 @@ class CountdownAlarmEngine(
     alarms?.let { cancelAlarm(it) }
     handler.removeCallbacks(repeatStep)
     ringQueue.clear()
+    actionable.clear()
+    clearAlarmActions()
     activeRinging = null
     repeatsLeft = 0
     loopCount = 0
@@ -168,7 +232,13 @@ class CountdownAlarmEngine(
 
   @MainThread
   fun add(name: String, durationMillis: Long) {
-    val entry = CountdownAlarm.add(context, name, durationMillis)
+    val now = System.currentTimeMillis()
+    val existing = CountdownAlarm.alarms(context)
+    val entry = Entry(
+      allocateId(now, existing), name.trim(), now + durationMillis, durationMillis,
+      ringCount = CountdownAlarm.repeats(context),
+    )
+    persist(existing + entry)
     schedule()
     val duration = Stopwatch.formatElapsed(context, entry.durationMillis)
     say(
@@ -184,7 +254,7 @@ class CountdownAlarmEngine(
     if (!started || alarms == null) return Result.UNAVAILABLE
     val now = System.currentTimeMillis()
     val existing = CountdownAlarm.alarms(context)
-    val id = maxOf(now, (existing.maxOfOrNull { it.id } ?: 0L) + 1)
+    val id = allocateId(now, existing)
     val entry = AlarmSchedule.first(request, id, now, ZoneId.systemDefault()) ?: return Result.INVALID
     if (!canSchedule()) return Result.EXACT_PERMISSION_REQUIRED
     val pending = existing + entry
@@ -199,12 +269,16 @@ class CountdownAlarmEngine(
     if (!started || alarms == null) return Result.UNAVAILABLE
     val now = System.currentTimeMillis()
     val existing = CountdownAlarm.alarms(context)
+    if (existing.none { it.id == id }) return Result.INVALID
     val updated = AlarmSchedule.first(request, id, now, ZoneId.systemDefault()) ?: return Result.INVALID
     if (!canSchedule()) return Result.EXACT_PERMISSION_REQUIRED
     val pending = existing.filterNot { it.id == id } + updated
     val earliest = pending.filter { it.enabled }.minOfOrNull { it.deadlineMillis }
     val result = if (earliest != null) arm(alarms, earliest, legacy = false) else Result.EXACT
-    if (result == Result.EXACT) persist(pending)
+    if (result == Result.EXACT) {
+      persist(pending)
+      removeOccurrences(id)
+    }
     return result
   }
 
@@ -222,28 +296,21 @@ class CountdownAlarmEngine(
     }
     persist(updated)
     schedule(updated)
+    if (!enabled) removeOccurrences(id)
   }
 
-  @MainThread
-  fun dismissRinging() {
-    handler.removeCallbacks(repeatStep)
-    if (ringQueue.isNotEmpty()) ringQueue.removeFirst()
-    activeRinging = null
-    repeatsLeft = 0
-    loopCount = 0
-    restoreVolume()
-    startNextRing()
-  }
-
-  @MainThread
-  fun snooze(minutes: Int) {
-    val ringing = activeRinging ?: ringQueue.firstOrNull()
-    dismissRinging()
-    if (ringing == null) return
-    val snoozeMs = minutes.coerceIn(1, 60) * 60_000L
+  private fun snooze(occurrence: Occurrence, minutes: Int) {
+    val manager = alarms ?: return
+    if (!canSchedule()) {
+      say("Chưa thể báo lại. Hãy cấp quyền báo thức và lời nhắc.", false)
+      return
+    }
+    val ringing = occurrence.entry
+    val delay = minutes.coerceIn(1, 60)
+    val snoozeMs = delay * 60_000L
     val now = System.currentTimeMillis()
     val existing = CountdownAlarm.alarms(context)
-    val id = maxOf(now, (existing.maxOfOrNull { it.id } ?: 0L) + 1)
+    val id = allocateId(now, existing)
     val entry = Entry(
       id = id,
       name = ringing.name.ifBlank { label(ringing) },
@@ -258,28 +325,37 @@ class CountdownAlarmEngine(
       ascendingVolume = ringing.ascendingVolume,
     )
     val pending = existing + entry
-    persist(pending)
-    schedule(pending)
-    say("Đã báo lại sau $minutes phút", false)
+    val next = pending.filter { it.enabled }.minBy { it.deadlineMillis }
+    when (arm(manager, next.deadlineMillis, legacy = false)) {
+      Result.EXACT -> {
+        persist(pending)
+        resolveAction(occurrence)
+        say("Đã báo lại sau $delay phút", false)
+      }
+      Result.EXACT_PERMISSION_REQUIRED ->
+        say("Chưa thể báo lại. Hãy cấp quyền báo thức và lời nhắc.", false)
+      else -> say("Chưa thể báo lại. Hãy thử lại.", false)
+    }
+  }
+
+  private fun removeOccurrences(id: Long) {
+    val active = activeRinging?.takeIf { it.entry.id == id }
+    actionable.removeAll { it.entry.id == id }
+    ringQueue.removeAll { it.entry.id == id }
+    if (active != null) finishRing(active)
+    refreshAlarmActions()
   }
 
   @MainThread
   fun cancel(id: Long) {
     val entries = CountdownAlarm.alarms(context)
-    val entry = entries.firstOrNull { it.id == id } ?: ringQueue.firstOrNull { it.id == id }
+    val entry = entries.firstOrNull { it.id == id }
+      ?: actionable.firstOrNull { it.entry.id == id }?.entry
+      ?: ringQueue.firstOrNull { it.entry.id == id }?.entry
       ?: return
-    val current = ringQueue.firstOrNull()?.id == id
-    ringQueue.removeAll { it.id == id }
-    if (current) {
-      handler.removeCallbacks(repeatStep)
-      activeRinging = null
-      repeatsLeft = 0
-      loopCount = 0
-      restoreVolume()
-      startNextRing()
-    }
     persist(entries.filterNot { it.id == id })
     schedule()
+    removeOccurrences(id)
     say(
       if (entry.name.isNotEmpty())
         context.getString(R.string.countdown_alarm_cancelled_named, entry.name)
@@ -347,26 +423,31 @@ class CountdownAlarmEngine(
     if (pending != entries) persist(pending)
     schedule(pending)
     for (entry in due) {
+      lastId = maxOf(lastId, entry.id)
+      if (ringQueue.any { it.entry.id == entry.id }) continue
+      val occurrence = Occurrence(entry)
       if (entry.legacy || entry.ringUntilStopped || entry.ascendingVolume) {
-        ringQueue.addLast(entry)
+        ringQueue.addLast(occurrence)
+        startNextRing()
       } else {
+        addAction(occurrence)
         ringOnce(entry)
-        CountdownAlarmDialogs.showRinging(context, entry)
       }
     }
-    if (ringQueue.isNotEmpty() && activeRinging == null) startNextRing()
   }
 
   private fun startNextRing() {
-    val entry = ringQueue.firstOrNull()
-    if (entry == null) {
+    if (activeRinging != null) return
+    val occurrence = ringQueue.firstOrNull()
+    if (occurrence == null) {
       wakeLock?.takeIf { it.isHeld }?.release()
       return
     }
-    repeatsLeft = if (entry.legacy) CountdownAlarm.repeats(context) else 1
+    activeRinging = occurrence
+    repeatsLeft = if (occurrence.entry.legacy) CountdownAlarm.repeats(context) else 1
     loopCount = 0
     if (wakeLock?.isHeld != true) wakeLock?.acquire(RING_WAKE_MS)
-    CountdownAlarmDialogs.showRinging(context, entry)
+    addAction(occurrence)
     handler.post(repeatStep)
   }
 
@@ -415,6 +496,7 @@ class CountdownAlarmEngine(
     const val REPEAT_GAP_MS = 6_000L
     const val LOOP_GAP_MS = 4_000L
     const val RING_PULSES = 3
+    const val MAX_ACTIONABLE_RINGS = 16
     const val RING_WAKE_MS = 120_000L
   }
 }
