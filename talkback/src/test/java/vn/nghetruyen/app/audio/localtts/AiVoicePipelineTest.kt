@@ -125,6 +125,82 @@ class AiVoicePipelineTest {
     }
 
     @Test
+    fun allInstalledTiersFollowEachRequestWithoutCheckingOtherModels() {
+        val ids = listOf(TurboLocalTtsBridge.MODEL_LOW_ID, TurboLocalTtsBridge.MODEL_MEDIUM_ID, TurboLocalTtsBridge.MODEL_HIGH_ID)
+        for (tier in listOf(0, 2, 1, 0, 1, 2, 0)) {
+            val reads = mutableListOf<String>()
+            val selected = AiVoiceModels.selectInstalled(tier) { id ->
+                reads.add(id)
+                id.takeIf { it in ids }
+            }
+            assertEquals(ids[tier], selected)
+            assertEquals(listOf(ids[tier]), reads)
+        }
+        assertEquals(ids[1], AiVoiceModels.selectInstalled(2) { it.takeIf { id -> id != ids[2] } })
+        assertEquals(ids[0], AiVoiceModels.selectInstalled(1) { it.takeIf { id -> id != ids[1] } })
+        assertEquals(ids[2], AiVoiceModels.selectInstalled(0) { it.takeIf { id -> id == ids[2] } })
+        assertTrue(AiVoiceModels.selectInstalled<String>(1) { null } == null)
+    }
+
+    @Test
+    fun allTiersUseFourThreadsOnXnnpackAndOnCpuFallback() {
+        for (tier in 0..2) {
+            val model = LocalTtsModel(
+                id = AiVoiceModels.modelIdForQuality(tier), engine = "vieneu-turbo", name = "test",
+                revision = "r1", defaultVoice = "test", sampleRate = 48000, voices = emptyList(),
+                files = emptyList(), familyId = "turbo", familyName = "turbo", variantLabel = "test",
+                runtimeDefaults = RemoteRuntimeDefaults("CPU", 2, 1, "projection.onnx"),
+            )
+            val opened = mutableListOf<LocalTtsRuntimeBackend>()
+            val afterFailure = LocalTtsRuntimeProfiles.openVoice(model, null, { true }) { profile, reason ->
+                opened.add(profile.backend)
+                if (reason == null) throw XnnpackSetupFailure("projection", IllegalStateException())
+                assertTrue(reason.contains("projection"))
+                profile
+            }
+            assertEquals(listOf(LocalTtsRuntimeBackend.XNNPACK, LocalTtsRuntimeBackend.CPU), opened)
+            assertEquals(4, afterFailure.threads)
+            val missing = LocalTtsRuntimeProfiles.openVoice(model, null, { false }) { profile, reason ->
+                assertEquals("provider_unavailable", reason)
+                profile
+            }
+            assertEquals(LocalTtsRuntimeBackend.CPU, missing.backend)
+            assertEquals(4, missing.threads)
+            val preferred = LocalTtsRuntimeProfiles.openVoice(model, null, { true }) { profile, reason ->
+                assertTrue(reason == null)
+                profile
+            }
+            val fallback = LocalTtsRuntimeProfiles.cpuFallback(model)
+            assertEquals(model.id, fallback.modelId)
+            assertEquals(model.revision, fallback.modelRevision)
+            for (stage in listOf("vieneu_prefill.onnx", "vieneu_decode_step.onnx", "vieneu_frame.onnx",
+                "vieneu_acoustic_cached.onnx", "projection", "codec/moss_audio_tokenizer_decode_full.onnx")) {
+                val primary = TurboSessionPolicy.resolve(preferred, stage)
+                assertEquals(LocalTtsRuntimeBackend.XNNPACK, primary.backend)
+                assertEquals(4, primary.xnnpackThreads)
+                assertEquals(1, primary.ortThreads)
+                val cpu = TurboSessionPolicy.resolve(fallback, stage)
+                assertEquals(LocalTtsRuntimeBackend.CPU, cpu.backend)
+                assertEquals(4, cpu.ortThreads)
+                assertEquals(0, cpu.xnnpackThreads)
+            }
+        }
+    }
+
+    @Test
+    fun navigationPreservesTextAndShortensOnlyTheFirstPiece() {
+        val short = "Tin nhắn"
+        assertEquals(TurboLocalTtsBridge.splitSpeech(short), TurboLocalTtsBridge.splitNavigation(short, 140))
+        val text = List(7) { "Đọc nội dung tiếp theo trên màn hình điện thoại" }.joinToString(" ")
+        val original = TurboLocalTtsBridge.splitSpeech(text)
+        val pieces = TurboLocalTtsBridge.splitNavigation(text, 140)
+        assertTrue(pieces.first().text.length < original.first().text.length)
+        assertEquals(original.drop(1), pieces.drop(2))
+        assertEquals(original.first().pauseMillis, pieces[1].pauseMillis)
+        assertEquals(text, pieces.joinToString(" ") { it.text })
+    }
+
+    @Test
     fun vietnameseSpeechChunkerAndAudioQualityWork() {
         val text = "Xin chào bạn. Đây là câu kiểm thử thứ nhất, có dấu phẩy để ngắt nhịp! Còn đây là câu thứ hai?"
         val pieces = TurboLocalTtsBridge.splitSpeech(text, 60)

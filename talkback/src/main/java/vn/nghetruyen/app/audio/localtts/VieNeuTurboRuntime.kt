@@ -158,8 +158,10 @@ internal class VieNeuTurboRuntime(
     }
 
     override suspend fun prepareVoice(voice: String) {
-        val custom = customVoice(voice)
-        val profile = conditioning.getOrPut(voice) { TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null) }
+        val profile = conditioning.getOrPut(voice) {
+            val custom = customVoice(voice)
+            TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null)
+        }
         speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
     }
 
@@ -272,6 +274,7 @@ internal class VieNeuTurboRuntime(
             val slot = FloatArray(hidden).also { floatView(state[0] as OnnxTensor).get(it) }
             val codes = IntArray(codebooks)
             for (channel in 0 until codebooks) {
+                checkCurrent()
                 coroutineContext.ensureActive()
                 if (channel > 0) {
                     val offset = ((channel - 1) * audioVocabulary + codes[channel - 1]) * hidden
@@ -292,16 +295,24 @@ internal class VieNeuTurboRuntime(
         } finally { state?.close() }
     }
 
+    internal var isCurrent: (() -> Boolean)? = null
+
+    private fun checkCurrent() {
+        if (isCurrent?.invoke() == false) throw kotlinx.coroutines.CancellationException("Speech interrupted")
+    }
+
     override suspend fun synthesize(text: String, voice: String): FloatArray {
+        checkCurrent()
         coroutineContext.ensureActive()
         val phones = measure("phonemize") { TurboCueFrontend.transform(text) { (SeaPhonemizer.phonemize(phonemizer, it.toByteArray())?.toString(Charsets.UTF_8) ?: "") } }
         val phoneIds = measure("tokenize") {
             tokenizer!!.encode(phones)
         }
         metrics?.value("textTokens", phoneIds.size)
-        val customPreset = customVoice(voice)
-        val preset = customPreset ?: presets.getJSONObject(voice)
-        val profile = conditioning.getOrPut(voice) { TurboVoiceConditioning.resolve(preset, customPreset != null) }
+        val profile = conditioning.getOrPut(voice) {
+            val custom = customVoice(voice)
+            TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null)
+        }
         val references = profile.codes.take(referenceFrameLimit)
         val anchor = measure("speakerAnchor") {
             speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
@@ -316,10 +327,11 @@ internal class VieNeuTurboRuntime(
                 .copyInto(prompt, (textIds.size + i) * hidden)
         }
         val limit = TurboAudioQuality.frameLimit(phones)
-        suspend fun generate(attempt: Int): GeneratedAudio {
-            val samplingRandom = Random(TurboVoiceStability.seed(profile.identity, phoneIds, attempt))
+        suspend fun generate(): GeneratedAudio {
+            val samplingRandom = Random(TurboVoiceStability.seed(profile.identity, phoneIds, 0))
             var state: OrtSession.Result? = null
             try {
+                checkCurrent()
                 val input = floats(prompt, 1, promptLength.toLong(), hidden.toLong())
                 state = try { infer(prefill, prefillExtraFeeds + mapOf("inputs_embeds" to input)) } finally { input.close() }
                 val frames = mutableListOf<IntArray>()
@@ -327,8 +339,10 @@ internal class VieNeuTurboRuntime(
                 val histories = Array(codebooks) { IntArray(audioVocabulary) }
                 val queues = Array(codebooks) { ArrayDeque<Int>() }
                 for (index in 0 until limit) {
+                    checkCurrent()
                     coroutineContext.ensureActive()
                     val (codes, finished) = frame(lastHidden(state!!), histories, queues, samplingRandom)
+                    checkCurrent()
                     frames += codes
                     if (finished) { ended = true; break }
                     val token = floats(embed(speechStart, codes, anchor), 1, 1, hidden.toLong())
@@ -340,6 +354,7 @@ internal class VieNeuTurboRuntime(
                 }
                 state?.close()
                 state = null
+                checkCurrent()
                 val flat = IntArray(frames.size * codebooks) { frames[it / codebooks][it % codebooks] }
                 val samples = run(codec, mapOf("audio_codes" to ints(flat, 1, frames.size.toLong(), codebooks.toLong()),
                     "audio_code_lengths" to ints(intArrayOf(frames.size), 1))) { output ->
@@ -353,36 +368,15 @@ internal class VieNeuTurboRuntime(
                 return GeneratedAudio(samples, frames.size, ended)
             } finally { state?.close() }
         }
-        var selected = generate(0)
-        var assessment = TurboAudioQuality.assess(selected.samples, sampleRate, phones, limit, selected.frames, selected.ended)
-        var attempts = 0
-        var selectedAttempt = 0
-        while (!phones.contains("<|emotion_") && assessment.suspect && attempts < 2) {
-            coroutineContext.ensureActive()
-            attempts++
-            val candidate = generate(attempts)
-            val next = TurboAudioQuality.assess(candidate.samples, sampleRate, phones, limit, candidate.frames, candidate.ended)
-            if (TurboAudioQuality.prefer(next, assessment)) { selected = candidate; assessment = next; selectedAttempt = attempts }
-        }
-        val silence = TurboAudioQuality.edgeSilence(selected.samples, sampleRate)
+        val selected = generate()
         metrics?.value("frames", selected.frames)
         metrics?.value("codebooks", generatedCodebooks)
         metrics?.value("promptTokens", promptLength)
         metrics?.value("referenceFrames", references.size)
         metrics?.value("originalReferenceFrames", profile.originalFrames)
-        metrics?.value("conditioningIdentity", profile.identity.take(16))
         metrics?.value("frameLimit", limit)
         metrics?.value("stopReason", if (selected.ended) "EOS" else "FRAME_LIMIT")
-        metrics?.value("qualityRetries", attempts)
-        metrics?.value("selectedAttempt", selectedAttempt)
-        metrics?.value("samplingPolicy", "CONDITIONING_TEXT_ATTEMPT_V2")
-        metrics?.value("samplingAttemptSeed", TurboVoiceStability.seed(profile.identity, phoneIds, selectedAttempt))
-        metrics?.value("qualitySuspected", assessment.suspect)
-        metrics?.value("earlyEndSuspected", assessment.earlyEnd)
-        metrics?.value("speechBursts", assessment.bursts)
-        metrics?.value("syllables", assessment.syllables)
-        metrics?.value("leadingSilenceMs", silence.first * 1000.0 / sampleRate)
-        metrics?.value("trailingSilenceMs", silence.second * 1000.0 / sampleRate)
+        metrics?.value("qualityCheck", "off")
         return selected.samples
     }
 

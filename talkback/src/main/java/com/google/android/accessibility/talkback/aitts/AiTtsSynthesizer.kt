@@ -1,140 +1,162 @@
 package com.google.android.accessibility.talkback.aitts
 
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtException
+import ai.onnxruntime.OrtProvider
 import android.content.Context
-import com.google.android.accessibility.utils.output.InternalAiTts
+import android.os.SystemClock
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import vn.nghetruyen.app.audio.localtts.LocalTtsModel
+import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeBackend
+import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeProfiles
+import vn.nghetruyen.app.audio.localtts.NeuralTtsMetrics
+import vn.nghetruyen.app.audio.localtts.RemoteModelStore
 import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
 import kotlin.math.roundToInt
 
-/**
- * Manages the active neural TTS runtime and synthesizes normalized Vietnamese chunks into 48 kHz
- * 16-bit mono PCM while preserving all per-model runtime optimizations.
- */
 class AiTtsSynthesizer(private val context: Context) {
   companion object {
     private const val TAG = "AiTtsSynthesizer"
-    const val SAMPLE_RATE = TurboLocalTtsBridge.SAMPLE_RATE // 48_000 Hz
+    const val SAMPLE_RATE = TurboLocalTtsBridge.SAMPLE_RATE
     private const val MAX_CACHE_ENTRIES = 24
     private const val MAX_CACHE_TEXT_LEN = 40
   }
 
   private val runtimeLock = Any()
-  private var activeRuntime: TurboLocalTtsBridge.RuntimeHandle? = null
+  @Volatile private var activeRuntime: TurboLocalTtsBridge.RuntimeHandle? = null
+  private val cpuOnly = mutableMapOf<String, Pair<String, String>>()
 
+  private data class CacheKey(val model: String, val revision: String, val voice: String, val text: String)
+  private data class Cached(val samples: FloatArray, val backend: LocalTtsRuntimeBackend)
   private val cacheLock = Any()
-  private val shortCache = object : LinkedHashMap<String, FloatArray>(MAX_CACHE_ENTRIES + 1, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FloatArray>?): Boolean =
+  private val shortCache = object : LinkedHashMap<CacheKey, Cached>(MAX_CACHE_ENTRIES + 1, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, Cached>?): Boolean =
       size > MAX_CACHE_ENTRIES
   }
 
-  /** Prewarms the runtime for the currently active quality tier (or best available tier). */
-  fun ensureLoaded(quality: Int = InternalAiTts.getGlobalQuality(context)): Boolean {
-    val modelId = AiVoiceModels.resolveInstalledModelId(context, quality) ?: return false
-    return runCatching {
-      obtainRuntime(modelId)
-      true
-    }.onFailure {
-      LogUtils.e(TAG, it, "Failed to prewarm AI TTS runtime for $modelId")
-    }.getOrDefault(false)
+  private fun describe(handle: TurboLocalTtsBridge.RuntimeHandle): String =
+    "model=${handle.modelId} revision=${handle.revision} backend=${handle.profile.backend} threads=${handle.profile.threads} sampleRate=${handle.sampleRate}"
+
+  internal fun status(): String = activeRuntime?.let(::describe) ?: "unloaded"
+
+  private fun releaseRuntime() {
+    val old = activeRuntime
+    activeRuntime = null
+    runCatching { old?.close() }
   }
 
-  private fun obtainRuntime(modelId: String): TurboLocalTtsBridge.RuntimeHandle {
-    synchronized(runtimeLock) {
-      val current = activeRuntime
-      val activeMeta = TurboLocalTtsBridge.activeModel(context, modelId)
-      if (current != null &&
-        current.modelId == modelId &&
-        (activeMeta == null || current.revision == activeMeta.revision)
-      ) {
-        return current
+  private fun obtainRuntime(model: LocalTtsModel, trace: AiVoiceTrace?, failure: String? = null): TurboLocalTtsBridge.RuntimeHandle {
+    val current = activeRuntime
+    val reason = failure ?: cpuOnly[model.id]?.takeIf { it.first == model.revision }?.second
+    if (failure == null && current != null && current.modelId == model.id && current.revision == model.revision) {
+      trace?.mark("runtime_reuse", "${describe(current)} fallback=${reason ?: "none"}")
+      return current
+    }
+    val start = SystemClock.uptimeMillis()
+    if (current != null) trace?.mark("runtime_release", describe(current))
+    releaseRuntime()
+    try {
+      val created = LocalTtsRuntimeProfiles.openVoice(
+        model, reason, { OrtProvider.XNNPACK in OrtEnvironment.getAvailableProviders() },
+      ) { profile, why ->
+        if (why != null) {
+          trace?.mark("backend_fallback", "from=XNNPACK to=CPU threads=${profile.threads} reason=$why")
+        }
+        trace?.mark("runtime_open", "model=${model.id} revision=${model.revision} backend=${profile.backend} threads=${profile.threads}")
+        TurboLocalTtsBridge.openRuntime(context, model, profile).also {
+          if (why != null) cpuOnly[model.id] = model.revision to why
+        }
       }
-      runCatching { current?.close() }
-      activeRuntime = null
-      val created = TurboLocalTtsBridge.openRuntime(context, modelId)
       activeRuntime = created
+      trace?.mark("runtime_ready", "${describe(created)} loadMs=${SystemClock.uptimeMillis() - start}")
       return created
+    } catch (error: Throwable) {
+      RemoteModelStore.invalidate(context, model.id)
+      trace?.mark("runtime_failed", "type=${error.javaClass.simpleName}")
+      throw error
     }
   }
 
-  fun prepareText(text: String, quality: Int): String {
-    val modelId = AiVoiceModels.resolveInstalledModelId(context, quality) ?: return text.trim()
-    return synchronized(runtimeLock) {
-      runCatching { obtainRuntime(modelId).prepareText(text) }.getOrDefault(text.trim())
+  internal fun prewarm(model: LocalTtsModel, voiceId: String, trace: AiVoiceTrace?, isCurrent: () -> Boolean) {
+    synchronized(runtimeLock) {
+      if (!isCurrent()) return
+      val runtime = obtainRuntime(model, trace)
+      if (!isCurrent()) {
+        trace?.mark("prewarm_superseded")
+        return
+      }
+      runBlocking { runtime.prepareVoice(voiceId) }
+      trace?.mark(if (isCurrent()) "prewarm_ready" else "prewarm_superseded", describe(runtime))
     }
   }
 
-  /**
-   * Synthesizes a single prepared chunk into 48 kHz float samples in `[-1f, 1f]`.
-   * Returns `null` if cancelled via [isActive] or if no model is installed.
-   */
-  fun synthesizeChunkFloats(
+  internal fun prepareText(text: String, model: LocalTtsModel, trace: AiVoiceTrace?): String =
+    synchronized(runtimeLock) {
+      val runtime = obtainRuntime(model, trace)
+      val start = SystemClock.uptimeMillis()
+      runtime.prepareText(text).also {
+        trace?.mark("normalized", "chars=${it.length} normalizeMs=${SystemClock.uptimeMillis() - start}")
+      }
+    }
+
+  internal fun synthesizeChunkFloats(
     chunk: String,
     voiceId: String,
-    quality: Int,
+    model: LocalTtsModel,
+    trace: AiVoiceTrace?,
     isActive: () -> Boolean,
   ): FloatArray? {
     if (!isActive()) return null
     val trimmed = chunk.trim()
     if (trimmed.isEmpty()) return FloatArray(0)
-    val modelId = AiVoiceModels.resolveInstalledModelId(context, quality) ?: return null
     val cacheKey = if (trimmed.length <= MAX_CACHE_TEXT_LEN && !TurboLocalTtsBridge.isCustomVoiceId(voiceId)) {
-      "$modelId|$voiceId|$trimmed"
+      CacheKey(model.id, model.revision, voiceId, trimmed)
     } else null
     if (cacheKey != null) {
-      synchronized(cacheLock) {
-        shortCache[cacheKey]?.let { return it }
+      val hit = synchronized(cacheLock) { shortCache[cacheKey] }
+      if (hit != null) {
+        trace?.mark("cache_hit", "model=${model.id} revision=${model.revision} generatedBy=${hit.backend} threads=4 samples=${hit.samples.size}")
+        return hit.samples.takeIf { isActive() }
       }
     }
-    // Run synthesis inside a cancellable Job polled against isActive()
-    var result: FloatArray? = null
-    synchronized(runtimeLock) {
+    return synchronized(runtimeLock) {
       if (!isActive()) return null
-      val job = Job()
-      val watcher = Thread({
-        while (job.isActive) {
-          if (!isActive()) {
-            job.cancel(CancellationException("Interrupted"))
-            break
-          }
-          try {
-            Thread.sleep(20L)
-          } catch (_: InterruptedException) {
-            break
-          }
-        }
-      }, "ai-tts-cancel-watch").apply { isDaemon = true }
-      watcher.start()
       try {
-        val runtime = obtainRuntime(modelId)
-        result = runBlocking(job) {
-          runtime.prepareVoice(voiceId)
-          runtime.synthesize(trimmed, voiceId)
+        var runtime = obtainRuntime(model, trace)
+        fun render(): FloatArray {
+          if (!isActive()) throw CancellationException("Interrupted")
+          val metrics = if (trace == null) null else NeuralTtsMetrics()
+          val start = SystemClock.uptimeMillis()
+          trace?.mark("synthesis_begin", "${describe(runtime)} cache=${if (cacheKey == null) "off" else "miss"} qualityCheck=off")
+          val samples = runBlocking { runtime.synthesize(trimmed, voiceId, metrics, isActive) }
+          trace?.mark("synthesis_ready", "synthMs=${SystemClock.uptimeMillis() - start} samples=${samples.size} ${metrics?.attributes()}")
+          return samples
         }
+        val samples = try {
+          render()
+        } catch (error: OrtException) {
+          if (!isActive()) return null
+          if (runtime.profile.backend != LocalTtsRuntimeBackend.XNNPACK) throw error
+          runtime = obtainRuntime(model, trace, "inference_${error.code}")
+          render()
+        }
+        if (!isActive()) return null
+        if (cacheKey != null && samples.isNotEmpty()) {
+          synchronized(cacheLock) { shortCache[cacheKey] = Cached(samples, runtime.profile.backend) }
+        }
+        samples
       } catch (_: CancellationException) {
-        return null
+        trace?.mark("synthesis_cancelled")
+        null
       } catch (oom: OutOfMemoryError) {
-        LogUtils.e(TAG, oom, "Out of memory during AI TTS synthesis; releasing runtime")
-        runCatching { activeRuntime?.close() }
-        activeRuntime = null
-        synchronized(cacheLock) { shortCache.clear() }
-        return null
-      } finally {
-        job.cancel()
+        releaseRuntime()
+        trimCache()
+        LogUtils.e(TAG, oom, "Out of memory during AI TTS synthesis")
+        null
       }
     }
-    val samples = result ?: return null
-    if (cacheKey != null && samples.isNotEmpty()) {
-      synchronized(cacheLock) {
-        shortCache[cacheKey] = samples
-      }
-    }
-    return samples
   }
 
   fun floatToPcm16(samples: FloatArray): ShortArray {
@@ -154,8 +176,7 @@ class AiTtsSynthesizer(private val context: Context) {
 
   fun close() {
     synchronized(runtimeLock) {
-      runCatching { activeRuntime?.close() }
-      activeRuntime = null
+      releaseRuntime()
     }
     synchronized(cacheLock) {
       shortCache.clear()

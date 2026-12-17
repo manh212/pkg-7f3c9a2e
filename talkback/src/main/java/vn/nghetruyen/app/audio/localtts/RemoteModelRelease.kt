@@ -123,12 +123,30 @@ internal object RemoteModelStore {
             release.model.files.all { File(dir, it.path).let { f -> f.isFile && f.length() == it.size } })
         release.model
     }.getOrNull()
-    fun active(context: Context, base: LocalTtsModel): LocalTtsModel? = runCatching {
-        val pointer = JSONObject(File(root(context, base.id), "active-release.json").readText())
-        readRevision(context, base, pointer.getString("revision"))
-    }.getOrNull()
+    private data class Verified(val model: LocalTtsModel, val at: Long)
+    private val verified = mutableMapOf<File, Verified>()
+
+    @Synchronized
+    fun invalidate(context: Context, id: String) {
+        verified.remove(root(context, id))
+    }
+
+    @Synchronized
+    fun active(context: Context, base: LocalTtsModel): LocalTtsModel? {
+        val root = root(context, base.id)
+        val now = android.os.SystemClock.elapsedRealtime()
+        verified[root]?.let { if (now - it.at < 30_000L) return it.model }
+        verified.remove(root)
+        val pointer = File(root, "active-release.json")
+        if (!pointer.isFile) return null
+        val revision = runCatching { JSONObject(pointer.readText()).getString("revision") }.getOrNull() ?: return null
+        return readRevision(context, base, revision)?.also { verified[root] = Verified(it, now) }
+    }
+
+    @Synchronized
     fun activate(context: Context, model: LocalTtsModel, base: LocalTtsModel) {
         require(model.id == base.id)
+        invalidate(context, model.id)
         val root = root(context, model.id); val active = File(root, "active-release.json")
         if (runCatching { JSONObject(active.readText()).getString("revision") }.getOrNull() == model.revision) return
         val previous = if (active.isFile) active.readBytes() else
@@ -146,7 +164,9 @@ internal object RemoteModelStore {
             base.files.all { File(directory(context, base), it.path).let { f -> f.isFile && f.length() == it.size } } }
         else readRevision(context, base, revision)
     }.getOrNull()
+    @Synchronized
     fun rollback(context: Context, base: LocalTtsModel, previous: LocalTtsModel) {
+        invalidate(context, base.id)
         if (previous.remoteRelease == 0L) require(File(root(context, base.id), "active-release.json").delete())
         else RemoteModelPackage.atomicWrite(File(root(context, base.id), "active-release.json"),
             JSONObject().put("revision", previous.revision).toString().toByteArray())

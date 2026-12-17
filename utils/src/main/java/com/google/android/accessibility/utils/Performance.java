@@ -236,6 +236,22 @@ public class Performance {
         }
       });
 
+  private final java.util.Map<EventId, Long> navigationOrigins =
+      java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<EventId, Long>() {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<EventId, Long> eldest) {
+          return size() > 64;
+        }
+      });
+
+  public long navigationOriginUptimeMs(@Nullable EventId eventId) {
+    if (eventId == null) return -1L;
+    Long origin = navigationOrigins.get(eventId);
+    if (origin != null) return origin;
+    return eventId.getEventType() == EVENT_TYPE_GESTURE || eventId.getEventType() == EVENT_TYPE_KEY_COMBO
+        ? eventId.getEventTimeMs() : -1L;
+  }
+
   public boolean beginNavigationCue(@Nullable EventId eventId) {
     if (eventId == null || (eventId.getEventType() != EVENT_TYPE_GESTURE
         && eventId.getEventType() != EVENT_TYPE_KEY_COMBO)) {
@@ -250,6 +266,12 @@ public class Performance {
 
   public void linkFeedbackEvent(@Nullable EventId feedback, @Nullable EventId origin) {
     if (feedback != null && !feedback.equals(origin)) {
+      long originTime = navigationOriginUptimeMs(origin);
+      if (originTime > 0) {
+        navigationOrigins.put(feedback, originTime);
+      } else {
+        navigationOrigins.remove(feedback);
+      }
       if (hasNavigationCue(origin)) {
         navigationCues.put(feedback, true);
       } else {
@@ -346,6 +368,10 @@ public class Performance {
   }
 
   public void onNavigationMotionEnd(EventId eventId, long uptimeMs) {
+    if (eventId != null && uptimeMs > 0 && uptimeMs <= eventId.getEventTimeMs()
+        && eventId.getEventTimeMs() - uptimeMs <= 5_000L) {
+      navigationOrigins.put(eventId, uptimeMs);
+    }
     if (navigationTrackingEnabled()) navigationLatency.motionEnd(eventId, uptimeMs);
   }
 

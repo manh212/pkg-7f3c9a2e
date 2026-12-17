@@ -36,6 +36,7 @@ object TurboLocalTtsBridge {
     class RuntimeHandle internal constructor(
         val modelId: String,
         val revision: String,
+        val profile: LocalTtsRuntimeProfile,
         private val runtime: VieNeuTurboRuntime,
     ) : AutoCloseable {
         val sampleRate: Int get() = runtime.sampleRate
@@ -46,8 +47,16 @@ object TurboLocalTtsBridge {
             runtime.prepareVoice(voiceId)
         }
 
-        suspend fun synthesize(text: String, voiceId: String): FloatArray =
-            runtime.synthesize(text, voiceId)
+        internal suspend fun synthesize(text: String, voiceId: String, metrics: NeuralTtsMetrics?, isCurrent: () -> Boolean): FloatArray {
+            runtime.metrics = metrics
+            runtime.isCurrent = isCurrent
+            try {
+                return runtime.synthesize(text, voiceId)
+            } finally {
+                runtime.isCurrent = null
+                runtime.metrics = null
+            }
+        }
 
         override fun close() {
             runtime.close()
@@ -59,7 +68,7 @@ object TurboLocalTtsBridge {
 
     fun activeModel(context: Context, modelId: String): LocalTtsModel? {
         val base = LocalTtsCatalog.baseModels(context).firstOrNull { it.id == modelId } ?: return null
-        return RemoteModelStore.active(context, base)?.takeIf { LocalTtsCatalog.installed(context, it) }
+        return RemoteModelStore.active(context, base)
     }
 
     fun builtInVoices(context: Context): List<LocalModelVoice> {
@@ -103,6 +112,16 @@ object TurboLocalTtsBridge {
             SpeechPiece(it.text, it.boundary.pauseMillis)
         }
 
+    internal fun splitNavigation(text: String, maximum: Int): List<SpeechPiece> {
+        val pieces = splitSpeech(text, maximum)
+        val first = pieces.firstOrNull() ?: return pieces
+        if (first.text.length <= 48) return pieces
+        val shorter = splitSpeech(first.text, 48)
+        if (shorter.size < 2) return pieces
+        val rest = shorter.drop(1).joinToString(" ") { it.text }
+        return listOf(shorter.first(), first.copy(text = rest)) + pieces.drop(1)
+    }
+
     fun pausePaddingSamples(previousTail: Int, next: FloatArray, sampleRate: Int, targetMillis: Int): Int =
         TurboAudioQuality.pausePadding(previousTail, next, sampleRate, targetMillis)
 
@@ -134,17 +153,10 @@ object TurboLocalTtsBridge {
         onProgress(100)
     }
 
-    /**
-     * Creates a fully optimized [RuntimeHandle] for [modelId] with all NgheTruyen per-model
-     * optimizations (`CPU_R2_ECO`, `turbo_projection_gemm.onnx`, `OnnxFloatTensorViews`,
-     * shared CPU arena, arena shrinkage, fused `vieneu_frame.onnx` for INT4, etc.).
-     */
-    fun openRuntime(context: Context, modelId: String): RuntimeHandle {
+    internal fun openRuntime(context: Context, model: LocalTtsModel, profile: LocalTtsRuntimeProfile): RuntimeHandle {
         val app = context.applicationContext
-        val model = activeModel(app, modelId)
-            ?: throw IOException("Dữ liệu giọng nói chưa được tải về.")
+        require(profile.modelId == model.id && profile.modelRevision == model.revision)
         val directory = LocalTtsCatalog.directory(app, model)
-        val profile = LocalTtsRuntimeProfiles.default(model)
         val projectionBytes = model.runtimeDefaults?.projectionPath
             ?.let { File(directory, it).takeIf(File::isFile)?.readBytes() }
             ?: app.assets.open(TurboInt8Variants.projectionAsset(model.id)).use { it.readBytes() }
@@ -154,7 +166,7 @@ object TurboLocalTtsBridge {
             customVoice = { voiceId -> ClonedVoiceStore.profile(app, voiceId, model.upstreamRevision) },
             profile = profile,
         )
-        return RuntimeHandle(model.id, model.revision, runtime)
+        return RuntimeHandle(model.id, model.revision, profile, runtime)
     }
 
     // ---- Voice cloning auxiliary model & encoding ----

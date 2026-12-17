@@ -26,19 +26,18 @@ data class LocalTtsRuntimeProfile(
     val tuningSchema: Int = LocalTtsRuntimeProfiles.TUNING_SCHEMA,
     val projectionThreads: Int = 1,
 ) {
-    fun normalized(): LocalTtsRuntimeProfile = copy(threads = threads.coerceIn(1, maxThreads()))
+    fun normalized(): LocalTtsRuntimeProfile = if (source == "DEFAULT") this else copy(threads = threads.coerceIn(1, maxThreads()))
 
     fun isValidFor(model: LocalTtsModel): Boolean =
         source in setOf("DEFAULT", "USER") && engine == model.engine &&
             modelId == model.id &&
             modelRevision == model.revision &&
-            projectionThreads == (model.runtimeDefaults?.projectionThreads ?: 1) &&
+            projectionThreads == LocalTtsRuntimeProfiles.VOICE_THREADS &&
             deviceFingerprint == Build.FINGERPRINT.orEmpty() &&
             runtimeVersion == runtimeVersionFor(backend, model.id) &&
             backend in allowedBackends(model) &&
-            ((source == "USER" && threads in 1..minOf(8, maxThreads())) ||
-                threads in LocalTtsRuntimeProfiles.defaultThreadCounts() ||
-                (VieNeuRuntimeCapabilities.family(model) != VieNeuRuntimeCapabilities.Family.OTHER && backend == LocalTtsRuntimeBackend.CPU_R2_ECO && threads == 1)) &&
+            (if (source == "USER") threads in 1..minOf(8, maxThreads())
+             else threads == LocalTtsRuntimeProfiles.VOICE_THREADS) &&
             tuningSchema == LocalTtsRuntimeProfiles.TUNING_SCHEMA
 
     fun json(): JSONObject = JSONObject().apply {
@@ -95,23 +94,47 @@ internal object LocalTtsRuntimeProfiles {
     }
 
     fun allowedBackends(model: LocalTtsModel): Set<LocalTtsRuntimeBackend> =
-        if (VieNeuRuntimeCapabilities.family(model) != VieNeuRuntimeCapabilities.Family.OTHER) setOf(LocalTtsRuntimeBackend.CPU, LocalTtsRuntimeBackend.XNNPACK, LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK, LocalTtsRuntimeBackend.CPU_R2_STAGED, LocalTtsRuntimeBackend.CPU_R2_ECO, LocalTtsRuntimeBackend.CPU_R2_ECO_SERIAL)
-        else setOf(LocalTtsRuntimeBackend.CPU, LocalTtsRuntimeBackend.XNNPACK)
+        setOf(LocalTtsRuntimeBackend.XNNPACK, LocalTtsRuntimeBackend.CPU)
 
-    fun default(model: LocalTtsModel): LocalTtsRuntimeProfile {
-        val remote = model.runtimeDefaults
-        val backend = if ((TurboInt8Variants.usesRound2Policy(model.id) || model.id == TurboInt8Variants.INT4_ID) && (remote?.backend == null || remote.backend == "CPU")) LocalTtsRuntimeBackend.CPU_R2_ECO else remote?.backend?.let(LocalTtsRuntimeBackend::valueOf)
-            ?: LocalTtsRuntimeBackend.CPU
-        return LocalTtsRuntimeProfile(
+    const val VOICE_THREADS = 4
+
+    fun default(model: LocalTtsModel): LocalTtsRuntimeProfile =
+        voiceProfile(model, LocalTtsRuntimeBackend.XNNPACK)
+
+    fun cpuFallback(model: LocalTtsModel): LocalTtsRuntimeProfile =
+        voiceProfile(model, LocalTtsRuntimeBackend.CPU)
+
+    internal fun <T> openVoice(
+        model: LocalTtsModel,
+        cpuReason: String?,
+        hasXnnpack: () -> Boolean,
+        open: (LocalTtsRuntimeProfile, String?) -> T,
+    ): T {
+        val reason = when {
+            cpuReason != null -> cpuReason
+            !hasXnnpack() -> "provider_unavailable"
+            else -> try {
+                return open(default(model), null)
+            } catch (error: XnnpackSetupFailure) {
+                val cause = error.cause
+                val code = if (cause is ai.onnxruntime.OrtException) cause.code.name else cause?.javaClass?.simpleName
+                "init_${error.stage}_$code"
+            } catch (error: ai.onnxruntime.OrtException) {
+                "init_${error.code}"
+            }
+        }
+        return open(cpuFallback(model), reason)
+    }
+
+    private fun voiceProfile(model: LocalTtsModel, backend: LocalTtsRuntimeBackend) =
+        LocalTtsRuntimeProfile(
             engine = model.engine,
             modelId = model.id,
             modelRevision = model.revision,
             backend = backend,
-            threads = if (backend == LocalTtsRuntimeBackend.CPU_R2_ECO) minOf(remote?.threads ?: 2, 2, maxThreads()).coerceAtLeast(1) else remote?.threads?.let { n -> defaultThreadCounts().lastOrNull { it <= n } ?: defaultThreadCounts().first() } ?: defaultThreadCount(),
-            runtimeVersion = runtimeVersionFor(backend, model.id),
-            projectionThreads = remote?.projectionThreads ?: 1,
+            threads = VOICE_THREADS,
+            projectionThreads = VOICE_THREADS,
         )
-    }
 
     fun label(profile: LocalTtsRuntimeProfile): String = configurationLabel(profile.modelId, profile.backend, profile.threads, profile.projectionThreads)
 
@@ -195,7 +218,7 @@ internal object LocalTtsRuntimeProfiles {
         val prior = manual(context, previous) ?: return@synchronized
         val migrated = prior.copy(modelRevision = next.revision,
             runtimeVersion = runtimeVersionFor(prior.backend, next.id),
-            projectionThreads = next.runtimeDefaults?.projectionThreads ?: 1)
+            projectionThreads = VOICE_THREADS)
         if (migrated.isValidFor(next)) setManual(context, next, migrated)
     }
 

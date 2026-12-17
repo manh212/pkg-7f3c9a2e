@@ -649,6 +649,10 @@ public class FailoverTextToSpeech {
             || PREF_SWITCH_DIALECTS_KEY.equals(key)) {
           readLanguageSwitches(sharedPrefs);
         } else if (key != null && key.startsWith(VoiceSwitching.SELECTED_PREFIX)) {
+          if (key.equals(VoiceSwitching.selectedKey(InternalAiTts.ENGINE_ID))
+              && InternalAiTts.isAiEngine(ttsEngine)) {
+            InternalAiTts.ensureTtsModelDownloading(FailoverTextToSpeech.this.context);
+          }
           cachedTtsVoiceName = null;
     cachedTtsVoiceEngine = null;
     if (navigationPcmCache != null) navigationPcmCache.invalidate();
@@ -1177,7 +1181,6 @@ public class FailoverTextToSpeech {
     VoiceProfile directProfile = VoiceProfiles.read(
         SharedPreferencesUtils.getSharedPreferences(context), id);
     if (InternalAiTts.isAiEngine(engineToUse(directProfile.engine()))) {
-      InternalAiTts.ensureTtsModelDownloading(context);
       String utteranceId = params.get(Engine.KEY_PARAM_UTTERANCE_ID);
       if (flush) {
         stopLowLatencySpeech();
@@ -1185,6 +1188,7 @@ public class FailoverTextToSpeech {
           try { tts.stop(); } catch (Exception ignored) {}
         }
       }
+      String qualityScope = "bilingual";
       InternalAiTts.speak(
           context,
           text.toString(),
@@ -1198,6 +1202,16 @@ public class FailoverTextToSpeech {
               SharedPreferencesUtils.getSharedPreferences(context), id),
           utteranceId,
           new InternalAiTts.UtteranceCallback() {
+            @Override
+            public long navigationUptimeMs() {
+              return Performance.getInstance().navigationOriginUptimeMs(eventId);
+            }
+
+            @Override
+            public String qualitySource() {
+              return qualityScope;
+            }
+
             @Override
             public void onStart(@Nullable String uid) {
               if (uid != null) mHandler.onUtteranceStarted(uid);
@@ -1633,7 +1647,8 @@ public class FailoverTextToSpeech {
           ? activeProfile.voice()
           : aiPrefs.getString(VoiceSwitching.selectedKey(InternalAiTts.ENGINE_ID), "");
       int aiQuality = InternalAiTts.getProfileQuality(
-          aiPrefs, activeProfile != null ? VoiceProfiles.activeId(aiPrefs) : null);
+          aiPrefs, activeProfile != null ? activeProfile.id() : null);
+      String qualityScope = activeProfile == null ? "global" : "profile";
       InternalAiTts.speak(
           context,
           text.toString(),
@@ -1646,6 +1661,16 @@ public class FailoverTextToSpeech {
           aiQuality,
           utteranceId,
           new InternalAiTts.UtteranceCallback() {
+            @Override
+            public long navigationUptimeMs() {
+              return Performance.getInstance().navigationOriginUptimeMs(eventId);
+            }
+
+            @Override
+            public String qualitySource() {
+              return qualityScope;
+            }
+
             @Override
             public void onStart(@Nullable String uid) {
               if (uid != null) mHandler.onUtteranceStarted(uid);
@@ -1933,6 +1958,11 @@ public class FailoverTextToSpeech {
     VoiceProfile previous = VoiceProfiles.active();
     VoiceProfile profile = VoiceProfiles.readActive(prefs);
     VoiceProfiles.setActive(profile);
+    if (InternalAiTts.isAiEngine(profile == null ? getTargetEngine() : profile.engine())
+        && (profile == null ? previous != null : previous == null
+            || !profile.id().equals(previous.id()) || !profile.sameVoiceAs(previous))) {
+      InternalAiTts.ensureTtsModelDownloading(context);
+    }
     if (profile == null ? previous == null : profile.sameVoiceAs(previous)) {
       return;
     }

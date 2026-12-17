@@ -252,6 +252,23 @@ public class NavigationLatencyTest {
   }
 
   @Test
+  public void speechOriginFollowsLinkedFocusAndRejectsStaleMotion() {
+    Performance performance = new Performance();
+    EventId focus = new EventId(1020, Performance.EVENT_TYPE_ACCESSIBILITY,
+        AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+    performance.onNavigationMotionEnd(gesture, 975L);
+    performance.linkFeedbackEvent(focus, gesture);
+    assertEquals(975L, performance.navigationOriginUptimeMs(focus));
+    performance.linkFeedbackEvent(focus, null);
+    assertEquals(-1L, performance.navigationOriginUptimeMs(focus));
+    EventId next = new EventId(9000, Performance.EVENT_TYPE_GESTURE,
+        AccessibilityService.GESTURE_SWIPE_RIGHT);
+    performance.onNavigationMotionEnd(next, 975L);
+    performance.linkFeedbackEvent(focus, next);
+    assertEquals(9000L, performance.navigationOriginUptimeMs(focus));
+  }
+
+  @Test
   public void navigationCueFollowsOnlyItsFocusEvenWithoutTracing() {
     Performance performance = new Performance();
     EventId focus = new EventId(1020, Performance.EVENT_TYPE_ACCESSIBILITY,

@@ -45,6 +45,14 @@ public final class InternalAiTts {
 
   /** Callback for utterance lifecycle events emitted by the internal AI engine. */
   public interface UtteranceCallback {
+    default long navigationUptimeMs() {
+      return -1L;
+    }
+
+    default String qualitySource() {
+      return "explicit";
+    }
+
     void onStart(@Nullable String utteranceId);
 
     void onDone(@Nullable String utteranceId, boolean success);
@@ -124,6 +132,22 @@ public final class InternalAiTts {
   public static int getGlobalQuality(Context context) {
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
     return parseQuality(prefs.getString(PREF_AI_QUALITY, String.valueOf(QUALITY_LOW)));
+  }
+
+  public static int getActiveQuality(Context context) {
+    return activeQuality(SharedPreferencesUtils.getSharedPreferences(context));
+  }
+
+  static int activeQuality(SharedPreferences prefs) {
+    return getProfileQuality(prefs, VoiceProfiles.activeId(prefs));
+  }
+
+  public static @Nullable String getActiveVoice(Context context) {
+    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
+    VoiceProfiles.VoiceProfile profile = VoiceProfiles.readActive(prefs);
+    return profile != null && isAiEngine(profile.engine())
+        ? profile.voice()
+        : prefs.getString(VoiceSwitching.selectedKey(ENGINE_ID), "");
   }
 
   public static void setGlobalQuality(Context context, int quality) {

@@ -63,9 +63,9 @@ object AiVoiceRegistry {
    * cleanly to the default built-in voice.
    */
   fun resolveVoiceId(context: Context, voiceId: String?): String {
-    val entries = allEntries(context)
+    val entries = builtInVoices(context)
     val chosenId = if (voiceId.isNullOrEmpty()) selectedVoiceId(context) else voiceId
-    if (TurboLocalTtsBridge.hasCustomVoice(context, chosenId)) {
+    if (TurboLocalTtsBridge.isCustomVoiceId(chosenId) && TurboLocalTtsBridge.hasCustomVoice(context, chosenId)) {
       return chosenId
     }
     return entries.firstOrNull { it.id == chosenId }?.id

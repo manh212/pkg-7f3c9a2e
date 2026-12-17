@@ -141,8 +141,7 @@ object LocalTtsCatalog {
 
     fun isRemoteInstalled(context: Context, modelId: String): Boolean {
         val base = baseModels(context).firstOrNull { it.id == modelId } ?: return false
-        val active = RemoteModelStore.active(context, base) ?: return false
-        return installed(context, active)
+        return RemoteModelStore.active(context, base) != null
     }
 
     fun blockedCodecGraph(context: Context, directory: File): File {

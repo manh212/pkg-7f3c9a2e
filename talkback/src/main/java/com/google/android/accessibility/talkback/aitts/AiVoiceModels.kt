@@ -10,6 +10,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.utils.output.InternalAiTts
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import kotlinx.coroutines.runBlocking
+import vn.nghetruyen.app.audio.localtts.LocalTtsModel
 import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
 import java.io.File
 import java.io.IOException
@@ -83,20 +84,18 @@ object AiVoiceModels {
    * installed; otherwise falls back to any already-installed tier so speech stays uninterrupted
    * while a new tier downloads.
    */
-  fun resolveInstalledModelId(context: Context, requestedQuality: Int): String? {
-    val clamped = InternalAiTts.clampQuality(requestedQuality)
-    val preferred = modelIdForQuality(clamped)
-    if (TurboLocalTtsBridge.isModelInstalled(context, preferred)) return preferred
-    val fallbackOrder = when (clamped) {
-      InternalAiTts.QUALITY_HIGH -> intArrayOf(InternalAiTts.QUALITY_MEDIUM, InternalAiTts.QUALITY_LOW)
-      InternalAiTts.QUALITY_MEDIUM -> intArrayOf(InternalAiTts.QUALITY_LOW, InternalAiTts.QUALITY_HIGH)
-      else -> intArrayOf(InternalAiTts.QUALITY_MEDIUM, InternalAiTts.QUALITY_HIGH)
-    }
-    for (q in fallbackOrder) {
-      val id = modelIdForQuality(q)
-      if (TurboLocalTtsBridge.isModelInstalled(context, id)) return id
-    }
-    return null
+  fun resolveInstalledModelId(context: Context, requestedQuality: Int): String? =
+    resolveModel(context, requestedQuality)?.id
+
+  internal fun resolveModel(context: Context, quality: Int): LocalTtsModel? =
+    selectInstalled(quality) { TurboLocalTtsBridge.activeModel(context, it) }
+
+  internal fun <T : Any> selectInstalled(quality: Int, lookup: (String) -> T?): T? {
+    val clamped = InternalAiTts.clampQuality(quality)
+    lookup(modelIdForQuality(clamped))?.let { return it }
+    val second = if (clamped == InternalAiTts.QUALITY_MEDIUM) InternalAiTts.QUALITY_LOW else InternalAiTts.QUALITY_MEDIUM
+    val last = if (clamped == InternalAiTts.QUALITY_HIGH) InternalAiTts.QUALITY_LOW else InternalAiTts.QUALITY_HIGH
+    return lookup(modelIdForQuality(second)) ?: lookup(modelIdForQuality(last))
   }
 
   fun isCloneReady(context: Context): Boolean =
@@ -126,20 +125,8 @@ object AiVoiceModels {
     }
   }
 
-  /**
-   * Ensures a TTS model is downloaded. If no tier is installed yet, always downloads the Low tier
-   * first so the user gets speech as quickly as possible. Otherwise ensures the active global
-   * quality tier is downloaded.
-   */
   fun ensureTtsDownloading(context: Context) {
-    val app = context.applicationContext
-    cleanupLegacyModelsOnce(app)
-    val targetQuality = if (!isAnyTierReady(app)) {
-      InternalAiTts.QUALITY_LOW
-    } else {
-      InternalAiTts.getGlobalQuality(app)
-    }
-    ensureQualityDownloading(app, targetQuality)
+    ensureQualityDownloading(context, InternalAiTts.getActiveQuality(context))
   }
 
   /**

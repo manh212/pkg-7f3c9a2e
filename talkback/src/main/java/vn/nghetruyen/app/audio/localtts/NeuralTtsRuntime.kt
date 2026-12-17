@@ -24,6 +24,8 @@ import kotlin.coroutines.coroutineContext
 import kotlin.math.exp
 import kotlin.math.roundToInt
 
+internal class XnnpackSetupFailure(val stage: String, cause: Throwable) : Exception(cause)
+
 internal abstract class NeuralTtsRuntime(
     protected val directory: File,
     protected val runtimeProfile: LocalTtsRuntimeProfile,
@@ -52,7 +54,6 @@ internal abstract class NeuralTtsRuntime(
     protected fun session(bytes: ByteArray): OrtSession = createSession("projection") { options -> environment.createSession(bytes, options).also { sessionLabels[it] = "projection" } }
     private fun createSession(stage: String, create: (OrtSession.SessionOptions) -> OrtSession): OrtSession = OrtSession.SessionOptions().use { options ->
         val configuration = TurboSessionPolicy.resolve(runtimeProfile, stage)
-        val threads = configuration.threads.coerceIn(1, LocalTtsRuntimeProfiles.maxThreads())
         options.setInterOpNumThreads(1)
         options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
         options.addConfigEntry("session.intra_op.allow_spinning", if (configuration.spinDurationUs > 0) "1" else "0")
@@ -63,20 +64,22 @@ internal abstract class NeuralTtsRuntime(
         }
         options.setMemoryPatternOptimization(false)
         if (shareTransientAllocator) options.addConfigEntry("session.use_env_allocators", "1")
-        when (configuration.backend) {
-            LocalTtsRuntimeBackend.XNNPACK -> {
-
-                val codecThreads = if (true &&
-                    VieNeuRuntimeCapabilities.family(runtimeProfile) == VieNeuRuntimeCapabilities.Family.TURBO &&
-                    VieNeuRuntimeCapabilities.stage(runtimeProfile, stage) == VieNeuRuntimeCapabilities.Stage.CODEC) minOf(threads, 2) else 1
-                options.setIntraOpNumThreads(codecThreads)
-                options.addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
+        options.setIntraOpNumThreads(configuration.ortThreads)
+        if (configuration.xnnpackThreads > 0) {
+            try {
+                options.addXnnpack(mapOf("intra_op_num_threads" to configuration.xnnpackThreads.toString()))
+            } catch (error: RuntimeException) {
+                throw XnnpackSetupFailure(stage, error)
+            } catch (error: LinkageError) {
+                throw XnnpackSetupFailure(stage, error)
             }
-            LocalTtsRuntimeBackend.CPU -> options.setIntraOpNumThreads(threads)
-            LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK -> error("Hybrid stage must resolve to CPU or XNNPACK")
-            LocalTtsRuntimeBackend.CPU_R2_STAGED, LocalTtsRuntimeBackend.CPU_R2_ECO, LocalTtsRuntimeBackend.CPU_R2_ECO_SERIAL -> error("Staged CPU must resolve to its stage configuration")
         }
-        create(options).also { sessions += it }
+        try {
+            create(options).also { sessions += it }
+        } catch (error: ai.onnxruntime.OrtException) {
+            if (configuration.xnnpackThreads == 0) throw error
+            throw XnnpackSetupFailure(stage, error)
+        }
     }
 
     protected fun floats(data: FloatArray, vararg shape: Long) = OnnxTensor.createTensor(environment, FloatBuffer.wrap(data), shape)

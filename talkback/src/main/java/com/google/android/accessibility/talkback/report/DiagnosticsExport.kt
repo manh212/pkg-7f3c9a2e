@@ -789,11 +789,16 @@ object DiagnosticsExport {
       val highInstalled = com.google.android.accessibility.talkback.aitts.AiVoiceModels.isQualityInstalled(
         context, com.google.android.accessibility.utils.output.InternalAiTts.QUALITY_HIGH)
       val cloneReady = com.google.android.accessibility.talkback.aitts.AiVoiceModels.isCloneReady(context)
-      val activeVoiceId = com.google.android.accessibility.talkback.aitts.AiVoiceRegistry.selectedVoiceId(context)
+      val activeQuality = com.google.android.accessibility.utils.output.InternalAiTts.getActiveQuality(context)
+      val activeVoiceId = com.google.android.accessibility.talkback.aitts.AiVoiceRegistry.resolveVoiceId(
+        context, com.google.android.accessibility.utils.output.InternalAiTts.getActiveVoice(context))
       val activeVoiceLabel = com.google.android.accessibility.talkback.aitts.AiVoiceRegistry.labelFor(context, activeVoiceId)
       val clonedCount = com.google.android.accessibility.talkback.aitts.AiVoiceRegistry.clonedVoices(context).size
       out.append("AI Voice provider registered: $registered\n")
-      out.append("Selected quality tier: $quality\n")
+      out.append("Global quality: ${com.google.android.accessibility.talkback.aitts.AiVoiceTrace.tierName(quality)}\n")
+      out.append("Active quality: ${com.google.android.accessibility.talkback.aitts.AiVoiceTrace.tierName(activeQuality)}\n")
+      out.append("Loaded runtime: ${com.google.android.accessibility.talkback.aitts.AiTtsEngine.runtimeStatus()}\n")
+      out.append("Runtime preference: XNNPACK 4 threads, fallback CPU 4 threads, quality check off\n")
       out.append("Active voice: $activeVoiceLabel ($activeVoiceId)\n")
       out.append("Installed tiers: low=$lowInstalled, medium=$medInstalled, high=$highInstalled\n")
       out.append("Voice clone ready: $cloneReady | Cloned voices: $clonedCount\n")
