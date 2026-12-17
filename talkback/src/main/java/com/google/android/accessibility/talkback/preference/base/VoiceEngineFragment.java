@@ -105,14 +105,18 @@ public class VoiceEngineFragment extends TalkBackPreferenceFragment {
     InternalAiTts.removeDownloadListener(aiDownloadListener);
   }
 
+  private static String escapeListSummary(CharSequence text) {
+    return text == null ? "" : text.toString().replace("%", "%%");
+  }
+
   private void updateAiEngineSummary(String statusText, boolean ready, boolean failed) {
     if (enginePrefRef == null) return;
     if (!InternalAiTts.isAiEngine(enginePrefRef.getValue())) return;
     if (!ready && statusText != null && !statusText.isEmpty()) {
       enginePrefRef.setSummary(
-          InternalAiTts.getDisplayName(requireContext()) + " · " + statusText);
+          escapeListSummary(InternalAiTts.getDisplayName(requireContext()) + " · " + statusText));
     } else {
-      enginePrefRef.setSummary(InternalAiTts.getDisplayName(requireContext()));
+      enginePrefRef.setSummary(escapeListSummary(InternalAiTts.getDisplayName(requireContext())));
     }
   }
 
@@ -157,9 +161,10 @@ public class VoiceEngineFragment extends TalkBackPreferenceFragment {
             InternalAiTts.ensureTtsModelDownloading(context);
             String status = InternalAiTts.getDownloadStatusText(context);
             if (status != null) {
-              enginePref.setSummary(InternalAiTts.getDisplayName(context) + " · " + status);
+              enginePref.setSummary(
+                  escapeListSummary(InternalAiTts.getDisplayName(context) + " · " + status));
             } else {
-              enginePref.setSummary(InternalAiTts.getDisplayName(context));
+              enginePref.setSummary(escapeListSummary(InternalAiTts.getDisplayName(context)));
             }
           } else {
             CharSequence label = entries[0];
@@ -169,12 +174,12 @@ public class VoiceEngineFragment extends TalkBackPreferenceFragment {
                 break;
               }
             }
-            enginePref.setSummary(label);
+            enginePref.setSummary(escapeListSummary(label));
           }
           return true;
         });
     CharSequence initialEntry = enginePref.getEntry();
-    enginePref.setSummary(initialEntry == null ? entries[0] : initialEntry);
+    enginePref.setSummary(escapeListSummary(initialEntry == null ? entries[0] : initialEntry));
 
     ListPreference qualityPref = new ListPreference(context);
     qualityPref.setKey(InternalAiTts.PREF_AI_QUALITY);

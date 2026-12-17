@@ -227,6 +227,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     });
     aiQualityPref.setValue(
         String.valueOf(InternalAiTts.getProfileQuality(prefs, isDefault() ? null : id)));
+    aiQualityPref.setSummary("%s");
     aiQualityPref.setVisible(false);
     aiQualityPref.setOnPreferenceChangeListener(
         (preference, newValue) -> {
@@ -370,8 +371,8 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       return;
     }
     if (!ready && statusText != null && !statusText.isEmpty()) {
-      enginePrefRef.setSummary(
-          InternalAiTts.getDisplayName(requireContext()) + " · " + statusText);
+      String summary = InternalAiTts.getDisplayName(requireContext()) + " · " + statusText;
+      enginePrefRef.setSummary(summary.replace("%", "%%"));
     } else {
       enginePrefRef.setSummary("%s");
     }
