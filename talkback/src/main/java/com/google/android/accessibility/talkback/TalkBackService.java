@@ -103,6 +103,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker;
 import com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge;
+import com.google.android.accessibility.talkback.appstore.LyricsSessionHost;
 import com.google.android.accessibility.material.flags.MaterialFlags;
 import com.google.android.accessibility.talkback.sandflyai.SandflyAi;
 import com.google.android.accessibility.talkback.Feedback.DeviceInfo.Action;
@@ -1121,6 +1122,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       ringerModeAndScreenMonitor.clearListeners();
     }
     VolumeKeyManager.reset();
+    LyricsSessionHost.clear();
     CallLimitController.detach();
     CallAnnouncements.detach();
     NotificationReader.detach();
@@ -1167,6 +1169,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   public void onDestroy() {
     cancelNavigationProbe();
     AccessibilityBindingDiagnostics.onServiceDestroy();
+    LyricsSessionHost.clear();
     recentAppSwitcher.close();
     unregisterBatteryStateReceiver();
     PerformanceHintHelper.close();
@@ -2296,6 +2299,10 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
     performVolumeKeyUse(use, isUp);
     return true;
+  }
+
+  public @Nullable Runnable lyricsVolumeTap(boolean up) {
+    return LyricsSessionHost.tap(up);
   }
 
   /**
@@ -5687,6 +5694,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     com.google.android.accessibility.talkback.taskassistant.AssistantAvailability.changed(this);
     paused = paused || yieldingToOtherScreenReader;
     if (paused) {
+      LyricsSessionHost.clear();
       NotificationReader.stop();
       CallAnnouncements.stopSpeech();
       progressBarAnnouncer.stop();

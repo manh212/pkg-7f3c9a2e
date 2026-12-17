@@ -37,6 +37,8 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -59,6 +61,19 @@ public final class PluginHostBridge {
         || !RecorderHostBridge.isScreenReaderActive()) return false;
     ClassLoader loader = PluginManager.classLoaderFor(service, LYRICS);
     return loader != null && client.getClass().getClassLoader() == loader;
+  }
+
+  @Nullable
+  public static Runnable bindLyricsSession(
+      @NonNull Object owner, @NonNull BooleanSupplier volumeEnabled, @NonNull IntConsumer step,
+      @NonNull Consumer<Intent> event, @NonNull Runnable stopped) {
+    TalkBackService service = TalkBackService.getInstance();
+    if (service == null || !isLyricsClient(owner, service)) return null;
+    return LyricsSessionHost.bind(service, owner, volumeEnabled, step, event, stopped);
+  }
+
+  public static boolean canSpeakLyrics(@NonNull Object owner) {
+    return LyricsSessionHost.canSpeak(owner);
   }
 
   @Nullable
@@ -101,6 +116,7 @@ public final class PluginHostBridge {
           .post(PluginHostBridge::closeLyricsPanel);
       return;
     }
+    LyricsSessionHost.clear();
     android.app.Dialog panel = lyricsPanel == null ? null : lyricsPanel.get();
     lyricsPanel = null;
     if (panel != null && panel.isShowing()) {

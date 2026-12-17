@@ -30,6 +30,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.telephony.TelephonyManager
 import android.view.KeyEvent
+import android.view.ViewConfiguration
 import androidx.annotation.MainThread
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.utils.SharedPreferencesUtils
@@ -105,6 +106,7 @@ object VolumeKeyManager {
     var pressAction = ACTION_UNASSIGNED
     var shortHoldAction = ACTION_UNASSIGNED
     var longHoldAction = ACTION_UNASSIGNED
+    var lyricsTap: Runnable? = null
     var pressRunnable: Runnable? = null
     var shortHoldRunnable: Runnable? = null
     var longHoldRunnable: Runnable? = null
@@ -134,7 +136,11 @@ object VolumeKeyManager {
     return when (event.action) {
       KeyEvent.ACTION_DOWN ->
         if (event.repeatCount > 0) onRepeat(press) else onDown(service, press, event.eventTime)
-      KeyEvent.ACTION_UP -> onUp(press, event.isCanceled)
+      KeyEvent.ACTION_UP -> {
+        val held = press.lyricsTap != null &&
+          event.eventTime - press.keyEventTime >= ViewConfiguration.getLongPressTimeout().toLong()
+        onUp(press, event.isCanceled || held)
+      }
       else -> press.active
     }
   }
@@ -143,7 +149,8 @@ object VolumeKeyManager {
     if (press.active) abort(press)
     // While a call rings, a volume key with Answer call assigned still runs its commands;
     // any other key, and any key during a call, goes to Android as before.
-    if ((service.isPhoneCallActive() && !isRingingCallAnsweredBy(service, press.isUp))
+    val inCall = service.isPhoneCallActive()
+    if ((inCall && !isRingingCallAnsweredBy(service, press.isUp))
       || isAlarmRinging(service)) {
       reset()
       return false
@@ -196,6 +203,15 @@ object VolumeKeyManager {
         runAction(service, bothAction, press.touching)
       }
       return true
+    }
+    if (!inCall) {
+      val tap = service.lyricsVolumeTap(press.isUp)
+      if (tap != null) {
+        clearTaps(press)
+        releaseHoldWakeLock(press)
+        press.lyricsTap = tap
+        return true
+      }
     }
     press.shortHoldAction = if (press.managed) {
       prefs.getString(shortHoldKey(press.isUp, state), defaultHoldAction(press.isUp, state))
@@ -290,6 +306,10 @@ object VolumeKeyManager {
 
   private fun onRepeat(press: Press): Boolean {
     if (!press.active) return false
+    if (press.lyricsTap != null) {
+      abort(press)
+      return true
+    }
     val service = press.service ?: return true
     if (contextChanged(service, press)) abort(press)
     if (!press.aborted) {
@@ -324,6 +344,13 @@ object VolumeKeyManager {
     press.jumpRunnable?.let(handler::removeCallbacks)
     press.jumpRunnable = null
     press.active = false
+    val tap = press.lyricsTap
+    press.lyricsTap = null
+    if (tap != null) {
+      if (!press.aborted && service != null && !service.isPhoneCallActive()) tap.run()
+      releaseHoldWakeLock(press)
+      return true
+    }
     // Held past the short threshold but released before the long one: the armed
     // short hold fires now.
     if (!press.aborted && press.shortArmed && !press.longFired) {
@@ -423,6 +450,7 @@ object VolumeKeyManager {
 
   private fun abort(press: Press) {
     press.aborted = true
+    press.lyricsTap = null
     releaseHoldWakeLock(press)
     press.pressRunnable?.let(handler::removeCallbacks)
     press.pressRunnable = null

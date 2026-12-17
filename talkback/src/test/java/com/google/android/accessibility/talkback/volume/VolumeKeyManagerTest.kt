@@ -27,6 +27,11 @@ class VolumeKeyManagerTest {
   class RecordingService : TalkBackService() {
     val actions = mutableListOf<String>()
     var callActive = false
+    var lyrics = false
+    override fun lyricsVolumeTap(up: Boolean): Runnable? =
+      if (!lyrics) null else Runnable {
+        if (lyrics) actions += if (up) "next" else "previous"
+      }
     var reading = false
     var touchingScreen = false
     override fun onCreate() {}
@@ -73,6 +78,60 @@ class VolumeKeyManagerTest {
   private fun setScreenOff(screenOff: Boolean) {
     shadowOf(checkNotNull(service.getSystemService(PowerManager::class.java)))
       .setIsInteractive(!screenOff)
+  }
+
+  @Test fun lyricsOnlyOverridesSingleKeysDuringOptInAcrossScreenStates() {
+    service.lyrics = true
+    service.reading = true
+    tap(up)
+    setLocked(true)
+    tap(down)
+    setScreenOff(true)
+    tap(up)
+    tap(up)
+    service.lyrics = false
+    tap(down)
+    assertEquals(listOf("next", "previous", "next", "next", "speechDown"), service.actions)
+  }
+
+  @Test fun lyricsIgnoresRepeatsHeldCancelledAndExpiredSessions() {
+    service.lyrics = true
+    key(up, KeyEvent.ACTION_DOWN)
+    VolumeKeyManager.onKeyEvent(service, KeyEvent(0L, 1L, KeyEvent.ACTION_DOWN, up, 1), false)
+    key(up, KeyEvent.ACTION_UP)
+    VolumeKeyManager.onKeyEvent(service, KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, up, 0), false)
+    VolumeKeyManager.onKeyEvent(service, KeyEvent(0L, 3000L, KeyEvent.ACTION_UP, up, 0), false)
+    key(down, KeyEvent.ACTION_DOWN)
+    VolumeKeyManager.onKeyEvent(service, KeyEvent(0L, 2L, KeyEvent.ACTION_UP, down, 0, 0,
+      0, 0, KeyEvent.FLAG_CANCELED), false)
+    key(down, KeyEvent.ACTION_DOWN)
+    service.lyrics = false
+    key(down, KeyEvent.ACTION_UP)
+    assertTrue(service.actions.isEmpty())
+  }
+
+  @Test fun lyricsPreservesChordAndCallPriorityAndReturnsAssignedKeysOnExit() {
+    SharedPreferencesUtils.getSharedPreferences(service).edit()
+      .putBoolean(VolumeKeyManager.KEY_MANAGED, true)
+      .putString(VolumeKeyManager.KEY_UP_PRESS_ACTION, "HOME")
+      .putString(VolumeKeyManager.multiKey(true, 2), "BACK").commit()
+    service.lyrics = true
+    tap(up)
+    tap(up)
+    key(down, KeyEvent.ACTION_DOWN)
+    key(up, KeyEvent.ACTION_DOWN)
+    key(down, KeyEvent.ACTION_UP)
+    key(up, KeyEvent.ACTION_UP)
+    key(up, KeyEvent.ACTION_DOWN)
+    service.callActive = true
+    key(up, KeyEvent.ACTION_UP)
+    assertFalse(key(down, KeyEvent.ACTION_DOWN))
+    assertFalse(key(down, KeyEvent.ACTION_UP))
+    service.lyrics = false
+    service.callActive = false
+    tap(up)
+    waitForSequence()
+    assertEquals(listOf("next", "next", "TOGGLE_TOUCH_EXPLORATION", "HOME"), service.actions)
   }
 
   @Test fun defaultChordWorksInBothOrdersAndCancelsSinglePresses() {
