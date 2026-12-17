@@ -78,9 +78,25 @@ class VoiceSettingsStructureTest {
     assertNotNull(
       fragment.findPreference<Preference>(activity.getString(R.string.pref_tts_engine_key)),
     )
-    assertEquals(
-      fragment.findPreference<Preference>("default_profile_voice_picker")!!.order + 1,
-      fragment.findPreference<Preference>(activity.getString(R.string.pref_speech_stream_key))!!.order,
+    fun assertProfileRows(
+      profile: VoiceProfileFragment,
+      voice: Preference,
+      qualityKey: String,
+      stream: Preference,
+    ) {
+      val quality = profile.findPreference<Preference>(qualityKey)!!
+      val clone = profile.findPreference<Preference>("ai_voice_clone_action")!!
+      assertFalse(quality.isVisible)
+      assertFalse(clone.isVisible)
+      assertEquals(voice.order + 1, quality.order)
+      assertEquals(quality.order + 1, clone.order)
+      assertEquals(clone.order + 1, stream.order)
+    }
+    assertProfileRows(
+      fragment,
+      fragment.findPreference<Preference>("default_profile_voice_picker")!!,
+      com.google.android.accessibility.utils.output.InternalAiTts.PREF_AI_QUALITY,
+      fragment.findPreference<Preference>(activity.getString(R.string.pref_speech_stream_key))!!,
     )
     assertNull(
       fragment.findPreference<Preference>(activity.getString(R.string.pref_speak_in_phrases_key)),
@@ -114,7 +130,14 @@ class VoiceSettingsStructureTest {
         id, com.google.android.accessibility.utils.output.VoiceProfiles.VOICE,
       ),
     )!!
-    assertEquals(voice.order + 1, stream.order)
+    assertProfileRows(
+      custom,
+      voice,
+      com.google.android.accessibility.utils.output.VoiceProfiles.key(
+        id, com.google.android.accessibility.utils.output.InternalAiTts.PROFILE_FIELD_AI_QUALITY,
+      ),
+      stream,
+    )
   }
 
   @Test
