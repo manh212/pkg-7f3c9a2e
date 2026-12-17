@@ -91,4 +91,11 @@ public final class ZaloAccessibilityHelperTest {
         "Nhãn dán 3, Củ hành", ZaloAccessibilityHelper.formatStickerLabel("Củ hành", 3));
     assertEquals("Nhãn dán 2", ZaloAccessibilityHelper.formatStickerLabel(null, 2));
   }
+
+  @Test
+  public void formatVideoLabel_handlesDurationAndEmptyDetail() {
+    assertEquals("Phát video", ZaloAccessibilityHelper.formatVideoLabel(null));
+    assertEquals("Phát video", ZaloAccessibilityHelper.formatVideoLabel("  \0\n "));
+    assertEquals("Phát video, 0:15", ZaloAccessibilityHelper.formatVideoLabel(" 0:15\n"));
+  }
 }

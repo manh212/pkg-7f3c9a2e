@@ -18,6 +18,7 @@ package com.google.android.accessibility.talkback.actor;
 
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK;
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK;
+import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN;
 import static com.google.android.accessibility.talkback.Feedback.EditText.Action.SELECT_SEGMENT;
 import static com.google.android.accessibility.talkback.Feedback.PassThroughMode.Action.LOCK_PASS_THROUGH;
 import static com.google.android.accessibility.talkback.contextmenu.ListMenuManager.MenuId.CUSTOM_ACTION;
@@ -97,6 +98,7 @@ public class FocusActor implements UserInputEventListener {
   private static final int DIRECT_LONG_PRESS_PASS_THROUGH_RADIUS = 48;
   private static final long SYNTHETIC_TAP_STROKE_MS = 40L;
   private static final long FALLBACK_CLICK_COOLDOWN_MS = 350L;
+  private static final long ZALO_VIDEO_REVEAL_DELAY_MS = 180L;
   private long lastFallbackClickUptimeMs = 0L;
 
   /** The only class in TalkBack which has direct access to accessibility focus from framework. */
@@ -215,6 +217,10 @@ public class FocusActor implements UserInputEventListener {
     // activated, ahead of the next window's name.
     pipeline.returnFeedback(eventId, Feedback.interrupt(Feedback.HINT, /* level= */ 2));
 
+    if (ZaloAccessibilityHelper.isVideoNode(node) && tryClickZaloVideo(node, eventId)) {
+      return recordClick(node, true);
+    }
+
     if (globalVariables.supportClickableLinks() && tryClickLinks(node, eventId)) {
       return recordClick(node, true);
     }
@@ -249,6 +255,74 @@ public class FocusActor implements UserInputEventListener {
     }
     return activated;
   }
+
+  private boolean tryClickZaloVideo(AccessibilityNodeInfoCompat node, EventId eventId) {
+    node.refresh();
+    AccessibilityNodeInfoCompat playBtn = ZaloAccessibilityHelper.findVideoPlayButton(node);
+    if (isZaloVideoPlayButtonUsable(playBtn)) {
+      return activateZaloVideoTarget(playBtn, node, eventId);
+    }
+    node.performAction(ACTION_SHOW_ON_SCREEN.getId());
+    if (playBtn != null && !playBtn.equals(node)) {
+      playBtn.performAction(ACTION_SHOW_ON_SCREEN.getId());
+    }
+    node.refresh();
+    AccessibilityNodeInfoCompat refreshedPlay = ZaloAccessibilityHelper.findVideoPlayButton(node);
+    if (isZaloVideoPlayButtonUsable(refreshedPlay)) {
+      return activateZaloVideoTarget(refreshedPlay, node, eventId);
+    }
+    boolean wasFocused = node.isAccessibilityFocused();
+    return new Handler(Looper.getMainLooper())
+        .postDelayed(
+            () -> {
+              if (!node.refresh()
+                  || !ZaloAccessibilityHelper.isVideoNode(node)
+                  || (wasFocused && !node.isAccessibilityFocused())
+                  || !node.isVisibleToUser()) {
+                return;
+              }
+              AccessibilityNodeInfoCompat delayedPlay =
+                  ZaloAccessibilityHelper.findVideoPlayButton(node);
+              activateZaloVideoTarget(delayedPlay, node, eventId);
+            },
+            ZALO_VIDEO_REVEAL_DELAY_MS);
+  }
+
+  private static boolean isZaloVideoPlayButtonUsable(
+      @Nullable AccessibilityNodeInfoCompat playBtn) {
+    if (playBtn == null || !playBtn.isVisibleToUser()) {
+      return false;
+    }
+    Rect rect = new Rect();
+    playBtn.getBoundsInScreen(rect);
+    return !rect.isEmpty() && rect.top >= 0 && rect.left >= 0;
+  }
+
+  private boolean activateZaloVideoTarget(
+      @Nullable AccessibilityNodeInfoCompat playBtn,
+      AccessibilityNodeInfoCompat videoContainer,
+      EventId eventId) {
+    AccessibilityNodeInfoCompat target =
+        isZaloVideoPlayButtonUsable(playBtn) ? playBtn : videoContainer;
+    Rect rect = new Rect();
+    target.getBoundsInScreen(rect);
+    if (service != null && !rect.isEmpty() && SyntheticTouches.isAvailable()) {
+      if (SyntheticTouches.dispatch(
+          service,
+          buildSingleTapGesture(rect),
+          SYNTHETIC_TAP_STROKE_MS,
+          null)) {
+        return true;
+      }
+    }
+    if (playBtn != null
+        && PerformActionUtils.isNodeSupportAction(playBtn, AccessibilityNodeInfoCompat.ACTION_CLICK)
+        && pipeline.returnFeedback(eventId, Feedback.nodeAction(playBtn, ACTION_CLICK.getId()))) {
+      return true;
+    }
+    return simulateClickOnNode(service, target, eventId);
+  }
+
   private static void logDoubleTapRoute(EventId eventId, String route) {
     if (LatencyExperiments.Feature.TRACE.enabled()) {
       LogUtils.i(TAG, "Double tap: %s at %dms after recognition",
@@ -872,16 +946,23 @@ public class FocusActor implements UserInputEventListener {
     // 2-stroke double-tap back into GestureController in an infinite ~145ms loop (e.g. Lynx UIView
     // and LynxFlattenUI nodes that set clickable=true without ACTION_CLICK). A 40ms tap activates
     // OnClick without crossing the long-press threshold.
+    Rect tapRect = rect;
+    if (ZaloAccessibilityHelper.isZaloPackage(node.getPackageName())) {
+      int bubbleX = resolveFallbackBubbleX(node, rect);
+      if (bubbleX != rect.centerX()) {
+        tapRect = new Rect(bubbleX - 1, rect.centerY() - 1, bubbleX + 1, rect.centerY() + 1);
+      }
+    }
     if (SyntheticTouches.isAvailable()
         && SyntheticTouches.dispatch(
             accessibilityService,
-            buildSingleTapGesture(rect),
+            buildSingleTapGesture(tapRect),
             SYNTHETIC_TAP_STROKE_MS,
             /* onEnd= */ null)) {
       return true;
     }
     return accessibilityService.dispatchGesture(
-        buildFallbackClickGesture(rect, eventId), /* callback= */ null, /* handler= */ null);
+        buildFallbackClickGesture(tapRect, eventId), /* callback= */ null, /* handler= */ null);
   }
 
   @VisibleForTesting

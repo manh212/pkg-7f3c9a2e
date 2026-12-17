@@ -52,7 +52,7 @@ internal class DiagnosticStream(files: List<File>) : Closeable {
           return n
         }
       }
-      bounded.bufferedReader(Charsets.UTF_8, 65536).use { reader ->
+      bounded.reader(Charsets.UTF_8).buffered(65536).use { reader ->
         if (skip > 0) reader.readLine()
         while (true) accept(reader.readLine() ?: break)
       }

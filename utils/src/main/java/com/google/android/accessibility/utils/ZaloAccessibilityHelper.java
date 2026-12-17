@@ -94,6 +94,9 @@ public final class ZaloAccessibilityHelper {
   private static final String ID_CHAT_LEFT_RICH_MESSAGE_MC_ROW =
       ID_PREFIX + "chat_left_rich_message_mc_row";
   private static final String ID_CHATLINELIST = ID_PREFIX + "chatlinelist";
+  private static final String ID_VIDEO_VIEW = ID_PREFIX + "video_view";
+  private static final String ID_VIDEO_BTN_PLAY = ID_PREFIX + "video_btn_play";
+  private static final String ID_BTN_JUMP_DOWN = ID_PREFIX + "btn_jump_down";
 
   private static final String ID_BLC_INPUT_EMOJI_TAB = ID_PREFIX + "blc_input_emoji_tab";
   private static final String ID_GOTO_STORE_BTN = ID_PREFIX + "goto_store_btn";
@@ -185,6 +188,26 @@ public final class ZaloAccessibilityHelper {
         && node.getChildCount() == 0;
   }
 
+  public static boolean isVideoNode(@Nullable AccessibilityNodeInfoCompat node) {
+    if (!isZaloNode(node)) {
+      return false;
+    }
+    String id = node.getViewIdResourceName();
+    return ID_VIDEO_VIEW.equals(id) || ID_VIDEO_BTN_PLAY.equals(id);
+  }
+
+  @Nullable
+  public static AccessibilityNodeInfoCompat findVideoPlayButton(
+      @Nullable AccessibilityNodeInfoCompat node) {
+    if (!isZaloNode(node)) {
+      return null;
+    }
+    if (ID_VIDEO_BTN_PLAY.equals(node.getViewIdResourceName())) {
+      return node;
+    }
+    return findDescendantById(node, ID_VIDEO_BTN_PLAY, 0);
+  }
+
   /**
    * Ẩn các icon trang trí, icon con bị trùng tiêu điểm, chấm thông báo thừa, chữ lặp dưới nút cuộc
    * gọi và các khung bọc ngoài không nên dừng tiêu điểm trong Zalo.
@@ -250,7 +273,8 @@ public final class ZaloAccessibilityHelper {
         && (MAIN_TABS.contains(id)
             || ACTION_BAR_ICON_PARENTS.contains(id)
             || ID_REACTION_INFO.equals(id)
-            || ID_BTN_LIKE.equals(id))) {
+            || ID_BTN_LIKE.equals(id)
+            || ID_VIDEO_VIEW.equals(id))) {
       return true;
     }
     return isNotificationFeedButton(node) || resolveProfileMenuLabel(node) != null;
@@ -339,6 +363,17 @@ public final class ZaloAccessibilityHelper {
         case ID_CHAT_CONTACT_IMAGE:
           if (TextUtils.isEmpty(rawDescription)) {
             return "Ảnh đại diện";
+          }
+          break;
+        case ID_VIDEO_VIEW:
+        case ID_VIDEO_BTN_PLAY:
+          if (TextUtils.isEmpty(rawDescription)) {
+            return buildVideoLabel(node);
+          }
+          break;
+        case ID_BTN_JUMP_DOWN:
+          if (TextUtils.isEmpty(rawDescription)) {
+            return "Cuộn xuống tin nhắn mới nhất";
           }
           break;
         case ID_AVATAR:
@@ -447,7 +482,10 @@ public final class ZaloAccessibilityHelper {
           || ID_ANDROID_HOME.equals(id)
           || ID_TV_SEND_MES_OB.equals(id)
           || ID_ACTIONBAR_BTN_TRAILING_2.equals(id)
-          || ID_CHAT_CONTACT_IMAGE.equals(id)) {
+          || ID_CHAT_CONTACT_IMAGE.equals(id)
+          || ID_VIDEO_VIEW.equals(id)
+          || ID_VIDEO_BTN_PLAY.equals(id)
+          || ID_BTN_JUMP_DOWN.equals(id)) {
         return Role.ROLE_BUTTON;
       }
     }
@@ -938,6 +976,14 @@ public final class ZaloAccessibilityHelper {
     return base;
   }
 
+  public static String formatVideoLabel(@Nullable String detailText) {
+    if (detailText == null) {
+      return "Phát video";
+    }
+    String cleaned = sanitizeZaloText(detailText);
+    return cleaned.isEmpty() ? "Phát video" : ("Phát video, " + cleaned);
+  }
+
   /**
    * Trả về {@code 0} cho khối "Trang cá nhân của tôi" (ảnh đại diện / tên / Trạng thái) hoặc
    * {@code 1} cho khối "Danh mục cá nhân" (zCloud, zStyle, My Documents, Dữ liệu trên máy, Ví QR,
@@ -1090,5 +1136,81 @@ public final class ZaloAccessibilityHelper {
       }
     }
     return "Ảnh bìa và tên trang cá nhân";
+  }
+
+  private static String buildVideoLabel(AccessibilityNodeInfoCompat node) {
+    AccessibilityNodeInfoCompat container =
+        ID_VIDEO_VIEW.equals(node.getViewIdResourceName())
+            ? node
+            : findAncestorById(node, ID_VIDEO_VIEW, 4);
+    if (container != null) {
+      String detail = findFirstNonEmptyText(container, 0);
+      if (detail != null) {
+        return formatVideoLabel(detail);
+      }
+    }
+    return "Phát video";
+  }
+
+  @Nullable
+  private static AccessibilityNodeInfoCompat findDescendantById(
+      AccessibilityNodeInfoCompat node, String targetId, int depth) {
+    if (depth > 4) {
+      return null;
+    }
+    for (int i = 0; i < node.getChildCount(); i++) {
+      AccessibilityNodeInfoCompat child = node.getChild(i);
+      if (child == null) {
+        continue;
+      }
+      if (targetId.equals(child.getViewIdResourceName())) {
+        return child;
+      }
+      AccessibilityNodeInfoCompat found = findDescendantById(child, targetId, depth + 1);
+      if (found != null) {
+        return found;
+      }
+    }
+    return null;
+  }
+
+  @Nullable
+  private static AccessibilityNodeInfoCompat findAncestorById(
+      AccessibilityNodeInfoCompat node, String targetId, int maxDepth) {
+    AccessibilityNodeInfoCompat cur = node.getParent();
+    int depth = 0;
+    while (cur != null && depth < maxDepth) {
+      if (targetId.equals(cur.getViewIdResourceName())) {
+        return cur;
+      }
+      cur = cur.getParent();
+      depth++;
+    }
+    return null;
+  }
+
+  @Nullable
+  private static String findFirstNonEmptyText(AccessibilityNodeInfoCompat node, int depth) {
+    if (depth > 3) {
+      return null;
+    }
+    CharSequence own = node.getText();
+    if (!TextUtils.isEmpty(own)) {
+      String cleaned = sanitizeZaloText(own.toString());
+      if (!cleaned.isEmpty()) {
+        return cleaned;
+      }
+    }
+    for (int i = 0; i < node.getChildCount(); i++) {
+      AccessibilityNodeInfoCompat child = node.getChild(i);
+      if (child == null) {
+        continue;
+      }
+      String found = findFirstNonEmptyText(child, depth + 1);
+      if (found != null) {
+        return found;
+      }
+    }
+    return null;
   }
 }
