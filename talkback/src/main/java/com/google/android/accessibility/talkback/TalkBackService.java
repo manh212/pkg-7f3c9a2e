@@ -3908,6 +3908,7 @@ public class TalkBackService extends AccessibilityServiceCompat
           if (!isInteractive) {
             // Android cancels the touch, which ends with no TYPE_TOUCH_INTERACTION_END.
             forgetTouchInteraction("screen off");
+            com.google.android.accessibility.talkback.recognition.ScreenAssistant.stop();
           } else if (singleTapTypingController != null) {
             singleTapTypingController.onScreenInteractive();
           }

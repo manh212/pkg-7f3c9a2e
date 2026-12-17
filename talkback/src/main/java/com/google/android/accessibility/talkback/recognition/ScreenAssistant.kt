@@ -98,6 +98,7 @@ internal object ScreenAssistant {
       .setNegativeButton(android.R.string.cancel, null)
       .setPositiveButton("Bắt đầu") { _, _ ->
         if (TalkBackService.getInstance() === service && active == null && MeridianReaderGate.isEnabled(service)) {
+          LiveRecognition.stopCameraAssistant()
           val session = Session(service)
           active = session
           session.start(key)
@@ -140,7 +141,8 @@ internal object ScreenAssistant {
     }
 
     private fun passwordFocused(type: Int): Boolean {
-      val node = service.findFocus(type) ?: return false
+      val node = try { service.findFocus(type) } catch (_: RuntimeException) { return true }
+      if (node == null) return false
       return try { node.isPassword } finally { node.recycle() }
     }
 

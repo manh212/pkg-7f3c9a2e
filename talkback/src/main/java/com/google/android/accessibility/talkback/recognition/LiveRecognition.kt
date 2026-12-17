@@ -92,6 +92,17 @@ object LiveRecognition {
     }
   }
 
+  internal fun stopCameraAssistant() {
+    val current = activity.get() ?: return
+    if (current.isEnabled(RecognitionMode.CAMERA_ASSISTANT)) current.stopAndFinish()
+  }
+
+  internal fun toggleCameraIfOpen(): Boolean {
+    val current = activity.get() ?: return false
+    if (current.canUseRotor()) current.toggle(RecognitionMode.CAMERA_ASSISTANT)
+    return true
+  }
+
   @JvmStatic fun stop() { activity.get()?.stopAndFinish() }
 
   @JvmStatic fun onGesture(gestureId: Int): Boolean {

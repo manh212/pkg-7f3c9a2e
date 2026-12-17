@@ -55,7 +55,7 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
   private var failureReason = "unavailable"
   /** Whether a phrase was heard that has no final text yet. */
   private var pending = false
-  private val phrases = mutableListOf<String>()
+  private var transcript: String? = null
   private var onDone: ((String?) -> Unit)? = null
   private val complete = Runnable { done(failedResult = false, settling = true) }
 
@@ -141,7 +141,7 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
       onDone = null
       ended = true
       waiting.clear()
-      text = if (failedResult || failed || pending || phrases.isEmpty()) null else phrases.joinToString(" ")
+      text = if (failedResult || failed || pending) null else transcript
       failed = true
     }
     main.removeCallbacksAndMessages(null)
@@ -181,18 +181,11 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
                 .put("model", "models/$MODEL")
                 .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("TEXT")))
                 .put(
-                  "systemInstruction",
-                  JSONObject().put(
-                    "parts",
-                    JSONArray().put(
-                      JSONObject().put(
-                        "text",
-                        "Người dùng nói tiếng Việt có dấu (có thể xen tên ứng dụng hoặc thuật ngữ tiếng Anh như YouTube, Nekogram, Zalo, Telegram, Messenger). Luôn phiên âm chính xác sang tiếng Việt có dấu.",
-                      )
-                    ),
-                  ),
+                  "inputAudioTranscription",
+                  JSONObject().put("mode", "SMART")
+                    .put("languageCodes", JSONArray().put("vi-VN"))
+                    .put("customVocabulary", JSONArray(listOf("Meridian", "YouTube", "Nekogram", "Zalo", "Telegram", "Messenger"))),
                 )
-                .put("inputAudioTranscription", JSONObject().put("mode", "SMART")),
             )
         webSocket.send(setup.toString())
       }
@@ -223,7 +216,7 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
       if (ended || transportClosed) return
       transportClosed = true
       finishing = onDone != null
-      incomplete = pending || phrases.isEmpty()
+      incomplete = pending || transcript == null
       if (!finishing) {
         failureReason = reason
         failed = true
@@ -264,11 +257,11 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
       }
       onSpeechActivity()
     }
-    content.optJSONObject("inputTranscription")?.optString("text")?.trim()?.let { text ->
+    content.optJSONObject("inputTranscription")?.optString("text", "")?.trim()?.let { text ->
       val finishing: Boolean
       synchronized(lock) {
-        if (ended || transportClosed || text.isEmpty()) return
-        mergePhrase(text)
+        if (ended || transportClosed) return
+        transcript = text
         pending = false
         finishing = onDone != null
       }
@@ -281,132 +274,6 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
     }
   }
 
-  private fun mergePhrase(text: String) {
-    val accumulated = phrases.joinToString(" ")
-    when {
-      accumulated.isEmpty() -> phrases.add(text)
-      text == accumulated -> Unit
-      startsWithAtWordBoundary(text, accumulated) ||
-        containsAtWordBoundary(text, accumulated) -> {
-        phrases.clear()
-        phrases.add(text)
-      }
-      startsWithAtWordBoundary(accumulated, text) -> Unit
-      else -> {
-        val previousWords = transcriptWords(accumulated)
-        val incomingWords = transcriptWords(text)
-        when {
-          isRevisedCumulativeTranscript(previousWords, incomingWords) -> {
-            if (incomingWords.size + 2 >= previousWords.size) {
-              phrases.clear()
-              phrases.add(text)
-            }
-            LogUtils.d(
-              TAG,
-              "Revised cumulative transcription: priorWords=%d, incomingWords=%d",
-              previousWords.size,
-              incomingWords.size,
-            )
-          }
-          else -> {
-            val overlap = overlappingWords(previousWords, incomingWords)
-            if (overlap > 0) {
-              if (overlap < incomingWords.size) {
-                phrases.add(text.substring(incomingWords[overlap].start).trim())
-              }
-              LogUtils.d(TAG, "Overlapping transcription: overlapWords=%d", overlap)
-            } else if (phrases.lastOrNull()?.trim() != text) {
-              phrases.add(text)
-            }
-          }
-        }
-      }
-    }
-  }
-
-  private data class TranscriptWord(val value: String, val start: Int)
-
-  private fun transcriptWords(text: String): List<TranscriptWord> =
-    TRANSCRIPT_WORD.findAll(text)
-      .map { TranscriptWord(it.value.lowercase(java.util.Locale.ROOT), it.range.first) }
-      .toList()
-
-  private fun isRevisedCumulativeTranscript(
-    previous: List<TranscriptWord>,
-    incoming: List<TranscriptWord>,
-  ): Boolean {
-    val checkedWords = minOf(previous.size, incoming.size, MAX_REVISED_PREFIX_WORDS)
-    return checkedWords >= MIN_REVISED_WORDS &&
-      wordEditDistance(previous, 0, incoming, 0, checkedWords) <=
-        maxOf(1, checkedWords / 8)
-  }
-
-  private fun overlappingWords(
-    previous: List<TranscriptWord>,
-    incoming: List<TranscriptWord>,
-  ): Int {
-    val maximum = minOf(previous.size, incoming.size, MAX_OVERLAP_WORDS)
-    for (count in maximum downTo MIN_OVERLAP_WORDS) {
-      val previousStart = previous.size - count
-      if ((0 until count).all { previous[previousStart + it].value == incoming[it].value }) {
-        return count
-      }
-      if (count >= MIN_REVISED_WORDS &&
-        wordEditDistance(previous, previousStart, incoming, 0, count) <=
-          maxOf(1, count / 12)) {
-        return count
-      }
-    }
-    return 0
-  }
-
-  private fun wordEditDistance(
-    previous: List<TranscriptWord>,
-    previousStart: Int,
-    incoming: List<TranscriptWord>,
-    incomingStart: Int,
-    count: Int,
-  ): Int {
-    var prior = IntArray(count + 1) { it }
-    for (row in 1..count) {
-      val current = IntArray(count + 1)
-      current[0] = row
-      for (column in 1..count) {
-        val substitution =
-          if (previous[previousStart + row - 1].value ==
-              incoming[incomingStart + column - 1].value) 0 else 1
-        current[column] = minOf(
-          prior[column] + 1,
-          current[column - 1] + 1,
-          prior[column - 1] + substitution,
-        )
-      }
-      prior = current
-    }
-    return prior[count]
-  }
-
-  /** Whether [text] starts with [prefix] at a word boundary (end of text or a non-letter). */
-  private fun startsWithAtWordBoundary(text: String, prefix: String): Boolean {
-    if (!text.startsWith(prefix)) return false
-    if (text.length == prefix.length) return true
-    return !text[prefix.length].isLetterOrDigit()
-  }
-
-  /** Whether [text] contains [part] with a word boundary on both sides of the match. */
-  private fun containsAtWordBoundary(text: String, part: String): Boolean {
-    var from = 0
-    while (true) {
-      val index = text.indexOf(part, from)
-      if (index < 0) return false
-      val beforeOk = index == 0 || !text[index - 1].isLetterOrDigit()
-      val after = index + part.length
-      val afterOk = after == text.length || !text[after].isLetterOrDigit()
-      if (beforeOk && afterOk) return true
-      from = index + 1
-    }
-  }
-
   private companion object {
     const val TAG = "RamblerLive"
     const val MODEL = "gemini-transcribe-live-1"
@@ -415,11 +282,6 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
         "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
     const val API_KEY_HEADER = "x-goog-api-key"
     const val NORMAL_CLOSURE = 1000
-    const val MIN_OVERLAP_WORDS = 4
-    const val MIN_REVISED_WORDS = 8
-    const val MAX_OVERLAP_WORDS = 64
-    const val MAX_REVISED_PREFIX_WORDS = 32
-    val TRANSCRIPT_WORD = Regex("[\\p{L}\\p{N}]+")
     /** Fifty seconds of audio. */
     const val MAX_WAITING_CHUNKS = 500
     /** How long to wait for the last phrase after the end of the audio. */

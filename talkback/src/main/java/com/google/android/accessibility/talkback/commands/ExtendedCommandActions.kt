@@ -174,6 +174,8 @@ object ExtendedCommandActions {
     parseLiveRecognitionMode(action)?.let { mode ->
       if (!mode.isAvailable(context)) return false
       if (!MeridianReaderGate.check(context)) return true
+      if (mode == RecognitionMode.CAMERA_ASSISTANT &&
+        com.google.android.accessibility.talkback.recognition.LiveRecognition.toggleCameraIfOpen()) return true
       val intent =
         Intent(context, LiveRecognitionActivity::class.java).apply {
           putExtra(LiveRecognitionActivity.EXTRA_MODE, mode.name)

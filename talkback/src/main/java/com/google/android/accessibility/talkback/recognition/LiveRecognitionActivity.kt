@@ -624,13 +624,19 @@ class LiveRecognitionActivity : ComponentActivity() {
     // Nothing leaves the phone with on-device AI.
     if (backend == AiBackend.ON_DEVICE) return true
     val host = if (backend == AiBackend.SERVICE) AiService.host(prefs) else null
-    val consent = if (host == null) CLOUD_CONSENT_PREF else SERVICE_CONSENT_PREF + host
+    val consent = when {
+      mode == RecognitionMode.CAMERA_ASSISTANT -> "pref_camera_assistant_consent"
+      host == null -> CLOUD_CONSENT_PREF
+      else -> SERVICE_CONSENT_PREF + host
+    }
     if (prefs.getBoolean(consent, false)) return true
     dialogOpen = true
     AlertDialog.Builder(this)
       .setTitle(if (host == null) getString(R.string.live_recognition_cloud_title)
         else getString(R.string.live_recognition_service_title, host))
-      .setMessage(if (host == null) getString(R.string.live_recognition_cloud_message)
+      .setMessage(if (mode == RecognitionMode.CAMERA_ASSISTANT)
+        "Trợ lý gửi ảnh camera khi cảnh thay đổi đến Gemini để mô tả bằng tiếng Việt, không thu micro. Rời màn hình này hoặc dùng lại lệnh để dừng."
+        else if (host == null) getString(R.string.live_recognition_cloud_message)
         else getString(R.string.live_recognition_service_message, host))
       .setNegativeButton(android.R.string.cancel, null)
       .setPositiveButton(R.string.live_recognition_send) { _, _ ->

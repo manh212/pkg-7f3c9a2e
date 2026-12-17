@@ -49,7 +49,7 @@ class RamblerLiveTest {
      * the last is sent after the end of the audio, when [answerAtEnd]. Defaults to the two
      * distinct phrases of the original test.
      */
-    private val transcriptions: List<String> = listOf("Hello there.", " How are you? "),
+    private val transcriptions: List<String> = listOf("Hello there.", " Hello there. How are you? "),
   ) : AutoCloseable {
     private val server = ServerSocket(0)
     val headers = mutableMapOf<String, String>()
@@ -82,7 +82,8 @@ class RamblerLiveTest {
                   message.optJSONObject("realtimeInput")?.has("audioStreamEnd") == true && answerAtEnd ->
                     send(
                       output,
-                      """{"serverContent":{"inputTranscription":{"text":${JSONObject.quote(transcriptions.last())}}}}""",
+                      if (transcriptions.last().isEmpty()) """{"serverContent":{"inputTranscription":{}}}"""
+                      else """{"serverContent":{"inputTranscription":{"text":${JSONObject.quote(transcriptions.last())}}}}""",
                     )
                 }
               }
@@ -176,7 +177,7 @@ class RamblerLiveTest {
   }
 
   @Test
-  fun phrasesFromTheSessionAreJoinedAfterTheEndOfTheAudio() {
+  fun lastSmartResultIsReturnedAtTheEndOfTheAudio() {
     FakeLiveApi().use { api ->
       val live = RamblerLive("key", api.url)
       live.start()
@@ -193,7 +194,10 @@ class RamblerLiveTest {
       assertEquals("key", api.headers["x-goog-api-key"])
       val setup = api.messages[0].getJSONObject("setup")
       assertEquals("models/gemini-transcribe-live-1", setup.getString("model"))
-      assertEquals("SMART", setup.getJSONObject("inputAudioTranscription").getString("mode"))
+      val config = setup.getJSONObject("inputAudioTranscription")
+      assertEquals("SMART", config.getString("mode"))
+      assertEquals("vi-VN", config.getJSONArray("languageCodes").getString(0))
+      assertTrue(config.getJSONArray("customVocabulary").toString().contains("Meridian"))
       val audio = api.messages[1].getJSONObject("realtimeInput").getJSONObject("audio")
       assertEquals("audio/pcm;rate=16000", audio.getString("mimeType"))
       assertTrue(audio.getString("data").isNotEmpty())
@@ -256,7 +260,8 @@ class RamblerLiveTest {
           "Công việc của em dạo này thế nào?",
           "Công việc của em dạo này thế nào? Vẫn làm ở chỗ cũ chứ hay là chuyển chỗ mới rồi?",
           "Công việc của em dạo này thế nào? Vẫn làm ở chỗ cũ chứ hay là chuyển chỗ mới rồi?",
-          "Mà mức lương giờ có cao hơn trước không hay là vẫn như vậy?",
+          "Công việc của em dạo này thế nào? Vẫn làm ở chỗ cũ chứ hay là chuyển chỗ mới rồi? " +
+            "Mà mức lương giờ có cao hơn trước không hay là vẫn như vậy?",
         )
       ),
     )
@@ -282,14 +287,14 @@ class RamblerLiveTest {
   fun exactDuplicateTranscriptionIsSkipped() {
     assertEquals(
       "Hello there. How are you?",
-      transcribe(listOf("Hello there.", "Hello there.", " How are you? ")),
+      transcribe(listOf("Hello there.", "Hello there. How are you?", " Hello there. How are you? ")),
     )
   }
 
   @Test
-  fun subsetTranscriptionIsSkipped() {
+  fun deletingLastSentenceReplacesPreviousResult() {
     assertEquals(
-      "Hello there. How are you?",
+      "Hello there.",
       transcribe(listOf("Hello there. How are you?", "Hello there.")),
     )
   }
@@ -303,9 +308,8 @@ class RamblerLiveTest {
   }
 
   @Test
-  fun sameLettersWithoutAWordBoundaryAreNotMerged() {
-    // "catch" starts with the letters of "cat" but is a different word.
-    assertEquals("cat catch the ball", transcribe(listOf("cat", "catch the ball")))
+  fun replacingOneWordDoesNotKeepItsEarlierPrefix() {
+    assertEquals("catch the ball", transcribe(listOf("cat", "catch the ball")))
   }
 
   @Test
@@ -319,20 +323,19 @@ class RamblerLiveTest {
   }
 
   @Test
-  fun staleShortenedCumulativeTranscriptIsIgnored() {
+  fun spokenCorrectionCanShortenTheWholeTranscript() {
     val full =
       "Mọi thứ trên đời cuộc sống này đều có thể xảy ra một cách không hoàn hảo và thực tế. " +
         "Nhưng hôm nay chúng ta cần thảo luận thêm."
-    val stale =
+    val shortened =
       "Mọi thứ trên đời cuộc sống này đều có thể xảy ra một cách hoàn hảo và thực tế."
-    assertEquals(full, transcribe(listOf(full, stale)))
+    assertEquals(shortened, transcribe(listOf(full, shortened)))
   }
 
   @Test
-  fun overlappingPhrasesAreJoinedWithoutRepeatingTheSharedWords() {
+  fun overlappingRewriteDiscardsTheOldPrefix() {
     assertEquals(
-      "Đầu tiên chúng ta cần bàn về những ý tưởng và các giải pháp của dự án. " +
-        "Sau đó sẽ tiến hành thử nghiệm.",
+      "những ý tưởng và các giải pháp của dự án. Sau đó sẽ tiến hành thử nghiệm.",
       transcribe(
         listOf(
           "Đầu tiên chúng ta cần bàn về những ý tưởng và các giải pháp của dự án.",
@@ -344,10 +347,9 @@ class RamblerLiveTest {
 
 
   @Test
-  fun overlappingPhrasesWithOneRevisedWordDoNotDuplicateTheSharedText() {
+  fun overlappingRewriteUsesCorrectedWord() {
     assertEquals(
-      "Đầu tiên chúng ta cần bàn về những ý tưởng và các giải pháp của dự án. " +
-        "Sau đó sẽ tiến hành thử nghiệm.",
+      "những ý tưởng và một giải pháp của dự án. Sau đó sẽ tiến hành thử nghiệm.",
       transcribe(
         listOf(
           "Đầu tiên chúng ta cần bàn về những ý tưởng và các giải pháp của dự án.",
@@ -366,10 +368,15 @@ class RamblerLiveTest {
   }
 
   @Test
-  fun unrelatedPhrasesWithSimilarBeginningsRemainSeparate() {
+  fun rewriteWithSimilarBeginningReplacesEarlierSentence() {
     val first = "Hôm nay chúng ta hãy tìm hiểu những thông tin về thời tiết trong tuần tới."
     val next = "Hôm nay chúng ta hãy cùng thử một tính năng hoàn toàn khác trên điện thoại."
-    assertEquals("$first $next", transcribe(listOf(first, next)))
+    assertEquals(next, transcribe(listOf(first, next)))
+  }
+
+  @Test
+  fun deletingTheWholeDictationDoesNotRestoreEarlierText() {
+    assertEquals("", transcribe(listOf("Xin chào", "")))
   }
 
   @Test
