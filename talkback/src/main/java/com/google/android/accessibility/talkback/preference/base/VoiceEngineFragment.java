@@ -31,12 +31,33 @@ import com.google.android.accessibility.utils.PreferenceSettingsUtils;
 import com.google.android.accessibility.utils.SettingsUtils;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech;
+import com.google.android.accessibility.utils.output.InternalAiTts;
 import java.util.List;
 
 /** The voice sub-screen holding the reader, the speech stream and the system TTS settings. */
 public class VoiceEngineFragment extends TalkBackPreferenceFragment {
 
   private SharedPreferences prefs;
+  private ListPreference enginePrefRef;
+  private ListPreference aiQualityPrefRef;
+  private int lastAiDownloadMilestone = -1;
+  private final InternalAiTts.DownloadListener aiDownloadListener =
+      (statusText, percent, ready, failed) -> {
+        if (!isAdded()) return;
+        updateAiEngineSummary(statusText, ready, failed);
+        android.view.View root = getView();
+        if (root == null || statusText == null) return;
+        if (ready || failed) {
+          lastAiDownloadMilestone = -1;
+          root.announceForAccessibility(statusText);
+        } else if (percent >= 0) {
+          int milestone = (percent / 25) * 25;
+          if (milestone != lastAiDownloadMilestone) {
+            lastAiDownloadMilestone = milestone;
+            root.announceForAccessibility(statusText);
+          }
+        }
+      };
 
   private final OnSharedPreferenceChangeListener sharedPreferenceChangeListener =
       (sharedPrefs, key) -> {
@@ -69,13 +90,30 @@ public class VoiceEngineFragment extends TalkBackPreferenceFragment {
   public void onResume() {
     super.onResume();
     prefs.registerOnSharedPreferenceChangeListener(sharedPreferenceChangeListener);
+    InternalAiTts.addDownloadListener(requireContext(), aiDownloadListener);
     updateSpeechStreamValue();
+    updateAiEngineSummary(
+        InternalAiTts.getDownloadStatusText(requireContext()),
+        InternalAiTts.isTtsModelReady(requireContext()),
+        false);
   }
 
   @Override
   public void onPause() {
     super.onPause();
     prefs.unregisterOnSharedPreferenceChangeListener(sharedPreferenceChangeListener);
+    InternalAiTts.removeDownloadListener(aiDownloadListener);
+  }
+
+  private void updateAiEngineSummary(String statusText, boolean ready, boolean failed) {
+    if (enginePrefRef == null) return;
+    if (!InternalAiTts.isAiEngine(enginePrefRef.getValue())) return;
+    if (!ready && statusText != null && !statusText.isEmpty()) {
+      enginePrefRef.setSummary(
+          InternalAiTts.getDisplayName(requireContext()) + " · " + statusText);
+    } else {
+      enginePrefRef.setSummary(InternalAiTts.getDisplayName(requireContext()));
+    }
   }
 
   /**
@@ -106,11 +144,66 @@ public class VoiceEngineFragment extends TalkBackPreferenceFragment {
     enginePref.setEntries(entries);
     enginePref.setEntryValues(values);
 
-    enginePref.setSummaryProvider(
-        preference -> {
-          CharSequence entry = ((ListPreference) preference).getEntry();
-          return (entry == null) ? entries[0] : entry;
+    enginePrefRef = enginePref;
+    enginePref.setOnPreferenceChangeListener(
+        (preference, newValue) -> {
+          String chosen = String.valueOf(newValue);
+          boolean isAi = InternalAiTts.isAiEngine(chosen);
+          if (aiQualityPrefRef != null) {
+            aiQualityPrefRef.setVisible(isAi);
+          }
+          if (isAi) {
+            lastAiDownloadMilestone = -1;
+            InternalAiTts.ensureTtsModelDownloading(context);
+            String status = InternalAiTts.getDownloadStatusText(context);
+            if (status != null) {
+              enginePref.setSummary(InternalAiTts.getDisplayName(context) + " · " + status);
+            } else {
+              enginePref.setSummary(InternalAiTts.getDisplayName(context));
+            }
+          } else {
+            CharSequence label = entries[0];
+            for (int i = 0; i < values.length; i++) {
+              if (String.valueOf(values[i]).equals(chosen)) {
+                label = entries[i];
+                break;
+              }
+            }
+            enginePref.setSummary(label);
+          }
+          return true;
         });
+    CharSequence initialEntry = enginePref.getEntry();
+    enginePref.setSummary(initialEntry == null ? entries[0] : initialEntry);
+
+    ListPreference qualityPref = new ListPreference(context);
+    qualityPref.setKey(InternalAiTts.PREF_AI_QUALITY);
+    qualityPref.setTitle(R.string.ai_tts_quality_title);
+    qualityPref.setDialogTitle(R.string.ai_tts_quality_title);
+    qualityPref.setEntries(new CharSequence[] {
+        getString(R.string.ai_tts_quality_low),
+        getString(R.string.ai_tts_quality_medium),
+        getString(R.string.ai_tts_quality_high)
+    });
+    qualityPref.setEntryValues(new CharSequence[] {
+        String.valueOf(InternalAiTts.QUALITY_LOW),
+        String.valueOf(InternalAiTts.QUALITY_MEDIUM),
+        String.valueOf(InternalAiTts.QUALITY_HIGH)
+    });
+    qualityPref.setValue(String.valueOf(InternalAiTts.getGlobalQuality(context)));
+    qualityPref.setSummary("%s");
+    qualityPref.setIconSpaceReserved(false);
+    qualityPref.setOrder(enginePref.getOrder() + 1);
+    qualityPref.setVisible(InternalAiTts.isAiEngine(enginePref.getValue()));
+    qualityPref.setOnPreferenceChangeListener(
+        (pref, newVal) -> {
+          try {
+            InternalAiTts.setGlobalQuality(context, Integer.parseInt(String.valueOf(newVal)));
+          } catch (NumberFormatException ignored) {}
+          return true;
+        });
+    aiQualityPrefRef = qualityPref;
+    getPreferenceScreen().addPreference(qualityPref);
   }
 
   private void setUpSystemTtsSettingsPreference() {

@@ -32,6 +32,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech
+import com.google.android.accessibility.utils.output.InternalAiTts
 import com.google.android.accessibility.utils.output.VoiceProfiles.VoiceProfile
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.util.Locale
@@ -135,10 +136,21 @@ class NotificationVoice(
     }
   }
 
+  private fun isUsingAi(): Boolean = InternalAiTts.isAiEngine(profile?.engine)
+
   private fun connect() {
     // A connection starting already takes the pending requests when it's ready.
-    if (tts != null) return
     val profile = profile ?: return
+    if (InternalAiTts.isAiEngine(profile.engine)) {
+      InternalAiTts.ensureTtsModelDownloading(context)
+      ready = true
+      val waiting = pending.toList()
+      pending.clear()
+      waiting.forEach { speakNow(it) }
+      releaseWhenIdle()
+      return
+    }
+    if (tts != null) return
     LogUtils.d(TAG, "Connecting %s", profile.engine)
     ready = false
     var connection: TextToSpeech? = null
@@ -164,6 +176,7 @@ class NotificationVoice(
     unstarted.clear()
     speaking.clear()
     syncSpeechState()
+    if (isUsingAi()) InternalAiTts.stop()
     runCatching { tts?.shutdown() }
     tts = null
     ready = false
@@ -301,7 +314,7 @@ class NotificationVoice(
   private fun checkStarted() {
     if (unstarted.isEmpty() || speaking.isNotEmpty()) return
     val waited = SystemClock.uptimeMillis() - waitingSince
-    val busy = runCatching { tts?.isSpeaking }.getOrNull() == true
+    val busy = if (isUsingAi()) InternalAiTts.isSpeaking() else runCatching { tts?.isSpeaking }.getOrNull() == true
     if (busy && waited < BUSY_START_TIMEOUT_MS) {
       handler.postDelayed(startTimeout, START_TIMEOUT_MS)
       return
@@ -328,7 +341,7 @@ class NotificationVoice(
   private fun checkSpeaking() {
     if (speaking.isEmpty()) return
     val now = SystemClock.uptimeMillis()
-    if (runCatching { tts?.isSpeaking }.getOrNull() == true) {
+    if (if (isUsingAi()) InternalAiTts.isSpeaking() else runCatching { tts?.isSpeaking }.getOrNull() == true) {
       quietSince = 0L
     } else if (quietSince == 0L) {
       quietSince = now
@@ -471,8 +484,54 @@ class NotificationVoice(
       if (tts == null) connect()
       return
     }
-    val tts = tts
     val profile = profile
+    if (profile != null && InternalAiTts.isAiEngine(profile.engine)) {
+      val resolver = context.contentResolver
+      val defaultRate = Settings.Secure.getInt(resolver, Settings.Secure.TTS_DEFAULT_RATE, 100) / 100f
+      val defaultPitch = Settings.Secure.getInt(resolver, Settings.Secure.TTS_DEFAULT_PITCH, 100) / 100f
+      val minVolume = context.resources.getInteger(R.integer.pref_speech_volume_min)
+      val volume = maxOf(profile.volume, minVolume) / 100f
+      val stream = audioStream ?: FailoverTextToSpeech.audioStreamForValue(
+        FailoverTextToSpeech.chosenSpeechStream(SharedPreferencesUtils.getSharedPreferences(context)))
+      request.listener?.let { listeners[request.id] = it }
+      unstarted[request.id] = request
+      syncSpeechState()
+      val text = request.text.let { if (it.length > MAX_LENGTH) it.subSequence(0, MAX_LENGTH) else it }
+      InternalAiTts.speak(
+        context,
+        text.toString(),
+        profile.voice,
+        (profile.rate * defaultRate).coerceIn(0.5f, 3.0f),
+        (profile.pitch * defaultPitch).coerceIn(0.8f, 1.25f),
+        volume.coerceIn(0f, 1f),
+        stream,
+        request.flush,
+        request.id,
+        object : InternalAiTts.UtteranceCallback {
+          override fun onStart(utteranceId: String?) {
+            handler.post {
+              unstarted.remove(request.id)
+              speaking += request.id
+              handler.removeCallbacks(startTimeout)
+              watchSpeaking()
+              listeners[request.id]?.onStart()
+            }
+          }
+
+          override fun onDone(utteranceId: String?, success: Boolean) {
+            handler.post {
+              unstarted.remove(request.id)
+              speaking.remove(request.id)
+              listeners.remove(request.id)?.onDone(success)
+              watchStart()
+              releaseWhenIdle()
+            }
+          }
+        },
+      )
+      return
+    }
+    val tts = tts
     LogUtils.d(TAG, "Saying %s with %s", request.id, profile?.engine)
     if (tts == null || profile == null) {
       request.listener?.onDone(false)
@@ -549,7 +608,7 @@ class NotificationVoice(
       it.listener?.onDone(false)
     }
     handler.removeCallbacks(startTimeout)
-    if (ready) runCatching { tts?.stop() }
+    if (isUsingAi()) InternalAiTts.stop() else if (ready) runCatching { tts?.stop() }
     releaseWhenIdle()
   }
 
@@ -580,7 +639,7 @@ class NotificationVoice(
         .map { Request("notification_${nextId++}", it.text, false, it.locale, it.listener) }
     (unstarted.keys.toList() + id).forEach(::forget)
     handler.removeCallbacks(startTimeout)
-    if (ready) runCatching { tts?.stop() }
+    if (isUsingAi()) InternalAiTts.stop() else if (ready) runCatching { tts?.stop() }
     listener.onDone(false)
     again.forEach(::speakNow)
     releaseWhenIdle()

@@ -39,6 +39,7 @@ import com.google.android.accessibility.talkback.speech.VoiceProfileNames;
 import com.google.android.accessibility.utils.FormFactorUtils;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech;
+import com.google.android.accessibility.utils.output.InternalAiTts;
 import com.google.android.accessibility.utils.output.SpeechCompressor;
 import com.google.android.accessibility.utils.output.SpeechEqualizer;
 import com.google.android.accessibility.utils.output.VoiceProfiles;
@@ -86,6 +87,30 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   private @Nullable List<Voice> voices;
 
   private @Nullable ListPreference languagePref;
+  private @Nullable Preference cloneVoicePref;
+  private @Nullable ListPreference enginePrefRef;
+  private @Nullable ListPreference aiQualityPref;
+  private String activeEngineForVoices = "";
+  private int lastAiDownloadMilestone = -1;
+  private final InternalAiTts.DownloadListener aiDownloadListener =
+      (statusText, percent, ready, failed) -> {
+        if (!isAdded()) return;
+        updateAiEngineProgressSummary(statusText, ready);
+        android.view.View root = getView();
+        if (root == null || statusText == null || !InternalAiTts.isAiEngine(activeEngineForVoices)) {
+          return;
+        }
+        if (ready || failed) {
+          lastAiDownloadMilestone = -1;
+          root.announceForAccessibility(statusText);
+        } else if (percent >= 0) {
+          int milestone = (percent / 25) * 25;
+          if (milestone != lastAiDownloadMilestone) {
+            lastAiDownloadMilestone = milestone;
+            root.announceForAccessibility(statusText);
+          }
+        }
+      };
   private @Nullable ListPreference voicePref;
   private String defaultEngine = "";
   private @Nullable Preference moveUp;
@@ -182,6 +207,51 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
             return false;
           });
     }
+    aiQualityPref = addList(
+        context,
+        screen,
+        isDefault()
+            ? InternalAiTts.PREF_AI_QUALITY
+            : VoiceProfiles.key(id, InternalAiTts.PROFILE_FIELD_AI_QUALITY),
+        R.string.ai_tts_quality_title);
+    aiQualityPref.setPersistent(false);
+    aiQualityPref.setEntries(new CharSequence[] {
+        getString(R.string.ai_tts_quality_low),
+        getString(R.string.ai_tts_quality_medium),
+        getString(R.string.ai_tts_quality_high)
+    });
+    aiQualityPref.setEntryValues(new CharSequence[] {
+        String.valueOf(InternalAiTts.QUALITY_LOW),
+        String.valueOf(InternalAiTts.QUALITY_MEDIUM),
+        String.valueOf(InternalAiTts.QUALITY_HIGH)
+    });
+    aiQualityPref.setValue(
+        String.valueOf(InternalAiTts.getProfileQuality(prefs, isDefault() ? null : id)));
+    aiQualityPref.setVisible(false);
+    aiQualityPref.setOnPreferenceChangeListener(
+        (preference, newValue) -> {
+          try {
+            int q = Integer.parseInt(String.valueOf(newValue));
+            InternalAiTts.setProfileQuality(prefs, isDefault() ? null : id, q);
+            aiQualityPref.setValue(String.valueOf(InternalAiTts.clampQuality(q)));
+          } catch (NumberFormatException ignored) {}
+          return false;
+        });
+
+    cloneVoicePref = new AccessibilitySuitePreference(context);
+    cloneVoicePref.setKey("ai_voice_clone_action");
+    cloneVoicePref.setTitle(R.string.ai_tts_clone_title);
+    cloneVoicePref.setSummary(R.string.ai_tts_clone_summary);
+    cloneVoicePref.setPersistent(false);
+    cloneVoicePref.setIconSpaceReserved(false);
+    cloneVoicePref.setVisible(false);
+    cloneVoicePref.setOnPreferenceClickListener(
+        preference -> {
+          InternalAiTts.openCloneVoice(requireContext());
+          return true;
+        });
+    screen.addPreference(cloneVoicePref);
+
     ListPreference stream = addList(
         context,
         screen,
@@ -283,6 +353,28 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     prefs.registerOnSharedPreferenceChangeListener(prefsListener);
     updateSeekBars();
     updateEqualizerSummary();
+    InternalAiTts.addDownloadListener(requireContext(), aiDownloadListener);
+    if (InternalAiTts.isAiEngine(activeEngineForVoices)) {
+      voices = new ArrayList<>(InternalAiTts.getVoices(requireContext()));
+      updateVoiceLists(profile().language());
+      updateAiEngineProgressSummary(
+          InternalAiTts.getDownloadStatusText(requireContext()),
+          InternalAiTts.isTtsModelReady(requireContext()));
+    }
+  }
+
+  private void updateAiEngineProgressSummary(@Nullable String statusText, boolean ready) {
+    if (enginePrefRef == null) return;
+    if (!InternalAiTts.isAiEngine(activeEngineForVoices)) {
+      enginePrefRef.setSummary("%s");
+      return;
+    }
+    if (!ready && statusText != null && !statusText.isEmpty()) {
+      enginePrefRef.setSummary(
+          InternalAiTts.getDisplayName(requireContext()) + " · " + statusText);
+    } else {
+      enginePrefRef.setSummary("%s");
+    }
   }
 
   private void updateEqualizerSummary() {
@@ -293,6 +385,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
 
   @Override
   public void onPause() {
+    InternalAiTts.removeDownloadListener(aiDownloadListener);
     super.onPause();
     prefs.unregisterOnSharedPreferenceChangeListener(prefsListener);
   }
@@ -409,6 +502,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     }
     ListPreference enginePref =
         addList(context, screen, settingKey(VoiceProfiles.ENGINE), R.string.title_pref_tts_engine);
+    enginePrefRef = enginePref;
     enginePref.setEntries(entries.toArray(new CharSequence[0]));
     enginePref.setEntryValues(values.toArray(new CharSequence[0]));
     enginePref.setSummary("%s");
@@ -532,9 +626,32 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   /** Starts {@code engine} to list its voices, which fill the language and voice lists. */
   private void loadVoices(String engine) {
     shutDownTts();
+    activeEngineForVoices = (engine == null) ? "" : engine;
+    boolean isAi = InternalAiTts.isAiEngine(activeEngineForVoices);
+    if (aiQualityPref != null) {
+      aiQualityPref.setVisible(isAi);
+      if (isAi) {
+        aiQualityPref.setValue(
+            String.valueOf(InternalAiTts.getProfileQuality(prefs, isDefault() ? null : id)));
+      }
+    }
+    if (cloneVoicePref != null) {
+      cloneVoicePref.setVisible(isAi);
+    }
+    if (isAi) {
+      lastAiDownloadMilestone = -1;
+      InternalAiTts.ensureTtsModelDownloading(requireContext());
+      updateAiEngineProgressSummary(
+          InternalAiTts.getDownloadStatusText(requireContext()),
+          InternalAiTts.isTtsModelReady(requireContext()));
+      voices = new ArrayList<>(InternalAiTts.getVoices(requireContext()));
+      updateVoiceLists(profile().language());
+      return;
+    }
+    updateAiEngineProgressSummary(null, true);
     voices = null;
     updateVoiceLists(profile().language());
-    if (engine.isEmpty()) {
+    if (activeEngineForVoices.isEmpty()) {
       return;
     }
     int generation = ++ttsGeneration;
@@ -667,17 +784,23 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     String effectiveLanguage = (languagePref == null) ? "" : language;
     Map<String, String> names = new LinkedHashMap<>();
     names.put("", getString(R.string.voice_profile_engine_default));
+    boolean isAi = InternalAiTts.isAiEngine(activeEngineForVoices);
     for (Voice voice : voices) {
       String tag = voice.getLocale().toLanguageTag();
+      String displayName = isAi
+          ? InternalAiTts.getVoiceDisplayLabel(requireContext(), voice.getName())
+          : voice.getName();
       if (effectiveLanguage.isEmpty()) {
         names.put(
             voice.getName(),
-            getString(
-                R.string.voice_profile_voice_in_language,
-                voice.getName(),
-                voice.getLocale().getDisplayName()));
+            isAi
+                ? displayName
+                : getString(
+                    R.string.voice_profile_voice_in_language,
+                    displayName,
+                    voice.getLocale().getDisplayName()));
       } else if (tag.equals(effectiveLanguage)) {
-        names.put(voice.getName(), voice.getName());
+        names.put(voice.getName(), displayName);
       }
     }
     String currentVoice =

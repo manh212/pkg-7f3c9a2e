@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="ai_tts_engine_name">AI Voice</string>
+  <string name="ai_tts_downloading_model">Downloading voice data (%1$d%%)…</string>
+  <string name="ai_tts_download_ready">Voice data is ready.</string>
+  <string name="ai_tts_download_failed">Could not download voice data: %1$s</string>
+  <string name="ai_tts_quality_title">Voice quality</string>
+  <string name="ai_tts_quality_low">Low (fastest)</string>
+  <string name="ai_tts_quality_medium">Medium (balanced)</string>
+  <string name="ai_tts_quality_high">High (smoothest)</string>
+  <string name="ai_tts_clone_title">Manage cloned voices</string>
+  <string name="ai_tts_clone_summary">Clone, preview, rename, or delete custom voices</string>
+  <string name="ai_tts_clone_pick_audio">Choose audio file</string>
+  <string name="ai_tts_clone_record_start">Record voice</string>
+  <string name="ai_tts_clone_record_stop">Stop recording (%1$ds)</string>
+  <string name="ai_tts_clone_recording">Recording… Speak naturally for at least 5 seconds, then tap Stop.</string>
+  <string name="ai_tts_clone_record_permission_denied">Microphone permission is required to record.</string>
+  <string name="ai_tts_clone_record_failed">Could not start microphone recording.</string>
+  <string name="ai_tts_clone_empty">No cloned voices yet.</string>
+  <string name="ai_tts_clone_list_heading">Cloned voices</string>
+  <string name="ai_tts_clone_preview_label">Preview text</string>
+  <string name="ai_tts_clone_preview_default">Xin chào, đây là giọng nói bạn vừa nhân bản.</string>
+  <string name="ai_tts_clone_preview_play">Preview</string>
+  <string name="ai_tts_clone_preview_stop">Stop preview</string>
+  <string name="ai_tts_clone_rename">Rename voice</string>
+  <string name="ai_tts_clone_delete">Delete voice</string>
+  <string name="ai_tts_clone_delete_confirm">Delete cloned voice \"%1$s\"?</string>
+  <string name="ai_tts_clone_renamed">Renamed voice to %1$s.</string>
+  <string name="ai_tts_clone_deleted">Deleted voice %1$s.</string>
+  <string name="ai_tts_clone_name_label">Voice name</string>
+  <string name="ai_tts_clone_save">Save voice</string>
+  <string name="ai_tts_clone_downloading">Downloading voice data (%1$d%%)…</string>
+  <string name="ai_tts_clone_ready">Voice data is ready.</string>
+  <string name="ai_tts_clone_processing">Filtering noise and processing audio…</string>
+  <string name="ai_tts_clone_processed">Done. You can preview, enter a name, and tap Save voice.</string>
+  <string name="ai_tts_clone_saved">Saved and selected voice %1$s.</string>
+</resources>

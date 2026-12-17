@@ -843,16 +843,25 @@ public class FailoverTextToSpeech {
    * @return The localized name of the current engine.
    */
   public @Nullable CharSequence getEngineLabel() {
+    if (InternalAiTts.isAiEngine(ttsEngine)) {
+      return InternalAiTts.getDisplayName(context);
+    }
     return TextToSpeechUtils.getLabelForEngine(context, ttsEngine);
   }
 
   public static List<String> getInstalledTtsEngines(PackageManager pm) {
     List<String> engines = new ArrayList<>();
     TextToSpeechUtils.reloadInstalledTtsEngines(pm, engines);
+    if (InternalAiTts.isRegistered() && !engines.contains(InternalAiTts.ENGINE_ID)) {
+      engines.add(InternalAiTts.ENGINE_ID);
+    }
     return engines;
   }
 
   public static String getEngineDisplayName(Context context, String enginePackage) {
+    if (InternalAiTts.isAiEngine(enginePackage)) {
+      return InternalAiTts.getDisplayName(context);
+    }
     CharSequence label = TextToSpeechUtils.getLabelForEngine(context, enginePackage);
     return (label == null) ? enginePackage : label.toString();
   }
@@ -1144,10 +1153,45 @@ public class FailoverTextToSpeech {
       boolean preventDeviceSleep,
       boolean flush,
       EventId eventId) {
+    VoiceProfile directProfile = VoiceProfiles.read(
+        SharedPreferencesUtils.getSharedPreferences(context), id);
+    if (InternalAiTts.isAiEngine(engineToUse(directProfile.engine()))) {
+      InternalAiTts.ensureTtsModelDownloading(context);
+      String utteranceId = params.get(Engine.KEY_PARAM_UTTERANCE_ID);
+      if (flush) {
+        stopLowLatencySpeech();
+        if (tts != null) {
+          try { tts.stop(); } catch (Exception ignored) {}
+        }
+      }
+      InternalAiTts.speak(
+          context,
+          text.toString(),
+          directProfile.voice(),
+          directProfile.rate(),
+          directProfile.pitch(),
+          directProfile.volume() / 100f,
+          stream,
+          flush,
+          InternalAiTts.getProfileQuality(
+              SharedPreferencesUtils.getSharedPreferences(context), id),
+          utteranceId,
+          new InternalAiTts.UtteranceCallback() {
+            @Override
+            public void onStart(@Nullable String uid) {
+              if (uid != null) mHandler.onUtteranceStarted(uid);
+            }
+
+            @Override
+            public void onDone(@Nullable String uid, boolean success) {
+              if (uid != null) mHandler.onUtteranceCompleted(uid, success);
+            }
+          });
+      return;
+    }
     ProfileSpeechEngine selected = bilingualEngines.get(id);
     if (selected == null) {
-      VoiceProfile profile = VoiceProfiles.read(
-          SharedPreferencesUtils.getSharedPreferences(context), id);
+      VoiceProfile profile = directProfile;
       selected = new ProfileSpeechEngine(profile);
       bilingualEngines.put(id, selected);
       ProfileSpeechEngine created = selected;
@@ -1408,6 +1452,7 @@ public class FailoverTextToSpeech {
   /** Stops speech from all applications. No utterance callbacks will be sent. */
   public void stopAll() {
     speechGeneration.incrementAndGet();
+    InternalAiTts.stop();
     stopBilingualSpeech();
     dropAfterCallSpeech();
     dropHeldSpeech();
@@ -1425,6 +1470,7 @@ public class FailoverTextToSpeech {
 
   /** Stops all speech that originated from TalkBack. No utterance callbacks will be sent. */
   public void stopFromTalkBack() {
+    InternalAiTts.stop();
     stopBilingualSpeech();
     dropAfterCallSpeech();
     boolean hadActiveSpeech = hasActiveLowLatencyStream() || !unfinishedUtterances.isEmpty();
@@ -1552,6 +1598,45 @@ public class FailoverTextToSpeech {
       float volume,
       boolean flushGlobalTtsQueue,
       EventId eventId) {
+    if (InternalAiTts.isAiEngine(ttsEngine)) {
+      float aiPitch = (pitch * defaultPitch);
+      float aiRate = (customFlags.containsKey(RATE_PARAMETER_TYPE)
+          && customFlags.get(RATE_PARAMETER_TYPE) == ABSOLUTE)
+          ? rate
+          : (rate * defaultRate);
+      requestRate = aiRate;
+      String utteranceId = params.get(Engine.KEY_PARAM_UTTERANCE_ID);
+      SharedPreferences aiPrefs = SharedPreferencesUtils.getSharedPreferences(context);
+      VoiceProfile activeProfile = VoiceProfiles.active();
+      String chosenVoice = (activeProfile != null && InternalAiTts.isAiEngine(activeProfile.engine()))
+          ? activeProfile.voice()
+          : aiPrefs.getString(VoiceSwitching.selectedKey(InternalAiTts.ENGINE_ID), "");
+      int aiQuality = InternalAiTts.getProfileQuality(
+          aiPrefs, activeProfile != null ? VoiceProfiles.activeId(aiPrefs) : null);
+      InternalAiTts.speak(
+          context,
+          text.toString(),
+          chosenVoice,
+          aiRate,
+          aiPitch,
+          volume,
+          stream,
+          flushGlobalTtsQueue,
+          aiQuality,
+          utteranceId,
+          new InternalAiTts.UtteranceCallback() {
+            @Override
+            public void onStart(@Nullable String uid) {
+              if (uid != null) mHandler.onUtteranceStarted(uid);
+            }
+
+            @Override
+            public void onDone(@Nullable String uid, boolean success) {
+              if (uid != null) mHandler.onUtteranceCompleted(uid, success);
+            }
+          });
+      return TextToSpeech.SUCCESS;
+    }
     if (tts == null) {
       return TextToSpeech.ERROR;
     }
@@ -3336,6 +3421,33 @@ public class FailoverTextToSpeech {
         TAG, Log.INFO, ttsFailures, MAX_LOG_MESSAGES, "Switching to TTS engine: %s", engine);
 
     final int generation = ++tempTtsGeneration;
+    if (InternalAiTts.isAiEngine(engine)) {
+      InternalAiTts.ensureTtsModelDownloading(context);
+      tempTts = null;
+      tempTtsEngine = null;
+      tempTtsForVoiceProfile = false;
+      final boolean wasSwitching = (tts != null || ttsEngine != null);
+      if (ttsEngine != null && !ttsEngine.equals(engine)) {
+        previousEngine = ttsEngine;
+      }
+      if (tts != null) {
+        TextToSpeechUtils.attemptTtsShutdown(tts);
+        tts = null;
+      }
+      ttsEngine = InternalAiTts.ENGINE_ID;
+      synchronized (ttsLock) {
+        cachedTtsLocale = new Locale("vi", "VN");
+        mLastUtteranceLocale = null;
+        engineVoices = new java.util.HashSet<>(InternalAiTts.getVoices(context));
+        missingVoice = null;
+      }
+      mHandler.post(() -> {
+        for (FailoverTtsListener listener : listeners) {
+          listener.onTtsInitialized(wasSwitching, InternalAiTts.ENGINE_ID);
+        }
+      });
+      return;
+    }
     tempTtsEngine = engine;
     tempTtsForVoiceProfile = switchingForVoiceProfile;
     if (switchingForVoiceProfile) {
@@ -3796,6 +3908,9 @@ public class FailoverTextToSpeech {
     systemTtsEngine =
         TextToSpeechUtils.reloadInstalledTtsEngines(
             context.getPackageManager(), installedTtsEngines);
+    if (InternalAiTts.isRegistered() && !installedTtsEngines.contains(InternalAiTts.ENGINE_ID)) {
+      installedTtsEngines.add(InternalAiTts.ENGINE_ID);
+    }
 
     // This may be null if the user hasn't specified an engine.
     defaultTtsEngine = Secure.getString(resolver, Secure.TTS_DEFAULT_SYNTH);

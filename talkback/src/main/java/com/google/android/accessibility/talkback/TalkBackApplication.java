@@ -26,6 +26,7 @@ import com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegr
 import com.google.android.accessibility.talkback.appstore.MeridianSmsIntegration;
 import com.google.android.accessibility.talkback.appstore.PhoneIntegration;
 import com.google.android.accessibility.talkback.appstore.RecorderIntegration;
+import com.google.android.accessibility.talkback.aitts.AiTtsEngine;
 import com.google.android.accessibility.talkback.appstore.VnspeakIntegration;
 import com.google.android.accessibility.talkback.backup.SettingsBackup;
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager;
@@ -80,6 +81,7 @@ public class TalkBackApplication extends Application {
       PrefsSelfHeal.healIfVersionChanged(this);
     }
 
+    AiTtsEngine.register(this);
     FormFactorUtils.initialize(this);
     PackageNameProvider.initialize(this);
     TrainingActivityInterfaceInjector.initialize(

@@ -1175,6 +1175,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <activity
+            android:name="com.google.android.accessibility.talkback.aitts.AiVoiceCloneActivity"
+            android:exported="false"
+            android:label="@string/ai_tts_clone_title"
+            android:theme="@android:style/Theme.Material.Light" />
     </application>
 </manifest>
 

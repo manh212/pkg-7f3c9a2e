@@ -15,6 +15,7 @@ import com.google.android.accessibility.material.preference.AccessibilitySuitePr
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech;
+import com.google.android.accessibility.utils.output.InternalAiTts;
 import com.google.android.accessibility.utils.output.VoiceProfiles;
 import com.google.android.accessibility.utils.output.VoiceSwitching;
 import java.util.ArrayList;
@@ -88,6 +89,13 @@ public class VoiceSwitchingFragment extends TalkbackBaseFragment {
     render();
     if (engine.isEmpty()) {
       voices = new ArrayList<>();
+      render();
+      return;
+    }
+    if (InternalAiTts.isAiEngine(engine)) {
+      InternalAiTts.ensureTtsModelDownloading(requireContext());
+      voices = new ArrayList<>(InternalAiTts.getVoices(requireContext()));
+      language = new Locale("vi", "VN");
       render();
       return;
     }
@@ -175,7 +183,8 @@ public class VoiceSwitchingFragment extends TalkbackBaseFragment {
     List<String> labels = new ArrayList<>();
     for (Voice voice : voices) {
       names.add(voice.getName());
-      labels.add(voice.getName() + ", " + voice.getLocale().getDisplayName());
+      String voiceLabel = InternalAiTts.isAiEngine(engine) ? InternalAiTts.getVoiceDisplayLabel(requireContext(), voice.getName()) : voice.getName();
+      labels.add(voiceLabel + ", " + voice.getLocale().getDisplayName());
     }
     for (String name : order) {
       if (!names.contains(name)) {

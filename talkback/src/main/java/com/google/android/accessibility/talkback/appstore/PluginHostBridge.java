@@ -918,6 +918,160 @@ public final class PluginHostBridge {
     }
   }
 
+  // --- Built-in AI Voice Ecosystem Bridge (for News Reader & all ecosystem plugins) ---
+
+  @NonNull
+  public static List<String> getInstalledTtsEngines(@NonNull Context context) {
+    return com.google.android.accessibility.utils.output.FailoverTextToSpeech
+        .getInstalledTtsEngines(context.getPackageManager());
+  }
+
+  @NonNull
+  public static String getTtsEngineDisplayName(
+      @NonNull Context context, @NonNull String engineId) {
+    return com.google.android.accessibility.utils.output.FailoverTextToSpeech
+        .getEngineDisplayName(context, engineId);
+  }
+
+  @NonNull
+  public static String getAiVoiceEngineId() {
+    return com.google.android.accessibility.utils.output.InternalAiTts.ENGINE_ID;
+  }
+
+  public static boolean isAiVoiceEngine(@Nullable String engineId) {
+    return com.google.android.accessibility.utils.output.InternalAiTts.isAiEngine(engineId);
+  }
+
+  public static boolean isAiVoiceReady(@NonNull Context context) {
+    return com.google.android.accessibility.utils.output.InternalAiTts.isTtsModelReady(context);
+  }
+
+  public static void ensureAiVoiceDownloading(@NonNull Context context) {
+    com.google.android.accessibility.utils.output.InternalAiTts.ensureTtsModelDownloading(context);
+  }
+
+  @Nullable
+  public static String getAiVoiceDownloadStatus(@NonNull Context context) {
+    return com.google.android.accessibility.utils.output.InternalAiTts.getDownloadStatusText(context);
+  }
+
+  @NonNull
+  public static List<String> getAiVoiceIds(@NonNull Context context) {
+    List<android.speech.tts.Voice> voices =
+        com.google.android.accessibility.utils.output.InternalAiTts.getVoices(context);
+    List<String> ids = new java.util.ArrayList<>(voices.size());
+    for (android.speech.tts.Voice v : voices) {
+      ids.add(v.getName());
+    }
+    return ids;
+  }
+
+  @NonNull
+  public static String getAiVoiceLabel(@NonNull Context context, @NonNull String voiceId) {
+    return com.google.android.accessibility.utils.output.InternalAiTts
+        .getVoiceDisplayLabel(context, voiceId);
+  }
+
+  public static int getAiVoiceQuality(@NonNull Context context) {
+    return com.google.android.accessibility.utils.output.InternalAiTts.getGlobalQuality(context);
+  }
+
+  public static void setAiVoiceQuality(@NonNull Context context, int quality) {
+    com.google.android.accessibility.utils.output.InternalAiTts.setGlobalQuality(context, quality);
+  }
+
+  public static void speakWithAiVoice(
+      @NonNull Context context,
+      @NonNull String text,
+      @Nullable String voiceId,
+      float rate,
+      float pitch,
+      float volume,
+      int stream,
+      boolean flush) {
+    speakWithAiVoice(
+        context,
+        text,
+        voiceId,
+        rate,
+        pitch,
+        volume,
+        stream,
+        flush,
+        com.google.android.accessibility.utils.output.InternalAiTts.QUALITY_DEFAULT);
+  }
+
+  public static void speakWithAiVoice(
+      @NonNull Context context,
+      @NonNull String text,
+      @Nullable String voiceId,
+      float rate,
+      float pitch,
+      float volume,
+      int stream,
+      boolean flush,
+      int quality) {
+    com.google.android.accessibility.utils.output.InternalAiTts.speak(
+        context,
+        text,
+        voiceId,
+        rate,
+        pitch,
+        volume,
+        stream,
+        flush,
+        quality,
+        null,
+        new com.google.android.accessibility.utils.output.InternalAiTts.UtteranceCallback() {
+          @Override
+          public void onStart(@Nullable String utteranceId) {}
+
+          @Override
+          public void onDone(@Nullable String utteranceId, boolean success) {}
+        });
+  }
+
+  public static void stopAiVoice() {
+    com.google.android.accessibility.utils.output.InternalAiTts.stop();
+  }
+
+  public static boolean synthesizeAiVoiceToWav(
+      @NonNull Context context,
+      @NonNull String text,
+      @Nullable String voiceId,
+      @NonNull java.io.File outFile,
+      float speed,
+      float pitch) {
+    return synthesizeAiVoiceToWav(
+        context,
+        text,
+        voiceId,
+        outFile,
+        speed,
+        pitch,
+        com.google.android.accessibility.utils.output.InternalAiTts.QUALITY_DEFAULT);
+  }
+
+  public static boolean synthesizeAiVoiceToWav(
+      @NonNull Context context,
+      @NonNull String text,
+      @Nullable String voiceId,
+      @NonNull java.io.File outFile,
+      float speed,
+      float pitch,
+      int quality) {
+    try {
+      return com.google.android.accessibility.talkback.aitts.AiTtsEngine.synthesizeToWavFile(
+          context, text, voiceId, outFile, speed, pitch, quality);
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
+  public static void openAiVoiceCloneManager(@NonNull Context context) {
+    com.google.android.accessibility.utils.output.InternalAiTts.openCloneVoice(context);
+  }
+
   public static boolean synthesizeAssistantVoiceToWav(
       @NonNull Context context,
       @NonNull String text,
