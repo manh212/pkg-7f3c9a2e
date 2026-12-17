@@ -19,6 +19,7 @@ package com.google.android.accessibility.talkback.timer
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.view.ContextThemeWrapper
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
@@ -145,7 +146,7 @@ object CountdownAlarmDialogs {
     val title = AlarmLabels.title(context, entry)
     val options = arrayOf("Dừng", "Báo lại 5 phút", "Báo lại 10 phút", "Báo lại 15 phút")
     val dialog =
-      AlertDialog.Builder(context)
+      AlertDialog.Builder(ContextThemeWrapper(context, R.style.TalkbackBaseTheme))
         .setTitle(title)
         .setCancelable(false)
         .setItems(options) { d, which ->

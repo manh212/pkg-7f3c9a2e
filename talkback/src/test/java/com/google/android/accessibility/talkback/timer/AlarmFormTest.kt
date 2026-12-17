@@ -148,7 +148,9 @@ class AlarmFormTest {
     choose(R.string.alarm_editor_schedule, Mode.CUSTOM.ordinal)
     assertEquals(31, form.submit { Result.EXACT }!!.daysMask)
     val initial = picker(R.string.alarm_editor_custom_days)
+    initial.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
     for (index in 0..4) {
+      assertTrue(initial.listView.isItemChecked(index))
       initial.listView.performItemClick(initial.listView.getChildAt(index), index, index.toLong())
     }
     initial.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
