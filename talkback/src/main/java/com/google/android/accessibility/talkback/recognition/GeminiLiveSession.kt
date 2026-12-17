@@ -40,6 +40,8 @@ internal class GeminiLiveSession(
   private val onReady: () -> Unit,
   private val onResult: (String) -> Unit,
   private val onFailure: (Int) -> Unit,
+  private val screen: Boolean = false,
+  private val assistant: Boolean = false,
   connect: (Request, WebSocketListener) -> WebSocket = { request, listener -> client.newWebSocket(request, listener) },
 ) : FrameDescriber {
   private val handler = Handler(Looper.getMainLooper())
@@ -68,7 +70,7 @@ internal class GeminiLiveSession(
       override fun onOpen(webSocket: WebSocket, response: Response) {
         LogUtils.i(TAG, "Connected, sending setup")
         handler.post {
-          if (!closed && !webSocket.send(GeminiLiveProtocol.setup(GeminiLiveProtocol.MODEL, language))) {
+          if (!closed && !webSocket.send(GeminiLiveProtocol.setup(GeminiLiveProtocol.MODEL, language, screen))) {
             fail(R.string.live_recognition_connection_error)
           }
         }
@@ -93,7 +95,7 @@ internal class GeminiLiveSession(
 
   /** Whether [describe] would send a frame now. Can be called from any thread. */
   override fun canRequest(): Boolean = ready && !closed && !pending &&
-    SystemClock.elapsedRealtime() - lastRequest >= REQUEST_INTERVAL_MS
+    SystemClock.elapsedRealtime() - lastRequest >= (if (screen || assistant) 1_000L else REQUEST_INTERVAL_MS)
 
   override fun describe(jpeg: String, modes: Set<RecognitionMode>, pointAbove: Boolean) {
     if (!canRequest() || modes.none { it.usesAi }) return
@@ -105,7 +107,7 @@ internal class GeminiLiveSession(
     LogUtils.d(TAG, "Sending a frame, %d bytes, for %s", jpeg.length, modes)
     if (socket.queueSize() > MAX_QUEUED_BYTES ||
         !socket.send(GeminiLiveProtocol.video(jpeg)) ||
-        !socket.send(GeminiLiveProtocol.request(modes, pointAbove))) {
+        !socket.send(GeminiLiveProtocol.request(modes, pointAbove, screen))) {
       LogUtils.w(TAG, "Frame not sent, %d bytes queued", socket.queueSize())
       fail(R.string.live_recognition_connection_error)
     }

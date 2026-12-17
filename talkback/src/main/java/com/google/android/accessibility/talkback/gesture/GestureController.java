@@ -307,6 +307,7 @@ public class GestureController {
     dictation.shutdown();
     screenRecognitionController.stop();
     subtitleController.shutdown();
+    com.google.android.accessibility.talkback.recognition.ScreenAssistant.stop();
     editBoxDoubleTap.onAccessibilityFocusChanged(null);
   }
 
@@ -318,6 +319,7 @@ public class GestureController {
     listEdgeScroller.closeDirectionDialog();
     listEdgeScroller.cancel();
     subtitleController.stop(false);
+    com.google.android.accessibility.talkback.recognition.ScreenAssistant.stop();
     return screenRecognitionController.stopSilently();
   }
 

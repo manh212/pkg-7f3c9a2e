@@ -33,7 +33,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Rambler live transcription: the recording is streamed to Gemini 3.5 Transcribe Live while the
+ * Rambler live transcription: the recording is streamed to Gemini Transcribe Live 1 while the
  * user speaks, and the text of each phrase comes back, cleaned up in smart mode, when they pause.
  * When recording stops, only the last phrase is left to transcribe, so the text is ready sooner
  * than when the whole recording is sent at the end.
@@ -409,7 +409,7 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
 
   private companion object {
     const val TAG = "RamblerLive"
-    const val MODEL = "gemini-3.5-transcribe-live"
+    const val MODEL = "gemini-transcribe-live-1"
     const val URL =
       "wss://generativelanguage.googleapis.com/ws/" +
         "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"

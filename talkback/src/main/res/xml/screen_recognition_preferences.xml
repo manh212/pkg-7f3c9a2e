@@ -11,4 +11,5 @@
       android:selectable="false"
       android:title="@string/screen_recognition_ai_privacy_title"
       android:summary="@string/screen_recognition_ai_privacy_summary" />
+  <Preference android:key="pref_screen_assistant" android:title="@string/toggle_screen_assistant" />
 </PreferenceScreen>

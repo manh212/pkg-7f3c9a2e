@@ -1,6 +1,10 @@
 package com.google.android.accessibility.talkback.subtitles
 
 import android.os.Bundle
+import android.text.InputFilter
+import androidx.preference.EditTextPreference
+import com.google.android.accessibility.talkback.BuildConfig
+import com.google.android.accessibility.talkback.actor.gemini.GeminiApiKey
 import android.view.View
 import android.widget.Toast
 import androidx.preference.ListPreference
@@ -14,6 +18,13 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 
 /** Settings only. Start/stop remains in the existing subtitle gesture or context menu. */
 class SubtitleSettingsFragment : TalkbackBaseFragment(R.xml.subtitle_preferences) {
+  private val preview = VoicePreview()
+
+  override fun onStop() {
+    preview.stop()
+    super.onStop()
+  }
+
   override fun getTitle(): CharSequence = getString(R.string.subtitle_settings_title)
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -35,6 +46,38 @@ class SubtitleSettingsFragment : TalkbackBaseFragment(R.xml.subtitle_preferences
           true
         }
       }
+    }
+    val prefs = SharedPreferencesUtils.getSharedPreferences(requireContext())
+    val voices = listOf("Kore", "Puck", "Charon", "Aoede", "Fenrir", "Leda", "Orus", "Zephyr",
+      "Achird", "Algenib", "Algieba", "Alnilam", "Autonoe", "Callirrhoe", "Despina", "Enceladus",
+      "Erinome", "Gacrux", "Iapetus", "Laomedeia", "Pulcherrima", "Rasalgethi", "Sadachbia",
+      "Sadaltager", "Schedar", "Sulafat", "Umbriel", "Vindemiatrix", "Zubenelgenubi", "Achernar")
+    val sample = findPreference<Preference>(SubtitleSettings.PREVIEW)
+    findPreference<ListPreference>(SubtitleSettings.PRESET)?.apply {
+      entries = (listOf("Theo giọng người nói") + voices).toTypedArray<CharSequence>()
+      entryValues = (listOf("") + voices).toTypedArray<CharSequence>()
+      summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
+      sample?.isEnabled = !value.isNullOrBlank()
+      setOnPreferenceChangeListener { _, chosen ->
+        preview.stop()
+        sample?.isEnabled = chosen.toString().isNotBlank()
+        true
+      }
+    }
+    sample?.setOnPreferenceClickListener {
+      val key = GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY)
+      val voice = prefs.getString(SubtitleSettings.PRESET, "").orEmpty()
+      if (key.isBlank()) Toast.makeText(requireContext(), R.string.gemini_model_needs_key, Toast.LENGTH_SHORT).show()
+      else if (voice.isNotBlank()) preview.play(key, voice) {
+        context?.let { Toast.makeText(it, "Không nghe thử được giọng này", Toast.LENGTH_SHORT).show() }
+      }
+      true
+    }
+    findPreference<EditTextPreference>(SubtitleSettings.GLOSSARY)?.setOnBindEditTextListener { editor ->
+      editor.setSingleLine(false)
+      editor.minLines = 3
+      editor.filters = arrayOf(InputFilter.LengthFilter(2000))
+      editor.hint = "Ví dụ, giữ nguyên tên Meridian và dịch screen reader thành trình đọc màn hình"
     }
     val defaults = mapOf(
       SubtitleSettings.LEFT to 0, SubtitleSettings.TOP to 0,
@@ -108,6 +151,13 @@ class SubtitleSettingsFragment : TalkbackBaseFragment(R.xml.subtitle_preferences
     findPreference<Preference>(getString(R.string.pref_ocr_data_download_key))?.isVisible =
       !gemini
     findPreference<Preference>(SubtitleSettings.GEMINI_VOICE)?.isVisible = gemini
+    for (key in listOf(SubtitleSettings.GLOSSARY, SubtitleSettings.DUCK)) {
+      findPreference<Preference>(key)?.isVisible = gemini
+    }
+    for (key in listOf(SubtitleSettings.PRESET, SubtitleSettings.PREVIEW)) {
+      findPreference<Preference>(key)?.isVisible = gemini && voice == SubtitleSettings.VOICE_GEMINI
+    }
+    if (!gemini || voice != SubtitleSettings.VOICE_GEMINI) preview.stop()
     findPreference<Preference>(SubtitleSettings.GEMINI_CHANNEL)?.isVisible =
       gemini && voice == SubtitleSettings.VOICE_GEMINI
   }

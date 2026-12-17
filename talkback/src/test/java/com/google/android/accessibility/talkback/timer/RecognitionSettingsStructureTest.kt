@@ -102,6 +102,7 @@ class RecognitionSettingsStructureTest {
       listOf(
         "pref_screen_recognition_method",
         "screen_recognition_privacy",
+        "pref_screen_assistant",
       ),
       rowsOf(R.xml.screen_recognition_preferences).map { it.first },
     )
@@ -123,6 +124,10 @@ class RecognitionSettingsStructureTest {
         "pref_subtitle_speech",
         "pref_subtitle_gemini_voice",
         "pref_subtitle_gemini_channel",
+        "pref_subtitle_gemini_preset",
+        "pref_subtitle_gemini_preview",
+        "pref_subtitle_glossary",
+        "pref_subtitle_duck",
       ),
       rows,
     )

@@ -309,6 +309,14 @@ internal object VoiceCommandAliases {
       listOf("lịch sử thông báo"),
     ),
     DirectAliases(
+      ExtendedCommandActions.ACTION_SCREEN_ASSISTANT,
+      listOf("trợ lý mô tả màn hình", "bật tắt mô tả màn hình trực tiếp"),
+    ),
+    DirectAliases(
+      ExtendedCommandActions.ACTION_CAMERA_ASSISTANT,
+      listOf("trợ lý mô tả camera", "bật tắt mô tả camera trực tiếp"),
+    ),
+    DirectAliases(
       ExtendedCommandActions.ACTION_LIVE_RECOGNITION_OPEN,
       listOf("nhận diện trực tiếp", "mở nhận diện", "mở camera nhận diện"),
     ),

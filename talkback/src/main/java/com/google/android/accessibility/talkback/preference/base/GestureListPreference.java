@@ -35,6 +35,7 @@ import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
 import com.google.android.accessibility.talkback.gesture.CustomMenus;
 import com.google.android.accessibility.talkback.gesture.GestureProfiles;
 import com.google.android.accessibility.talkback.commands.Commands;
+import com.google.android.accessibility.talkback.commands.ExtendedCommandActions;
 import android.content.Intent;
 import androidx.fragment.app.Fragment;
 import androidx.preference.PreferenceDialogFragmentCompat;
@@ -551,6 +552,10 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
   }
 
   private int specialCategory(String value) {
+    if (ExtendedCommandActions.ACTION_SCREEN_ASSISTANT.equals(value)
+        || ExtendedCommandActions.ACTION_CAMERA_ASSISTANT.equals(value)) {
+      return R.string.gesture_group_screen_recognition;
+    }
     if (matchesAction(value,
         R.string.shortcut_value_copy_focused,
         R.string.shortcut_value_copy_more,
@@ -1116,6 +1121,10 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
             resources.getString(R.string.shortcut_value_screen_recognition),
             TYPE_ACTION_ITEM));
 
+    builder.add(new ActionItem(resources.getString(R.string.toggle_screen_assistant),
+        ExtendedCommandActions.ACTION_SCREEN_ASSISTANT, TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.toggle_camera_assistant),
+        ExtendedCommandActions.ACTION_CAMERA_ASSISTANT, TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.shortcut_read_captcha),
         resources.getString(R.string.shortcut_value_read_captcha), TYPE_ACTION_ITEM));
 

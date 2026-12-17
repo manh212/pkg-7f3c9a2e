@@ -27,7 +27,7 @@ class ExtendedCommandActionsTest {
 
   @Test
   fun liveRecognitionModeActionsRoundTripAllModes() {
-    assertEquals(13, RecognitionMode.entries.size)
+    assertEquals(14, RecognitionMode.entries.size)
     for (mode in RecognitionMode.entries) {
       val action = ExtendedCommandActions.liveRecognitionModeAction(mode)
       assertEquals(mode, ExtendedCommandActions.parseLiveRecognitionMode(action))

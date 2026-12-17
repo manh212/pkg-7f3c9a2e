@@ -48,9 +48,11 @@ import java.util.function.Consumer
  */
 object ExtendedCommandActions {
 
+  const val ACTION_SCREEN_ASSISTANT = "EXTENDED_SCREEN_ASSISTANT"
   const val ACTION_LIVE_RECOGNITION_OPEN = "EXTENDED_LIVE_RECOGNITION_OPEN"
   const val PREFIX_LIVE_RECOGNITION_MODE = "EXTENDED_LIVE_RECOGNITION_MODE:"
 
+  const val ACTION_CAMERA_ASSISTANT = PREFIX_LIVE_RECOGNITION_MODE + "CAMERA_ASSISTANT"
   const val ACTION_TOGGLE_DIRECT_TOUCH = "EXTENDED_TOGGLE_DIRECT_TOUCH"
   const val ACTION_OPEN_NOTIFICATION_LIST = "EXTENDED_OPEN_NOTIFICATION_LIST"
   const val ACTION_OPEN_NOTIFICATION_HISTORY = "EXTENDED_OPEN_NOTIFICATION_HISTORY"
@@ -119,11 +121,13 @@ object ExtendedCommandActions {
   @JvmStatic
   fun labelFor(context: Context, action: String?): String? {
     if (action.isNullOrEmpty()) return null
+    if (action == ACTION_SCREEN_ASSISTANT) return context.getString(R.string.toggle_screen_assistant)
     if (action == ACTION_LIVE_RECOGNITION_OPEN) {
       return context.getString(R.string.command_live_recognition_open)
     }
     parseLiveRecognitionMode(action)?.let { mode ->
       if (!mode.isAvailable(context)) return null
+      if (mode == RecognitionMode.CAMERA_ASSISTANT) return context.getString(R.string.toggle_camera_assistant)
       if (mode == RecognitionMode.GUIDED_PHOTO) return context.getString(mode.label)
       return context.getString(R.string.command_live_recognition_mode_fmt, context.getString(mode.label))
     }
@@ -158,6 +162,10 @@ object ExtendedCommandActions {
   @JvmStatic
   fun perform(context: Context, action: String?, speak: Consumer<String>): Boolean {
     if (action.isNullOrEmpty()) return false
+    if (action == ACTION_SCREEN_ASSISTANT) {
+      com.google.android.accessibility.talkback.recognition.ScreenAssistant.toggle(context)
+      return true
+    }
 
     if (action == ACTION_LIVE_RECOGNITION_OPEN) {
       launchActivity(context, Intent(context, LiveRecognitionActivity::class.java))

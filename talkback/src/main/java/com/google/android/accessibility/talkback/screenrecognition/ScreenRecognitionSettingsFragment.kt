@@ -12,6 +12,10 @@ class ScreenRecognitionSettingsFragment : TalkbackBaseFragment(R.xml.screen_reco
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     super.onCreatePreferences(savedInstanceState, rootKey)
+    findPreference<Preference>("pref_screen_assistant")?.setOnPreferenceClickListener {
+      com.google.android.accessibility.talkback.recognition.ScreenAssistant.toggle(requireContext())
+      true
+    }
     val method = findPreference<ListPreference>("pref_screen_recognition_method")
     method?.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
     val ocrSettings = findPreference<Preference>("pref_screen_recognition_ocr_settings")

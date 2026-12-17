@@ -133,7 +133,7 @@ class DictationTest {
         DictationRequests.transcribe("key", byteArrayOf(1, 2, 3), url = "${it.address}/v1beta/interactions")
       assertEquals("Hi.", text)
       val body = JSONObject(it.body)
-      assertEquals("gemini-3.5-transcribe", body.getString("model"))
+      assertEquals("gemini-transcribe-1", body.getString("model"))
       assertFalse(body.getBoolean("store"))
       val audio = body.getJSONArray("input").getJSONObject(0)
       assertEquals("audio", audio.getString("type"))

@@ -506,6 +506,7 @@ pref_screen_on_battery
 pref_screen_on_mobile_network
 pref_screen_on_ringer
 pref_screen_on_wifi
+pref_screen_assistant
 pref_screen_recognition_method
 pref_screen_recognition_settings
 pref_scripts_key
@@ -632,9 +633,13 @@ pref_stopwatch_speech
 pref_stopwatch_vibration
 pref_stopwatch_voice_profile
 pref_subtitle_bottom
+pref_subtitle_duck
 pref_subtitle_engine
 pref_subtitle_gemini_channel
+pref_subtitle_gemini_preset
+pref_subtitle_gemini_preview
 pref_subtitle_gemini_voice
+pref_subtitle_glossary
 pref_subtitle_interval
 pref_subtitle_left
 pref_subtitle_region

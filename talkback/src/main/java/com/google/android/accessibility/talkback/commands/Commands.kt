@@ -1046,6 +1046,8 @@ object Commands {
         )
         gesture(R.string.shortcut_value_read_captcha, R.string.shortcut_read_captcha)
         gesture(R.string.shortcut_value_screen_recognition, R.string.shortcut_screen_recognition)
+        commands.add(Command(ExtendedCommandActions.ACTION_SCREEN_ASSISTANT,
+          context.getString(R.string.toggle_screen_assistant), keyboardAction = null))
         menuAction("recognize_screen_menu")
         menuAction("screen_recognition_app_menu")
         gesture(R.string.shortcut_value_subtitles, R.string.subtitle_toggle)

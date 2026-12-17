@@ -33,6 +33,7 @@ enum class RecognitionMode(
   val pluginId: String? = null,
 ) {
   SCENES(R.string.live_recognition_scenes, true),
+  CAMERA_ASSISTANT(R.string.live_camera_assistant, true),
   TEXT(R.string.live_recognition_text, false),
   POINT_AND_SPEAK(R.string.live_recognition_point, true),
   PEOPLE(R.string.live_recognition_people, true, FeaturePlugins.PEOPLE),

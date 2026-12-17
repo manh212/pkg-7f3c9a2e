@@ -30,14 +30,14 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * The HTTP requests of dictation: transcription by Gemini 3.5 Transcribe, the model behind Gboard's
+ * The HTTP requests of dictation: transcription by Gemini Transcribe 1, the model behind Gboard's
  * Rambler, and correction by the AI service chosen for dictation. Each call blocks, so call them
  * off the main thread.
  */
 internal object DictationRequests {
   private const val INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
   private const val GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/"
-  private const val RAMBLER_MODEL = "gemini-3.5-transcribe"
+  private const val RAMBLER_MODEL = "gemini-transcribe-1"
   private const val API_KEY_HEADER = "x-goog-api-key"
   private const val CONNECT_TIMEOUT_MS = 15_000
   private const val READ_TIMEOUT_MS = 120_000

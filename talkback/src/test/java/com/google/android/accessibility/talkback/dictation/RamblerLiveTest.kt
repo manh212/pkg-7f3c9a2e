@@ -192,7 +192,7 @@ class RamblerLiveTest {
       assertEquals("Hello there. How are you?", result)
       assertEquals("key", api.headers["x-goog-api-key"])
       val setup = api.messages[0].getJSONObject("setup")
-      assertEquals("models/gemini-3.5-transcribe-live", setup.getString("model"))
+      assertEquals("models/gemini-transcribe-live-1", setup.getString("model"))
       assertEquals("SMART", setup.getJSONObject("inputAudioTranscription").getString("mode"))
       val audio = api.messages[1].getJSONObject("realtimeInput").getJSONObject("audio")
       assertEquals("audio/pcm;rate=16000", audio.getString("mimeType"))

@@ -27,4 +27,12 @@
       android:key="pref_subtitle_gemini_channel" android:title="@string/subtitle_gemini_channel_title"
       android:defaultValue="media" android:entries="@array/subtitle_gemini_channel_labels"
       android:entryValues="@array/subtitle_gemini_channel_values" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+      android:key="pref_subtitle_gemini_preset" android:title="Giọng AI dịch trực tiếp"
+      android:defaultValue="" />
+  <Preference android:key="pref_subtitle_gemini_preview" android:title="Nghe thử giọng AI" />
+  <androidx.preference.EditTextPreference android:key="pref_subtitle_glossary"
+      android:title="Thuật ngữ và hướng dẫn dịch" android:dialogTitle="Thuật ngữ và hướng dẫn dịch" />
+  <androidx.preference.SwitchPreferenceCompat android:key="pref_subtitle_duck"
+      android:title="Tự giảm âm thanh gốc khi đọc bản dịch" android:defaultValue="false" />
 </PreferenceScreen>

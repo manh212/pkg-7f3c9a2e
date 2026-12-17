@@ -66,6 +66,9 @@ class InternalLiveRecognitionService : Service() {
     private var queue: LinkedBlockingDeque<ByteArray>? = null
     private val droppedInputChunks = AtomicLong(0)
     private var voice = VOICE_GEMINI
+    private var voiceName = ""
+    private var glossary = ""
+    private var ducking: TranslationDucking? = null
     @Volatile private var active = false
     private val connectionLock = Any()
     private val connectionGeneration = AtomicInteger(0)
@@ -118,6 +121,9 @@ class InternalLiveRecognitionService : Service() {
         val prefs = SharedPreferencesUtils.getSharedPreferences(this)
         val key = GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY)
         voice = SubtitleSettings.geminiVoice(prefs)
+        voiceName = if (voice == VOICE_GEMINI) prefs.getString(SubtitleSettings.PRESET, "").orEmpty() else ""
+        glossary = prefs.getString(SubtitleSettings.GLOSSARY, "").orEmpty()
+        if (prefs.getBoolean(SubtitleSettings.DUCK, false)) ducking = TranslationDucking(this)
         if (key.isEmpty()) {
             announce("Chưa thiết lập khóa truy cập.")
             clearPendingStart()
@@ -181,6 +187,8 @@ class InternalLiveRecognitionService : Service() {
                 resumeHandle = resumeHandle,
                 operationMode = operation,
                 transcriptPlacement = transcriptPlacement,
+                voiceName = voiceName,
+                glossary = glossary,
                 listener = object : GeminiLiveClient.Listener {
                     override fun onOpen() {
                         if (active && generation == connectionGeneration.get()) {
@@ -205,12 +213,16 @@ class InternalLiveRecognitionService : Service() {
 
                     override fun onAudio(pcm24kMono: ByteArray) {
                         if (!active || generation != connectionGeneration.get()) return
-                        if (voice == VOICE_GEMINI) player?.enqueue(pcm24kMono)
+                        if (voice == VOICE_GEMINI) {
+                            ducking?.pcm(pcm24kMono.size)
+                            player?.enqueue(pcm24kMono)
+                        }
                     }
 
                     override fun onInterrupted() {
                         if (generation != connectionGeneration.get()) return
                         player?.flush()
+                        ducking?.reset()
                         mainHandler.post {
                             mainHandler.removeCallbacks(ttsFlush)
                             ttsBuffer.clear()
@@ -353,11 +365,11 @@ class InternalLiveRecognitionService : Service() {
         mainHandler.removeCallbacks(ttsFlush)
         val text = ttsBuffer.toString().trim()
         ttsBuffer.clear()
-        if (text.isNotBlank()) speakWithReader(text)
+        if (text.isNotBlank()) speakWithReader(text, translation = true)
     }
 
     /** Use the very same speech group and flags as SubtitleController's OCR speaker. */
-    private fun speakWithReader(text: String) {
+    private fun speakWithReader(text: String, translation: Boolean = false) {
         if (text.isBlank()) return
         mainHandler.post {
             val speech = TalkBackService.getInstance()?.speechController ?: return@post
@@ -367,6 +379,14 @@ class InternalLiveRecognitionService : Service() {
                 .setQueueMode(SpeechController.QUEUE_MODE_QUEUE)
                 .setUtteranceGroup(SpeechController.UTTERANCE_GROUP_SUBTITLES)
                 .setFlags(flags)
+            if (translation) {
+                if (!active) return@post
+                ducking?.let { focus ->
+                    val token = Any()
+                    options.setStartingAction { focus.begin(token) }
+                    options.setCompletedAction { focus.end(token) }
+                }
+            }
             speech.speak(text, Performance.EVENT_ID_UNTRACKED, options)
         }
     }
@@ -388,6 +408,7 @@ class InternalLiveRecognitionService : Service() {
             client?.close(false)
             client = null
             queue?.clear()
+            ducking?.reset()
             source?.pause()
             val delayMs = minOf(1_000L * reconnectAttempts, 5_000L)
             reconnectJob?.cancel()
@@ -445,6 +466,8 @@ class InternalLiveRecognitionService : Service() {
         sendJob?.cancel()
         queue?.clear()
         queue = null
+        ducking?.close()
+        ducking = null
         player?.stop()
         player = null
         runCatching { projection?.stop() }
@@ -460,7 +483,7 @@ class InternalLiveRecognitionService : Service() {
         const val EXTRA_PROJECTION_DATA = "projectionData"
         const val VOICE_GEMINI = "gemini"
         const val VOICE_READER = "reader"
-        private const val TRANSLATE_MODEL = "gemini-3.5-live-translate-preview"
+        private const val TRANSLATE_MODEL = "gemini-4-live-translate"
         private const val CHANNEL_ID = "meridian_subtitle_reader"
         private const val NOTIFICATION_ID = 8134
         @Volatile var running = false

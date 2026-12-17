@@ -41,6 +41,7 @@ class CommandCatalogCoverageTest {
       addAll(MenuGestureActions.ENTRIES.map { it.value(context) })
       addAll(RecognitionMode.availableEntries(context).map(ExtendedCommandActions::liveRecognitionModeAction))
       addAll(ExtendedCommandActions.QUICK_DEVICE_CONTROLS.map(ExtendedCommandActions::quickControlAction))
+      add(ExtendedCommandActions.ACTION_SCREEN_ASSISTANT)
       add(ExtendedCommandActions.ACTION_LIVE_RECOGNITION_OPEN)
       add(ExtendedCommandActions.ACTION_TOGGLE_DIRECT_TOUCH)
       add(ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST)

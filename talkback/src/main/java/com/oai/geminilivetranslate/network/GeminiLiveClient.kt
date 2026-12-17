@@ -17,6 +17,8 @@ class GeminiLiveClient(
     private val maxQueuedWireBytes: Long = 512L * 1024L,
     private val operationMode: OperationMode = OperationMode.TRANSLATE,
     private val transcriptPlacement: TranscriptPlacement = TranscriptPlacement.LEGACY,
+    private val voiceName: String = "",
+    private val glossary: String = "",
 ) {
     /** LEGACY is the exact wire layout used by the original standalone integration. */
     enum class TranscriptPlacement { LEGACY, GENERATION_CONFIG }
@@ -87,6 +89,8 @@ class GeminiLiveClient(
             maxQueuedWireBytes = maxQueuedWireBytes,
             operationMode = operationMode,
             transcriptPlacement = transcriptPlacement,
+            voiceName = voiceName,
+            glossary = glossary,
         )
         apiBackend = backend
         backend.connect()
@@ -111,6 +115,10 @@ class GeminiLiveClient(
     }
 
     companion object {
+        internal fun speechConfig(voiceName: String): JSONObject = JSONObject().put(
+            "voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voiceName.trim()))
+        )
+
         internal fun createSetupMessage(
             model: String,
             targetLanguage: String,
@@ -118,6 +126,8 @@ class GeminiLiveClient(
             resumeHandle: String? = null,
             operationMode: OperationMode = OperationMode.TRANSLATE,
             transcriptPlacement: TranscriptPlacement = TranscriptPlacement.LEGACY,
+            voiceName: String = "",
+            glossary: String = "",
         ): String {
             val setup = JSONObject()
                 .put("model", "models/${model.trim().removePrefix("models/")}")
@@ -145,6 +155,14 @@ class GeminiLiveClient(
                             }
                         },
                 )
+                if (voiceName.isNotBlank()) {
+                    setup.getJSONObject("generationConfig").put("speechConfig", speechConfig(voiceName))
+                }
+                if (glossary.isNotBlank()) {
+                    val terms = glossary.trim().take(2000)
+                    val part = JSONObject().put("text", "Apply these translation terms and preferences: " + terms)
+                    setup.put("systemInstruction", JSONObject().put("parts", JSONArray().put(part)))
+                }
                 if (transcriptPlacement == TranscriptPlacement.LEGACY) {
                     // Preserve the layout previously used by the working standalone feature.
                     setup.put("outputAudioTranscription", JSONObject())

@@ -115,4 +115,7 @@
     <string translatable="false" name="share_image_ready">Đã tải ảnh xong. Hãy chọn cách phân tích.</string>
     <string translatable="false" name="share_image_load_error">Không mở được hình ảnh đã chia sẻ.</string>
     <string translatable="false" name="share_image_no_text">Không nhận diện thấy văn bản trong ảnh. Bạn có thể thử Đọc văn bản bằng AI trực tuyến.</string>
+    <string translatable="false" name="live_camera_assistant">Trợ lý mô tả camera</string>
+    <string translatable="false" name="toggle_camera_assistant">Bật hoặc tắt trợ lý mô tả camera</string>
+    <string translatable="false" name="toggle_screen_assistant">Bật hoặc tắt trợ lý mô tả màn hình</string>
 </resources>

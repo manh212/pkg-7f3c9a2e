@@ -489,6 +489,10 @@ class LiveRecognitionActivity : ComponentActivity() {
       report(R.string.live_recognition_ocr_unlicensed)
       return
     }
+    if (mode == RecognitionMode.CAMERA_ASSISTANT) {
+      ScreenAssistant.stop()
+      enabled.removeAll { it.usesAi }
+    } else if (mode.usesAi) enabled.remove(RecognitionMode.CAMERA_ASSISTANT)
     enabled.add(mode)
     reconcile()
     if (mode in enabled && modelGroup(mode) !in waitingModels) speakMode(mode)
@@ -608,7 +612,7 @@ class LiveRecognitionActivity : ComponentActivity() {
    * images being sent to it, which this asks once. When it asks, [mode] is turned on after Send.
    */
   private fun canUseAi(mode: RecognitionMode): Boolean {
-    val backend = AiBackend.of(this, prefs)
+    val backend = if (mode == RecognitionMode.CAMERA_ASSISTANT) AiBackend.GEMINI else AiBackend.of(this, prefs)
     if (backend == AiBackend.NONE) {
       report(R.string.ai_service_not_set_up)
       return false
@@ -762,12 +766,14 @@ class LiveRecognitionActivity : ComponentActivity() {
       reconcile()
       if (message != null) report(message)
     }
-    return when (val backend = AiBackend.of(this, prefs)) {
+    val assistant = RecognitionMode.CAMERA_ASSISTANT in enabled
+    return when (val backend = if (assistant) AiBackend.GEMINI else AiBackend.of(this, prefs)) {
       AiBackend.GEMINI -> {
         status.setText(R.string.live_recognition_connecting)
         GeminiLiveSession(
           GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY),
-          language,
+          if (assistant) "vi-VN" else language,
+          assistant = assistant,
           onReady = { if (generation == token) status.setText(R.string.live_recognition_camera_on) },
           onResult = onResult,
           onFailure = { stopAi(getString(it)) },
@@ -817,6 +823,7 @@ class LiveRecognitionActivity : ComponentActivity() {
         val document = RecognitionMode.DOCUMENT_LABEL in enabled && modeReady(RecognitionMode.DOCUMENT_LABEL)
         val fastLocalOnly = (qr || color) && !(document || enabled.any { it.usesAi })
         val captureInterval = if (fastLocalOnly) FAST_FRAME_INTERVAL_MS else FRAME_INTERVAL_MS
+        val changes = if (RecognitionMode.CAMERA_ASSISTANT in enabled) SceneChanges() else null
         var lastFrame = -FRAME_INTERVAL_MS
         newAnalysis.setAnalyzer(worker) { frame ->
           val now = SystemClock.elapsedRealtime()
@@ -833,7 +840,7 @@ class LiveRecognitionActivity : ComponentActivity() {
             val rotation = frame.imageInfo.rotationDegrees
             val bitmap = if (rotation == 0) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height,
               Matrix().apply { postRotate(rotation.toFloat()) }, true).also { raw.recycle() }
-            val jpeg = if (!ai) null else ByteArrayOutputStream().use {
+            val jpeg = if (!ai || changes?.accept(bitmap) == false) null else ByteArrayOutputStream().use {
               bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it)
               Base64.encodeToString(it.toByteArray(), Base64.NO_WRAP)
             }
