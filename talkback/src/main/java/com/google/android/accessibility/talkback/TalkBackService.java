@@ -5450,8 +5450,7 @@ public class TalkBackService extends AccessibilityServiceCompat
         getBooleanPref(R.string.pref_debug_log_key, R.bool.pref_debug_log_default);
     LogUtils.setEnabled(debugLog);
     MainThreadStallLogger.setEnabled(
-        LatencyExperiments.Feature.STALL_CAPTURE.enabled()
-            || (debugLog && !LatencyExperiments.Feature.LIGHT_LOGGING.enabled()));
+        LatencyExperiments.Feature.STALL_CAPTURE.enabled() || debugLog);
     // While the debug log is on, the log itself carries the diagnostics snapshot and the
     // performance statistics; while it is off, this stops again.
     VerboseDiagnosticsLogger.syncWithDebugLog(this);

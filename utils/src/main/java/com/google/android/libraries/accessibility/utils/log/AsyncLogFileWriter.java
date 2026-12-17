@@ -28,7 +28,7 @@ final class AsyncLogFileWriter {
   private final Consumer<IOException> errorHandler;
   private final long maxBytes;
   private final SimpleDateFormat timestampFormat =
-      new SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT);
+      new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT);
 
   private volatile @Nullable File configuredFile;
   private boolean enabled;
@@ -80,11 +80,23 @@ final class AsyncLogFileWriter {
   }
 
   void append(long timestamp, char priority, String tag, String message) {
+    append(timestamp, priority, Thread.currentThread().getName(), tag, message, false);
+  }
+
+  void append(
+      long timestamp,
+      char priority,
+      @Nullable String threadName,
+      String tag,
+      String message,
+      boolean forceWrite) {
     synchronized (submissionLock) {
-      if (!enabled || configuredFile == null) {
+      if ((!enabled && !forceWrite) || configuredFile == null) {
         return;
       }
-      executor.execute(() -> write(timestamp, priority, tag, message));
+      String safeThread =
+          (threadName == null || threadName.isEmpty()) ? "unknown" : threadName;
+      executor.execute(() -> write(timestamp, priority, safeThread, tag, message));
     }
   }
 
@@ -120,7 +132,8 @@ final class AsyncLogFileWriter {
     return failureValue;
   }
 
-  private void write(long timestamp, char priority, String tag, String message) {
+  private void write(
+      long timestamp, char priority, String threadName, String tag, String message) {
     if (file == null) {
       return;
     }
@@ -141,7 +154,9 @@ final class AsyncLogFileWriter {
       timestampFormat.setTimeZone(TimeZone.getDefault());
       String line =
           timestampFormat.format(new Date(timestamp))
-              + " "
+              + " ["
+              + threadName
+              + "] "
               + priority
               + "/"
               + tag

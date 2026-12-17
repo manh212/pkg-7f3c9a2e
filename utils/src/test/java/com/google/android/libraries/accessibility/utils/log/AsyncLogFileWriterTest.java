@@ -86,10 +86,12 @@ public class AsyncLogFileWriterTest {
 
     List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
     assertEquals(300, lines.size());
-    SimpleDateFormat format = new SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT);
+    SimpleDateFormat format = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT);
+    String expectedThread = Thread.currentThread().getName();
     for (int i = 0; i < lines.size(); i++) {
       assertEquals(
-          format.format(new Date(timestamp + i)) + " V/Focus: line " + i, lines.get(i));
+          format.format(new Date(timestamp + i)) + " [" + expectedThread + "] V/Focus: line " + i,
+          lines.get(i));
     }
     assertTrue(errors.isEmpty());
   }
@@ -200,6 +202,18 @@ public class AsyncLogFileWriterTest {
   @Test
   public void clearingMissingFilesReturnsFalse() {
     assertFalse(writer.clear());
+  }
+
+  @Test
+  public void forceWriteRecordsCriticalErrorsEvenWhenDisabled() throws Exception {
+    writer.setEnabled(false);
+    writer.append(1, 'D', "main", "Log", "debug skipped while off", false);
+    writer.append(2, 'E', "main", "Log", "critical error kept while off", true);
+
+    assertTrue(writer.flush());
+    String text = read(file);
+    assertFalse(text.contains("debug skipped while off"));
+    assertTrue(text.contains("[main] E/Log: critical error kept while off"));
   }
 
   private static String read(File file) throws IOException {

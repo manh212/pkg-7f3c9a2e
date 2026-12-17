@@ -23,14 +23,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * A privacy-safe fingerprint of stored preference values: for every key, the value's type, its
- * length where one is defined, and a shortened SHA-256 of a canonical form of the value — never
- * the value itself. Two diagnostics exports can then be compared line by line to find exactly
- * which stored settings differ between them (for example a settings file left stale by an app
- * update versus the same file after a settings change rewrote it), without either export
- * writing a value out. The limit of that: a shortened hash of a value with few possibilities —
- * a boolean, a small number — can be recognised by trying each candidate, so the digest
- * conceals free text and long values, not simple ones.
+ * Formats stored preference values for diagnostics exports — both plain human-readable values
+ * ([readableLines]) and hashed fingerprints ([digestLines]).
  */
 object PrefsDigest {
 
@@ -87,6 +81,25 @@ object PrefsDigest {
     all.entries
       .sortedBy { it.key }
       .map { (key, value) -> "$key | ${typeName(value)} | ${lengthOf(value)} | ${shortHash(value)}" }
+
+  /**
+   * One plain human-readable line per entry of [all], sorted by key: `key = value (Type)`.
+   * No hashing or redaction is applied so diagnostics exports can be read directly.
+   */
+  fun readableLines(all: Map<String, *>): List<String> =
+    all.entries
+      .sortedBy { it.key }
+      .map { (key, value) -> "$key = ${formatReadableValue(value)} (${typeName(value)})" }
+
+  private fun formatReadableValue(value: Any?): String =
+    when (value) {
+      null -> "null"
+      is String -> value.replace("\r", "\\r").replace("\n", "\\n")
+      is Set<*> -> value.map { it.toString().replace("\r", "\\r").replace("\n", "\\n") }
+        .sorted()
+        .joinToString(prefix = "[", postfix = "]")
+      else -> value.toString()
+    }
 
   /** `name (N bytes, modified ...)` for an existing file, `name: absent` for a missing one. */
   fun fileDescription(file: File): String =

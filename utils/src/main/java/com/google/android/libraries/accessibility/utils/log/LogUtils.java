@@ -255,21 +255,8 @@ public class LogUtils {
       @Nullable Throwable throwable,
       @Nullable String format,
       @Nullable Object... args) {
-    if (!debugLogEnabled) {
-      return;
-    }
-    boolean lightLogging = LatencyExperiments.Feature.LIGHT_LOGGING.enabled();
-    boolean essentialLatencyTag =
-        tag.equals("GestureController")
-            || tag.equals("Performance")
-            || tag.equals("LatencyTrace")
-            || tag.equals("BacktalkStall");
-    if (lightLogging && priority <= Log.VERBOSE && !essentialLatencyTag) {
-      return;
-    }
-    if (priority <= Log.DEBUG && LatencyExperiments.inputIsActive(250)
-        && (tag.equals("AccessibilityNodeInfoUtils") || tag.equals("AutoScrollInterpreter")
-            || (lightLogging && !essentialLatencyTag))) {
+    boolean isCriticalError = priority >= Log.ERROR;
+    if (!debugLogEnabled && !isCriticalError) {
       return;
     }
 
@@ -288,7 +275,13 @@ public class LogUtils {
         message = String.format("%s\n%s", message, Log.getStackTraceString(throwable));
       }
       Log.println(priority, prefixedTag, message);
-      logFileWriter.append(System.currentTimeMillis(), priorityLetter(priority), prefixedTag, message);
+      logFileWriter.append(
+          System.currentTimeMillis(),
+          priorityLetter(priority),
+          Thread.currentThread().getName(),
+          prefixedTag,
+          message,
+          isCriticalError);
     } catch (IllegalFormatException e) {
       Log.e(TAG, "Bad formatting string: \"" + format + "\"", e);
     }
@@ -327,7 +320,7 @@ public class LogUtils {
   }
 
   public static boolean shouldLog(int logLevel) {
-    return debugLogEnabled;
+    return debugLogEnabled || logLevel >= Log.ERROR;
   }
 
   public static void setLogFile(@Nullable File file) {

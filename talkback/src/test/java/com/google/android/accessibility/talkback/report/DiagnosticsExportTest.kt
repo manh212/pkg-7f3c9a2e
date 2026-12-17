@@ -212,58 +212,33 @@ class DiagnosticsExportTest {
   }
 
   @Test
-  fun exportedEventsKeepTimingAndActionsWithoutSpeechNodesOrContinuations() {
-    val safe = DiagnosticsExport.redactRecentLog(
-      "12:26:01.002 I/talkback: FailoverTextToSpeech: Speak: secret-message\n" +
-        "private continuation\n" +
-        "12:26:01.004 D/talkback: FocusMemoryV2Coord: Resolved restore on private-label\n" +
-        "12:26:01.005 V/talkback: GestureController: private-label action: [NEXT]\n" +
-        "12-12 12:26:01.006  134  169 D Pipeline: text=secret\n" +
-        "12:26:01.007 V/talkback: Pipeline: TYPE_VIEW_FOCUSED text=private"
-    )
-    assertTrue(safe.contains("12:26:01.002 I/talkback: FailoverTextToSpeech: Speak: [redacted]"))
-    assertTrue(safe.contains("action: [NEXT]"))
-    assertTrue(safe.contains("TYPE_VIEW_FOCUSED"))
-    assertFalse(safe.contains("secret"))
-    assertFalse(safe.contains("private"))
-    val crash = DiagnosticsExport.redactCrash(
-      "java.lang.RuntimeException: secret\n  at example.Main.run(Main.java:4)\n" +
-        "Caused by: java.lang.IllegalArgumentException: secret"
-    )
-    assertTrue(crash.contains("Main.java:4"))
-    assertTrue(crash.contains("IllegalArgumentException"))
-    assertFalse(crash.contains("secret"))
+  fun exportedLogsAndCrashesAreCompletelyUnredacted() {
+    val rawLog =
+      "12-17 12:26:01.002 [main] I/talkback: FailoverTextToSpeech: Speak: full-spoken-text\n" +
+        "java.lang.IllegalStateException: detailed failure cause\n" +
+        "\tat com.example.Engine.run(Engine.kt:42)\n" +
+        "12-17 12:26:01.005 [main] V/talkback: GestureController: label action: [NEXT]\n" +
+        "12-17 12:26:01.007 [worker] E/talkback: AiVoice: model failed to load"
+
+    val exportedLog = DiagnosticsExport.redactRecentLog(rawLog)
+    assertTrue(exportedLog == rawLog)
+    assertTrue(exportedLog.contains("Speak: full-spoken-text"))
+    assertTrue(exportedLog.contains("detailed failure cause"))
+    assertTrue(exportedLog.contains("Engine.kt:42"))
+    assertTrue(exportedLog.contains("model failed to load"))
+
+    val rawCrash =
+      "java.lang.RuntimeException: disk full at /data/model.onnx\n" +
+        "  at example.Main.run(Main.java:4)\n" +
+        "Caused by: java.lang.IllegalArgumentException: bad tensor shape"
+    val exportedCrash = DiagnosticsExport.redactCrash(rawCrash)
+    assertTrue(exportedCrash == rawCrash)
+    assertTrue(exportedCrash.contains("disk full at /data/model.onnx"))
+    assertTrue(exportedCrash.contains("bad tensor shape"))
   }
 
   @Test
-  fun redactRecentLog_preservesNonPiiTechnicalDiagnosticsAndRedactsSpeech() {
-    val raw =
-      listOf(
-        "13:16:50.947 I/talkback: FailoverTextToSpeech: Speak: Secret bank balance 12345",
-        "13:16:51.000 D/talkback: LowLatencyAudio: AAudio ran short, now 768 frames (episodes=1)",
-        "13:16:51.100 D/talkback: LowLatencyAudio: AAudio ran clean, shrunk to 512 frames",
-        "13:16:51.200 W/talkback: AccessibilityFocusActionHistory: node matches but timeDiff=152 not matches",
-        "13:16:51.300 D/talkback: Performance: Order cache: 12 reused, 3 built, 4 live answers",
-        "13:16:51.350 W/talkback: RamblerLive: Dictation fallback reason=close-1006",
-        "13:16:51.355 W/talkback: RamblerLive: Dictation fallback reason=network hidden-text",
-        "13:16:51.400 D/talkback: SpeechControllerImpl: Arbitrary screen text should be hidden",
-      ).joinToString("\n")
-
-    val redacted = DiagnosticsExport.redactRecentLog(raw)
-
-    assertTrue(redacted.contains("Speak: [redacted]"))
-    assertFalse(redacted.contains("Secret bank balance"))
-    assertTrue(redacted.contains("AAudio ran short, now 768 frames (episodes=1)"))
-    assertTrue(redacted.contains("AAudio ran clean, shrunk to 512 frames"))
-    assertTrue(redacted.contains("node matches but timeDiff=152 not matches"))
-    assertTrue(redacted.contains("Order cache: 12 reused, 3 built, 4 live answers"))
-    assertTrue(redacted.contains("Dictation fallback reason=close-1006"))
-    assertFalse(redacted.contains("hidden-text"))
-    assertFalse(redacted.contains("Arbitrary screen text"))
-  }
-
-  @Test
-  fun lightLogging_suppressesNonEssentialVerboseLogsContinuously() {
+  fun debugLogOn_recordsAllLevelsWithoutLightLoggingSuppression() {
     val previousLight = LatencyExperiments.Feature.LIGHT_LOGGING.enabled()
     try {
       org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
@@ -272,74 +247,70 @@ class DiagnosticsExportTest {
       LogUtils.clearLogFiles()
       LogUtils.setEnabled(true)
 
-      LogUtils.v("FeedbackFragmentsIterator", "Noisy verbose line that should be dropped")
-      LogUtils.v("GestureController", "action: [NEXT]")
+      LogUtils.v("FeedbackFragmentsIterator", "Full verbose line must be kept")
       LogUtils.d("LowLatencyAudio", "AAudio ran short, now 768 frames (episodes=1)")
+      LogUtils.e("AiVoice", "Critical synth error")
 
       val text = DiagnosticsExport.build(context)
-      assertFalse(text.contains("FeedbackFragmentsIterator"))
-      assertTrue(text.contains("GestureController: action: [NEXT]") || text.contains("V/GestureController: action: [NEXT]"))
+      assertTrue(text.contains("Full verbose line must be kept"))
       assertTrue(text.contains("AAudio ran short, now 768 frames (episodes=1)"))
+      assertTrue(text.contains("Critical synth error"))
+      assertTrue(text.contains("== Errors & warnings summary =="))
     } finally {
       LatencyExperiments.setEnabled(LatencyExperiments.Feature.LIGHT_LOGGING, previousLight)
     }
   }
 
-  @Test fun focusHistoryKeepsOnlyNumericProvenance() {
-    val prefix = "18:56:12.962 W/talkback: DirectionNavigationInterpreter: "
-    val old = "Unmatched focus kind=web age=23 window=9"
-    val current = "$old previousSource=4 previousWindow=8 actionToEventMs=-6"
-    val safe = DiagnosticsExport.redactRecentLog(prefix + old + "\n" + prefix + current)
-    assertTrue(safe.contains(current))
-    assertTrue(safe.contains(old + "\n"))
-    val unsafe = DiagnosticsExport.redactRecentLog(prefix + current + " label=hidden")
-    assertFalse(unsafe.contains("hidden"))
-    assertFalse(unsafe.contains("previousSource"))
-  }
+  @Test
+  fun debugLogOff_recordsOnlyCriticalErrors() {
+    LogUtils.setLogFile(LogUtils.defaultLogFile(context))
+    LogUtils.clearLogFiles()
+    LogUtils.setEnabled(false)
 
-  @Test fun focusRelationKeepsOnlyKnownValuesAndRejectsFreeText() {
-    val prefix = "18:56:12.962 W/talkback: DirectionNavigationInterpreter: "
-    val start = "Unmatched focus kind=native age=5 window=12 relation="
-    val end = " previousSource=4 previousWindow=8 actionToEventMs=-6"
-    for (relation in listOf("no-record", "no-node", "different-window", "event-before-action",
-      "different-node", "same-node")) {
-      val line = prefix + start + relation + end
-      assertTrue(DiagnosticsExport.redactRecentLog(line).contains(start + relation + end))
-      assertFalse(DiagnosticsExport.redactRecentLog("$line label=private").contains("relation="))
-    }
-    assertFalse(DiagnosticsExport.redactRecentLog(prefix + start + "private" + end).contains("private"))
+    LogUtils.v("TestTag", "verbose-should-skip")
+    LogUtils.d("TestTag", "debug-should-skip")
+    LogUtils.i("TestTag", "info-should-skip")
+    LogUtils.w("TestTag", "warn-should-skip")
+    LogUtils.e("TestTag", "error-must-be-recorded")
+    LogUtils.wtf("TestTag", "assert-must-be-recorded")
+
+    val text = DiagnosticsExport.build(context)
+    assertFalse(text.contains("verbose-should-skip"))
+    assertFalse(text.contains("debug-should-skip"))
+    assertFalse(text.contains("info-should-skip"))
+    assertFalse(text.contains("warn-should-skip"))
+    assertTrue(text.contains("error-must-be-recorded"))
+    assertTrue(text.contains("assert-must-be-recorded"))
   }
 
   @Test
-  fun redactRecentLog_preservesMeridianMusicAndSpatialDiagnosticsWithStackTraces() {
-    val raw =
-      listOf(
-        "18:15:36.854 I/talkback: MeridianMusic: [player] creating MusicSpatialPlayer mode=BRIR_ROOM enabled=true",
-        "18:15:36.855 W/talkback: MeridianMusic: Khởi tạo Không gian 3D",
-        "java.lang.IllegalStateException: test boom",
-        "\tat com.aistudio.mediatool.MusicSpatialPlayer.<init>(MusicSpatialPlayer.kt:75)",
-        "18:15:36.856 E/talkback: MeridianSpatial: [RoomQueueEngine/open_failed] room native error {stage=room_native}",
-        "18:15:36.857 I/talkback: FailoverTextToSpeech: Speak: Private screen text",
-        "continuation line that should stay hidden",
-      ).joinToString("\n")
+  fun exportedPreferences_arePlainHumanReadableValues() {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    prefs.edit().putString("pref_event_processing_level", "high").commit()
 
-    val redacted = DiagnosticsExport.redactRecentLog(raw)
-
-    assertTrue(redacted.contains("creating MusicSpatialPlayer mode=BRIR_ROOM enabled=true"))
-    assertTrue(redacted.contains("java.lang.IllegalStateException: test boom"))
-    assertTrue(redacted.contains("MusicSpatialPlayer.<init>(MusicSpatialPlayer.kt:75)"))
-    assertTrue(redacted.contains("[RoomQueueEngine/open_failed] room native error {stage=room_native}"))
-    assertTrue(redacted.contains("Speak: [redacted]"))
-    assertFalse(redacted.contains("Private screen text"))
-    assertFalse(redacted.contains("continuation line that should stay hidden"))
+    val text = DiagnosticsExport.build(context)
+    assertTrue(text.contains("pref_event_processing_level = high (String)"))
   }
 
-  @Test fun hoverTimingHasNoFreeText() {
-    val prefix = "18:56:12.962 W/talkback: Performance: "
-    for (row in listOf("Delayed hover id=194 delivery=80 composed=-1 queued=2147",
-        "Delayed hover id=194 output=2160")) {
-      assertTrue(DiagnosticsExport.redactRecentLog(prefix + row).contains(row))
-      assertFalse(DiagnosticsExport.redactRecentLog(prefix + row + " private").contains(row))
-    }
+  @Test
+  fun errorSummarySection_extractsErrorsWarningsAndStackTraces() {
+    val sampleLog =
+      listOf(
+        "12-17 15:00:01.000 [main] I/talkback: Normal info line",
+        "12-17 15:00:02.000 [audio-1] W/talkback: LowLatencyAudio: minor underrun",
+        "12-17 15:00:03.000 [tts-1] E/talkback: AiVoice: failed to synthesize",
+        "java.io.IOException: missing weights",
+        "\tat com.example.AiVoice.speak(AiVoice.kt:99)",
+        "12-17 15:00:04.000 [main] D/talkback: Debug after error",
+      ).joinToString("\n")
+
+    val summary = DiagnosticsExport.buildErrorSummarySection(null, sampleLog, null)
+    assertTrue(summary.contains("Errors (E/A/F): 1 | Warnings (W): 1"))
+    assertTrue(summary.contains("failed to synthesize"))
+    assertTrue(summary.contains("java.io.IOException: missing weights"))
+    assertTrue(summary.contains("AiVoice.kt:99"))
+    assertTrue(summary.contains("minor underrun"))
+    assertFalse(summary.contains("Normal info line"))
+    assertFalse(summary.contains("Debug after error"))
   }
 }

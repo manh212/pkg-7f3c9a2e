@@ -89,29 +89,50 @@ object DiagnosticsExport {
   @WorkerThread
   private fun buildWithLogCap(context: Context, logMaxChars: Int): String {
     val appContext = context.applicationContext
+    val crashText = CrashLog.read(appContext)
+    val debugLog = readDebugLogFile(appContext, logMaxChars)
+    val logcatCap = minOf(logMaxChars / 2, 2_000_000).coerceAtLeast(16_384)
+    val logcatLog = readProcessLogcat(logcatCap)
+    val primaryLog = debugLog ?: logcatLog
+
     val out = StringBuilder()
-    out.append("Meridian diagnostics\n")
+    out.append("Meridian diagnostics (unredacted full log)\n")
     out.append(
-      "Privacy: this file can contain text Meridian has spoken, content from your screen, and" +
-        " other personal information. Share it only with people you trust.\n"
+      "Privacy: this file contains full unredacted logs, settings, spoken text, and crash" +
+        " traces for troubleshooting. Share it only with people you trust.\n"
     )
     out.append(
       "Generated: " +
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.ROOT).format(Date()) +
-        "\n\n"
+        "\n"
     )
+    out.append(
+      "Debug logging mode: " +
+        if (LogUtils.isEnabled()) "ON (full verbose logging)"
+        else "OFF (critical errors & crashes only)"
+    )
+    out.append("\n\n")
+    out.append(buildErrorSummarySection(crashText, debugLog, logcatLog))
     out.append(buildSnapshotSections(appContext))
     out.append(buildPerformanceStatsSection())
-    val log = readLog(appContext, logMaxChars)?.let(::redactRecentLog)
     out.append("== Recent log of the Meridian process ==\n")
-    if (log == null) {
+    if (primaryLog == null) {
       out.append("The log could not be read.\n")
     } else {
       out.append(
-        "Lines captured: ${log.count { it == '\n' }} (at most $logMaxChars characters)\n"
+        "Source: ${if (debugLog != null) "debug-log.txt" else "logcat"} | " +
+          "Lines captured: ${primaryLog.count { it == '\n' }} (at most $logMaxChars characters)\n"
       )
-      out.append(log)
-      if (!log.endsWith("\n")) out.append("\n")
+      out.append(primaryLog)
+      if (!primaryLog.endsWith("\n")) out.append("\n")
+    }
+    if (debugLog != null && !logcatLog.isNullOrBlank()) {
+      out.append("\n== System & native logcat (process) ==\n")
+      out.append(
+        "Lines captured: ${logcatLog.count { it == '\n' }} (at most $logcatCap characters)\n"
+      )
+      out.append(logcatLog)
+      if (!logcatLog.endsWith("\n")) out.append("\n")
     }
     return out.toString()
   }
@@ -148,8 +169,9 @@ object DiagnosticsExport {
       .append(com.google.android.accessibility.talkback.taskassistant.AssistantSpeechInput.diagnostics()).append('\n')
       .append(com.google.android.accessibility.talkback.taskassistant.AssistantWakeService.diagnostics(appContext))
     audioSnapshot(appContext, out)
+    aiVoiceSnapshot(appContext, out)
     out.append("== Last crash ==\n")
-    out.append(CrashLog.read(appContext)?.let(::redactCrash) ?: "None recorded in the last 7 days.")
+    out.append(CrashLog.read(appContext) ?: "None recorded in the last 7 days.")
     out.append("\n\n")
     preferencesDigest(appContext, out)
     latencyControls(appContext, out)
@@ -232,7 +254,7 @@ object DiagnosticsExport {
       )
       val all = SharedPreferencesUtils.getSharedPreferences(context).all
       section.append("Keys: ${all.size}\n")
-      for (line in PrefsDigest.digestLines(all)) {
+      for (line in PrefsDigest.readableLines(all)) {
         section.append(line).append("\n")
       }
       section.append("Other preference files:\n")
@@ -634,10 +656,9 @@ object DiagnosticsExport {
     return text.takeLast(logMaxChars).substringAfter('\n')
   }
 
-  /** The last lines of this process's log, or null if neither the file nor logcat can be read. */
+  /** Reads this process's Android logcat buffer (captures native, framework, and android.util.Log). */
   @WorkerThread
-  private fun readLog(context: Context, logMaxChars: Int): String? {
-    readDebugLogFile(context, logMaxChars)?.let { return it }
+  private fun readProcessLogcat(logMaxChars: Int): String? {
     val process =
       try {
         ProcessBuilder(
@@ -656,8 +677,6 @@ object DiagnosticsExport {
         LogUtils.w(TAG, "Cannot run logcat: %s", e)
         return null
       }
-    // The stream has to be drained on its own thread: reading it here would block until the
-    // process ends, and the timeout below could never cut a stuck read short.
     val read = AtomicReference<String?>()
     val reader =
       Thread {
@@ -690,71 +709,105 @@ object DiagnosticsExport {
     }
   }
 
-  private val logHeader = Regex(
-    """^((?:\d\d-\d\d )?\d\d:\d\d:\d\d\.\d{3}\s+(?:\d+\s+\d+\s+)?[VDIWEF][ /][\w.$-]+\s*:\s*)(.*)$"""
-  )
-  private val component = Regex("""^([A-Za-z][A-Za-z0-9_.$-]{0,75}): (.*)$""")
-  private val action = Regex("""\baction: \[([A-Z_0-9]{1,64})]""")
-  private val eventType = Regex("""\b(?:TYPE|ACTION|EVENT_TYPE)_[A-Z_]{2,80}\b""")
-  private val safeLogLine = Regex(
-    """(?:Unmatched focus kind=(?:no-node|late|web|native) age=-?\d+ window=-?\d+(?: relation=(?:no-record|no-node|different-window|event-before-action|different-node|same-node))?(?: previousSource=-?\d+ previousWindow=-?\d+ actionToEventMs=-?\d+)?|Delayed hover id=\d+ (?:delivery=-?\d+ composed=-?\d+ queued=\d+|output=\d+)|Dictation fallback reason=(?:unavailable|send|network|timeout|shutdown|close-\d{4})|Invalid dictation frame|Stopped the focus path search at its time limit|Background TTS timed out \d+ times in a row; rebinding engine|Historical web document [\w.]+:\d+ found=(?:true|false)|Prepared speech: \d+ hits, \d+ misses|Prepared speech navigation moves: \d+|AAudio ran short, now \d+ frames \(episodes=\d+\)|AAudio ran clean, shrunk to \d+ frames|AAudio write result=-?\d+ frames=\d+ device=\d+|Using native AAudio: usage=\d+, \d+ Hz, burst=\d+, buffer=\d+/\d+, mmap=(?:true|false)|node matches but timeDiff=-?\d+ not matches|Order cache: \d+ reused, \d+ built, \d+ live answers|Navigation PCM cache: .*)"""
-  )
+  /** Summarizes crashes, errors (E/A/F), and warnings (W) at the top of the report for fast triage. */
+  internal fun buildErrorSummarySection(
+    crashText: String?,
+    debugLog: String?,
+    logcatLog: String?,
+  ): String = buildString {
+    append("== Errors & warnings summary ==\n")
+    val headerLevelRegex = Regex(
+      """^(?:\d\d-\d\d )?\d\d:\d\d:\d\d\.\d{3}\s+(?:\[[^\]]*]\s+|\d+\s+\d+\s+)?([VDIWEAF])[ /]"""
+    )
+    val errorEntries = ArrayList<String>()
+    val warnEntries = ArrayList<String>()
 
-  private val unredactedComponents = setOf("MeridianMusic", "MeridianSpatial")
-
-  internal fun redactRecentLog(log: String): String = buildString {
-    var inUnredactedContinuation = false
-    for (line in log.lineSequence()) {
-      val header = logHeader.matchEntire(line)
-      if (header == null) {
-        if (inUnredactedContinuation && line.isNotBlank()) {
-          append(line).append('\n')
+    fun collectFrom(source: String?) {
+      if (source.isNullOrBlank()) return
+      var currentBucket: MutableList<String>? = null
+      val currentEntry = StringBuilder()
+      fun flush() {
+        if (currentBucket != null && currentEntry.isNotEmpty()) {
+          currentBucket!!.add(currentEntry.toString().trimEnd())
         }
-        continue
+        currentBucket = null
+        currentEntry.setLength(0)
       }
-      val message = header.groupValues[2]
-      val tagged =
-        if (header.groupValues[1].trimEnd().endsWith("talkback:")) component.matchEntire(message)
-        else null
-      val componentName = tagged?.groupValues?.get(1)
-      val body = tagged?.groupValues?.get(2) ?: message
-      val keepVerbatim =
-        componentName in unredactedComponents ||
-          unredactedComponents.any { header.groupValues[1].trimEnd().endsWith("$it:") }
-      inUnredactedContinuation = keepVerbatim
-      append(header.groupValues[1])
-      if (tagged != null) append(componentName).append(": ")
-      when {
-        keepVerbatim -> append(body)
-        message.startsWith("Speak: ") -> append("Speak: [redacted]")
-        body.startsWith("Speak: ") -> append("Speak: [redacted]")
-        message.startsWith("GestureController: ") || header.groupValues[1].trimEnd().endsWith("GestureController:") ->
-          append(action.find(body)?.value ?: "[gesture]")
-        safeLogLine.matches(body) -> append(body)
-        body.startsWith("Resolved restore on ") -> append("Resolved restore [redacted]")
-        body.startsWith("Armed pending restore ") -> append("Armed pending restore [redacted]")
-        else -> {
-          eventType.find(body)?.let { append(it.value).append(' ') }
-          append("[redacted]")
+      for (line in source.lineSequence()) {
+        val m = headerLevelRegex.find(line)
+        if (m != null) {
+          flush()
+          val level = m.groupValues[1]
+          currentBucket = when (level) {
+            "E", "A", "F" -> errorEntries
+            "W" -> warnEntries
+            else -> null
+          }
+          if (currentBucket != null) {
+            currentEntry.append(line).append('\n')
+          }
+        } else if (currentBucket != null && line.isNotBlank()) {
+          // Keep full stack trace / continuation lines attached to their error or warning.
+          currentEntry.append(line).append('\n')
         }
       }
-      append('\n')
+      flush()
+    }
+
+    collectFrom(debugLog)
+    if (logcatLog != null && logcatLog != debugLog) {
+      collectFrom(logcatLog)
+    }
+
+    append("Last crash recorded: ${if (crashText.isNullOrBlank()) "none" else "YES (see == Last crash ==)"}\n")
+    append("Errors (E/A/F): ${errorEntries.size} | Warnings (W): ${warnEntries.size}\n")
+    if (errorEntries.isNotEmpty()) {
+      val shownErrors = errorEntries.takeLast(100)
+      append("--- Recent errors (showing ${shownErrors.size} of ${errorEntries.size}) ---\n")
+      for (entry in shownErrors) {
+        append(entry).append('\n')
+      }
+    }
+    if (warnEntries.isNotEmpty()) {
+      val shownWarns = warnEntries.takeLast(50)
+      append("--- Recent warnings (showing ${shownWarns.size} of ${warnEntries.size}) ---\n")
+      for (entry in shownWarns) {
+        append(entry).append('\n')
+      }
+    }
+    append('\n')
+  }
+
+  /** Summarizes built-in AI Voice engine state, quality tiers, and cloned voices. */
+  private fun aiVoiceSnapshot(context: Context, out: StringBuilder) {
+    out.append("== AI Voice status ==\n")
+    try {
+      val registered = com.google.android.accessibility.utils.output.InternalAiTts.isRegistered()
+      val quality = com.google.android.accessibility.utils.output.InternalAiTts.getGlobalQuality(context)
+      val lowInstalled = com.google.android.accessibility.talkback.aitts.AiVoiceModels.isQualityInstalled(
+        context, com.google.android.accessibility.utils.output.InternalAiTts.QUALITY_LOW)
+      val medInstalled = com.google.android.accessibility.talkback.aitts.AiVoiceModels.isQualityInstalled(
+        context, com.google.android.accessibility.utils.output.InternalAiTts.QUALITY_MEDIUM)
+      val highInstalled = com.google.android.accessibility.talkback.aitts.AiVoiceModels.isQualityInstalled(
+        context, com.google.android.accessibility.utils.output.InternalAiTts.QUALITY_HIGH)
+      val cloneReady = com.google.android.accessibility.talkback.aitts.AiVoiceModels.isCloneReady(context)
+      val activeVoiceId = com.google.android.accessibility.talkback.aitts.AiVoiceRegistry.selectedVoiceId(context)
+      val activeVoiceLabel = com.google.android.accessibility.talkback.aitts.AiVoiceRegistry.labelFor(context, activeVoiceId)
+      val clonedCount = com.google.android.accessibility.talkback.aitts.AiVoiceRegistry.clonedVoices(context).size
+      out.append("AI Voice provider registered: $registered\n")
+      out.append("Selected quality tier: $quality\n")
+      out.append("Active voice: $activeVoiceLabel ($activeVoiceId)\n")
+      out.append("Installed tiers: low=$lowInstalled, medium=$medInstalled, high=$highInstalled\n")
+      out.append("Voice clone ready: $cloneReady | Cloned voices: $clonedCount\n")
+      out.append("Download state: tts=${com.google.android.accessibility.talkback.aitts.AiVoiceModels.ttsState}, clone=${com.google.android.accessibility.talkback.aitts.AiVoiceModels.cloneState}\n\n")
+    } catch (e: Throwable) {
+      out.append("AI Voice status unavailable: ${e.javaClass.simpleName}: ${e.message}\n\n")
     }
   }
 
-  private val stackFrame = Regex("""at [\w.$/<>-]+\((?:[\w.$-]+(?::\d+)?|Native Method|Unknown Source)\)""")
+  /** No-op: full unredacted logs are preserved for complete diagnostics. */
+  internal fun redactRecentLog(log: String): String = log
 
-  internal fun redactCrash(trace: String): String =
-    trace.lineSequence().mapIndexedNotNull { index, line ->
-      val trimmed = line.trimStart()
-      when {
-        index < 2 && (trimmed.startsWith("Meridian ") ||
-          trimmed.matches(Regex("""\d\d-\d\d \d\d:\d\d:\d\d\.\d+ process [\w.]+ pid \d+ thread [\w.-]+"""))) -> line
-        stackFrame.matches(trimmed) -> line
-        trimmed.startsWith("Caused by: ") -> "Caused by: " + trimmed.removePrefix("Caused by: ").substringBefore(':')
-        trimmed.substringBefore(':').matches(Regex("""[\w.$]+(?:Exception|Error)""")) -> trimmed.substringBefore(':')
-        else -> null
-      }
-    }.joinToString("\n")
+  /** No-op: full unredacted crash traces and exception messages are preserved. */
+  internal fun redactCrash(trace: String): String = trace
 }
-
