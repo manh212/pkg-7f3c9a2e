@@ -1,0 +1,399 @@
+package vn.nghetruyen.app.audio.localtts
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtSession
+import kotlinx.coroutines.ensureActive
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.nio.FloatBuffer
+import java.nio.DoubleBuffer
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.Random
+import java.util.ArrayDeque
+import java.util.zip.ZipFile
+import kotlin.coroutines.coroutineContext
+import kotlin.math.exp
+import kotlin.math.sqrt
+
+internal class VieNeuTurboRuntime(
+    directory: File,
+    projectionGraph: ByteArray,
+    private val customVoice: (String) -> JSONObject? = { null },
+    profile: LocalTtsRuntimeProfile,
+) : NeuralTtsRuntime(directory, profile) {
+    override val sampleRate = 48_000
+    private val config = JSONObject(File(directory, "config.json").readText())
+    private val presets = JSONObject(File(directory, "voices.json").readText()).getJSONObject("presets")
+    private val hidden = config.getInt("hidden_size")
+    private val layers = config.getInt("num_hidden_layers")
+    private val localLayers = config.getInt("local_num_hidden_layers")
+    private val localHeads = config.getInt("local_num_attention_heads")
+    private val codebooks = config.getInt("n_vq")
+    private val audioVocabulary = config.getInt("audio_vocab_size")
+    private val textVocabulary = config.getInt("text_vocab_size")
+    private val speechStart = config.getInt("speech_generation_start_token_id")
+    private val speechEnd = config.getInt("speech_generation_end_token_id")
+    private val audioPad = config.getInt("audio_pad_token_id")
+    private val usesFrameGraph = profile.modelId == TurboInt8Variants.INT4_ID
+    private val generatedCodebooks = if (usesFrameGraph) config.getInt("generated_codebooks") else codebooks
+    private val referenceFrameLimit = if (usesFrameGraph) config.getInt("reference_frame_limit") else Int.MAX_VALUE
+    private lateinit var prefill: OrtSession
+    private lateinit var decode: OrtSession
+    private lateinit var acoustic: OrtSession
+    private lateinit var codec: OrtSession
+    private lateinit var projection: OrtSession
+    private val projectionBuffer = ByteBuffer.allocateDirect(hidden * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private lateinit var projectionInput: OnnxTensor
+    private lateinit var acousticPositions: List<OnnxTensor>
+    private lateinit var emptyAcousticPast: Map<String, OnnxTensor>
+    private var prefillExtraFeeds: Map<String, OnnxTensor> = emptyMap()
+    private var textEmbedding: FloatBuffer = FloatBuffer.allocate(0)
+    private var audioEmbedding: FloatBuffer = FloatBuffer.allocate(0)
+    private lateinit var speakerWeight: FloatArray
+    private lateinit var speakerBias: FloatArray
+    private lateinit var speakerNormWeight: FloatArray
+    private lateinit var speakerNormBias: FloatArray
+    private var normEpsilon = 0f
+    private val weights = mutableListOf<OnnxTensor>()
+    private lateinit var textHead: OnnxTensor
+    private lateinit var audioHeads: List<OnnxTensor>
+    private var tokenizer: ByteLevelBpeTokenizer? = null
+    private var phonemizer = 0L
+    private val speakerAnchors = mutableMapOf<String, FloatArray>()
+    private val conditioning = mutableMapOf<String, TurboVoiceConditioning.Profile>()
+    private data class GeneratedAudio(val samples: FloatArray, val frames: Int, val ended: Boolean)
+
+    private fun readFloats(tensor: OnnxTensor): FloatArray {
+        val buffer = floatView(tensor)
+        return FloatArray(buffer.remaining()).also { buffer.get(it) }
+    }
+
+    init {
+        try {
+            if (usesFrameGraph) {
+                TurboFrameState.validatePolicy(generatedCodebooks, referenceFrameLimit)
+                require(config.getString("frame_graph") == "vieneu_frame.onnx" &&
+                    codebooks == 16 && audioPad == 1024 && hidden == 768)
+            }
+            ZipFile(File(directory, "vieneu_v3_heads.npz")).use { zip ->
+                fun load(name: String) = numpyFloats(zip.getInputStream(zip.getEntry("$name.npy")).use { it.readBytes() })
+                fun loadBuffer(name: String): FloatBuffer {
+                    val entry = zip.getEntry("$name.npy")
+                    val cache = File(directory, ".runtime-weights/$name.npy")
+                    return try {
+                        if (!cache.isFile || cache.length() != entry.size) {
+                            cache.parentFile?.mkdirs()
+                            val temporary = File.createTempFile(name, ".tmp", cache.parentFile)
+                            try {
+                                zip.getInputStream(entry).use { input ->
+                                    temporary.outputStream().buffered(64 * 1024).use { output -> input.copyTo(output, 64 * 1024) }
+                                }
+                                if (temporary.length() != entry.size || !temporary.renameTo(cache)) {
+                                    throw IOException("Không lưu được bảng trọng số.")
+                                }
+                            } finally { temporary.delete() }
+                        }
+                        numpyFloatBuffer(cache)
+                    } catch (diagnosticCaughtError: IOException) {
+ FloatBuffer.wrap(load(name)) }
+                }
+                textEmbedding = loadBuffer("text_emb")
+                audioEmbedding = loadBuffer("audio_emb")
+                speakerWeight = load("xvec_w")
+                speakerBias = load("xvec_b")
+                speakerNormWeight = load("xvec_ln_w")
+                speakerNormBias = load("xvec_ln_b")
+                normEpsilon = load("xvec_ln_eps")[0]
+            }
+            if (!usesFrameGraph) {
+                textHead = floats(textEmbedding, textVocabulary.toLong(), hidden.toLong()).also { weights += it }
+                audioHeads = List(codebooks) { channel ->
+                    val size = audioVocabulary * hidden
+                    val matrix = audioEmbedding.duplicate().apply { position(channel * size); limit((channel + 1) * size) }.slice()
+                    OnnxTensor.createTensor(environment, matrix,
+                        longArrayOf(audioVocabulary.toLong(), hidden.toLong())).also { weights += it }
+                }
+            }
+            check(SeaPhonemizer.ensureLoaded()) { "Không thể nạp thư viện phiên âm." }
+            phonemizer = SeaPhonemizer.open(File(directory, "sea_g2p.bin").absolutePath.toByteArray())
+            require(phonemizer != 0L) { "Không khởi tạo được bộ âm vị tiếng Việt." }
+            tokenizer = ByteLevelBpeTokenizer.load(File(directory, "tokenizer.json"))
+            prefill = session("vieneu_prefill.onnx")
+            decode = if (config.optBoolean("share_backbone_session", false)) prefill
+                else session("vieneu_decode_step.onnx")
+            if (decode === prefill) {
+                prefillExtraFeeds = buildMap {
+                    put("position_ids", longs(longArrayOf(0), 1, 1).also { weights += it })
+                    for (i in 0 until layers) {
+                        for (kind in listOf("k", "v")) {
+                            put("past_${kind}_$i", floats(FloatArray(0), 1,
+                                config.getLong("num_key_value_heads"), 0,
+                                config.getLong("head_dim")).also { weights += it })
+                        }
+                    }
+                }
+            }
+            acoustic = session(if (usesFrameGraph) "vieneu_frame.onnx" else "vieneu_acoustic_cached.onnx")
+            codec = session("codec/moss_audio_tokenizer_decode_full.onnx")
+            if (!usesFrameGraph) {
+                projection = session(projectionGraph)
+                projectionInput = floats(projectionBuffer, hidden.toLong()).also { weights += it }
+                acousticPositions = List(codebooks) { channel ->
+                    (if (channel == 0) longs(longArrayOf(0, 1), 1, 2)
+                        else longs(longArrayOf((channel + 1).toLong()), 1, 1)).also { weights += it }
+                }
+                emptyAcousticPast = buildMap {
+                    for (i in 0 until localLayers) {
+                        put("past_k_$i", floats(FloatArray(0), 1, localHeads.toLong(), 0,
+                            (hidden / localHeads).toLong()).also { weights += it })
+                        put("past_v_$i", floats(FloatArray(0), 1, localHeads.toLong(), 0,
+                            (hidden / localHeads).toLong()).also { weights += it })
+                    }
+                }
+            }
+        } catch (error: Throwable) {
+ close(); throw error }
+    }
+
+    override suspend fun prepareVoice(voice: String) {
+        val custom = customVoice(voice)
+        val profile = conditioning.getOrPut(voice) { TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null) }
+        speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
+    }
+
+    override fun prepareText(text: String): String = TurboCueFrontend.transform(text) { (SeaPhonemizer.normalize(phonemizer, it.toByteArray())?.toString(Charsets.UTF_8) ?: it) }
+
+    private fun speakerAnchor(speaker: FloatArray): FloatArray {
+        val vector = FloatArray(hidden) { row ->
+            var sum = speakerBias[row]
+            for (column in speaker.indices) sum += speaker[column] * speakerWeight[row * speaker.size + column]
+            sum
+        }
+        val mean = vector.sum() / hidden
+        var variance = 0f
+        for (value in vector) variance += (value - mean) * (value - mean)
+        val scale = sqrt(variance / hidden + normEpsilon)
+        return FloatArray(hidden) { (vector[it] - mean) / scale * speakerNormWeight[it] + speakerNormBias[it] }
+    }
+
+    private fun embed(text: Int, codes: IntArray?, anchor: FloatArray): FloatArray = FloatArray(hidden) { column ->
+        var sum = textEmbedding[text * hidden + column]
+        if (codes != null) for (channel in codes.indices) {
+            val code = codes[channel]
+            if (code != audioPad) sum += audioEmbedding[(channel * audioVocabulary + code) * hidden + column]
+        }
+        sum + anchor[column]
+    }
+
+    private fun logits(vector: FloatArray, matrix: OnnxTensor): FloatArray {
+        projectionBuffer.clear()
+        projectionBuffer.put(vector)
+        projectionBuffer.flip()
+        return infer(projection, mapOf("matrix" to matrix, "vector" to projectionInput)).use { readFloats(it[0] as OnnxTensor) }
+    }
+
+    private fun sample(logits: FloatArray, history: IntArray, samplingRandom: Random): Int {
+        for (i in logits.indices) if (history[i] > 0) logits[i] = if (logits[i] < 0) logits[i] * 1.2f else logits[i] / 1.2f
+        val candidates = IntArray(minOf(25, logits.size))
+        var candidateCount = 0
+        for (index in logits.indices) {
+
+            if (candidateCount == candidates.size &&
+                logits[index].compareTo(logits[candidates[candidates.lastIndex]]) <= 0) continue
+            var slot = candidateCount
+            while (slot > 0 && logits[index].compareTo(logits[candidates[slot - 1]]) > 0) slot--
+            if (slot < candidates.size) {
+                for (position in minOf(candidateCount, candidates.lastIndex) downTo slot + 1) {
+                    candidates[position] = candidates[position - 1]
+                }
+                candidates[slot] = index
+                if (candidateCount < candidates.size) candidateCount++
+            }
+        }
+        val maximum = logits[candidates[0]] / 0.8f
+        val probabilities = DoubleArray(candidates.size) { exp((logits[candidates[it]] / 0.8f - maximum).toDouble()) }
+        val total = probabilities.sum()
+        var cumulative = 0.0
+        var count = 0
+        while (count < probabilities.size && cumulative < 0.95) {
+            cumulative += probabilities[count] / total
+            count++
+        }
+        var draw = samplingRandom.nextDouble() * (0 until count).sumOf { probabilities[it] }
+        for (i in 0 until count) { draw -= probabilities[i]; if (draw <= 0) return candidates[i] }
+        return candidates[count - 1]
+    }
+
+    private fun lastHidden(result: OrtSession.Result): FloatArray {
+        val buffer = floatView(result[0] as OnnxTensor)
+        buffer.position(buffer.limit() - hidden)
+        return FloatArray(hidden).also { buffer.get(it) }
+    }
+
+    private fun pastFeeds(result: OrtSession.Result, count: Int): Map<String, OnnxTensor> = buildMap {
+        for (i in 0 until count) {
+            put("past_k_$i", result[1 + i] as OnnxTensor)
+            put("past_v_$i", result[1 + count + i] as OnnxTensor)
+        }
+    }
+
+    private suspend fun frame(globalHidden: FloatArray, histories: Array<IntArray>, queues: Array<ArrayDeque<Int>>, samplingRandom: Random): Pair<IntArray, Boolean> {
+        if (usesFrameGraph) {
+            coroutineContext.ensureActive()
+            val tensors = mutableListOf<OnnxTensor>()
+            fun own(tensor: OnnxTensor) = tensor.also { tensors += it }
+            try {
+                val history = IntArray(codebooks * audioVocabulary) { histories[it / audioVocabulary][it % audioVocabulary] }
+                val draws = DoubleArray(codebooks) { samplingRandom.nextDouble() }
+                val feeds = mapOf(
+                    "global_hidden" to own(floats(globalHidden, 1, 1, hidden.toLong())),
+                    "histories" to own(ints(history, codebooks.toLong(), audioVocabulary.toLong())),
+                    "random_draws" to own(OnnxTensor.createTensor(environment, DoubleBuffer.wrap(draws), longArrayOf(codebooks.toLong()))),
+                )
+                return infer(acoustic, feeds).use { output ->
+                    val codes = outputLongs(output[0] as OnnxTensor).map { it.toInt() }.toIntArray()
+                    val finished = ((output[1] as OnnxTensor).value as BooleanArray).single()
+                    TurboFrameState.update(codes, histories, queues, audioPad, generatedCodebooks)
+                    coroutineContext.ensureActive()
+                    codes to finished
+                }
+            } finally { tensors.forEach { it.close() } }
+        }
+        var state: OrtSession.Result? = null
+        try {
+            val created = mutableListOf<OnnxTensor>()
+            fun own(tensor: OnnxTensor) = tensor.also { created += it }
+            val start = globalHidden + FloatArray(hidden) { textEmbedding[speechStart * hidden + it] }
+            val feeds = emptyAcousticPast + mapOf("token_emb" to own(floats(start, 1, 2, hidden.toLong())),
+                "position_ids" to acousticPositions[0])
+            state = try { infer(acoustic, feeds) } finally { created.forEach { it.close() } }
+            val slot = FloatArray(hidden).also { floatView(state[0] as OnnxTensor).get(it) }
+            val codes = IntArray(codebooks)
+            for (channel in 0 until codebooks) {
+                coroutineContext.ensureActive()
+                if (channel > 0) {
+                    val offset = ((channel - 1) * audioVocabulary + codes[channel - 1]) * hidden
+                    val token = floats(audioEmbedding.duplicate().apply { position(offset); limit(offset + hidden) }.slice(), 1, 1, hidden.toLong())
+                    val position = acousticPositions[channel]
+                    val next = try { infer(acoustic, pastFeeds(state!!, localLayers) + mapOf("token_emb" to token, "position_ids" to position)) }
+                        finally { token.close() }
+                    state!!.close()
+                    state = next
+                }
+                codes[channel] = sample(logits(lastHidden(state!!), audioHeads[channel]), histories[channel], samplingRandom)
+                histories[channel][codes[channel]]++
+                queues[channel].addLast(codes[channel])
+                if (queues[channel].size > 64) histories[channel][queues[channel].removeFirst()]--
+            }
+            val control = logits(slot, textHead)
+            return codes to (control.indices.maxBy { control[it] } == speechEnd)
+        } finally { state?.close() }
+    }
+
+    override suspend fun synthesize(text: String, voice: String): FloatArray {
+        coroutineContext.ensureActive()
+        val phones = measure("phonemize") { TurboCueFrontend.transform(text) { (SeaPhonemizer.phonemize(phonemizer, it.toByteArray())?.toString(Charsets.UTF_8) ?: "") } }
+        val phoneIds = measure("tokenize") {
+            tokenizer!!.encode(phones)
+        }
+        metrics?.value("textTokens", phoneIds.size)
+        val customPreset = customVoice(voice)
+        val preset = customPreset ?: presets.getJSONObject(voice)
+        val profile = conditioning.getOrPut(voice) { TurboVoiceConditioning.resolve(preset, customPreset != null) }
+        val references = profile.codes.take(referenceFrameLimit)
+        val anchor = measure("speakerAnchor") {
+            speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
+        }
+        val textIds = longArrayOf(config.getLong("default_style_token_id"), config.getLong("text_prompt_start_token_id")) +
+            phoneIds + longArrayOf(config.getLong("text_prompt_end_token_id"))
+        val promptLength = textIds.size + references.size
+        val prompt = FloatArray(promptLength * hidden)
+        for (i in textIds.indices) embed(textIds[i].toInt(), null, anchor).copyInto(prompt, i * hidden)
+        for (i in references.indices) {
+            embed(config.getInt("audio_ref_slot_token_id"), references[i], anchor)
+                .copyInto(prompt, (textIds.size + i) * hidden)
+        }
+        val limit = TurboAudioQuality.frameLimit(phones)
+        suspend fun generate(attempt: Int): GeneratedAudio {
+            val samplingRandom = Random(TurboVoiceStability.seed(profile.identity, phoneIds, attempt))
+            var state: OrtSession.Result? = null
+            try {
+                val input = floats(prompt, 1, promptLength.toLong(), hidden.toLong())
+                state = try { infer(prefill, prefillExtraFeeds + mapOf("inputs_embeds" to input)) } finally { input.close() }
+                val frames = mutableListOf<IntArray>()
+                var ended = false
+                val histories = Array(codebooks) { IntArray(audioVocabulary) }
+                val queues = Array(codebooks) { ArrayDeque<Int>() }
+                for (index in 0 until limit) {
+                    coroutineContext.ensureActive()
+                    val (codes, finished) = frame(lastHidden(state!!), histories, queues, samplingRandom)
+                    frames += codes
+                    if (finished) { ended = true; break }
+                    val token = floats(embed(speechStart, codes, anchor), 1, 1, hidden.toLong())
+                    val position = longs(longArrayOf((promptLength + index).toLong()), 1, 1)
+                    val next = try { infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to token, "position_ids" to position), "vieneu_decode_step") }
+                        finally { token.close(); position.close() }
+                    state!!.close()
+                    state = next
+                }
+                state?.close()
+                state = null
+                val flat = IntArray(frames.size * codebooks) { frames[it / codebooks][it % codebooks] }
+                val samples = run(codec, mapOf("audio_codes" to ints(flat, 1, frames.size.toLong(), codebooks.toLong()),
+                    "audio_code_lengths" to ints(intArrayOf(frames.size), 1))) { output ->
+                    val tensor = output[0] as OnnxTensor
+                    val samples = floatView(tensor)
+                    val length = outputInts(output[1] as OnnxTensor)[0]
+                    val stride = tensor.info.shape.last().toInt()
+                    val channels = tensor.info.shape[1].toInt()
+                    FloatArray(length) { i -> (0 until channels).sumOf { c -> samples[c * stride + i].toDouble() }.toFloat() / channels }
+                }
+                return GeneratedAudio(samples, frames.size, ended)
+            } finally { state?.close() }
+        }
+        var selected = generate(0)
+        var assessment = TurboAudioQuality.assess(selected.samples, sampleRate, phones, limit, selected.frames, selected.ended)
+        var attempts = 0
+        var selectedAttempt = 0
+        while (!phones.contains("<|emotion_") && assessment.suspect && attempts < 2) {
+            coroutineContext.ensureActive()
+            attempts++
+            val candidate = generate(attempts)
+            val next = TurboAudioQuality.assess(candidate.samples, sampleRate, phones, limit, candidate.frames, candidate.ended)
+            if (TurboAudioQuality.prefer(next, assessment)) { selected = candidate; assessment = next; selectedAttempt = attempts }
+        }
+        val silence = TurboAudioQuality.edgeSilence(selected.samples, sampleRate)
+        metrics?.value("frames", selected.frames)
+        metrics?.value("codebooks", generatedCodebooks)
+        metrics?.value("promptTokens", promptLength)
+        metrics?.value("referenceFrames", references.size)
+        metrics?.value("originalReferenceFrames", profile.originalFrames)
+        metrics?.value("conditioningIdentity", profile.identity.take(16))
+        metrics?.value("frameLimit", limit)
+        metrics?.value("stopReason", if (selected.ended) "EOS" else "FRAME_LIMIT")
+        metrics?.value("qualityRetries", attempts)
+        metrics?.value("selectedAttempt", selectedAttempt)
+        metrics?.value("samplingPolicy", "CONDITIONING_TEXT_ATTEMPT_V2")
+        metrics?.value("samplingAttemptSeed", TurboVoiceStability.seed(profile.identity, phoneIds, selectedAttempt))
+        metrics?.value("qualitySuspected", assessment.suspect)
+        metrics?.value("earlyEndSuspected", assessment.earlyEnd)
+        metrics?.value("speechBursts", assessment.bursts)
+        metrics?.value("syllables", assessment.syllables)
+        metrics?.value("leadingSilenceMs", silence.first * 1000.0 / sampleRate)
+        metrics?.value("trailingSilenceMs", silence.second * 1000.0 / sampleRate)
+        return selected.samples
+    }
+
+    override fun close() {
+        tokenizer?.close(); tokenizer = null
+        if (phonemizer != 0L) { SeaPhonemizer.close(phonemizer); phonemizer = 0L }
+        weights.forEach { it.close() }; weights.clear()
+        textEmbedding = FloatBuffer.allocate(0)
+        audioEmbedding = FloatBuffer.allocate(0)
+        speakerAnchors.clear()
+        conditioning.clear()
+        super.close()
+    }
+}

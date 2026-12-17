@@ -10,12 +10,15 @@
   <string name="ai_tts_quality_high">Cao (mượt nhất)</string>
   <string name="ai_tts_clone_title">Quản lý nhân bản giọng nói</string>
   <string name="ai_tts_clone_summary">Nhân bản, nghe thử, đổi tên hoặc xóa giọng nói</string>
+  <string name="ai_tts_clone_add_file">Thêm tệp âm thanh</string>
   <string name="ai_tts_clone_pick_audio">Chọn tệp âm thanh</string>
-  <string name="ai_tts_clone_record_start">Ghi âm trực tiếp</string>
-  <string name="ai_tts_clone_record_stop">Dừng ghi âm (%1$ds)</string>
-  <string name="ai_tts_clone_recording">Đang ghi âm… Hãy nói tự nhiên ít nhất 5 giây rồi bấm Dừng ghi âm.</string>
-  <string name="ai_tts_clone_record_permission_denied">Cần cấp quyền micro để ghi âm trực tiếp.</string>
-  <string name="ai_tts_clone_record_failed">Không mở được micro để ghi âm.</string>
+  <string name="ai_tts_clone_trim_start">Từ giây thứ: %1$d giây</string>
+  <string name="ai_tts_clone_trim_end">Đến giây thứ: %1$d giây (đã chọn %2$d giây)</string>
+  <string name="ai_tts_clone_denoise">Lọc ồn</string>
+  <string name="ai_tts_clone_loading_file">Đang đọc thông tin tệp âm thanh…</string>
+  <string name="ai_tts_clone_file_selected">Đã chọn %1$s (từ giây %2$d đến giây %3$d).</string>
+  <string name="ai_tts_clone_need_file">Hãy thêm một tệp âm thanh trước.</string>
+  <string name="ai_tts_clone_waiting_tts">Đang tải dữ liệu giọng nói, vui lòng đợi một lát rồi nghe thử lại.</string>
   <string name="ai_tts_clone_empty">Chưa có giọng nhân bản nào.</string>
   <string name="ai_tts_clone_list_heading">Danh sách giọng đã nhân bản</string>
   <string name="ai_tts_clone_preview_label">Văn bản nghe thử</string>
@@ -31,7 +34,7 @@
   <string name="ai_tts_clone_save">Lưu giọng</string>
   <string name="ai_tts_clone_downloading">Đang tải xuống dữ liệu giọng nói (%1$d%%)…</string>
   <string name="ai_tts_clone_ready">Đã tải xong dữ liệu giọng nói.</string>
-  <string name="ai_tts_clone_processing">Đang lọc nhiễu và xử lý âm thanh…</string>
-  <string name="ai_tts_clone_processed">Đã xử lý xong. Bạn có thể nghe thử rồi đặt tên và bấm Lưu giọng.</string>
+  <string name="ai_tts_clone_processing">Đang xử lý đoạn âm thanh mẫu…</string>
+  <string name="ai_tts_clone_processed">Đã xử lý xong. Bạn có thể nghe thử hoặc lưu giọng.</string>
   <string name="ai_tts_clone_saved">Đã lưu và chọn giọng %1$s.</string>
 </resources>

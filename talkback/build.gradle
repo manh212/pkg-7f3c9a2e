@@ -18,6 +18,7 @@ dependencies {
     phoneRuntimeOnly "party.iroiro.luajava:android:${libs.versions.luajava.get()}:lua54@aar"
     testPhoneRuntimeOnly "party.iroiro.luajava:lua54-platform:${libs.versions.luajava.get()}:natives-desktop"
     implementation libs.onnxruntime.android
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
     implementation libs.opencv
     implementation libs.androidx.customview
     // WebSockets, for Rambler live transcription.

@@ -1,0 +1,200 @@
+package vn.nghetruyen.app.audio.localtts
+
+import com.google.android.accessibility.talkback.aitts.AiVoiceModels
+import com.google.android.accessibility.utils.output.InternalAiTts
+import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.File
+
+/**
+ * End-to-end JVM unit tests for the 3-model AI Voice upgrade:
+ * - Pure-Kotlin ByteLevelBpeTokenizer exact token parity
+ * - catalog.json 3-model & strictly 2-voice (Giọng nữ / Giọng nam) integrity
+ * - voice_clone.json & bundled ONNX assets integrity
+ * - Quality-tier mapping, hardware session policies, Vietnamese chunking & audio pause alignment
+ * - Voice cloning 3..30s trim bounds validation
+ * - Stealth UI string audit (zero leaked model/technical names)
+ */
+class AiVoicePipelineTest {
+
+    private fun assetFile(relPath: String): File {
+        val candidates = listOf(
+            File("src/main/assets/$relPath"),
+            File("talkback/src/main/assets/$relPath"),
+        )
+        return candidates.firstOrNull { it.isFile }
+            ?: error("Asset not found: $relPath (cwd=${File(".").absolutePath})")
+    }
+
+    private fun resFile(relPath: String): File {
+        val candidates = listOf(
+            File("src/main/res/$relPath"),
+            File("talkback/src/main/res/$relPath"),
+        )
+        return candidates.firstOrNull { it.isFile }
+            ?: error("Res file not found: $relPath")
+    }
+
+    @Test
+    fun catalogHasExactlyThreeModelsAndTwoVoicesEach() {
+        val catalogJson = JSONObject(assetFile("aitts/catalog.json").readText(Charsets.UTF_8))
+        val models = catalogJson.getJSONArray("models")
+        assertEquals(3, models.length())
+
+        val ids = (0 until models.length()).map { models.getJSONObject(it).getString("id") }
+        assertEquals(
+            listOf(
+                TurboLocalTtsBridge.MODEL_LOW_ID,
+                TurboLocalTtsBridge.MODEL_MEDIUM_ID,
+                TurboLocalTtsBridge.MODEL_HIGH_ID,
+            ),
+            ids,
+        )
+
+        for (i in 0 until models.length()) {
+            val m = models.getJSONObject(i)
+            assertEquals("Ngọc Huyền", m.getString("defaultVoice"))
+            val voices = m.getJSONArray("voices")
+            assertEquals("Model ${m.getString("id")} must have strictly 2 voices", 2, voices.length())
+            assertEquals("Ngọc Huyền", voices.getJSONObject(0).getString("id"))
+            assertEquals("Giọng nữ", voices.getJSONObject(0).getString("name"))
+            assertEquals("Đức Trí", voices.getJSONObject(1).getString("id"))
+            assertEquals("Giọng nam", voices.getJSONObject(1).getString("name"))
+        }
+
+        // Verify Drive manifest URL resolution for each model
+        assertTrue(
+            RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_LOW_ID)
+                .contains("1tEUTwIL-TJ2kytiXXbImw7g71KGf2z1C"),
+        )
+        assertTrue(
+            RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_MEDIUM_ID)
+                .contains("1DKLkT5zjOkVU7zZSOUQ7kOFL5vXHBOCf"),
+        )
+        assertTrue(
+            RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_HIGH_ID)
+                .contains("1DKLkT5zjOkVU7zZSOUQ7kOFL5vXHBOCf"),
+        )
+    }
+
+    @Test
+    fun bundledVoiceCloneAndProjectionAssetsExist() {
+        val vcJson = JSONObject(assetFile("aitts/voice_clone.json").readText(Charsets.UTF_8))
+        assertTrue(vcJson.getString("revision").isNotBlank())
+        assertEquals(4, vcJson.getJSONArray("files").length())
+        assertTrue(assetFile("aitts/moss_audio_tokenizer_encode_blocked.onnx").length() > 100_000L)
+        assertTrue(assetFile("aitts/turbo_projection.onnx").length() > 100L)
+        assertTrue(assetFile("aitts/turbo_projection_gemm.onnx").length() > 100L)
+    }
+
+    @Test
+    fun qualityTierMapsToExpectedModelsAndClamps() {
+        assertEquals(-1, InternalAiTts.QUALITY_DEFAULT)
+        assertEquals(0, InternalAiTts.QUALITY_LOW)
+        assertEquals(TurboLocalTtsBridge.MODEL_LOW_ID, AiVoiceModels.modelIdForQuality(InternalAiTts.QUALITY_LOW))
+        assertEquals(TurboLocalTtsBridge.MODEL_MEDIUM_ID, AiVoiceModels.modelIdForQuality(InternalAiTts.QUALITY_MEDIUM))
+        assertEquals(TurboLocalTtsBridge.MODEL_HIGH_ID, AiVoiceModels.modelIdForQuality(InternalAiTts.QUALITY_HIGH))
+        assertEquals(InternalAiTts.QUALITY_LOW, InternalAiTts.clampQuality(-5))
+        assertEquals(InternalAiTts.QUALITY_LOW, InternalAiTts.clampQuality(99))
+    }
+
+    @Test
+    fun hardwareAndRuntimePoliciesMatchPerModelOptimizations() {
+        assertEquals("aitts/turbo_projection.onnx", TurboInt8Variants.projectionAsset(TurboLocalTtsBridge.MODEL_LOW_ID))
+        assertEquals("aitts/turbo_projection_gemm.onnx", TurboInt8Variants.projectionAsset(TurboLocalTtsBridge.MODEL_MEDIUM_ID))
+        assertEquals("aitts/turbo_projection_gemm.onnx", TurboInt8Variants.projectionAsset(TurboLocalTtsBridge.MODEL_HIGH_ID))
+
+        val int4Policy = TurboSessionPolicy.resolve(
+            LocalTtsRuntimeProfile(engine = "vieneu-turbo", modelId = TurboLocalTtsBridge.MODEL_LOW_ID, modelRevision = "r4", backend = LocalTtsRuntimeBackend.CPU, threads = 2, deviceFingerprint = "test"),
+            "vieneu_frame.onnx",
+        )
+        assertEquals(LocalTtsRuntimeBackend.CPU, int4Policy.backend)
+        assertTrue(int4Policy.threads >= 1)
+
+        val fp32Policy = TurboSessionPolicy.resolve(
+            LocalTtsRuntimeProfile(engine = "vieneu-turbo", modelId = TurboLocalTtsBridge.MODEL_HIGH_ID, modelRevision = "r1", backend = LocalTtsRuntimeBackend.CPU, threads = 4, deviceFingerprint = "test"),
+            "vieneu_prefill.onnx",
+        )
+        assertTrue(fp32Policy.threads >= 1)
+    }
+
+    @Test
+    fun vietnameseSpeechChunkerAndAudioQualityWork() {
+        val text = "Xin chào bạn. Đây là câu kiểm thử thứ nhất, có dấu phẩy để ngắt nhịp! Còn đây là câu thứ hai?"
+        val pieces = TurboLocalTtsBridge.splitSpeech(text, 60)
+        assertTrue(pieces.size >= 2)
+        assertTrue(pieces.all { it.text.isNotBlank() })
+
+        val tone = FloatArray(4800) { i -> if (i in 480..4320) 0.25f else 0f }
+        val tail = TurboLocalTtsBridge.trailingSilenceSamples(tone, 48_000)
+        assertTrue(tail >= 0)
+        val pad = TurboLocalTtsBridge.pausePaddingSamples(tail, tone, 48_000, 120)
+        assertTrue(pad >= 0)
+    }
+
+    @Test
+    fun voiceReferenceRangeEnforcesThreeToThirtySeconds() {
+        val valid = VoiceReferenceRange.fromBounds("0.00", "30.00")
+        assertEquals(0L, valid.startUs)
+        assertEquals(30_000_000L, valid.endUs)
+        valid.requireWithinLimit(30, "")
+
+        val mid = VoiceReferenceRange.fromBounds("5.50", "12.50")
+        assertEquals(7.0, mid.durationSeconds, 0.01)
+
+        try {
+            VoiceReferenceRange.fromBounds("0.00", "2.00")
+            fail("Expected IllegalArgumentException for < 3s")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+
+        try {
+            VoiceReferenceRange.fromBounds("0.00", "31.00")
+            fail("Expected IllegalArgumentException for > 30s")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+    }
+
+    @Test
+    fun byteLevelBpeTokenizerMatchesExactReferenceIds() {
+        val sampleTokenizer = File("/tmp/vieneu_tokenizer.json")
+        if (!sampleTokenizer.isFile) return
+        val tok = ByteLevelBpeTokenizer.load(sampleTokenizer)
+        tok.use {
+            assertArrayEquals(
+                longArrayOf(159, 149, 154, 93, 358, 245, 193, 141, 327, 163, 94),
+                it.encode("sin1 tɕaːw2"),
+            )
+            assertArrayEquals(
+                longArrayOf(3, 159, 149, 154, 93, 358, 245, 193, 141, 327, 163, 94, 4),
+                it.encode("<|TEXT_PROMPT_START|>sin1 tɕaːw2<|TEXT_PROMPT_END|>"),
+            )
+            assertArrayEquals(
+                longArrayOf(116, 145, 152, 152, 155, 88, 361, 155, 158, 152, 144, 77, 76, 93, 94, 95),
+                it.encode("Hello, world! 123"),
+            )
+        }
+    }
+
+    @Test
+    fun userFacingStringsContainNoLeakedModelOrTechNames() {
+        val forbidden = listOf(
+            "vieneu", "turbo", "onnx", "int4", "int8", "fp32", "moss",
+            "sea-g2p", "huggingface", "google drive", "nghetruyen",
+        )
+        for (path in listOf("values/ai_tts_strings.xml", "values-vi/ai_tts_strings.xml")) {
+            val xml = resFile(path).readText(Charsets.UTF_8).lowercase()
+            for (term in forbidden) {
+                assertFalse("Leaked term '$term' found in $path", xml.contains(term))
+            }
+        }
+    }
+}

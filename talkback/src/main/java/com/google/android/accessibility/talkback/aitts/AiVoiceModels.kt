@@ -1,60 +1,47 @@
 package com.google.android.accessibility.talkback.aitts
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
-import android.util.AtomicFile
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.utils.output.InternalAiTts
 import com.google.android.libraries.accessibility.utils.log.LogUtils
+import kotlinx.coroutines.runBlocking
+import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
 import java.io.File
 import java.io.IOException
-import java.net.URL
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
-import javax.net.ssl.HttpsURLConnection
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * Manages on-demand downloads of the FP32 16-step AI Voice ONNX models (`enc.onnx`, `cfm.onnx`,
- * `dec.onnx`) and the speaker-cloning ONNX model (`campplus.onnx`).
- *
- * No INT8 model is bundled or downloaded. Model files are fetched automatically when the user
- * selects the AI Voice engine (for TTS) or opens Voice Cloning (for `campplus.onnx`).
- *
- * Model weights attribution: tsdocode/trada-tts (CC BY-NC-SA 4.0) & 3D-Speaker CAM++ (Apache 2.0).
+ * Manages on-demand downloads of the 3 quality tiers (Low / Medium / High) from their custom
+ * manifests plus the voice-cloning auxiliary data, with audible progress feedback for screen-reader
+ * users.
  */
 object AiVoiceModels {
   private const val TAG = "AiVoiceModels"
-  private const val BASE_URL = "https://huggingface.co/tsdocode/trada-tts/resolve/main/onnx/"
-
-  enum class TtsPart(
-    val fileName: String,
-    val minBytes: Long,
-    val maxBytes: Long,
-    val expectedBytes: Long,
-  ) {
-    ENC("enc.onnx", 9_000_000L, 12_000_000L, 10_023_026L),
-    CFM("cfm.onnx", 22_000_000L, 26_000_000L, 23_069_257L),
-    DEC("dec.onnx", 5_000_000L, 8_000_000L, 6_186_771L),
-  }
-
-  private const val CLONE_FILE_NAME = "campplus.onnx"
-  private const val CLONE_MIN_BYTES = 25_000_000L
-  private const val CLONE_MAX_BYTES = 32_000_000L
-  private const val CLONE_EXPECTED_BYTES = 28_303_423L
 
   sealed interface DownloadState {
     data object Idle : DownloadState
-    data class Downloading(val percent: Int) : DownloadState
+    data class Downloading(val percent: Int, val quality: Int = InternalAiTts.QUALITY_LOW) : DownloadState
     data object Ready : DownloadState
     data class Failed(val message: String) : DownloadState
   }
 
-  private val main = Handler(Looper.getMainLooper())
+  private val main by lazy { Handler(Looper.getMainLooper()) }
   private val ttsExecutor =
-    Executors.newSingleThreadExecutor { Thread(it, "ai-tts-fp32-dl").apply { isDaemon = true } }
+    Executors.newSingleThreadExecutor { Thread(it, "ai-tts-model-dl").apply { isDaemon = true } }
   private val cloneExecutor =
     Executors.newSingleThreadExecutor { Thread(it, "ai-tts-clone-dl").apply { isDaemon = true } }
+  private val cueExecutor =
+    Executors.newSingleThreadExecutor { Thread(it, "ai-tts-dl-cue").apply { isDaemon = true } }
 
   private val ttsListeners = CopyOnWriteArraySet<(DownloadState) -> Unit>()
   private val cloneListeners = CopyOnWriteArraySet<(DownloadState) -> Unit>()
@@ -65,31 +52,55 @@ object AiVoiceModels {
   @Volatile var cloneState: DownloadState = DownloadState.Idle
     private set
 
+  private val pendingTtsDownloads = linkedSetOf<Int>()
+  @Volatile private var legacyCleaned = false
+
   private val ttsLock = Any()
   private val cloneLock = Any()
 
-  fun ttsDir(context: Context): File = File(context.applicationContext.filesDir, "ai_tts_fp32")
+  fun modelIdForQuality(quality: Int): String =
+    when (InternalAiTts.clampQuality(quality)) {
+      InternalAiTts.QUALITY_LOW -> TurboLocalTtsBridge.MODEL_LOW_ID
+      InternalAiTts.QUALITY_MEDIUM -> TurboLocalTtsBridge.MODEL_MEDIUM_ID
+      InternalAiTts.QUALITY_HIGH -> TurboLocalTtsBridge.MODEL_HIGH_ID
+      else -> TurboLocalTtsBridge.MODEL_LOW_ID
+    }
 
-  fun cloneDir(context: Context): File = File(context.applicationContext.filesDir, "ai_tts_clone")
+  fun isQualityInstalled(context: Context, quality: Int): Boolean =
+    TurboLocalTtsBridge.isModelInstalled(context, modelIdForQuality(quality))
 
-  fun ttsFile(context: Context, part: TtsPart): File = File(ttsDir(context), part.fileName)
+  /** True if at least one quality tier is installed and ready to speak. */
+  fun isAnyTierReady(context: Context): Boolean =
+    isQualityInstalled(context, InternalAiTts.QUALITY_LOW) ||
+      isQualityInstalled(context, InternalAiTts.QUALITY_MEDIUM) ||
+      isQualityInstalled(context, InternalAiTts.QUALITY_HIGH)
 
-  fun cloneFile(context: Context): File = File(cloneDir(context), CLONE_FILE_NAME)
+  /** True when the requested quality (or any fallback tier) is ready to speak. */
+  fun isTtsReady(context: Context): Boolean = isAnyTierReady(context)
 
-  fun isTtsPartValid(context: Context, part: TtsPart): Boolean {
-    val f = ttsFile(context, part)
-    val len = f.length()
-    return f.isFile && len in part.minBytes..part.maxBytes
+  /**
+   * Resolves the best installed model ID for [requestedQuality]. Prefers the exact tier if
+   * installed; otherwise falls back to any already-installed tier so speech stays uninterrupted
+   * while a new tier downloads.
+   */
+  fun resolveInstalledModelId(context: Context, requestedQuality: Int): String? {
+    val clamped = InternalAiTts.clampQuality(requestedQuality)
+    val preferred = modelIdForQuality(clamped)
+    if (TurboLocalTtsBridge.isModelInstalled(context, preferred)) return preferred
+    val fallbackOrder = when (clamped) {
+      InternalAiTts.QUALITY_HIGH -> intArrayOf(InternalAiTts.QUALITY_MEDIUM, InternalAiTts.QUALITY_LOW)
+      InternalAiTts.QUALITY_MEDIUM -> intArrayOf(InternalAiTts.QUALITY_LOW, InternalAiTts.QUALITY_HIGH)
+      else -> intArrayOf(InternalAiTts.QUALITY_MEDIUM, InternalAiTts.QUALITY_HIGH)
+    }
+    for (q in fallbackOrder) {
+      val id = modelIdForQuality(q)
+      if (TurboLocalTtsBridge.isModelInstalled(context, id)) return id
+    }
+    return null
   }
 
-  fun isTtsReady(context: Context): Boolean =
-    TtsPart.entries.all { isTtsPartValid(context, it) }
-
-  fun isCloneReady(context: Context): Boolean {
-    val f = cloneFile(context)
-    val len = f.length()
-    return f.isFile && len in CLONE_MIN_BYTES..CLONE_MAX_BYTES
-  }
+  fun isCloneReady(context: Context): Boolean =
+    TurboLocalTtsBridge.isCloneAuxiliaryInstalled(context)
 
   fun addTtsListener(listener: (DownloadState) -> Unit) {
     ttsListeners.add(listener)
@@ -108,72 +119,92 @@ object AiVoiceModels {
   }
 
   fun statusText(context: Context): String? {
-    if (isTtsReady(context)) return null
     return when (val s = ttsState) {
       is DownloadState.Downloading -> context.getString(R.string.ai_tts_downloading_model, s.percent)
-      is DownloadState.Failed -> context.getString(R.string.ai_tts_download_failed, s.message)
+      is DownloadState.Failed -> if (isAnyTierReady(context)) null else context.getString(R.string.ai_tts_download_failed, s.message)
       else -> null
     }
   }
 
   /**
-   * Automatically starts downloading the FP32 16-step TTS model files if not already present.
-   * Safe to call repeatedly from any thread.
+   * Ensures a TTS model is downloaded. If no tier is installed yet, always downloads the Low tier
+   * first so the user gets speech as quickly as possible. Otherwise ensures the active global
+   * quality tier is downloaded.
    */
   fun ensureTtsDownloading(context: Context) {
     val app = context.applicationContext
-    if (isTtsReady(app)) {
-      updateTtsState(DownloadState.Ready)
-      return
+    cleanupLegacyModelsOnce(app)
+    val targetQuality = if (!isAnyTierReady(app)) {
+      InternalAiTts.QUALITY_LOW
+    } else {
+      InternalAiTts.getGlobalQuality(app)
     }
+    ensureQualityDownloading(app, targetQuality)
+  }
+
+  /**
+   * Starts downloading the model corresponding to [quality] if not already installed.
+   * Emits soft rising-pitch audio cues at 10% intervals and a completion chime when ready.
+   */
+  fun ensureQualityDownloading(context: Context, quality: Int) {
+    val app = context.applicationContext
+    cleanupLegacyModelsOnce(app)
+    val clamped = InternalAiTts.clampQuality(quality)
+    val installed = isQualityInstalled(app, clamped)
+    val lowFirst = clamped != InternalAiTts.QUALITY_LOW && !installed && !isAnyTierReady(app)
     synchronized(ttsLock) {
-      if (ttsState is DownloadState.Downloading) return
-      updateTtsState(DownloadState.Downloading(0))
+      if (installed) {
+        if (pendingTtsDownloads.isEmpty()) updateTtsState(DownloadState.Ready)
+        return
+      }
+      if (lowFirst) enqueueQuality(app, InternalAiTts.QUALITY_LOW)
+      enqueueQuality(app, clamped)
     }
+  }
+
+  private fun enqueueQuality(app: Context, clamped: Int) {
+    if (!pendingTtsDownloads.add(clamped)) return
+    if (pendingTtsDownloads.size == 1) updateTtsState(DownloadState.Downloading(0, clamped))
     ttsExecutor.execute {
+      updateTtsState(DownloadState.Downloading(0, clamped))
+      playProgressCue(0)
+      var lastCueBucket = 0
       try {
-        val dir = ttsDir(app)
-        if (!dir.isDirectory && !dir.mkdirs()) {
-          throw IOException("Không tạo được thư mục lưu dữ liệu giọng nói.")
-        }
-        val totalExpected = TtsPart.entries.sumOf { it.expectedBytes }
-        var completedBytes = 0L
-        for (part in TtsPart.entries) {
-          if (isTtsPartValid(app, part)) {
-            completedBytes += part.expectedBytes
-            val pct = ((completedBytes * 100L) / totalExpected).toInt().coerceIn(0, 99)
-            updateTtsState(DownloadState.Downloading(pct))
-            continue
+        val modelId = modelIdForQuality(clamped)
+        runBlocking {
+          TurboLocalTtsBridge.downloadRemoteModel(app, modelId) { pct ->
+            val clampedPct = pct.coerceIn(0, 99)
+            updateTtsState(DownloadState.Downloading(clampedPct, clamped))
+            val bucket = clampedPct / 10
+            if (bucket > lastCueBucket && bucket in 1..9) {
+              lastCueBucket = bucket
+              playProgressCue(clampedPct)
+            }
           }
-          val baseDone = completedBytes
-          downloadAtomic(
-            urlString = BASE_URL + part.fileName + "?download=true",
-            target = ttsFile(app, part),
-            minBytes = part.minBytes,
-            maxBytes = part.maxBytes,
-          ) { downloadedInFile, _ ->
-            val pct = (((baseDone + downloadedInFile) * 100L) / totalExpected).toInt().coerceIn(0, 99)
-            updateTtsState(DownloadState.Downloading(pct))
-          }
-          completedBytes += part.expectedBytes
         }
-        if (!isTtsReady(app)) {
+        if (!isQualityInstalled(app, clamped)) {
           throw IOException("Dữ liệu giọng nói tải về chưa đầy đủ.")
         }
-        updateTtsState(DownloadState.Ready)
+        finishDownload(clamped, DownloadState.Ready)
+        playReadyChime()
       } catch (e: Exception) {
-        LogUtils.e(TAG, e, "Failed to download voice data")
-        updateTtsState(DownloadState.Failed(safeErrorMessage(e)))
+        LogUtils.e(TAG, e, "Failed to download voice data for quality=$clamped")
+        finishDownload(clamped, DownloadState.Failed(safeErrorMessage(e)))
+        playErrorChime()
       }
     }
   }
 
-  /**
-   * Automatically starts downloading the speaker-cloning model (`campplus.onnx`) when the user
-   * opens Voice Cloning. Safe to call repeatedly.
-   */
+  private fun finishDownload(quality: Int, result: DownloadState) {
+    synchronized(ttsLock) {
+      pendingTtsDownloads.remove(quality)
+      updateTtsState(result)
+    }
+  }
+
   fun ensureCloneDownloading(context: Context) {
     val app = context.applicationContext
+    cleanupLegacyModelsOnce(app)
     if (isCloneReady(app)) {
       updateCloneState(DownloadState.Ready)
       return
@@ -182,30 +213,40 @@ object AiVoiceModels {
       if (cloneState is DownloadState.Downloading) return
       updateCloneState(DownloadState.Downloading(0))
     }
+    playProgressCue(0)
     cloneExecutor.execute {
+      var lastCueBucket = 0
       try {
-        val dir = cloneDir(app)
-        if (!dir.isDirectory && !dir.mkdirs()) {
-          throw IOException("Không tạo được thư mục lưu dữ liệu giọng nói.")
-        }
-        downloadAtomic(
-          urlString = BASE_URL + CLONE_FILE_NAME + "?download=true",
-          target = cloneFile(app),
-          minBytes = CLONE_MIN_BYTES,
-          maxBytes = CLONE_MAX_BYTES,
-        ) { downloaded, total ->
-          val denom = if (total > 0L) total else CLONE_EXPECTED_BYTES
-          val pct = ((downloaded * 100L) / denom).toInt().coerceIn(0, 99)
-          updateCloneState(DownloadState.Downloading(pct))
+        runBlocking {
+          TurboLocalTtsBridge.downloadCloneAuxiliary(app) { pct ->
+            val clampedPct = pct.coerceIn(0, 99)
+            updateCloneState(DownloadState.Downloading(clampedPct))
+            val bucket = clampedPct / 10
+            if (bucket > lastCueBucket && bucket in 1..9) {
+              lastCueBucket = bucket
+              playProgressCue(clampedPct)
+            }
+          }
         }
         if (!isCloneReady(app)) {
-          throw IOException("Dữ liệu giọng nói tải về chưa đầy đủ.")
+          throw IOException("Dữ liệu nhân bản giọng tải về chưa đầy đủ.")
         }
         updateCloneState(DownloadState.Ready)
+        playReadyChime()
       } catch (e: Exception) {
-        LogUtils.e(TAG, e, "Failed to download voice data")
+        LogUtils.e(TAG, e, "Failed to download voice cloning data")
         updateCloneState(DownloadState.Failed(safeErrorMessage(e)))
+        playErrorChime()
       }
+    }
+  }
+
+  private fun cleanupLegacyModelsOnce(app: Context) {
+    if (legacyCleaned) return
+    legacyCleaned = true
+    cueExecutor.execute {
+      runCatching { File(app.filesDir, "ai_tts_fp32").deleteRecursively() }
+      runCatching { File(app.filesDir, "ai_tts_clone").deleteRecursively() }
     }
   }
 
@@ -225,76 +266,81 @@ object AiVoiceModels {
     }
   }
 
-  private fun downloadAtomic(
-    urlString: String,
-    target: File,
-    minBytes: Long,
-    maxBytes: Long,
-    onProgress: (downloaded: Long, total: Long) -> Unit,
-  ) {
-    var currentUrl = URL(urlString)
-    var connection: HttpsURLConnection? = null
-    try {
-      var code = -1
-      for (hop in 0 until 8) {
-        val conn = (currentUrl.openConnection() as HttpsURLConnection).apply {
-          connectTimeout = 20_000
-          readTimeout = 30_000
-          instanceFollowRedirects = false
-          setRequestProperty("Accept-Encoding", "identity")
+  /** Plays a soft, rising-pitch sine pip (440 Hz -> 880 Hz) indicating download progress. */
+  private fun playProgressCue(percent: Int) {
+    val freq = 440.0 + (percent.coerceIn(0, 100) / 100.0) * 440.0
+    cueExecutor.execute {
+      playToneSequence(listOf(freq to 55))
+    }
+  }
+
+  /** Plays a pleasant two-note ascending chime when voice data is ready. */
+  private fun playReadyChime() {
+    cueExecutor.execute {
+      playToneSequence(listOf(523.25 to 85, 783.99 to 130))
+    }
+  }
+
+  /** Plays a low two-note descending tone on download failure. */
+  private fun playErrorChime() {
+    cueExecutor.execute {
+      playToneSequence(listOf(392.0 to 90, 261.63 to 130))
+    }
+  }
+
+  private fun playToneSequence(notes: List<Pair<Double, Int>>) {
+    runCatching {
+      val sampleRate = 48_000
+      val gapSamples = (sampleRate * 0.025).toInt()
+      val totalSamples = notes.sumOf { (sampleRate * it.second) / 1000 } + gapSamples * (notes.size - 1).coerceAtLeast(0)
+      if (totalSamples <= 0) return
+      val pcm = ShortArray(totalSamples)
+      var offset = 0
+      val amplitude = 0.16 * Short.MAX_VALUE
+      for ((idx, pair) in notes.withIndex()) {
+        val (freq, durationMs) = pair
+        val len = (sampleRate * durationMs) / 1000
+        for (i in 0 until len) {
+          val window = 0.5 * (1.0 - cos(2.0 * PI * i / (len - 1).coerceAtLeast(1)))
+          val sample = sin(2.0 * PI * freq * i / sampleRate) * window * amplitude
+          pcm[offset + i] = sample.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
-        code = conn.responseCode
-        if (code in setOf(301, 302, 303, 307, 308)) {
-          val location = conn.getHeaderField("Location")
-          conn.disconnect()
-          if (location.isNullOrBlank()) throw IOException("Chuyển hướng không hợp lệ.")
-          currentUrl = URL(currentUrl, location)
-          continue
+        offset += len
+        if (idx < notes.lastIndex) offset += gapSamples
+      }
+      val minBuf = AudioTrack.getMinBufferSize(
+        sampleRate,
+        AudioFormat.CHANNEL_OUT_MONO,
+        AudioFormat.ENCODING_PCM_16BIT,
+      ).coerceAtLeast(4096)
+      val bufBytes = maxOf(minBuf, pcm.size * 2)
+      val track = AudioTrack.Builder()
+        .setAudioAttributes(
+          AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build(),
+        )
+        .setAudioFormat(
+          AudioFormat.Builder()
+            .setSampleRate(sampleRate)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .build(),
+        )
+        .setTransferMode(AudioTrack.MODE_STATIC)
+        .setBufferSizeInBytes(bufBytes)
+        .build()
+      try {
+        if (track.state == AudioTrack.STATE_INITIALIZED) {
+          track.write(pcm, 0, pcm.size)
+          track.play()
+          Thread.sleep((totalSamples * 1000L / sampleRate) + 40L)
         }
-        connection = conn
-        break
+      } finally {
+        runCatching { track.stop() }
+        runCatching { track.release() }
       }
-      val activeConn = connection ?: throw IOException("Quá nhiều chuyển hướng máy chủ.")
-      if (code != 200) throw IOException("Máy chủ trả mã $code.")
-      val expected = activeConn.contentLengthLong
-      if (expected >= 0 && (expected < minBytes || expected > maxBytes)) {
-        throw IOException("Dung lượng tệp không hợp lệ.")
-      }
-      activeConn.inputStream.use { source ->
-        // ONNX ModelProto starts with field 1 (ir_version, varint tag = 0x08).
-        val first = source.read()
-        if (first != 8) throw IOException("Dữ liệu giọng nói tải về không hợp lệ.")
-        val atomic = AtomicFile(target)
-        val out = atomic.startWrite()
-        var complete = false
-        try {
-          out.write(first)
-          val buffer = ByteArray(64 * 1024)
-          var count = 1L
-          var lastReport = 0L
-          while (true) {
-            val n = source.read(buffer)
-            if (n == -1) break
-            count += n
-            if (count > maxBytes) throw IOException("Tệp vượt quá dung lượng cho phép.")
-            out.write(buffer, 0, n)
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastReport >= 600L) {
-              onProgress(count, expected)
-              lastReport = now
-            }
-          }
-          if (count < minBytes || (expected >= 0 && count != expected)) {
-            throw IOException("Tệp tải về chưa đủ dung lượng.")
-          }
-          atomic.finishWrite(out)
-          complete = true
-        } finally {
-          if (!complete) atomic.failWrite(out)
-        }
-      }
-    } finally {
-      connection?.disconnect()
     }
   }
 
@@ -306,7 +352,8 @@ object AiVoiceModels {
       is javax.net.ssl.SSLException -> "Vui lòng kiểm tra kết nối mạng."
       else -> {
         val msg = e.message.orEmpty()
-        if (msg.isNotEmpty() && !msg.contains("http", ignoreCase = true) && !msg.contains(".co", ignoreCase = true) && !msg.contains("onnx", ignoreCase = true)) {
+        val blocked = listOf("http", "drive", "onnx", "vieneu", "turbo", "moss", "huggingface", "manifest", ".co")
+        if (msg.isNotEmpty() && blocked.none { msg.contains(it, ignoreCase = true) }) {
           msg
         } else {
           "Lỗi kết nối."

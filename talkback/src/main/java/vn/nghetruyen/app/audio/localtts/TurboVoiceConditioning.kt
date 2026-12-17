@@ -1,0 +1,33 @@
+package vn.nghetruyen.app.audio.localtts
+
+import org.json.JSONObject
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+
+internal object TurboVoiceConditioning {
+    data class Profile(val speaker: FloatArray, val codes: List<IntArray>, val originalFrames: Int, val identity: String)
+
+    fun resolve(value: JSONObject, custom: Boolean): Profile {
+        val vector = value.getJSONArray("speaker_emb")
+        require(vector.length() == 192) { "Hồ sơ giọng không có đủ 192 chiều." }
+        val speaker = FloatArray(192) { vector.getDouble(it).toFloat() }
+        require(speaker.all { it.isFinite() } && speaker.any { it != 0f }) { "Vector giọng không hợp lệ." }
+        val references = value.getJSONArray("codes")
+        require(references.length() in 1..375) { "Độ dài tham chiếu giọng không hợp lệ." }
+        val all = List(references.length()) { index ->
+            val row = references.getJSONArray(index)
+            require(row.length() == 16) { "Mã giọng không có đủ 16 kênh." }
+            IntArray(16) { channel -> row.getInt(channel).also { require(it in 0..1023) { "Mã âm thanh giọng không hợp lệ." } } }
+        }
+        val codes = all
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update("vieneu-turbo-conditioning-v2".toByteArray(Charsets.UTF_8))
+        digest.update(value.optString("revision").toByteArray(Charsets.UTF_8))
+        val buffer = ByteBuffer.allocate(4)
+        fun number(value: Int) { buffer.clear(); buffer.putInt(value); digest.update(buffer.array()) }
+        speaker.forEach { number(it.toRawBits()) }
+        number(codes.size)
+        codes.forEach { row -> row.forEach(::number) }
+        return Profile(speaker, codes, all.size, digest.digest().joinToString("") { "%02x".format(it) })
+    }
+}

@@ -234,6 +234,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
           try {
             int q = Integer.parseInt(String.valueOf(newValue));
             InternalAiTts.setProfileQuality(prefs, isDefault() ? null : id, q);
+            InternalAiTts.ensureTtsModelDownloading(requireContext(), q);
             aiQualityPref.setValue(String.valueOf(InternalAiTts.clampQuality(q)));
           } catch (NumberFormatException ignored) {}
           return false;

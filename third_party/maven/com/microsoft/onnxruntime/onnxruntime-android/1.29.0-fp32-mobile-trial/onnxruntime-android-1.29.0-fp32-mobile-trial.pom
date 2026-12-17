@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.microsoft.onnxruntime</groupId>
+  <artifactId>onnxruntime-android</artifactId>
+  <version>1.29.0-fp32-mobile-trial</version>
+  <packaging>aar</packaging>
+</project>

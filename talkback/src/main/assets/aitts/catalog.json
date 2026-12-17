@@ -1,0 +1,292 @@
+{
+  "remoteManifestUrl": "https://drive.google.com/file/d/1DKLkT5zjOkVU7zZSOUQ7kOFL5vXHBOCf/view",
+  "models": [
+    {
+      "id": "vieneu-turbo-int4",
+      "engine": "local:vieneu-turbo-int4",
+      "name": "VieNeu-TTS Turbo · ONNX nhanh",
+      "revision": "int4-frame16-r3-quality6",
+      "defaultVoice": "Ngọc Huyền",
+      "sampleRate": 48000,
+      "voices": [
+        {
+          "id": "Ngọc Huyền",
+          "name": "Giọng nữ"
+        },
+        {
+          "id": "Đức Trí",
+          "name": "Giọng nam"
+        }
+      ],
+      "files": [
+        {
+          "path": "codec/codec_browser_onnx_meta.json",
+          "url": "",
+          "size": 17036,
+          "sha256": "3e291c883bb7d11ff2fe8e964e3e495519760358859f35c951254c7741592731"
+        },
+        {
+          "path": "codec/moss_audio_tokenizer_decode_full.onnx",
+          "url": "",
+          "size": 35089673,
+          "sha256": "ec3fd8078db49cf6f9899f739be314cd854e5b12e2ca084761a76ca8f2656256"
+        },
+        {
+          "path": "config.json",
+          "url": "",
+          "size": 2251,
+          "sha256": "68df06f7b6f6173743f7ff50f3d1e489bbf5cac4d841904f06e57bf684b4e4d6"
+        },
+        {
+          "path": "runtime/turbo_projection_gemm.onnx",
+          "url": "",
+          "size": 261,
+          "sha256": "28afdfac836903ba5c6b9e7f9e3e847ea0d453c26f5f9c75626bcf3ef9486b41"
+        },
+        {
+          "path": "sea_g2p.bin",
+          "url": "",
+          "size": 62829820,
+          "sha256": "4346e690d0711ebc5231e7a42c5c88aaf6e40377e894b4617c018fd81c6f4096"
+        },
+        {
+          "path": "tokenizer.json",
+          "url": "",
+          "size": 22320,
+          "sha256": "6cc6bcbe380b8c37bd9f2514e37c5dfa3e00e122c6e3125dae5c4afe48e39158"
+        },
+        {
+          "path": "vieneu_backbone_shared.data",
+          "url": "",
+          "size": 103891968,
+          "sha256": "bb683925f7c8d826fadca4f8a0252ae4d5fc5b7837c14f6857e18f4c6666588d"
+        },
+        {
+          "path": "vieneu_decode_step.onnx",
+          "url": "",
+          "size": 55427517,
+          "sha256": "926fd8cf13417babff080b8be84717806c91269e47e89b8fc51ed16305af0b18"
+        },
+        {
+          "path": "vieneu_frame.onnx",
+          "url": "",
+          "size": 65031435,
+          "sha256": "e017b9d0f3b92509bbf5634bcb0f632766e3120b1b1f73135d7708995223a540"
+        },
+        {
+          "path": "vieneu_prefill.onnx",
+          "url": "",
+          "size": 1090823,
+          "sha256": "c6a80dabf67c820de798f8deb7d4e0f37d81b5d76e33fbe20ab5a67f2d371f4e"
+        },
+        {
+          "path": "vieneu_v3_heads.npz",
+          "url": "",
+          "size": 52219622,
+          "sha256": "fb22484baa424bbb775133a6e5f0d00d6299b2b256fbe3312a864b85b9aed01e"
+        },
+        {
+          "path": "voices.json",
+          "url": "",
+          "size": 180332,
+          "sha256": "e1f13cd2c2e0d29fdab5e15bfd7a30f3d7b768e6132bb43dd2b853f8efefdce9"
+        }
+      ],
+      "familyId": "vieneu-turbo",
+      "familyName": "VieNeu-TTS Turbo",
+      "variantLabel": "ONNX nhanh",
+      "upstreamRevision": "61b85e3d937fbbacb387714180e8182823512523",
+      "remoteManifestUrl": "https://drive.google.com/file/d/1tEUTwIL-TJ2kytiXXbImw7g71KGf2z1C/view?usp=drivesdk"
+    },
+    {
+      "id": "vieneu-turbo-int8-r2",
+      "engine": "local:vieneu-turbo-int8-r2",
+      "name": "VieNeu-TTS Turbo · ONNX INT8 thử nghiệm 2",
+      "revision": "61b85e3d937fbbacb387714180e8182823512523",
+      "defaultVoice": "Ngọc Huyền",
+      "sampleRate": 48000,
+      "voices": [
+        {
+          "id": "Ngọc Huyền",
+          "name": "Giọng nữ"
+        },
+        {
+          "id": "Đức Trí",
+          "name": "Giọng nam"
+        }
+      ],
+      "files": [
+        {
+          "path": "vieneu_prefill.onnx",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_int8/vieneu_prefill.onnx",
+          "size": 1090823,
+          "sha256": "c6a80dabf67c820de798f8deb7d4e0f37d81b5d76e33fbe20ab5a67f2d371f4e"
+        },
+        {
+          "path": "vieneu_decode_step.onnx",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_int8/vieneu_decode_step.onnx",
+          "size": 1062040,
+          "sha256": "2c5b30bd8ccb751c58d651f44c074df10c4113efd08719adaa8e3dec6a6ce2ca"
+        },
+        {
+          "path": "vieneu_acoustic_cached.onnx",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_int8/vieneu_acoustic_cached.onnx",
+          "size": 7207223,
+          "sha256": "f631e3387c788c3d8b9a5ac5df94952af5bc4c4d1049ff8a751e76a246fff2d4"
+        },
+        {
+          "path": "vieneu_backbone_shared.data",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_int8/vieneu_backbone_shared.data",
+          "size": 103891968,
+          "sha256": "bb683925f7c8d826fadca4f8a0252ae4d5fc5b7837c14f6857e18f4c6666588d"
+        },
+        {
+          "path": "vieneu_v3_heads.npz",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_int8/vieneu_v3_heads.npz",
+          "size": 52219622,
+          "sha256": "fb22484baa424bbb775133a6e5f0d00d6299b2b256fbe3312a864b85b9aed01e"
+        },
+        {
+          "path": "config.json",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_int8/config.json",
+          "size": 2152,
+          "sha256": "a9f8d9c4b4736448ab355d1a98cfe48f5e39aecf2916c37b0806c228612e9a2d"
+        },
+        {
+          "path": "tokenizer.json",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_int8/tokenizer.json",
+          "size": 22320,
+          "sha256": "6cc6bcbe380b8c37bd9f2514e37c5dfa3e00e122c6e3125dae5c4afe48e39158"
+        },
+        {
+          "path": "codec/moss_audio_tokenizer_decode_full.onnx",
+          "url": "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX/resolve/ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae/moss_audio_tokenizer_decode_full.onnx",
+          "size": 681902,
+          "sha256": "0fbbafe3fd4afa2a019af5c5ced204af6e2d1db044fa40f021525d2aee95b4ac"
+        },
+        {
+          "path": "codec/moss_audio_tokenizer_decode_shared.data",
+          "url": "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX/resolve/ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae/moss_audio_tokenizer_decode_shared.data",
+          "size": 44198912,
+          "sha256": "e69d52e0f4e84ca27850557ee54face46632d3a5a16c89bd246c7c408466dcad"
+        },
+        {
+          "path": "codec/codec_browser_onnx_meta.json",
+          "url": "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX/resolve/ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae/codec_browser_onnx_meta.json",
+          "size": 17036,
+          "sha256": "3e291c883bb7d11ff2fe8e964e3e495519760358859f35c951254c7741592731"
+        },
+        {
+          "path": "voices.json",
+          "url": "https://raw.githubusercontent.com/pnnbao97/VieNeu-TTS/85344322b7258b4e25479b692e8e3396baf9db34/src/vieneu/assets/voices_v3_turbo.json",
+          "size": 180332,
+          "sha256": "e1f13cd2c2e0d29fdab5e15bfd7a30f3d7b768e6132bb43dd2b853f8efefdce9"
+        },
+        {
+          "path": "sea_g2p.bin",
+          "url": "https://raw.githubusercontent.com/pnnbao97/sea-g2p/e825173f235d08ea19315b2b279fb11153b44cea/python/sea_g2p/sea_g2p.bin",
+          "size": 62829820,
+          "sha256": "4346e690d0711ebc5231e7a42c5c88aaf6e40377e894b4617c018fd81c6f4096"
+        }
+      ],
+      "familyId": "vieneu-turbo",
+      "familyName": "VieNeu-TTS Turbo",
+      "variantLabel": "ONNX INT8 · Thử nghiệm 2"
+    },
+    {
+      "id": "vieneu-turbo-fp32",
+      "engine": "local:vieneu-turbo-fp32",
+      "name": "VieNeu-TTS Turbo · ONNX FP32 tối ưu",
+      "revision": "61b85e3d937fbbacb387714180e8182823512523",
+      "defaultVoice": "Ngọc Huyền",
+      "sampleRate": 48000,
+      "voices": [
+        {
+          "id": "Ngọc Huyền",
+          "name": "Giọng nữ"
+        },
+        {
+          "id": "Đức Trí",
+          "name": "Giọng nam"
+        }
+      ],
+      "files": [
+        {
+          "path": "vieneu_prefill.onnx",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_update/vieneu_prefill.onnx",
+          "size": 324499,
+          "sha256": "27f8b064f6b57b5448e95d095f1959588c005d614678045c2b97ecccf3b7a0f7"
+        },
+        {
+          "path": "vieneu_decode_step.onnx",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_update/vieneu_decode_step.onnx",
+          "size": 306134,
+          "sha256": "bedc379cea61ea5d616312750d95ad3924e055856662d19187a889a5edc24ceb"
+        },
+        {
+          "path": "vieneu_acoustic_cached.onnx",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_update/vieneu_acoustic_cached.onnx",
+          "size": 7207223,
+          "sha256": "f631e3387c788c3d8b9a5ac5df94952af5bc4c4d1049ff8a751e76a246fff2d4"
+        },
+        {
+          "path": "vieneu_backbone_shared.data",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_update/vieneu_backbone_shared.data",
+          "size": 415319040,
+          "sha256": "c7c072193db33d0542457e2612c7272c44c4279d1cafaf0aa4c379964911db2f"
+        },
+        {
+          "path": "vieneu_v3_heads.npz",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_update/vieneu_v3_heads.npz",
+          "size": 52219622,
+          "sha256": "fb22484baa424bbb775133a6e5f0d00d6299b2b256fbe3312a864b85b9aed01e"
+        },
+        {
+          "path": "config.json",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_update/config.json",
+          "size": 2152,
+          "sha256": "17d89d414ee302a82db7b330bf57b4cdf8541569392119c81f552178cafcb79b"
+        },
+        {
+          "path": "tokenizer.json",
+          "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/61b85e3d937fbbacb387714180e8182823512523/onnx_update/tokenizer.json",
+          "size": 22320,
+          "sha256": "6cc6bcbe380b8c37bd9f2514e37c5dfa3e00e122c6e3125dae5c4afe48e39158"
+        },
+        {
+          "path": "codec/moss_audio_tokenizer_decode_full.onnx",
+          "url": "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX/resolve/ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae/moss_audio_tokenizer_decode_full.onnx",
+          "size": 681902,
+          "sha256": "0fbbafe3fd4afa2a019af5c5ced204af6e2d1db044fa40f021525d2aee95b4ac"
+        },
+        {
+          "path": "codec/moss_audio_tokenizer_decode_shared.data",
+          "url": "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX/resolve/ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae/moss_audio_tokenizer_decode_shared.data",
+          "size": 44198912,
+          "sha256": "e69d52e0f4e84ca27850557ee54face46632d3a5a16c89bd246c7c408466dcad"
+        },
+        {
+          "path": "codec/codec_browser_onnx_meta.json",
+          "url": "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX/resolve/ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae/codec_browser_onnx_meta.json",
+          "size": 17036,
+          "sha256": "3e291c883bb7d11ff2fe8e964e3e495519760358859f35c951254c7741592731"
+        },
+        {
+          "path": "voices.json",
+          "url": "https://raw.githubusercontent.com/pnnbao97/VieNeu-TTS/85344322b7258b4e25479b692e8e3396baf9db34/src/vieneu/assets/voices_v3_turbo.json",
+          "size": 180332,
+          "sha256": "e1f13cd2c2e0d29fdab5e15bfd7a30f3d7b768e6132bb43dd2b853f8efefdce9"
+        },
+        {
+          "path": "sea_g2p.bin",
+          "url": "https://raw.githubusercontent.com/pnnbao97/sea-g2p/e825173f235d08ea19315b2b279fb11153b44cea/python/sea_g2p/sea_g2p.bin",
+          "size": 62829820,
+          "sha256": "4346e690d0711ebc5231e7a42c5c88aaf6e40377e894b4617c018fd81c6f4096"
+        }
+      ],
+      "familyId": "vieneu-turbo",
+      "familyName": "VieNeu-TTS Turbo",
+      "variantLabel": "ONNX FP32 · Tối ưu"
+    }
+  ]
+}

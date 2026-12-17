@@ -10,12 +10,15 @@
   <string name="ai_tts_quality_high">High (smoothest)</string>
   <string name="ai_tts_clone_title">Manage cloned voices</string>
   <string name="ai_tts_clone_summary">Clone, preview, rename, or delete custom voices</string>
+  <string name="ai_tts_clone_add_file">Add audio file</string>
   <string name="ai_tts_clone_pick_audio">Choose audio file</string>
-  <string name="ai_tts_clone_record_start">Record voice</string>
-  <string name="ai_tts_clone_record_stop">Stop recording (%1$ds)</string>
-  <string name="ai_tts_clone_recording">Recording… Speak naturally for at least 5 seconds, then tap Stop.</string>
-  <string name="ai_tts_clone_record_permission_denied">Microphone permission is required to record.</string>
-  <string name="ai_tts_clone_record_failed">Could not start microphone recording.</string>
+  <string name="ai_tts_clone_trim_start">Start time: %1$d seconds</string>
+  <string name="ai_tts_clone_trim_end">End time: %1$d seconds (selected %2$d seconds)</string>
+  <string name="ai_tts_clone_denoise">Noise reduction</string>
+  <string name="ai_tts_clone_loading_file">Reading audio file…</string>
+  <string name="ai_tts_clone_file_selected">Selected %1$s (%2$d to %3$d seconds).</string>
+  <string name="ai_tts_clone_need_file">Please add an audio file first.</string>
+  <string name="ai_tts_clone_waiting_tts">Downloading voice data. Please wait a moment and try again.</string>
   <string name="ai_tts_clone_empty">No cloned voices yet.</string>
   <string name="ai_tts_clone_list_heading">Cloned voices</string>
   <string name="ai_tts_clone_preview_label">Preview text</string>
@@ -31,7 +34,7 @@
   <string name="ai_tts_clone_save">Save voice</string>
   <string name="ai_tts_clone_downloading">Downloading voice data (%1$d%%)…</string>
   <string name="ai_tts_clone_ready">Voice data is ready.</string>
-  <string name="ai_tts_clone_processing">Filtering noise and processing audio…</string>
-  <string name="ai_tts_clone_processed">Done. You can preview, enter a name, and tap Save voice.</string>
+  <string name="ai_tts_clone_processing">Processing audio sample…</string>
+  <string name="ai_tts_clone_processed">Ready to preview or save.</string>
   <string name="ai_tts_clone_saved">Saved and selected voice %1$s.</string>
 </resources>

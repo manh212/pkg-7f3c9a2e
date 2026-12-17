@@ -65,6 +65,10 @@ public final class InternalAiTts {
 
     void ensureTtsModelDownloading(Context context);
 
+    default void ensureTtsModelDownloading(Context context, int quality) {
+      ensureTtsModelDownloading(context);
+    }
+
     boolean isTtsModelReady(Context context);
 
     @Nullable
@@ -112,28 +116,30 @@ public final class InternalAiTts {
 
   public static int clampQuality(int quality) {
     if (quality < QUALITY_LOW || quality > QUALITY_HIGH) {
-      return QUALITY_MEDIUM;
+      return QUALITY_LOW;
     }
     return quality;
   }
 
   public static int getGlobalQuality(Context context) {
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
-    return parseQuality(prefs.getString(PREF_AI_QUALITY, String.valueOf(QUALITY_MEDIUM)));
+    return parseQuality(prefs.getString(PREF_AI_QUALITY, String.valueOf(QUALITY_LOW)));
   }
 
   public static void setGlobalQuality(Context context, int quality) {
+    int clamped = clampQuality(quality);
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
-    prefs.edit().putString(PREF_AI_QUALITY, String.valueOf(clampQuality(quality))).apply();
+    prefs.edit().putString(PREF_AI_QUALITY, String.valueOf(clamped)).apply();
+    ensureTtsModelDownloading(context, clamped);
   }
 
   public static int getProfileQuality(SharedPreferences prefs, @Nullable String profileId) {
     String raw;
     if (profileId == null || profileId.isEmpty() || "default".equals(profileId)) {
-      raw = prefs.getString(PREF_AI_QUALITY, String.valueOf(QUALITY_MEDIUM));
+      raw = prefs.getString(PREF_AI_QUALITY, String.valueOf(QUALITY_LOW));
     } else {
       String key = VoiceProfiles.key(profileId, PROFILE_FIELD_AI_QUALITY);
-      raw = prefs.getString(key, prefs.getString(PREF_AI_QUALITY, String.valueOf(QUALITY_MEDIUM)));
+      raw = prefs.getString(key, prefs.getString(PREF_AI_QUALITY, String.valueOf(QUALITY_LOW)));
     }
     return parseQuality(raw);
   }
@@ -149,11 +155,11 @@ public final class InternalAiTts {
   }
 
   private static int parseQuality(@Nullable String raw) {
-    if (raw == null || raw.isEmpty()) return QUALITY_MEDIUM;
+    if (raw == null || raw.isEmpty()) return QUALITY_LOW;
     try {
       return clampQuality(Integer.parseInt(raw.trim()));
     } catch (NumberFormatException ignored) {
-      return QUALITY_MEDIUM;
+      return QUALITY_LOW;
     }
   }
 
@@ -176,6 +182,13 @@ public final class InternalAiTts {
     Provider p = provider;
     if (p != null) {
       p.ensureTtsModelDownloading(context);
+    }
+  }
+
+  public static void ensureTtsModelDownloading(Context context, int quality) {
+    Provider p = provider;
+    if (p != null) {
+      p.ensureTtsModelDownloading(context, clampQuality(quality));
     }
   }
 
