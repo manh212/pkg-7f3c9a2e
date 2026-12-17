@@ -313,4 +313,90 @@ class DiagnosticsExportTest {
     assertFalse(summary.contains("Normal info line"))
     assertFalse(summary.contains("Debug after error"))
   }
+
+  @Test
+  fun apiCredentialsAreRedactedInLiveLogAndPreferencesButNotChangedOnDisk() {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val keyName = "pref_ai_custom_api_key"
+    val fakeKey = "diagnostic-fixture/with+symbols.7"
+    prefs.edit().putString(keyName, fakeKey).commit()
+    try {
+      DiagnosticCredentialPrefs.install(context)
+      LogUtils.setLogFile(LogUtils.defaultLogFile(context))
+      LogUtils.clearLogFiles()
+      LogUtils.setEnabled(true)
+      LogUtils.e("DiagnosticTest", "First event")
+      LogUtils.e("DiagnosticTest", "request rejected (%s)", fakeKey)
+      LogUtils.e("DiagnosticTest", "Last event")
+
+      assertTrue(LogUtils.flushLogFile())
+      val live = LogUtils.defaultLogFile(context).readText()
+      assertFalse(live.contains(fakeKey))
+      assertTrue(live.contains("request rejected ([redacted])"))
+      assertTrue(live.indexOf("First event") < live.indexOf("request rejected"))
+      assertTrue(live.indexOf("request rejected") < live.indexOf("Last event"))
+      val exported = DiagnosticsExport.buildForExport(context)
+      assertTrue(exported.contains("$keyName = [redacted] (String)"))
+      assertFalse(exported.contains(fakeKey))
+      assertTrue(prefs.getString(keyName, "") == fakeKey)
+    } finally {
+      prefs.edit().remove(keyName).commit()
+    }
+  }
+
+  @Test
+  fun apiCredentialsAreRedactedInCopiedLegacyLogsAndReports() {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val fakeKey = "diagnostic.fixture/with+symbols"
+    val encodedKey = "diagnostic.fixture%2Fwith%2Bsymbols"
+    val keyName = "pref_translation_deepl_api_key"
+    prefs.edit().putString(keyName, fakeKey).commit()
+    LogUtils.setLogFile(LogUtils.defaultLogFile(context))
+    LogUtils.clearLogFiles()
+    val oldLog = java.io.File(LogUtils.defaultLogFile(context).parentFile, LogUtils.LOG_OLD_FILE_NAME)
+    oldLog.writeText(
+      "12-17 15:00:03.000 [main] E/talkback: request failed: $encodedKey\n" +
+        "12-17 15:00:04.000 [main] E/talkback: X-Goog-Api-Key: fixture-previous-key\n" +
+        "12-17 15:00:05.000 [main] E/talkback: Authorization: DeepL-Auth-Key fixture-expired\n" +
+        "12-17 15:00:06.000 [main] V/talkback: pref_ai_custom_api_key = old,key;discarded (String)\n" +
+        "12-17 15:00:07.000 [main] E/talkback: prior request: old,key;discarded\n",
+    )
+    try {
+      val text = DiagnosticsExport.build(context)
+      assertFalse(text.contains(fakeKey))
+      assertFalse(text.contains(encodedKey))
+      assertFalse(text.contains("fixture-previous-key"))
+      assertFalse(text.contains("fixture-expired"))
+      assertFalse(text.contains("old,key;discarded"))
+      assertTrue(text.contains("prior request: [redacted]"))
+      assertTrue(text.contains("request failed: [redacted]"))
+      assertTrue(text.contains("Authorization: DeepL-Auth-Key [redacted]"))
+      assertTrue(oldLog.readText().contains(encodedKey))
+    } finally {
+      prefs.edit().remove(keyName).commit()
+      oldLog.delete()
+      DiagnosticCredentialPrefs.refresh(context)
+    }
+  }
+
+  @Test
+  fun apiCredentialsAreRedactedFromUncaughtExceptionLogsAndLegacyTraces() {
+    val fakeKey = "fixture-cred-for-url"
+    CrashLog.recordLauncherFailure(context, IllegalStateException("https://example.test/?key=$fakeKey"))
+    try {
+      val stored = java.io.File(LogUtils.defaultLogFile(context).parentFile, "last_launcher_crash.txt")
+      val recorded = stored.readText()
+      assertFalse(recorded.contains(fakeKey))
+      assertTrue(recorded.contains("?key=[redacted]"))
+      assertTrue(recorded.contains("IllegalStateException"))
+
+      stored.writeText("IllegalStateException: {\"api_key\":\"fixture-legacy\"}\n\tat Main.run(Main.java:42)")
+      val snapshot = DiagnosticsExport.buildSnapshotSections(context)
+      assertFalse(snapshot.contains("fixture-legacy"))
+      assertTrue(snapshot.contains("{\"api_key\":\"[redacted]\"}"))
+      assertTrue(snapshot.contains("Main.java:42"))
+    } finally {
+      CrashLog.clear(context)
+    }
+  }
 }

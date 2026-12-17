@@ -52,6 +52,7 @@ import com.google.android.accessibility.utils.Performance
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech
 import com.google.android.accessibility.utils.output.LowLatencyAudio
+import com.google.android.libraries.accessibility.utils.log.DiagnosticCredentials
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.io.File
 import java.io.IOException
@@ -89,6 +90,7 @@ object DiagnosticsExport {
   @WorkerThread
   private fun buildWithLogCap(context: Context, logMaxChars: Int): String {
     val appContext = context.applicationContext
+    DiagnosticCredentialPrefs.refresh(appContext)
     val crashText = CrashLog.read(appContext)
     val debugLog = readDebugLogFile(appContext, logMaxChars)
     val logcatCap = minOf(logMaxChars / 2, 2_000_000).coerceAtLeast(16_384)
@@ -96,10 +98,10 @@ object DiagnosticsExport {
     val primaryLog = debugLog ?: logcatLog
 
     val out = StringBuilder()
-    out.append("Meridian diagnostics (unredacted full log)\n")
+    out.append("Meridian diagnostics (API credentials redacted)\n")
     out.append(
-      "Privacy: this file contains full unredacted logs, settings, spoken text, and crash" +
-        " traces for troubleshooting. Share it only with people you trust.\n"
+      "Privacy: this file contains logs, settings, spoken text, and crash traces for" +
+        " troubleshooting. Share it only with people you trust.\n"
     )
     out.append(
       "Generated: " +
@@ -134,7 +136,7 @@ object DiagnosticsExport {
       out.append(logcatLog)
       if (!logcatLog.endsWith("\n")) out.append("\n")
     }
-    return out.toString()
+    return DiagnosticCredentials.redactExport(out.toString())
   }
 
   /**
@@ -184,7 +186,7 @@ object DiagnosticsExport {
     out.append("\n")
     out.append(BatteryUsageTracker.buildCompactSummary(appContext, buildBatteryDiagnosticFlags(appContext)))
     out.append("\n")
-    return out.toString()
+    return redactRecentLog(out.toString())
   }
 
   /** Human-readable values for the developer controls used during swipe-latency experiments. */
@@ -229,12 +231,8 @@ object DiagnosticsExport {
 
   /**
    * The preferences digest section: the default preferences file's facts and a per-key
-   * fingerprint of its contents, both from [PrefsDigest], then file facts only for the other
-   * named preference files. The stored values themselves are never written out — only their
-   * types, lengths and shortened hashes — so two exports can be diffed key by key to find which
-   * stored settings differ (for example a file left stale by an app update versus the same file
-   * after a settings change rewrote it) without writing any value out; see [PrefsDigest] for
-   * what a shortened hash can still give away.
+   * readable values with credentials redacted, then file facts only for the other
+   * named preference files.
    */
   private fun preferencesDigest(context: Context, out: StringBuilder) {
     // Built into a scratch buffer first: this section is a measuring instrument and must never
@@ -805,9 +803,7 @@ object DiagnosticsExport {
     }
   }
 
-  /** No-op: full unredacted logs are preserved for complete diagnostics. */
-  internal fun redactRecentLog(log: String): String = log
+  internal fun redactRecentLog(log: String): String = DiagnosticCredentials.redact(log)
 
-  /** No-op: full unredacted crash traces and exception messages are preserved. */
-  internal fun redactCrash(trace: String): String = trace
+  internal fun redactCrash(trace: String): String = DiagnosticCredentials.redact(trace)
 }

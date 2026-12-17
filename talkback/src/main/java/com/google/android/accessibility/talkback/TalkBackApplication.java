@@ -32,6 +32,7 @@ import com.google.android.accessibility.talkback.backup.SettingsBackup;
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager;
 import com.google.android.accessibility.talkback.migration.SettingsImporter;
 import com.google.android.accessibility.talkback.report.CrashLog;
+import com.google.android.accessibility.talkback.report.DiagnosticCredentialPrefs;
 import com.google.android.accessibility.talkback.training.PageConfigMapperImpl;
 import com.google.android.accessibility.talkback.training.TalkBackDisabledWarmingDialogImpl;
 import com.google.android.accessibility.talkback.training.TrainingConfigMapperImpl;
@@ -81,6 +82,7 @@ public class TalkBackApplication extends Application {
       PrefsSelfHeal.healIfVersionChanged(this);
     }
 
+    DiagnosticCredentialPrefs.install(this);
     AiTtsEngine.register(this);
     FormFactorUtils.initialize(this);
     PackageNameProvider.initialize(this);

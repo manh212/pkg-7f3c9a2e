@@ -20,6 +20,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.os.Process
+import com.google.android.libraries.accessibility.utils.log.DiagnosticCredentials
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -56,10 +57,11 @@ object CrashLog {
   private fun write(context: Context, filename: String, process: String, thread: Thread, throwable: Throwable) {
     runCatching {
       val time = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT).format(Date())
-      val text =
+      val text = DiagnosticCredentials.redact(
         "$time process $process pid ${Process.myPid()} thread ${thread.name}\n" +
           "Meridian ${com.google.android.accessibility.talkback.BuildConfig.MERIDIAN_VERSION} build ${com.google.android.accessibility.talkback.BuildConfig.COMMIT_COUNT}\n" +
           throwable.stackTraceToString()
+      )
       val retained = if (text.length <= MAX_CHARS) text else
         text.take(MAX_CHARS / 2 - 40) + "\n... middle of stack omitted ...\n" + text.takeLast(MAX_CHARS / 2)
       file(context, filename).writeText(retained)
@@ -76,7 +78,8 @@ object CrashLog {
   private fun recent(context: Context, filename: String): String? {
     val file = file(context, filename)
     if (!file.isFile || System.currentTimeMillis() - file.lastModified() > MAX_AGE_MS) return null
-    return runCatching { file.readText() }.getOrNull()?.takeIf { it.isNotBlank() }
+    return runCatching { DiagnosticCredentials.redact(file.readText()) }
+      .getOrNull()?.takeIf { it.isNotBlank() }
   }
 
   /** Forgets the last crash, once a report has carried it. */

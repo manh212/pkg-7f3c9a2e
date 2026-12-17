@@ -31,6 +31,7 @@ import androidx.preference.PreferenceScreen
 import com.google.android.accessibility.material.preference.AccessibilitySuitePreference
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
+import com.google.android.accessibility.talkback.report.DiagnosticCredentialPrefs
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.widget.KeyboardSafeEditText
 import java.io.IOException
@@ -138,6 +139,7 @@ class AiProviderFragment : TalkbackBaseFragment() {
         provider.apiKey(prefs),
         InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
       )
+    DiagnosticCredentialPrefs.watchKeyEntry(key)
     val dialog =
       AlertDialog.Builder(requireContext())
         .setTitle(getString(R.string.title_pref_gemini_api_key_of, getString(provider.label)))

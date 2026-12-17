@@ -7,6 +7,7 @@ import java.io.File
 import java.text.Normalizer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
+import java.util.regex.PatternSyntaxException
 
 /**
  * Pure-Kotlin HuggingFace Byte-Level BPE tokenizer loader for `tokenizer.json`.
@@ -148,6 +149,16 @@ internal class ByteLevelBpeTokenizer private constructor(
             return String(chars)
         }
 
+        internal fun compileSplitPattern(regexStr: String): Pattern =
+            try {
+                Pattern.compile(regexStr, Pattern.UNICODE_CHARACTER_CLASS)
+            } catch (e: IllegalArgumentException) {
+                if (e is PatternSyntaxException) throw e
+                // Android's ICU regex engine enables Unicode character classes by default
+                // and rejects Pattern.UNICODE_CHARACTER_CLASS with IllegalArgumentException.
+                Pattern.compile(regexStr)
+            }
+
         fun load(file: File): ByteLevelBpeTokenizer = parse(file.readText(Charsets.UTF_8))
 
         fun parse(jsonText: String): ByteLevelBpeTokenizer {
@@ -224,7 +235,7 @@ internal class ByteLevelBpeTokenizer private constructor(
                 }
             }
 
-            val splitPattern = Pattern.compile(regexStr, Pattern.UNICODE_CHARACTER_CLASS)
+            val splitPattern = compileSplitPattern(regexStr)
             val unkToken = model.optString("unk_token").takeIf { it.isNotEmpty() }
             val unkId = unkToken?.let { vocab[it] }
 

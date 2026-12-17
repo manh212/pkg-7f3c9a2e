@@ -185,6 +185,45 @@ class AiVoicePipelineTest {
     }
 
     @Test
+    fun byteLevelBpeTokenizerParsesAndEncodesWithoutUnicodeClassFlag() {
+        val minimalJson = """
+            {
+              "model": {
+                "vocab": {
+                  "h": 1,
+                  "i": 2,
+                  "hi": 3,
+                  "Ġ": 4,
+                  "1": 5,
+                  "<|START|>": 10
+                },
+                "merges": ["h i"]
+              },
+              "added_tokens": [
+                {"id": 10, "content": "<|START|>"}
+              ],
+              "normalizer": {"type": "NFC"},
+              "pre_tokenizer": {
+                "type": "Sequence",
+                "pretokenizers": [
+                  {
+                    "type": "Split",
+                    "pattern": {
+                      "Regex": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"
+                    }
+                  },
+                  {"type": "ByteLevel", "add_prefix_space": false}
+                ]
+              }
+            }
+        """.trimIndent()
+        ByteLevelBpeTokenizer.parse(minimalJson).use { tok ->
+            assertArrayEquals(longArrayOf(10, 3, 4, 5), tok.encode("<|START|>hi 1"))
+        }
+        assertNotNull(ByteLevelBpeTokenizer.compileSplitPattern("\\p{L}+|\\p{N}|\\s+"))
+    }
+
+    @Test
     fun userFacingStringsContainNoLeakedModelOrTechNames() {
         val forbidden = listOf(
             "vieneu", "turbo", "onnx", "int4", "int8", "fp32", "moss",

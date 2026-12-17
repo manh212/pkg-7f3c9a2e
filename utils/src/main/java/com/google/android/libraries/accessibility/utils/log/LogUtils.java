@@ -260,7 +260,7 @@ public class LogUtils {
       return;
     }
 
-    String prefixedTag = logTagPrefix + tag;
+    String prefixedTag = DiagnosticCredentials.redact(logTagPrefix + tag);
 
     // For each argument... replace with custom text.
     if (parameterCustomizer != null) {
@@ -274,16 +274,18 @@ public class LogUtils {
       if (throwable != null) {
         message = String.format("%s\n%s", message, Log.getStackTraceString(throwable));
       }
+      message = DiagnosticCredentials.redact(message);
       Log.println(priority, prefixedTag, message);
       logFileWriter.append(
           System.currentTimeMillis(),
           priorityLetter(priority),
-          Thread.currentThread().getName(),
+          DiagnosticCredentials.redact(Thread.currentThread().getName()),
           prefixedTag,
           message,
           isCriticalError);
     } catch (IllegalFormatException e) {
-      Log.e(TAG, "Bad formatting string: \"" + format + "\"", e);
+      Log.e(TAG, DiagnosticCredentials.redact(
+          "Bad formatting string: \"" + format + "\"\n" + Log.getStackTraceString(e)));
     }
   }
 

@@ -36,6 +36,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.actor.gemini.AiService
 import com.google.android.accessibility.talkback.actor.gemini.AiTextRequests
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
+import com.google.android.accessibility.talkback.report.DiagnosticCredentialPrefs
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.widget.KeyboardSafeEditText
 import java.util.Locale
@@ -509,6 +510,7 @@ class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) 
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         imeOptions = imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
       }
+    DiagnosticCredentialPrefs.watchKeyEntry(key)
     val label = getString(service.label)
     val dialog =
       AlertDialog.Builder(requireContext())

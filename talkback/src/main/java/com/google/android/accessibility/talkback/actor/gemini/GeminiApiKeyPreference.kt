@@ -27,6 +27,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.report.DiagnosticCredentialPrefs
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.widget.KeyboardSafeEditText
 
@@ -72,6 +73,7 @@ object GeminiApiKeyPreference {
         isSingleLine = true
         setHint(R.string.gemini_api_key_hint)
         setText(GeminiApiKey.userKey(prefs))
+        DiagnosticCredentialPrefs.watchKeyEntry(this)
         post { requestFocus() }
       }
     // Lines the field up with the dialog's message.

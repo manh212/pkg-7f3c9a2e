@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.report
 
+import com.google.android.libraries.accessibility.utils.log.DiagnosticCredentials
 import java.io.File
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -84,12 +85,17 @@ object PrefsDigest {
 
   /**
    * One plain human-readable line per entry of [all], sorted by key: `key = value (Type)`.
-   * No hashing or redaction is applied so diagnostics exports can be read directly.
+   * Credential values are excluded from the diagnostic snapshot.
    */
   fun readableLines(all: Map<String, *>): List<String> =
     all.entries
       .sortedBy { it.key }
-      .map { (key, value) -> "$key = ${formatReadableValue(value)} (${typeName(value)})" }
+      .map { (key, value) ->
+        val displayed =
+          if (DiagnosticCredentials.isCredentialPreference(key)) DiagnosticCredentials.MASK
+          else DiagnosticCredentials.redact(formatReadableValue(value))
+        "$key = $displayed (${typeName(value)})"
+      }
 
   private fun formatReadableValue(value: Any?): String =
     when (value) {
