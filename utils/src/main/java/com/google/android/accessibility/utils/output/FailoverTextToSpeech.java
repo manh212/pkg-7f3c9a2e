@@ -182,7 +182,7 @@ public class FailoverTextToSpeech {
     cachedTtsVoiceName = null;
     cachedTtsVoiceEngine = null;
     if (navigationPcmCache != null) navigationPcmCache.invalidate();
-    if (isReady()) {
+    if (tts != null) {
       synchronized (ttsLock) {
         tts.setVoice(voice);
       }
@@ -191,6 +191,27 @@ public class FailoverTextToSpeech {
 
   public @Nullable String cycleVoice(boolean next) {
     if (!isReady() || !Objects.equals(ttsEngine, getTargetEngine())) return null;
+    if (InternalAiTts.isAiEngine(ttsEngine)) {
+      SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
+      VoiceProfile profile = VoiceProfiles.readActive(prefs);
+      String configured = profile == null
+          ? prefs.getString(VoiceSwitching.selectedKey(ttsEngine), "") : profile.voice();
+      List<Voice> aiVoices = InternalAiTts.getVoices(context);
+      Voice chosen = VoiceSwitching.adjacent(
+          VoiceSwitching.candidates(aiVoices, null, VoiceSwitching.readOrder(prefs, ttsEngine)),
+          configured, next);
+      if (chosen == null) return null;
+      if (profile == null) {
+        prefs.edit().putString(VoiceSwitching.selectedKey(ttsEngine), chosen.getName()).apply();
+      } else {
+        prefs.edit().putString(VoiceProfiles.key(profile.id(), VoiceProfiles.VOICE), chosen.getName())
+            .putString(VoiceProfiles.key(profile.id(), VoiceProfiles.LANGUAGE),
+                chosen.getLocale().toLanguageTag()).apply();
+      }
+      LanguageSwitch.setVoiceLanguage(chosen.getLocale());
+      return chosen.getName();
+    }
+    if (tts == null) return null;
     synchronized (ttsLock) {
       try {
         SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
@@ -834,7 +855,7 @@ public class FailoverTextToSpeech {
    * @return {@code true} if calling {@link #speak} is expected to succeed.
    */
   public boolean isReady() {
-    return (tts != null);
+    return (tts != null) || InternalAiTts.isAiEngine(ttsEngine);
   }
 
   /**
@@ -2089,7 +2110,7 @@ public class FailoverTextToSpeech {
               LogUtils.d(TAG, "consume suspend queue speakRequest= %s: ", speakRequest);
               mHandler.post(
                   () -> {
-                    if (isReady()) {
+                    if (tts != null) {
                       attemptSetLanguage(speakRequest.locale);
                       // Q11a: the suspend queue re-speaks the whole utterance text, so
                       // this lookup is chunk 0; its original chunk index was not retained.
@@ -2363,7 +2384,7 @@ public class FailoverTextToSpeech {
     // Performance.onPreparedSpeechWork is synchronized, so counting here — this runs on
     // the main thread — is thread-safe.
     if (!LatencyExperiments.preparePcm()) return;
-    if (!isReady()
+    if (!isReady() || tts == null
         || TextUtils.isEmpty(text) || ttsEngine == null) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREPARE_DROP_PCM_GATE);
       return;
@@ -3612,7 +3633,7 @@ public class FailoverTextToSpeech {
       float pitch,
       float rate,
       @Nullable EventId eventId) {
-    if (!isReady()) {
+    if (!isReady() || tts == null) {
       LogUtils.e(TAG, "addSpeech TTS is not ready: text=" + text);
       resultNotifier.onFinished(
           new SpeechInfo(text, /* utteranceId= */ null, /* locale= */ null, pitch, rate), false);
@@ -4098,7 +4119,7 @@ public class FailoverTextToSpeech {
       final Bundle params,
       final File file,
       final String utteranceId) {
-    if (!isReady()) {
+    if (tts == null) {
       return false;
     }
     synchronized (ttsLock) {

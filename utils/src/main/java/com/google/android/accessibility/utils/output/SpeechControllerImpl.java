@@ -995,7 +995,8 @@ public class SpeechControllerImpl implements SpeechController {
   public @Nullable Voice getVoice() {
     try {
       if (failoverTts.isReady()) {
-        return failoverTts.getEngineInstance().getVoice();
+        android.speech.tts.TextToSpeech engine = failoverTts.getEngineInstance();
+        return engine != null ? engine.getVoice() : null;
       }
 
       LogUtils.w(TAG, "Attempted to get voice before TTS was initialized.");
@@ -1011,7 +1012,14 @@ public class SpeechControllerImpl implements SpeechController {
   public @Nullable Set<Voice> getVoices() {
     try {
       if (failoverTts.isReady()) {
-        return failoverTts.getEngineInstance().getVoices();
+        android.speech.tts.TextToSpeech engine = failoverTts.getEngineInstance();
+        if (engine != null) {
+          return engine.getVoices();
+        }
+        if (InternalAiTts.isAiEngine(failoverTts.getCurrentTtsEnginePackage())) {
+          return new HashSet<>(InternalAiTts.getVoices(mContext));
+        }
+        return null;
       }
 
       LogUtils.w(TAG, "Attempted to get voices before TTS was initialized.");
@@ -1038,7 +1046,8 @@ public class SpeechControllerImpl implements SpeechController {
   public @Nullable Voice getDefaultVoiceForS2S() {
     try {
       if (failoverTts.isReady()) {
-        return failoverTts.getEngineInstance().getDefaultVoice();
+        android.speech.tts.TextToSpeech engine = failoverTts.getEngineInstance();
+        return engine != null ? engine.getDefaultVoice() : null;
       }
 
       LogUtils.w(TAG, "Attempted to get voices before TTS was initialized.");
