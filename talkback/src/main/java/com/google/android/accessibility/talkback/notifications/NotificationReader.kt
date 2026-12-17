@@ -409,6 +409,29 @@ object NotificationReader {
     countdown?.cancel(id)
   }
 
+  @JvmStatic
+  @MainThread
+  fun updateCountdownAlarm(id: Long, request: CountdownAlarm.Request): CountdownAlarm.Result =
+    countdown?.update(id, request) ?: CountdownAlarm.Result.UNAVAILABLE
+
+  @JvmStatic
+  @MainThread
+  fun setCountdownAlarmEnabled(id: Long, enabled: Boolean) {
+    countdown?.setEnabled(id, enabled)
+  }
+
+  @JvmStatic
+  @MainThread
+  fun snoozeCountdownAlarm(minutes: Int) {
+    countdown?.snooze(minutes)
+  }
+
+  @JvmStatic
+  @MainThread
+  fun dismissCountdownAlarm() {
+    countdown?.dismissRinging()
+  }
+
   /** The countdown alarms still to fire, the soonest first. */
   @JvmStatic
   fun countdownAlarms(): List<CountdownAlarm.Entry> {

@@ -529,6 +529,8 @@
         <item>Weekly</item>
         <item>Monthly</item>
         <item>Choose weekdays</item>
+        <item>Once (time)</item>
+        <item>Once (date)</item>
     </string-array>
     <string-array name="alarm_editor_weekdays">
         <item>Monday</item>

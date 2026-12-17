@@ -98,11 +98,13 @@ class SpokenClockSettingsFragment :
             SpokenSchedules.selectedHours(prefs)
           else SpokenSchedules.ALL_CLOCK_HOURS
         val checked = BooleanArray(24) { it in selected }
-        AlertDialog.Builder(requireContext())
+        val ctx = requireContext()
+        val dlg = AlertDialog.Builder(ctx)
           .setTitle(R.string.timer_clock_hours_title)
           .setMultiChoiceItems(labels, checked) { _, position, isChecked ->
             checked[position] = isChecked
           }
+          .setNeutralButton("Chọn nhanh", null)
           .setNegativeButton(android.R.string.cancel, null)
           .setPositiveButton(android.R.string.ok) { _, _ ->
             prefs.edit().putStringSet(
@@ -111,7 +113,66 @@ class SpokenClockSettingsFragment :
             ).apply()
             updateSummary()
           }
-          .show()
+          .create()
+        dlg.setOnShowListener {
+          dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            val presets = arrayOf("Tất cả", "Bỏ chọn tất cả", "Giờ hành chính (8–18h)", "Ban ngày (6–22h)")
+            AlertDialog.Builder(ctx)
+              .setItems(presets) { _, which ->
+                for (h in 0..23) {
+                  val on = when (which) {
+                    0 -> true
+                    1 -> false
+                    2 -> h in 8..18
+                    else -> h in 6..22
+                  }
+                  checked[h] = on
+                  dlg.listView.setItemChecked(h, on)
+                }
+              }
+              .show()
+          }
+        }
+        dlg.show()
+        true
+      }
+    }
+    findPreference<Preference>("pref_notification_clock_days_screen")?.let { daysPref ->
+      val dayNames = resources.getStringArray(R.array.alarm_editor_weekdays)
+      fun updateDaysSummary() {
+        val mask = SpokenSchedules.clockDaysMask(prefs)
+        daysPref.summary = when (mask) {
+          SpokenSchedules.ALL_DAYS_MASK -> "Cả tuần"
+          0b0011111 -> "T2–T6"
+          0b1100000 -> "T7–CN"
+          0 -> "Tắt"
+          else -> dayNames.indices.filter { mask and (1 shl it) != 0 }.joinToString(", ") { dayNames[it] }
+        }
+      }
+      updateDaysSummary()
+      daysPref.setOnPreferenceClickListener {
+        val mask = SpokenSchedules.clockDaysMask(prefs)
+        val checked = BooleanArray(7) { mask and (1 shl it) != 0 }
+        val dlg = AlertDialog.Builder(requireContext())
+          .setTitle("Ngày trong tuần")
+          .setMultiChoiceItems(dayNames, checked) { _, idx, on -> checked[idx] = on }
+          .setNeutralButton("T2–T6", null)
+          .setNegativeButton("T7–CN", null)
+          .setPositiveButton(android.R.string.ok) { _, _ ->
+            val newMask = checked.indices.filter { checked[it] }.sumOf { 1 shl it }
+            prefs.edit().putInt(SpokenSchedules.KEY_CLOCK_DAYS_MASK, newMask).apply()
+            updateDaysSummary()
+          }
+          .create()
+        dlg.setOnShowListener {
+          dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            for (i in 0..6) { checked[i] = i < 5; dlg.listView.setItemChecked(i, checked[i]) }
+          }
+          dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+            for (i in 0..6) { checked[i] = i >= 5; dlg.listView.setItemChecked(i, checked[i]) }
+          }
+        }
+        dlg.show()
         true
       }
     }
@@ -213,8 +274,18 @@ class CountdownAlarmSettingsFragment :
     val category = runningCategory ?: return
     val context = requireContext()
     category.removeAll()
+    category.addPreference(
+      Preference(context).apply {
+        isPersistent = false
+        title = "Thêm báo thức mới"
+        setOnPreferenceClickListener {
+          CountdownAlarmDialogs.showAddInContext(context) { showRunningAlarms() }
+          true
+        }
+      }
+    )
     val now = System.currentTimeMillis()
-    val running = CountdownAlarm.alarms(context).filter { it.deadlineMillis > now }
+    val running = CountdownAlarm.alarms(context)
     if (running.isEmpty()) {
       category.addPreference(
         Preference(context).apply {
@@ -232,13 +303,23 @@ class CountdownAlarmSettingsFragment :
           title = label
           summary = AlarmLabels.summary(context, entry, now)
           setOnPreferenceClickListener {
+            val toggle = if (entry.enabled) "Tắt" else "Bật"
             AlertDialog.Builder(context)
-              .setMessage(getString(R.string.countdown_alarm_cancel_confirm, label))
-              .setNegativeButton(android.R.string.cancel, null)
-              .setPositiveButton(R.string.countdown_alarm_cancel_action) { _, _ ->
-                NotificationReader.cancelCountdownAlarm(entry.id)
-                showRunningAlarms()
+              .setTitle(label)
+              .setItems(arrayOf(toggle, "Sửa", "Xóa")) { _, which ->
+                when (which) {
+                  0 -> {
+                    NotificationReader.setCountdownAlarmEnabled(entry.id, !entry.enabled)
+                    showRunningAlarms()
+                  }
+                  1 -> CountdownAlarmDialogs.showEditInContext(context, entry) { showRunningAlarms() }
+                  2 -> {
+                    NotificationReader.cancelCountdownAlarm(entry.id)
+                    showRunningAlarms()
+                  }
+                }
               }
+              .setNegativeButton(android.R.string.cancel, null)
               .show()
             true
           }
@@ -279,9 +360,24 @@ class StopwatchHistoryFragment : NotificationCodeFragment(R.string.stopwatch_his
     val context = requireContext()
     val entries = Stopwatch.history(context)
     if (entries.isNotEmpty()) {
+      val (today, week, month) = Stopwatch.computeStats(entries)
+      val statsCat = screen.category("Thống kê")
+      fun fmt(s: Stopwatch.PeriodStats): String {
+        val base = "${s.count} ca · ${Stopwatch.formatElapsed(context, s.totalDurationMillis)}"
+        return if (s.totalIncome > 0L) "$base · ${s.totalIncome}" else base
+      }
+      statsCat.information("Hôm nay", fmt(today))
+      statsCat.information("Tuần này", fmt(week))
+      statsCat.information("Tháng này", fmt(month))
       screen.action(getString(R.string.stopwatch_history_clear)) {
-        Stopwatch.clearHistory(context)
-        view?.post { rebuild() }
+        AlertDialog.Builder(context)
+          .setMessage("Xóa toàn bộ lịch sử?")
+          .setNegativeButton(android.R.string.cancel, null)
+          .setPositiveButton("Xóa") { _, _ ->
+            Stopwatch.clearHistory(context)
+            view?.post { rebuild() }
+          }
+          .show()
       }
     }
     val list = screen.category(R.string.stopwatch_history_title)

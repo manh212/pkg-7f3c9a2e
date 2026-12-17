@@ -23,6 +23,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.os.Build
+import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
@@ -178,21 +181,33 @@ class SpokenSchedules(
     if (MINUTE_MS - Math.floorMod(now, MINUTE_MS) < EARLY_CLOCK_MS) return
     catchUpSummary()
     if (!clockEnabled(prefs)) return
-    val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
+    val cal = Calendar.getInstance().apply { timeInMillis = now }
+    val hour = cal.get(Calendar.HOUR_OF_DAY)
+    val minute = cal.get(Calendar.MINUTE)
     if (hour !in selectedHours(prefs)) return
+    val dayIndex = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 // Mon=0..Sun=6
+    if ((clockDaysMask(prefs) and (1 shl dayIndex)) == 0) return
+    if (shouldAutoSilence(context, prefs)) return
     val elapsed = SystemClock.elapsedRealtime()
     if (lastClockAt != 0L && elapsed - lastClockAt < MIN_CLOCK_GAP_MS) return
     lastClockAt = elapsed
     val text = clockText(context, prefs.getString(KEY_CLOCK_FORMAT, null).orEmpty())
     if (text.isNotBlank()) {
-      if (prefs.getBoolean(KEY_CLOCK_SOUND, true)) clockSound()
-      if (prefs.getBoolean(KEY_CLOCK_VIBRATION, false)) vibrateClock()
+      val onHour = minute == 0
+      val distinct = prefs.getBoolean(KEY_CLOCK_HOUR_DISTINCT, true)
+      if (prefs.getBoolean(KEY_CLOCK_SOUND, true)) {
+        clockSound()
+        if (onHour && distinct) Handler(Looper.getMainLooper()).postDelayed({ clockSound() }, 260L)
+      }
+      if (prefs.getBoolean(KEY_CLOCK_VIBRATION, false)) {
+        vibrateClock(if (onHour && distinct) 2 else 1)
+      }
     }
     speak(text)
   }
 
   /** One pulse at the strength the vibration settings choose, with a clock announcement. */
-  private fun vibrateClock() {
+  private fun vibrateClock(pulses: Int = 1) {
     val vibrator = context.getSystemService(Vibrator::class.java) ?: return
     if (!vibrator.hasVibrator()) return
     val strength =
@@ -201,7 +216,8 @@ class SpokenSchedules(
         context.resources.getInteger(R.integer.pref_vibration_strength_default),
       ).coerceIn(0, 100)
     if (strength == 0) return
-    val effect = VibrationIntensity.createWaveform(vibrator, longArrayOf(0L, 140L), strength / 100f)
+    val timings = if (pulses >= 2) longArrayOf(0L, 140L, 80L, 140L) else longArrayOf(0L, 140L)
+    val effect = VibrationIntensity.createWaveform(vibrator, timings, strength / 100f)
     runCatching { vibrator.vibrate(effect) }
   }
 
@@ -262,6 +278,34 @@ class SpokenSchedules(
     const val KEY_CLOCK_ENABLED = "pref_notification_clock_enabled"
     const val KEY_CLOCK_SOUND = "pref_notification_clock_sound"
     const val KEY_CLOCK_VIBRATION = "pref_notification_clock_vibration"
+    const val KEY_CLOCK_DAYS_MASK = "pref_notification_clock_days_mask"
+    const val KEY_CLOCK_SKIP_DND = "pref_notification_clock_skip_dnd"
+    const val KEY_CLOCK_SKIP_CALL = "pref_notification_clock_skip_call"
+    const val KEY_CLOCK_SKIP_FACE_DOWN = "pref_notification_clock_skip_face_down"
+    const val KEY_CLOCK_HOUR_DISTINCT = "pref_notification_clock_hour_distinct"
+    const val ALL_DAYS_MASK = 127
+
+    fun clockDaysMask(prefs: SharedPreferences): Int =
+      prefs.getInt(KEY_CLOCK_DAYS_MASK, ALL_DAYS_MASK)
+
+    fun shouldAutoSilence(context: Context, prefs: SharedPreferences): Boolean {
+      if (prefs.getBoolean(KEY_CLOCK_SKIP_DND, true)) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val filter = nm?.currentInterruptionFilter ?: NotificationManager.INTERRUPTION_FILTER_ALL
+        if (filter != NotificationManager.INTERRUPTION_FILTER_ALL) return true
+      }
+      if (prefs.getBoolean(KEY_CLOCK_SKIP_CALL, true)) {
+        val am = context.getSystemService(AudioManager::class.java)
+        val mode = am?.mode ?: AudioManager.MODE_NORMAL
+        if (mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION ||
+          mode == AudioManager.MODE_RINGTONE) return true
+      }
+      if (prefs.getBoolean(KEY_CLOCK_SKIP_FACE_DOWN, false)) {
+        val km = context.getSystemService(KeyguardManager::class.java)
+        if (km?.isKeyguardLocked == true) return true
+      }
+      return false
+    }
     val ALL_CLOCK_HOURS: Set<Int> = (0..23).toSet()
     val CLOCK_INTERVAL_MINUTES = listOf(5, 10, 15, 20, 25, 30, 45, 60)
 

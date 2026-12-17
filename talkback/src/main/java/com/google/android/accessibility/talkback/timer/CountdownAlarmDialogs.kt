@@ -16,21 +16,25 @@
 
 package com.google.android.accessibility.talkback.timer
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.notifications.NotificationReader
+import com.google.android.accessibility.talkback.timer.CountdownAlarm.Entry
 import com.google.android.accessibility.utils.Performance.EventId
 import com.google.android.accessibility.utils.output.FeedbackItem
 import com.google.android.accessibility.utils.output.SpeechController
 import com.google.android.accessibility.utils.output.SpeechController.SpeakOptions
 import com.google.android.accessibility.utils.output.SpeechControllerImpl
 
-/** Add or cancel a countdown or recurring alarm from an assigned action. */
 object CountdownAlarmDialogs {
+
+  private var ringingDialog: AlertDialog? = null
 
   @JvmStatic
   fun showAdd(context: Context, speaker: SpeechControllerImpl?, eventId: EventId) {
@@ -41,10 +45,57 @@ object CountdownAlarmDialogs {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
       }.isSuccess
-    if (launched) {
-      return
-    }
+    if (launched) return
     showOverlay(buildAddDialog(context, speaker, eventId))
+  }
+
+  internal fun showAddInContext(context: Context, onSaved: () -> Unit = {}) {
+    val form = AlarmForm(context)
+    val dialog =
+      AlertDialog.Builder(context)
+        .setTitle(R.string.shortcut_add_countdown_alarm)
+        .setView(form.view)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(R.string.countdown_alarm_add, null)
+        .create()
+    dialog.setOnShowListener {
+      form.name.requestFocus()
+      dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val request = form.submit { NotificationReader.addCountdownAlarm(it) }
+        if (request != null) {
+          dialog.dismiss()
+          Toast.makeText(context, AlarmLabels.confirmation(context, request), Toast.LENGTH_LONG).show()
+          onSaved()
+        }
+      }
+    }
+    dialog.window?.setSoftInputMode(
+      WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+    )
+    if (context !is Activity) showOverlay(dialog) else dialog.show()
+  }
+
+  internal fun showEditInContext(context: Context, entry: Entry, onSaved: () -> Unit = {}) {
+    val form = AlarmForm(context).apply { prefill(entry) }
+    val dialog =
+      AlertDialog.Builder(context)
+        .setTitle("Sửa báo thức")
+        .setView(form.view)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton("Lưu", null)
+        .create()
+    dialog.setOnShowListener {
+      dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val request = form.submit { NotificationReader.updateCountdownAlarm(entry.id, it) }
+        if (request != null) {
+          dialog.dismiss()
+          Toast.makeText(context, AlarmLabels.confirmation(context, request), Toast.LENGTH_LONG).show()
+          onSaved()
+        }
+      }
+    }
+    if (context !is Activity) showOverlay(dialog) else dialog.show()
   }
 
   internal fun buildAddDialog(
@@ -88,15 +139,57 @@ object CountdownAlarmDialogs {
     return dialog
   }
 
-  /** Opens the list of alarms still to fire; choosing one offers to cancel it. */
+  /** Shows compact ringing overlay with Stop and Snooze (5/10/15m) + volume keys. */
+  internal fun showRinging(context: Context, entry: Entry) {
+    runCatching { ringingDialog?.dismiss() }
+    val title = AlarmLabels.title(context, entry)
+    val options = arrayOf("Dừng", "Báo lại 5 phút", "Báo lại 10 phút", "Báo lại 15 phút")
+    val dialog =
+      AlertDialog.Builder(context)
+        .setTitle(title)
+        .setCancelable(false)
+        .setItems(options) { d, which ->
+          d.dismiss()
+          ringingDialog = null
+          when (which) {
+            0 -> NotificationReader.dismissCountdownAlarm()
+            1 -> NotificationReader.snoozeCountdownAlarm(5)
+            2 -> NotificationReader.snoozeCountdownAlarm(10)
+            3 -> NotificationReader.snoozeCountdownAlarm(15)
+          }
+        }
+        .create()
+    dialog.setOnKeyListener { d, keyCode, event ->
+      if (event.action == KeyEvent.ACTION_DOWN) {
+        when (keyCode) {
+          KeyEvent.KEYCODE_VOLUME_UP -> {
+            d.dismiss()
+            ringingDialog = null
+            NotificationReader.snoozeCountdownAlarm(5)
+            return@setOnKeyListener true
+          }
+          KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_BACK -> {
+            d.dismiss()
+            ringingDialog = null
+            NotificationReader.dismissCountdownAlarm()
+            return@setOnKeyListener true
+          }
+        }
+      }
+      false
+    }
+    ringingDialog = dialog
+    runCatching { showOverlay(dialog) }
+  }
+
   @JvmStatic
   fun showRunning(context: Context, speaker: SpeechControllerImpl?, eventId: EventId) {
-    val now = System.currentTimeMillis()
-    val running = NotificationReader.countdownAlarms().filter { it.deadlineMillis > now }
+    val running = NotificationReader.countdownAlarms()
     if (running.isEmpty()) {
       speak(context, speaker, eventId, R.string.countdown_alarm_none_running)
       return
     }
+    val now = System.currentTimeMillis()
     val labels =
       running
         .map { entry ->
@@ -108,29 +201,26 @@ object CountdownAlarmDialogs {
         .setTitle(R.string.countdown_alarm_running_category)
         .setItems(labels) { _, which ->
           val entry = running[which]
-          val label = AlarmLabels.title(context, entry)
-          val confirmDialog =
-            AlertDialog.Builder(context)
-              .setMessage(context.getString(R.string.countdown_alarm_cancel_confirm, label))
-              .setNegativeButton(android.R.string.cancel, null)
-              .setPositiveButton(R.string.countdown_alarm_cancel_action) { _, _ ->
-                NotificationReader.cancelCountdownAlarm(entry.id)
-                if (NotificationReader.countdownAlarms().any { it.deadlineMillis > now }) {
-                  showRunning(context, speaker, eventId)
-                }
+          val toggle = if (entry.enabled) "Tắt" else "Bật"
+          val actions = arrayOf(toggle, "Sửa", "Xóa")
+          val actionDlg = AlertDialog.Builder(context)
+            .setTitle(AlarmLabels.title(context, entry))
+            .setItems(actions) { _, a ->
+              when (a) {
+                0 -> NotificationReader.setCountdownAlarmEnabled(entry.id, !entry.enabled)
+                1 -> showEditInContext(context, entry)
+                2 -> NotificationReader.cancelCountdownAlarm(entry.id)
               }
-              .create()
-          showOverlay(confirmDialog)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+          showOverlay(actionDlg)
         }
         .setNegativeButton(android.R.string.cancel, null)
         .create()
     showOverlay(listDialog)
   }
 
-  /**
-   * The typed countdown in seconds, or null when it is not usable: hours up to 99, minutes
-   * and seconds up to 59, and the whole longer than zero. Empty fields count as zero.
-   */
   fun durationSeconds(hours: String, minutes: String, seconds: String): Long? {
     val h = if (hours.isBlank()) 0 else hours.toIntOrNull() ?: return null
     val m = if (minutes.isBlank()) 0 else minutes.toIntOrNull() ?: return null
@@ -140,12 +230,6 @@ object CountdownAlarmDialogs {
     return if (total > 0) total else null
   }
 
-  /**
-   * Shows a dialog as an accessibility overlay. These dialogs are opened from the
-   * accessibility service, whose context has no window token: a plain show() throws
-   * BadTokenException and kills the process, so the overlay type is set first, exactly as
-   * the clipboard history dialog does.
-   */
   private fun showOverlay(dialog: AlertDialog) {
     dialog.window?.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
     dialog.show()

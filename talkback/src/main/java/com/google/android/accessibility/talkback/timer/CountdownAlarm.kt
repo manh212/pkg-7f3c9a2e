@@ -29,7 +29,14 @@ object CountdownAlarm {
   const val KEY_VIBRATION = "pref_countdown_alarm_vibration"
   const val DEFAULT_REPEATS = 3
 
-  enum class Mode { COUNTDOWN, DAILY, WEEKLY, MONTHLY, CUSTOM }
+  const val PROFILE_DEFAULT = 0
+  const val PROFILE_SOFT = 1
+  const val PROFILE_LOUD = 2
+  const val PROFILE_VIBRATE_ONLY = 3
+  const val PROFILE_SPEECH_ONLY = 4
+
+  /** Preserve ordinals 0..4 for backward compatibility; ONCE & ONCE_AT appended. */
+  enum class Mode { COUNTDOWN, DAILY, WEEKLY, MONTHLY, CUSTOM, ONCE, ONCE_AT }
   enum class Result { EXACT, INVALID, UNAVAILABLE, EXACT_PERMISSION_REQUIRED }
 
   /** Wall time is local. Bit zero is Monday, bit six Sunday. Count includes the first ring. */
@@ -43,15 +50,25 @@ object CountdownAlarm {
     val dayOfMonth: Int = 1,
     val ringCount: Int = DEFAULT_REPEATS,
     val intervalMinutes: Int = 1,
+    val dateEpochDay: Long = -1L,
+    val enabled: Boolean = true,
+    val soundProfile: Int = PROFILE_DEFAULT,
+    val ringUntilStopped: Boolean = false,
+    val ascendingVolume: Boolean = false,
   ) {
+    internal fun isRepeating(): Boolean =
+      mode == Mode.DAILY || mode == Mode.WEEKLY || mode == Mode.MONTHLY || mode == Mode.CUSTOM
+
     internal fun valid(): Boolean {
       if (ringCount !in 1..10 || intervalMinutes !in 1..120) return false
+      if (soundProfile !in PROFILE_DEFAULT..PROFILE_SPEECH_ONLY) return false
       if (mode == Mode.COUNTDOWN) return durationMillis in 1L..359_999_000L
       if (hour !in 0..23 || minute !in 0..59) return false
       return when (mode) {
         Mode.WEEKLY -> daysMask in 1..127 && Integer.bitCount(daysMask) == 1
         Mode.CUSTOM -> daysMask in 1..127
         Mode.MONTHLY -> dayOfMonth in 1..31
+        Mode.ONCE_AT -> dateEpochDay >= 0L
         else -> true
       }
     }
@@ -72,11 +89,21 @@ object CountdownAlarm {
     val intervalMinutes: Int = 0,
     val remainingRings: Int = ringCount,
     internal val lastDay: Long? = null,
+    val dateEpochDay: Long = -1L,
+    val enabled: Boolean = true,
+    val soundProfile: Int = PROFILE_DEFAULT,
+    val ringUntilStopped: Boolean = false,
+    val ascendingVolume: Boolean = false,
   ) {
     internal val legacy get() = intervalMinutes == 0
+    internal val isRepeating get() =
+      mode == Mode.DAILY || mode == Mode.WEEKLY || mode == Mode.MONTHLY || mode == Mode.CUSTOM
 
-    internal fun request() = Request(name, mode, durationMillis, hour, minute, daysMask,
-      dayOfMonth, ringCount, intervalMinutes)
+    internal fun request() = Request(
+      name, mode, durationMillis, hour, minute, daysMask,
+      dayOfMonth, ringCount, intervalMinutes, dateEpochDay,
+      enabled, soundProfile, ringUntilStopped, ascendingVolume,
+    )
   }
 
   @JvmStatic
@@ -86,7 +113,6 @@ object CountdownAlarm {
     val array = runCatching { JSONArray(stored) }.getOrNull() ?: return emptyList()
     val legacyCount = repeats(context)
     return (0 until array.length()).mapNotNull { index ->
-      // One invalid record must not hide all the valid alarms after it.
       runCatching {
         val item = array.getJSONObject(index)
         val old = !item.has("mode")
@@ -100,13 +126,17 @@ object CountdownAlarm {
           intervalMinutes = if (old) 0 else item.getInt("intervalMinutes"),
           remainingRings = if (old) legacyCount else item.getInt("remainingRings"),
           lastDay = if (item.has("lastDay")) item.getLong("lastDay") else null,
+          dateEpochDay = item.optLong("dateEpochDay", -1L),
+          enabled = item.optBoolean("enabled", true),
+          soundProfile = item.optInt("soundProfile", PROFILE_DEFAULT),
+          ringUntilStopped = item.optBoolean("ringUntilStopped", false),
+          ascendingVolume = item.optBoolean("ascendingVolume", false),
         )
         entry.takeIf { old || (it.request().valid() && it.remainingRings in 1..it.ringCount) }
       }.getOrNull()
     }.sortedBy { it.deadlineMillis }
   }
 
-  /** Adds an alarm [durationMillis] from now and returns it. */
   @JvmStatic
   fun add(context: Context, name: String, durationMillis: Long): Entry {
     val now = System.currentTimeMillis()
@@ -117,13 +147,11 @@ object CountdownAlarm {
     return entry
   }
 
-  /** Removes the alarm with [id], if it is still there. */
   @JvmStatic
   fun remove(context: Context, id: Long) {
     save(context, alarms(context).filterNot { it.id == id })
   }
 
-  /** How many times a firing alarm repeats before it stops on its own. */
   @JvmStatic
   fun repeats(context: Context): Int =
     SharedPreferencesUtils.getSharedPreferences(context)
@@ -151,6 +179,11 @@ object CountdownAlarm {
               put("ringCount", entry.ringCount)
               put("intervalMinutes", entry.intervalMinutes)
               put("remainingRings", entry.remainingRings)
+              put("enabled", entry.enabled)
+              put("soundProfile", entry.soundProfile)
+              put("ringUntilStopped", entry.ringUntilStopped)
+              put("ascendingVolume", entry.ascendingVolume)
+              if (entry.dateEpochDay >= 0L) put("dateEpochDay", entry.dateEpochDay)
               entry.lastDay?.let { put("lastDay", it) }
             }
           }

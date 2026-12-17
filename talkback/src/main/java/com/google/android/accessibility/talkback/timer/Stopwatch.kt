@@ -57,7 +57,35 @@ object Stopwatch {
     INTERVAL_CHOICES.minByOrNull { kotlin.math.abs(it - minutes) } ?: DEFAULT_INTERVAL_MINUTES
 
   /** One finished run of the stopwatch. */
-  data class Entry(val startedAtMillis: Long, val durationMillis: Long)
+  data class Entry(val startedAtMillis: Long, val durationMillis: Long, val income: Long = 0L)
+
+  data class PeriodStats(val count: Int, val totalDurationMillis: Long, val totalIncome: Long)
+
+  fun computeStats(entries: List<Entry>, nowMillis: Long = System.currentTimeMillis()): Triple<PeriodStats, PeriodStats, PeriodStats> {
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val todayYear = cal.get(java.util.Calendar.YEAR)
+    val todayDay = cal.get(java.util.Calendar.DAY_OF_YEAR)
+    val thisWeek = cal.get(java.util.Calendar.WEEK_OF_YEAR)
+    val thisMonth = cal.get(java.util.Calendar.MONTH)
+    var dC = 0; var dM = 0L; var dI = 0L
+    var wC = 0; var wM = 0L; var wI = 0L
+    var mC = 0; var mM = 0L; var mI = 0L
+    val eCal = java.util.Calendar.getInstance()
+    for (e in entries) {
+      eCal.timeInMillis = e.startedAtMillis
+      val y = eCal.get(java.util.Calendar.YEAR)
+      if (y == todayYear && eCal.get(java.util.Calendar.DAY_OF_YEAR) == todayDay) {
+        dC++; dM += e.durationMillis; dI += e.income
+      }
+      if (y == todayYear && eCal.get(java.util.Calendar.WEEK_OF_YEAR) == thisWeek) {
+        wC++; wM += e.durationMillis; wI += e.income
+      }
+      if (y == todayYear && eCal.get(java.util.Calendar.MONTH) == thisMonth) {
+        mC++; mM += e.durationMillis; mI += e.income
+      }
+    }
+    return Triple(PeriodStats(dC, dM, dI), PeriodStats(wC, wM, wI), PeriodStats(mC, mM, mI))
+  }
 
   @JvmStatic
   fun startedAt(context: Context): Long =
@@ -135,7 +163,8 @@ object Stopwatch {
         val fields = part.split(":")
         val startedAt = fields.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
         val duration = fields.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
-        Entry(startedAt, duration)
+        val income = fields.getOrNull(2)?.toLongOrNull() ?: 0L
+        Entry(startedAt, duration, income)
       }
   }
 
@@ -149,7 +178,7 @@ object Stopwatch {
   }
 
   private fun saveHistory(context: Context, entries: List<Entry>) {
-    val stored = entries.joinToString(";") { "${it.startedAtMillis}:${it.durationMillis}" }
+    val stored = entries.joinToString(";") { "${it.startedAtMillis}:${it.durationMillis}:${it.income}" }
     SharedPreferencesUtils.getSharedPreferences(context)
       .edit()
       .putString(KEY_HISTORY, stored)

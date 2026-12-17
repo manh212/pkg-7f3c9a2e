@@ -308,6 +308,8 @@
         <item>Hằng tuần</item>
         <item>Hằng tháng</item>
         <item>Tùy chọn ngày trong tuần</item>
+        <item>Một lần (giờ cụ thể)</item>
+        <item>Một lần (ngày cụ thể)</item>
     </string-array>
     <string-array name="alarm_editor_weekdays">
         <item>Thứ Hai</item>

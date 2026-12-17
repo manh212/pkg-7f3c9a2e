@@ -7,6 +7,26 @@
       android:key="pref_notification_clock_hours_screen"
       android:persistent="false"
       android:title="@string/timer_clock_hours_title" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_notification_clock_days_screen"
+      android:persistent="false"
+      android:title="Ngày trong tuần" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="true"
+      android:key="pref_notification_clock_hour_distinct"
+      android:title="Chuông/rung riêng giờ tròn" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="true"
+      android:key="pref_notification_clock_skip_dnd"
+      android:title="Bỏ qua khi bật DND" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="true"
+      android:key="pref_notification_clock_skip_call"
+      android:title="Bỏ qua khi đang gọi" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="false"
+      android:key="pref_notification_clock_skip_face_down"
+      android:title="Bỏ qua khi khóa màn hình" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:key="pref_notification_clock_interval"
       android:defaultValue="0"

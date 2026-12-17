@@ -17,26 +17,34 @@
 package com.google.android.accessibility.talkback.timer
 
 import android.app.Activity
+import android.app.DatePickerDialog
 import android.content.Context
 import android.text.InputType
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.notifications.TimerPermissionChecks
+import com.google.android.accessibility.talkback.timer.CountdownAlarm.Entry
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Mode
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Request
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Result
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
-/** The same editor is used in the normal activity (including Braille IMEs) and the service overlay. */
+/** Compact alarm editor: defaults to ONCE (HH:mm, auto today/tomorrow). */
 internal class AlarmForm(private val context: Context) {
-  private val padding = (16 * context.resources.displayMetrics.density).toInt()
+  private val padding = (14 * context.resources.displayMetrics.density).toInt()
   private val content = LinearLayout(context).apply {
     orientation = LinearLayout.VERTICAL
     setPadding(padding, padding / 2, padding, padding / 2)
@@ -44,27 +52,37 @@ internal class AlarmForm(private val context: Context) {
   val view = ScrollView(context).apply { addView(content) }
   private val modes = context.resources.getStringArray(R.array.alarm_editor_modes)
   private val weekdays = context.resources.getStringArray(R.array.alarm_editor_weekdays)
+  private val profileLabels = arrayOf("Mặc định", "Chuông nhẹ", "Chuông mạnh", "Chỉ rung", "Đọc giọng")
   private val next = LocalDateTime.now().plusMinutes(1)
-  private var mode = Mode.COUNTDOWN
+
+  private var mode = Mode.ONCE
   private var weekly = next.dayOfWeek.value - 1
   private var monthDay = next.dayOfMonth
-  private var selected = 0
+  private var selected = 0b0011111 // Mon-Fri default when switching to CUSTOM
+  private var chosenDate: LocalDate = LocalDate.now()
   private var rings = CountdownAlarm.repeats(context)
   private val presets = listOf(1, 5, 10)
   private var interval: Int? = 1
+  private var soundProfile = CountdownAlarm.PROFILE_DEFAULT
 
   val name = field(content, R.string.countdown_alarm_name_title, InputType.TYPE_CLASS_TEXT)
   private val schedule = button()
+  private val clock = row()
+  private val hour = field(clock, R.string.alarm_editor_hour).apply { setText(next.hour.toString()) }
+  private val minute = field(clock, R.string.alarm_editor_minute).apply { setText(next.minute.toString()) }
   private val duration = row()
   private val hours = field(duration, R.string.countdown_alarm_hours_title)
   private val minutes = field(duration, R.string.countdown_alarm_minutes_title)
   private val seconds = field(duration, R.string.countdown_alarm_seconds_title)
-  private val clock = row()
-  private val hour = field(clock, R.string.alarm_editor_hour).apply { setText(next.hour.toString()) }
-  private val minute = field(clock, R.string.alarm_editor_minute).apply { setText(next.minute.toString()) }
+  private val quickDurationRow = buildQuickDurationRow()
   private val day = button()
-  private val skip = TextView(context).apply {
-    setText(R.string.alarm_editor_month_skip)
+  private val profileBtn = button()
+  private val loopUntilStopped = CheckBox(context).apply {
+    text = "Kêu lặp đến khi dừng"
+    content.addView(this)
+  }
+  private val ascendingCheck = CheckBox(context).apply {
+    text = "Tăng dần âm lượng"
     content.addView(this)
   }
   private val count = button()
@@ -90,8 +108,12 @@ internal class AlarmForm(private val context: Context) {
         Mode.WEEKLY -> pick(R.string.alarm_editor_weekly_day, weekdays, weekly) { weekly = it }
         Mode.MONTHLY -> pick(R.string.alarm_editor_month_day, numbers(31), monthDay - 1) { monthDay = it + 1 }
         Mode.CUSTOM -> chooseWeekdays()
+        Mode.ONCE_AT -> pickDate()
         else -> Unit
       }
+    }
+    profileBtn.setOnClickListener {
+      pick("Âm thanh", profileLabels, soundProfile) { soundProfile = it }
     }
     count.setOnClickListener {
       pick(R.string.alarm_editor_count, numbers(10), rings - 1) { rings = it + 1 }
@@ -104,11 +126,65 @@ internal class AlarmForm(private val context: Context) {
     update()
   }
 
+  fun prefill(entry: Entry) {
+    name.setText(entry.name)
+    mode = entry.mode
+    if (entry.mode == Mode.COUNTDOWN) {
+      val totalSec = entry.durationMillis / 1000L
+      hours.setText((totalSec / 3600).toString())
+      minutes.setText(((totalSec % 3600) / 60).toString())
+      seconds.setText((totalSec % 60).toString())
+    } else {
+      hour.setText(entry.hour.toString())
+      minute.setText(entry.minute.toString())
+    }
+    when (entry.mode) {
+      Mode.WEEKLY -> {
+        val bit = (0..6).firstOrNull { entry.daysMask and (1 shl it) != 0 } ?: 0
+        weekly = bit
+      }
+      Mode.CUSTOM -> selected = entry.daysMask
+      Mode.MONTHLY -> monthDay = entry.dayOfMonth
+      Mode.ONCE_AT -> if (entry.dateEpochDay >= 0L) chosenDate = LocalDate.ofEpochDay(entry.dateEpochDay)
+      else -> Unit
+    }
+    rings = entry.ringCount
+    interval = if (entry.intervalMinutes in presets) entry.intervalMinutes else null
+    if (interval == null && entry.intervalMinutes > 0) custom.setText(entry.intervalMinutes.toString())
+    soundProfile = entry.soundProfile
+    loopUntilStopped.isChecked = entry.ringUntilStopped
+    ascendingCheck.isChecked = entry.ascendingVolume
+    update()
+  }
+
+  private fun buildQuickDurationRow(): View {
+    val scroll = HorizontalScrollView(context)
+    val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+    val items = listOf("1p" to 1, "3p" to 3, "5p" to 5, "10p" to 10, "15p" to 15, "30p" to 30, "1g" to 60)
+    for ((label, mins) in items) {
+      val b = Button(context).apply {
+        text = label
+        isAllCaps = false
+        setOnClickListener {
+          hours.setText((mins / 60).toString())
+          minutes.setText((mins % 60).toString())
+          seconds.setText("0")
+        }
+      }
+      row.addView(b)
+    }
+    scroll.addView(row)
+    content.addView(scroll)
+    return scroll
+  }
+
   private fun update() {
     schedule.label(R.string.alarm_editor_schedule, modes[mode.ordinal])
-    duration.showWhen(mode == Mode.COUNTDOWN)
-    clock.showWhen(mode != Mode.COUNTDOWN)
-    day.showWhen(mode == Mode.WEEKLY || mode == Mode.MONTHLY || mode == Mode.CUSTOM)
+    val isCountdown = mode == Mode.COUNTDOWN
+    duration.showWhen(isCountdown)
+    quickDurationRow.showWhen(isCountdown)
+    clock.showWhen(!isCountdown)
+    day.showWhen(mode == Mode.WEEKLY || mode == Mode.MONTHLY || mode == Mode.CUSTOM || mode == Mode.ONCE_AT)
     when (mode) {
       Mode.WEEKLY -> day.label(R.string.alarm_editor_weekly_day, weekdays[weekly])
       Mode.MONTHLY -> day.label(R.string.alarm_editor_month_day, monthDay.toString())
@@ -116,9 +192,10 @@ internal class AlarmForm(private val context: Context) {
         R.string.alarm_editor_custom_days,
         selectedDays(weekdays, selected).ifEmpty { context.getString(R.string.alarm_editor_select_days) },
       )
+      Mode.ONCE_AT -> day.text = "Ngày: ${chosenDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}"
       else -> Unit
     }
-    skip.showWhen(mode == Mode.MONTHLY && monthDay > 28)
+    profileBtn.text = "Âm thanh: ${profileLabels[soundProfile]}"
     count.label(R.string.alarm_editor_count, rings.toString())
     gap.showWhen(rings > 1)
     gap.label(
@@ -130,7 +207,6 @@ internal class AlarmForm(private val context: Context) {
     settings.visibility = View.GONE
   }
 
-  /** Never validate or submit a hidden control, even after switching back and forth. */
   fun submit(save: (Request) -> Result): Request? {
     val countdown = mode == Mode.COUNTDOWN
     val durationSeconds =
@@ -159,6 +235,7 @@ internal class AlarmForm(private val context: Context) {
     val spacing =
       if (rings == 1) 1
       else interval ?: custom.number(1..120) ?: return invalid(R.string.alarm_editor_invalid_gap, custom)
+    val epochDay = if (mode == Mode.ONCE_AT) chosenDate.toEpochDay() else -1L
     val request = Request(
       name = name.text.toString().trim(),
       mode = mode,
@@ -169,6 +246,11 @@ internal class AlarmForm(private val context: Context) {
       dayOfMonth = if (mode == Mode.MONTHLY) monthDay else 1,
       ringCount = rings,
       intervalMinutes = spacing,
+      dateEpochDay = epochDay,
+      enabled = true,
+      soundProfile = soundProfile,
+      ringUntilStopped = loopUntilStopped.isChecked,
+      ascendingVolume = ascendingCheck.isChecked,
     )
     return when (save(request)) {
       Result.EXACT -> request
@@ -178,11 +260,27 @@ internal class AlarmForm(private val context: Context) {
     }
   }
 
+  private fun pickDate() {
+    val dlg = DatePickerDialog(
+      context,
+      { _, y, mo, d ->
+        chosenDate = LocalDate.of(y, mo + 1, d)
+        update()
+      },
+      chosenDate.year,
+      chosenDate.monthValue - 1,
+      chosenDate.dayOfMonth,
+    )
+    if (context !is Activity) {
+      dlg.window?.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
+    }
+    dlg.show()
+  }
+
   private fun EditText.number(range: IntRange) = text.toString().toIntOrNull()?.takeIf { it in range }
 
   private fun invalid(message: Int, target: View? = null): Nothing? {
     settings.showWhen(message == R.string.alarm_editor_permission)
-    // Place the live message beside its field so it stays readable above the keyboard.
     content.removeView(error)
     var anchor = target ?: settings
     while (anchor.parent is View && anchor.parent !== content) anchor = anchor.parent as View
@@ -233,31 +331,43 @@ internal class AlarmForm(private val context: Context) {
 
   private fun numbers(size: Int) = Array(size) { (it + 1).toString() }
 
-  private fun pick(title: Int, options: Array<String>, index: Int, applyChoice: (Int) -> Unit) {
-    AlertDialog.Builder(context)
-      .setTitle(title)
-      .setSingleChoiceItems(options, index) { dialog, which ->
-        applyChoice(which)
-        update()
-        dialog.dismiss()
-      }
-      .setNegativeButton(android.R.string.cancel, null)
-      .create()
-      .showPicker()
+  private fun pick(title: Any, options: Array<String>, index: Int, applyChoice: (Int) -> Unit) {
+    val builder = AlertDialog.Builder(context)
+    if (title is Int) builder.setTitle(title) else builder.setTitle(title.toString())
+    builder.setSingleChoiceItems(options, index) { dialog, which ->
+      applyChoice(which)
+      update()
+      dialog.dismiss()
+    }.setNegativeButton(android.R.string.cancel, null).create().showPicker()
   }
 
   private fun chooseWeekdays() {
     val checked = BooleanArray(7) { selected and (1 shl it) != 0 }
-    AlertDialog.Builder(context)
+    val dlg = AlertDialog.Builder(context)
       .setTitle(R.string.alarm_editor_custom_days)
       .setMultiChoiceItems(weekdays, checked) { _, index, value -> checked[index] = value }
-      .setNegativeButton(android.R.string.cancel, null)
+      .setNeutralButton("T2–T6", null)
+      .setNegativeButton("T7–CN", null)
       .setPositiveButton(android.R.string.ok) { _, _ ->
         selected = checked.indices.filter { checked[it] }.sumOf { 1 shl it }
         update()
       }
       .create()
-      .showPicker()
+    dlg.setOnShowListener {
+      dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+        for (i in 0..6) {
+          checked[i] = i < 5
+          dlg.listView.setItemChecked(i, checked[i])
+        }
+      }
+      dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+        for (i in 0..6) {
+          checked[i] = i >= 5
+          dlg.listView.setItemChecked(i, checked[i])
+        }
+      }
+    }
+    dlg.showPicker()
   }
 
   private fun AlertDialog.showPicker() {
@@ -275,7 +385,6 @@ private fun minutesText(context: Context, value: Int) =
 private fun selectedDays(days: Array<String>, mask: Int) =
   days.indices.filter { mask and (1 shl it) != 0 }.joinToString(", ") { days[it] }
 
-/** The quick list and the settings list describe the same schedule, including unnamed alarms. */
 internal object AlarmLabels {
   private fun schedule(
     context: Context,
@@ -285,8 +394,20 @@ internal object AlarmLabels {
     minute: Int,
     days: Int,
     monthDay: Int,
+    dateEpochDay: Long = -1L,
   ): String {
     if (mode == Mode.COUNTDOWN) return Stopwatch.formatElapsed(context, duration)
+    if (mode == Mode.ONCE) {
+      val now = System.currentTimeMillis()
+      val zone = ZoneId.systemDefault()
+      val target = Instant.ofEpochMilli(AlarmSchedule.nextOnce(hour, minute, now, zone)).atZone(zone).toLocalDate()
+      val dayLabel = if (target == LocalDate.now(zone)) "hôm nay" else "ngày mai"
+      return "%02d:%02d, %s".format(hour, minute, dayLabel)
+    }
+    if (mode == Mode.ONCE_AT && dateEpochDay >= 0L) {
+      val dateStr = LocalDate.ofEpochDay(dateEpochDay).format(DateTimeFormatter.ofPattern("dd/MM"))
+      return "%02d:%02d, %s".format(hour, minute, dateStr)
+    }
     val title = context.resources.getStringArray(R.array.alarm_editor_modes)[mode.ordinal]
     val repeat =
       when (mode) {
@@ -311,18 +432,20 @@ internal object AlarmLabels {
 
   fun confirmation(context: Context, request: Request): String = with(request) {
     val whenText =
-      schedule(context, mode, durationMillis, hour, minute, daysMask, dayOfMonth)
+      schedule(context, mode, durationMillis, hour, minute, daysMask, dayOfMonth, dateEpochDay)
     val text = listOf(name, whenText, details(context, ringCount, intervalMinutes, ringCount))
       .filter { it.isNotBlank() }.joinToString(", ")
     context.getString(R.string.alarm_editor_success, text)
   }
 
-  fun title(context: Context, entry: CountdownAlarm.Entry): String = with(entry) {
-    val whenText = schedule(context, mode, durationMillis, hour, minute, daysMask, dayOfMonth)
-    if (name.isEmpty()) whenText else "$name, $whenText"
+  fun title(context: Context, entry: Entry): String = with(entry) {
+    val whenText = schedule(context, mode, durationMillis, hour, minute, daysMask, dayOfMonth, dateEpochDay)
+    val state = if (!enabled) " (Đã tắt)" else ""
+    (if (name.isEmpty()) whenText else "$name, $whenText") + state
   }
 
-  fun summary(context: Context, entry: CountdownAlarm.Entry, now: Long): String = with(entry) {
+  fun summary(context: Context, entry: Entry, now: Long): String = with(entry) {
+    if (!enabled) return "Đã tắt"
     val remaining =
       context.getString(
         R.string.countdown_alarm_remaining,
