@@ -89,7 +89,7 @@ class AlarmRecurrenceEngineTest {
     ascendingVolume: Boolean = false,
   ): Long {
     assertEquals(Result.EXACT, engine.add(Request(
-      name, mode, hour = 8, durationMillis = 60_000L, ringUntilStopped = loop,
+      name, mode, hour = 8, durationMillis = 60_000L, ringCount = 1, ringUntilStopped = loop,
       ascendingVolume = ascendingVolume,
     )))
     return CountdownAlarm.alarms(context).single { it.name == name }.id
