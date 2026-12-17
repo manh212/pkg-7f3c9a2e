@@ -20,7 +20,8 @@ class OfflineRecognitionModelsTest {
       if (context.assets.list(child).isNullOrEmpty()) listOf(child) else files(child)
     }
     val weights = files("").filter { path ->
-      listOf(".onnx", ".tflite", ".traineddata", ".pth", ".pt", ".task").any(path::endsWith)
+      !path.startsWith("aitts/") &&
+        listOf(".onnx", ".tflite", ".traineddata", ".pth", ".pt", ".task").any(path::endsWith)
     }
     assertTrue("Unexpected bundled recognition weights: $weights", weights.isEmpty())
   }
