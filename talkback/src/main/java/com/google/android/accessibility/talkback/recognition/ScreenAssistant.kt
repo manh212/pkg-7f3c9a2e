@@ -78,8 +78,8 @@ internal object ScreenAssistant {
   fun changeMic(enabled: Boolean) {
     val session = active ?: return
     if (enabled == micEnabled) return
-    session.suspendCapture()
     if (enabled) {
+      session.pauseForPermission()
       connectingMic = true
       micToken = ++nextToken
       val pendingToken = micToken
@@ -90,8 +90,8 @@ internal object ScreenAssistant {
           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("token", micToken))
       } catch (_: RuntimeException) { micUnavailable(micToken) }
     } else {
+      session.setMicrophone(false)
       releaseMic(session.service)
-      session.connect(false)
     }
   }
 
@@ -99,7 +99,7 @@ internal object ScreenAssistant {
     if (!accepts(token) || !connectingMic) return
     connectingMic = false
     micHandler.removeCallbacksAndMessages(null)
-    active?.connect(true)
+    active?.setMicrophone(true)
   }
 
   fun micUnavailable(token: Int) {
@@ -160,7 +160,7 @@ internal object ScreenAssistant {
     }
     val dialog = AlertDialog.Builder(service, android.R.style.Theme_DeviceDefault_Dialog_Alert)
       .setTitle("Trợ lý mô tả màn hình")
-      .setMessage("Meridian gửi hình ảnh màn hình đến Google, kể cả khi chuyển ứng dụng. Chỉ gửi âm thanh khi bạn bật micro. Dùng lại lệnh này để dừng trước khi mở nội dung riêng tư.")
+      .setMessage("Meridian gửi hình ảnh màn hình đến Google, kể cả khi chuyển ứng dụng. Chỉ thu âm khi bạn bật micro. Phiên có thể tính phí kể cả khi im lặng. Dùng lại lệnh này để dừng trước khi mở nội dung riêng tư.")
       .setView(mic)
       .setNegativeButton(android.R.string.cancel, null)
       .setPositiveButton("Bắt đầu") { _, _ ->
@@ -188,7 +188,7 @@ internal object ScreenAssistant {
     @Volatile private var changes = SceneChanges()
     private var output: DescriptionOutput? = null
     private val announcements = RecognitionAnnouncements()
-    private var client: FrameDescriber? = null
+    private var client: VisualConversation? = null
     private var epoch = 0
     private var lastAllowed = -500L
     private var capturing = false
@@ -198,52 +198,43 @@ internal object ScreenAssistant {
     private val tick = Runnable { poll() }
 
     fun start(withMicrophone: Boolean) {
-      if (withMicrophone) changeMic(true) else connect(false)
+      if (withMicrophone) changeMic(true) else setMicrophone(false)
       handler.postDelayed(tick, 800)
     }
 
-    fun suspendCapture() {
+    fun pauseForPermission() {
       epoch++
       pending = null
-      client?.close()
-      client = null
-      output = null
       capturing = false
-      service.speechController?.stopUtteranceGroup(SpeechController.UTTERANCE_GROUP_LIVE_RECOGNITION)
     }
 
-    fun connect(microphone: Boolean) {
+    fun setMicrophone(microphone: Boolean) {
       if (active !== this || !allowed()) { stop(); return }
       changes = SceneChanges()
       announcements.clear()
+      val current = client
+      if (current != null) {
+        current.setMicrophone(microphone)
+        return
+      }
       val voice = DescriptionOutput(service, DescriptionTarget.SCREEN.load(SharedPreferencesUtils.getSharedPreferences(service)))
       output = voice
-      val current = epoch
-      val ready: () -> Unit = {
-        if (active === this && current == epoch) {
-          LiveRecognition.speak(if (microphone) "Đã bật micro cho trợ lý màn hình" else "Đã bật trợ lý mô tả màn hình", false)
-        }
-      }
-      val result: (String) -> Unit = { text ->
-        if (active === this && current == epoch && allowed() && text.isNotBlank() &&
-            !text.trim().trimEnd('.', '!', '?').equals("NONE", true)) pending = text to SystemClock.elapsedRealtime()
-      }
-      client = if (microphone) {
-        val token = micToken
-        VisualConversation(service, key, screen = true, output = voice, microphone = true,
-          allowed = {
-            val now = SystemClock.elapsedRealtime()
-            active === this && current == epoch && accepts(token) &&
-              (now - lastAllowed < 150L || allowed().also { if (it) lastAllowed = now })
-          },
-          onReady = ready, onText = { if (!voice.settings.gemini) result(it) },
-          onMicrophoneError = { micUnavailable(token) },
-          onError = { message -> if (accepts(token)) fail(message) })
-      } else {
-        GeminiLiveSession(key, "vi-VN", onReady = ready, onResult = result,
-          onFailure = { if (active === this && current == epoch) fail("Không thể tiếp tục mô tả màn hình") },
-          screen = true, output = voice)
-      }
+      client = VisualConversation(service, key, screen = true, output = voice, microphone = microphone,
+        allowed = {
+          val now = SystemClock.elapsedRealtime()
+          active === this && (now - lastAllowed < 150L || allowed().also { if (it) lastAllowed = now })
+        },
+        onReady = {
+          if (active === this) {
+            LiveRecognition.speak(if (micEnabled && !connectingMic) "Đã bật micro cho trợ lý màn hình" else "Đã bật trợ lý mô tả màn hình", false)
+          }
+        },
+        onText = { text ->
+          if (active === this && !voice.settings.gemini && !connectingMic && allowed() && text.isNotBlank() &&
+              !text.trim().trimEnd('.', '!', '?').equals("NONE", true)) pending = text to SystemClock.elapsedRealtime()
+        },
+        onMicrophoneError = { if (active === this) micUnavailable(micToken) },
+        onError = { message -> if (active === this) fail(message) })
     }
 
     private fun passwordFocused(type: Int): Boolean {
@@ -269,6 +260,7 @@ internal object ScreenAssistant {
         return
       }
       handler.postDelayed(tick, 500)
+      if (connectingMic) return
       pending?.let { (text, time) ->
         if (now - time > 5000) pending = null
         else if (output?.playing != true && service.speechController?.isSpeaking != true) {

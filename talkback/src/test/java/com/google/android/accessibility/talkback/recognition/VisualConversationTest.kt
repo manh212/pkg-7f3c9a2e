@@ -25,14 +25,15 @@ class VisualConversationTest {
     val sent = mutableListOf<JSONObject>()
     var stopped = false
     override fun request() = request
-    override fun queueSize() = 0L
+    var queuedBytes = 0L
+    override fun queueSize() = queuedBytes
     override fun send(text: String): Boolean { sent.add(JSONObject(text)); return true }
     override fun send(bytes: ByteString) = false
     override fun close(code: Int, reason: String?): Boolean { stopped = true; return true }
     override fun cancel() { stopped = true }
   }
 
-  @Test fun cameraUsesLiveInteractionsAndScreenKeepsVisualModel() {
+  @Test fun bothAssistantsUseDuplexWithIndependentVisualPriorities() {
     val settings = DescriptionSettings(gemini = true, voice = "Puck")
     val camera = JSONObject(VisualWire.setup(false, settings))
     assertEquals("gemini-live-duplex-1", camera.getString("model"))
@@ -42,26 +43,34 @@ class VisualConversationTest {
     assertEquals("Puck", camera.getJSONObject("generation_config").getJSONArray("speech_config")
       .getJSONObject(0).getString("voice"))
     assertTrue(camera.getString("system_instruction").contains("Ignore incidental background lettering"))
-    val screen = JSONObject(VisualWire.setup(true, settings)).getJSONObject("setup")
-    assertEquals("models/gemini-live-1", screen.getString("model"))
-    assertTrue(screen.getJSONObject("proactivity").getBoolean("proactiveVideo"))
-    val prompt = screen.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
+    val screen = JSONObject(VisualWire.setup(true, settings))
+    assertEquals("gemini-live-duplex-1", screen.getString("model"))
+    assertEquals("interaction.create", screen.getString("event_type"))
+    assertFalse(screen.getBoolean("store"))
+    val prompt = screen.getString("system_instruction")
     assertTrue(prompt.contains("Ignore playback progress"))
     assertTrue(prompt.contains("follow-ups"))
     assertFalse(prompt.contains("images only"))
     assertFalse(prompt.contains("reply exactly NONE"))
-    assertEquals("audio/pcm;rate=16000", JSONObject(VisualWire.audio(true, "AAA="))
-      .getJSONObject("realtimeInput").getJSONObject("audio").getString("mimeType"))
-    assertEquals("image/jpeg", JSONObject(VisualWire.video(false, "AQI=")).getString("mime_type"))
+    assertEquals("input.audio.append", JSONObject(VisualWire.audio("AAA=")).getString("event_type"))
+    assertEquals("image/jpeg", JSONObject(VisualWire.video("AQI=")).getString("mime_type"))
   }
 
   @Test fun mutedCameraSendsSilenceAndAcceptsFramesWhileSpeakingThenStops() {
+    verifyMutedSession(false, RecognitionMode.CAMERA_ASSISTANT)
+  }
+
+  @Test fun screenWithoutMicrophoneKeepsTheDuplexClockAndClosesTheSession() {
+    verifyMutedSession(true, RecognitionMode.SCENES)
+  }
+
+  private fun verifyMutedSession(screen: Boolean, mode: RecognitionMode) {
     val context = RuntimeEnvironment.getApplication()
     val main = shadowOf(Looper.getMainLooper())
     lateinit var socket: Socket
     lateinit var listener: WebSocketListener
     val errors = mutableListOf<String>()
-    val conversation = VisualConversation(context, "test-key", false,
+    val conversation = VisualConversation(context, "test-key", screen,
       DescriptionOutput(context, DescriptionSettings()), false, { true }, {}, {},
       { errors.add("microphone") }, errors::add) { request, callbacks ->
         listener = callbacks
@@ -71,13 +80,22 @@ class VisualConversationTest {
       .protocol(Protocol.HTTP_1_1).message("Switching Protocols").build())
     main.idle()
     assertFalse(socket.request().url().toString().contains("test-key"))
+    assertTrue(socket.request().url().toString().endsWith("/v1beta/interactions/live"))
+    assertEquals("gemini-live-duplex-1", socket.sent.single().getString("model"))
     assertFalse(conversation.canRequest())
     listener.onMessage(socket, """{"event_type":"interaction.created","interaction_id":"abc"}""")
     main.idle()
-    conversation.describe("abc", setOf(RecognitionMode.CAMERA_ASSISTANT), false)
+    conversation.describe("abc", setOf(mode), false)
     listener.onMessage(socket, """{"event_type":"output.audio.start"}""")
     main.idleFor(Duration.ofMillis(1100))
-    conversation.describe("def", setOf(RecognitionMode.CAMERA_ASSISTANT), false)
+    socket.queuedBytes = 128000L
+    assertFalse(conversation.canRequest())
+    val before = socket.sent.size
+    main.idleFor(Duration.ofMillis(200))
+    assertTrue(socket.sent.size > before)
+    socket.queuedBytes = 0
+    assertTrue(conversation.canRequest())
+    conversation.describe("def", setOf(mode), false)
     assertEquals(2, socket.sent.count { it.optString("event_type") == "input.video.append" })
     val audio = socket.sent.filter { it.optString("event_type") == "input.audio.append" }
     assertTrue(audio.size >= 5)

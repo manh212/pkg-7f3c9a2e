@@ -67,24 +67,31 @@ internal class DescriptionOutput(context: Context, val settings: DescriptionSett
   private var player: StreamingPcmPlayer? = null
   private var pending: Pair<String, ByteArray>? = null
   private var closed = false
-  private var streaming = false
-  private var speechUntil = 0L
-  val playing: Boolean get() = if (streaming) android.os.SystemClock.elapsedRealtime() < speechUntil else player != null
+  private var duplex: DuplexPlayback? = null
+  @Volatile private var speechUntil = 0L
+  val playing: Boolean get() = player != null || (duplex != null && android.os.SystemClock.elapsedRealtime() < speechUntil)
 
-  fun stream(data: ByteArray) {
+  fun stream(data: ByteArray, failure: () -> Unit) {
     if (closed || !settings.gemini || settings.volume == 0 || data.isEmpty()) return
-    val output = player ?: StreamingPcmPlayer(24000, 12000, 96, usage = settings.usage).also {
-      player = it
-      it.setVolume(settings.volume)
-      it.start()
-    }
-    streaming = true
-    output.enqueue(data)
-    if ((1 until data.size step 2).any { data[it].toInt() !in -1..0 }) {
-      val now = android.os.SystemClock.elapsedRealtime()
-      speechUntil = minOf(now + 3500L, maxOf(now + 150L, speechUntil) + data.size * 1000L / 48000)
-      ducking?.pcm(data.size)
-    }
+    val output = duplex ?: createPlayback(failure)
+    if (!output.append(data)) failure()
+  }
+
+  private fun createPlayback(failure: () -> Unit): DuplexPlayback {
+    lateinit var playback: DuplexPlayback
+    playback = DuplexPlayback(settings, speech = { bytes ->
+      speechUntil = android.os.SystemClock.elapsedRealtime() + 320
+      ducking?.pcm(bytes)
+    }, failure = {
+      handler.post { if (!closed && duplex === playback) failure() }
+    })
+    duplex = playback
+    playback.start()
+    return playback
+  }
+
+  fun finishStream() {
+    duplex?.finish()
   }
 
   fun complete(text: String) {
@@ -124,7 +131,8 @@ internal class DescriptionOutput(context: Context, val settings: DescriptionSett
     handler.removeCallbacksAndMessages(null)
     player?.stop()
     player = null
-    streaming = false
+    duplex?.close()
+    duplex = null
     speechUntil = 0L
     ducking?.reset()
   }
