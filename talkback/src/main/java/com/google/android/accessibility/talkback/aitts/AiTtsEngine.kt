@@ -12,8 +12,12 @@ import android.os.Looper
 import android.os.Process
 import android.speech.tts.Voice
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.utils.SharedPreferencesUtils
+import com.google.android.accessibility.utils.output.FailoverTextToSpeech
 import com.google.android.accessibility.utils.output.InternalAiTts
+import com.google.android.accessibility.utils.output.LowLatencyAudio
 import com.google.android.libraries.accessibility.utils.log.LogUtils
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
@@ -33,8 +37,8 @@ import kotlin.math.roundToInt
 object AiTtsEngine : InternalAiTts.Provider {
   private const val TAG = "AiTtsEngine"
   private const val IDLE_TRACK_RELEASE_MS = 15_000L
-  private const val FIRST_CHUNK_MAX_CHARS = 56
-  private const val NEXT_CHUNK_MAX_CHARS = 140
+  private const val FIRST_CHUNK_MAX_CHARS = 88
+  private const val NEXT_CHUNK_MAX_CHARS = 120
   private const val INTER_CHUNK_GAP_SAMPLES = 2160 // 90 ms natural pause between chunks
 
   @Volatile private var appContext: Context? = null
@@ -45,6 +49,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     ConcurrentHashMap<InternalAiTts.DownloadListener, (AiVoiceModels.DownloadState) -> Unit>()
 
   private val trackLock = Any()
+  @Volatile private var activeLowLatencyStream: LowLatencyAudio.SpeechStream? = null
   private var pooledTrack: AudioTrack? = null
   private var pooledUsage: Int = -1
   private val mainHandler = Handler(Looper.getMainLooper())
@@ -175,6 +180,10 @@ object AiTtsEngine : InternalAiTts.Provider {
   override fun stop() {
     generation.incrementAndGet()
     speaking.set(false)
+    activeLowLatencyStream?.let { stream ->
+      activeLowLatencyStream = null
+      runCatching { stream.stop() }
+    }
     synchronized(trackLock) {
       val track = pooledTrack
       if (track != null && track.state == AudioTrack.STATE_INITIALIZED) {
@@ -227,7 +236,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     val embedding = AiVoiceRegistry.resolveEmbedding(app, resolvedVoiceId)
     val usage = streamToUsage(stream)
     val clampedVolume = volume.coerceIn(0f, 2f)
-    val chunkQueue = LinkedBlockingQueue<ShortArray>(4)
+    val chunkQueue = LinkedBlockingQueue<ShortArray>(8)
     val packet = UtterancePacket(myGen, utteranceId, usage, clampedVolume, callback, chunkQueue)
 
     // Producer: normalize + split (short first chunk for low TTFA) + synthesize ahead
@@ -289,21 +298,92 @@ object AiTtsEngine : InternalAiTts.Provider {
     val gap = ShortArray(INTER_CHUNK_GAP_SAMPLES)
 
     try {
+      // Wait for the first synthesized PCM chunk BEFORE opening LowLatencyAudio so the output
+      // stream never sits idle draining silence or triggering STALL_MS while chunk 0 synthesizes.
+      var firstChunk: ShortArray? = null
       while (generation.get() == myGen) {
-        val pcm = packet.queue.poll(25L, java.util.concurrent.TimeUnit.MILLISECONDS) ?: continue
-        if (pcm === END_MARKER) break
-        if (generation.get() != myGen) break
-        val track = obtainOrCreateTrack(packet.usage)
-        val outputPcm = if (packet.volume == 1f) pcm else applyVolume(pcm, packet.volume)
-        if (!playedAny) {
-          if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
-            track.play()
-          }
-          playedAny = true
-        } else {
-          writeAll(track, gap) { generation.get() == myGen }
+        val next = packet.queue.poll(25L, java.util.concurrent.TimeUnit.MILLISECONDS) ?: continue
+        if (next === END_MARKER) {
+          firstChunk = END_MARKER
+          break
         }
-        writeAll(track, outputPcm) { generation.get() == myGen }
+        firstChunk = next
+        break
+      }
+      val initialPcm = firstChunk
+      if (initialPcm == null || initialPcm === END_MARKER || generation.get() != myGen) {
+        return
+      }
+
+      val app = appContext
+      var llStream: LowLatencyAudio.SpeechStream? = null
+      val llDone = CountDownLatch(1)
+      if (app != null && isLowLatencyEnabled(app)) {
+        val attrs = AudioAttributes.Builder()
+          .setUsage(packet.usage)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+          .build()
+        val player = runCatching { LowLatencyAudio.get(app, attrs) }.getOrNull()
+        if (player != null) {
+          val streamId = packet.utteranceId ?: "ai-tts-$myGen"
+          val listener = object : LowLatencyAudio.StreamListener {
+            override fun onAudioSubmitted(id: String, uptimeMs: Long) {}
+            override fun onStarted(id: String) {}
+            override fun onRange(id: String, start: Int, end: Int) {}
+            override fun onFinished(id: String, completed: Boolean) { llDone.countDown() }
+            override fun onNoAudio(id: String) { llDone.countDown() }
+            override fun onStalled(id: String) { llDone.countDown() }
+            override fun onPlayerFailed(id: String) { llDone.countDown() }
+            override fun onSilent(id: String) { llDone.countDown() }
+            override fun onHoldFull(id: String) { llDone.countDown() }
+          }
+          llStream = runCatching {
+            player.openStream(streamId, packet.volume, 0f, null, null, listener)
+          }.getOrNull()
+        }
+      }
+
+      if (llStream != null) {
+        activeLowLatencyStream = llStream
+        llStream.begin(AiTtsSynthesizer.SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
+        val gapBytes = shortsToLittleEndianBytes(gap)
+        llStream.write(shortsToLittleEndianBytes(initialPcm))
+        playedAny = true
+        while (generation.get() == myGen) {
+          val pcm = packet.queue.poll(25L, java.util.concurrent.TimeUnit.MILLISECONDS) ?: continue
+          if (pcm === END_MARKER) break
+          if (generation.get() != myGen) break
+          llStream.write(gapBytes)
+          llStream.write(shortsToLittleEndianBytes(pcm))
+        }
+        if (generation.get() == myGen) {
+          llStream.end()
+          val waitDeadline = android.os.SystemClock.uptimeMillis() + 30_000L
+          while (generation.get() == myGen && android.os.SystemClock.uptimeMillis() < waitDeadline) {
+            if (llDone.await(40L, java.util.concurrent.TimeUnit.MILLISECONDS)) break
+          }
+        } else {
+          runCatching { llStream.stop() }
+        }
+        if (activeLowLatencyStream === llStream) {
+          activeLowLatencyStream = null
+        }
+      } else {
+        val track = obtainOrCreateTrack(packet.usage)
+        if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+          track.play()
+        }
+        val firstOut = if (packet.volume == 1f) initialPcm else applyVolume(initialPcm, packet.volume)
+        writeAll(track, firstOut) { generation.get() == myGen }
+        playedAny = true
+        while (generation.get() == myGen) {
+          val pcm = packet.queue.poll(25L, java.util.concurrent.TimeUnit.MILLISECONDS) ?: continue
+          if (pcm === END_MARKER) break
+          if (generation.get() != myGen) break
+          val outputPcm = if (packet.volume == 1f) pcm else applyVolume(pcm, packet.volume)
+          writeAll(track, gap) { generation.get() == myGen }
+          writeAll(track, outputPcm) { generation.get() == myGen }
+        }
       }
     } catch (e: Exception) {
       LogUtils.e(TAG, e, "AI TTS playback error")
@@ -330,26 +410,36 @@ object AiTtsEngine : InternalAiTts.Provider {
         AudioFormat.CHANNEL_OUT_MONO,
         AudioFormat.ENCODING_PCM_16BIT,
       )
-      val builder = AudioTrack.Builder()
-        .setAudioAttributes(
-          AudioAttributes.Builder()
-            .setUsage(usage)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build(),
-        )
-        .setAudioFormat(
-          AudioFormat.Builder()
-            .setSampleRate(AiTtsSynthesizer.SAMPLE_RATE)
-            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-            .build(),
-        )
-        .setTransferMode(AudioTrack.MODE_STREAM)
-        .setBufferSizeInBytes(maxOf(minBuf, 4096))
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+      val bufSize = maxOf(minBuf * 2, 16384)
+      fun buildTrack(lowLatency: Boolean): AudioTrack {
+        val builder = AudioTrack.Builder()
+          .setAudioAttributes(
+            AudioAttributes.Builder()
+              .setUsage(usage)
+              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+              .build(),
+          )
+          .setAudioFormat(
+            AudioFormat.Builder()
+              .setSampleRate(AiTtsSynthesizer.SAMPLE_RATE)
+              .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+              .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+              .build(),
+          )
+          .setTransferMode(AudioTrack.MODE_STREAM)
+          .setBufferSizeInBytes(bufSize)
+        if (lowLatency && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+        }
+        return builder.build()
       }
-      val track = builder.build()
+      val fastTrack = runCatching { buildTrack(lowLatency = true) }.getOrNull()
+      val track = if (fastTrack != null && fastTrack.state == AudioTrack.STATE_INITIALIZED) {
+        fastTrack
+      } else {
+        runCatching { fastTrack?.release() }
+        buildTrack(lowLatency = false)
+      }
       if (track.state != AudioTrack.STATE_INITIALIZED) {
         runCatching { track.release() }
         throw IllegalStateException("AudioTrack failed to initialize")
@@ -384,6 +474,26 @@ object AiTtsEngine : InternalAiTts.Provider {
         track.release()
       }
     }
+  }
+
+  private fun isLowLatencyEnabled(context: Context): Boolean {
+    return runCatching {
+      val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+      prefs.getBoolean(
+        FailoverTextToSpeech.PREF_LOW_LATENCY_AUDIO_KEY,
+        FailoverTextToSpeech.lowLatencyAudioDefault(context),
+      )
+    }.getOrDefault(true)
+  }
+
+  private fun shortsToLittleEndianBytes(src: ShortArray): ByteArray {
+    val out = ByteArray(src.size * 2)
+    for (i in src.indices) {
+      val v = src[i].toInt()
+      out[i * 2] = (v and 0xFF).toByte()
+      out[i * 2 + 1] = ((v ushr 8) and 0xFF).toByte()
+    }
+    return out
   }
 
   private fun applyVolume(src: ShortArray, gain: Float): ShortArray {
@@ -431,7 +541,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     val synth = synthesizer ?: AiTtsSynthesizer(app).also { synthesizer = it }
     val usage = streamToUsage(stream)
     val clampedVolume = volume.coerceIn(0f, 2f)
-    val chunkQueue = LinkedBlockingQueue<ShortArray>(4)
+    val chunkQueue = LinkedBlockingQueue<ShortArray>(8)
     val cb = object : InternalAiTts.UtteranceCallback {
       override fun onStart(utteranceId: String?) {}
       override fun onDone(utteranceId: String?, success: Boolean) {
@@ -451,13 +561,15 @@ object AiTtsEngine : InternalAiTts.Provider {
         )
         for (i in chunks.indices) {
           if (generation.get() != myGen) break
+          val previewKey = "preview-" + embedding.contentHashCode()
           val pcm = synth.synthesizeChunk(
             chunk = chunks[i],
-            voiceId = "preview-draft",
+            voiceId = previewKey,
             embedding = embedding,
             speed = rate,
             pitch = pitch,
             seed = i,
+            quality = InternalAiTts.getGlobalQuality(app),
             isActive = { generation.get() == myGen },
           ) ?: break
           if (generation.get() != myGen) break

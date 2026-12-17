@@ -181,6 +181,9 @@ class AiVoiceCloneActivity : Activity() {
     body.addView(listContainer, LinearLayout.LayoutParams(-1, -2))
 
     AiVoiceModels.addCloneListener(cloneStateListener)
+    if (AiVoiceModels.cloneState is AiVoiceModels.DownloadState.Downloading) {
+      handleCloneModelState(AiVoiceModels.cloneState)
+    }
     refreshVoiceList()
   }
 
@@ -293,24 +296,35 @@ class AiVoiceCloneActivity : Activity() {
       return
     }
 
-    val recorder = try {
-      AudioRecord(
-        MediaRecorder.AudioSource.VOICE_RECOGNITION,
-        RECORD_SAMPLE_RATE,
-        AudioFormat.CHANNEL_IN_MONO,
-        AudioFormat.ENCODING_PCM_16BIT,
-        maxOf(minBuf * 2, 8192),
-      )
-    } catch (_: SecurityException) {
-      statusView.text = getString(R.string.ai_tts_clone_record_permission_denied)
-      return
-    } catch (_: Exception) {
-      statusView.text = getString(R.string.ai_tts_clone_record_failed)
-      return
+    AiTtsEngine.stop()
+    val bufBytes = maxOf(minBuf * 2, 8192)
+    val sources = intArrayOf(
+      MediaRecorder.AudioSource.VOICE_RECOGNITION,
+      MediaRecorder.AudioSource.MIC,
+    )
+    var foundRecorder: AudioRecord? = null
+    for (src in sources) {
+      val candidate = try {
+        AudioRecord(
+          src,
+          RECORD_SAMPLE_RATE,
+          AudioFormat.CHANNEL_IN_MONO,
+          AudioFormat.ENCODING_PCM_16BIT,
+          bufBytes,
+        )
+      } catch (_: SecurityException) {
+        statusView.text = getString(R.string.ai_tts_clone_record_permission_denied)
+        return
+      } catch (_: Exception) {
+        null
+      }
+      if (candidate != null && candidate.state == AudioRecord.STATE_INITIALIZED) {
+        foundRecorder = candidate
+        break
+      }
+      runCatching { candidate?.release() }
     }
-
-    if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-      runCatching { recorder.release() }
+    val recorder = foundRecorder ?: run {
       statusView.text = getString(R.string.ai_tts_clone_record_failed)
       return
     }

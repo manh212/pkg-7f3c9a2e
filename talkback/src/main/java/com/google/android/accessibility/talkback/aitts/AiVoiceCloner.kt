@@ -82,19 +82,8 @@ internal object AiVoiceCloner {
 
     val env = OrtEnvironment.getEnvironment()
     val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
-    val opts = OrtSession.SessionOptions().apply {
-      setIntraOpNumThreads(threads)
-      setInterOpNumThreads(1)
-      setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-      runCatching {
-        addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
-      }
-    }
-    val session = try {
-      env.createSession(AiVoiceModels.cloneFile(context).absolutePath, opts)
-    } finally {
-      opts.close()
-    }
+    val modelPath = AiVoiceModels.cloneFile(context).absolutePath
+    val session = createSessionSafe(env, modelPath, threads)
     session.use { s ->
       val inputName = s.inputNames.first()
       val outputName = s.outputNames.first()
@@ -115,6 +104,38 @@ internal object AiVoiceCloner {
           return emb
         }
       }
+    }
+  }
+
+  private fun createSessionSafe(
+    env: OrtEnvironment,
+    modelPath: String,
+    threads: Int,
+  ): OrtSession {
+    val xnnOpts = OrtSession.SessionOptions().apply {
+      setIntraOpNumThreads(threads)
+      setInterOpNumThreads(1)
+      setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+      runCatching {
+        addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
+      }
+    }
+    try {
+      return env.createSession(modelPath, xnnOpts)
+    } catch (_: Throwable) {
+      // Fall back to pure CPU if XNNPACK rejects any graph op on this device.
+    } finally {
+      xnnOpts.close()
+    }
+    val cpuOpts = OrtSession.SessionOptions().apply {
+      setIntraOpNumThreads(threads)
+      setInterOpNumThreads(1)
+      setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+    }
+    return try {
+      env.createSession(modelPath, cpuOpts)
+    } finally {
+      cpuOpts.close()
     }
   }
 

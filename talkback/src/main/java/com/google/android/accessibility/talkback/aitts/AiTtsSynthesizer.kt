@@ -11,6 +11,7 @@ import java.io.Closeable
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
@@ -33,10 +34,12 @@ internal class AiTtsSynthesizer(private val context: Context) : Closeable {
     private const val SPEAKER_DIM = 192
     private const val STEPS_LOW = 8
     private const val STEPS_MEDIUM = 12
-    private const val STEPS_HIGH = 20
-    private const val CFG_LOW = 2.6f
-    private const val CFG_MEDIUM = 2.6f
-    private const val CFG_HIGH = 2.4f
+    private const val STEPS_HIGH = 16
+    private const val CFG_LOW = 2.8f
+    private const val CFG_MEDIUM = 3.0f
+    private const val CFG_HIGH = 3.0f
+    private const val PEAK_HEADROOM = 0.92f
+    private const val EDGE_FADE_SAMPLES = 96 // 4 ms smooth fade-in/out to prevent chunk clicks
     private const val MIN_SYLLABLE_MS = 160.0
     private const val MIN_SYLLABLE_MS_FAST = 125.0
     private const val MAX_CACHE_BYTES = 8 * 1024 * 1024 // 8 MB (~175s) short-utterance PCM cache
@@ -61,31 +64,21 @@ internal class AiTtsSynthesizer(private val context: Context) : Closeable {
       return runCatching {
         val environment = env ?: OrtEnvironment.getEnvironment().also { env = it }
         val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
-        val opts = OrtSession.SessionOptions().apply {
-          setIntraOpNumThreads(threads)
-          setInterOpNumThreads(1)
-          setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL)
-          setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-          setMemoryPatternOptimization(true)
-          setCPUArenaAllocator(true)
-          runCatching {
-            addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
-          }.onFailure {
-            LogUtils.w(TAG, "XNNPACK unavailable, using CPU execution: %s", it.message)
-          }
-        }
         try {
-          val enc = environment.createSession(
+          val enc = createSessionSafe(
+            environment,
             AiVoiceModels.ttsFile(context, AiVoiceModels.TtsPart.ENC).absolutePath,
-            opts,
+            threads,
           )
-          val cfm = environment.createSession(
+          val cfm = createSessionSafe(
+            environment,
             AiVoiceModels.ttsFile(context, AiVoiceModels.TtsPart.CFM).absolutePath,
-            opts,
+            threads,
           )
-          val dec = environment.createSession(
+          val dec = createSessionSafe(
+            environment,
             AiVoiceModels.ttsFile(context, AiVoiceModels.TtsPart.DEC).absolutePath,
-            opts,
+            threads,
           )
           encSession = enc
           cfmSession = cfm
@@ -94,8 +87,6 @@ internal class AiTtsSynthesizer(private val context: Context) : Closeable {
         } catch (t: Throwable) {
           releaseLocked()
           throw t
-        } finally {
-          opts.close()
         }
       }.onFailure {
         LogUtils.e(TAG, it, "Failed to load AI TTS sessions")
@@ -143,9 +134,7 @@ internal class AiTtsSynthesizer(private val context: Context) : Closeable {
 
     if (!isActive()) return null
     val pitched = shiftPitch(audioFloat, clampedPitch)
-    val pcm = ShortArray(pitched.size) { i ->
-      (pitched[i].coerceIn(-1f, 1f) * 32767f).roundToInt().toShort()
-    }
+    val pcm = floatToCleanPcm16(pitched)
     cacheKey?.let { if (pcm.isNotEmpty()) shortCache.put(it, pcm) }
     return pcm
   }
@@ -318,8 +307,36 @@ internal class AiTtsSynthesizer(private val context: Context) : Closeable {
     return out
   }
 
+  private fun floatToCleanPcm16(audio: FloatArray): ShortArray {
+    if (audio.isEmpty()) return ShortArray(0)
+    var peak = 0f
+    for (v in audio) {
+      if (v.isFinite()) {
+        val a = abs(v)
+        if (a > peak) peak = a
+      }
+    }
+    // Peak-normalize with -0.7 dB headroom (like official infer.py 0.99/peak) so neither
+    // 16-bit quantization nor 24->48 kHz sinc upsampling ever clips/buzzes.
+    val scale = if (peak > PEAK_HEADROOM) PEAK_HEADROOM / peak else 1f
+    val fade = if (audio.size > EDGE_FADE_SAMPLES * 3) EDGE_FADE_SAMPLES else 0
+    val lastIdx = audio.size - 1
+    return ShortArray(audio.size) { i ->
+      val raw = audio[i]
+      var v = if (raw.isFinite()) raw * scale else 0f
+      if (fade > 0) {
+        if (i < fade) {
+          v *= i.toFloat() / fade.toFloat()
+        } else if (i > lastIdx - fade) {
+          v *= (lastIdx - i).toFloat() / fade.toFloat()
+        }
+      }
+      (v.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort()
+    }
+  }
+
   private fun shiftPitch(audio: FloatArray, ratio: Float): FloatArray {
-    if (ratio == 1f || audio.isEmpty()) return audio
+    if (abs(ratio - 1f) < 0.005f || audio.isEmpty()) return audio
     val outLen = max(1, (audio.size / ratio).roundToInt())
     val output = FloatArray(outLen)
     val lastIdx = audio.size - 1
@@ -348,6 +365,48 @@ internal class AiTtsSynthesizer(private val context: Context) : Closeable {
       val r = sqrt(-2.0 * ln(nextUniform() + 1e-12))
       val th = 2.0 * PI * nextUniform()
       return (r * cos(th)).toFloat()
+    }
+  }
+
+  private fun createSessionSafe(
+    environment: OrtEnvironment,
+    modelPath: String,
+    threads: Int,
+  ): OrtSession {
+    val xnnOpts = OrtSession.SessionOptions().apply {
+      setIntraOpNumThreads(threads)
+      setInterOpNumThreads(1)
+      setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL)
+      setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+      setMemoryPatternOptimization(true)
+      setCPUArenaAllocator(true)
+      runCatching { addConfigEntry("session.intra_op.allow_spinning", "0") }
+      runCatching { addConfigEntry("session.inter_op.allow_spinning", "0") }
+      runCatching {
+        addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
+      }
+    }
+    try {
+      return environment.createSession(modelPath, xnnOpts)
+    } catch (t: Throwable) {
+      LogUtils.w(TAG, "XNNPACK session failed, retrying on CPU: %s", t.message)
+    } finally {
+      xnnOpts.close()
+    }
+    val cpuOpts = OrtSession.SessionOptions().apply {
+      setIntraOpNumThreads(threads)
+      setInterOpNumThreads(1)
+      setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL)
+      setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+      setMemoryPatternOptimization(true)
+      setCPUArenaAllocator(true)
+      runCatching { addConfigEntry("session.intra_op.allow_spinning", "0") }
+      runCatching { addConfigEntry("session.inter_op.allow_spinning", "0") }
+    }
+    return try {
+      environment.createSession(modelPath, cpuOpts)
+    } finally {
+      cpuOpts.close()
     }
   }
 

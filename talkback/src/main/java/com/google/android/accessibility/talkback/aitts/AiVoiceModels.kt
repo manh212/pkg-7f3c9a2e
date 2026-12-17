@@ -232,20 +232,35 @@ object AiVoiceModels {
     maxBytes: Long,
     onProgress: (downloaded: Long, total: Long) -> Unit,
   ) {
-    val connection = (URL(urlString).openConnection() as HttpsURLConnection).apply {
-      connectTimeout = 20_000
-      readTimeout = 30_000
-      instanceFollowRedirects = true
-      setRequestProperty("Accept-Encoding", "identity")
-    }
+    var currentUrl = URL(urlString)
+    var connection: HttpsURLConnection? = null
     try {
-      val code = connection.responseCode
+      var code = -1
+      for (hop in 0 until 8) {
+        val conn = (currentUrl.openConnection() as HttpsURLConnection).apply {
+          connectTimeout = 20_000
+          readTimeout = 30_000
+          instanceFollowRedirects = false
+          setRequestProperty("Accept-Encoding", "identity")
+        }
+        code = conn.responseCode
+        if (code in setOf(301, 302, 303, 307, 308)) {
+          val location = conn.getHeaderField("Location")
+          conn.disconnect()
+          if (location.isNullOrBlank()) throw IOException("Chuyển hướng không hợp lệ.")
+          currentUrl = URL(currentUrl, location)
+          continue
+        }
+        connection = conn
+        break
+      }
+      val activeConn = connection ?: throw IOException("Quá nhiều chuyển hướng máy chủ.")
       if (code != 200) throw IOException("Máy chủ trả mã $code.")
-      val expected = connection.contentLengthLong
+      val expected = activeConn.contentLengthLong
       if (expected >= 0 && (expected < minBytes || expected > maxBytes)) {
         throw IOException("Dung lượng tệp không hợp lệ.")
       }
-      connection.inputStream.use { source ->
+      activeConn.inputStream.use { source ->
         // ONNX ModelProto starts with field 1 (ir_version, varint tag = 0x08).
         val first = source.read()
         if (first != 8) throw IOException("Dữ liệu giọng nói tải về không hợp lệ.")
@@ -279,7 +294,7 @@ object AiVoiceModels {
         }
       }
     } finally {
-      connection.disconnect()
+      connection?.disconnect()
     }
   }
 

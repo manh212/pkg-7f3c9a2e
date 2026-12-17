@@ -67,8 +67,10 @@ internal object AiIstft {
       // 1. Conjugate-symmetric spectrum from magnitude & phase
       for (k in 0 until BINS) {
         val offset = k * frames + frame
-        val m = magnitude[offset].toDouble()
-        val p = phase[offset].toDouble()
+        val rawM = magnitude[offset].toDouble()
+        val m = if (rawM.isFinite()) rawM.coerceIn(0.0, 100.0) else 0.0
+        val rawP = phase[offset].toDouble()
+        val p = if (rawP.isFinite()) rawP else 0.0
         val r = m * cos(p)
         val i = m * sin(p)
         spectrumReal[k] = r
