@@ -217,6 +217,30 @@ public class FocusProcessorForLogicalNavigation {
   private @Nullable AutoScrollCallback scrollCallback;
 
   private static final long ORDER_BUILD_BUDGET_MS = 25;
+  private static final long ORDER_BUILD_FOREGROUND_BUDGET_MS = 45;
+
+  private TraversalStrategy buildBoundedLogicalStrategy(
+      AccessibilityNodeInfoCompat root, @SearchDirection int direction, long budgetMs) {
+    if (!TraversalStrategyUtils.isLogicalDirection(direction)) {
+      return TraversalStrategyUtils.getTraversalStrategy(root, focusFinder, direction);
+    }
+    long deadline = SystemClock.uptimeMillis() + budgetMs;
+    boolean[] timedOut = new boolean[1];
+    OrderedTraversalStrategy ordered =
+        new OrderedTraversalStrategy(
+            root,
+            () -> {
+              if (SystemClock.uptimeMillis() >= deadline) {
+                timedOut[0] = true;
+                return true;
+              }
+              return false;
+            });
+    if (timedOut[0]) {
+      return new SimpleTraversalStrategy();
+    }
+    return ordered;
+  }
 
   /** Set while searching again after showing an off-screen item, so it is tried only once. */
   private boolean revealingOffscreen;
@@ -618,7 +642,7 @@ public class FocusProcessorForLogicalNavigation {
     // The next item as a swipe would find it in the list: if it is on screen, a swipe needn't
     // scroll.
     TraversalStrategy localTraversalStrategy =
-        TraversalStrategyUtils.getTraversalStrategy(list, focusFinder, searchDirection);
+        buildBoundedLogicalStrategy(list, searchDirection, ORDER_BUILD_FOREGROUND_BUDGET_MS);
     Filter<AccessibilityNodeInfoCompat> nodeFilter =
         CollapseEngine.composeNodeFilter(
             service,
@@ -1745,7 +1769,7 @@ public class FocusProcessorForLogicalNavigation {
             : TraversalStrategy.SEARCH_FOCUS_BACKWARD;
 
     TraversalStrategy traversalStrategy =
-        TraversalStrategyUtils.getTraversalStrategy(rootNode, focusFinder, searchDirection);
+        buildBoundedLogicalStrategy(rootNode, searchDirection, ORDER_BUILD_FOREGROUND_BUDGET_MS);
 
     // Always use default granularity when jumping to the beginning/end of the window.
     AccessibilityNodeInfoCompat target =
@@ -2054,7 +2078,7 @@ public class FocusProcessorForLogicalNavigation {
 
     // Find next node in traversal order that has a different container.
     TraversalStrategy traversalStrategy =
-        TraversalStrategyUtils.getTraversalStrategy(root, focusFinder, direction);
+        buildBoundedLogicalStrategy(root, direction, ORDER_BUILD_FOREGROUND_BUDGET_MS);
     @Nullable AccessibilityNodeInfoCompat target =
         TraversalStrategyUtils.searchFocus(
             traversalStrategy,
@@ -2268,7 +2292,7 @@ public class FocusProcessorForLogicalNavigation {
     @SearchDirection int direction = navigationAction.searchDirection;
     @Nullable AccessibilityNodeInfoCompat root = AccessibilityNodeInfoUtils.getRoot(pivot);
     TraversalStrategy traversalStrategy =
-        TraversalStrategyUtils.getTraversalStrategy(root, focusFinder, direction);
+        buildBoundedLogicalStrategy(root, direction, ORDER_BUILD_FOREGROUND_BUDGET_MS);
     @Nullable AccessibilityNodeInfoCompat pivotPaneContainer = currentPaneContainer(pivot);
     // If starting pivot is inside a pane...
     if (pivotPaneContainer != null) {
@@ -2860,6 +2884,29 @@ public class FocusProcessorForLogicalNavigation {
             traversalStrategy = TraversalBudget.run(buildStart + ORDER_BUILD_BUDGET_MS,
                 () -> TraversalStrategyUtils.getTraversalStrategy(
                     rootNode, focusFinder, searchDirection));
+          } else if (TraversalStrategyUtils.isLogicalDirection(searchDirection)
+              && TraversalTreeCache.getBurstLiveAnswerEnabled()) {
+            WindowNodePrefetcher.prefetch(rootNode, service.getPackageName());
+            long fgDeadline = buildStart + ORDER_BUILD_FOREGROUND_BUDGET_MS;
+            boolean[] timedOut = new boolean[1];
+            OrderedTraversalStrategy ordered =
+                new OrderedTraversalStrategy(
+                    rootNode,
+                    () -> {
+                      if (SystemClock.uptimeMillis() >= fgDeadline) {
+                        timedOut[0] = true;
+                        return true;
+                      }
+                      return false;
+                    });
+            if (timedOut[0]) {
+              budgetExceeded = true;
+              traversalStrategy = new SimpleTraversalStrategy();
+              TraversalTreeCache.noteLiveAnswer();
+              Performance.getInstance().onNavigationDetail(eventId, "order_sync_budget_exhausted", 1);
+            } else {
+              traversalStrategy = ordered;
+            }
           } else {
             WindowNodePrefetcher.prefetch(rootNode, service.getPackageName());
             traversalStrategy =
@@ -4118,7 +4165,7 @@ public class FocusProcessorForLogicalNavigation {
       }
       if (rootCompat != null) {
         TraversalStrategy traversalStrategy =
-            TraversalStrategyUtils.getTraversalStrategy(rootCompat, focusFinder, direction);
+            buildBoundedLogicalStrategy(rootCompat, direction, ORDER_BUILD_FOREGROUND_BUDGET_MS);
 
         AccessibilityNodeInfoCompat focus =
             TraversalStrategyUtils.findFirstFocusInNodeTree(
@@ -6703,7 +6750,7 @@ public class FocusProcessorForLogicalNavigation {
     AccessibilityNodeInfoCompat target = null;
     if (item != null) {
       TraversalStrategy strategy =
-          TraversalStrategyUtils.getTraversalStrategy(list, focusFinder, logicalDirection);
+          buildBoundedLogicalStrategy(list, logicalDirection, ORDER_BUILD_FOREGROUND_BUDGET_MS);
       target =
           focusIn(
               item,

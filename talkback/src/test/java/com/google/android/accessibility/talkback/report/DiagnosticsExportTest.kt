@@ -223,7 +223,7 @@ class DiagnosticsExportTest {
       assertTrue(target.length() <= limit && target.length() > limit - 4096)
       target.bufferedReader().use {
         assertTrue(it.readLine() == "header")
-        assertTrue(it.readLine() == line.trimEnd())
+        assertTrue(it.readLine() == line.removeSuffix("\n"))
         assertTrue(it.lineSequence().last() == "cuối")
       }
     } finally {

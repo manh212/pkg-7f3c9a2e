@@ -129,28 +129,32 @@ public final class DiagnosticsPreferenceActions {
   private static final int CLIPBOARD_HEADER_CHARS = 40_000;
 
   private static void copyToClipboard(Context context) {
+    Context appContext = context.getApplicationContext();
+    ClipboardManager clipboard = appContext.getSystemService(ClipboardManager.class);
+    String label = appContext.getString(R.string.title_pref_export_diagnostics);
     EXECUTOR.execute(
         () -> {
-          String rawText = DiagnosticsExport.INSTANCE.build(context);
-          String text = truncateForClipboard(rawText);
+          String rawText = DiagnosticsExport.INSTANCE.build(appContext);
+          boolean copied = false;
+          if (clipboard != null) {
+            try {
+              clipboard.setPrimaryClip(ClipData.newPlainText(label, truncateForClipboard(rawText)));
+              copied = true;
+            } catch (RuntimeException ignored) {
+              try {
+                String shorter = truncateForClipboard(rawText, 80_000, 20_000);
+                clipboard.setPrimaryClip(ClipData.newPlainText(label, shorter));
+                copied = true;
+              } catch (RuntimeException retryFailed) {
+                copied = false;
+              }
+            }
+          }
+          int message = copied
+              ? R.string.message_diagnostics_copied
+              : R.string.message_diagnostics_save_failed;
           MAIN_HANDLER.post(
-              () -> {
-                ClipboardManager clipboard = context.getSystemService(ClipboardManager.class);
-                if (clipboard != null) {
-                  try {
-                    clipboard.setPrimaryClip(
-                        ClipData.newPlainText(
-                            context.getString(R.string.title_pref_export_diagnostics), text));
-                  } catch (RuntimeException ignored) {
-                    String shorter = truncateForClipboard(rawText, 80_000, 20_000);
-                    clipboard.setPrimaryClip(
-                        ClipData.newPlainText(
-                            context.getString(R.string.title_pref_export_diagnostics), shorter));
-                  }
-                }
-                Toast.makeText(context, R.string.message_diagnostics_copied, Toast.LENGTH_LONG)
-                    .show();
-              });
+              () -> Toast.makeText(appContext, message, Toast.LENGTH_LONG).show());
         });
   }
 

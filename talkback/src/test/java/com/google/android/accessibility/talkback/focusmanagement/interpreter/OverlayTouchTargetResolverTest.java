@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import java.util.Collections;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -22,6 +23,11 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public class OverlayTouchTargetResolverTest {
+
+  @Before
+  public void resetOverlayCache() {
+    OverlayTouchTargetResolver.clearFallbackCacheForTests();
+  }
 
   private static void initializeNode(
       AccessibilityNodeInfo info,
@@ -280,5 +286,59 @@ public class OverlayTouchTargetResolverTest {
     AccessibilityNodeInfoCompat movedToBattery = resolver.resolveOnTouchMove(950, 40);
     assertNotNull(movedToBattery);
     assertEquals("Pin 85 phần trăm", movedToBattery.getContentDescription().toString());
+  }
+
+  @Test
+  public void findVisibleObscuringOverlayPrunesSmallSubtreesAndCachesNegativeMissPerWindow() {
+    String pkg = "com.ss.android.ugc.trill";
+    AccessibilityNodeInfo rootInfo = AccessibilityNodeInfo.obtain();
+    rootInfo.setPackageName(pkg);
+    rootInfo.setClassName("android.widget.FrameLayout");
+    rootInfo.setBoundsInScreen(new Rect(0, 0, 1080, 2400));
+    rootInfo.setVisibleToUser(true);
+    rootInfo.setEnabled(true);
+    org.robolectric.util.ReflectionHelpers.setField(rootInfo, "mWindowId", 2781);
+
+    AccessibilityNodeInfoCompat commentList =
+        makeNode(
+            pkg,
+            "androidx.recyclerview.widget.RecyclerView",
+            pkg + ":id/live_comments",
+            null,
+            new Rect(0, 1500, 900, 2250),
+            false,
+            false,
+            true);
+    for (int i = 0; i < 200; i++) {
+      AccessibilityNodeInfoCompat row =
+          makeNode(
+              pkg,
+              "android.widget.TextView",
+              null,
+              "Comment " + i,
+              new Rect(0, 1500 + (i % 10) * 60, 880, 1560 + (i % 10) * 60),
+              false,
+              true,
+              true);
+      shadowOf(commentList.unwrap()).addChild(row.unwrap());
+    }
+    shadowOf(rootInfo).addChild(commentList.unwrap());
+
+    AccessibilityNodeInfoCompat root = AccessibilityNodeInfoCompat.wrap(rootInfo);
+    assertNull(OverlayTouchTargetResolver.findVisibleObscuringOverlay(root));
+    assertNull(OverlayTouchTargetResolver.findVisibleObscuringOverlay(root));
+  }
+
+  @Test
+  public void findVisibleObscuringOverlaySkipsNonTikTokPackages() {
+    AccessibilityNodeInfo rootInfo = AccessibilityNodeInfo.obtain();
+    rootInfo.setPackageName("com.zing.zalo");
+    rootInfo.setClassName("android.widget.FrameLayout");
+    rootInfo.setBoundsInScreen(new Rect(0, 0, 1080, 2400));
+    rootInfo.setVisibleToUser(true);
+    rootInfo.setEnabled(true);
+    assertNull(
+        OverlayTouchTargetResolver.findVisibleObscuringOverlay(
+            AccessibilityNodeInfoCompat.wrap(rootInfo)));
   }
 }

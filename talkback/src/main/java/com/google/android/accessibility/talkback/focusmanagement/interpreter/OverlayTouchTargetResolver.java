@@ -36,8 +36,22 @@ final class OverlayTouchTargetResolver {
 
   private static final int MAX_SIBLING_NODES_SCANNED = 400;
   private static final int MAX_WINDOW_NODES_SCANNED = 500;
+  private static final int MAX_OVERLAY_FALLBACK_NODES = 64;
+  private static final int MAX_OVERLAY_FALLBACK_DEPTH = 6;
+  private static final long OVERLAY_FALLBACK_BUDGET_MS = 15L;
+  private static final long FALLBACK_NEGATIVE_CACHE_MS = 1_500L;
+  private static final long TARGET_COLLECT_WINDOW_BUDGET_MS = 25L;
+  private static final long TARGET_COLLECT_SYSTEM_BUDGET_MS = 15L;
   private static final long MAX_TOUCH_COORD_AGE_MS = 3_000L;
   private static final float OVERLAY_MIN_COVERAGE_RATIO = 0.70f;
+
+  private static volatile int lastFallbackMissWindowId = Integer.MIN_VALUE;
+  private static volatile long lastFallbackMissAtMs = 0L;
+
+  static void clearFallbackCacheForTests() {
+    lastFallbackMissWindowId = Integer.MIN_VALUE;
+    lastFallbackMissAtMs = 0L;
+  }
 
   private static final class CachedTarget {
     final AccessibilityNodeInfoCompat node;
@@ -88,22 +102,70 @@ final class OverlayTouchTargetResolver {
     Rect rootBounds = new Rect();
     root.getBoundsInScreen(rootBounds);
     if (matches == null || matches.isEmpty()) {
+      int windowId = root.getWindowId();
+      long now = SystemClock.uptimeMillis();
+      if (windowId >= 0
+          && windowId == lastFallbackMissWindowId
+          && (now - lastFallbackMissAtMs) >= 0L
+          && (now - lastFallbackMissAtMs) < FALLBACK_NEGATIVE_CACHE_MS) {
+        return null;
+      }
+      long deadline = now + OVERLAY_FALLBACK_BUDGET_MS;
+      int minWidth =
+          rootBounds.isEmpty() ? 0 : Math.round(rootBounds.width() * OVERLAY_MIN_COVERAGE_RATIO);
+      int minHeight =
+          rootBounds.isEmpty() ? 0 : Math.round(rootBounds.height() * OVERLAY_MIN_COVERAGE_RATIO);
       ArrayDeque<AccessibilityNodeInfoCompat> pending = new ArrayDeque<>();
+      ArrayDeque<Integer> depths = new ArrayDeque<>();
       pending.add(root);
-      for (int visited = 0; !pending.isEmpty() && visited < MAX_WINDOW_NODES_SCANNED; visited++) {
+      depths.add(0);
+      Rect nodeBounds = new Rect();
+      int reads = 0;
+      for (int visited = 0;
+          !pending.isEmpty()
+              && visited < MAX_OVERLAY_FALLBACK_NODES
+              && SystemClock.uptimeMillis() < deadline;
+          visited++) {
         AccessibilityNodeInfoCompat node = pending.removeFirst();
-        if (!node.equals(root) && !node.isVisibleToUser()) continue;
-        if (node.getChildCount() == 0
+        int depth = depths.removeFirst();
+        if (!node.equals(root)) {
+          if (!node.isVisibleToUser()) {
+            continue;
+          }
+          if (!rootBounds.isEmpty()) {
+            node.getBoundsInScreen(nodeBounds);
+            if (!nodeBounds.isEmpty()
+                && (nodeBounds.width() < minWidth || nodeBounds.height() < minHeight)) {
+              continue;
+            }
+          }
+        }
+        int childCount = node.getChildCount();
+        if (childCount == 0
             && com.google.android.accessibility.talkback.focusmanagement.TikTokFeed
                 .isSilentCover(node, rootBounds)
             && isObscuringOverlay(node)) {
+          if (windowId >= 0 && windowId == lastFallbackMissWindowId) {
+            lastFallbackMissWindowId = Integer.MIN_VALUE;
+          }
           return node;
         }
-        int count = Math.min(node.getChildCount(), MAX_WINDOW_NODES_SCANNED - pending.size());
-        for (int i = 0; i < count; i++) {
-          AccessibilityNodeInfoCompat child = node.getChild(i);
-          if (child != null) pending.addLast(child);
+        if (depth >= MAX_OVERLAY_FALLBACK_DEPTH) {
+          continue;
         }
+        int count = Math.min(childCount, MAX_OVERLAY_FALLBACK_NODES - reads);
+        for (int i = 0; i < count && SystemClock.uptimeMillis() < deadline; i++) {
+          reads++;
+          AccessibilityNodeInfoCompat child = node.getChild(i);
+          if (child != null) {
+            pending.addLast(child);
+            depths.addLast(depth + 1);
+          }
+        }
+      }
+      if (windowId >= 0) {
+        lastFallbackMissWindowId = windowId;
+        lastFallbackMissAtMs = SystemClock.uptimeMillis();
       }
       return null;
     }
@@ -152,7 +214,12 @@ final class OverlayTouchTargetResolver {
     reset();
     activeOverlayNode = overlayNode;
     collectTargetsFromSubtree(
-        root, overlayNode, MAX_WINDOW_NODES_SCANNED, /* requireIntersect= */ false, cachedTargets);
+        root,
+        overlayNode,
+        MAX_WINDOW_NODES_SCANNED,
+        TARGET_COLLECT_WINDOW_BUDGET_MS,
+        /* requireIntersect= */ false,
+        cachedTargets);
     if (systemRoots != null) {
       for (int i = 0; i < systemRoots.size(); i++) {
         AccessibilityNodeInfoCompat sysRoot = systemRoots.get(i);
@@ -161,6 +228,7 @@ final class OverlayTouchTargetResolver {
               sysRoot,
               /* overlayNode= */ null,
               MAX_SIBLING_NODES_SCANNED,
+              TARGET_COLLECT_SYSTEM_BUDGET_MS,
               /* requireIntersect= */ false,
               cachedSystemTargets);
         }
@@ -315,23 +383,34 @@ final class OverlayTouchTargetResolver {
       return;
     }
     collectTargetsFromSubtree(
-        parent, overlayNode, MAX_SIBLING_NODES_SCANNED, /* requireIntersect= */ true, cachedTargets);
+        parent,
+        overlayNode,
+        MAX_SIBLING_NODES_SCANNED,
+        TARGET_COLLECT_WINDOW_BUDGET_MS,
+        /* requireIntersect= */ true,
+        cachedTargets);
   }
 
   private void collectTargetsFromSubtree(
       AccessibilityNodeInfoCompat root,
       @Nullable AccessibilityNodeInfoCompat overlayNode,
       int maxNodes,
+      long budgetMs,
       boolean requireIntersect,
       List<CachedTarget> outTargets) {
+    long deadline = SystemClock.uptimeMillis() + budgetMs;
     Rect overlayBounds = new Rect();
     if (overlayNode != null) {
       overlayNode.getBoundsInScreen(overlayBounds);
     }
 
     ArrayDeque<AccessibilityNodeInfoCompat> queue = new ArrayDeque<>();
+    int reads = 0;
     int rootChildCount = root.getChildCount();
-    for (int i = 0; i < rootChildCount; i++) {
+    for (int i = 0;
+        i < rootChildCount && reads < maxNodes && SystemClock.uptimeMillis() < deadline;
+        i++) {
+      reads++;
       AccessibilityNodeInfoCompat child = root.getChild(i);
       if (child == null || child.equals(overlayNode) || !child.isVisibleToUser()) {
         continue;
@@ -340,7 +419,7 @@ final class OverlayTouchTargetResolver {
     }
 
     int scanned = 0;
-    while (!queue.isEmpty() && scanned < maxNodes) {
+    while (!queue.isEmpty() && scanned < maxNodes && SystemClock.uptimeMillis() < deadline) {
       AccessibilityNodeInfoCompat node = queue.poll();
       scanned++;
       if (!node.isVisibleToUser() || node.equals(overlayNode)) {
@@ -369,7 +448,10 @@ final class OverlayTouchTargetResolver {
         }
       }
 
-      for (int i = 0; i < nestedCount && scanned < maxNodes; i++) {
+      for (int i = 0;
+          i < nestedCount && reads < maxNodes && SystemClock.uptimeMillis() < deadline;
+          i++) {
+        reads++;
         AccessibilityNodeInfoCompat child = node.getChild(i);
         if (child != null && child.isVisibleToUser() && !child.equals(overlayNode)) {
           queue.add(child);

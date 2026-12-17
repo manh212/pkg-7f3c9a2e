@@ -298,6 +298,7 @@ import com.google.android.accessibility.utils.monitor.RecentUserInput;
 import com.google.android.accessibility.utils.AccessibilityEventUtils;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.AccessibilityServiceCompatUtils;
+import com.google.android.accessibility.utils.TikTokAccessibilityHelper;
 import com.google.android.accessibility.utils.KeyboardUtils;
 import com.google.android.accessibility.utils.AccessibilityWindowInfoUtils;
 import com.google.android.accessibility.utils.BuildVersionUtils;
@@ -853,6 +854,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   private @Nullable ProcessorMagnification processorMagnification;
   /** The app of the last window that came up, for the turn-off log. */
   private @Nullable CharSequence lastWindowPackage;
+  private @Nullable CharSequence lastAppWindowPackage;
   private final RecentAppSwitcher recentAppSwitcher = new RecentAppSwitcher(this);
 
   private volatile boolean latencyExtrasEnabled = true;
@@ -1660,6 +1662,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       // them sends none for the app under them.
       int windowType = AccessibilityEventUtils.getWindowType(event);
       if (isAppWindowType(windowType, lastWindowPackage)) {
+        lastAppWindowPackage = lastWindowPackage;
         SpeechDictionary.onWindowShown(lastWindowPackage);
         AppGestures.onWindowShown(lastWindowPackage);
         // An event from Meridian whose window can't be told may be one of its overlays; the
@@ -5904,6 +5907,17 @@ public class TalkBackService extends AccessibilityServiceCompat
         || touchExplorationInterpreter == null) {
       return false;
     }
+    CharSequence activeApp = lastAppWindowPackage;
+    if (activeApp != null && !TikTokAccessibilityHelper.isTikTokPackage(activeApp)) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat root =
+        AccessibilityServiceCompatUtils.getRootInActiveWindow(this);
+    AccessibilityNodeInfoCompat overlay =
+        touchExplorationInterpreter.findVisibleObscuringOverlay(root);
+    if (overlay == null || root == null) {
+      return false;
+    }
     List<AccessibilityNodeInfoCompat> systemRoots = new ArrayList<>();
     List<AccessibilityWindowInfo> windows = getWindows();
     if (windows != null) {
@@ -5924,10 +5938,8 @@ public class TalkBackService extends AccessibilityServiceCompat
         }
       }
     }
-    AccessibilityNodeInfoCompat root =
-        AccessibilityServiceCompatUtils.getRootInActiveWindow(this);
     return touchExplorationInterpreter.tryStartVirtualOverlayExploration(
-        root, systemRoots, rawX, rawY);
+        root, overlay, systemRoots, rawX, rawY);
   }
 
   public void onVirtualOverlayExplorationMove(int rawX, int rawY) {

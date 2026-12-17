@@ -12,7 +12,7 @@ internal class VoiceTempo(speed: Float, pitch: Float) {
     setSpeed(speed)
     setPitch(pitch)
     configure(AudioProcessor.AudioFormat(AiTtsSynthesizer.SAMPLE_RATE, 1, C.ENCODING_PCM_16BIT))
-    flush()
+    flush(AudioProcessor.StreamMetadata.DEFAULT)
   }.takeIf { it.isActive }
 
   fun process(samples: ShortArray, last: Boolean): ShortArray {

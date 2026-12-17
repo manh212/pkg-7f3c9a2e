@@ -144,6 +144,12 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
     return tryStartVirtualOverlayExploration(root, /* systemRoots= */ null, rawX, rawY);
   }
 
+  @Nullable
+  public AccessibilityNodeInfoCompat findVisibleObscuringOverlay(
+      @Nullable AccessibilityNodeInfoCompat root) {
+    return OverlayTouchTargetResolver.findVisibleObscuringOverlay(root);
+  }
+
   public boolean tryStartVirtualOverlayExploration(
       @Nullable AccessibilityNodeInfoCompat root,
       @Nullable List<AccessibilityNodeInfoCompat> systemRoots,
@@ -151,6 +157,15 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
       int rawY) {
     AccessibilityNodeInfoCompat overlay =
         OverlayTouchTargetResolver.findVisibleObscuringOverlay(root);
+    return tryStartVirtualOverlayExploration(root, overlay, systemRoots, rawX, rawY);
+  }
+
+  public boolean tryStartVirtualOverlayExploration(
+      @Nullable AccessibilityNodeInfoCompat root,
+      @Nullable AccessibilityNodeInfoCompat overlay,
+      @Nullable List<AccessibilityNodeInfoCompat> systemRoots,
+      int rawX,
+      int rawY) {
     if (overlay == null || root == null) {
       return false;
     }
