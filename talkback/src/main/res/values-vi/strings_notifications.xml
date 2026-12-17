@@ -644,4 +644,10 @@
         <item>mật khẩu</item>
         <item>số dư</item>
     </string-array>
+    <string name="countdown_ringing_title">Báo thức đang reo</string>
+    <string name="countdown_ringing_cancel">Hủy</string>
+    <string name="countdown_ringing_snooze">Báo lại</string>
+    <string name="countdown_ringing_snooze_minutes">Báo lại %1$d phút</string>
+    <string name="countdown_ringing_notification_access">Cho phép thông báo báo thức nổi</string>
+    <string name="countdown_ringing_fullscreen_access">Cho phép báo thức toàn màn hình</string>
 </resources>

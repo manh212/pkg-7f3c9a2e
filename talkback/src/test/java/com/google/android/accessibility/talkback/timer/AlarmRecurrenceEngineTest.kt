@@ -2,11 +2,18 @@
 package com.google.android.accessibility.talkback.timer
 
 import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
 import android.view.KeyEvent
-import androidx.appcompat.app.AlertDialog
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.FrameLayout
+import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.notifications.AlarmClockIntents
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Mode
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Request
@@ -17,12 +24,12 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
-import org.robolectric.shadows.ShadowDialog
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -31,6 +38,7 @@ class AlarmRecurrenceEngineTest {
   private val context: Context = RuntimeEnvironment.getApplication()
   private val prefs = SharedPreferencesUtils.getSharedPreferences(context)
   private val manager = context.getSystemService(AlarmManager::class.java)
+  private val notifications = context.getSystemService(NotificationManager::class.java)
   private var sounds = 0
   private val said = mutableListOf<String>()
   private val engine = CountdownAlarmEngine(context, { text, _ -> said += text.toString() }) { sounds++ }
@@ -58,6 +66,7 @@ class AlarmRecurrenceEngineTest {
   @Before fun setup() {
     prefs.edit().clear().commit()
     ShadowAlarmManager.setCanScheduleExactAlarms(true)
+    shadowOf(notifications).setNotificationsEnabled(true)
     engine.start()
   }
 
@@ -95,16 +104,46 @@ class AlarmRecurrenceEngineTest {
     return CountdownAlarm.alarms(context).single { it.name == name }.id
   }
 
-  @Test fun finishedOneTimeAlarm_snoozesFromDisplayedMenuAndRingsOnceForEachPreset() {
+  private fun ringingNotification(): Notification =
+    notifications.activeNotifications.single { it.id == RingingAlarmUi.NOTIFICATION_ID }.notification
+
+  private fun openAlarm(intent: PendingIntent) =
+    Robolectric.buildActivity(RingingAlarmActivity::class.java, shadowOf(intent).savedIntent)
+      .also { it.get().setTheme(R.style.TalkBackSettings) }
+      .setup()
+
+  private fun RingingAlarmActivity.actionButton(index: Int): Button {
+    val content = findViewById<FrameLayout>(android.R.id.content)
+    val scroller = content.getChildAt(0) as ScrollView
+    val column = scroller.getChildAt(0) as LinearLayout
+    return column.getChildAt(index + 1) as Button
+  }
+
+  @Test fun finishedOneTimeAlarm_snoozesFromFullScreenAndRingsOnceForEachPreset() {
     for ((row, minutes) in listOf(5, 10, 15).withIndex()) {
       val start = sounds
       val original = addOne("One time")
       dueNow(original)
       assertEquals(start + 1, sounds)
       assertTrue(CountdownAlarm.alarms(context).isEmpty())
-      val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+      val notification = ringingNotification()
+      assertEquals(Notification.CATEGORY_ALARM, notification.category)
+      assertEquals(notification.contentIntent, notification.fullScreenIntent)
+      assertEquals(notification.contentIntent, notification.actions[1].actionIntent)
+      assertEquals("Hủy", notification.actions[0].title.toString())
+      assertEquals("Báo lại", notification.actions[1].title.toString())
+      assertEquals(NotificationManager.IMPORTANCE_HIGH,
+        notifications.getNotificationChannel(notification.channelId).importance)
+      assertNull(notifications.getNotificationChannel(notification.channelId).sound)
+      val screen = openAlarm(notification.fullScreenIntent)
+      assertEquals("Hủy", screen.get().actionButton(0).text.toString())
+      val action = screen.get().actionButton(row + 1)
+      assertEquals("Báo lại $minutes phút", action.text.toString())
       val before = System.currentTimeMillis()
-      dialog.listView.performItemClick(dialog.listView.getChildAt(row + 1), row + 1, row.toLong())
+      action.performClick()
+      assertTrue(screen.get().isFinishing)
+      screen.destroy()
+      assertTrue(notifications.activeNotifications.isEmpty())
       val followUp = CountdownAlarm.alarms(context).single()
       assertEquals("One time", followUp.name)
       assertNotEquals(original, followUp.id)
@@ -118,24 +157,60 @@ class AlarmRecurrenceEngineTest {
       assertEquals(start + 2, sounds)
       assertTrue(CountdownAlarm.alarms(context).isEmpty())
       assertNull(manager.nextAlarmClock)
-      val followUpDialog = ShadowDialog.getLatestDialog() as AlertDialog
-      followUpDialog.listView.performItemClick(followUpDialog.listView.getChildAt(0), 0, 0L)
+      val followUpScreen = openAlarm(ringingNotification().contentIntent)
+      followUpScreen.get().actionButton(0).performClick()
+      assertTrue(followUpScreen.get().isFinishing)
+      followUpScreen.destroy()
     }
   }
 
   @Test fun volumeUpSnoozesAfterLastVolumeBurstAndBackStopsTheDisplayedAlarm() {
     dueNow(addOne("Volume", ascendingVolume = true))
     assertEquals(1, sounds)
-    val first = ShadowDialog.getLatestDialog() as AlertDialog
-    first.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP))
+    val first = openAlarm(ringingNotification().contentIntent)
+    first.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP))
+    assertTrue(first.get().isFinishing)
+    first.destroy()
     val snoozed = CountdownAlarm.alarms(context).single()
     assertEquals(300_000L, snoozed.durationMillis)
     assertTrue(snoozed.ascendingVolume)
     dueNow(snoozed.id)
-    val second = ShadowDialog.getLatestDialog() as AlertDialog
-    second.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
-    assertFalse(second.isShowing)
+    val second = openAlarm(ringingNotification().contentIntent)
+    second.get().onBackPressedDispatcher.onBackPressed()
+    assertTrue(second.get().isFinishing)
+    second.destroy()
     assertTrue(CountdownAlarm.alarms(context).isEmpty())
+  }
+
+  @Test fun notificationCancelIsBoundToTheOccurrenceAndPreservesTheNextDailyAlarm() {
+    dueNow(addOne("First"))
+    val staleNotification = ringingNotification()
+    val daily = addOne("Daily", mode = Mode.DAILY)
+    dueNow(daily)
+    val next = CountdownAlarm.alarms(context).single()
+    val notification = ringingNotification()
+    assertNotEquals(staleNotification.contentIntent, notification.contentIntent)
+    staleNotification.actions[0].actionIntent.send()
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(notification.contentIntent, ringingNotification().contentIntent)
+    val staleScreen = openAlarm(staleNotification.contentIntent)
+    assertTrue(staleScreen.get().isFinishing)
+    staleScreen.destroy()
+    val currentScreen = openAlarm(notification.contentIntent)
+    notification.actions[0].actionIntent.send()
+    shadowOf(Looper.getMainLooper()).idle()
+    assertTrue(currentScreen.get().isFinishing)
+    currentScreen.destroy()
+    assertEquals(next, CountdownAlarm.alarms(context).single())
+  }
+
+  @Test fun blockingNotificationsDoesNotSilenceTheAlarm() {
+    shadowOf(notifications).setNotificationsEnabled(false)
+    dueNow(addOne("Blocked"))
+    assertEquals(1, sounds)
+    assertTrue(notifications.activeNotifications.isEmpty())
+    assertEquals(R.string.countdown_ringing_notification_access,
+      RingingAlarmUi.missingAccess(context)?.first)
   }
 
   @Test fun oneShotDoesNotStopOlderLoop_staleAndRepeatedActionsAreIgnored() {

@@ -19,8 +19,6 @@ package com.google.android.accessibility.talkback.timer
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.view.ContextThemeWrapper
-import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -136,40 +134,6 @@ object CountdownAlarmDialogs {
         WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
     )
     return dialog
-  }
-
-  internal fun showRinging(
-    context: Context,
-    entry: Entry,
-    onAction: (Int?) -> Unit,
-  ): (() -> Unit)? {
-    val options = arrayOf("Dừng", "Báo lại 5 phút", "Báo lại 10 phút", "Báo lại 15 phút")
-    val delays = arrayOf(null, 5, 10, 15)
-    val dialog =
-      AlertDialog.Builder(ContextThemeWrapper(context, R.style.TalkbackBaseTheme))
-        .setTitle(AlarmLabels.title(context, entry))
-        .setCancelable(false)
-        .setItems(options, null)
-        .create()
-    dialog.setOnKeyListener { _, keyCode, event ->
-      when (keyCode) {
-        KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_BACK -> {
-          if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            onAction(if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) 5 else null)
-          }
-          true
-        }
-        else -> false
-      }
-    }
-    return runCatching {
-      showOverlay(dialog)
-      dialog.listView.setOnItemClickListener { _, _, position, _ -> onAction(delays[position]) }
-      val close: () -> Unit = {
-        runCatching { dialog.dismiss() }
-      }
-      close
-    }.getOrNull()
   }
 
   @JvmStatic

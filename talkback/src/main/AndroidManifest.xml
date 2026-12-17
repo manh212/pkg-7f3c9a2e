@@ -228,6 +228,16 @@
         android:localeConfig="@xml/locales_config">
         <!-- Gemini 3.5 live internal audio: Activity obtains system capture consent. -->
         <activity
+            android:name="com.google.android.accessibility.talkback.timer.RingingAlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="${applicationId}.meridian_ringing_alarm"
+            android:theme="@style/TalkBackSettings" />
+        <receiver
+            android:name="com.google.android.accessibility.talkback.timer.RingingAlarmActionReceiver"
+            android:exported="false" />
+        <activity
             android:name="com.google.android.accessibility.talkback.timer.CountdownAlarmDialogActivity"
             android:exported="false"
             android:excludeFromRecents="true"

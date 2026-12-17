@@ -97,7 +97,7 @@ class CountdownAlarmEngine(
   private var savedAlarmVolume: Int? = null
 
   internal var showAlarmActions: (Context, Entry, (Int?) -> Unit) -> (() -> Unit)? =
-    CountdownAlarmDialogs::showRinging
+    RingingAlarmUi::show
 
   private val repeatStep = Runnable { ringStep() }
 

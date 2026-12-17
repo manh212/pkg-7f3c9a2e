@@ -243,6 +243,7 @@ class CountdownAlarmSettingsFragment :
     super.onPause()
   }
   private var runningCategory: PreferenceCategory? = null
+  private var accessRow: Preference? = null
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     super.onCreatePreferences(savedInstanceState, rootKey)
@@ -261,12 +262,33 @@ class CountdownAlarmSettingsFragment :
       }
     preferenceScreen.addPreference(category)
     runningCategory = category
+    accessRow = Preference(requireContext()).apply {
+      isPersistent = false
+      isIconSpaceReserved = false
+      order = -101
+      preferenceScreen.addPreference(this)
+    }
+    refreshRingingAccess()
     showRunningAlarms()
   }
 
   override fun onResume() {
     super.onResume()
+    refreshRingingAccess()
     showRunningAlarms()
+  }
+
+  private fun refreshRingingAccess() {
+    val row = accessRow ?: return
+    val access = RingingAlarmUi.missingAccess(requireContext())
+    row.isVisible = access != null
+    if (access != null) {
+      row.title = getString(access.first)
+      row.setOnPreferenceClickListener {
+        runCatching { startActivity(access.second) }
+        true
+      }
+    }
   }
 
   /** Lists the alarms still to fire; choosing one offers to cancel it. */
