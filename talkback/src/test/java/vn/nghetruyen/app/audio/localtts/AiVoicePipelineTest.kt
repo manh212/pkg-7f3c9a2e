@@ -68,10 +68,9 @@ class AiVoicePipelineTest {
             assertEquals("Giọng nam", voices.getJSONObject(1).getString("name"))
         }
 
-        // Verify Drive manifest URL resolution for each model
-        assertTrue(
-            RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_LOW_ID)
-                .contains("1tEUTwIL-TJ2kytiXXbImw7g71KGf2z1C"),
+        assertEquals(
+            "https://github.com/manh212/meridian-data/releases/download/vieneu-int4-cb8-r5/manifest.json",
+            RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_LOW_ID),
         )
         assertTrue(
             RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_MEDIUM_ID)
@@ -81,6 +80,25 @@ class AiVoicePipelineTest {
             RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_HIGH_ID)
                 .contains("1DKLkT5zjOkVU7zZSOUQ7kOFL5vXHBOCf"),
         )
+    }
+
+    @Test
+    fun lowTierR5AcceptsEightGeneratedCodebooksAndTenReferenceFrames() {
+        TurboFrameState.validatePolicy(8, 10)
+        TurboFrameState.validatePolicy(14, 16)
+        TurboFrameState.validatePolicy(16, 16)
+        assertTrue(runCatching { TurboFrameState.validatePolicy(14, 10) }.isFailure)
+        assertTrue(runCatching { TurboFrameState.validatePolicy(8, 9) }.isFailure)
+        val codes = IntArray(16) { if (it < 8) it else 1024 }
+        val histories = Array(16) { IntArray(1024) }
+        val queues = Array(16) { java.util.ArrayDeque<Int>() }
+        TurboFrameState.update(codes, histories, queues, 1024, 8)
+        for (i in codes.indices) {
+            assertEquals(if (i < 8) 1 else 0, histories[i].sum())
+            assertEquals(if (i < 8) 1 else 0, queues[i].size)
+        }
+        codes[8] = 0
+        assertTrue(runCatching { TurboFrameState.update(codes, histories, queues, 1024, 8) }.isFailure)
     }
 
     @Test

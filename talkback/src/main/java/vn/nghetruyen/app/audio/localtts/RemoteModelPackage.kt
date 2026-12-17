@@ -59,9 +59,9 @@ internal object RemoteModelPackage {
                 val next = URI(current).resolve(location).toString(); c.disconnect()
                 current = if (allowLocalHttp && next.startsWith("http://127.0.0.1:")) next else downloadUrl(next)
             } else {
-                if (code != 200 && code != 206) { c.disconnect(); error("Không tải được mô hình (HTTP $code); kiểm tra quyền tải Drive.") }
+                if (code != 200 && code != 206) { c.disconnect(); error("Không tải được dữ liệu giọng nói (HTTP $code).") }
                 if (c.contentType.orEmpty().contains("text/html", true)) {
-                    c.disconnect(); error("Drive trả trang đăng nhập/xác nhận; tệp cần quyền đọc và tải qua liên kết.")
+                    c.disconnect(); error("Máy chủ trả về trang web thay vì tệp giọng nói.")
                 }
                 return c
             }
