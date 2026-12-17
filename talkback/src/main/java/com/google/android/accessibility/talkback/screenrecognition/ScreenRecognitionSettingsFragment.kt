@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.os.Bundle
 import androidx.preference.ListPreference
 import androidx.preference.Preference
+import androidx.preference.SwitchPreferenceCompat
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
 import com.google.android.accessibility.talkback.recognition.DescriptionTarget
@@ -13,8 +14,16 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 
 class ScreenRecognitionSettingsFragment : TalkbackBaseFragment(R.xml.screen_recognition_preferences) {
   private var descriptionDialog: AlertDialog? = null
+  private var microphone: SwitchPreferenceCompat? = null
+
+  override fun onStart() {
+    super.onStart()
+    microphone?.isChecked = ScreenAssistant.micEnabled
+    ScreenAssistant.onMicChanged = { microphone?.isChecked = it }
+  }
 
   override fun onStop() {
+    ScreenAssistant.onMicChanged = null
     descriptionDialog?.dismiss()
     descriptionDialog = null
     super.onStop()
@@ -24,8 +33,18 @@ class ScreenRecognitionSettingsFragment : TalkbackBaseFragment(R.xml.screen_reco
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     super.onCreatePreferences(savedInstanceState, rootKey)
+    microphone = findPreference<SwitchPreferenceCompat>("pref_screen_assistant_mic")?.apply {
+      setOnPreferenceChangeListener { _, value ->
+        if (ScreenAssistant.running) {
+          ScreenAssistant.changeMic(value == true)
+          ScreenAssistant.micEnabled == (value == true)
+        } else true
+      }
+    }
     findPreference<Preference>("pref_screen_assistant")?.setOnPreferenceClickListener {
-      ScreenAssistant.toggle(requireContext())
+      val selected = microphone?.isChecked == true
+      microphone?.isChecked = false
+      ScreenAssistant.toggle(requireContext(), selected)
       true
     }
     findPreference<Preference>("pref_screen_assistant_settings")?.setOnPreferenceClickListener {

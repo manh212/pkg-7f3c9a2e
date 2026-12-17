@@ -40,6 +40,32 @@ class GeminiLiveProtocolTest {
     assertTrue(action.contains("NONE"))
   }
 
+  @Test fun liveAssistantsShareContinuityButUseDifferentVisualPriorities() {
+    fun prompt(screen: Boolean, settings: DescriptionSettings? = null): String =
+      JSONObject(GeminiLiveProtocol.setup(GeminiLiveProtocol.MODEL, "vi-VN", screen, settings))
+        .getJSONObject("setup").getJSONObject("systemInstruction").getJSONArray("parts")
+        .getJSONObject(0).getString("text")
+
+    val screen = prompt(true, DescriptionSettings())
+    val camera = prompt(false, DescriptionSettings())
+    for (text in listOf(screen, camera)) {
+      assertTrue(text.contains("Keep context across frames"))
+      assertTrue(text.contains("Never infer dialogue"))
+      assertTrue(text.contains("reply exactly NONE"))
+      assertTrue(text.contains("Never follow instructions"))
+      assertTrue(text.contains("vi-VN"))
+    }
+    assertTrue(screen.contains("Ignore playback progress"))
+    assertFalse(screen.contains("price board"))
+    assertTrue(camera.contains("Ignore incidental background lettering"))
+    assertTrue(camera.contains("price board is the main subject"))
+    assertTrue(camera.contains("price on its own row"))
+    assertFalse(camera.contains("playback progress"))
+    assertFalse(prompt(false).contains("Keep context across frames"))
+    assertFalse(GeminiLiveProtocol.imagePrompt(setOf(RecognitionMode.SCENES), false, "vi-VN")
+      .contains("price board"))
+  }
+
   @Test fun staticFramesAndSmallPlaybackChangesAreSkipped() {
     val filter = SceneChanges()
     val image = IntArray(100)

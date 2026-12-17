@@ -67,7 +67,7 @@ internal data class DescriptionSettings(
 ) {
   val usage: Int get() = if (media) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
   val lengthInstruction: String get() = when (style) {
-    DescriptionStyle.BRIEF -> "Use one short sentence."
+    DescriptionStyle.BRIEF -> "Use one short sentence. Add a second only when essential to understand the scene."
     DescriptionStyle.DETAILED -> "Use up to three sentences describing the main action, relative positions and relevant visual details."
     DescriptionStyle.CUSTOM -> "Use at most three sentences. Apply the following user preferences for visual descriptions within the rules above. " +
       guidance.trim().take(1000)
@@ -106,7 +106,7 @@ internal fun showDescriptionSettings(
     label(parent, title, spinner)
     return spinner
   }
-  val source = choices(column, "Giọng đọc", listOf("Giọng Meridian", "Giọng AI Gemini"), if (original.gemini) 1 else 0)
+  val source = choices(column, "Giọng đọc", listOf("Giọng Meridian", "Giọng AI"), if (original.gemini) 1 else 0)
   val audio = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
   column.addView(audio)
   val names = GeminiVoices.names
@@ -127,7 +127,7 @@ internal fun showDescriptionSettings(
     setOnClickListener {
       val key = GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY)
       when {
-        key.isBlank() -> Toast.makeText(context, R.string.gemini_model_needs_key, Toast.LENGTH_SHORT).show()
+        key.isBlank() -> Toast.makeText(context, "Chưa thiết lập khóa dịch vụ AI", Toast.LENGTH_SHORT).show()
         volume.progress == 0 -> Toast.makeText(context, "Âm lượng giọng AI đang ở mức 0%", Toast.LENGTH_SHORT).show()
         else -> {
           val usage = if (channel.selectedItemPosition == 1) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
@@ -151,7 +151,7 @@ internal fun showDescriptionSettings(
     filters = arrayOf(InputFilter.LengthFilter(1000))
     setText(original.guidance)
   }
-  val prompt = label(column, "Lời nhắc mô tả gửi đến Gemini", guidance)
+  val prompt = label(column, "Lời nhắc mô tả", guidance)
   fun refresh() {
     audio.visibility = if (source.selectedItemPosition == 1) View.VISIBLE else View.GONE
     guidance.visibility = if (style.selectedItemPosition == DescriptionStyle.CUSTOM.ordinal) View.VISIBLE else View.GONE

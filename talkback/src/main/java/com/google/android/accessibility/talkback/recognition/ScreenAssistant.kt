@@ -3,6 +3,8 @@ package com.google.android.accessibility.talkback.recognition
 import android.app.AlertDialog
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.Intent
+import android.widget.CheckBox
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
@@ -63,12 +65,65 @@ internal object ScreenAssistant {
   private var active: Session? = null
   private var consent: AlertDialog? = null
 
+  private var nextToken = 0
+  private var micToken = 0
+  private var connectingMic = false
+  private val micHandler = Handler(Looper.getMainLooper())
+  var onMicChanged: ((Boolean) -> Unit)? = null
+  val running: Boolean get() = active != null
+  val micEnabled: Boolean get() = micToken != 0
+
+  fun accepts(token: Int): Boolean = token != 0 && micToken == token && active != null
+
+  fun changeMic(enabled: Boolean) {
+    val session = active ?: return
+    if (enabled == micEnabled) return
+    session.suspendCapture()
+    if (enabled) {
+      connectingMic = true
+      micToken = ++nextToken
+      val pendingToken = micToken
+      micHandler.postDelayed({ if (connectingMic) micUnavailable(pendingToken) }, 60000)
+      onMicChanged?.invoke(true)
+      try {
+        session.service.startActivity(Intent(session.service, ScreenMicrophoneActivity::class.java)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("token", micToken))
+      } catch (_: RuntimeException) { micUnavailable(micToken) }
+    } else {
+      releaseMic(session.service)
+      session.connect(false)
+    }
+  }
+
+  fun micReady(token: Int) {
+    if (!accepts(token) || !connectingMic) return
+    connectingMic = false
+    micHandler.removeCallbacksAndMessages(null)
+    active?.connect(true)
+  }
+
+  fun micUnavailable(token: Int) {
+    if (!accepts(token)) return
+    changeMic(false)
+    LiveRecognition.speak("Micro đã tắt. Trợ lý vẫn mô tả màn hình.", false)
+  }
+
+  private fun releaseMic(context: Context) {
+    val started = micEnabled
+    micToken = 0
+    micHandler.removeCallbacksAndMessages(null)
+    connectingMic = false
+    onMicChanged?.invoke(false)
+    if (started) context.stopService(Intent(context, ScreenMicrophoneService::class.java))
+  }
+
   @JvmStatic fun stop() {
     consent?.dismiss()
     consent = null
     val current = active ?: return
     active = null
     current.close()
+    releaseMic(current.service)
   }
 
   fun stopForSettings(context: Context) {
@@ -77,7 +132,7 @@ internal object ScreenAssistant {
     if (running) Toast.makeText(context, "Đã dừng mô tả màn hình. Dùng lại lệnh để bắt đầu sau khi cài đặt.", Toast.LENGTH_LONG).show()
   }
 
-  fun toggle(context: Context) {
+  @JvmOverloads fun toggle(context: Context, withMicrophone: Boolean = false) {
     if (active != null || consent != null) {
       stop()
       LiveRecognition.speak("Đã dừng trợ lý mô tả màn hình", false)
@@ -95,19 +150,25 @@ internal object ScreenAssistant {
     }
     val key = GeminiApiKey.effectiveKey(SharedPreferencesUtils.getSharedPreferences(service), BuildConfig.GEMINI_API_KEY)
     if (key.isBlank()) {
-      LiveRecognition.speak(service.getString(R.string.gemini_model_needs_key), false)
+      LiveRecognition.speak("Chưa thiết lập khóa dịch vụ AI", false)
       return
+    }
+    val mic = CheckBox(android.view.ContextThemeWrapper(service, android.R.style.Theme_DeviceDefault_Dialog_Alert)).apply {
+      text = "Bật micro cho trợ lý màn hình"
+      isChecked = withMicrophone
+      isSaveEnabled = false
     }
     val dialog = AlertDialog.Builder(service, android.R.style.Theme_DeviceDefault_Dialog_Alert)
       .setTitle("Trợ lý mô tả màn hình")
-      .setMessage("Meridian sẽ gửi ảnh màn hình khi cảnh thay đổi đến Gemini, kể cả khi chuyển ứng dụng. Không thu micro. Dùng lại lệnh này để dừng trước khi mở nội dung riêng tư.")
+      .setMessage("Meridian gửi hình ảnh màn hình đến Google, kể cả khi chuyển ứng dụng. Chỉ gửi âm thanh khi bạn bật micro. Dùng lại lệnh này để dừng trước khi mở nội dung riêng tư.")
+      .setView(mic)
       .setNegativeButton(android.R.string.cancel, null)
       .setPositiveButton("Bắt đầu") { _, _ ->
         if (TalkBackService.getInstance() === service && active == null && MeridianReaderGate.isEnabled(service)) {
           LiveRecognition.stopCameraAssistant()
-          val session = Session(service)
+          val session = Session(service, key)
           active = session
-          session.start(key)
+          session.start(mic.isChecked)
         }
       }.create()
     dialog.window?.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
@@ -121,31 +182,68 @@ internal object ScreenAssistant {
     }
   }
 
-  private class Session(val service: TalkBackService) {
+  private class Session(val service: TalkBackService, val key: String) {
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-    private val changes = SceneChanges()
-    private val output = DescriptionOutput(service,
-      DescriptionTarget.SCREEN.load(SharedPreferencesUtils.getSharedPreferences(service)))
+    @Volatile private var changes = SceneChanges()
+    private var output: DescriptionOutput? = null
     private val announcements = RecognitionAnnouncements()
-    private var client: GeminiLiveSession? = null
+    private var client: FrameDescriber? = null
+    private var epoch = 0
+    private var lastAllowed = -500L
     private var capturing = false
     private var failures = 0
     private var started = 0L
     private var pending: Pair<String, Long>? = null
     private val tick = Runnable { poll() }
 
-    fun start(key: String) {
-      client = GeminiLiveSession(key, "vi-VN",
-        onReady = {
-          if (active === this) LiveRecognition.speak("Đã bật trợ lý mô tả màn hình", false)
-        },
-        onResult = { text ->
-          if (active === this && allowed()) pending = text to SystemClock.elapsedRealtime()
-        },
-        onFailure = { if (active === this) fail(service.getString(it)) },
-        screen = true, output = output)
+    fun start(withMicrophone: Boolean) {
+      if (withMicrophone) changeMic(true) else connect(false)
       handler.postDelayed(tick, 800)
+    }
+
+    fun suspendCapture() {
+      epoch++
+      pending = null
+      client?.close()
+      client = null
+      output = null
+      capturing = false
+      service.speechController?.stopUtteranceGroup(SpeechController.UTTERANCE_GROUP_LIVE_RECOGNITION)
+    }
+
+    fun connect(microphone: Boolean) {
+      if (active !== this || !allowed()) { stop(); return }
+      changes = SceneChanges()
+      announcements.clear()
+      val voice = DescriptionOutput(service, DescriptionTarget.SCREEN.load(SharedPreferencesUtils.getSharedPreferences(service)))
+      output = voice
+      val current = epoch
+      val ready: () -> Unit = {
+        if (active === this && current == epoch) {
+          LiveRecognition.speak(if (microphone) "Đã bật micro cho trợ lý màn hình" else "Đã bật trợ lý mô tả màn hình", false)
+        }
+      }
+      val result: (String) -> Unit = { text ->
+        if (active === this && current == epoch && allowed() && text.isNotBlank() &&
+            !text.trim().trimEnd('.', '!', '?').equals("NONE", true)) pending = text to SystemClock.elapsedRealtime()
+      }
+      client = if (microphone) {
+        val token = micToken
+        VisualConversation(service, key, screen = true, output = voice, microphone = true,
+          allowed = {
+            val now = SystemClock.elapsedRealtime()
+            active === this && current == epoch && accepts(token) &&
+              (now - lastAllowed < 150L || allowed().also { if (it) lastAllowed = now })
+          },
+          onReady = ready, onText = { if (!voice.settings.gemini) result(it) },
+          onMicrophoneError = { micUnavailable(token) },
+          onError = { message -> if (accepts(token)) fail(message) })
+      } else {
+        GeminiLiveSession(key, "vi-VN", onReady = ready, onResult = result,
+          onFailure = { if (active === this && current == epoch) fail("Không thể tiếp tục mô tả màn hình") },
+          screen = true, output = voice)
+      }
     }
 
     private fun passwordFocused(type: Int): Boolean {
@@ -173,18 +271,20 @@ internal object ScreenAssistant {
       handler.postDelayed(tick, 500)
       pending?.let { (text, time) ->
         if (now - time > 5000) pending = null
-        else if (!output.playing && service.speechController?.isSpeaking != true) {
+        else if (output?.playing != true && service.speechController?.isSpeaking != true) {
           pending = null
-          if (announcements.shouldSpeak("screen", text, now)) output.speak(text)
+          if (micEnabled || announcements.shouldSpeak("screen", text, now)) output?.speak(text)
         }
       }
       if (capturing || now - started < 1000 || client?.canRequest() != true) return
       started = now
       capturing = true
+      val captureEpoch = epoch
       try {
         ScreenshotCapture.takeScreenshot(service, object : CaptureListener {
           override fun onScreenCaptureFinished(bitmap: Bitmap?, isFormatSupported: Boolean) {
             handler.post {
+              if (captureEpoch != epoch) { bitmap?.recycle(); return@post }
               if (active !== this@Session || !isFormatSupported || bitmap == null) {
                 bitmap?.recycle()
                 if (active === this@Session) captureFailed()
@@ -199,26 +299,29 @@ internal object ScreenAssistant {
     }
 
     private fun encode(bitmap: Bitmap) {
+      val captureEpoch = epoch
+      val filter = changes
+      val continuous = micEnabled
       worker.execute {
         try {
           val size = maxOf(bitmap.width, bitmap.height)
           val image = if (size > 960) Bitmap.createScaledBitmap(bitmap,
             (bitmap.width * 960 / size).coerceAtLeast(1), (bitmap.height * 960 / size).coerceAtLeast(1), true) else bitmap
           val jpeg = try {
-            if (!changes.accept(image)) null else ByteArrayOutputStream().use {
+            if (!continuous && !filter.accept(image)) null else ByteArrayOutputStream().use {
               check(image.compress(Bitmap.CompressFormat.JPEG, 76, it))
               Base64.encodeToString(it.toByteArray(), Base64.NO_WRAP)
             }
           } finally { if (image !== bitmap) image.recycle() }
           handler.post {
-            if (active !== this) return@post
+            if (active !== this || captureEpoch != epoch) return@post
             capturing = false
             failures = 0
             if (!allowed()) { stop(); return@post }
             if (jpeg != null) client?.describe(jpeg, setOf(RecognitionMode.SCENES), false)
           }
         } catch (_: RuntimeException) {
-          handler.post { if (active === this) captureFailed() }
+          handler.post { if (active === this && captureEpoch == epoch) captureFailed() }
         } finally { bitmap.recycle() }
       }
     }

@@ -142,6 +142,25 @@ class LiveRecognitionActivity : ComponentActivity() {
   private var dialogOpen = false
   private var descriptionDialog: AlertDialog? = null
   private var descriptionOutput: DescriptionOutput? = null
+  private var cameraMic: CheckBox? = null
+  private var micPermissionPending = false
+  private var resumeCameraAfterPermission = false
+  private var armOnResume = false
+  private var micDialog: AlertDialog? = null
+  private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    if (!micPermissionPending) return@registerForActivityResult
+    micPermissionPending = false
+    val restart = resumeCameraAfterPermission
+    resumeCameraAfterPermission = false
+    if (!granted) report("Chưa cấp quyền micro. Trợ lý vẫn có thể mô tả hình ảnh.")
+    if (resumed) {
+      changeCameraMic(granted)
+      if (restart && RecognitionMode.CAMERA_ASSISTANT !in enabled) toggle(RecognitionMode.CAMERA_ASSISTANT)
+    } else {
+      armOnResume = granted
+      if (restart) initialMode = RecognitionMode.CAMERA_ASSISTANT
+    }
+  }
   private var pendingPermission: RecognitionMode? = null
   private var initialMode: RecognitionMode? = null
   private var stopWatching: Runnable? = null
@@ -157,6 +176,9 @@ class LiveRecognitionActivity : ComponentActivity() {
     if (stopWatching == null) {
       stopWatching = MeridianReaderGate.watch(this) {
         if (!isDestroyed && !isFinishing) {
+          micPermissionPending = false
+          resumeCameraAfterPermission = false
+          armOnResume = false
           pendingPermission = null
           pendingPhotoStorage = false
           pendingFlashPermission = false
@@ -190,7 +212,12 @@ class LiveRecognitionActivity : ComponentActivity() {
     val flashRequested = pendingFlashPermission
     pendingPermission = null
     pendingFlashPermission = false
+    if (!granted) armOnResume = false
     if (granted && mode != null) {
+      if (resumed && armOnResume) {
+        cameraMic?.isChecked = true
+        armOnResume = false
+      }
       if (resumed) toggle(mode) else initialMode = mode
     } else if (granted && flashRequested) {
       if (resumed) toggleFlash() else flashAfterResume = true
@@ -271,6 +298,20 @@ class LiveRecognitionActivity : ComponentActivity() {
       switches[mode] = button
       column.addView(button)
       if (mode == RecognitionMode.CAMERA_ASSISTANT) {
+        val microphone = CheckBox(this).apply {
+          text = "Bật micro cho trợ lý camera"
+          textSize = 20f
+          minHeight = (48 * density).toInt()
+          isSaveEnabled = false
+          setOnClickListener {
+            if (isChecked) {
+              isChecked = false
+              askCameraMic()
+            } else changeCameraMic(false)
+          }
+        }
+        cameraMic = microphone
+        column.addView(microphone)
         column.addView(Button(this).apply {
           setText(DescriptionTarget.CAMERA.title)
           textSize = 20f
@@ -336,6 +377,10 @@ class LiveRecognitionActivity : ComponentActivity() {
     } else if (enabled.isEmpty() && !flashOn) {
       status.setText(R.string.live_recognition_camera_off)
     }
+    if (armOnResume && MeridianReaderGate.isEnabled(this)) {
+      cameraMic?.isChecked = true
+      armOnResume = false
+    }
     initialMode?.let { initialMode = null; toggle(it) }
     if (flashAfterResume) {
       flashAfterResume = false
@@ -365,7 +410,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   internal fun canUseRotor(): Boolean = resumed && !dialogOpen && pendingPermission == null &&
-    !pendingFlashPermission && !pendingPhotoStorage
+    !pendingFlashPermission && !pendingPhotoStorage && !micPermissionPending
 
   internal fun isEnabled(mode: RecognitionMode): Boolean = when (mode) {
     RecognitionMode.TEXT -> activeTextDialog != null
@@ -379,6 +424,30 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   internal fun isFlashEnabled(): Boolean = flashOn
+
+  private fun changeCameraMic(enabled: Boolean) {
+    cameraMic?.isChecked = enabled
+    (describer as? VisualConversation)?.setMicrophone(enabled)
+  }
+
+  private fun askCameraMic() {
+    if (!canUseRotor() || !MeridianReaderGate.check(this)) return
+    dialogOpen = true
+    micDialog = AlertDialog.Builder(this)
+      .setTitle("Bật micro cho trợ lý camera?")
+      .setMessage("Khi trợ lý chạy, âm thanh từ micro và hình ảnh camera sẽ được gửi đến Google. Bạn có thể hỏi khi trợ lý đang nói. Bỏ chọn micro để ngừng thu.")
+      .setNegativeButton(android.R.string.cancel, null)
+      .setPositiveButton("Bật micro") { _, _ ->
+        if (!resumed || !MeridianReaderGate.isEnabled(this)) return@setPositiveButton
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+          changeCameraMic(true)
+        } else {
+          micPermissionPending = true
+          resumeCameraAfterPermission = RecognitionMode.CAMERA_ASSISTANT in enabled
+          micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+      }.setOnDismissListener { micDialog = null; dialogOpen = false }.show()
+  }
 
   private fun openDescriptionSettings() {
     if (!canUseRotor()) return
@@ -395,6 +464,8 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun dismissAllDialogs() {
+    micDialog?.dismiss()
+    micDialog = null
     descriptionDialog?.dismiss()
     descriptionDialog = null
     activeTextDialog?.dismiss()
@@ -502,6 +573,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     if (mode.usesCamera &&
         checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
       pendingPermission = mode
+      armOnResume = mode == RecognitionMode.CAMERA_ASSISTANT && cameraMic?.isChecked == true
       updateSwitches()
       cameraPermission.launch(Manifest.permission.CAMERA)
       return
@@ -644,28 +716,30 @@ class LiveRecognitionActivity : ComponentActivity() {
       return false
     }
     if (backend == AiBackend.GEMINI && GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY).isBlank()) {
-      report(R.string.gemini_model_needs_key)
+      if (mode == RecognitionMode.CAMERA_ASSISTANT) report("Chưa thiết lập khóa dịch vụ AI")
+      else report(R.string.gemini_model_needs_key)
       return false
     }
     // Nothing leaves the phone with on-device AI.
     if (backend == AiBackend.ON_DEVICE) return true
     val host = if (backend == AiBackend.SERVICE) AiService.host(prefs) else null
     val consent = when {
-      mode == RecognitionMode.CAMERA_ASSISTANT -> "pref_camera_assistant_consent"
+      mode == RecognitionMode.CAMERA_ASSISTANT -> "pref_camera_assistant_consent_v2"
       host == null -> CLOUD_CONSENT_PREF
       else -> SERVICE_CONSENT_PREF + host
     }
     if (prefs.getBoolean(consent, false)) return true
     dialogOpen = true
     AlertDialog.Builder(this)
-      .setTitle(if (host == null) getString(R.string.live_recognition_cloud_title)
+      .setTitle(if (mode == RecognitionMode.CAMERA_ASSISTANT) "Bắt đầu trợ lý mô tả camera?"
+        else if (host == null) getString(R.string.live_recognition_cloud_title)
         else getString(R.string.live_recognition_service_title, host))
       .setMessage(if (mode == RecognitionMode.CAMERA_ASSISTANT)
-        "Trợ lý gửi ảnh camera khi cảnh thay đổi đến Gemini để mô tả bằng tiếng Việt, không thu micro. Rời màn hình này hoặc dùng lại lệnh để dừng."
+        "Trợ lý gửi hình ảnh camera liên tục đến Google để mô tả bằng tiếng Việt. Chỉ thu âm nếu bạn bật micro. Phiên có thể tính phí kể cả lúc im lặng. Rời màn hình này hoặc dùng lại lệnh để dừng."
         else if (host == null) getString(R.string.live_recognition_cloud_message)
         else getString(R.string.live_recognition_service_message, host))
       .setNegativeButton(android.R.string.cancel, null)
-      .setPositiveButton(R.string.live_recognition_send) { _, _ ->
+      .setPositiveButton(if (mode == RecognitionMode.CAMERA_ASSISTANT) "Bắt đầu" else getString(R.string.live_recognition_send)) { _, _ ->
         if (!MeridianReaderGate.check(this)) return@setPositiveButton
         prefs.edit { putBoolean(consent, true) }
         dialogOpen = false
@@ -700,6 +774,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     TalkBackService.getInstance()?.speechController?.stopUtteranceGroup(SpeechController.UTTERANCE_GROUP_LIVE_RECOGNITION)
     describer?.close()
     describer = null
+    if (RecognitionMode.CAMERA_ASSISTANT !in enabled) cameraMic?.isChecked = false
     descriptionOutput = null
     cameraState?.removeObservers(this)
     cameraState = null
@@ -803,13 +878,37 @@ class LiveRecognitionActivity : ComponentActivity() {
     val assistant = RecognitionMode.CAMERA_ASSISTANT in enabled
     return when (val backend = if (assistant) AiBackend.GEMINI else AiBackend.of(this, prefs)) {
       AiBackend.GEMINI -> {
+        if (assistant) {
+          status.text = "Đang kết nối trợ lý camera"
+          val output = DescriptionOutput(this, DescriptionTarget.CAMERA.load(prefs))
+          descriptionOutput = output
+          return VisualConversation(this, GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY),
+            screen = false, output = output, microphone = cameraMic?.isChecked == true,
+            allowed = { generation == token && resumed && !isFinishing && TalkBackService.isServiceActive() &&
+              !PauseController.isPaused() && MeridianReaderGate.isEnabled(this) &&
+              getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
+              getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == false },
+            onReady = { if (generation == token) status.setText(R.string.live_recognition_camera_on) },
+            onText = { text ->
+              if (generation == token) {
+                if (output.settings.gemini) {
+                  status.text = text
+                  RecognitionTaskBridge.publish(this, RecognitionMode.CAMERA_ASSISTANT, text)
+                } else onResult(text)
+              }
+            },
+            onMicrophoneError = {
+              if (generation == token) {
+                changeCameraMic(false)
+                report("Không mở được micro. Trợ lý camera vẫn hoạt động.")
+              }
+            },
+            onError = ::stopAi)
+        }
         status.setText(R.string.live_recognition_connecting)
-        descriptionOutput = if (assistant) DescriptionOutput(this, DescriptionTarget.CAMERA.load(prefs)) else null
         GeminiLiveSession(
           GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY),
-          if (assistant) "vi-VN" else language,
-          assistant = assistant,
-          output = descriptionOutput,
+          language,
           onReady = { if (generation == token) status.setText(R.string.live_recognition_camera_on) },
           onResult = onResult,
           onFailure = { stopAi(getString(it)) },
@@ -859,7 +958,7 @@ class LiveRecognitionActivity : ComponentActivity() {
         val document = RecognitionMode.DOCUMENT_LABEL in enabled && modeReady(RecognitionMode.DOCUMENT_LABEL)
         val fastLocalOnly = (qr || color) && !(document || enabled.any { it.usesAi })
         val captureInterval = if (fastLocalOnly) FAST_FRAME_INTERVAL_MS else FRAME_INTERVAL_MS
-        val changes = if (RecognitionMode.CAMERA_ASSISTANT in enabled) SceneChanges() else null
+        val continuousCamera = RecognitionMode.CAMERA_ASSISTANT in enabled
         var lastFrame = -FRAME_INTERVAL_MS
         newAnalysis.setAnalyzer(worker) { frame ->
           val now = SystemClock.elapsedRealtime()
@@ -876,8 +975,8 @@ class LiveRecognitionActivity : ComponentActivity() {
             val rotation = frame.imageInfo.rotationDegrees
             val bitmap = if (rotation == 0) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height,
               Matrix().apply { postRotate(rotation.toFloat()) }, true).also { raw.recycle() }
-            val jpeg = if (!ai || changes?.accept(bitmap) == false) null else ByteArrayOutputStream().use {
-              bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it)
+            val jpeg = if (!ai) null else ByteArrayOutputStream().use {
+              bitmap.compress(Bitmap.CompressFormat.JPEG, if (continuousCamera) 85 else JPEG_QUALITY, it)
               Base64.encodeToString(it.toByteArray(), Base64.NO_WRAP)
             }
             handler.post { processFrame(bitmap, jpeg, token) }
@@ -1078,7 +1177,9 @@ class LiveRecognitionActivity : ComponentActivity() {
       iterator.remove()
       val age = now - result.second
       if (age <= GeminiLiveSession.MAX_RESULT_AGE_MS &&
-          announcements.shouldSpeak(source, result.first, now, RecognitionAnnouncements.REPEAT_INTERVAL_MS)) {
+          ((source == SOURCE_AI && cameraMic?.isChecked == true && result.first.isNotBlank() &&
+            !result.first.trim().trimEnd('.', '!', '?').equals("NONE", true)) ||
+            announcements.shouldSpeak(source, result.first, now, RecognitionAnnouncements.REPEAT_INTERVAL_MS))) {
         LogUtils.d(TAG, "Speaking %s result, %d ms after it came", source, age)
         status.text = result.first
         val output = descriptionOutput
