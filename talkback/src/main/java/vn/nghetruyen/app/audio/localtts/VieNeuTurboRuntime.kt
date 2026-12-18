@@ -295,10 +295,24 @@ internal class VieNeuTurboRuntime(
         } finally { state?.close() }
     }
 
+    internal var stream: FrameWindow? = null
     internal var isCurrent: (() -> Boolean)? = null
 
     private fun checkCurrent() {
         if (isCurrent?.invoke() == false) throw kotlinx.coroutines.CancellationException("Speech interrupted")
+    }
+
+    private fun decodeFrames(frames: List<IntArray>): FloatArray {
+        val flat = IntArray(frames.size * codebooks) { frames[it / codebooks][it % codebooks] }
+        return run(codec, mapOf("audio_codes" to ints(flat, 1, frames.size.toLong(), codebooks.toLong()),
+            "audio_code_lengths" to ints(intArrayOf(frames.size), 1))) { output ->
+            val tensor = output[0] as OnnxTensor
+            val samples = floatView(tensor)
+            val length = outputInts(output[1] as OnnxTensor)[0]
+            val stride = tensor.info.shape.last().toInt()
+            val channels = tensor.info.shape[1].toInt()
+            FloatArray(length) { i -> (0 until channels).sumOf { c -> samples[c * stride + i].toDouble() }.toFloat() / channels }
+        }
     }
 
     override suspend fun synthesize(text: String, voice: String): FloatArray {
@@ -345,6 +359,18 @@ internal class VieNeuTurboRuntime(
                     checkCurrent()
                     frames += codes
                     if (finished) { ended = true; break }
+                    val window = stream
+                    if (window != null && window.due(frames.size)) {
+                        val partial = try {
+                            decodeFrames(frames)
+                        } catch (_: ai.onnxruntime.OrtException) {
+                            stream = null
+                            null
+                        }
+                        checkCurrent()
+                        if (partial != null) window.offer(partial)
+                        checkCurrent()
+                    }
                     val token = floats(embed(speechStart, codes, anchor), 1, 1, hidden.toLong())
                     val position = longs(longArrayOf((promptLength + index).toLong()), 1, 1)
                     val next = try { infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to token, "position_ids" to position), "vieneu_decode_step") }
@@ -355,16 +381,7 @@ internal class VieNeuTurboRuntime(
                 state?.close()
                 state = null
                 checkCurrent()
-                val flat = IntArray(frames.size * codebooks) { frames[it / codebooks][it % codebooks] }
-                val samples = run(codec, mapOf("audio_codes" to ints(flat, 1, frames.size.toLong(), codebooks.toLong()),
-                    "audio_code_lengths" to ints(intArrayOf(frames.size), 1))) { output ->
-                    val tensor = output[0] as OnnxTensor
-                    val samples = floatView(tensor)
-                    val length = outputInts(output[1] as OnnxTensor)[0]
-                    val stride = tensor.info.shape.last().toInt()
-                    val channels = tensor.info.shape[1].toInt()
-                    FloatArray(length) { i -> (0 until channels).sumOf { c -> samples[c * stride + i].toDouble() }.toFloat() / channels }
-                }
+                val samples = decodeFrames(frames)
                 return GeneratedAudio(samples, frames.size, ended)
             } finally { state?.close() }
         }
@@ -389,5 +406,71 @@ internal class VieNeuTurboRuntime(
         speakerAnchors.clear()
         conditioning.clear()
         super.close()
+    }
+}
+
+internal class FrameWindow(
+    private val rate: Float,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val deliver: (FloatArray) -> Unit,
+) {
+    private val started = clock()
+    private val framesBeforeStart = kotlin.math.ceil(6.0 * rate.coerceAtLeast(1f)).toInt()
+    private var next = framesBeforeStart + 2
+    private var previous: FloatArray? = null
+    private var lastDelivery = started
+    private var leadMs = 0L
+    var sent = 0
+        private set
+
+    fun due(frames: Int): Boolean {
+        if (frames != next) return false
+        if (sent == 0 && clock() - started > framesBeforeStart * 80L * 0.65 / rate) {
+            next = Int.MAX_VALUE
+            return false
+        }
+        return true
+    }
+
+    private fun join(samples: FloatArray) {
+        val before = previous ?: return
+        val overlap = minOf(480, samples.size - sent, before.size - sent)
+        for (i in 0 until overlap) {
+            val mix = i.toFloat() / overlap
+            val index = sent + i
+            samples[index] = before[index] * (1f - mix) + samples[index] * mix
+        }
+    }
+
+    fun offer(samples: FloatArray) {
+        val now = clock()
+        val end = samples.size - 2 * 3840
+        if (end <= sent || (sent == 0 && now - started > end / 48.0 / rate * 0.65)) {
+            next = Int.MAX_VALUE
+            return
+        }
+        val duration = ((end - sent) / 48.0 / rate).toLong()
+        if (sent == 0 && !samples.containsSpeech(end)) {
+            next += framesBeforeStart
+            return
+        }
+        join(samples)
+        deliver(samples.copyOfRange(sent, end))
+        previous = samples
+        sent = end
+        leadMs = (leadMs - (now - lastDelivery)).coerceAtLeast(0L) + duration
+        lastDelivery = now
+        val group = minOf(next - 2, maxOf(framesBeforeStart, (leadMs * rate / 80f).toInt()))
+        next = if (next >= 110) Int.MAX_VALUE else next + group
+    }
+
+    private fun FloatArray.containsSpeech(end: Int): Boolean {
+        for (i in 0 until end) if (kotlin.math.abs(this[i]) > 0.005f) return true
+        return false
+    }
+
+    fun finish(samples: FloatArray) {
+        join(samples)
+        previous = null
     }
 }

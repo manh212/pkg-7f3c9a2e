@@ -12,7 +12,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import vn.nghetruyen.app.audio.localtts.FrameWindow
 import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeBackend
+import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -28,9 +30,116 @@ class ReaderAudioTest {
     assertEquals(1, policy.startup("fast", 1f))
     assertEquals(3, policy.startup("fast", 3f))
     assertEquals(3, policy.startup("slow", 1f))
-    assertEquals(8, policy.capacity("slow", 2f))
-    assertEquals(4, policy.capacity("fast", 1f))
+    assertEquals(5, policy.capacity("slow", 2f))
+    assertEquals(3, policy.capacity("fast", 1f))
     assertEquals(2, policy.startup("updated", 1f))
+    assertEquals(4, policy.capacity("updated", 1f))
+    assertFalse(policy.canStream("fast", 1f, "  Mở   tin nhắn  "))
+    assertTrue(policy.canStream("fast", 1f, "Mở tin nhắn mới"))
+    assertFalse(policy.canStream("fast", 3f, "Mở tin nhắn mới"))
+    assertFalse(policy.canStream("slow", 1f, "Mở tin nhắn mới"))
+  }
+
+  @Test
+  fun progressiveGroupsPreserveSampleOrderAndLeaveTheFinalTailForCompletion() {
+    var now = 0L
+    val output = mutableListOf<FloatArray>()
+    val window = FrameWindow(1f, { now }) { output.add(it) }
+    val original = FloatArray(20 * 3840) { (it % 8192 - 4096) / 8192f }
+    now = 90
+    assertFalse(window.due(7))
+    assertTrue(window.due(8))
+    window.offer(original.copyOf(8 * 3840))
+    assertEquals(6 * 3840, window.sent)
+    now = 180
+    assertTrue(window.due(14))
+    window.offer(original.copyOf(14 * 3840))
+    assertEquals(12 * 3840, window.sent)
+    val full = original.copyOf()
+    window.finish(full)
+    output.add(full.copyOfRange(window.sent, full.size))
+    assertEquals(3, output.size)
+    var index = 0
+    for (group in output) for (sample in group) {
+      assertEquals(original[index++], sample, 0.000001f)
+    }
+    assertEquals(original.size, index)
+  }
+
+  @Test
+  fun fastPlaybackNeedsALargerGroupAndSlowOrSilentPrefixesStayBuffered() {
+    var now = 0L
+    val fast = FrameWindow(2f, { now }) { throw AssertionError() }
+    assertFalse(fast.due(8))
+    assertTrue(fast.due(14))
+    fast.offer(FloatArray(14 * 3840))
+    assertEquals(0, fast.sent)
+    val slow = FrameWindow(1f, { now }) { throw AssertionError() }
+    assertTrue(slow.due(8))
+    now = 420
+    slow.offer(FloatArray(8 * 3840) { 0.25f })
+    assertEquals(0, slow.sent)
+    assertFalse(slow.due(14))
+    assertFalse(fast.due(26))
+  }
+
+  @Test
+  fun cachedSourceRequiresCompleteAudioAndMatchingSession() {
+    val cache = ReaderAudioCache()
+    val session = cache.activate(voice)
+    val piece = TurboLocalTtsBridge.SpeechPiece("mười hai", 300)
+    cache.remember(session, "12", listOf(piece))
+    assertNull(cache.ready(session, "12"))
+    cache.put(session, piece.text, clip)
+    assertSame(clip, cache.ready(session, "12"))
+    cache.remember(session, "12 12", listOf(piece, piece))
+    assertNull(cache.ready(session, "12 12"))
+    val updated = cache.activate(voice.copy(model = "high"))
+    assertNull(cache.plan(session, "12"))
+    assertNull(cache.ready(updated, "12"))
+  }
+
+  @Test
+  fun onlyAnExactPredictionSurvivesTheFocusChangeUntilStopped() {
+    val session = ReaderAudioCache.Session(voice)
+    val hit = ReaderPrediction(session, "tin")
+    hit.stopClaimed()
+    assertTrue(hit.useful(false, 30L))
+    hit.claim(session, "tin")
+    assertTrue(hit.useful(false, 120L))
+    hit.stopClaimed()
+    assertFalse(hit.useful(false, 121L))
+    val miss = ReaderPrediction(session, "tin")
+    miss.claim(session, "khác")
+    assertFalse(miss.useful(true, 0L))
+    val stale = ReaderPrediction(session, "tin")
+    stale.claim(ReaderAudioCache.Session(voice), "tin")
+    assertFalse(stale.useful(true, 0L))
+    val abandoned = ReaderPrediction(session, "tin")
+    assertTrue(abandoned.useful(false, 10L))
+    assertFalse(abandoned.useful(false, 55L))
+  }
+
+  @Test
+  fun newestNavigationWinsWithoutDiscardingFragmentsOfTheSameSwipe() {
+    val queue = NavigationQueue()
+    assertEquals(NavigationQueue.Priority.CONTINUE, queue.priority(-1))
+    assertEquals(NavigationQueue.Priority.NEW, queue.priority(120))
+    queue.begin(120)
+    assertEquals(NavigationQueue.Priority.CONTINUE, queue.priority(120))
+    assertEquals(NavigationQueue.Priority.NEW, queue.priority(121))
+    queue.begin(121)
+    assertEquals(NavigationQueue.Priority.STALE, queue.priority(120))
+    queue.stop()
+    assertEquals(NavigationQueue.Priority.STALE, queue.priority(120))
+    assertEquals(NavigationQueue.Priority.NEW, queue.priority(122))
+  }
+
+  @Test
+  fun differentNewsAndReaderTiersUseSeparateRuntimesInBothDirections() {
+    for (reader in 0..2) for (news in 0..2) {
+      assertEquals(reader != news, separateWavModel(reader, AiVoiceModels.modelIdForQuality(news)))
+    }
   }
 
   @Test

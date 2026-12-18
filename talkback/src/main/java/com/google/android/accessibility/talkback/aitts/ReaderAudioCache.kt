@@ -1,6 +1,7 @@
 package com.google.android.accessibility.talkback.aitts
 
 import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeBackend
+import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge.SpeechPiece
 
 internal class ReaderAudioCache(private val maximumBytes: Int = 50 * 1024 * 1024) {
   data class Voice(val profile: String, val voice: String, val model: String, val revision: String)
@@ -12,6 +13,7 @@ internal class ReaderAudioCache(private val maximumBytes: Int = 50 * 1024 * 1024
     val backend: LocalTtsRuntimeBackend,
   )
   private val clips = LinkedHashMap<String, Clip>(64, 0.75f, true)
+  private val plans = LinkedHashMap<String, List<SpeechPiece>>(64, 0.75f, true)
   @Volatile private var current: Session? = null
   @Volatile var bytes = 0
     private set
@@ -31,6 +33,23 @@ internal class ReaderAudioCache(private val maximumBytes: Int = 50 * 1024 * 1024
 
   @Synchronized
   fun get(session: Session, text: String): Clip? = if (active(session)) clips[text] else null
+
+  @Synchronized
+  fun plan(session: Session, source: String): List<SpeechPiece>? =
+    if (active(session)) plans[source] else null
+
+  @Synchronized
+  fun remember(session: Session, source: String, pieces: List<SpeechPiece>) {
+    if (!active(session) || source.length > 2048 || pieces.isEmpty() || pieces.size > 32) return
+    plans[source] = pieces.toList()
+    if (plans.size > 96) plans.remove(plans.keys.first())
+  }
+
+  @Synchronized
+  fun ready(session: Session, source: String): Clip? {
+    val piece = plan(session, source)?.singleOrNull() ?: return null
+    return get(session, piece.text.trim())
+  }
 
   private fun cost(text: String, clip: Clip) = 192 + 2 * (text.length + clip.pcm.size)
 
@@ -52,7 +71,31 @@ internal class ReaderAudioCache(private val maximumBytes: Int = 50 * 1024 * 1024
   @Synchronized
   fun clear() {
     current = null
+    plans.clear()
     clips.clear()
     bytes = 0
   }
+}
+
+internal class ReaderPrediction(val session: ReaderAudioCache.Session, val source: String) {
+  @Volatile private var claimed = false
+  @Volatile private var rejected = false
+  private var expires = Long.MAX_VALUE
+
+  fun claim(request: ReaderAudioCache.Session?, text: String) {
+    if (!rejected && session === request && text == source) claimed = true else rejected = true
+  }
+
+  fun useful(current: Boolean, now: Long): Boolean {
+    if (rejected) return false
+    if (claimed || current) return true
+    if (expires == Long.MAX_VALUE) expires = now + 45
+    return now < expires
+  }
+
+  fun stopClaimed() {
+    if (claimed) cancel()
+  }
+
+  fun cancel() { rejected = true }
 }

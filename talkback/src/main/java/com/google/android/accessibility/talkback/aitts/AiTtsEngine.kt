@@ -22,6 +22,7 @@ import com.google.android.accessibility.utils.output.FailoverTextToSpeech
 import com.google.android.accessibility.utils.output.InternalAiTts
 import com.google.android.accessibility.utils.output.LowLatencyAudio
 import com.google.android.libraries.accessibility.utils.log.LogUtils
+import vn.nghetruyen.app.audio.localtts.FrameWindow
 import vn.nghetruyen.app.audio.localtts.LocalTtsModel
 import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
 import java.io.BufferedOutputStream
@@ -32,10 +33,14 @@ import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
+import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.math.roundToInt
 
 /**
@@ -48,10 +53,14 @@ object AiTtsEngine : InternalAiTts.Provider {
   private const val TAG = "AiTtsEngine"
   private const val IDLE_TRACK_RELEASE_MS = 15_000L
   private const val CHUNK_MAX_CHARS = 140
-  private const val STARTUP_PIECES = 2
+  private const val READER_CHARS = 88
 
   @Volatile private var appContext: Context? = null
   @Volatile private var synthesizer: AiTtsSynthesizer? = null
+  @Volatile private var wavSynthesizer: AiTtsSynthesizer? = null
+  @Volatile private var prediction: ReaderPrediction? = null
+  @Volatile private var playingPacket: UtterancePacket? = null
+  private val navigationQueue = NavigationQueue()
   private val cloning = AtomicBoolean(false)
   private val buffering = SpeechBufferPolicy()
 
@@ -70,6 +79,8 @@ object AiTtsEngine : InternalAiTts.Provider {
     try {
       warmVersion.incrementAndGet()
       predictionVersion.incrementAndGet()
+      prediction?.cancel()
+      wavSynthesizer?.close()
       synthesizer?.close()
       return encode()
     } finally {
@@ -89,15 +100,27 @@ object AiTtsEngine : InternalAiTts.Provider {
   private var pooledTrack: AudioTrack? = null
   private var pooledUsage: Int = -1
   private val mainHandler = Handler(Looper.getMainLooper())
+  private val wavLock = ReentrantLock()
+  private val releaseIdleWav = Runnable { releaseIdleModels(false) }
   private val releaseIdleTrackTask = Runnable { releasePooledTrack() }
 
-  private val synthWorker =
-    Executors.newSingleThreadExecutor { r ->
+  private val synthTasks = LinkedBlockingDeque<Runnable>()
+  private val synthWorker = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, synthTasks,
+    java.util.concurrent.ThreadFactory { work ->
       Thread({
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_MORE_FAVORABLE) }
-        r.run()
+        work.run()
       }, "ai-tts-synth").apply { isDaemon = true }
+    })
+
+  private fun dispatchSynthesis(urgent: Boolean, action: () -> Unit) {
+    if (urgent) {
+      synthWorker.prestartCoreThread()
+      synthTasks.addFirst(Runnable { action() })
+    } else {
+      synthWorker.execute { action() }
     }
+  }
 
   private val playWorker =
     Executors.newSingleThreadExecutor { r ->
@@ -107,19 +130,33 @@ object AiTtsEngine : InternalAiTts.Provider {
       }, "ai-tts-playback").apply { isDaemon = true }
     }
 
+  private fun releaseIdleModels(includeReader: Boolean) {
+    synthWorker.execute {
+      if (wavLock.tryLock()) {
+        try {
+          wavSynthesizer?.close()
+          if (includeReader && !speaking.get()) synthesizer?.close()
+        } finally {
+          wavLock.unlock()
+        }
+      }
+    }
+  }
+
   private val memoryCallbacks = object : ComponentCallbacks2 {
     override fun onConfigurationChanged(newConfig: Configuration) {}
     override fun onLowMemory() {
       synthesizer?.trimCache()
-      if (!speaking.get()) synthesizer?.close()
+      wavSynthesizer?.trimCache()
+      releaseIdleModels(true)
     }
     override fun onTrimMemory(level: Int) {
       if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
         level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE) {
-        synthesizer?.trimCache()
-        if (!speaking.get()) synthesizer?.close()
+        onLowMemory()
       } else if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW || level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE) {
         synthesizer?.trimCache()
+        releaseIdleModels(false)
       }
     }
   }
@@ -159,6 +196,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     synthesizer?.let { "${it.status()} readerCacheBytes=${it.cache.bytes}" } ?: "unloaded"
 
   override fun clearReaderCache() {
+    prediction?.cancel()
     predictionVersion.incrementAndGet()
     synthesizer?.trimCache()
   }
@@ -186,18 +224,26 @@ object AiTtsEngine : InternalAiTts.Provider {
         val session = synth.cache.activateIfCurrent(
           ReaderAudioCache.Voice(profile, voice, model.id, model.revision), ::current,
         ) ?: return@execute
-        val normalized = synth.prepareText(text, model, trace)
-        val pieces = TurboLocalTtsBridge.splitSpeech(normalized, CHUNK_MAX_CHARS).take(STARTUP_PIECES)
-        for (piece in pieces) {
-          val result = synth.synthesizeClip(piece.text, voice, model, trace, session) {
-            current() && synth.cache.active(session)
+        val work = ReaderPrediction(session, text)
+        prediction = work
+        try {
+          val pieces = readerPieces(synth, session, text, model, trace)
+          val ahead = buffering.capacity(model.id + "/" + model.revision, 1f)
+          for (piece in pieces.take(ahead)) {
+            if (!current()) break
+            val result = synth.synthesizeClip(piece.text, voice, model, trace, session) {
+              !cloning.get() && synth.cache.active(session) &&
+                work.useful(current(), SystemClock.uptimeMillis())
+            }
+            if (result == null) {
+              trace?.mark("prediction_dropped")
+              return@execute
+            }
+            trace?.mark("prediction_ready", "generation=$generation bytes=${synth.cache.bytes}")
           }
-          if (result == null) {
-            trace?.mark("prediction_dropped")
-            return@execute
-          }
+        } finally {
+          prediction = null
         }
-        trace?.mark("prediction_ready", "generation=$generation pieces=${pieces.size} bytes=${synth.cache.bytes}")
       } catch (failure: Exception) {
         trace?.mark("prediction_failed", "type=${failure.javaClass.simpleName}")
       } catch (_: OutOfMemoryError) {
@@ -205,6 +251,23 @@ object AiTtsEngine : InternalAiTts.Provider {
         trace?.mark("prediction_memory_pressure")
       }
     }
+  }
+
+  private fun readerPieces(
+    synth: AiTtsSynthesizer,
+    session: ReaderAudioCache.Session?,
+    text: String,
+    model: LocalTtsModel,
+    trace: AiVoiceTrace?,
+  ): List<TurboLocalTtsBridge.SpeechPiece> {
+    if (session != null) synth.cache.plan(session, text)?.let {
+      trace?.mark("plan_hit")
+      return it
+    }
+    val normalized = synth.prepareText(text, model, trace)
+    val pieces = TurboLocalTtsBridge.splitSpeech(normalized, READER_CHARS)
+    if (session != null) synth.cache.remember(session, text, pieces)
+    return pieces
   }
 
   private fun prewarmAsync(app: Context) {
@@ -305,8 +368,11 @@ object AiTtsEngine : InternalAiTts.Provider {
   override fun isSpeaking(): Boolean = speaking.get()
 
   override fun stop() {
+    prediction?.stopClaimed()
     predictionVersion.incrementAndGet()
     generation.incrementAndGet()
+    navigationQueue.stop()
+    playingPacket?.queue?.offer(END_MARKER)
     speaking.set(false)
     activeLowLatencyStream?.let { stream ->
       activeLowLatencyStream = null
@@ -350,9 +416,15 @@ object AiTtsEngine : InternalAiTts.Provider {
     trace?.mark("request", "scope=${callback.qualitySource()} global=${AiVoiceTrace.tierName(InternalAiTts.getGlobalQuality(context))} flush=$flush chars=${text.length} navigationOrigin=$origin")
     val app = context.applicationContext
     appContext = app
-    if (flush) {
-      stop()
+    val priority = navigationQueue.priority(origin)
+    if (priority == NavigationQueue.Priority.STALE) {
+      trace?.mark("stale_navigation")
+      callback.onDone(utteranceId, true)
+      return
     }
+    val replaceNavigation = priority == NavigationQueue.Priority.NEW
+    if (flush || replaceNavigation) stop()
+    if (origin > 0) navigationQueue.begin(origin)
     val myGen = generation.get()
 
     val resolvedQuality =
@@ -386,6 +458,7 @@ object AiTtsEngine : InternalAiTts.Provider {
       model = model,
       trace = trace,
       navigation = origin > 0,
+      urgent = origin > 0 && (flush || replaceNavigation),
       utteranceId = utteranceId,
       callback = callback,
     )
@@ -454,79 +527,132 @@ object AiTtsEngine : InternalAiTts.Provider {
     model: LocalTtsModel,
     trace: AiVoiceTrace?,
     navigation: Boolean,
+    urgent: Boolean = false,
     utteranceId: String?,
     callback: InternalAiTts.UtteranceCallback,
   ) {
     warmVersion.incrementAndGet()
-    predictionVersion.incrementAndGet()
     val synth = sharedSynth(app)
     val profileId = callback.readerProfileId()
     val session = profileId?.let {
       synth.cache.activate(ReaderAudioCache.Voice(it, voiceId, model.id, model.revision))
     }
+    prediction?.claim(session, text)
+    predictionVersion.incrementAndGet()
     val usage = streamToUsage(stream)
     val clampedVolume = volume.coerceIn(0f, 2f)
     val clampedRate = rate.coerceIn(0.5f, 3.0f)
     val clampedPitch = pitch.coerceIn(0.5f, 2.0f)
     val modelKey = model.id + "/" + model.revision
-    val capacity = if (navigation) 8 else buffering.capacity(modelKey, clampedRate)
+    val capacity = buffering.capacity(modelKey, clampedRate)
     val chunkQueue = LinkedBlockingQueue<ShortArray>(capacity)
     val packet = UtterancePacket(myGen, utteranceId, usage, clampedVolume, callback, chunkQueue, trace)
 
     val queuedAt = SystemClock.uptimeMillis()
     trace?.mark("queued", "generation=$myGen usage=$usage rate=$clampedRate pitch=$clampedPitch volume=$clampedVolume customVoice=${TurboLocalTtsBridge.isCustomVoiceId(voiceId)}")
-    synthWorker.execute {
-      try {
-        if (generation.get() != myGen) {
-          trace?.mark("cancel_before_prepare")
-          return@execute
+    val plan = session?.let { synth.cache.plan(it, text) }
+    val ready = session?.let { synth.cache.ready(it, text) }
+    if (ready != null) {
+      trace?.mark("cache_hit", "early=true samples=${ready.pcm.size}")
+      playWorker.execute {
+        if (generation.get() == myGen) {
+          try {
+            val pcm = VoiceTempo(clampedRate, clampedPitch).process(ready.pcm, true)
+            if (pcm.isNotEmpty()) chunkQueue.offer(pcm)
+          } catch (_: Exception) {
+            packet.synthesisFailed.set(true)
+          }
+          chunkQueue.offer(END_MARKER)
         }
-        trace?.mark("prepare", "queueMs=${SystemClock.uptimeMillis() - queuedAt}")
-        val prepared = synth.prepareText(text, model, trace)
-        val pieces = TurboLocalTtsBridge.splitSpeech(prepared, CHUNK_MAX_CHARS)
+        playPacket(packet)
+      }
+      return
+    }
+    fun active() = generation.get() == myGen && !packet.playbackEnded.get()
+    fun send(pcm: ShortArray) {
+      while (active()) {
+        if (chunkQueue.offer(pcm, 10L, TimeUnit.MILLISECONDS)) return
+      }
+    }
+    val first = if (session != null && plan != null && plan.size > 1) {
+      synth.cache.get(session, plan.first().text.trim())
+    } else null
+    val prefix = first?.let { clip ->
+      FutureTask<VoiceTempo> {
         val tempo = VoiceTempo(clampedRate, clampedPitch)
+        if (active()) {
+          val initial = tempo.process(clip.pcm, false)
+          if (initial.isNotEmpty()) send(initial)
+        }
+        tempo
+      }.also { playWorker.execute(it) }
+    }
+    dispatchSynthesis(urgent) {
+      try {
+        if (!active()) return@dispatchSynthesis
+        trace?.mark("prepare", "queueMs=${SystemClock.uptimeMillis() - queuedAt}")
+        val pieces = plan ?: readerPieces(synth, session, text, model, trace)
+        prefix?.run()
+        val tempo = prefix?.get() ?: VoiceTempo(clampedRate, clampedPitch)
         val buffered = ArrayList<ShortArray>(3)
-        var startAfter = STARTUP_PIECES
+        var startAfter = 1
         trace?.mark("split", "chunks=${pieces.size} navigation=$navigation cacheEnabled=${session != null}")
-        var previousTail = 0
-        for (i in pieces.indices) {
-          if (generation.get() != myGen) break
-          trace?.mark("chunk", "index=$i chars=${pieces[i].text.length}")
+        var previousTail = first?.trailing ?: 0
+        val startIndex = if (first == null) 0 else 1
+        for (i in startIndex until pieces.size) {
+          if (!active()) break
+          val piece = pieces[i]
+          trace?.mark("chunk", "index=$i chars=${piece.text.length}")
           val started = SystemClock.elapsedRealtime()
-          val clip = synth.synthesizeClip(
-            chunk = pieces[i].text,
+          val cached = session?.let { synth.cache.get(it, piece.text.trim()) }
+          val window = if (i == 0 && cached == null && buffering.canStream(modelKey, clampedRate, piece.text)) {
+            FrameWindow(clampedRate) { samples ->
+              if (active()) {
+                val group = tempo.process(synth.floatToPcm16(samples), false)
+                if (group.isNotEmpty()) {
+                  trace?.mark("frame_group", "samples=${group.size}")
+                  send(group)
+                }
+              }
+            }
+          } else null
+          val clip = cached ?: synth.synthesizeClip(
+            chunk = piece.text,
             voiceId = voiceId,
             model = model,
             trace = trace,
             session = session,
-            isActive = { generation.get() == myGen && !packet.playbackEnded.get() },
+            stream = window,
+            isActive = ::active,
           ) ?: run {
-            if (generation.get() == myGen) packet.synthesisFailed.set(true)
-            return@execute
+            if (active()) packet.synthesisFailed.set(true)
+            return@dispatchSynthesis
           }
-          if (generation.get() != myGen) break
-          if (!navigation) {
-            buffering.observe(modelKey, SystemClock.elapsedRealtime() - started, clip.pcm.size)
-            if (i == 0) {
-              startAfter = buffering.startup(modelKey, clampedRate)
-              trace?.mark("buffer", "startup=$startAfter capacity=$capacity")
-            }
+          if (!active()) break
+          if (cached == null) buffering.observe(modelKey, SystemClock.elapsedRealtime() - started, clip.pcm.size)
+          val sent = window?.sent ?: 0
+          if (i == 0) {
+            startAfter = if (sent > 0 || cached != null) 1 else buffering.startup(modelKey, clampedRate)
+            trace?.mark("buffer", "startup=$startAfter capacity=$capacity streamed=$sent")
           }
-          val padding = if (i == 0) 0 else
-            (AiTtsSynthesizer.SAMPLE_RATE * pieces[i - 1].pauseMillis / 1000 - previousTail - clip.leading).coerceAtLeast(0)
+          val padding = if (i == 0) 0 else {
+            val gap = pieces[i - 1].pauseMillis
+            val target = if (gap == 300) 100 else gap
+            (AiTtsSynthesizer.SAMPLE_RATE * target / 1000 - previousTail - clip.leading).coerceAtLeast(0)
+          }
           previousTail = clip.trailing
-          val source = if (padding == 0) clip.pcm else ShortArray(padding + clip.pcm.size).also {
-            clip.pcm.copyInto(it, padding)
+          val source = when {
+            sent > 0 -> clip.pcm.copyOfRange(sent.coerceAtMost(clip.pcm.size), clip.pcm.size)
+            padding == 0 -> clip.pcm
+            else -> ShortArray(padding + clip.pcm.size).also { clip.pcm.copyInto(it, padding) }
           }
           val pcm = tempo.process(source, i == pieces.lastIndex)
           trace?.mark("tempo", "index=$i speed=$clampedRate pitch=$clampedPitch input=${source.size} output=${pcm.size}")
           if (pcm.isNotEmpty()) buffered.add(pcm)
           if (i + 1 < minOf(startAfter, pieces.size)) continue
           for (part in buffered) {
-            trace?.mark("pcm_ready", "samples=${part.size} sampleRate=${AiTtsSynthesizer.SAMPLE_RATE} depth=${chunkQueue.size}")
-            while (generation.get() == myGen && !packet.playbackEnded.get()) {
-              if (chunkQueue.offer(part, 25L, TimeUnit.MILLISECONDS)) break
-            }
+            trace?.mark("pcm_ready", "samples=${part.size} depth=${chunkQueue.size}")
+            send(part)
           }
           buffered.clear()
         }
@@ -536,15 +662,10 @@ object AiTtsEngine : InternalAiTts.Provider {
         if (e !is Exception && e !is OutOfMemoryError && e !is LinkageError) throw e
         LogUtils.e(TAG, e, "AI TTS synthesis error")
       } finally {
-        while (generation.get() == myGen && !packet.playbackEnded.get()) {
-          if (chunkQueue.offer(END_MARKER, 25L, TimeUnit.MILLISECONDS)) break
-        }
+        send(END_MARKER)
       }
     }
-
-    playWorker.execute {
-      playPacket(packet)
-    }
+    playWorker.execute { playPacket(packet) }
   }
 
   private fun playPacket(packet: UtterancePacket) {
@@ -557,6 +678,7 @@ object AiTtsEngine : InternalAiTts.Provider {
       return
     }
     mainHandler.removeCallbacks(releaseIdleTrackTask)
+    playingPacket = packet
     speaking.set(true)
     var success = true
     var openedStream: LowLatencyAudio.SpeechStream? = null
@@ -631,8 +753,23 @@ object AiTtsEngine : InternalAiTts.Provider {
         }
         llStream.begin(AiTtsSynthesizer.SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
         llStream.write(shortsToLittleEndianBytes(initialPcm))
+        var lastProgress = SystemClock.uptimeMillis()
+        var lastQueued = Long.MAX_VALUE
         while (generation.get() == myGen && llDone.count != 0L) {
-          val pcm = packet.queue.poll(25L, TimeUnit.MILLISECONDS) ?: continue
+          val queued = llStream.queuedMillis()
+          if (queued < lastQueued) lastProgress = SystemClock.uptimeMillis()
+          lastQueued = queued
+          if (queued > 1200L && packet.queue.peek() !== END_MARKER) {
+            if (SystemClock.uptimeMillis() - lastProgress > 5000L) {
+              trace?.mark("mixer_no_progress")
+              success = false
+              return
+            }
+            llDone.await(12L, TimeUnit.MILLISECONDS)
+            continue
+          }
+          lastProgress = SystemClock.uptimeMillis()
+          val pcm = packet.queue.poll(10L, TimeUnit.MILLISECONDS) ?: continue
           if (pcm === END_MARKER) break
           if (generation.get() != myGen) break
           llStream.write(shortsToLittleEndianBytes(pcm))
@@ -641,7 +778,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           llStream.end()
           val waitDeadline = android.os.SystemClock.uptimeMillis() + 30_000L
           while (generation.get() == myGen && android.os.SystemClock.uptimeMillis() < waitDeadline) {
-            if (llDone.await(40L, TimeUnit.MILLISECONDS)) break
+            if (llDone.await(8L, TimeUnit.MILLISECONDS)) break
           }
           if (generation.get() == myGen && !llSuccess.get()) {
             if (llDone.count != 0L) trace?.mark("mixer_timeout")
@@ -681,6 +818,7 @@ object AiTtsEngine : InternalAiTts.Provider {
         if (activeLowLatencyStream === stream) activeLowLatencyStream = null
         runCatching { stream.stop() }
       }
+      playingPacket = null
       packet.playbackEnded.set(true)
       if (generation.get() == myGen) {
         speaking.set(false)
@@ -843,8 +981,9 @@ object AiTtsEngine : InternalAiTts.Provider {
       AiVoiceModels.ensureQualityDownloading(app, resolvedQuality)
     }
     if (model == null) return false
-    return runCatching {
-      val synth = sharedSynth(app)
+    fun active() = !caller.isInterrupted && !cloning.get()
+    fun render(synth: AiTtsSynthesizer): Boolean {
+      if (!active()) return false
       val resolvedVoiceId = AiVoiceRegistry.resolveVoiceId(app, voiceId)
       val prepared = synth.prepareText(text, model, trace)
       val pieces = TurboLocalTtsBridge.splitSpeech(prepared, CHUNK_MAX_CHARS)
@@ -857,7 +996,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           voiceId = resolvedVoiceId,
           model = model,
           trace = trace,
-          isActive = { !caller.isInterrupted },
+          isActive = ::active,
         ) ?: return false
         if (clip.pcm.isNotEmpty()) {
           if (pcmParts.isNotEmpty()) {
@@ -872,10 +1011,47 @@ object AiTtsEngine : InternalAiTts.Provider {
           totalSamples += clip.pcm.size
         }
       }
-      if (totalSamples <= 0 || caller.isInterrupted) return false
+      if (totalSamples <= 0 || !active()) return false
       writeWav16Mono(outFile, pcmParts, totalSamples, AiTtsSynthesizer.SAMPLE_RATE)
       trace?.mark("wav_ready", "samples=$totalSamples")
-      true
+      return true
+    }
+    return runCatching {
+      try {
+        wavLock.lockInterruptibly()
+      } catch (_: InterruptedException) {
+        caller.interrupt()
+        return false
+      }
+      try {
+        if (!active()) return false
+        val reader = sharedSynth(app)
+        val readerQuality = InternalAiTts.getActiveQuality(app)
+        if (!separateWavModel(readerQuality, model.id)) return render(reader)
+        mainHandler.removeCallbacks(releaseIdleWav)
+        val separate = wavSynthesizer ?: AiTtsSynthesizer(app).also { wavSynthesizer = it }
+        try {
+          trace?.mark("wav_separate", "readerQuality=$readerQuality wav=${model.id}")
+          if (render(separate)) return true
+        } catch (_: OutOfMemoryError) {
+          reader.trimCache()
+        } catch (error: Exception) {
+          if (error is InterruptedException || error is java.util.concurrent.CancellationException) {
+            caller.interrupt()
+            return false
+          }
+          if (error is java.io.IOException) throw error
+          trace?.mark("wav_separate_failed", "type=${error.javaClass.simpleName}")
+        } finally {
+          mainHandler.postDelayed(releaseIdleWav, 45_000L)
+        }
+        if (!active()) return false
+        separate.close()
+        trace?.mark("wav_serial_retry", "model=${model.id}")
+        render(reader)
+      } finally {
+        wavLock.unlock()
+      }
     }.onFailure {
       trace?.mark("wav_failed", "type=${it.javaClass.simpleName}")
       LogUtils.e(TAG, it, "Failed to synthesize WAV")
@@ -929,6 +1105,30 @@ object AiTtsEngine : InternalAiTts.Provider {
     }
 }
 
+internal fun separateWavModel(readerQuality: Int, model: String) =
+  AiVoiceModels.modelIdForQuality(readerQuality) != model
+
+internal class NavigationQueue {
+  enum class Priority { STALE, NEW, CONTINUE }
+
+  @Volatile private var latest = -1L
+  @Volatile private var stopped = true
+
+  fun priority(origin: Long): Priority = when {
+    origin <= 0 -> Priority.CONTINUE
+    origin < latest -> Priority.STALE
+    stopped || origin > latest -> Priority.NEW
+    else -> Priority.CONTINUE
+  }
+
+  fun begin(origin: Long) {
+    latest = origin
+    stopped = false
+  }
+
+  fun stop() { stopped = true }
+}
+
 internal class SpeechBufferPolicy {
   private val ratios = mutableMapOf<String, Float>()
 
@@ -949,5 +1149,11 @@ internal class SpeechBufferPolicy {
     }
   }
 
-  fun capacity(model: String, speed: Float): Int = 2 + 2 * startup(model, speed)
+  fun capacity(model: String, speed: Float): Int = 2 + startup(model, speed)
+
+  @Synchronized
+  fun canStream(model: String, speed: Float, text: String): Boolean {
+    if ((ratios[model] ?: 0f) * speed >= 0.65f) return false
+    return text.trim().split(Regex("\\s+"), limit = 4).size >= 4
+  }
 }

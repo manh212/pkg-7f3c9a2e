@@ -42,12 +42,20 @@ object TurboLocalTtsBridge {
             runtime.prepareVoice(voiceId)
         }
 
-        internal suspend fun synthesize(text: String, voiceId: String, metrics: NeuralTtsMetrics?, isCurrent: () -> Boolean): FloatArray {
+        internal suspend fun synthesize(
+            text: String,
+            voiceId: String,
+            metrics: NeuralTtsMetrics?,
+            isCurrent: () -> Boolean,
+            stream: FrameWindow? = null,
+        ): FloatArray {
             runtime.metrics = metrics
             runtime.isCurrent = isCurrent
+            runtime.stream = stream
             try {
                 return runtime.synthesize(text, voiceId)
             } finally {
+                runtime.stream = null
                 runtime.isCurrent = null
                 runtime.metrics = null
             }

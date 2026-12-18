@@ -8,6 +8,7 @@ import android.os.SystemClock
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import vn.nghetruyen.app.audio.localtts.FrameWindow
 import vn.nghetruyen.app.audio.localtts.LocalTtsModel
 import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeBackend
 import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeProfiles
@@ -117,6 +118,7 @@ class AiTtsSynthesizer(private val context: Context) {
     model: LocalTtsModel,
     trace: AiVoiceTrace?,
     session: ReaderAudioCache.Session? = null,
+    stream: FrameWindow? = null,
     isActive: () -> Boolean,
   ): ReaderAudioCache.Clip? {
     if (!isActive()) return null
@@ -133,24 +135,25 @@ class AiTtsSynthesizer(private val context: Context) {
       if (!isActive()) return null
       try {
         var runtime = obtainRuntime(model, trace)
-        fun render(): FloatArray {
+        fun render(window: FrameWindow?): FloatArray {
           if (!isActive()) throw CancellationException("Interrupted")
           val metrics = if (trace == null) null else NeuralTtsMetrics()
           val start = SystemClock.uptimeMillis()
           trace?.mark("synthesis_begin", "${describe(runtime)} cache=${if (session == null) "off" else "miss"} qualityCheck=off")
-          val samples = runBlocking { runtime.synthesize(trimmed, voiceId, metrics, isActive) }
+          val samples = runBlocking { runtime.synthesize(trimmed, voiceId, metrics, isActive, window) }
           trace?.mark("synthesis_ready", "synthMs=${SystemClock.uptimeMillis() - start} samples=${samples.size} ${metrics?.attributes()}")
           return samples
         }
         val samples = try {
-          render()
+          render(stream)
         } catch (error: OrtException) {
           if (!isActive()) return null
           if (runtime.profile.backend != LocalTtsRuntimeBackend.XNNPACK) throw error
           runtime = obtainRuntime(model, trace, "inference_${error.code}")
-          render()
+          render(null)
         }
         if (!isActive()) return null
+        stream?.finish(samples)
         val silence = TurboAudioQuality.edgeSilence(samples, SAMPLE_RATE)
         val clip = ReaderAudioCache.Clip(floatToPcm16(samples), silence.first, silence.second, runtime.profile.backend)
         if (!isActive()) return null

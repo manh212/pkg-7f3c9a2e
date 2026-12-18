@@ -585,6 +585,10 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     /** Frames written and not yet played. */
     internal fun pendingFrames(): Long = framesWritten - framesPlayed
 
+    fun queuedMillis(): Long = synchronized(lock) {
+      pendingFrames().coerceAtLeast(0L) * 1000L / sampleRate.coerceAtLeast(1)
+    }
+
     /** Whether the engine finished making the audio. */
     internal val isEnded: Boolean
       get() = ended
