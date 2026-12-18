@@ -441,6 +441,25 @@ public final class PluginHostBridge {
     }
   }
 
+  /**
+   * Cross-process safe trigger for Meridian screen reader's built-in voice dictation on the
+   * currently focused EditText inside a plugin Activity.
+   */
+  public static boolean startDictation(@NonNull Context context) {
+    if (!MeridianReaderGate.isEnabled(context)) return false;
+    if (com.google.android.accessibility.talkback.dictation.SandflyDictation.startOnFocusedEditor()) {
+      return true;
+    }
+    try {
+      Intent i = new Intent(context, PluginProxyReceiver.class);
+      i.setAction(PluginProxyReceiver.ACTION_BRIDGE_DICTATE);
+      context.sendBroadcast(i);
+      return true;
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
   /** Launches voice dictation / speech recognition for an input field inside a plugin Activity. */
   public static boolean startVoiceInput(
       @NonNull Activity activity, int requestCode, @Nullable String prompt) {

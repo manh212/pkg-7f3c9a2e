@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.utils;
 
+import android.graphics.Rect;
 import android.text.TextUtils;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
@@ -97,6 +98,7 @@ public final class FacebookAccessibilityHelper {
     }
     return isStoryCard(node)
         || isPymkCard(node)
+        || isSuggestedGroupCard(node)
         || isFriendRequestCard(node)
         || isNotificationCard(node)
         || isNestedProfileOptionsButton(node);
@@ -120,6 +122,19 @@ public final class FacebookAccessibilityHelper {
     }
     return findDescendantButtonByDesc(node, "Thêm bạn bè", 0) != null
         || findDescendantButtonByDesc(node, "Gỡ gợi ý kết bạn", 0) != null;
+  }
+
+  public static boolean isSuggestedGroupCard(@Nullable AccessibilityNodeInfoCompat node) {
+    if (node == null
+        || Role.getRole(node) != Role.ROLE_VIEW_GROUP
+        || !node.isClickable()
+        || !node.isFocusable()) {
+      return false;
+    }
+    return findDescendantButtonByDesc(node, "Tham gia", 0) != null
+        && findDescendantButtonByDesc(node, "Gỡ", 0) != null
+        && (findDescendantHeadingText(node, 0) != null
+            || findMatchingTextDescendant(node, "thành viên", 0) != null);
   }
 
   public static boolean isFriendRequestCard(@Nullable AccessibilityNodeInfoCompat node) {
@@ -173,6 +188,10 @@ public final class FacebookAccessibilityHelper {
         return node.getChildCount() == 0;
       }
       if (role == Role.ROLE_VIEW_GROUP && node.isClickable() && node.isFocusable()) {
+        if (hasCustomActionLabel(node, FEED_POST_OPEN_FULL)
+            || hasCustomActionLabel(node, FEED_POST_ACTION_MENU)) {
+          return false;
+        }
         if (node.getChildCount() == 0 || hasOnlyInteractiveChildren(node)) {
           return true;
         }
@@ -208,7 +227,9 @@ public final class FacebookAccessibilityHelper {
 
     if (role == Role.ROLE_BUTTON) {
       AccessibilityNodeInfoCompat parent = node.getParent();
-      if (parent != null && Role.getRole(parent) == Role.ROLE_BUTTON) {
+      if (parent != null
+          && Role.getRole(parent) == Role.ROLE_BUTTON
+          && (!node.isClickable() || parent.isClickable())) {
         String parentDesc = trimString(parent.getContentDescription());
         if (!parentDesc.isEmpty()
             && (parentDesc.equals(desc)
@@ -233,6 +254,33 @@ public final class FacebookAccessibilityHelper {
       return true;
     }
     if (role == Role.ROLE_BUTTON && !desc.isEmpty() && isDuplicateReelsActionButton(node, desc)) {
+      return true;
+    }
+    if (role == Role.ROLE_BUTTON
+        && text.isEmpty()
+        && isQuickEmojiLabel(desc)
+        && isInsideCommentComposer(node)) {
+      return true;
+    }
+    if (role == Role.ROLE_VIEW_GROUP
+        && node.isFocusable()
+        && !node.isClickable()
+        && node.isHeading()
+        && !desc.isEmpty()) {
+      AccessibilityNodeInfoCompat parent = node.getParent();
+      if (parent != null
+          && parent.isFocusable()
+          && parent.isHeading()
+          && desc.equals(trimString(parent.getContentDescription()))) {
+        return true;
+      }
+    }
+    if (role == Role.ROLE_BUTTON
+        && desc.startsWith("Ẩn thước phim ")
+        && hasReelCardAncestor(node)) {
+      return true;
+    }
+    if (isClippedSliver(node)) {
       return true;
     }
 
@@ -269,6 +317,9 @@ public final class FacebookAccessibilityHelper {
     }
     if (isPymkCard(node)) {
       return composePymkLabel(node);
+    }
+    if (isSuggestedGroupCard(node)) {
+      return composeSuggestedGroupLabel(node);
     }
     if (isFriendRequestCard(node)) {
       return composeFriendRequestLabel(node);
@@ -362,6 +413,22 @@ public final class FacebookAccessibilityHelper {
       String filter = desc.substring("Đang hiển thị ".length(), desc.indexOf(" bình luận.")).trim();
       return "Bộ lọc bình luận: " + filter;
     }
+    if (desc.startsWith("Nút Thích bình luận của ")) {
+      int dot = desc.indexOf('.');
+      String core = dot > 0 ? desc.substring(0, dot).trim() : desc;
+      return core.startsWith("Nút ") ? core.substring("Nút ".length()) : core;
+    }
+    if (desc.startsWith("Like button for the comment by ")) {
+      int dot = desc.indexOf('.');
+      String core = dot > 0 ? desc.substring(0, dot).trim() : desc;
+      return core.replace("Like button for the comment by ", "Like comment by ");
+    }
+    if (desc.contains(" cảm xúc, ") && desc.contains(", về bình luận của ")) {
+      int idx = desc.indexOf(", về bình luận của ");
+      if (idx > 0) {
+        return desc.substring(0, idx).trim();
+      }
+    }
 
     if (desc.equals("Lời mời kết bạn")) {
       String count = findSiblingDigits(node.getParent());
@@ -372,9 +439,11 @@ public final class FacebookAccessibilityHelper {
 
     if (isLeafFeedPost(node) || desc.contains("•Chia sẻ với: ")) {
       String cleaned = desc.replaceAll(",\\s*Ảnh đại diện của [^,]+,", ",");
+      cleaned = cleaned.replaceAll(",\\s*Mở tin của [^,]+,\\s*tin chưa xem,", ",");
+      cleaned = cleaned.replaceAll(",\\s*Phát thước phim hiện tại,\\s*Tắt tiếng", "");
       cleaned = cleaned.replace("•Chia sẻ với: ", ", ");
       cleaned = cleaned.replace("•", ", ");
-      return cleaned;
+      return cleaned.trim();
     }
 
     return description;
@@ -733,6 +802,98 @@ public final class FacebookAccessibilityHelper {
       }
     }
     return null;
+  }
+
+  private static String composeSuggestedGroupLabel(AccessibilityNodeInfoCompat card) {
+    String title = findDescendantHeadingText(card, 0);
+    String meta = findMatchingTextDescendant(card, "thành viên", 0);
+    if (!TextUtils.isEmpty(meta)) {
+      meta = meta.replace(" • ", ", ").replace("•", ", ");
+    }
+    if (!TextUtils.isEmpty(title) && !TextUtils.isEmpty(meta)) {
+      return title + ", " + meta;
+    }
+    if (!TextUtils.isEmpty(title)) {
+      return title;
+    }
+    return meta != null ? meta : "";
+  }
+
+  private static @Nullable String findDescendantHeadingText(
+      @Nullable AccessibilityNodeInfoCompat node, int depth) {
+    if (node == null || depth > MAX_SCAN_DEPTH) {
+      return null;
+    }
+    for (int i = 0; i < node.getChildCount(); i++) {
+      AccessibilityNodeInfoCompat child = node.getChild(i);
+      if (child == null) {
+        continue;
+      }
+      if (child.isHeading()) {
+        String t = trimString(child.getText());
+        if (!t.isEmpty()) {
+          return t;
+        }
+        String d = trimString(child.getContentDescription());
+        if (!d.isEmpty()) {
+          return d;
+        }
+      }
+      String nested = findDescendantHeadingText(child, depth + 1);
+      if (nested != null) {
+        return nested;
+      }
+    }
+    return null;
+  }
+
+  private static boolean hasReelCardAncestor(AccessibilityNodeInfoCompat node) {
+    AccessibilityNodeInfoCompat current = node.getParent();
+    for (int depth = 0; depth < 3 && current != null; depth++) {
+      if (Role.getRole(current) == Role.ROLE_BUTTON
+          && trimString(current.getContentDescription()).startsWith("Xem thước phim của ")) {
+        return true;
+      }
+      current = current.getParent();
+    }
+    return false;
+  }
+
+  private static boolean isClippedSliver(AccessibilityNodeInfoCompat node) {
+    Rect bounds = new Rect();
+    node.getBoundsInScreen(bounds);
+    if (bounds.left == 0 && bounds.top == 0 && bounds.right == 0 && bounds.bottom == 0) {
+      return false;
+    }
+    int width = bounds.right - bounds.left;
+    int height = bounds.bottom - bounds.top;
+    return width <= 2 || height <= 2;
+  }
+
+  private static boolean isQuickEmojiLabel(String desc) {
+    if (desc.isEmpty() || desc.length() > 8) {
+      return false;
+    }
+    for (int i = 0; i < desc.length(); ) {
+      int cp = desc.codePointAt(i);
+      if (Character.isLetterOrDigit(cp) || Character.isWhitespace(cp)) {
+        return false;
+      }
+      i += Character.charCount(cp);
+    }
+    return true;
+  }
+
+  private static boolean isInsideCommentComposer(AccessibilityNodeInfoCompat node) {
+    AccessibilityNodeInfoCompat current = node.getParent();
+    for (int depth = 0; depth < 3 && current != null; depth++) {
+      String paneTitle = trimString(current.getPaneTitle());
+      if (paneTitle.equals("Công cụ soạn bình luận") || paneTitle.equals("Comment composer")) {
+        return true;
+      }
+      current = current.getParent();
+    }
+    return false;
   }
 
   private static String trimString(@Nullable CharSequence cs) {

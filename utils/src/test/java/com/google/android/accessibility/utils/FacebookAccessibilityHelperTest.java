@@ -108,4 +108,98 @@ public final class FacebookAccessibilityHelperTest {
     normalBtn.setFocusable(true);
     assertFalse(FacebookAccessibilityHelper.shouldHideNode(normalBtn));
   }
+
+  @Test
+  public void commentComposerQuickEmoji_isHiddenAndCommentActionLabelsAreCleaned() {
+    AccessibilityNodeInfo rawComposer = AccessibilityNodeInfo.obtain();
+    rawComposer.setPackageName(FacebookAccessibilityHelper.FACEBOOK_PACKAGE);
+    rawComposer.setClassName("android.view.ViewGroup");
+    rawComposer.setPaneTitle("Công cụ soạn bình luận");
+
+    AccessibilityNodeInfo rawEmoji = AccessibilityNodeInfo.obtain();
+    rawEmoji.setPackageName(FacebookAccessibilityHelper.FACEBOOK_PACKAGE);
+    rawEmoji.setClassName("android.widget.Button");
+    rawEmoji.setContentDescription("❤️");
+    rawEmoji.setClickable(true);
+    rawEmoji.setFocusable(true);
+    org.robolectric.Shadows.shadowOf(rawComposer).addChild(rawEmoji);
+
+    assertTrue(
+        FacebookAccessibilityHelper.shouldHideNode(AccessibilityNodeInfoCompat.wrap(rawEmoji)));
+
+    AccessibilityNodeInfoCompat likeBtn =
+        fbNode(
+            "android.widget.Button",
+            "Nút Thích bình luận của Hoàng. Nhấn đúp và giữ để hiển thị khay cảm xúc",
+            null);
+    assertEquals(
+        "Thích bình luận của Hoàng",
+        FacebookAccessibilityHelper.filterContentDescription(
+                likeBtn, likeBtn.getContentDescription())
+            .toString());
+
+    AccessibilityNodeInfoCompat reactionsBtn =
+        fbNode(
+            "android.widget.Button",
+            "4 cảm xúc, Thích, về bình luận của Hoàng. Xem ai đã bày tỏ cảm xúc",
+            null);
+    assertEquals(
+        "4 cảm xúc, Thích",
+        FacebookAccessibilityHelper.filterContentDescription(
+                reactionsBtn, reactionsBtn.getContentDescription())
+            .toString());
+  }
+
+  @Test
+  public void emptyLeafFeedPost_isNotHiddenAndSuggestedGroupCard_isGrouped() {
+    AccessibilityNodeInfoCompat unhydratedPost =
+        fbNode("android.view.ViewGroup", null, null);
+    unhydratedPost.setClickable(true);
+    unhydratedPost.setLongClickable(true);
+    unhydratedPost.setFocusable(true);
+    unhydratedPost.addAction(new AccessibilityActionCompat(1001, "Mở toàn bộ bài viết"));
+    assertFalse(FacebookAccessibilityHelper.shouldHideNode(unhydratedPost));
+
+    AccessibilityNodeInfo rawCard = AccessibilityNodeInfo.obtain();
+    rawCard.setPackageName(FacebookAccessibilityHelper.FACEBOOK_PACKAGE);
+    rawCard.setClassName("android.view.ViewGroup");
+    rawCard.setClickable(true);
+    rawCard.setFocusable(true);
+
+    AccessibilityNodeInfo rawTitle = AccessibilityNodeInfo.obtain();
+    rawTitle.setPackageName(FacebookAccessibilityHelper.FACEBOOK_PACKAGE);
+    rawTitle.setClassName("android.view.ViewGroup");
+    rawTitle.setText("Nhóm Công Nghệ");
+    rawTitle.setHeading(true);
+
+    AccessibilityNodeInfo rawMeta = AccessibilityNodeInfo.obtain();
+    rawMeta.setPackageName(FacebookAccessibilityHelper.FACEBOOK_PACKAGE);
+    rawMeta.setClassName("android.view.ViewGroup");
+    rawMeta.setText("97K thành viên • 2 bài viết/ngày");
+
+    AccessibilityNodeInfo rawJoin = AccessibilityNodeInfo.obtain();
+    rawJoin.setPackageName(FacebookAccessibilityHelper.FACEBOOK_PACKAGE);
+    rawJoin.setClassName("android.widget.Button");
+    rawJoin.setContentDescription("Tham gia");
+    rawJoin.setClickable(true);
+
+    AccessibilityNodeInfo rawRemove = AccessibilityNodeInfo.obtain();
+    rawRemove.setPackageName(FacebookAccessibilityHelper.FACEBOOK_PACKAGE);
+    rawRemove.setClassName("android.widget.Button");
+    rawRemove.setContentDescription("Gỡ");
+    rawRemove.setClickable(true);
+
+    org.robolectric.Shadows.shadowOf(rawCard).addChild(rawTitle);
+    org.robolectric.Shadows.shadowOf(rawCard).addChild(rawMeta);
+    org.robolectric.Shadows.shadowOf(rawCard).addChild(rawJoin);
+    org.robolectric.Shadows.shadowOf(rawCard).addChild(rawRemove);
+
+    AccessibilityNodeInfoCompat card = AccessibilityNodeInfoCompat.wrap(rawCard);
+    assertTrue(FacebookAccessibilityHelper.isSuggestedGroupCard(card));
+    assertTrue(FacebookAccessibilityHelper.isGroupedCard(card));
+    assertTrue(FacebookAccessibilityHelper.shouldHideNode(AccessibilityNodeInfoCompat.wrap(rawJoin)));
+    assertEquals(
+        "Nhóm Công Nghệ, 97K thành viên, 2 bài viết/ngày",
+        FacebookAccessibilityHelper.filterContentDescription(card, null).toString());
+  }
 }

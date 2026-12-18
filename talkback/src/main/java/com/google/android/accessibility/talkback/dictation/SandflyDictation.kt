@@ -77,6 +77,25 @@ object SandflyDictation {
   }
 
   @JvmStatic
+  fun startOnFocusedEditor(): Boolean {
+    val dictation = instance ?: return false
+    val service = com.google.android.accessibility.talkback.TalkBackService.getInstance()
+    val root = service?.rootInActiveWindow?.let(
+      androidx.core.view.accessibility.AccessibilityNodeInfoCompat::wrap
+    )
+    val a11yFocus = root?.findFocus(
+      androidx.core.view.accessibility.AccessibilityNodeInfoCompat.FOCUS_ACCESSIBILITY
+    )
+    val inputFocus = root?.findFocus(
+      androidx.core.view.accessibility.AccessibilityNodeInfoCompat.FOCUS_INPUT
+    )
+    val target = com.google.android.accessibility.talkback.gesture.EditorTargetResolver.find(
+      a11yFocus, null, inputFocus, root
+    )
+    return dictation.start(target)
+  }
+
+  @JvmStatic
   fun isSodaAvailable(context: Context): Boolean =
     SodaModels.supported() && SodaModels.get(context).isInstalled()
 

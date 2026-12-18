@@ -22,6 +22,7 @@ import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.Role;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
@@ -47,23 +48,25 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * <p>Some comment frames carry no clickable or focusable flags at all — the recorded replies
  * with an attached photo are shaped like that. This script opts in to those frames; the engine
  * then only accepts them as direct children of the scrollable comment list, and a double-tap
- * lands on the body shell instead of the frame. A comment that is only a photo still does not
- * match: it has no author, time or body text to compose a label from.
+ * lands on the body shell instead of the frame.
  *
  * <p>Newer Facebook trees expose no avatar node in a comment at all: the header group holds
- * only the author, the timestamp and the body shell. Field resolution therefore never
- * requires the avatar — the author is the first labelled non-image clickable, and without an
- * avatar the header cluster is the author's parent group instead of the avatar/author
- * common ancestor.
+ * only the author, the timestamp and the body shell. Field resolution therefore never requires
+ * the avatar — the author is the first labelled non-image, non-action clickable, and the avatar
+ * only matches a non-long-clickable image button preceding the author so an attached photo can
+ * never be mistaken for an avatar.
  *
- * <p>The action cap covers the heaviest recorded combination: a photo comment with a follow
- * button and a reactions block reaches eleven actions after de-duplication.
+ * <p>When a comment scrolls partially past the top of the RecyclerView, Litho strips both the
+ * author and timestamp nodes while leaving the body shell (or media attachment) and the bottom
+ * comment action buttons. That top-clipped shape is recognized via its comment action signature
+ * so scrolling past a comment does not explode it into separate focus stops.
  */
 final class FacebookCollapseScript extends CollapseScript {
   static final String PACKAGE_NAME = "com.facebook.katana";
   private static final String FIELD_AUTHOR = "author";
   private static final String FIELD_TIME = "time";
   private static final String FIELD_BODY = "body";
+  private static final String FIELD_AUTHOR_REACTION = "author_reaction";
   private static final CollapseScript FEED_SCRIPT = new FacebookFeedCollapseScript();
 
   FacebookCollapseScript() {
@@ -110,12 +113,29 @@ final class FacebookCollapseScript extends CollapseScript {
     final @Nullable AccessibilityNodeInfoCompat author;
     final @Nullable AccessibilityNodeInfoCompat time;
     final @Nullable AccessibilityNodeInfoCompat body;
+    final @Nullable AccessibilityNodeInfoCompat authorReaction;
+    final boolean clipped;
+    final @Nullable String clippedAuthorHint;
 
     ResolvedFields(ItemScan scan) {
-      avatar = avatarNode(scan);
       author = authorNode(scan);
+      avatar = avatarNode(scan, author);
       time = timeNode(scan, avatar, author);
-      body = bodyNode(scan, avatar, author, time);
+      if (author == null && time == null && hasCommentActionSignature(scan)) {
+        clipped = true;
+        body = clippedBodyNode(scan);
+        clippedAuthorHint = extractAuthorHintFromActions(scan);
+        authorReaction = null;
+      } else {
+        clipped = false;
+        clippedAuthorHint = null;
+        AccessibilityNodeInfoCompat resolvedBody = bodyNode(scan, avatar, author, time);
+        if (resolvedBody == null && author != null && time != null) {
+          resolvedBody = attachmentNode(scan, avatar, author);
+        }
+        body = resolvedBody;
+        authorReaction = authorReactionNode(scan, avatar, author, time, body);
+      }
     }
   }
 
@@ -151,6 +171,21 @@ final class FacebookCollapseScript extends CollapseScript {
       return null;
     }
     ResolvedFields resolved = fieldsFor(scan);
+    if (resolved.clipped) {
+      if (resolved.body == null) {
+        return null;
+      }
+      CharSequence bodyLabel = ItemScan.spokenLabel(resolved.body);
+      if (TextUtils.isEmpty(bodyLabel)) {
+        return null;
+      }
+      List<Field> fields = new ArrayList<>();
+      if (!TextUtils.isEmpty(resolved.clippedAuthorHint)) {
+        fields.add(new Field(FIELD_AUTHOR, resolved.body, resolved.clippedAuthorHint));
+      }
+      fields.add(new Field(FIELD_BODY, resolved.body, bodyLabel));
+      return fields;
+    }
     AccessibilityNodeInfoCompat author = resolved.author;
     AccessibilityNodeInfoCompat time = resolved.time;
     AccessibilityNodeInfoCompat body = resolved.body;
@@ -167,6 +202,12 @@ final class FacebookCollapseScript extends CollapseScript {
     fields.add(new Field(FIELD_AUTHOR, author, ItemScan.spokenLabel(author)));
     fields.add(new Field(FIELD_TIME, time, ItemScan.spokenLabel(time)));
     fields.add(new Field(FIELD_BODY, body, ItemScan.spokenLabel(body)));
+    if (resolved.authorReaction != null) {
+      CharSequence reactionLabel = ItemScan.spokenLabel(resolved.authorReaction);
+      if (!TextUtils.isEmpty(reactionLabel)) {
+        fields.add(new Field(FIELD_AUTHOR_REACTION, resolved.authorReaction, reactionLabel));
+      }
+    }
     return fields;
   }
 
@@ -202,10 +243,10 @@ final class FacebookCollapseScript extends CollapseScript {
     if (!node.isLongClickable()) {
       return false;
     }
-    // The attached-photo block is content, not a bottom-row action: its wrapper and the
-    // image inside are both long-clickable and sit after the body in reading order, but
-    // long-pressing them opens no picker, so they never earn a twin.
-    if (isOrWrapsImage(node, scan)) {
+    // Attached photos and stickers are content, not bottom-row actions: their wrappers and
+    // inner nodes are long-clickable and sit after the body in reading order, but long-pressing
+    // them opens no reaction picker, so they never earn a twin.
+    if (isOrWrapsImage(node, scan) || isOrWrapsSticker(node, scan)) {
       return false;
     }
     AccessibilityNodeInfoCompat body = fieldsFor(scan).body;
@@ -267,15 +308,132 @@ final class FacebookCollapseScript extends CollapseScript {
     return false;
   }
 
+  /** Whether a node is a sticker/GIF attachment or wraps one. */
+  private static boolean isOrWrapsSticker(AccessibilityNodeInfoCompat node, ItemScan scan) {
+    if (isStickerNode(node)) {
+      return true;
+    }
+    for (AccessibilityNodeInfoCompat descendant : scan.descendants()) {
+      if (isWithin(descendant, node) && isStickerNode(descendant)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private static boolean isImage(AccessibilityNodeInfoCompat node) {
     int role = Role.getRole(node);
     return role == Role.ROLE_IMAGE || role == Role.ROLE_IMAGE_BUTTON;
   }
 
-  /** The avatar: the first clickable image button in the item. */
-  private static @Nullable AccessibilityNodeInfoCompat avatarNode(ItemScan scan) {
+  private static boolean isStickerNode(AccessibilityNodeInfoCompat node) {
+    if (!node.isClickable() || !node.isLongClickable() || isImage(node)) {
+      return false;
+    }
+    CharSequence label = ItemScan.spokenLabel(node);
+    if (TextUtils.isEmpty(label)) {
+      return false;
+    }
+    String lower = label.toString().toLowerCase(Locale.ROOT);
+    return lower.contains("sticker") || lower.contains("nhãn dán") || lower.contains("gif");
+  }
+
+  private static boolean isCommentActionLabel(@Nullable CharSequence label) {
+    if (TextUtils.isEmpty(label)) {
+      return false;
+    }
+    String s = label.toString().trim();
+    String lower = s.toLowerCase(Locale.ROOT);
+    return lower.startsWith("trả lời bình luận")
+        || lower.startsWith("nút thích bình luận")
+        || lower.startsWith("giảm bậc cho bình luận")
+        || lower.startsWith("reply to the comment")
+        || lower.startsWith("like button for the comment")
+        || lower.startsWith("demote comment")
+        || lower.contains("cảm xúc về bình luận")
+        || lower.contains("về bình luận của ");
+  }
+
+  private static boolean hasCommentActionSignature(ItemScan scan) {
+    boolean hasReply = false;
+    boolean hasLike = false;
+    boolean hasDemote = false;
     for (AccessibilityNodeInfoCompat node : scan.clickables()) {
-      if (Role.getRole(node) == Role.ROLE_IMAGE_BUTTON) {
+      CharSequence label = ItemScan.spokenLabel(node);
+      if (TextUtils.isEmpty(label)) {
+        continue;
+      }
+      String lower = label.toString().trim().toLowerCase(Locale.ROOT);
+      if (lower.startsWith("trả lời bình luận") || lower.startsWith("reply to the comment")) {
+        hasReply = true;
+      } else if (lower.startsWith("nút thích bình luận")
+          || lower.startsWith("like button for the comment")) {
+        hasLike = true;
+      } else if (lower.startsWith("giảm bậc cho bình luận")
+          || lower.startsWith("demote comment")) {
+        hasDemote = true;
+      }
+    }
+    int hits = (hasReply ? 1 : 0) + (hasLike ? 1 : 0) + (hasDemote ? 1 : 0);
+    return hits >= 2;
+  }
+
+  private static @Nullable String extractAuthorHintFromActions(ItemScan scan) {
+    for (AccessibilityNodeInfoCompat node : scan.clickables()) {
+      CharSequence label = ItemScan.spokenLabel(node);
+      if (TextUtils.isEmpty(label)) {
+        continue;
+      }
+      String s = label.toString().trim();
+      String hint = extractAfterPrefix(s, "Trả lời bình luận của ");
+      if (hint == null) {
+        hint = extractAfterPrefix(s, "Nút Thích bình luận của ");
+      }
+      if (hint == null) {
+        hint = extractAfterPrefix(s, "Giảm bậc cho bình luận của ");
+      }
+      if (hint == null) {
+        hint = extractAfterPrefix(s, "Reply to the comment by ");
+      }
+      if (hint == null) {
+        hint = extractAfterPrefix(s, "Like button for the comment by ");
+      }
+      if (!TextUtils.isEmpty(hint)) {
+        return hint;
+      }
+    }
+    return null;
+  }
+
+  private static @Nullable String extractAfterPrefix(String text, String prefix) {
+    if (!text.startsWith(prefix)) {
+      return null;
+    }
+    String rest = text.substring(prefix.length()).trim();
+    int stop = rest.length();
+    for (int i = 0; i < rest.length(); i++) {
+      char c = rest.charAt(i);
+      if (c == '.' || c == ',') {
+        stop = i;
+        break;
+      }
+    }
+    String candidate = rest.substring(0, stop).trim();
+    return candidate.isEmpty() ? null : candidate;
+  }
+
+  /**
+   * The avatar: the first clickable, non-long-clickable image button preceding the author in
+   * reading order. Attached comment photos are long-clickable and appear after the author, so
+   * they are never mistaken for an avatar even in avatar-less comment layouts.
+   */
+  private static @Nullable AccessibilityNodeInfoCompat avatarNode(
+      ItemScan scan, @Nullable AccessibilityNodeInfoCompat author) {
+    int authorIndex = author == null ? Integer.MAX_VALUE : scan.indexOf(author);
+    for (AccessibilityNodeInfoCompat node : scan.clickables()) {
+      if (Role.getRole(node) == Role.ROLE_IMAGE_BUTTON
+          && !node.isLongClickable()
+          && scan.indexOf(node) < authorIndex) {
         return node;
       }
     }
@@ -283,14 +441,16 @@ final class FacebookCollapseScript extends CollapseScript {
   }
 
   /**
-   * The author name: the first labelled clickable in the item, skipping images. The avatar,
-   * when the tree exposes one, is an image button and is skipped by the same rule; the frame
-   * and the body shell carry no label, so the author is the first match in both shapes.
+   * The author name: the first labelled clickable in the item, skipping images, stickers, and
+   * bottom-row comment action buttons.
    */
   private static @Nullable AccessibilityNodeInfoCompat authorNode(ItemScan scan) {
     for (AccessibilityNodeInfoCompat node : scan.clickables()) {
-      if (Role.getRole(node) != Role.ROLE_IMAGE_BUTTON
-          && !TextUtils.isEmpty(ItemScan.spokenLabel(node))) {
+      if (Role.getRole(node) == Role.ROLE_IMAGE_BUTTON || isStickerNode(node)) {
+        continue;
+      }
+      CharSequence label = ItemScan.spokenLabel(node);
+      if (!TextUtils.isEmpty(label) && !isCommentActionLabel(label)) {
         return node;
       }
     }
@@ -342,11 +502,11 @@ final class FacebookCollapseScript extends CollapseScript {
 
   /**
    * The comment body: a content node inside the header region — the header cluster widened
-   * to the timestamp, which never contains an action block in either recorded nesting shape. The header's one clickable, long-clickable node is the
-   * shell wrapping the body text, so the body is the longest spoken label in the shell's
-   * subtree; without such a shell it is the longest spoken label in the region, excluding
-   * the avatar, author and timestamp and anything above or below them. The tap target for
-   * the body (its clickable shell) already appears among the item's clickables on its own.
+   * to the timestamp, which never contains an action block in either recorded nesting shape.
+   * The header's one clickable, long-clickable non-media node is the shell wrapping the body
+   * text, so the body is the longest spoken label in the shell's subtree; without such a shell
+   * it is the longest spoken label in the region, excluding the avatar, author, timestamp,
+   * images, stickers, and comment action labels.
    */
   private static @Nullable AccessibilityNodeInfoCompat bodyNode(
       ItemScan scan,
@@ -365,7 +525,12 @@ final class FacebookCollapseScript extends CollapseScript {
     AccessibilityNodeInfoCompat shell = null;
     int shells = 0;
     for (AccessibilityNodeInfoCompat node : scan.descendants()) {
-      if (isWithin(node, region) && node.isClickable() && node.isLongClickable()) {
+      if (isWithin(node, region)
+          && node.isClickable()
+          && node.isLongClickable()
+          && !isOrWrapsImage(node, scan)
+          && !isOrWrapsSticker(node, scan)
+          && !isCommentActionLabel(ItemScan.spokenLabel(node))) {
         shell = node;
         shells++;
       }
@@ -376,16 +541,113 @@ final class FacebookCollapseScript extends CollapseScript {
     AccessibilityNodeInfoCompat body = null;
     int longest = 0;
     for (AccessibilityNodeInfoCompat node : scan.descendants()) {
-      if (!isWithin(node, region) || isFieldOrKin(node, avatar, author, time)) {
+      if (!isWithin(node, region)
+          || isFieldOrKin(node, avatar, author, time)
+          || isImage(node)
+          || isStickerNode(node)) {
         continue;
       }
       CharSequence label = ItemScan.spokenLabel(node);
-      if (!TextUtils.isEmpty(label) && label.length() > longest) {
+      if (!TextUtils.isEmpty(label)
+          && !isCommentActionLabel(label)
+          && !isAuthorReactionLabel(label)
+          && label.length() > longest) {
         longest = label.length();
         body = node;
       }
     }
     return body;
+  }
+
+  /**
+   * Resolves the body for a top-clipped comment (author and timestamp scrolled above the
+   * viewport): prefers the longest label inside a clickable, long-clickable non-media body
+   * shell, falling back to an attached photo or sticker if no text shell remains visible.
+   */
+  private static @Nullable AccessibilityNodeInfoCompat clippedBodyNode(ItemScan scan) {
+    AccessibilityNodeInfoCompat best = null;
+    int longest = 0;
+    for (AccessibilityNodeInfoCompat node : scan.descendants()) {
+      if (node.isClickable()
+          && node.isLongClickable()
+          && !isOrWrapsImage(node, scan)
+          && !isOrWrapsSticker(node, scan)
+          && !isCommentActionLabel(ItemScan.spokenLabel(node))) {
+        AccessibilityNodeInfoCompat candidate = longestLabelIn(scan, node);
+        if (candidate != null) {
+          CharSequence label = ItemScan.spokenLabel(candidate);
+          if (!TextUtils.isEmpty(label)
+              && !isCommentActionLabel(label)
+              && label.length() > longest) {
+            longest = label.length();
+            best = candidate;
+          }
+        }
+      }
+    }
+    if (best != null) {
+      return best;
+    }
+    return attachmentNode(scan, null, null);
+  }
+
+  /** Finds a labelled attached photo or sticker after the author (used for media-only comments). */
+  private static @Nullable AccessibilityNodeInfoCompat attachmentNode(
+      ItemScan scan,
+      @Nullable AccessibilityNodeInfoCompat avatar,
+      @Nullable AccessibilityNodeInfoCompat author) {
+    int minIndex = author == null ? -1 : scan.indexOf(author);
+    for (AccessibilityNodeInfoCompat node : scan.descendants()) {
+      if (scan.indexOf(node) <= minIndex) {
+        continue;
+      }
+      if (avatar != null && node.equals(avatar)) {
+        continue;
+      }
+      if ((isImage(node) || isStickerNode(node)) && !TextUtils.isEmpty(ItemScan.spokenLabel(node))) {
+        return node;
+      }
+    }
+    return null;
+  }
+
+  private static boolean isAuthorReactionLabel(@Nullable CharSequence label) {
+    if (TextUtils.isEmpty(label)) {
+      return false;
+    }
+    String lower = label.toString().trim().toLowerCase(Locale.ROOT);
+    return lower.startsWith("được tác giả ")
+        || lower.startsWith("tác giả đã bày tỏ ")
+        || lower.startsWith("liked by author")
+        || lower.startsWith("author reacted");
+  }
+
+  private static @Nullable AccessibilityNodeInfoCompat authorReactionNode(
+      ItemScan scan,
+      @Nullable AccessibilityNodeInfoCompat avatar,
+      @Nullable AccessibilityNodeInfoCompat author,
+      @Nullable AccessibilityNodeInfoCompat time,
+      @Nullable AccessibilityNodeInfoCompat body) {
+    if (author == null) {
+      return null;
+    }
+    AccessibilityNodeInfoCompat cluster = headerCluster(avatar, author);
+    if (cluster == null) {
+      return null;
+    }
+    for (AccessibilityNodeInfoCompat node : scan.descendants()) {
+      if (!isWithin(node, cluster)
+          || node.isClickable()
+          || node.equals(author)
+          || node.equals(time)
+          || node.equals(body)) {
+        continue;
+      }
+      if (isAuthorReactionLabel(ItemScan.spokenLabel(node))) {
+        return node;
+      }
+    }
+    return null;
   }
 
   /** The node with the longest spoken label in a subtree, or null if it carries none. */

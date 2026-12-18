@@ -5410,7 +5410,7 @@ public class FocusProcessorForLogicalNavigation {
               itemStrategy,
               shownItem,
               sourceAction.searchDirection,
-              NavigationTarget.createNodeFilter(
+              composeNodeFilter(
                   sourceAction.targetType, itemStrategy.getSpeakingNodesCache()));
       if (next != null && (!next.refresh() || !AccessibilityNodeInfoUtils.isVisible(next))) {
         next = null;
@@ -5431,7 +5431,7 @@ public class FocusProcessorForLogicalNavigation {
         return false;
       }
       Filter<AccessibilityNodeInfoCompat> nodeFilter =
-          NavigationTarget.createNodeFilter(
+          composeNodeFilter(
               sourceAction.targetType, localTraversalStrategy.getSpeakingNodesCache());
       AccessibilityNodeInfoCompat pivot = AccessibilityNodeInfoCompat.obtain(track.callback.pivot);
       next =
@@ -6756,7 +6756,7 @@ public class FocusProcessorForLogicalNavigation {
               item,
               strategy,
               logicalDirection,
-              NavigationTarget.createNodeFilter(
+              composeNodeFilter(
                   NavigationTarget.TARGET_DEFAULT, strategy.getSpeakingNodesCache()));
     }
     if (target == null) {

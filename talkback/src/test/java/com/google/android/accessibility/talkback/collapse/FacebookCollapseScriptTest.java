@@ -615,4 +615,144 @@ public class FacebookCollapseScriptTest {
 
     assertNull(CollapseEngine.matchItemRoot(row, SCRIPTS));
   }
+
+  @Test
+  public void commentWithPhotoWithoutAvatar_bodyIsTextNotLikeInstructions() {
+    AccessibilityNodeInfoCompat list = CollapseTestTrees.list(CollapseTestTrees.FACEBOOK_PACKAGE);
+    AccessibilityNodeInfoCompat root = CollapseTestTrees.item(list);
+    CollapseTestTrees.bounds(root, 0, 1127, 1280, 2248);
+
+    AccessibilityNodeInfoCompat container =
+        CollapseTestTrees.node(root, "android.view.ViewGroup");
+    container.setLongClickable(true);
+    CollapseTestTrees.bounds(container, 0, 1127, 1280, 2248);
+
+    AccessibilityNodeInfoCompat header =
+        CollapseTestTrees.node(container, "android.view.ViewGroup");
+    CollapseTestTrees.bounds(header, 0, 1158, 574, 1297);
+
+    AccessibilityNodeInfoCompat author = CollapseTestTrees.node(header, "android.widget.Button");
+    author.setClickable(true);
+    author.setFocusable(true);
+    author.setText("Hoàng Jii");
+    CollapseTestTrees.bounds(author, 156, 1168, 338, 1220);
+
+    AccessibilityNodeInfoCompat time = CollapseTestTrees.node(header, "android.view.ViewGroup");
+    time.setFocusable(true);
+    time.setText("3 giờ");
+    CollapseTestTrees.bounds(time, 156, 1220, 260, 1260);
+
+    AccessibilityNodeInfoCompat authorReaction =
+        CollapseTestTrees.node(header, "android.view.ViewGroup");
+    authorReaction.setText("Được tác giả thích");
+    CollapseTestTrees.bounds(authorReaction, 270, 1220, 480, 1260);
+
+    AccessibilityNodeInfoCompat shell =
+        CollapseTestTrees.node(header, "android.view.ViewGroup");
+    shell.setClickable(true);
+    shell.setLongClickable(true);
+    shell.setFocusable(true);
+    CollapseTestTrees.bounds(shell, 156, 1260, 574, 1297);
+    AccessibilityNodeInfoCompat body = CollapseTestTrees.node(shell, "android.widget.Button");
+    body.setText("Rất đẹp");
+    CollapseTestTrees.bounds(body, 156, 1260, 574, 1297);
+
+    AccessibilityNodeInfoCompat photoWrap =
+        CollapseTestTrees.node(container, "android.view.ViewGroup");
+    photoWrap.setClickable(true);
+    photoWrap.setLongClickable(true);
+    photoWrap.setFocusable(true);
+    CollapseTestTrees.bounds(photoWrap, 156, 1318, 1249, 2138);
+    AccessibilityNodeInfoCompat photo =
+        CollapseTestTrees.node(photoWrap, "android.widget.ImageView");
+    photo.setClickable(true);
+    photo.setLongClickable(true);
+    photo.setFocusable(true);
+    photo.setContentDescription("Có thể là hình ảnh về xe môtô");
+    CollapseTestTrees.bounds(photo, 156, 1318, 1249, 2138);
+
+    AccessibilityNodeInfoCompat reply =
+        CollapseTestTrees.node(container, "android.widget.Button");
+    reply.setClickable(true);
+    reply.setFocusable(true);
+    reply.setText("Trả lời bình luận của Hoàng");
+    CollapseTestTrees.bounds(reply, 156, 2150, 400, 2230);
+
+    AccessibilityNodeInfoCompat like =
+        CollapseTestTrees.node(container, "android.widget.Button");
+    like.setClickable(true);
+    like.setLongClickable(true);
+    like.setFocusable(true);
+    like.setContentDescription(
+        "Nút Thích bình luận của Hoàng. Nhấn đúp và giữ để hiển thị khay cảm xúc");
+    CollapseTestTrees.bounds(like, 500, 2150, 800, 2230);
+
+    CollapseTestTrees.applyPackage(root, CollapseTestTrees.FACEBOOK_PACKAGE);
+
+    CollapsedItem item = CollapseEngine.matchItemRoot(root, SCRIPTS);
+    assertNotNull(item);
+    String separator = ", ";
+    assertEquals(
+        "Hoàng Jii" + separator + "3 giờ" + separator + "Rất đẹp" + separator + "Được tác giả thích",
+        item.composedLabel());
+    assertEquals(body, item.selectionTarget());
+    assertEquals(shell, item.activationTarget());
+  }
+
+  @Test
+  public void topClippedCommentWithoutAuthorOrTime_stillCollapsesWithAuthorHint() {
+    AccessibilityNodeInfoCompat list = CollapseTestTrees.list(CollapseTestTrees.FACEBOOK_PACKAGE);
+    AccessibilityNodeInfoCompat root = CollapseTestTrees.item(list);
+    CollapseTestTrees.bounds(root, 0, 266, 1280, 446);
+
+    AccessibilityNodeInfoCompat container =
+        CollapseTestTrees.node(root, "android.view.ViewGroup");
+    container.setClickable(true);
+    container.setLongClickable(true);
+    container.setFocusable(true);
+    CollapseTestTrees.bounds(container, 0, 266, 1280, 446);
+
+    AccessibilityNodeInfoCompat header =
+        CollapseTestTrees.node(container, "android.view.ViewGroup");
+    CollapseTestTrees.bounds(header, 0, 266, 1249, 357);
+    AccessibilityNodeInfoCompat shell =
+        CollapseTestTrees.node(header, "android.view.ViewGroup");
+    shell.setClickable(true);
+    shell.setLongClickable(true);
+    shell.setFocusable(true);
+    CollapseTestTrees.bounds(shell, 156, 266, 1249, 357);
+    AccessibilityNodeInfoCompat body = CollapseTestTrees.node(shell, "android.widget.Button");
+    body.setText("Rét hại toàn rét ẩm");
+    CollapseTestTrees.bounds(body, 156, 266, 1249, 357);
+
+    AccessibilityNodeInfoCompat reply =
+        CollapseTestTrees.node(container, "android.widget.Button");
+    reply.setClickable(true);
+    reply.setFocusable(true);
+    reply.setText("Trả lời bình luận của Nguyễn");
+    CollapseTestTrees.bounds(reply, 156, 370, 400, 440);
+
+    AccessibilityNodeInfoCompat like =
+        CollapseTestTrees.node(container, "android.widget.Button");
+    like.setClickable(true);
+    like.setLongClickable(true);
+    like.setFocusable(true);
+    like.setText("Nút Thích bình luận của Nguyễn. Nhấn đúp và giữ để hiển thị khay cảm xúc");
+    CollapseTestTrees.bounds(like, 500, 370, 800, 440);
+
+    AccessibilityNodeInfoCompat demote =
+        CollapseTestTrees.node(container, "android.widget.Button");
+    demote.setClickable(true);
+    demote.setFocusable(true);
+    demote.setContentDescription("Giảm bậc cho bình luận của Nguyễn");
+    CollapseTestTrees.bounds(demote, 850, 370, 1100, 440);
+
+    CollapseTestTrees.applyPackage(root, CollapseTestTrees.FACEBOOK_PACKAGE);
+
+    CollapsedItem item = CollapseEngine.matchItemRoot(root, SCRIPTS);
+    assertNotNull(item);
+    assertEquals("Nguyễn, Rét hại toàn rét ẩm", item.composedLabel());
+    assertEquals(body, item.selectionTarget());
+    assertEquals(shell, item.activationTarget());
+  }
 }

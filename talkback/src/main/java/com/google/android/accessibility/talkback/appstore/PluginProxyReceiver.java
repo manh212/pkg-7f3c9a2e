@@ -17,6 +17,7 @@ public final class PluginProxyReceiver extends BroadcastReceiver {
   public static final String EXTRA_TARGET_CLASS = PluginProxyActivity.EXTRA_TARGET_CLASS;
   static final String ACTION_BRIDGE_SPEAK = "com.google.android.accessibility.talkback.PLUGIN_BRIDGE_SPEAK";
   static final String ACTION_BRIDGE_SOUND = "com.google.android.accessibility.talkback.PLUGIN_BRIDGE_SOUND";
+  static final String ACTION_BRIDGE_DICTATE = "com.google.android.accessibility.talkback.PLUGIN_BRIDGE_DICTATE";
   static final String EXTRA_TEXT = "text";
   static final String EXTRA_INTERRUPT = "interrupt";
   static final String EXTRA_SOUND_KEY = "sound_key";
@@ -36,6 +37,10 @@ public final class PluginProxyReceiver extends BroadcastReceiver {
       if (key != null && !key.isEmpty()) {
         FeatureSoundBridge.play(key);
       }
+      return;
+    }
+    if (ACTION_BRIDGE_DICTATE.equals(action)) {
+      com.google.android.accessibility.talkback.dictation.SandflyDictation.startOnFocusedEditor();
       return;
     }
     String pluginId = intent.getStringExtra(EXTRA_PLUGIN_ID);

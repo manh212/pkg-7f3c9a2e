@@ -91,6 +91,7 @@ public final class FacebookActionsMenu implements NodeMenu {
     }
     return FacebookAccessibilityHelper.isLeafFeedPost(node)
         || FacebookAccessibilityHelper.isPymkCard(node)
+        || FacebookAccessibilityHelper.isSuggestedGroupCard(node)
         || FacebookAccessibilityHelper.isFriendRequestCard(node)
         || FacebookAccessibilityHelper.isNotificationCard(node);
   }
@@ -117,6 +118,10 @@ public final class FacebookActionsMenu implements NodeMenu {
     }
     if (FacebookAccessibilityHelper.isPymkCard(node)) {
       addPymkActions(context, node, items);
+      return items;
+    }
+    if (FacebookAccessibilityHelper.isSuggestedGroupCard(node)) {
+      addSuggestedGroupActions(context, node, items);
       return items;
     }
     if (FacebookAccessibilityHelper.isFriendRequestCard(node)) {
@@ -151,6 +156,11 @@ public final class FacebookActionsMenu implements NodeMenu {
   private void addPymkActions(
       Context context, AccessibilityNodeInfoCompat card, List<ContextMenuItem> items) {
     int idx = 0;
+    AccessibilityNodeInfoCompat profile =
+        FacebookAccessibilityHelper.findDescendantByDescPrefix(card, "Ảnh đại diện của ", 0);
+    if (profile != null) {
+      items.add(createDirectClickItem(context, CARD_ACTION_ID_BASE + idx++, "Xem trang cá nhân", profile, false));
+    }
     AccessibilityNodeInfoCompat addFriend =
         FacebookAccessibilityHelper.findDescendantButtonByDesc(card, "Thêm bạn bè", 0);
     if (addFriend != null) {
@@ -160,6 +170,21 @@ public final class FacebookActionsMenu implements NodeMenu {
         FacebookAccessibilityHelper.findDescendantButtonByDesc(card, "Gỡ gợi ý kết bạn", 0);
     if (remove != null) {
       items.add(createDirectClickItem(context, CARD_ACTION_ID_BASE + idx++, "Gỡ gợi ý kết bạn", remove, false));
+    }
+  }
+
+  private void addSuggestedGroupActions(
+      Context context, AccessibilityNodeInfoCompat card, List<ContextMenuItem> items) {
+    int idx = 0;
+    AccessibilityNodeInfoCompat join =
+        FacebookAccessibilityHelper.findDescendantButtonByDesc(card, "Tham gia", 0);
+    if (join != null) {
+      items.add(createDirectClickItem(context, CARD_ACTION_ID_BASE + idx++, "Tham gia nhóm", join, false));
+    }
+    AccessibilityNodeInfoCompat remove =
+        FacebookAccessibilityHelper.findDescendantButtonByDesc(card, "Gỡ", 0);
+    if (remove != null) {
+      items.add(createDirectClickItem(context, CARD_ACTION_ID_BASE + idx++, "Gỡ gợi ý nhóm", remove, false));
     }
   }
 
