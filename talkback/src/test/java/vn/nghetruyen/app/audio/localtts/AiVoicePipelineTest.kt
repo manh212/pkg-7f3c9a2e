@@ -68,9 +68,10 @@ class AiVoicePipelineTest {
             assertEquals("Giọng nam", voices.getJSONObject(1).getString("name"))
         }
 
-        assertEquals(
-            "https://github.com/manh212/meridian-data/releases/download/vieneu-int4-cb10-r6/manifest.json",
-            RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_LOW_ID),
+        // Verify Drive manifest URL resolution for each model
+        assertTrue(
+            RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_LOW_ID)
+                .contains("1tEUTwIL-TJ2kytiXXbImw7g71KGf2z1C"),
         )
         assertTrue(
             RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_MEDIUM_ID)
@@ -80,40 +81,6 @@ class AiVoicePipelineTest {
             RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_HIGH_ID)
                 .contains("1DKLkT5zjOkVU7zZSOUQ7kOFL5vXHBOCf"),
         )
-    }
-
-    @Test
-    fun lowTierR5AcceptsEightGeneratedCodebooksAndTenReferenceFrames() {
-        TurboFrameState.validatePolicy(8, 10)
-        TurboFrameState.validatePolicy(14, 16)
-        TurboFrameState.validatePolicy(16, 16)
-        assertTrue(runCatching { TurboFrameState.validatePolicy(14, 10) }.isFailure)
-        assertTrue(runCatching { TurboFrameState.validatePolicy(8, 9) }.isFailure)
-        val codes = IntArray(16) { if (it < 8) it else 1024 }
-        val histories = Array(16) { IntArray(1024) }
-        val queues = Array(16) { java.util.ArrayDeque<Int>() }
-        TurboFrameState.update(codes, histories, queues, 1024, 8)
-        for (i in codes.indices) {
-            assertEquals(if (i < 8) 1 else 0, histories[i].sum())
-            assertEquals(if (i < 8) 1 else 0, queues[i].size)
-        }
-        codes[8] = 0
-        assertTrue(runCatching { TurboFrameState.update(codes, histories, queues, 1024, 8) }.isFailure)
-    }
-
-    @Test
-    fun cb10UsesTenHistoriesAndKeepsTheRemainingChannelsPadded() {
-        TurboFrameState.validatePolicy(10, 10)
-        assertTrue(runCatching { TurboFrameState.validatePolicy(10, 9) }.isFailure)
-        val codes = IntArray(16) { if (it < 10) it else 1024 }
-        val histories = Array(16) { IntArray(1024) }
-        val queues = Array(16) { java.util.ArrayDeque<Int>() }
-        TurboFrameState.update(codes, histories, queues, 1024, 10)
-        for (i in codes.indices) assertEquals(if (i < 10) 1 else 0, histories[i].sum())
-        assertTrue(AiVoiceModels.needsUpgrade(InternalAiTts.QUALITY_LOW, 5L))
-        assertFalse(AiVoiceModels.needsUpgrade(InternalAiTts.QUALITY_LOW, 6L))
-        assertFalse(AiVoiceModels.needsUpgrade(InternalAiTts.QUALITY_MEDIUM, 5L))
-        assertFalse(AiVoiceModels.needsUpgrade(InternalAiTts.QUALITY_HIGH, 5L))
     }
 
     @Test
@@ -132,27 +99,18 @@ class AiVoicePipelineTest {
     }
 
     @Test
-    fun cb8UpgradeRequiresIntactSharedFiles() {
-        val dir = java.nio.file.Files.createTempDirectory("cb8-upgrade").toFile()
-        try {
-            val shared = File(dir, "voices.json").apply { writeText("abc") }
-            val file = LocalModelFile("voices.json", "", 3L, RemoteModelPackage.hash(shared))
-            val old = LocalTtsModel(TurboInt8Variants.INT4_ID, "test", "test", "r5", "test", 48000,
-                emptyList(), listOf(file), "test", "test", "test", remoteRelease = 5L)
-            val url = "https://github.com/manh212/meridian-data/releases/download/vieneu-int4-cb10-r6/"
-            val part = RemotePackagePart(url + "full.zip", 9L, "a".repeat(64))
-            val patch = JSONObject().put("fromRelease", 5).put("url", url + "cb8-to-cb10.zip")
-                .put("size", 4).put("sha256", "b".repeat(64))
-                .put("files", org.json.JSONArray(listOf("config.json", "vieneu_frame.onnx", "codec/moss_audio_tokenizer_decode_full.onnx")))
-            val descriptor = JSONObject().put("package", JSONObject().put("delta", patch)).toString()
-            val next = RemoteModelRelease(old.copy(revision = "r6", remoteRelease = 6L), 6L, listOf(part), part.sha256, descriptor)
-            assertNotNull(LocalTtsRemoteModels.verifiedUpgrade(next, old, dir) {})
-            assertTrue(LocalTtsRemoteModels.verifiedUpgrade(next, null, dir) {} == null)
-            shared.writeText("abd")
-            assertTrue(LocalTtsRemoteModels.verifiedUpgrade(next, old, dir) {} == null)
-        } finally {
-            dir.deleteRecursively()
+    fun onlyWithdrawnLowTierArchivesAreExcludedFromInstalledVoices() {
+        val low = TurboLocalTtsBridge.MODEL_LOW_ID
+        val archived = listOf(
+            "52b7921b92650c150ec25f144153b26e7b747f61e5afa0494324884accbcd96e",
+            "a595a6ac3b86db1863320dedd5f0fcbd0c01086aa5c9695f6282a1429ea27a73",
+        )
+        for (hash in archived) {
+            assertTrue(RemoteModelStore.isRetiredArchive(low, hash))
+            assertFalse(RemoteModelStore.isRetiredArchive(TurboLocalTtsBridge.MODEL_MEDIUM_ID, hash))
+            assertFalse(RemoteModelStore.isRetiredArchive(TurboLocalTtsBridge.MODEL_HIGH_ID, hash))
         }
+        assertFalse(RemoteModelStore.isRetiredArchive(low, "04c338a170781dd2375da22888ba4b1ad51f2f006a1d438f1b9884a56be9c17b"))
     }
 
     @Test

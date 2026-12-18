@@ -5,7 +5,7 @@
       "id": "vieneu-turbo-int4",
       "engine": "local:vieneu-turbo-int4",
       "name": "VieNeu-TTS Turbo · ONNX nhanh",
-      "revision": "int4-cb10-r6",
+      "revision": "int4-frame16-r3-quality6",
       "defaultVoice": "Ngọc Huyền",
       "sampleRate": 48000,
       "voices": [
@@ -28,14 +28,14 @@
         {
           "path": "codec/moss_audio_tokenizer_decode_full.onnx",
           "url": "",
-          "size": 34876989,
-          "sha256": "cac75975daf000369de268cb807e3b466b1b21102967d0debab1230d730a2f3c"
+          "size": 35089673,
+          "sha256": "ec3fd8078db49cf6f9899f739be314cd854e5b12e2ca084761a76ca8f2656256"
         },
         {
           "path": "config.json",
           "url": "",
-          "size": 2250,
-          "sha256": "ff968275fcc148dab9c955c4f3f564cdec57b529ff1277929d98e4473809f748"
+          "size": 2251,
+          "sha256": "68df06f7b6f6173743f7ff50f3d1e489bbf5cac4d841904f06e57bf684b4e4d6"
         },
         {
           "path": "runtime/turbo_projection_gemm.onnx",
@@ -64,20 +64,20 @@
         {
           "path": "vieneu_decode_step.onnx",
           "url": "",
-          "size": 55532705,
-          "sha256": "9a6cdbec1fc06253254e9f5228b2c8d1b443849bb29f77cdf9fd9e4bbac20c99"
+          "size": 55427517,
+          "sha256": "926fd8cf13417babff080b8be84717806c91269e47e89b8fc51ed16305af0b18"
         },
         {
           "path": "vieneu_frame.onnx",
           "url": "",
-          "size": 32536778,
-          "sha256": "9fd2bff9d119ddc1197974fe895b1cafef23d89a7406152a7f4e9bedc060702a"
+          "size": 65031435,
+          "sha256": "e017b9d0f3b92509bbf5634bcb0f632766e3120b1b1f73135d7708995223a540"
         },
         {
           "path": "vieneu_prefill.onnx",
           "url": "",
-          "size": 1015834,
-          "sha256": "bec28dd9fbb9a795c186b964ad1feb24bc20a5f42fd5ba0a8c33bf56dcaf644e"
+          "size": 1090823,
+          "sha256": "c6a80dabf67c820de798f8deb7d4e0f37d81b5d76e33fbe20ab5a67f2d371f4e"
         },
         {
           "path": "vieneu_v3_heads.npz",
@@ -96,7 +96,7 @@
       "familyName": "VieNeu-TTS Turbo",
       "variantLabel": "ONNX nhanh",
       "upstreamRevision": "61b85e3d937fbbacb387714180e8182823512523",
-      "remoteManifestUrl": "https://github.com/manh212/meridian-data/releases/download/vieneu-int4-cb10-r6/manifest.json"
+      "remoteManifestUrl": "https://drive.google.com/file/d/1tEUTwIL-TJ2kytiXXbImw7g71KGf2z1C/view?usp=drivesdk"
     },
     {
       "id": "vieneu-turbo-int8-r2",

@@ -115,11 +115,20 @@ internal data class RemoteModelRelease(
 internal object RemoteModelStore {
     fun root(context: Context, id: String) = File(context.noBackupFilesDir, "local-tts/$id")
     fun directory(context: Context, model: LocalTtsModel) = File(root(context, model.id), model.revision)
-    fun readRevision(context: Context, base: LocalTtsModel, revision: String): LocalTtsModel? = runCatching {
+    internal fun isRetiredArchive(modelId: String, archiveSha256: String): Boolean =
+        modelId == TurboInt8Variants.INT4_ID && (
+            archiveSha256 == "52b7921b92650c150ec25f144153b26e7b747f61e5afa0494324884accbcd96e" ||
+                archiveSha256 == "a595a6ac3b86db1863320dedd5f0fcbd0c01086aa5c9695f6282a1429ea27a73"
+        )
+
+    fun readRevision(context: Context, base: LocalTtsModel, revision: String,
+        onRetired: () -> LocalTtsModel? = { null }): LocalTtsModel? = runCatching {
         require(revision.matches(Regex("remote-[0-9]+-[a-f0-9]{24}")))
         val dir = File(root(context, base.id), revision)
         val release = RemoteModelRelease.parse(JSONObject(File(dir, "release.json").readText()), base, 100000200)
-        require(release.model.revision == revision && File(dir, "installed").isFile &&
+        require(release.model.revision == revision)
+        if (isRetiredArchive(base.id, release.archiveSha256)) return@runCatching onRetired()
+        require(File(dir, "installed").isFile &&
             release.model.files.all { File(dir, it.path).let { f -> f.isFile && f.length() == it.size } })
         release.model
     }.getOrNull()
@@ -140,7 +149,9 @@ internal object RemoteModelStore {
         val pointer = File(root, "active-release.json")
         if (!pointer.isFile) return null
         val revision = runCatching { JSONObject(pointer.readText()).getString("revision") }.getOrNull() ?: return null
-        return readRevision(context, base, revision)?.also { verified[root] = Verified(it, now) }
+        return readRevision(context, base, revision) {
+            previous(context, base)?.takeIf { it.remoteRelease > 0 }
+        }?.also { verified[root] = Verified(it, now) }
     }
 
     @Synchronized

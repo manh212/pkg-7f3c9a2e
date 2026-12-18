@@ -131,15 +131,11 @@ object AiVoiceModels {
     ensureQualityDownloading(context, InternalAiTts.getActiveQuality(context))
   }
 
-  internal fun needsUpgrade(quality: Int, release: Long?): Boolean =
-    quality == InternalAiTts.QUALITY_LOW && release == 5L
-
   fun ensureQualityDownloading(context: Context, quality: Int) {
     val app = context.applicationContext
     cleanupLegacyModelsOnce(app)
     val clamped = InternalAiTts.clampQuality(quality)
-    val current = TurboLocalTtsBridge.activeModel(app, modelIdForQuality(clamped))
-    val installed = current != null && !needsUpgrade(clamped, current.remoteRelease)
+    val installed = isQualityInstalled(app, clamped)
     val lowFirst = clamped != InternalAiTts.QUALITY_LOW && !installed && !isAnyTierReady(app)
     synchronized(ttsLock) {
       if (installed) {
