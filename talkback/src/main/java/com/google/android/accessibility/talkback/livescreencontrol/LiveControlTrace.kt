@@ -12,16 +12,9 @@ object LiveControlTrace {
     private val lines = ArrayDeque<String>()
     private val sequence = AtomicLong()
     private val clock by lazy { SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT) }
-    private val tools = setOf(
-        ScreenControlProtocol.TOOL_TAP, ScreenControlProtocol.TOOL_SWIPE,
-        ScreenControlProtocol.TOOL_LONG_PRESS, ScreenControlProtocol.TOOL_TWO_FINGER_SWIPE,
-        ScreenControlProtocol.TOOL_PINCH_ZOOM, ScreenControlProtocol.TOOL_OPEN_APP,
-        ScreenControlProtocol.TOOL_TYPE_TEXT, ScreenControlProtocol.TOOL_SYSTEM_ACTION,
-    )
-
     internal fun received(name: String): Long {
         val number = sequence.incrementAndGet()
-        event("call=$number received tool=${if (name in tools) name else "unknown"}")
+        event("call=$number received tool=${if (name in ScreenControlProtocol.names) name else "unknown"}")
         return number
     }
 

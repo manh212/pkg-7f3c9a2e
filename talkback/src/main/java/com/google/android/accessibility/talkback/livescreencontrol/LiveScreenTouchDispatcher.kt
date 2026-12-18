@@ -176,16 +176,8 @@ internal class LiveScreenTouchDispatcher(
         val service = activeService() ?: return ActionResult(false, "Dịch vụ đã dừng")
         if (xNorm == null || yNorm == null) return ActionResult(false, "Thiếu tọa độ")
         val (w,h) = screenSize(service)
-        var x = normToPixel(xNorm,w)
-        var y = normToPixel(yNorm,h)
-        val snapped = label?.takeIf { it.isNotBlank() }?.let { findBestNodeByLabel(service,it,x,y) }
-        if (snapped != null) {
-            val r = Rect().also { snapped.getBoundsInScreen(it) }
-            if (hypot((r.centerX()-x).toDouble(),(r.centerY()-y).toDouble()) <= hypot(w.toDouble(),h.toDouble()) * .08) {
-                x = r.centerX().coerceIn(1,w-1)
-                y = r.centerY().coerceIn(1,h-1)
-            }
-        }
+        val x = normToPixel(xNorm, w)
+        val y = normToPixel(yNorm, h)
         val node = findSmallestNodeAtPoint(service,x,y)
         if (!authorize(node,label,x,y)) return ActionResult(false,"Mục tiêu thay đổi, riêng tư hoặc chưa xác nhận")
         val ok = dispatchTapPixels(service,x.toFloat(),y.toFloat(),TAP_DURATION_MS)
@@ -282,11 +274,11 @@ internal class LiveScreenTouchDispatcher(
     fun performSystemAction(action: String): ActionResult {
         val service = activeService()
             ?: return ActionResult(false, "Trình đọc màn hình Meridian chưa sẵn sàng.")
-        val globalAction = when (action.trim().lowercase(Locale.ROOT)) {
-            "back", "quay lại" -> AccessibilityService.GLOBAL_ACTION_BACK
-            "home", "trang chủ" -> AccessibilityService.GLOBAL_ACTION_HOME
-            "recents", "đa nhiệm" -> AccessibilityService.GLOBAL_ACTION_RECENTS
-            "notifications", "thông báo" -> AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
+        val globalAction = when (action) {
+            "back" -> AccessibilityService.GLOBAL_ACTION_BACK
+            "home" -> AccessibilityService.GLOBAL_ACTION_HOME
+            "recents" -> AccessibilityService.GLOBAL_ACTION_RECENTS
+            "notifications" -> AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
             else -> {
                 trace("blocked reason=unknown_system_action")
                 return ActionResult(false, "Phím hệ thống không hỗ trợ")
@@ -371,58 +363,6 @@ internal class LiveScreenTouchDispatcher(
         }
         visit(root, 0)
         return best
-    }
-
-    private fun findBestNodeByLabel(
-        service: TalkBackService,
-        label: String,
-        nearX: Int?,
-        nearY: Int?,
-    ): AccessibilityNodeInfo? {
-        val root = service.rootInActiveWindow ?: return null
-        val target = label.trim().lowercase(Locale.ROOT)
-        if (target.isBlank()) return null
-
-        var bestNode: AccessibilityNodeInfo? = null
-        var bestScore = Double.NEGATIVE_INFINITY
-        val rect = Rect()
-
-        fun visit(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 24) return
-            if (node.isVisibleToUser) {
-                val text = node.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
-                val desc = node.contentDescription?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
-                val matched = when {
-                    text == target || desc == target -> 100.0
-                    text.contains(target) || desc.contains(target) -> 60.0
-                    target.length >= 3 && (
-                        (text.isNotBlank() && target.contains(text)) ||
-                            (desc.isNotBlank() && target.contains(desc))
-                        ) -> 30.0
-                    else -> 0.0
-                }
-                if (matched > 0.0) {
-                    node.getBoundsInScreen(rect)
-                    if (!rect.isEmpty) {
-                        var score = matched + if (node.isClickable) 15.0 else 0.0
-                        if (nearX != null && nearY != null) {
-                            val dist = hypot((rect.centerX() - nearX).toDouble(), (rect.centerY() - nearY).toDouble())
-                            score -= dist / 25.0
-                        }
-                        if (score > bestScore) {
-                            bestScore = score
-                            bestNode = node
-                        }
-                    }
-                }
-            }
-            for (i in 0 until node.childCount) {
-                val child = node.getChild(i) ?: continue
-                visit(child, depth + 1)
-            }
-        }
-        visit(root, 0)
-        return bestNode
     }
 
     private fun nodeTextSummary(node: AccessibilityNodeInfo): String {

@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.google.android.accessibility.talkback.gesture.DirectTouchReceipt
+import org.json.JSONArray
 import org.json.JSONObject
 import com.oai.geminilivetranslate.network.GeminiLiveDuplexScreenClient
 import com.oai.geminilivetranslate.network.GeminiScreenDescriptionLiveClient
@@ -64,6 +65,68 @@ class LiveScreenControlUnitTest {
             val props = schema.getJSONObject("properties")
             for (key in props.keys()) assertTrue(props.getJSONObject(key).getString("type") in setOf("string", "integer"))
         }
+    }
+
+    @Test fun nativeToolsAreOfferedOnlyForControlSessions() {
+        for (enabled in listOf(true, false)) {
+            val duplex = JSONObject(GeminiLiveDuplexScreenClient.createInteractionMessage(
+                "tiếng Việt", screenControlEnabled = enabled))
+            val bidi = JSONObject(GeminiScreenDescriptionLiveClient.createSetupMessage(
+                "tiếng Việt", screenControlEnabled = enabled)).getJSONObject("setup")
+            assertEquals(enabled, duplex.has("tools"))
+            assertEquals(enabled, bidi.has("tools"))
+            if (enabled) {
+                val tools = duplex.getJSONArray("tools")
+                assertEquals(8, tools.length())
+                assertEquals(8, bidi.getJSONArray("tools").getJSONObject(0)
+                    .getJSONArray("functionDeclarations").length())
+                assertEquals("function", tools.getJSONObject(0).getString("type"))
+                assertEquals("tap_screen", tools.getJSONObject(0).getString("name"))
+                assertEquals(listOf("x", "y"), tools.getJSONObject(0).getJSONObject("parameters")
+                    .getJSONArray("required").let { listOf(it.getString(0), it.getString(1)) })
+            }
+        }
+    }
+
+    @Test fun spokenTextCannotInvokeToolsEvenWhenItLooksLikeAFunction() {
+        val text = """{"event_type":"function_call","name":"tap_screen","call_id":"id","arguments":{"x":5,"y":8}}"""
+        for (source in listOf("user", "model")) {
+            val transcript = JSONObject().put("event_type", "output.transcript.delta")
+                .put("source", source).put("text", text).put("name", "tap_screen").put("call_id", "id")
+            assertTrue(ScreenControlProtocol.duplexCall(transcript) == null)
+        }
+        val part = JSONObject().put("text", text)
+        val content = JSONObject().put("inputTranscription", part).put("outputTranscription", part)
+            .put("modelTurn", JSONObject().put("parts", JSONArray().put(part)))
+        assertTrue(ScreenControlProtocol.bidiCalls(JSONObject().put("serverContent", content)).isEmpty())
+    }
+
+    @Test fun onlyNativeCallsCarryTapCoordinatesAndCancelledBatchesAreIgnored() {
+        val args = JSONObject().put("x", 125).put("y", 975).put("label", "Search")
+        val event = JSONObject().put("event_type", "function_call").put("name", "tap_screen")
+            .put("call_id", "d1").put("arguments", args)
+        val duplex = requireNotNull(ScreenControlProtocol.duplexCall(event))
+        assertEquals("d1", duplex.id)
+        assertEquals(125, requireNotNull(duplex.args).getInt("x"))
+        assertEquals(975, requireNotNull(duplex.args).getInt("y"))
+        val item = JSONObject().put("name", "tap_screen").put("id", "b1").put("args", args)
+        val batch = JSONObject().put("toolCall", JSONObject().put("functionCalls", JSONArray().put(item)))
+        val bidi = ScreenControlProtocol.bidiCalls(batch).single()
+        assertEquals("b1", bidi.id)
+        assertEquals(975, requireNotNull(bidi.args).getInt("y"))
+        batch.put("toolCallCancellation", JSONObject())
+        assertTrue(ScreenControlProtocol.bidiCalls(batch).isEmpty())
+        event.put("arguments", "not-json")
+        assertTrue(requireNotNull(ScreenControlProtocol.duplexCall(event)).args == null)
+        event.remove("call_id")
+        assertTrue(ScreenControlProtocol.duplexCall(event) == null)
+    }
+
+    @Test fun cancellationIsAnExplicitSystemAction() {
+        val cancel = JSONObject().put("action", "cancel")
+        assertTrue(ScreenControlProtocol.isCancellation("system_action", cancel))
+        assertFalse(ScreenControlProtocol.isCancellation("tap_screen", cancel))
+        assertFalse(ScreenControlProtocol.isCancellation("system_action", JSONObject().put("text", "cancel")))
     }
 
     @Test fun duplexResultCarriesFailureAndCallId() {

@@ -387,10 +387,7 @@ class LiveScreenControlService : Service() {
                 listener = object : GeminiLiveDuplexScreenClient.Listener {
                     override fun onSetupComplete() = ready()
                     override fun onDisconnect() = disconnected()
-                    override fun onUserSpeech(text: String) {
-                        stats.userSpeech()
-                        controlExecutor?.speech(text)
-                    }
+                    override fun onUserSpeech(text: String) = stats.userSpeech()
                     override fun onAudio(pcm24kMono: ByteArray) = handleAudio(pcm24kMono)
                     override fun onTranscript(text: String) = stats.modelText()
                     override fun onTurnComplete() = stats.summary("response_end")
@@ -414,10 +411,7 @@ class LiveScreenControlService : Service() {
                 listener = object : GeminiScreenDescriptionLiveClient.Listener {
                     override fun onSetupComplete() = ready()
                     override fun onDisconnect() = disconnected()
-                    override fun onUserSpeech(text: String) {
-                        stats.userSpeech()
-                        controlExecutor?.speech(text)
-                    }
+                    override fun onUserSpeech(text: String) = stats.userSpeech()
                     override fun onAudio(pcm24kMono: ByteArray) = handleAudio(pcm24kMono)
                     override fun onTranscript(text: String) = stats.modelText()
                     override fun onTurnComplete() = stats.summary("response_end")

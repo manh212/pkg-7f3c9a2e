@@ -112,6 +112,8 @@ class GeminiScreenDescriptionLiveClient(
                         model = model,
                         screenControlEnabled = screenControlEnabled,
                     )
+                    val offered = if (screenControlEnabled) ScreenControlProtocol.names.size else 0
+                    LiveControlTrace.event("bidi setup declared=$offered")
                     if (!webSocket.send(setupMsg)) {
                         deliverError(IllegalStateException("Không gửi được cấu hình Gemini Live"))
                     }
@@ -280,6 +282,7 @@ class GeminiScreenDescriptionLiveClient(
             }
 
             if (root.has("setupComplete")) {
+                LiveControlTrace.event("bidi rx=setupComplete")
                 setupComplete.set(true)
                 turnInFlight.set(false)
                 reconnecting.set(false)
@@ -292,15 +295,18 @@ class GeminiScreenDescriptionLiveClient(
             if (interrupted) listener.onInterrupted()
             root.optJSONObject("serverContent")?.optJSONObject("inputTranscription")
                 ?.optString("text")?.takeIf(String::isNotBlank)?.let(listener::onUserSpeech)
-            if (!interrupted) root.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.let { calls ->
-                for (index in 0 until calls.length()) {
-                    val call = calls.optJSONObject(index) ?: continue
-                    val callId = call.optString("id")
-                    val fnName = call.optString("name")
-                    val fnArgs = call.optJSONObject("args") ?: JSONObject()
-                    if (callId.isNotBlank() && fnName.isNotBlank()) {
-                        listener.onToolCall(callId, fnName, fnArgs)
-                    } else LiveControlTrace.event("bidi malformed_tool missing_name_or_id")
+            if (root.has("toolCall")) {
+                val calls = ScreenControlProtocol.bidiCalls(root)
+                val count = root.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.length() ?: 0
+                val enabled = screenControlEnabled && setupComplete.get() && !interrupted
+                LiveControlTrace.event("bidi rx=toolCall count=$count parsed=${calls.size} enabled=$enabled")
+                if (enabled) for (call in calls) {
+                    if (call.args == null) {
+                        val number = LiveControlTrace.received(call.name)
+                        val result = JSONObject().put("ok", false).put("message", "invalid_arguments")
+                        val status = sendToolResponse(call.id, call.name, result)
+                        LiveControlTrace.event("call=$number rejected invalid_arguments response=$status")
+                    } else listener.onToolCall(call.id, call.name, call.args)
                 }
             }
 

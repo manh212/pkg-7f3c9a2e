@@ -47,13 +47,6 @@ internal class LiveScreenControlExecutor(
         },
     )
 
-    fun speech(text: String) {
-        if (text.isBlank()) return
-        if (text.trim().trimEnd('.', '!', ',').lowercase() in setOf("dừng", "dừng lại", "hủy", "huỷ", "stop", "cancel")) {
-            cancelPending("stop")
-        }
-    }
-
     fun executeToolCallAsync(
         number: Long,
         callId: String,
@@ -67,6 +60,12 @@ internal class LiveScreenControlExecutor(
         val ticket = calls.register(callId)
         if (ticket == null) {
             trace(if (callId.isBlank()) "ignored missing_id" else "ignored duplicate_id")
+            return
+        }
+        if (ScreenControlProtocol.isCancellation(name, args)) {
+            cancelPending("model_cancel")
+            trace("cancel_requested")
+            if (!closed.get()) onResult(JSONObject().put("ok", true).put("message", "pending_actions_cancelled"))
             return
         }
         val serial = runCatching(version).getOrNull()
@@ -172,7 +171,7 @@ internal class LiveScreenControlExecutor(
         if (previous != null) main.post { previous.dismiss() }
         val cause = when (reason) {
             "user_touch", "volume_key", "password", "stop", "display_changed",
-            "disconnect", "interrupted", "close" -> reason
+            "disconnect", "interrupted", "close", "model_cancel" -> reason
             else -> "other"
         }
         LiveControlTrace.event("cancel generation=$next reason=$cause queued=${worker.queue.size}")
@@ -190,6 +189,8 @@ internal class LiveScreenControlExecutor(
         if (keys.any { args.has(it) && args.optNullableInt(it) == null } ||
             args.has("x") != args.has("y") ||
             (name == ScreenControlProtocol.TOOL_TAP && !args.has("x")) ||
+            (name == ScreenControlProtocol.TOOL_OPEN_APP && args.opt("app_name") !is String) ||
+            (name == ScreenControlProtocol.TOOL_SYSTEM_ACTION && args.opt("action") !is String) ||
             (name == ScreenControlProtocol.TOOL_TYPE_TEXT && args.opt("text") !is String)) {
             trace("rejected invalid_arguments")
             return JSONObject().put("ok", false).put("message", "invalid_arguments")

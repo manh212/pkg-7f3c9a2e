@@ -66,6 +66,8 @@ class GeminiLiveDuplexScreenClient(
     private val activeWebSocket = AtomicReference<WebSocket?>(null)
     private val interactionIdRef = AtomicReference<String?>(null)
     private val transcriptSources = ConcurrentHashMap<String, String>()
+    private val unknownEvents = AtomicLong()
+    private val nativeCalls = AtomicLong()
 
     @Volatile private var keepaliveFuture: ScheduledFuture<*>? = null
 
@@ -167,6 +169,8 @@ class GeminiLiveDuplexScreenClient(
                             .put("id", resumeInteractionId)
                             .toString()
                     }
+                    val offered = if (screenControlEnabled && resumeInteractionId.isNullOrBlank()) ScreenControlProtocol.names.size else 0
+                    LiveControlTrace.event("duplex setup declared=$offered resume=${!resumeInteractionId.isNullOrBlank()}")
                     if (!webSocket.send(payload)) {
                         deliverError(IllegalStateException("Không gửi được yêu cầu khởi tạo Duplex 1"))
                     }
@@ -224,6 +228,7 @@ class GeminiLiveDuplexScreenClient(
         }
         when (eventType) {
             "interaction.created" -> {
+                LiveControlTrace.event("duplex rx=interaction.created")
                 json.optString("interaction_id").takeIf(String::isNotBlank)?.let { interactionIdRef.set(it) }
                 reconnectRequested.set(false)
                 val firstReady = setupComplete.compareAndSet(false, true)
@@ -231,6 +236,7 @@ class GeminiLiveDuplexScreenClient(
                 if (firstReady) listener.onSetupComplete()
             }
             "interaction.connected" -> {
+                LiveControlTrace.event("duplex rx=interaction.connected")
                 reconnectRequested.set(false)
                 val firstReady = setupComplete.compareAndSet(false, true)
                 startLoops()
@@ -243,18 +249,26 @@ class GeminiLiveDuplexScreenClient(
                     if (pcm != null && pcm.isNotEmpty()) listener.onAudio(pcm)
                 }
             }
-            "output.audio.stop" -> listener.onTurnComplete()
+            "output.audio.stop" -> {
+                LiveControlTrace.event("duplex rx=output.audio.stop nativeCalls=${nativeCalls.get()} unknown=${unknownEvents.get()}")
+                listener.onTurnComplete()
+            }
             "function_call" -> dispatchDuplexToolCalls(json)
             "output.transcript.start" -> {
                 val transcriptId = json.optString("transcript_id")
-                val source = json.optString("source").ifBlank { "model" }
+                val source = json.optString("source")
+                val speaker = when (source) {
+                    "user", "model" -> source
+                    else -> "unknown"
+                }
+                LiveControlTrace.event("duplex rx=output.transcript.start speaker=$speaker")
                 if (transcriptId.isNotBlank()) transcriptSources[transcriptId] = source
             }
             "output.transcript.delta" -> {
                 val transcriptId = json.optString("transcript_id")
                 val type = json.optString("transcription_type")
                 val text = json.optString("text")
-                val source = transcriptSources[transcriptId] ?: json.optString("source").ifBlank { "model" }
+                val source = json.optString("source").ifBlank { transcriptSources[transcriptId].orEmpty() }
                 if (type != "interim" && text.isNotBlank() && source == "user") listener.onUserSpeech(text)
                 if (type != "interim" && text.isNotBlank() && source == "model") listener.onTranscript(text)
             }
@@ -289,23 +303,35 @@ class GeminiLiveDuplexScreenClient(
                 stopLoops()
                 deliverError(IllegalStateException(message))
             }
+            else -> {
+                val count = unknownEvents.incrementAndGet()
+                if (count <= 3 || count % 100L == 0L || json.has("call_id")) {
+                    LiveControlTrace.event(
+                        "duplex rx=unknown count=$count hasCallId=${json.has("call_id")} " +
+                            "hasArgs=${json.has("arguments")} hasName=${json.has("name")}"
+                    )
+                }
+            }
         }
     }
 
     private fun dispatchDuplexToolCalls(json: JSONObject) {
-        val name = json.optString("name")
-        val id = json.optString("call_id")
-        if (name.isBlank() || id.isBlank()) {
+        LiveControlTrace.event("duplex rx=function_call count=${nativeCalls.incrementAndGet()}")
+        if (!screenControlEnabled || !setupComplete.get()) {
+            LiveControlTrace.event("duplex ignored control_disabled_or_not_ready")
+            return
+        }
+        val call = ScreenControlProtocol.duplexCall(json)
+        if (call == null) {
             LiveControlTrace.event("duplex malformed_tool missing_name_or_id")
             return
         }
-        val args = json.optJSONObject("arguments")
-            ?: runCatching { JSONObject(json.optString("arguments")) }.getOrNull()
-        if (args == null) {
-            val number = LiveControlTrace.received(name)
-            val status = sendToolResponse(id, name, JSONObject().put("ok", false).put("message", "invalid_arguments"))
+        if (call.args == null) {
+            val number = LiveControlTrace.received(call.name)
+            val result = JSONObject().put("ok", false).put("message", "invalid_arguments")
+            val status = sendToolResponse(call.id, call.name, result)
             LiveControlTrace.event("call=$number rejected invalid_arguments response=$status")
-        } else listener.onToolCall(id, name, args)
+        } else listener.onToolCall(call.id, call.name, call.args)
     }
 
     private fun startLoops() {
