@@ -1,5 +1,6 @@
 package com.oai.geminilivetranslate.network
 
+import com.google.android.accessibility.talkback.livescreencontrol.LiveControlTrace
 import android.os.SystemClock
 import com.oai.geminilivetranslate.core.ScreenControlProtocol
 import com.oai.geminilivetranslate.core.SessionLogger
@@ -298,9 +299,8 @@ class GeminiScreenDescriptionLiveClient(
                     val fnName = call.optString("name")
                     val fnArgs = call.optJSONObject("args") ?: JSONObject()
                     if (callId.isNotBlank() && fnName.isNotBlank()) {
-                        logger.log(2, TAG, "TOOL_CALL id=$callId name=$fnName")
                         listener.onToolCall(callId, fnName, fnArgs)
-                    }
+                    } else LiveControlTrace.event("bidi malformed_tool missing_name_or_id")
                 }
             }
 
@@ -339,7 +339,7 @@ class GeminiScreenDescriptionLiveClient(
                 }
             }
         }.onFailure {
-            logger.log(0, TAG, "Lỗi phân tích thông điệp Gemini Live", it)
+            LiveControlTrace.event("bidi parse_failed")
             deliverError(it)
         }
     }

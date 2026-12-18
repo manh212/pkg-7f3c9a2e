@@ -30,6 +30,7 @@ class LiveScreenControlActivity : ComponentActivity() {
                 finish()
                 return@registerForActivityResult
             }
+            LiveControlTrace.event("projection granted=${result.resultCode == Activity.RESULT_OK && data != null}")
             if (result.resultCode == Activity.RESULT_OK && data != null) {
                 try {
                     ContextCompat.startForegroundService(
@@ -53,6 +54,7 @@ class LiveScreenControlActivity : ComponentActivity() {
 
     private val recordPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            LiveControlTrace.event("microphone granted=$granted")
             if (granted) requestProjection() else reject("Cần quyền micro để điều khiển.")
         }
 
@@ -85,6 +87,7 @@ class LiveScreenControlActivity : ComponentActivity() {
         }
         val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
+        LiveControlTrace.event("permission mic=$hasMic")
         if (!hasMic) {
             recordPermission.launch(Manifest.permission.RECORD_AUDIO)
         } else {
@@ -99,6 +102,7 @@ class LiveScreenControlActivity : ComponentActivity() {
         }
         if (MeridianReaderGate.isEnabled(this) && TalkBackService.isServiceActive()) {
             if (SyntheticTouches.isAvailable()) return true
+            LiveControlTrace.event("start blocked=direct_touch_unavailable")
             reject(getString(R.string.live_screen_control_no_direct_touch))
             return false
         }
@@ -111,6 +115,7 @@ class LiveScreenControlActivity : ComponentActivity() {
         if (!readerAvailable()) return
         if (!LiveScreenControlService.hasPendingStart()) return finish()
         if (getSystemService(android.media.AudioManager::class.java)?.isMicrophoneMute != false) {
+            LiveControlTrace.event("start blocked=microphone_muted")
             return reject("Micro đang tắt. Hãy bật micro và thử lại.")
         }
         val manager = getSystemService(MediaProjectionManager::class.java) ?: return reject("Không thể chia sẻ màn hình.")
@@ -126,6 +131,7 @@ class LiveScreenControlActivity : ComponentActivity() {
     companion object {
         @JvmStatic
         fun startSession(context: Context) {
+            LiveControlTrace.event("start requested sdk=${Build.VERSION.SDK_INT}")
             if (!LiveScreenControlSettings.isSupported()) {
                 Toast.makeText(context, R.string.live_screen_control_requires_android_13, Toast.LENGTH_LONG).show()
                 return

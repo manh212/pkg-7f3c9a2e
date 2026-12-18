@@ -89,33 +89,27 @@ class LiveScreenControlUnitTest {
         assertEquals("models/gemini-live-1", setup.getString("model"))
     }
 
-    @Test fun playbackDoesNotAuthorizeGestures() {
+    @Test fun playbackDoesNotChangeMicLevel() {
         val mic = ShortArray(800)
         val playback = ShortArray(800) { 24000 }
         val mixed = PcmMix.combine(mic, 800, playback, 800, false)
         assertTrue(mixed.any { it.toInt() != 0 })
         assertFalse(PcmMix.audible(mic, 800))
-        val gate = CommandGate()
-        gate.onTranscript(1000)
-        assertFalse(gate.consume(1200, 2))
     }
 
-    @Test fun speechIsConsumedOnceAndInvalidatedOnChanges() {
-        val gate = CommandGate()
-        assertTrue(gate.register("a"))
-        assertFalse(gate.register("a"))
-        gate.onMic(1000, 1)
-        gate.onTranscript(1100)
-        assertFalse(gate.consume(1110, 2))
-        assertTrue(gate.consume(1110, 1))
-        assertFalse(gate.consume(1111, 1))
-        gate.onMic(2000, 2)
-        gate.onTranscript(2100)
-        gate.clear(2200)
-        assertFalse(gate.consume(2210, 2))
-        gate.onMic(3000, 3)
-        gate.onTranscript(3100)
-        assertFalse(gate.consume(8000, 3))
+    @Test fun distinctCallsNeedNoTranscriptAndCancelTogether() {
+        val sequence = ToolSequence()
+        val first = requireNotNull(sequence.register("first"))
+        val second = requireNotNull(sequence.register("second"))
+        assertTrue(sequence.current(first))
+        assertTrue(sequence.current(second))
+        assertTrue(sequence.register("first") == null)
+        assertTrue(sequence.register(" ") == null)
+        sequence.cancel()
+        assertFalse(sequence.current(first))
+        assertFalse(sequence.current(second))
+        assertTrue(sequence.register("first") == null)
+        assertTrue(sequence.current(requireNotNull(sequence.register("third"))))
     }
 
     @Test fun landscapePreservesAspectRatio() {

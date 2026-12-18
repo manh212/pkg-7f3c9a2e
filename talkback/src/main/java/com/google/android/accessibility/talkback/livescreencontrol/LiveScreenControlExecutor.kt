@@ -1,9 +1,10 @@
 package com.google.android.accessibility.talkback.livescreencontrol
 
 import com.oai.geminilivetranslate.core.ScreenControlProtocol
-import com.oai.geminilivetranslate.core.SessionLogger
 import org.json.JSONObject
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -16,89 +17,112 @@ import com.google.android.accessibility.talkback.TalkBackService
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+internal class ToolSequence {
+    private val generation = AtomicLong()
+    private val seen = LinkedHashSet<String>()
+
+    @Synchronized fun register(id: String): Long? {
+        if (id.isBlank() || !seen.add(id)) return null
+        if (seen.size > 512) seen.remove(seen.first())
+        return generation.get()
+    }
+
+    fun current(ticket: Long) = ticket == generation.get()
+    fun cancel() = generation.incrementAndGet()
+}
+
 internal class LiveScreenControlExecutor(
-    private val logger: SessionLogger,
-    private val allowed: () -> Boolean,
+    private val blockedBy: () -> String?,
     private val version: () -> Long?,
 ) {
-    private val gate = CommandGate()
+    private val calls = ToolSequence()
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var dialog: AlertDialog? = null
-    private val busy = AtomicBoolean()
     private val now get() = SystemClock.elapsedRealtime()
-    private fun safe() = !closed.get() && runCatching(allowed).getOrDefault(false)
-
-    fun micSignal() {
-        if (!closed.get() && !busy.get() && dialog == null) version()?.let { gate.onMic(now, it) }
-    }
+    private val closed = AtomicBoolean(false)
+    private val worker = ThreadPoolExecutor(
+        1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue<Runnable>(32),
+        java.util.concurrent.ThreadFactory { runnable ->
+            Thread(runnable, "MeridianLiveScreenControlExec").apply { isDaemon = true }
+        },
+    )
 
     fun speech(text: String) {
         if (text.isBlank()) return
         if (text.trim().trimEnd('.', '!', ',').lowercase() in setOf("dừng", "dừng lại", "hủy", "huỷ", "stop", "cancel")) {
             cancelPending("stop")
-        } else if (dialog == null) gate.onTranscript(now)
-    }
-
-    private val closed = AtomicBoolean(false)
-    private val generation = AtomicLong(0L)
-    private val worker = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "MeridianLiveScreenControlExec").apply { isDaemon = true }
+        }
     }
 
     fun executeToolCallAsync(
+        number: Long,
         callId: String,
         name: String,
         args: JSONObject,
         onResult: (JSONObject) -> Unit,
     ) {
-        if (closed.get() || !gate.register(callId)) return
-        fun error(reason: String) = JSONObject().put("ok", false).put("message", reason)
-        val ticket = generation.get()
-        val serial = runCatching(version).getOrNull()
         val received = now
-        if (serial == null || !safe()) return onResult(error("unavailable"))
-        if (!gate.hasSignal(received, serial)) return onResult(error("repeat_direct_command"))
-        if (!busy.compareAndSet(false, true)) return onResult(error("busy"))
+        fun trace(step: String) = LiveControlTrace.event("call=$number +${now - received}ms $step")
+        fun error(reason: String) = JSONObject().put("ok", false).put("message", reason)
+        val ticket = calls.register(callId)
+        if (ticket == null) {
+            trace(if (callId.isBlank()) "ignored missing_id" else "ignored duplicate_id")
+            return
+        }
+        val serial = runCatching(version).getOrNull()
+        fun issue(): String? = when {
+            closed.get() -> "closed"
+            !calls.current(ticket) -> "cancelled"
+            serial == null -> "no_current_frame"
+            else -> runCatching {
+                blockedBy() ?: if (version() != serial) "display_changed" else null
+            }.getOrElse { "state_unavailable" }
+        }
+        val initial = issue()
+        if (initial != null) {
+            trace("rejected reason=$initial")
+            if (!closed.get()) onResult(error(initial))
+            return
+        }
+        trace("queued display=$serial ahead=${worker.queue.size}")
         val task = Runnable {
-            var deadline = received + 4500
-            val valid = {
-                ticket == generation.get() && now < deadline && safe() &&
-                    runCatching(version).getOrNull() == serial && ticket == generation.get()
-            }
-            val response = try {
-                var accepted = false
-                while (valid() && now - received < 1500) {
-                    if (gate.consume(now, serial)) { accepted = true; break }
-                    Thread.sleep(25L)
-                }
-                if (!accepted || !valid()) error("repeat_direct_command") else {
-                    val dispatcher = LiveScreenTouchDispatcher(logger, valid) { label ->
+            val result = try {
+                val reason = issue()
+                if (reason != null) {
+                    trace("skipped reason=$reason")
+                    error(reason)
+                } else {
+                    trace("executing")
+                    val valid = { issue() == null }
+                    val dispatcher = LiveScreenTouchDispatcher(::trace, valid) { label ->
                         if (!valid()) false else {
-                            deadline = now + 14000
-                            confirm(label, valid)
+                            trace("confirmation requested")
+                            confirm(label, valid, ::trace)
                         }
                     }
-                    executeNow(dispatcher, name, args)
+                    executeNow(dispatcher, name, args, ::trace)
                 }
             } catch (_: InterruptedException) {
+                trace("worker interrupted")
                 error("cancelled")
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                trace("exception type=${e.javaClass.simpleName}")
                 error("action_failed")
-            } finally {
-                busy.set(false)
             }
-            if (!closed.get()) {
-                val result = if (ticket != generation.get()) error("cancelled") else response
-                onResult(result)
-            }
+            val reason = issue()
+            val response = if (reason != null) error(reason) else result
+            trace("result ok=${response.optBoolean("ok")} state=${reason ?: "active"}")
+            if (!closed.get()) onResult(response)
         }
-        try { worker.execute(task) } catch (_: java.util.concurrent.RejectedExecutionException) {
-            busy.set(false)
-            if (!closed.get()) onResult(error("cancelled"))
+        try {
+            worker.execute(task)
+        } catch (_: RejectedExecutionException) {
+            trace("rejected queue_full_or_closed")
+            if (!closed.get()) onResult(error("queue_full"))
         }
     }
 
-    private fun confirm(label: String, valid: () -> Boolean): Boolean {
+    private fun confirm(label: String, valid: () -> Boolean, trace: (String) -> Unit): Boolean {
         val answer = AtomicBoolean()
         val expired = AtomicBoolean()
         val done = CountDownLatch(1)
@@ -127,7 +151,14 @@ internal class LiveScreenControlExecutor(
             }.onFailure { dialog = null; done.countDown() }
         }
         return try {
-            done.await(12, TimeUnit.SECONDS) && answer.get() && valid()
+            val completed = done.await(12, TimeUnit.SECONDS)
+            val approved = completed && answer.get() && valid()
+            trace(when {
+                !completed -> "confirmation timeout"
+                approved -> "confirmation approved"
+                else -> "confirmation refused_or_cancelled"
+            })
+            approved
         } finally {
             expired.set(true)
             main.post { prompt?.dismiss() }
@@ -136,25 +167,31 @@ internal class LiveScreenControlExecutor(
 
     fun cancelPending(reason: String) {
         if (reason == "user_touch" && dialog?.isShowing == true) return
-        gate.clear(now)
-        val next = generation.incrementAndGet()
+        val next = calls.cancel()
         val previous = dialog
         if (previous != null) main.post { previous.dismiss() }
-        logger.log(2, TAG, "CANCEL_PENDING gen=$next reason=$reason")
+        val cause = when (reason) {
+            "user_touch", "volume_key", "password", "stop", "display_changed",
+            "disconnect", "interrupted", "close" -> reason
+            else -> "other"
+        }
+        LiveControlTrace.event("cancel generation=$next reason=$cause queued=${worker.queue.size}")
     }
 
     fun close() {
         if (!closed.compareAndSet(false, true)) return
         cancelPending("close")
-        worker.shutdownNow()
+        val discarded = worker.shutdownNow().size
+        LiveControlTrace.event("executor_closed discarded=$discarded")
     }
 
-    private fun executeNow(dispatcher: LiveScreenTouchDispatcher, name: String, args: JSONObject): JSONObject {
+    private fun executeNow(dispatcher: LiveScreenTouchDispatcher, name: String, args: JSONObject, trace: (String) -> Unit): JSONObject {
         val keys = setOf("x","y","x1","y1","x2","y2","cx","cy","start_distance","end_distance","finger_spacing")
         if (keys.any { args.has(it) && args.optNullableInt(it) == null } ||
             args.has("x") != args.has("y") ||
             (name == ScreenControlProtocol.TOOL_TAP && !args.has("x")) ||
             (name == ScreenControlProtocol.TOOL_TYPE_TEXT && args.opt("text") !is String)) {
+            trace("rejected invalid_arguments")
             return JSONObject().put("ok", false).put("message", "invalid_arguments")
         }
         val outcome = when (name) {
@@ -219,7 +256,10 @@ internal class LiveScreenControlExecutor(
                 yNorm = args.optNullableInt("y"),
             )
             ScreenControlProtocol.TOOL_SYSTEM_ACTION -> dispatcher.performSystemAction(args.optString("action"))
-            else -> LiveScreenTouchDispatcher.ActionResult(false, "Lệnh không hỗ trợ: $name")
+            else -> {
+                trace("rejected unsupported_tool")
+                LiveScreenTouchDispatcher.ActionResult(false, "Lệnh không hỗ trợ")
+            }
         }
 
         return JSONObject()
@@ -231,9 +271,5 @@ internal class LiveScreenControlExecutor(
         if (!has(key) || isNull(key)) return null
         val n = (opt(key) as? Number)?.toDouble() ?: return null
         return n.toInt().takeIf { it in 0..1000 && it.toDouble() == n }
-    }
-
-    companion object {
-        private const val TAG = "LiveScreenControlExec"
     }
 }

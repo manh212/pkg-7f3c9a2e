@@ -79,11 +79,13 @@ object SyntheticTouches {
     onEnd: Runnable? = null,
   ): Boolean = send(service, gesture, durationMs, false) { onEnd?.run() }
 
+  enum class Outcome { DELIVERED, CANCELLED, SUPERSEDED, NOT_DELEGATED, UNAVAILABLE }
+
   fun dispatchWithResult(
     service: AccessibilityService,
     gesture: GestureDescription,
     durationMs: Long,
-    result: (Boolean) -> Unit,
+    result: (Outcome) -> Unit,
   ): Boolean = send(service, gesture, durationMs, true, result)
 
   private fun send(
@@ -91,7 +93,7 @@ object SyntheticTouches {
     gesture: GestureDescription,
     durationMs: Long,
     direct: Boolean,
-    result: (Boolean) -> Unit,
+    result: (Outcome) -> Unit,
   ): Boolean {
     val token = synchronized(this) {
       if (!isAvailable() || (direct && isDispatching())) return false
@@ -100,10 +102,16 @@ object SyntheticTouches {
       receipt.begin(next, direct, SystemClock.uptimeMillis(), dispatchUntil)
       next
     }
-    fun finish(completed: Boolean): Boolean = synchronized(this) {
+    fun finish(completed: Boolean): Outcome = synchronized(this) {
       val success = receipt.finish(token, completed, SystemClock.uptimeMillis())
       endDispatch(token)
-      success && token == dispatchGeneration && isAvailable()
+      when {
+        token != dispatchGeneration -> Outcome.SUPERSEDED
+        !completed -> Outcome.CANCELLED
+        !success -> Outcome.NOT_DELEGATED
+        !isAvailable() -> Outcome.UNAVAILABLE
+        else -> Outcome.DELIVERED
+      }
     }
     val callback =
       object : AccessibilityService.GestureResultCallback() {

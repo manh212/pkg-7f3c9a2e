@@ -10,7 +10,6 @@ import android.os.Looper
 import android.view.accessibility.AccessibilityNodeInfo
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.gesture.SyntheticTouches
-import com.oai.geminilivetranslate.core.SessionLogger
 import com.oai.geminilivetranslate.video.ScreenFrameCapture
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
@@ -23,7 +22,7 @@ import android.os.SystemClock
 import com.google.android.accessibility.talkback.gesture.OpenAppActions
 
 internal class LiveScreenTouchDispatcher(
-    private val logger: SessionLogger,
+    private val trace: (String) -> Unit,
     private val valid: () -> Boolean,
     private val confirm: (String) -> Boolean,
 ) {
@@ -35,12 +34,23 @@ internal class LiveScreenTouchDispatcher(
     private val window = windowId()
     private fun stillHere(): Boolean = valid() && window != null && windowId() == window
 
+    private fun reject(reason: String): Boolean {
+        trace("blocked reason=$reason")
+        return false
+    }
+
+    init {
+        trace("window available=${window != null}")
+    }
+
     fun openApp(name: String): ActionResult {
         val service = activeService() ?: return ActionResult(false, "Dịch vụ đã dừng")
         val matches = OpenAppActions.apps(service).filter { it.label.trim().equals(name.trim(), true) }
+        trace("app_lookup matches=${matches.size}")
         val app = matches.distinctBy { it.value }.singleOrNull()
             ?: return ActionResult(false, if (matches.isEmpty()) "Không tìm thấy ứng dụng" else "Có nhiều ứng dụng trùng tên")
         val ok = stillHere() && OpenAppActions.open(service, app.value)
+        trace("app_launch requested=$ok")
         return ActionResult(ok, if (ok) "Đã gửi yêu cầu mở ứng dụng" else "Không mở được ứng dụng")
     }
 
@@ -99,7 +109,6 @@ internal class LiveScreenTouchDispatcher(
             .addStroke(GestureDescription.StrokeDescription(path2, 0L, safeDur))
             .build()
         val ok = dispatchGestureBlocking(service, gesture, safeDur)
-        logger.log(2, TAG, "TWO_FINGER_SWIPE ($x1Norm,$y1Norm)->($x2Norm,$y2Norm) dur=$safeDur ok=$ok")
         return if (ok) {
             ActionResult(true, "Đã vuốt 2 ngón từ ($x1Norm,$y1Norm) đến ($x2Norm,$y2Norm)")
         } else {
@@ -139,7 +148,6 @@ internal class LiveScreenTouchDispatcher(
             .build()
         val ok = dispatchGestureBlocking(service, gesture, safeDur)
         val kind = if (endDistanceNorm > startDistanceNorm) "phóng to" else "thu nhỏ"
-        logger.log(2, TAG, "PINCH ($cxNorm,$cyNorm) $startDistanceNorm->$endDistanceNorm dur=$safeDur ok=$ok")
         return if (ok) {
             ActionResult(true, "Đã $kind tại ($cxNorm,$cyNorm)")
         } else {
@@ -148,19 +156,20 @@ internal class LiveScreenTouchDispatcher(
     }
 
     private fun authorize(node: AccessibilityNodeInfo?, label: String?, x: Int, y: Int): Boolean {
-        if (!stillHere() || node?.isPassword == true) return false
+        if (!stillHere()) return reject("window_or_session_changed")
+        if (node?.isPassword == true) return reject("private_field")
         val summary = node?.let { nodeTextSummary(it) }.orEmpty()
-        if (isPrivateText(summary) || isPrivateText(label.orEmpty())) return false
+        if (isPrivateText(summary) || isPrivateText(label.orEmpty())) return reject("private_target")
         val risky = isSensitiveText(label.orEmpty()) || isSensitiveText(summary)
         if (!risky) return true
-        if (node == null || summary.isBlank()) return false
+        if (node == null || summary.isBlank()) return reject("sensitive_target_unverified")
         val rect = Rect().also { node.getBoundsInScreen(it) }
         if (!confirm(summary)) return false
         val until = SystemClock.elapsedRealtime() + 600
         while (valid() && !stillHere() && SystemClock.elapsedRealtime() < until) Thread.sleep(20)
-        if (!stillHere() || !node.refresh() || !node.isVisibleToUser || !node.isEnabled || node.isPassword) return false
+        if (!stillHere() || !node.refresh() || !node.isVisibleToUser || !node.isEnabled || node.isPassword) return reject("target_changed")
         val newRect = Rect().also { node.getBoundsInScreen(it) }
-        return newRect == rect && newRect.contains(x, y) && nodeTextSummary(node) == summary
+        return (newRect == rect && newRect.contains(x, y) && nodeTextSummary(node) == summary) || reject("target_changed")
     }
 
     fun tapNormalized(xNorm: Int?, yNorm: Int?, label: String? = null): ActionResult {
@@ -193,7 +202,6 @@ internal class LiveScreenTouchDispatcher(
             return ActionResult(false, "Không thể nhấn giữ")
         val safeDuration = durationMs.coerceIn(450L, 2_500L)
         val ok = dispatchTapPixels(service, px, py, safeDuration)
-        logger.log(2, TAG, "LONG_PRESS px=(${px.roundToInt()},${py.roundToInt()}) ms=$safeDuration ok=$ok")
         return if (ok) {
             ActionResult(true, "Đã nhấn giữ tại ($xNorm, $yNorm) trong ${safeDuration}ms")
         } else {
@@ -225,11 +233,6 @@ internal class LiveScreenTouchDispatcher(
             .addStroke(GestureDescription.StrokeDescription(path, 0L, safeDuration))
             .build()
         val ok = dispatchGestureBlocking(service, gesture, safeDuration)
-        logger.log(
-            2,
-            TAG,
-            "SWIPE natural=$naturalSwipe (${x1.roundToInt()},${y1.roundToInt()})->(${x2.roundToInt()},${y2.roundToInt()}) ms=$safeDuration ok=$ok",
-        )
         return if (ok) {
             ActionResult(true, "Đã vuốt trực tiếp từ ($x1Norm, $y1Norm) đến ($x2Norm, $y2Norm)")
         } else {
@@ -257,18 +260,22 @@ internal class LiveScreenTouchDispatcher(
                 val bounds = Rect().also { target.getBoundsInScreen(it) }
                 if (x == null || y == null || bounds.contains(x,y)) {
                     if (target.isPassword || isPrivateText(nodeTextSummary(target)) ||
-                        isPrivateText(target.hintText?.toString().orEmpty()))
+                        isPrivateText(target.hintText?.toString().orEmpty())) {
+                        trace("blocked reason=private_field")
                         return ActionResult(false, "Không tự nhập vào ô riêng tư")
+                    }
                     val args = Bundle().apply {
                         putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
                     }
                     if (!stillHere() || target != service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)) break
                     val ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                    trace("set_text accepted=$ok")
                     return ActionResult(ok, if (ok) "Đã gửi yêu cầu nhập" else "Ô không nhận văn bản")
                 }
             }
             Thread.sleep(25)
         } while (SystemClock.elapsedRealtime() < end)
+        trace("blocked reason=input_focus_unverified")
         return ActionResult(false, "Không xác minh được ô đang chọn. Hãy chọn ô rồi đọc lại.")
     }
 
@@ -280,9 +287,13 @@ internal class LiveScreenTouchDispatcher(
             "home", "trang chủ" -> AccessibilityService.GLOBAL_ACTION_HOME
             "recents", "đa nhiệm" -> AccessibilityService.GLOBAL_ACTION_RECENTS
             "notifications", "thông báo" -> AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
-            else -> return ActionResult(false, "Phím hệ thống không hỗ trợ: $action")
+            else -> {
+                trace("blocked reason=unknown_system_action")
+                return ActionResult(false, "Phím hệ thống không hỗ trợ")
+            }
         }
         val ok = stillHere() && service.performGlobalAction(globalAction)
+        trace("system_action id=$globalAction accepted=$ok")
         return if (ok) {
             ActionResult(true, "Đã thực hiện phím hệ thống $action")
         } else {
@@ -303,26 +314,33 @@ internal class LiveScreenTouchDispatcher(
         gesture: GestureDescription,
         durationMs: Long,
     ): Boolean {
-        if (!LiveScreenControlSettings.isSupported() || !SyntheticTouches.isAvailable()) return false
+        if (!LiveScreenControlSettings.isSupported() || !SyntheticTouches.isAvailable()) return reject("direct_touch_unavailable")
+        trace("touch scheduled strokes=${gesture.strokeCount} durationMs=$durationMs")
         val latch = CountDownLatch(1)
         val completed = AtomicBoolean(false)
 
         val expired = AtomicBoolean()
         mainHandler.post {
             if (expired.get() || !runCatching { stillHere() }.getOrDefault(false)) {
+                trace("touch skipped expired_or_window_changed")
                 latch.countDown()
                 return@post
             }
-            val started = SyntheticTouches.dispatchWithResult(service, gesture, durationMs) { success ->
-                completed.set(success)
+            val started = SyntheticTouches.dispatchWithResult(service, gesture, durationMs) { outcome ->
+                trace("touch callback=$outcome")
+                completed.set(outcome == SyntheticTouches.Outcome.DELIVERED)
                 latch.countDown()
             }
-            if (!started) latch.countDown()
+            if (!started) {
+                trace("touch rejected dispatching=${SyntheticTouches.isDispatching()} available=${SyntheticTouches.isAvailable()}")
+                latch.countDown()
+            }
         }
 
         val waitMs = (durationMs + 2_500L).coerceIn(1_500L, 6_000L)
         return try {
-            latch.await(waitMs, TimeUnit.MILLISECONDS) && completed.get() && valid()
+            if (!latch.await(waitMs, TimeUnit.MILLISECONDS)) reject("touch_timeout")
+            else completed.get() && valid()
         } finally {
             expired.set(true)
         }
@@ -418,7 +436,6 @@ internal class LiveScreenTouchDispatcher(
     }
 
     companion object {
-        private const val TAG = "LiveScreenTouch"
         private const val TAP_DURATION_MS = 60L
         private const val DEFAULT_LONG_PRESS_MS = 750L
         private const val DEFAULT_SWIPE_MS = 380L

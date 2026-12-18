@@ -17,6 +17,12 @@
 package com.google.android.accessibility.talkback.report
 
 import android.content.Context
+import com.google.android.accessibility.talkback.livescreencontrol.LiveControlTrace
+import com.google.android.accessibility.talkback.livescreencontrol.LiveSessionStats
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlExecutor
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.eventprocessor.ProcessorEventQueue
 import com.google.android.accessibility.utils.LatencyExperiments
@@ -62,6 +68,7 @@ class DiagnosticsExportTest {
       .remove("pref_split_control_speech")
       .commit()
     ProcessorEventQueue.setProcessingLevel("medium")
+    LiveControlTrace.clear()
     LogUtils.setEnabled(false)
     LogUtils.flushLogFile()
     LogUtils.clearLogFiles()
@@ -173,6 +180,56 @@ class DiagnosticsExportTest {
     assertTrue(snapshot.contains("Pinned latency optimizations: true\n"))
     assertTrue(snapshot.contains("Order cache selected: true\n"))
     assertTrue(snapshot.contains("Split control speech selected: false\n"))
+  }
+
+  @Test
+  fun liveControlTraceIsInBothExportsAndOmitsUntrustedData() {
+    LiveControlTrace.clear()
+    LogUtils.setEnabled(false)
+    LiveControlTrace.received("tap_screen")
+    LogUtils.setEnabled(true)
+    assertTrue(LiveControlTrace.snapshot().isEmpty())
+    val stats = LiveSessionStats()
+    stats.output()
+    stats.summary("response_end")
+    LiveControlTrace.received("never_export_me")
+    val number = LiveControlTrace.received("swipe_screen")
+    for (text in listOf(exportText(), DiagnosticsExport.build(context))) {
+      assertTrue(text.contains("== Live screen control =="))
+      assertTrue(text.contains("response_end tools=0"))
+      assertTrue(text.contains("call=$number received tool=swipe_screen"))
+      assertTrue(text.contains("received tool=unknown"))
+      assertFalse(text.contains("never_export_me"))
+    }
+    LiveControlTrace.clear()
+    assertTrue(LiveControlTrace.snapshot().isEmpty())
+  }
+
+  @Test
+  fun executorProcessesMultipleCallsWithoutSpeechAndRejectsUnavailableInputs() {
+    LogUtils.setEnabled(true)
+    val remaining = CountDownLatch(2)
+    var blocked: String? = null
+    val executor = LiveScreenControlExecutor({ blocked }, { 1L })
+    try {
+      for (n in 1L..2L) {
+        executor.executeToolCallAsync(n, "private-id-$n", "tap_screen", JSONObject()) {
+          if (it.optString("message") == "invalid_arguments") remaining.countDown()
+        }
+      }
+      assertTrue(remaining.await(5, TimeUnit.SECONDS))
+      blocked = "audio_unavailable"
+      var reason = ""
+      executor.executeToolCallAsync(3L, "private-id-3", "type_text",
+        JSONObject().put("text", "never_export_me")) { reason = it.optString("message") }
+      assertTrue(reason == blocked)
+      val trace = LiveControlTrace.snapshot()
+      assertTrue(trace.contains("rejected reason=audio_unavailable"))
+      assertFalse(trace.contains("never_export_me"))
+      assertFalse(trace.contains("private-id"))
+    } finally {
+      executor.close()
+    }
   }
 
   private fun exportText(): String {

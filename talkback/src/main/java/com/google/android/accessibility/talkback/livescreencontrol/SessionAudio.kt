@@ -21,7 +21,7 @@ internal class SessionAudio(
     context: Context,
     private val projection: MediaProjection,
     private val onReady: () -> Unit,
-    private val send: (ByteArray, Boolean) -> Unit,
+    private val send: (ByteArray) -> Unit,
     private val failed: () -> Unit,
 ) : AutoCloseable {
     private val manager = context.getSystemService(AudioManager::class.java)
@@ -76,7 +76,6 @@ internal class SessionAudio(
             val a = ShortArray(800)
             val b = ShortArray(800)
             var ready = false
-            var voiced = 0
             var zeroSince = 0L
             while (!closed.get()) {
                 val count = mic.read(a, 0, a.size, AudioRecord.READ_BLOCKING)
@@ -89,8 +88,8 @@ internal class SessionAudio(
                 if (n > 0) lastPlaybackRead = now
                 if ((0 until count).all { a[it].toInt() == 0 }) {
                     if (zeroSince == 0L) zeroSince = now
+                    if (now - zeroSince >= 3000) LiveControlTrace.event("audio failure=mic_zero_3s")
                     check(now - zeroSince < 3000)
-                    voiced = 0
                     continue
                 }
                 zeroSince = 0
@@ -101,11 +100,13 @@ internal class SessionAudio(
                     onReady()
                 }
                 val audible = PcmMix.audible(a, count)
-                voiced = if (audible) minOf(3, voiced + 1) else 0
-                if (!closed.get()) send(PcmMix.combine(a, count, b, n, audible), voiced >= 2)
+                if (!closed.get()) send(PcmMix.combine(a, count, b, n, audible))
             }
         } catch (_: Exception) {
-            if (!closed.get()) failed()
+            if (!closed.get()) {
+                LiveControlTrace.event("audio capture_failed")
+                failed()
+            }
         } finally {
             runCatching { echo?.release() }
             runCatching { noise?.release() }

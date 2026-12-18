@@ -1,5 +1,6 @@
 package com.oai.geminilivetranslate.network
 
+import com.google.android.accessibility.talkback.livescreencontrol.LiveControlTrace
 import android.os.SystemClock
 import com.oai.geminilivetranslate.core.ScreenControlProtocol
 import com.oai.geminilivetranslate.core.SessionLogger
@@ -209,7 +210,10 @@ class GeminiLiveDuplexScreenClient(
     }
 
     private fun handleServerEvent(raw: String) {
-        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return
+        val json = runCatching { JSONObject(raw) }.getOrNull() ?: run {
+            LiveControlTrace.event("duplex invalid_json")
+            return
+        }
         val eventType = json.optString("event_type")
         if (eventType.isBlank() && json.has("error")) {
             val errObj = json.optJSONObject("error")
@@ -291,11 +295,16 @@ class GeminiLiveDuplexScreenClient(
     private fun dispatchDuplexToolCalls(json: JSONObject) {
         val name = json.optString("name")
         val id = json.optString("call_id")
-        if (name.isBlank() || id.isBlank()) return
+        if (name.isBlank() || id.isBlank()) {
+            LiveControlTrace.event("duplex malformed_tool missing_name_or_id")
+            return
+        }
         val args = json.optJSONObject("arguments")
             ?: runCatching { JSONObject(json.optString("arguments")) }.getOrNull()
         if (args == null) {
-            sendToolResponse(id, name, JSONObject().put("ok", false).put("message", "invalid_arguments"))
+            val number = LiveControlTrace.received(name)
+            val status = sendToolResponse(id, name, JSONObject().put("ok", false).put("message", "invalid_arguments"))
+            LiveControlTrace.event("call=$number rejected invalid_arguments response=$status")
         } else listener.onToolCall(id, name, args)
     }
 

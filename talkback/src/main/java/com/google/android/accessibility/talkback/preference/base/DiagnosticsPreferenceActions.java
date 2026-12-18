@@ -192,6 +192,7 @@ public final class DiagnosticsPreferenceActions {
   private static void deleteDebugLog(Context context) {
     EXECUTOR.execute(
         () -> {
+          com.google.android.accessibility.talkback.livescreencontrol.LiveControlTrace.clear();
           boolean deleted = LogUtils.clearLogFiles();
           if (deleted) {
             lastLogClearedUptimeMs = SystemClock.uptimeMillis();
