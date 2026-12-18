@@ -52,6 +52,31 @@ object AiTtsEngine : InternalAiTts.Provider {
 
   @Volatile private var appContext: Context? = null
   @Volatile private var synthesizer: AiTtsSynthesizer? = null
+  private val cloning = AtomicBoolean(false)
+  private val buffering = SpeechBufferPolicy()
+
+  private fun sharedSynth(app: Context): AiTtsSynthesizer =
+    synthesizer ?: synchronized(this) {
+      synthesizer ?: AiTtsSynthesizer(app).also { synthesizer = it }
+    }
+
+  internal fun prepareClone(context: Context, model: LocalTtsModel, voiceId: String, active: () -> Boolean) {
+    require(model.id == TurboLocalTtsBridge.MODEL_HIGH_ID)
+    sharedSynth(context.applicationContext).prepareClone(model, voiceId, active)
+  }
+
+  internal fun <T> withCloneResources(encode: () -> T): T {
+    check(cloning.compareAndSet(false, true)) { "Đang xử lý một mẫu giọng khác." }
+    try {
+      warmVersion.incrementAndGet()
+      predictionVersion.incrementAndGet()
+      synthesizer?.close()
+      return encode()
+    } finally {
+      cloning.set(false)
+    }
+  }
+
   private val warmVersion = AtomicLong()
   private val predictionVersion = AtomicLong()
   private val speaking = AtomicBoolean(false)
@@ -123,9 +148,7 @@ object AiTtsEngine : InternalAiTts.Provider {
   fun register(context: Context) {
     val app = context.applicationContext
     appContext = app
-    if (synthesizer == null) {
-      synthesizer = AiTtsSynthesizer(app)
-    }
+    sharedSynth(app)
     AiVoiceModels.addTtsListener(prewarmListener)
     app.registerComponentCallbacks(memoryCallbacks)
     InternalAiTts.register(this)
@@ -144,7 +167,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     val app = context.applicationContext
     val synth = synthesizer ?: return
     val version = predictionVersion.get()
-    fun current() = version == predictionVersion.get() && LatencyExperiments.isCurrentPreparation(generation)
+    fun current() = !cloning.get() && version == predictionVersion.get() && LatencyExperiments.isCurrentPreparation(generation)
     if (!current() || text.isBlank()) return
     synthWorker.execute {
       if (!current()) return@execute
@@ -189,7 +212,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     val trace = AiVoiceTrace.start("prewarm")
     trace?.mark("queued", "version=$version")
     synthWorker.execute {
-      if (version != warmVersion.get()) {
+      if (cloning.get() || version != warmVersion.get()) {
         trace?.mark("superseded")
         return@execute
       }
@@ -199,8 +222,8 @@ object AiTtsEngine : InternalAiTts.Provider {
         trace?.selected(quality, model)
         if (model != null) {
           val voice = AiVoiceRegistry.resolveVoiceId(app, InternalAiTts.getActiveVoice(app))
-          val synth = synthesizer ?: AiTtsSynthesizer(app).also { synthesizer = it }
-          synth.prewarm(model, voice, trace) { version == warmVersion.get() }
+          val synth = sharedSynth(app)
+          synth.prewarm(model, voice, trace) { !cloning.get() && version == warmVersion.get() }
         }
       }.onFailure {
         trace?.mark("prewarm_failed", "type=${it.javaClass.simpleName}")
@@ -303,6 +326,7 @@ object AiTtsEngine : InternalAiTts.Provider {
 
   override fun openCloneVoice(context: Context) {
     val intent = Intent(context, AiVoiceCloneActivity::class.java).apply {
+      putExtra(AiVoiceCloneActivity.EXTRA_QUALITY, InternalAiTts.getGlobalQuality(context))
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     context.startActivity(intent)
@@ -334,7 +358,12 @@ object AiTtsEngine : InternalAiTts.Provider {
     val resolvedQuality =
       if (quality < 0) InternalAiTts.getActiveQuality(app) else InternalAiTts.clampQuality(quality)
 
-    val model = AiVoiceModels.resolveModel(app, resolvedQuality)
+    val resolvedVoiceId = AiVoiceRegistry.resolveVoiceId(app, voiceId)
+    val model = if (TurboLocalTtsBridge.isCustomVoiceId(resolvedVoiceId)) {
+      AiVoiceModels.exactModel(app, resolvedQuality)
+    } else {
+      AiVoiceModels.resolveModel(app, resolvedQuality)
+    }
     trace?.selected(resolvedQuality, model)
     if (model?.id != AiVoiceModels.modelIdForQuality(resolvedQuality)) {
       AiVoiceModels.ensureQualityDownloading(app, resolvedQuality)
@@ -345,7 +374,6 @@ object AiTtsEngine : InternalAiTts.Provider {
       callback.onDone(utteranceId, true)
       return
     }
-    val resolvedVoiceId = AiVoiceRegistry.resolveVoiceId(app, voiceId)
     enqueueSynthesis(
       app = app,
       myGen = myGen,
@@ -371,29 +399,30 @@ object AiTtsEngine : InternalAiTts.Provider {
     context: Context,
     text: String,
     voiceId: String,
+    quality: Int,
     rate: Float = 1.0f,
     pitch: Float = 1.0f,
     volume: Float = 1.0f,
     stream: Int = AudioManager.STREAM_MUSIC,
-    onDone: (() -> Unit)? = null,
+    onDone: ((Boolean) -> Unit)? = null,
   ) {
     val app = context.applicationContext
     appContext = app
     stop()
     val myGen = generation.get()
-    val selectedQuality = InternalAiTts.getActiveQuality(app)
+    val selectedQuality = InternalAiTts.clampQuality(quality)
     val trace = AiVoiceTrace.start("preview")
-    val model = TurboLocalTtsBridge.activeModel(app, AiVoiceModels.modelIdForQuality(selectedQuality))
+    val model = AiVoiceModels.exactModel(app, selectedQuality)
     trace?.selected(selectedQuality, model)
     if (model == null) {
       AiVoiceModels.ensureQualityDownloading(app, selectedQuality)
-      onDone?.invoke()
+      onDone?.invoke(false)
       return
     }
     val cb = object : InternalAiTts.UtteranceCallback {
       override fun onStart(utteranceId: String?) {}
       override fun onDone(utteranceId: String?, success: Boolean) {
-        onDone?.invoke()
+        onDone?.invoke(success)
       }
     }
     enqueueSynthesis(
@@ -430,7 +459,7 @@ object AiTtsEngine : InternalAiTts.Provider {
   ) {
     warmVersion.incrementAndGet()
     predictionVersion.incrementAndGet()
-    val synth = synthesizer ?: AiTtsSynthesizer(app).also { synthesizer = it }
+    val synth = sharedSynth(app)
     val profileId = callback.readerProfileId()
     val session = profileId?.let {
       synth.cache.activate(ReaderAudioCache.Voice(it, voiceId, model.id, model.revision))
@@ -439,7 +468,9 @@ object AiTtsEngine : InternalAiTts.Provider {
     val clampedVolume = volume.coerceIn(0f, 2f)
     val clampedRate = rate.coerceIn(0.5f, 3.0f)
     val clampedPitch = pitch.coerceIn(0.5f, 2.0f)
-    val chunkQueue = LinkedBlockingQueue<ShortArray>(8)
+    val modelKey = model.id + "/" + model.revision
+    val capacity = if (navigation) 8 else buffering.capacity(modelKey, clampedRate)
+    val chunkQueue = LinkedBlockingQueue<ShortArray>(capacity)
     val packet = UtterancePacket(myGen, utteranceId, usage, clampedVolume, callback, chunkQueue, trace)
 
     val queuedAt = SystemClock.uptimeMillis()
@@ -454,12 +485,14 @@ object AiTtsEngine : InternalAiTts.Provider {
         val prepared = synth.prepareText(text, model, trace)
         val pieces = TurboLocalTtsBridge.splitSpeech(prepared, CHUNK_MAX_CHARS)
         val tempo = VoiceTempo(clampedRate, clampedPitch)
-        val buffered = ArrayList<ShortArray>(STARTUP_PIECES)
+        val buffered = ArrayList<ShortArray>(3)
+        var startAfter = STARTUP_PIECES
         trace?.mark("split", "chunks=${pieces.size} navigation=$navigation cacheEnabled=${session != null}")
         var previousTail = 0
         for (i in pieces.indices) {
           if (generation.get() != myGen) break
           trace?.mark("chunk", "index=$i chars=${pieces[i].text.length}")
+          val started = SystemClock.elapsedRealtime()
           val clip = synth.synthesizeClip(
             chunk = pieces[i].text,
             voiceId = voiceId,
@@ -472,6 +505,13 @@ object AiTtsEngine : InternalAiTts.Provider {
             return@execute
           }
           if (generation.get() != myGen) break
+          if (!navigation) {
+            buffering.observe(modelKey, SystemClock.elapsedRealtime() - started, clip.pcm.size)
+            if (i == 0) {
+              startAfter = buffering.startup(modelKey, clampedRate)
+              trace?.mark("buffer", "startup=$startAfter capacity=$capacity")
+            }
+          }
           val padding = if (i == 0) 0 else
             (AiTtsSynthesizer.SAMPLE_RATE * pieces[i - 1].pauseMillis / 1000 - previousTail - clip.leading).coerceAtLeast(0)
           previousTail = clip.trailing
@@ -481,7 +521,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           val pcm = tempo.process(source, i == pieces.lastIndex)
           trace?.mark("tempo", "index=$i speed=$clampedRate pitch=$clampedPitch input=${source.size} output=${pcm.size}")
           if (pcm.isNotEmpty()) buffered.add(pcm)
-          if (i + 1 < minOf(STARTUP_PIECES, pieces.size)) continue
+          if (i + 1 < minOf(startAfter, pieces.size)) continue
           for (part in buffered) {
             trace?.mark("pcm_ready", "samples=${part.size} sampleRate=${AiTtsSynthesizer.SAMPLE_RATE} depth=${chunkQueue.size}")
             while (generation.get() == myGen && !packet.playbackEnded.get()) {
@@ -794,14 +834,17 @@ object AiTtsEngine : InternalAiTts.Provider {
     val app = context.applicationContext
     val trace = AiVoiceTrace.start("wav")
     val resolvedQuality = if (quality < 0) InternalAiTts.getActiveQuality(app) else InternalAiTts.clampQuality(quality)
-    val model = AiVoiceModels.resolveModel(app, resolvedQuality)
+    val caller = Thread.currentThread()
+    if (caller.isInterrupted) return false
+    val model = if (quality < 0) AiVoiceModels.resolveModel(app, resolvedQuality)
+      else AiVoiceModels.exactModel(app, resolvedQuality)
     trace?.selected(resolvedQuality, model)
     if (model?.id != AiVoiceModels.modelIdForQuality(resolvedQuality)) {
       AiVoiceModels.ensureQualityDownloading(app, resolvedQuality)
     }
     if (model == null) return false
     return runCatching {
-      val synth = synthesizer ?: AiTtsSynthesizer(app).also { synthesizer = it }
+      val synth = sharedSynth(app)
       val resolvedVoiceId = AiVoiceRegistry.resolveVoiceId(app, voiceId)
       val prepared = synth.prepareText(text, model, trace)
       val pieces = TurboLocalTtsBridge.splitSpeech(prepared, CHUNK_MAX_CHARS)
@@ -814,7 +857,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           voiceId = resolvedVoiceId,
           model = model,
           trace = trace,
-          isActive = { true },
+          isActive = { !caller.isInterrupted },
         ) ?: return false
         if (clip.pcm.isNotEmpty()) {
           if (pcmParts.isNotEmpty()) {
@@ -829,7 +872,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           totalSamples += clip.pcm.size
         }
       }
-      if (totalSamples <= 0) return false
+      if (totalSamples <= 0 || caller.isInterrupted) return false
       writeWav16Mono(outFile, pcmParts, totalSamples, AiTtsSynthesizer.SAMPLE_RATE)
       trace?.mark("wav_ready", "samples=$totalSamples")
       true
@@ -884,4 +927,27 @@ object AiTtsEngine : InternalAiTts.Provider {
       AudioManager.STREAM_VOICE_CALL -> AudioAttributes.USAGE_VOICE_COMMUNICATION
       else -> AudioAttributes.USAGE_MEDIA
     }
+}
+
+internal class SpeechBufferPolicy {
+  private val ratios = mutableMapOf<String, Float>()
+
+  @Synchronized
+  fun observe(model: String, elapsedMs: Long, samples: Int) {
+    if (elapsedMs < 20 || samples < AiTtsSynthesizer.SAMPLE_RATE / 4) return
+    val ratio = (elapsedMs / 1000f * AiTtsSynthesizer.SAMPLE_RATE / samples).coerceAtMost(2f)
+    ratios[model] = ratios[model]?.let { it * 0.7f + ratio * 0.3f } ?: ratio
+  }
+
+  @Synchronized
+  fun startup(model: String, speed: Float): Int {
+    val cost = (ratios[model] ?: return 2) * speed
+    return when {
+      cost < 0.45f -> 1
+      cost < 0.85f -> 2
+      else -> 3
+    }
+  }
+
+  fun capacity(model: String, speed: Float): Int = 2 + 2 * startup(model, speed)
 }

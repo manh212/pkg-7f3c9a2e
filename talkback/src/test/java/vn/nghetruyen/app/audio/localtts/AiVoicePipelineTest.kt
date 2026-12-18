@@ -23,6 +23,33 @@ import java.io.File
  */
 class AiVoicePipelineTest {
 
+    @Test
+    fun cloningRequiresHighRegardlessOfPlaybackTier() {
+        assertEquals(InternalAiTts.QUALITY_HIGH, AiVoiceModels.CLONE_QUALITY)
+        assertEquals(TurboLocalTtsBridge.MODEL_HIGH_ID, AiVoiceModels.modelIdForQuality(AiVoiceModels.CLONE_QUALITY))
+    }
+
+    @Test
+    fun sampleCopyCleansUpAfterCancellationAndPreservesSourceBytes() {
+        val directory = java.nio.file.Files.createTempDirectory("sample").toFile()
+        try {
+            val target = File(directory, "sample.audio")
+            val bytes = ByteArray(90000) { it.toByte() }
+            var checks = 0
+            val cancelled = runCatching {
+                VoiceOriginalFile.copy(bytes.inputStream(), target) {
+                    if (++checks == 2) throw InterruptedException()
+                }
+            }
+            assertTrue(cancelled.exceptionOrNull() is InterruptedException)
+            assertTrue(directory.listFiles()!!.isEmpty())
+            VoiceOriginalFile.copy(bytes.inputStream(), target) {}
+            assertArrayEquals(bytes, target.readBytes())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     private fun assetFile(relPath: String): File {
         val candidates = listOf(
             File("src/main/assets/$relPath"),

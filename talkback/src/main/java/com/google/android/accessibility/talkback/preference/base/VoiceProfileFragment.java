@@ -17,6 +17,7 @@
 package com.google.android.accessibility.talkback.preference.base;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.os.Bundle;
@@ -34,6 +35,7 @@ import com.google.android.accessibility.material.preference.AccessibilitySeekBar
 import com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference;
 import com.google.android.accessibility.material.preference.AccessibilitySuitePreference;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.aitts.AiVoiceCloneActivity;
 import com.google.android.accessibility.talkback.actor.SpeechRateAndPitchActor;
 import com.google.android.accessibility.talkback.speech.VoiceProfileNames;
 import com.google.android.accessibility.utils.FormFactorUtils;
@@ -249,7 +251,10 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     cloneVoicePref.setVisible(false);
     cloneVoicePref.setOnPreferenceClickListener(
         preference -> {
-          InternalAiTts.openCloneVoice(requireContext());
+          int quality = InternalAiTts.getProfileQuality(prefs, isDefault() ? null : id);
+          startActivity(
+              new Intent(requireContext(), AiVoiceCloneActivity.class)
+                  .putExtra(AiVoiceCloneActivity.EXTRA_QUALITY, quality));
           return true;
         });
     screen.addPreference(cloneVoicePref);

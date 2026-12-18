@@ -19,6 +19,13 @@ object AiVoiceCloner {
     val notes: String,
   )
 
+  fun copySample(context: Context, uri: Uri, active: () -> Boolean): Uri =
+    TurboLocalTtsBridge.copySample(context, uri, active)
+
+  internal fun deleteSample(uri: Uri?) {
+    if (uri?.scheme == "file") uri.path?.let { java.io.File(it).delete() }
+  }
+
   fun probeDurationSeconds(context: Context, uri: Uri): Double? =
     TurboLocalTtsBridge.probeAudioDurationSeconds(context, uri)
 
@@ -35,23 +42,27 @@ object AiVoiceCloner {
     if (!AiVoiceModels.isCloneReady(context)) {
       throw IOException("Dữ liệu nhân bản giọng chưa sẵn sàng.")
     }
-    try {
+    val model = AiVoiceModels.exactModel(context, AiVoiceModels.CLONE_QUALITY)
+      ?: throw IOException("Chưa tải xong mức chất lượng đã chọn.")
+    return AiTtsEngine.withCloneResources {
       val result = TurboLocalTtsBridge.encodeClonedVoiceFromUri(
         context = context,
         uri = uri,
+        model = model,
         startSeconds = startSeconds,
         endSeconds = endSeconds,
         denoise = denoise,
         isActive = isActive,
         onStage = onStage,
       )
-      return ClonedDraft(draftId = result.draftId, notes = result.notes)
-    } catch (e: IOException) {
-      throw e
-    } catch (e: IllegalArgumentException) {
-      throw IOException(e.message ?: "Đoạn âm thanh mẫu không hợp lệ.", e)
-    } catch (e: Exception) {
-      throw IOException(e.message ?: "Không xử lý được tệp âm thanh.", e)
+      try {
+        onStage("Đang kiểm tra giọng chất lượng cao…")
+        AiTtsEngine.prepareClone(context, model, result.draftId, isActive)
+        ClonedDraft(draftId = result.draftId, notes = result.notes)
+      } catch (failure: Throwable) {
+        discardDraft(context, result.draftId)
+        throw failure
+      }
     }
   }
 

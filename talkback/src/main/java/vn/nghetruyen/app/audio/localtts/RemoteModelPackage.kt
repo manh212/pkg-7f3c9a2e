@@ -53,17 +53,23 @@ internal object RemoteModelPackage {
             c.setRequestProperty("Accept-Encoding", "identity")
             c.setRequestProperty("Cache-Control", "no-cache")
             if (offset > 0) c.setRequestProperty("Range", "bytes=$offset-")
-            val code = c.responseCode
-            if (code in listOf(301, 302, 303, 307, 308)) {
-                val location = c.getHeaderField("Location") ?: run { c.disconnect(); error("Thiếu URL chuyển hướng.") }
-                val next = URI(current).resolve(location).toString(); c.disconnect()
-                current = if (allowLocalHttp && next.startsWith("http://127.0.0.1:")) next else downloadUrl(next)
-            } else {
-                if (code != 200 && code != 206) { c.disconnect(); error("Không tải được mô hình (HTTP $code); kiểm tra quyền tải Drive.") }
-                if (c.contentType.orEmpty().contains("text/html", true)) {
-                    c.disconnect(); error("Drive trả trang đăng nhập/xác nhận; tệp cần quyền đọc và tải qua liên kết.")
+            var keep = false
+            try {
+                val code = c.responseCode
+                if (code in listOf(301, 302, 303, 307, 308)) {
+                    val location = c.getHeaderField("Location") ?: error("Thiếu địa chỉ chuyển hướng.")
+                    val next = URL(URL(current), location).toString()
+                    current = if (allowLocalHttp && next.startsWith("http://127.0.0.1:")) next else downloadUrl(next)
+                } else {
+                    check(code == 200 || code == 206) { "Máy chủ từ chối tải dữ liệu (mã $code)." }
+                    check(!c.contentType.orEmpty().contains("text/html", true)) {
+                        "Máy chủ trả về trang xác nhận thay cho tệp dữ liệu."
+                    }
+                    keep = true
+                    return c
                 }
-                return c
+            } finally {
+                if (!keep) c.disconnect()
             }
         }
         error("Quá nhiều lần chuyển hướng khi tải mô hình.")
@@ -114,7 +120,9 @@ internal object RemoteModelPackage {
                 output.fd.sync()
             } }
         } catch (error: IllegalArgumentException) {
- partial.delete(); throw error }
+            partial.delete()
+            throw error
+        }
         finally { c.disconnect() }
         require(partial.length() == part.size) { "Gói tải chưa đủ; bấm Cài đặt/Cập nhật để tiếp tục." }
         if (hash(partial, checkActive) != part.sha256) { partial.delete(); error("Checksum gói không khớp; giữ nguyên bản đang dùng.") }

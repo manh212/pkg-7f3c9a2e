@@ -8,6 +8,7 @@ import androidx.annotation.XmlRes
 import androidx.fragment.app.FragmentActivity
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.aitts.AiVoiceCloneActivity
 import com.google.android.accessibility.talkback.preference.base.VoiceProfileFragment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -138,6 +139,14 @@ class VoiceSettingsStructureTest {
       ),
       stream,
     )
+    val clone = custom.findPreference<Preference>("ai_voice_clone_action")!!
+    for (tier in 0..2) {
+      com.google.android.accessibility.utils.output.InternalAiTts.setProfileQuality(prefs, id, tier)
+      assertEquals(true, clone.onPreferenceClickListener!!.onPreferenceClick(clone))
+      val launched = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+      assertEquals(AiVoiceCloneActivity::class.java.name, launched.component!!.className)
+      assertEquals(tier, launched.getIntExtra(AiVoiceCloneActivity.EXTRA_QUALITY, -1))
+    }
   }
 
   @Test

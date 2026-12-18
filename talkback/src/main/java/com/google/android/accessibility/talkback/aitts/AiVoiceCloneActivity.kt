@@ -35,14 +35,20 @@ import kotlin.math.floor
  */
 class AiVoiceCloneActivity : Activity() {
   companion object {
+    const val EXTRA_QUALITY = "ai_voice_clone_quality"
     private const val PICK_AUDIO = 101
     private const val DEFAULT_MAX_SECONDS = AiVoiceCloner.MAX_REFERENCE_SECONDS // 30
     private const val MIN_WINDOW_SECONDS = AiVoiceCloner.MIN_REFERENCE_SECONDS // 3
   }
 
+  private val selectedQuality by lazy {
+    InternalAiTts.clampQuality(intent.getIntExtra(EXTRA_QUALITY, InternalAiTts.getGlobalQuality(this)))
+  }
+  private var previewVersion = 0
   private val destroyed = AtomicBoolean(false)
   @Volatile private var processing = false
   @Volatile private var previewing = false
+  private var downloadDialog: AlertDialog? = null
   private var pendingPickAfterDownload = false
   private var lastAnnouncedMilestone = -1
 
@@ -222,18 +228,12 @@ class AiVoiceCloneActivity : Activity() {
     body.addView(listContainer, LinearLayout.LayoutParams(-1, -2))
 
     AiVoiceModels.addCloneListener(cloneStateListener)
-    if (AiVoiceModels.cloneState is AiVoiceModels.DownloadState.Downloading) {
-      handleCloneModelState(AiVoiceModels.cloneState)
-    }
-    val selectedQuality = InternalAiTts.getGlobalQuality(this)
-    if (!AiVoiceModels.isQualityInstalled(this, selectedQuality)) {
-      AiVoiceModels.ensureQualityDownloading(this, selectedQuality)
-    }
+    if (!AiVoiceModels.isCloneReady(this)) requestCloneData()
     refreshVoiceList()
   }
 
   private fun currentConfigKey(): String =
-    "${selectedUri?.toString().orEmpty()}|$startSec|$endSec|$denoiseEnabled"
+    "${AiVoiceModels.CLONE_QUALITY}|${selectedUri?.toString().orEmpty()}|$startSec|$endSec|$denoiseEnabled"
 
   private fun invalidateDraft() {
     val old = encodedDraftId
@@ -300,20 +300,41 @@ class AiVoiceCloneActivity : Activity() {
       return
     }
     pendingPickAfterDownload = true
+    requestCloneData()
+  }
+
+  private fun requestCloneData() {
     lastAnnouncedMilestone = -1
-    setControlsEnabled(false)
-    statusView.text = getString(R.string.ai_tts_clone_downloading, 0)
     AiVoiceModels.ensureCloneDownloading(this)
+    handleCloneModelState(AiVoiceModels.cloneState)
+  }
+
+  private fun closeDownloadDialog() {
+    downloadDialog?.dismiss()
+    downloadDialog = null
   }
 
   private fun handleCloneModelState(state: AiVoiceModels.DownloadState) {
+    if (state != AiVoiceModels.cloneState) return
+    if (state !is AiVoiceModels.DownloadState.Downloading) closeDownloadDialog()
     when (state) {
       is AiVoiceModels.DownloadState.Downloading -> {
         setControlsEnabled(false)
+        val message = "Đang tải xuống dữ liệu nhân bản chất lượng cao, ${state.percent}%."
+        if (downloadDialog == null) {
+          downloadDialog = AlertDialog.Builder(this)
+            .setTitle(R.string.ai_tts_clone_title)
+            .setMessage(message)
+            .setNegativeButton("Quay lại") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
+        } else {
+          downloadDialog?.setMessage(message)
+        }
         val milestone = (state.percent / 20) * 20
         if (milestone != lastAnnouncedMilestone || statusView.text.isEmpty()) {
           lastAnnouncedMilestone = milestone
-          statusView.text = getString(R.string.ai_tts_clone_downloading, state.percent)
+          statusView.text = message
         }
       }
       is AiVoiceModels.DownloadState.Ready -> {
@@ -363,23 +384,41 @@ class AiVoiceCloneActivity : Activity() {
     val uri: Uri = data?.data ?: return
     stopPreview()
     invalidateDraft()
-    selectedUri = uri
-    selectedFileName = resolveDisplayName(uri) ?: "Tệp âm thanh"
+    AiVoiceCloner.deleteSample(selectedUri)
+    selectedUri = null
+    processing = true
 
     val app = applicationContext
     setControlsEnabled(false)
     statusView.text = getString(R.string.ai_tts_clone_loading_file)
     Thread({
-      val probed = runCatching { AiVoiceCloner.probeDurationSeconds(app, uri) }.getOrNull()
+      val name = resolveDisplayName(uri) ?: "Tệp âm thanh"
+      val sample = try {
+        AiVoiceCloner.copySample(app, uri) { !destroyed.get() }
+      } catch (_: Exception) {
+        null
+      }
+      val probed = sample?.let { AiVoiceCloner.probeDurationSeconds(app, it) }
       val totalSec = probed?.let { floor(it).toInt().coerceAtLeast(MIN_WINDOW_SECONDS) } ?: DEFAULT_MAX_SECONDS
       runOnUiThread {
-        if (destroyed.get() || isFinishing) return@runOnUiThread
+        if (destroyed.get() || isFinishing) {
+          AiVoiceCloner.deleteSample(sample)
+          return@runOnUiThread
+        }
+        processing = false
+        if (sample == null) {
+          setControlsEnabled(true)
+          statusView.text = "Không sao chép được tệp mẫu. Hãy kiểm tra quyền đọc và dung lượng trống."
+          return@runOnUiThread
+        }
         if (probed != null && probed < MIN_WINDOW_SECONDS) {
-          selectedUri = null
+          AiVoiceCloner.deleteSample(sample)
           setControlsEnabled(true)
           statusView.text = "Hãy chọn tệp âm thanh dài ít nhất 3 giây."
           return@runOnUiThread
         }
+        selectedUri = sample
+        selectedFileName = name
         audioDurationSeconds = totalSec
         startSec = 0
         endSec = minOf(DEFAULT_MAX_SECONDS, totalSec)
@@ -425,25 +464,28 @@ class AiVoiceCloneActivity : Activity() {
     val text = previewInput.text.toString().trim().ifEmpty {
       getString(R.string.ai_tts_clone_preview_default)
     }
-    val selectedQuality = InternalAiTts.getGlobalQuality(this)
-    if (!AiVoiceModels.isQualityInstalled(this, selectedQuality)) {
-      AiVoiceModels.ensureQualityDownloading(this, selectedQuality)
-      statusView.text = getString(R.string.ai_tts_clone_waiting_tts)
-      return
-    }
-    ensureEncodedDraftThen { draftId ->
-      previewing = true
-      previewButton.text = getString(R.string.ai_tts_clone_preview_stop)
-      AiTtsEngine.speakWithVoiceId(
-        context = this,
-        text = text,
-        voiceId = draftId,
-        stream = AudioManager.STREAM_MUSIC,
-      ) {
-        runOnUiThread {
-          if (!destroyed.get() && !isFinishing) {
-            previewing = false
-            previewButton.text = getString(R.string.ai_tts_clone_preview_play)
+    if (qualityReady()) ensureEncodedDraftThen { draftId -> playPreview(text, draftId) }
+  }
+
+  private fun qualityReady(): Boolean {
+    if (AiVoiceModels.isQualityInstalled(this, selectedQuality)) return true
+    AiVoiceModels.ensureQualityDownloading(this, selectedQuality)
+    statusView.text = getString(R.string.ai_tts_clone_waiting_tts)
+    return false
+  }
+
+  private fun playPreview(text: String, voiceId: String) {
+    if (processing || !qualityReady()) return
+    val version = ++previewVersion
+    previewing = true
+    previewButton.text = getString(R.string.ai_tts_clone_preview_stop)
+    AiTtsEngine.speakWithVoiceId(this, text, voiceId, selectedQuality, stream = AudioManager.STREAM_MUSIC) { success ->
+      runOnUiThread {
+        if (!destroyed.get() && !isFinishing && version == previewVersion) {
+          previewing = false
+          previewButton.text = getString(R.string.ai_tts_clone_preview_play)
+          if (!success && qualityReady()) {
+            statusView.text = "Không phát được giọng đã chọn. Hãy thử lại."
           }
         }
       }
@@ -481,8 +523,7 @@ class AiVoiceCloneActivity : Activity() {
       return
     }
     if (!AiVoiceModels.isCloneReady(this)) {
-      AiVoiceModels.ensureCloneDownloading(this)
-      statusView.text = getString(R.string.ai_tts_clone_downloading, 0)
+      requestCloneData()
       return
     }
     val key = currentConfigKey()
@@ -503,6 +544,7 @@ class AiVoiceCloneActivity : Activity() {
     Thread({
       var result: AiVoiceCloner.ClonedDraft? = null
       var failure: String? = null
+      var stage = "Đang chuẩn bị dữ liệu giọng nói…"
       try {
         result = AiVoiceCloner.encodeFromUri(
           context = app,
@@ -512,6 +554,7 @@ class AiVoiceCloneActivity : Activity() {
           denoise = doDenoise,
           isActive = { !destroyed.get() },
           onStage = { stageMsg ->
+            stage = stageMsg
             runOnUiThread {
               if (!destroyed.get() && !isFinishing && processing) {
                 statusView.text = stageMsg
@@ -519,11 +562,20 @@ class AiVoiceCloneActivity : Activity() {
             }
           },
         )
+      } catch (_: OutOfMemoryError) {
+        failure = "Không đủ bộ nhớ. Hãy chọn đoạn ngắn hơn hoặc tắt lọc ồn."
       } catch (e: Exception) {
-        failure = "Không xử lý được tệp âm thanh. Hãy thử một đoạn khác dài từ 3 đến 30 giây."
+        failure = when {
+          !AiVoiceModels.isCloneReady(app) -> "Dữ liệu nhân bản bị lỗi. Hãy chọn lại tệp để tải lại dữ liệu."
+          e is IllegalArgumentException -> "Mẫu không hợp lệ. Hãy chọn đoạn có tiếng nói rõ từ 3 đến 30 giây."
+          else -> "Không hoàn tất được bước «${stage.trimEnd('…')}». Hãy thử lại với mẫu khác."
+        }
       }
       runOnUiThread {
-        if (destroyed.get() || isFinishing) return@runOnUiThread
+        if (destroyed.get() || isFinishing) {
+          result?.let { AiVoiceCloner.discardDraft(app, it.draftId) }
+          return@runOnUiThread
+        }
         processing = false
         setControlsEnabled(true)
         if (result != null) {
@@ -541,6 +593,7 @@ class AiVoiceCloneActivity : Activity() {
   private fun stopPreview() {
     if (previewing) {
       previewing = false
+      previewVersion++
       AiTtsEngine.stop()
       previewButton.text = getString(R.string.ai_tts_clone_preview_play)
     }
@@ -579,15 +632,9 @@ class AiVoiceCloneActivity : Activity() {
       .setItems(actions) { _, which ->
         when (which) {
           0 -> {
-            val selectedQuality = InternalAiTts.getGlobalQuality(this)
-            if (!AiVoiceModels.isQualityInstalled(this, selectedQuality)) {
-              AiVoiceModels.ensureQualityDownloading(this, selectedQuality)
-              statusView.text = getString(R.string.ai_tts_clone_waiting_tts)
-            } else {
-              val sample = previewInput.text.toString().trim()
-                .ifEmpty { getString(R.string.ai_tts_clone_preview_default) }
-              AiTtsEngine.speakWithVoiceId(this, sample, entry.id, stream = AudioManager.STREAM_MUSIC)
-            }
+            val sample = previewInput.text.toString().trim()
+              .ifEmpty { getString(R.string.ai_tts_clone_preview_default) }
+            playPreview(sample, entry.id)
           }
           1 -> showRenameDialog(entry)
           2 -> showDeleteDialog(entry)
@@ -648,6 +695,8 @@ class AiVoiceCloneActivity : Activity() {
 
   override fun onDestroy() {
     destroyed.set(true)
+    closeDownloadDialog()
+    AiVoiceCloner.deleteSample(selectedUri)
     stopPreview()
     invalidateDraft()
     AiVoiceModels.removeCloneListener(cloneStateListener)

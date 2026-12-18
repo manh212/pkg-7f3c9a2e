@@ -60,6 +60,8 @@ object AiVoiceModels {
 
   private val ttsLock = Any()
   private val cloneLock = Any()
+  @Volatile private var waitingForHigh: Context? = null
+  const val CLONE_QUALITY = InternalAiTts.QUALITY_HIGH
 
   fun modelIdForQuality(quality: Int): String =
     when (InternalAiTts.clampQuality(quality)) {
@@ -89,6 +91,9 @@ object AiVoiceModels {
   fun resolveInstalledModelId(context: Context, requestedQuality: Int): String? =
     resolveModel(context, requestedQuality)?.id
 
+  internal fun exactModel(context: Context, quality: Int): LocalTtsModel? =
+    TurboLocalTtsBridge.activeModel(context, modelIdForQuality(quality))
+
   internal fun resolveModel(context: Context, quality: Int): LocalTtsModel? =
     selectInstalled(quality) { TurboLocalTtsBridge.activeModel(context, it) }
 
@@ -101,7 +106,7 @@ object AiVoiceModels {
   }
 
   fun isCloneReady(context: Context): Boolean =
-    TurboLocalTtsBridge.isCloneAuxiliaryInstalled(context)
+    isQualityInstalled(context, CLONE_QUALITY) && TurboLocalTtsBridge.isCloneAuxiliaryInstalled(context)
 
   fun addTtsListener(listener: (DownloadState) -> Unit) {
     ttsListeners.add(listener)
@@ -159,6 +164,9 @@ object AiVoiceModels {
           TurboLocalTtsBridge.downloadRemoteModel(app, modelId) { pct ->
             val clampedPct = pct.coerceIn(0, 99)
             updateTtsState(DownloadState.Downloading(clampedPct, clamped))
+            if (clamped == CLONE_QUALITY && waitingForHigh != null) {
+              updateCloneState(DownloadState.Downloading(clampedPct * 70 / 100, CLONE_QUALITY))
+            }
             cues.percent = clampedPct
           }
         }
@@ -179,6 +187,14 @@ object AiVoiceModels {
     synchronized(ttsLock) {
       pendingTtsDownloads.remove(quality)
       updateTtsState(result)
+      if (quality == CLONE_QUALITY) {
+        val app = waitingForHigh
+        waitingForHigh = null
+        if (app != null) {
+          if (result is DownloadState.Ready) downloadAuxiliary(app, 70)
+          else updateCloneState(result)
+        }
+      }
     }
   }
 
@@ -191,15 +207,26 @@ object AiVoiceModels {
     }
     synchronized(cloneLock) {
       if (cloneState is DownloadState.Downloading) return
-      updateCloneState(DownloadState.Downloading(0))
+      updateCloneState(DownloadState.Downloading(0, CLONE_QUALITY))
     }
+    synchronized(ttsLock) {
+      if (!isQualityInstalled(app, CLONE_QUALITY)) {
+        waitingForHigh = app
+        enqueueQuality(app, CLONE_QUALITY)
+        return
+      }
+    }
+    downloadAuxiliary(app, 0)
+  }
+
+  private fun downloadAuxiliary(app: Context, start: Int) {
     cloneExecutor.execute {
       val cues = DownloadCues()
       try {
         runBlocking {
           TurboLocalTtsBridge.downloadCloneAuxiliary(app) { pct ->
             val clampedPct = pct.coerceIn(0, 99)
-            updateCloneState(DownloadState.Downloading(clampedPct))
+            updateCloneState(DownloadState.Downloading(start + clampedPct * (100 - start) / 100, CLONE_QUALITY))
             cues.percent = clampedPct
           }
         }
@@ -209,7 +236,7 @@ object AiVoiceModels {
         updateCloneState(DownloadState.Ready)
         cues.finish(true)
       } catch (e: Exception) {
-        LogUtils.e(TAG, e, "Failed to download voice cloning data")
+        LogUtils.e(TAG, "Voice cloning download failed: ${e.javaClass.simpleName}")
         updateCloneState(DownloadState.Failed(safeErrorMessage(e)))
         cues.finish(false)
       }

@@ -5,13 +5,8 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -179,87 +174,53 @@ object TurboLocalTtsBridge {
         }
         val directory = LocalTtsCatalog.directory(app, aux).apply { mkdirs() }
         File(directory, "installed").delete()
+        val activeContext = coroutineContext
+        val check = { activeContext.ensureActive() }
         val totalBytes = aux.bytes.coerceAtLeast(1L)
-        var completed = 0L
-        for (file in aux.files) {
-            coroutineContext.ensureActive()
+        val remaining = aux.files.sumOf { file ->
             val target = File(directory, file.path)
-            if (target.isFile && target.length() == file.size &&
-                RemoteModelPackage.hash(target) { coroutineContext.ensureActive() } == file.sha256
-            ) {
-                completed += file.size
-                onProgress(((completed * 100L) / totalBytes).toInt().coerceIn(0, 99))
-                continue
+            val partial = File(target.path + ".part")
+            when {
+                target.length() == file.size -> 0L
+                partial.length() in 1L until file.size -> file.size - partial.length()
+                else -> file.size
             }
-            target.delete()
-            target.parentFile?.mkdirs()
-            val partial = File(directory, "${file.path}.part")
-            if (partial.length() > file.size) partial.delete()
-            var offset = partial.length()
-            if (offset < file.size) {
-                var currentUrl = file.url
-                var conn: HttpURLConnection? = null
-                try {
-                    var code = -1
-                    repeat(8) {
-                        val c = URL(currentUrl).openConnection() as HttpURLConnection
-                        c.instanceFollowRedirects = false
-                        c.connectTimeout = 30_000
-                        c.readTimeout = 25_000
-                        c.setRequestProperty("Accept-Encoding", "identity")
-                        if (offset > 0) c.setRequestProperty("Range", "bytes=$offset-")
-                        code = c.responseCode
-                        if (code in setOf(301, 302, 303, 307, 308)) {
-                            val loc = c.getHeaderField("Location")
-                            c.disconnect()
-                            if (loc.isNullOrBlank()) throw IOException("Chuyển hướng không hợp lệ.")
-                            currentUrl = URL(URL(currentUrl), loc).toString()
-                        } else {
-                            conn = c
-                            return@repeat
-                        }
+        }
+        if (directory.usableSpace < remaining + 32L * 1024 * 1024) {
+            throw IOException("Không đủ dung lượng trống để tải dữ liệu nhân bản giọng.")
+        }
+        var completed = 0L
+        var lastPercent = -1
+        for (file in aux.files) {
+            check()
+            RemoteModelPackage.fetchPart(
+                RemotePackagePart(file.url, file.size, file.sha256),
+                File(directory, file.path),
+                check,
+                progress = { bytes ->
+                    val percent = ((completed + bytes) * 100L / totalBytes).toInt().coerceIn(0, 99)
+                    if (percent != lastPercent) {
+                        lastPercent = percent
+                        onProgress(percent)
                     }
-                    val activeConn = conn ?: throw IOException("Quá nhiều lần chuyển hướng máy chủ.")
-                    if (code != 200 && code != 206) throw IOException("Tải dữ liệu thất bại (HTTP $code).")
-                    if (code == 200) {
-                        offset = 0L
-                        partial.delete()
-                    }
-                    var lastPct = -1
-                    activeConn.inputStream.use { input ->
-                        FileOutputStream(partial, offset > 0).use { output ->
-                            val buf = ByteArray(128 * 1024)
-                            while (true) {
-                                coroutineContext.ensureActive()
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                offset += n
-                                if (offset > file.size) throw IOException("Tệp vượt dung lượng dự kiến.")
-                                output.write(buf, 0, n)
-                                val pct = (((completed + offset) * 100L) / totalBytes).toInt().coerceIn(0, 99)
-                                if (pct != lastPct) {
-                                    lastPct = pct
-                                    onProgress(pct)
-                                }
-                            }
-                            output.fd.sync()
-                        }
-                    }
-                } finally {
-                    conn?.disconnect()
-                }
-            }
-            if (partial.length() != file.size) throw IOException("Tệp tải về chưa đầy đủ.")
-            if (RemoteModelPackage.hash(partial) { coroutineContext.ensureActive() } != file.sha256) {
-                partial.delete()
-                throw IOException("Tệp tải về không khớp kiểm tra toàn vẹn.")
-            }
-            if (!partial.renameTo(target)) throw IOException("Không lưu được tệp dữ liệu.")
+                },
+            )
             completed += file.size
         }
+        check()
         LocalTtsCatalog.blockedCodecGraph(app, directory)
         RemoteModelPackage.atomicWrite(File(directory, "installed"), aux.revision.toByteArray())
         onProgress(100)
+    }
+
+    internal fun copySample(context: Context, uri: Uri, active: () -> Boolean): Uri {
+        val target = File(context.cacheDir, "clone-${java.util.UUID.randomUUID()}.audio")
+        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Không đọc được tệp mẫu.")
+        VoiceOriginalFile.copy(input, target) {
+            if (!active()) throw InterruptedException()
+            if (context.cacheDir.usableSpace < 16L * 1024 * 1024) throw IOException("Không đủ dung lượng trống.")
+        }
+        return Uri.fromFile(target)
     }
 
     fun probeAudioDurationSeconds(context: Context, uri: Uri): Double? =
@@ -268,6 +229,7 @@ object TurboLocalTtsBridge {
     fun encodeClonedVoiceFromUri(
         context: Context,
         uri: Uri,
+        model: LocalTtsModel,
         startSeconds: Float,
         endSeconds: Float,
         denoise: Boolean,
@@ -282,13 +244,22 @@ object TurboLocalTtsBridge {
             if (!isActive()) throw InterruptedException("Đã hủy xử lý.")
         }
         val range = VoiceReferenceRange.fromBounds(String.format(java.util.Locale.US, "%.2f", startSeconds), String.format(java.util.Locale.US, "%.2f", endSeconds))
-        range.requireWithinLimit(MAX_VOICE_REFERENCE_SECONDS, "")
+        range.requireWithinLimit(model.maxVoiceReferenceSeconds, "")
+        onStage("Đang kiểm tra dữ liệu nhân bản…")
+        for (file in aux.files) {
+            if (RemoteModelPackage.hash(File(auxDir, file.path), check) != file.sha256) {
+                File(auxDir, "installed").delete()
+                throw IOException("Dữ liệu nhân bản không toàn vẹn.")
+            }
+        }
         onStage("Đang đọc đoạn mẫu âm thanh…")
         val reference = VoiceReferenceDecoder.decode(app, uri, range, check)
         val blockedGraph = LocalTtsCatalog.blockedCodecGraph(app, auxDir)
         val encoded = VieNeuVoiceEncoder(auxDir, check, blockedGraph)
             .encode(reference, denoise, onStage)
-        val draftId = ClonedVoiceStore.createDraft(app, encoded.speaker, encoded.codes, encoded.frames)
+        check()
+        onStage("Đang lưu bản nháp…")
+        val draftId = ClonedVoiceStore.createDraft(app, encoded.speaker, encoded.codes, encoded.frames, model.upstreamRevision)
         return EncodedVoiceResult(draftId = draftId, notes = encoded.preparationNotes)
     }
 }

@@ -17,6 +17,31 @@ import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeBackend
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ReaderAudioTest {
+  @Test
+  fun preparationTracksGenerationTimePerModelAndPlaybackSpeed() {
+    val policy = SpeechBufferPolicy()
+    val second = AiTtsSynthesizer.SAMPLE_RATE
+    assertEquals(2, policy.startup("new", 1f))
+    policy.observe("fast", 300, second)
+    policy.observe("slow", 960, second)
+    policy.observe("slow", 1, second)
+    assertEquals(1, policy.startup("fast", 1f))
+    assertEquals(3, policy.startup("fast", 3f))
+    assertEquals(3, policy.startup("slow", 1f))
+    assertEquals(8, policy.capacity("slow", 2f))
+    assertEquals(4, policy.capacity("fast", 1f))
+    assertEquals(2, policy.startup("updated", 1f))
+  }
+
+  @Test
+  fun failedEncodingReleasesExclusiveCloneSlot() {
+    val failed = runCatching {
+      AiTtsEngine.withCloneResources { AiTtsEngine.withCloneResources { true } }
+    }
+    assertTrue(failed.isFailure)
+    assertTrue(AiTtsEngine.withCloneResources { true })
+  }
+
   private val voice = ReaderAudioCache.Voice("one", "voice", "model", "revision")
   private val clip = ReaderAudioCache.Clip(ShortArray(128), 0, 0, LocalTtsRuntimeBackend.CPU)
 

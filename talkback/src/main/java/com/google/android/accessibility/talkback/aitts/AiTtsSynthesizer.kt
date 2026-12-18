@@ -75,6 +75,20 @@ class AiTtsSynthesizer(private val context: Context) {
     }
   }
 
+  internal fun prepareClone(model: LocalTtsModel, voiceId: String, isCurrent: () -> Boolean) {
+    synchronized(runtimeLock) {
+      check(isCurrent())
+      try {
+        val runtime = obtainRuntime(model, AiVoiceTrace.start("clone"))
+        check(isCurrent())
+        runBlocking { runtime.prepareVoice(voiceId) }
+        check(isCurrent())
+      } finally {
+        releaseRuntime()
+      }
+    }
+  }
+
   internal fun prewarm(model: LocalTtsModel, voiceId: String, trace: AiVoiceTrace?, isCurrent: () -> Boolean) {
     synchronized(runtimeLock) {
       if (!isCurrent()) return
