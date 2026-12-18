@@ -17,9 +17,11 @@
 package com.google.android.accessibility.utils;
 
 import android.graphics.Rect;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
+import java.util.HashMap;
 import java.util.List;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -30,7 +32,19 @@ public final class FacebookAccessibilityHelper {
   public static final String FEED_POST_OPEN_FULL = "Mở toàn bộ bài viết";
 
   private static final int MAX_GROUP_ANCESTOR_DEPTH = 6;
-  private static final int MAX_SCAN_DEPTH = 5;
+  private static final int MAX_SCAN_DEPTH = 4;
+  private static final int MAX_SCAN_NODES = 36;
+  private static final long CARD_CACHE_TTL_MS = 150L;
+  private static final int CARD_CACHE_MAX_ENTRIES = 192;
+
+  private static final class GroupedCardCache {
+    long windowStartMs;
+    int windowId = -1;
+    final HashMap<AccessibilityNodeInfoCompat, Boolean> grouped = new HashMap<>(64);
+  }
+
+  private static final ThreadLocal<GroupedCardCache> GROUPED_CARD_CACHE =
+      ThreadLocal.withInitial(GroupedCardCache::new);
 
   private FacebookAccessibilityHelper() {}
 
@@ -96,6 +110,31 @@ public final class FacebookAccessibilityHelper {
     if (node == null || !isFacebookPackage(node.getPackageName())) {
       return false;
     }
+    int windowId = node.getWindowId();
+    if (windowId >= 0) {
+      GroupedCardCache cache = GROUPED_CARD_CACHE.get();
+      long now = SystemClock.uptimeMillis();
+      if (cache.windowId != windowId
+          || now - cache.windowStartMs > CARD_CACHE_TTL_MS
+          || now < cache.windowStartMs
+          || cache.grouped.size() >= CARD_CACHE_MAX_ENTRIES) {
+        cache.grouped.clear();
+        cache.windowStartMs = now;
+        cache.windowId = windowId;
+      } else {
+        Boolean cached = cache.grouped.get(node);
+        if (cached != null) {
+          return cached;
+        }
+      }
+      boolean result = computeIsGroupedCard(node);
+      cache.grouped.put(node, result);
+      return result;
+    }
+    return computeIsGroupedCard(node);
+  }
+
+  private static boolean computeIsGroupedCard(AccessibilityNodeInfoCompat node) {
     return isStoryCard(node)
         || isPymkCard(node)
         || isSuggestedGroupCard(node)
@@ -113,42 +152,52 @@ public final class FacebookAccessibilityHelper {
   }
 
   public static boolean isPymkCard(@Nullable AccessibilityNodeInfoCompat node) {
-    if (node == null || Role.getRole(node) == Role.ROLE_BUTTON) {
+    if (node == null
+        || node.isLongClickable()
+        || node.getChildCount() == 0
+        || Role.getRole(node) == Role.ROLE_BUTTON) {
       return false;
     }
     String desc = trimString(node.getContentDescription());
     if (desc.isEmpty()) {
       return false;
     }
-    return findDescendantButtonByDesc(node, "Thêm bạn bè", 0) != null
-        || findDescendantButtonByDesc(node, "Gỡ gợi ý kết bạn", 0) != null;
+    int[] budget = new int[] {MAX_SCAN_NODES};
+    return hasAnyDescendantButtonByDesc(node, "Thêm bạn bè", "Gỡ gợi ý kết bạn", 0, budget);
   }
 
   public static boolean isSuggestedGroupCard(@Nullable AccessibilityNodeInfoCompat node) {
     if (node == null
-        || Role.getRole(node) != Role.ROLE_VIEW_GROUP
+        || node.isLongClickable()
         || !node.isClickable()
-        || !node.isFocusable()) {
+        || !node.isFocusable()
+        || node.getChildCount() < 2
+        || Role.getRole(node) != Role.ROLE_VIEW_GROUP) {
       return false;
     }
-    return findDescendantButtonByDesc(node, "Tham gia", 0) != null
-        && findDescendantButtonByDesc(node, "Gỡ", 0) != null
-        && (findDescendantHeadingText(node, 0) != null
-            || findMatchingTextDescendant(node, "thành viên", 0) != null);
+    int[] state = new int[] {0, MAX_SCAN_NODES};
+    scanSuggestedGroupCard(node, 0, state);
+    return (state[0] & 7) == 7;
   }
 
   public static boolean isFriendRequestCard(@Nullable AccessibilityNodeInfoCompat node) {
-    if (node == null || Role.getRole(node) != Role.ROLE_BUTTON || !node.isClickable()) {
+    if (node == null
+        || !node.isClickable()
+        || node.getChildCount() == 0
+        || Role.getRole(node) != Role.ROLE_BUTTON) {
       return false;
     }
     String desc = trimString(node.getContentDescription());
-    return desc.startsWith("Xem trang cá nhân của ")
-        && (findDescendantButtonByPrefix(node, "Xác nhận lời mời kết bạn", 0) != null
-            || findDescendantButtonByPrefix(node, "Xóa lời mời kết bạn", 0) != null);
+    if (!desc.startsWith("Xem trang cá nhân của ")) {
+      return false;
+    }
+    int[] budget = new int[] {MAX_SCAN_NODES};
+    return hasAnyDescendantButtonByPrefix(
+        node, "Xác nhận lời mời kết bạn", "Xóa lời mời kết bạn", 0, budget);
   }
 
   public static boolean isNotificationCard(@Nullable AccessibilityNodeInfoCompat node) {
-    if (node == null || Role.getRole(node) != Role.ROLE_BUTTON || !node.isClickable()) {
+    if (node == null || !node.isClickable() || Role.getRole(node) != Role.ROLE_BUTTON) {
       return false;
     }
     String desc = trimString(node.getContentDescription());
@@ -158,16 +207,128 @@ public final class FacebookAccessibilityHelper {
     if (desc.endsWith(". Chưa đọc") || desc.endsWith(". Đã đọc")) {
       return true;
     }
-    return findDescendantButtonByDesc(node, "Quản lý cài đặt của thông báo", 0) != null;
+    if (node.getChildCount() == 0) {
+      return false;
+    }
+    int[] budget = new int[] {MAX_SCAN_NODES};
+    return hasAnyDescendantButtonByDesc(
+        node, "Quản lý cài đặt của thông báo", null, 0, budget);
   }
 
   private static boolean isNestedProfileOptionsButton(@Nullable AccessibilityNodeInfoCompat node) {
-    if (node == null || Role.getRole(node) != Role.ROLE_BUTTON) {
+    if (node == null || node.getChildCount() == 0 || Role.getRole(node) != Role.ROLE_BUTTON) {
       return false;
     }
     String desc = trimString(node.getContentDescription());
     return desc.equals("Xem cài đặt khác của trang cá nhân")
         && findDescendantButtonByDesc(node, "Xem lựa chọn", 0) != null;
+  }
+
+  private static void scanSuggestedGroupCard(
+      AccessibilityNodeInfoCompat root, int depth, int[] state) {
+    if (root == null || depth > MAX_SCAN_DEPTH || (state[0] & 7) == 7 || state[1] <= 0) {
+      return;
+    }
+    int count = root.getChildCount();
+    for (int i = 0; i < count; i++) {
+      if ((state[0] & 7) == 7 || state[1] <= 0) {
+        return;
+      }
+      AccessibilityNodeInfoCompat child = root.getChild(i);
+      if (child == null) {
+        continue;
+      }
+      state[1]--;
+      String d = trimString(child.getContentDescription());
+      if (!d.isEmpty() && Role.getRole(child) == Role.ROLE_BUTTON) {
+        if (d.equals("Tham gia")) {
+          state[0] |= 1;
+        } else if (d.equals("Gỡ")) {
+          state[0] |= 2;
+        }
+      }
+      if ((state[0] & 4) == 0) {
+        String t = trimString(child.getText());
+        if ((child.isHeading() && (!t.isEmpty() || !d.isEmpty()))
+            || (!t.isEmpty() && t.contains("thành viên"))) {
+          state[0] |= 4;
+        }
+      }
+      if ((state[0] & 7) == 7) {
+        return;
+      }
+      if (child.getChildCount() > 0 && depth < MAX_SCAN_DEPTH) {
+        scanSuggestedGroupCard(child, depth + 1, state);
+      }
+    }
+  }
+
+  private static boolean hasAnyDescendantButtonByDesc(
+      AccessibilityNodeInfoCompat root,
+      String exactDesc1,
+      @Nullable String exactDesc2,
+      int depth,
+      int[] budget) {
+    if (root == null || depth > MAX_SCAN_DEPTH || budget[0] <= 0) {
+      return false;
+    }
+    int count = root.getChildCount();
+    for (int i = 0; i < count; i++) {
+      if (budget[0] <= 0) {
+        return false;
+      }
+      AccessibilityNodeInfoCompat child = root.getChild(i);
+      if (child == null) {
+        continue;
+      }
+      budget[0]--;
+      String d = trimString(child.getContentDescription());
+      if (!d.isEmpty()
+          && (exactDesc1.equals(d) || (exactDesc2 != null && exactDesc2.equals(d)))
+          && Role.getRole(child) == Role.ROLE_BUTTON) {
+        return true;
+      }
+      if (child.getChildCount() > 0
+          && depth < MAX_SCAN_DEPTH
+          && hasAnyDescendantButtonByDesc(child, exactDesc1, exactDesc2, depth + 1, budget)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean hasAnyDescendantButtonByPrefix(
+      AccessibilityNodeInfoCompat root,
+      String prefix1,
+      @Nullable String prefix2,
+      int depth,
+      int[] budget) {
+    if (root == null || depth > MAX_SCAN_DEPTH || budget[0] <= 0) {
+      return false;
+    }
+    int count = root.getChildCount();
+    for (int i = 0; i < count; i++) {
+      if (budget[0] <= 0) {
+        return false;
+      }
+      AccessibilityNodeInfoCompat child = root.getChild(i);
+      if (child == null) {
+        continue;
+      }
+      budget[0]--;
+      String d = trimString(child.getContentDescription());
+      if (!d.isEmpty()
+          && (d.startsWith(prefix1) || (prefix2 != null && d.startsWith(prefix2)))
+          && Role.getRole(child) == Role.ROLE_BUTTON) {
+        return true;
+      }
+      if (child.getChildCount() > 0
+          && depth < MAX_SCAN_DEPTH
+          && hasAnyDescendantButtonByPrefix(child, prefix1, prefix2, depth + 1, budget)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public static boolean shouldHideNode(@Nullable AccessibilityNodeInfoCompat node) {
@@ -312,23 +473,25 @@ public final class FacebookAccessibilityHelper {
       return description;
     }
 
-    if (isStoryCard(node)) {
-      return composeStoryLabel(node);
-    }
-    if (isPymkCard(node)) {
-      return composePymkLabel(node);
-    }
-    if (isSuggestedGroupCard(node)) {
-      return composeSuggestedGroupLabel(node);
-    }
-    if (isFriendRequestCard(node)) {
-      return composeFriendRequestLabel(node);
-    }
-    if (isNotificationCard(node)) {
-      return cleanNotificationLabel(trimString(description));
-    }
-    if (isNestedProfileOptionsButton(node)) {
-      return "Lựa chọn khác của trang cá nhân";
+    if (isGroupedCard(node)) {
+      if (isStoryCard(node)) {
+        return composeStoryLabel(node);
+      }
+      if (isPymkCard(node)) {
+        return composePymkLabel(node);
+      }
+      if (isSuggestedGroupCard(node)) {
+        return composeSuggestedGroupLabel(node);
+      }
+      if (isFriendRequestCard(node)) {
+        return composeFriendRequestLabel(node);
+      }
+      if (isNotificationCard(node)) {
+        return cleanNotificationLabel(trimString(description));
+      }
+      if (isNestedProfileOptionsButton(node)) {
+        return "Lựa chọn khác của trang cá nhân";
+      }
     }
 
     if (TextUtils.isEmpty(description)) {
@@ -492,6 +655,10 @@ public final class FacebookAccessibilityHelper {
     AccessibilityNodeInfoCompat current = node.getParent();
     int depth = 0;
     while (current != null && depth < MAX_GROUP_ANCESTOR_DEPTH) {
+      int role = Role.getRole(current);
+      if (role == Role.ROLE_LIST || role == Role.ROLE_GRID) {
+        return false;
+      }
       if (isGroupedCard(current)) {
         return true;
       }

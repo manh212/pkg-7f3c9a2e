@@ -120,6 +120,10 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
   @VisibleForTesting static final long REPEATED_SELECTED_MS = 1000;
   private static final long DELAY_LYNX_SELECTED_AFTER_A11Y_FOCUS_MS = 250;
   private static final String LYNX_CLASS_PREFIX = "com.lynx.tasm.";
+  private static final long REPEATED_PANE_MS = 2000L;
+  private static final int PANE_APPEARANCE_CHANGE_MASK =
+      AccessibilityEventCompat.CONTENT_CHANGE_TYPE_PANE_APPEARED
+          | AccessibilityEventCompat.CONTENT_CHANGE_TYPE_PANE_DISAPPEARED;
 
   /**
    * Delay (ms) to wait for the state to catch up before processing events that match the mask
@@ -167,6 +171,12 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
       new CopyOnWriteArrayList<>();
 
   private long lastWindowStateChanged;
+  private int lastWindowStateChangedWindowId = -1;
+  private int lastWindowStateChangedContentTypes = 0;
+  private int lastPaneWindowId = -1;
+  private @Nullable String lastPaneTitle;
+  private long lastPaneEventTimeMs = 0L;
+  private int lastStickyComposerPaneWindowId = -1;
   private AccessibilityEvent lastFocusedEvent;
   private long lastA11yFocusedTimeMs = 0L;
   @Nullable private CharSequence lastA11yFocusedPackage;
@@ -273,6 +283,16 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
 
     if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
       lastWindowStateChanged = SystemClock.uptimeMillis();
+      lastWindowStateChangedWindowId = event.getWindowId();
+      lastWindowStateChangedContentTypes = event.getContentChangeTypes();
+      if (event.getWindowId() != -1 && event.getWindowId() != lastPaneWindowId) {
+        lastPaneWindowId = -1;
+        lastPaneTitle = null;
+        lastPaneEventTimeMs = 0L;
+      }
+      if (event.getWindowId() != -1 && event.getWindowId() != lastStickyComposerPaneWindowId) {
+        lastStickyComposerPaneWindowId = -1;
+      }
     }
 
     if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
@@ -413,6 +433,15 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
       }
     }
 
+    // Drop rapid repeated PANE_APPEARED/PANE_DISAPPEARED flickers for the same (windowId, title)
+    // across all apps (e.g. inline composers/sticky banners during RecyclerView scrolling), which
+    // otherwise reset lastWindowStateChanged (dropping TYPE_VIEW_SCROLLED and breaking AutoScroll)
+    // and spam repeated pane announcements.
+    if (shouldDropRepeatedPaneEvent(event)) {
+      LogUtils.v(TAG, "Drop repeated pane appearance/disappearance event on same window");
+      return true;
+    }
+
     // If touch exploration is enabled, drop automatically generated events
     // that are sent immediately after a window state change... unless we
     // decide to keep the event.
@@ -547,7 +576,83 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
       }
     }
 
+    // Never drop TYPE_VIEW_SCROLLED right after a same-window pane appearance/disappearance
+    // event in any app, otherwise AutoScroll times out and ejects focus out of the list.
+    if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED
+        && (lastWindowStateChangedContentTypes & PANE_APPEARANCE_CHANGE_MASK) != 0
+        && event.getWindowId() != -1
+        && event.getWindowId() == lastWindowStateChangedWindowId) {
+      return true;
+    }
+
     return false;
+  }
+
+  private boolean shouldDropRepeatedPaneEvent(AccessibilityEvent event) {
+    if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+      return false;
+    }
+    int changeTypes = event.getContentChangeTypes();
+    if ((changeTypes & PANE_APPEARANCE_CHANGE_MASK) == 0) {
+      return false;
+    }
+    int windowId = event.getWindowId();
+    if (windowId == -1) {
+      return false;
+    }
+    CharSequence rawTitle = extractPaneTitle(event);
+    if (TextUtils.isEmpty(rawTitle)) {
+      return false;
+    }
+    String title = rawTitle.toString().trim();
+    if (title.isEmpty()) {
+      return false;
+    }
+    long now = event.getEventTime();
+    if (isStickyComposerPaneTitle(title)) {
+      if (windowId == lastStickyComposerPaneWindowId) {
+        lastPaneWindowId = windowId;
+        lastPaneTitle = title;
+        lastPaneEventTimeMs = now;
+        return true;
+      }
+      if ((changeTypes & AccessibilityEventCompat.CONTENT_CHANGE_TYPE_PANE_APPEARED) != 0) {
+        lastStickyComposerPaneWindowId = windowId;
+        lastPaneWindowId = windowId;
+        lastPaneTitle = title;
+        lastPaneEventTimeMs = now;
+        return false;
+      }
+      return true;
+    }
+
+    boolean samePane = windowId == lastPaneWindowId && title.equals(lastPaneTitle);
+    if (samePane && (now - lastPaneEventTimeMs) >= 0L && (now - lastPaneEventTimeMs) <= REPEATED_PANE_MS) {
+      lastPaneEventTimeMs = now;
+      return true;
+    }
+    lastPaneWindowId = windowId;
+    lastPaneTitle = title;
+    lastPaneEventTimeMs = now;
+    return false;
+  }
+
+  private static @Nullable CharSequence extractPaneTitle(AccessibilityEvent event) {
+    List<CharSequence> texts = event.getText();
+    if (texts != null) {
+      for (CharSequence text : texts) {
+        if (!TextUtils.isEmpty(text)) {
+          return text;
+        }
+      }
+    }
+    AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
+    return source != null ? source.getPaneTitle() : null;
+  }
+
+  private static boolean isStickyComposerPaneTitle(String title) {
+    return title.equalsIgnoreCase("Công cụ soạn bình luận")
+        || title.equalsIgnoreCase("Comment composer");
   }
 
   /**
