@@ -40,23 +40,13 @@ public class VoiceEngineFragment extends TalkBackPreferenceFragment {
   private SharedPreferences prefs;
   private ListPreference enginePrefRef;
   private ListPreference aiQualityPrefRef;
-  private int lastAiDownloadMilestone = -1;
   private final InternalAiTts.DownloadListener aiDownloadListener =
       (statusText, percent, ready, failed) -> {
         if (!isAdded()) return;
         updateAiEngineSummary(statusText, ready, failed);
         android.view.View root = getView();
         if (root == null || statusText == null) return;
-        if (ready || failed) {
-          lastAiDownloadMilestone = -1;
-          root.announceForAccessibility(statusText);
-        } else if (percent >= 0) {
-          int milestone = (percent / 25) * 25;
-          if (milestone != lastAiDownloadMilestone) {
-            lastAiDownloadMilestone = milestone;
-            root.announceForAccessibility(statusText);
-          }
-        }
+        if (failed) root.announceForAccessibility(statusText);
       };
 
   private final OnSharedPreferenceChangeListener sharedPreferenceChangeListener =
@@ -157,7 +147,6 @@ public class VoiceEngineFragment extends TalkBackPreferenceFragment {
             aiQualityPrefRef.setVisible(isAi);
           }
           if (isAi) {
-            lastAiDownloadMilestone = -1;
             InternalAiTts.ensureTtsModelDownloading(context);
             String status = InternalAiTts.getDownloadStatusText(context);
             if (status != null) {

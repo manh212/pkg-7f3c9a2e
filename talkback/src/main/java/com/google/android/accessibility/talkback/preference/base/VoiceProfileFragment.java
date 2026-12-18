@@ -93,7 +93,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   private @Nullable ListPreference enginePrefRef;
   private @Nullable ListPreference aiQualityPref;
   private String activeEngineForVoices = "";
-  private int lastAiDownloadMilestone = -1;
   private final InternalAiTts.DownloadListener aiDownloadListener =
       (statusText, percent, ready, failed) -> {
         if (!isAdded()) return;
@@ -102,16 +101,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
         if (root == null || statusText == null || !InternalAiTts.isAiEngine(activeEngineForVoices)) {
           return;
         }
-        if (ready || failed) {
-          lastAiDownloadMilestone = -1;
-          root.announceForAccessibility(statusText);
-        } else if (percent >= 0) {
-          int milestone = (percent / 25) * 25;
-          if (milestone != lastAiDownloadMilestone) {
-            lastAiDownloadMilestone = milestone;
-            root.announceForAccessibility(statusText);
-          }
-        }
+        if (failed) root.announceForAccessibility(statusText);
       };
   private @Nullable ListPreference voicePref;
   private String defaultEngine = "";
@@ -646,7 +636,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       cloneVoicePref.setVisible(isAi);
     }
     if (isAi) {
-      lastAiDownloadMilestone = -1;
       InternalAiTts.ensureTtsModelDownloading(requireContext());
       updateAiEngineProgressSummary(
           InternalAiTts.getDownloadStatusText(requireContext()),

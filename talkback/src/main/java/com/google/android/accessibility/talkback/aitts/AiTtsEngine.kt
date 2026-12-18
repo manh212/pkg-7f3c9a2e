@@ -186,6 +186,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     val app = context.applicationContext
     appContext = app
     sharedSynth(app)
+    (app as? android.app.Application)?.let { VoiceDownloadDialog().register(it) }
     AiVoiceModels.addTtsListener(prewarmListener)
     app.registerComponentCallbacks(memoryCallbacks)
     InternalAiTts.register(this)
@@ -334,7 +335,7 @@ object AiTtsEngine : InternalAiTts.Provider {
       when (state) {
         is AiVoiceModels.DownloadState.Downloading ->
           listener.onDownloadStatusChanged(
-            app.getString(R.string.ai_tts_downloading_model, state.percent),
+            AiVoiceModels.DOWNLOAD_LABEL,
             state.percent,
             AiVoiceModels.isTtsReady(app),
             false,

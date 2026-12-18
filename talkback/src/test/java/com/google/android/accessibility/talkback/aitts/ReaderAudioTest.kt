@@ -1,5 +1,9 @@
 package com.google.android.accessibility.talkback.aitts
 
+import android.app.Activity
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.TextView
 import com.google.android.accessibility.utils.LatencyExperiments
 import kotlin.math.PI
 import kotlin.math.sin
@@ -10,7 +14,10 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.annotation.Config
 import vn.nghetruyen.app.audio.localtts.FrameWindow
 import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeBackend
@@ -140,6 +147,64 @@ class ReaderAudioTest {
     for (reader in 0..2) for (news in 0..2) {
       assertEquals(reader != news, separateWavModel(reader, AiVoiceModels.modelIdForQuality(news)))
     }
+  }
+
+  @Test
+  fun cloneSelectionCanMoveAcrossTwoMinutesInEitherDirection() {
+    val initial = CloneRange(0, 30)
+    val later = initial.move(95, false, 120)
+    assertEquals(CloneRange(65, 95), later)
+    assertEquals(CloneRange(82, 95), later.move(82, true, 120))
+    assertEquals(CloneRange(117, 120), later.move(120, true, 120))
+    assertEquals(CloneRange(0, 3), later.move(1, false, 120))
+    assertEquals(later, initial.move(65, true, 120).move(95, false, 120))
+    assertEquals(CloneRange(0, 3), CloneRange(0, 3).move(5, true, 3))
+  }
+
+  @Test
+  fun sampleActionsAndLabeledSlidersAreAdjacentAndAdjustByOneSecond() {
+    val form = CloneForm(RuntimeEnvironment.getApplication())
+    fun visible() = (0 until form.childCount).map { form.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+    assertEquals(listOf(form.pick), visible())
+    var range = CloneRange(65, 95)
+    form.display(range, 120)
+    form.showSample(true)
+    assertEquals(listOf(form.pick, form.listen, form.remove, form.start, form.end, form.input, form.preview, form.save), visible())
+    assertEquals("Điểm bắt đầu", form.start.contentDescription)
+    assertEquals("Điểm kết thúc", form.end.contentDescription)
+    assertEquals("65 giây", form.start.stateDescription)
+    assertEquals("95 giây", form.end.stateDescription)
+    assertEquals("Văn bản nghe thử", form.input.hint.toString())
+    form.start.onMove = {
+      range = range.move(it, true, 120)
+      form.display(range, 120)
+    }
+    assertTrue(form.start.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+    assertEquals(CloneRange(66, 95), range)
+    assertTrue(form.start.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
+    assertEquals(CloneRange(65, 95), range)
+    form.showSample(false)
+    assertEquals(listOf(form.pick), visible())
+  }
+
+  @Test
+  fun downloadsShowOneGenericDialogAndReleaseItWhenLeaving() {
+    val controller = Robolectric.buildActivity(Activity::class.java).setup()
+    val activity = controller.get()
+    val downloads = VoiceDownloadDialog()
+    downloads.onActivityResumed(activity)
+    downloads.update(true)
+    val dialog = requireNotNull(ShadowAlertDialog.getLatestAlertDialog())
+    assertEquals("Đang tải dữ liệu giọng nói", requireNotNull(dialog.findViewById<TextView>(android.R.id.message)).text.toString())
+    downloads.update(true)
+    assertSame(dialog, ShadowAlertDialog.getLatestAlertDialog())
+    downloads.update(false)
+    assertFalse(dialog.isShowing)
+    downloads.update(true)
+    val next = requireNotNull(ShadowAlertDialog.getLatestAlertDialog())
+    downloads.onActivityPaused(activity)
+    assertFalse(next.isShowing)
+    controller.pause().stop().destroy()
   }
 
   @Test

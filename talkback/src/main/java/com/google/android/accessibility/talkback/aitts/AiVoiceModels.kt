@@ -1,9 +1,13 @@
 package com.google.android.accessibility.talkback.aitts
 
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.Application
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -61,6 +65,7 @@ object AiVoiceModels {
   private val ttsLock = Any()
   private val cloneLock = Any()
   @Volatile private var waitingForHigh: Context? = null
+  internal const val DOWNLOAD_LABEL = "Đang tải dữ liệu giọng nói"
   const val CLONE_QUALITY = InternalAiTts.QUALITY_HIGH
 
   fun modelIdForQuality(quality: Int): String =
@@ -124,9 +129,13 @@ object AiVoiceModels {
     cloneListeners.remove(listener)
   }
 
+  internal fun downloading(): Boolean =
+    cloneState is DownloadState.Downloading || ttsState is DownloadState.Downloading ||
+      synchronized(ttsLock) { pendingTtsDownloads.isNotEmpty() }
+
   fun statusText(context: Context): String? {
     return when (val s = ttsState) {
-      is DownloadState.Downloading -> context.getString(R.string.ai_tts_downloading_model, s.percent)
+      is DownloadState.Downloading -> DOWNLOAD_LABEL
       is DownloadState.Failed -> if (isAnyTierReady(context)) null else context.getString(R.string.ai_tts_download_failed, s.message)
       else -> null
     }
@@ -380,4 +389,62 @@ object AiVoiceModels {
         }
       }
     }
+}
+
+internal class VoiceDownloadDialog : Application.ActivityLifecycleCallbacks {
+  private var owner: Activity? = null
+  private var dialog: AlertDialog? = null
+  private var dismissed = false
+
+  fun register(app: Application) {
+    app.registerActivityLifecycleCallbacks(this)
+    val refresh: (AiVoiceModels.DownloadState) -> Unit = { update(AiVoiceModels.downloading()) }
+    AiVoiceModels.addTtsListener(refresh)
+    AiVoiceModels.addCloneListener(refresh)
+  }
+
+  private fun close() {
+    dialog?.dismiss()
+    dialog = null
+  }
+
+  internal fun update(active: Boolean) {
+    if (!active) {
+      dismissed = false
+      close()
+      return
+    }
+    val activity = owner ?: return
+    if (dismissed || dialog != null || activity.isFinishing || activity.isDestroyed) return
+    try {
+      dialog = AlertDialog.Builder(activity)
+        .setMessage(AiVoiceModels.DOWNLOAD_LABEL)
+        .setOnCancelListener { if (dialog === it) dismissed = true }
+        .show()
+    } catch (_: android.view.WindowManager.BadTokenException) {
+      dismissed = true
+    }
+  }
+
+  override fun onActivityResumed(activity: Activity) {
+    if (activity !== owner) {
+      close()
+      owner = activity
+      dismissed = false
+    }
+    update(AiVoiceModels.downloading())
+  }
+
+  override fun onActivityPaused(activity: Activity) {
+    if (activity === owner) {
+      close()
+      owner = null
+    }
+  }
+
+  override fun onActivityDestroyed(activity: Activity) = onActivityPaused(activity)
+  override fun onActivityCreated(activity: Activity, state: Bundle?) {}
+  override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
+  override fun onActivityStarted(activity: Activity) {}
+  override fun onActivityStopped(activity: Activity) {}
 }

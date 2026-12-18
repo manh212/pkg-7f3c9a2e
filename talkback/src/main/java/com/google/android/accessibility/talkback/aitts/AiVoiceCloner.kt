@@ -56,7 +56,7 @@ object AiVoiceCloner {
         onStage = onStage,
       )
       try {
-        onStage("Đang kiểm tra giọng chất lượng cao…")
+        onStage("Đang kiểm tra giọng…")
         AiTtsEngine.prepareClone(context, model, result.draftId, isActive)
         ClonedDraft(draftId = result.draftId, notes = result.notes)
       } catch (failure: Throwable) {
