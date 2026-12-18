@@ -5,7 +5,7 @@
       "id": "vieneu-turbo-int4",
       "engine": "local:vieneu-turbo-int4",
       "name": "VieNeu-TTS Turbo · ONNX nhanh",
-      "revision": "int4-cb8-r5",
+      "revision": "int4-cb10-r6",
       "defaultVoice": "Ngọc Huyền",
       "sampleRate": 48000,
       "voices": [
@@ -28,14 +28,14 @@
         {
           "path": "codec/moss_audio_tokenizer_decode_full.onnx",
           "url": "",
-          "size": 34771551,
-          "sha256": "f2a7050ea817d4aaf45604b8ba0c7433f9b7bc603d156a348baff931e1791d39"
+          "size": 34876989,
+          "sha256": "cac75975daf000369de268cb807e3b466b1b21102967d0debab1230d730a2f3c"
         },
         {
           "path": "config.json",
           "url": "",
-          "size": 2249,
-          "sha256": "5e2840d4ee579d9dbf6cea19155d59819c6d55ba1562963d53b2fd15c3bd891e"
+          "size": 2250,
+          "sha256": "ff968275fcc148dab9c955c4f3f564cdec57b529ff1277929d98e4473809f748"
         },
         {
           "path": "runtime/turbo_projection_gemm.onnx",
@@ -70,8 +70,8 @@
         {
           "path": "vieneu_frame.onnx",
           "url": "",
-          "size": 27793726,
-          "sha256": "17f33418bfb48b6c831c13ae17e9dac1ff732e798ee030e73977ee0377a9f1b1"
+          "size": 32536778,
+          "sha256": "9fd2bff9d119ddc1197974fe895b1cafef23d89a7406152a7f4e9bedc060702a"
         },
         {
           "path": "vieneu_prefill.onnx",
@@ -96,7 +96,7 @@
       "familyName": "VieNeu-TTS Turbo",
       "variantLabel": "ONNX nhanh",
       "upstreamRevision": "61b85e3d937fbbacb387714180e8182823512523",
-      "remoteManifestUrl": "https://github.com/manh212/meridian-data/releases/download/vieneu-int4-cb8-r5/manifest.json"
+      "remoteManifestUrl": "https://github.com/manh212/meridian-data/releases/download/vieneu-int4-cb10-r6/manifest.json"
     },
     {
       "id": "vieneu-turbo-int8-r2",

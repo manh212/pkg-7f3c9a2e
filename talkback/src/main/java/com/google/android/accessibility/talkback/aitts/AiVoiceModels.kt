@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.utils.output.InternalAiTts
 import com.google.android.libraries.accessibility.utils.log.LogUtils
@@ -16,6 +17,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -42,7 +44,7 @@ object AiVoiceModels {
   private val cloneExecutor =
     Executors.newSingleThreadExecutor { Thread(it, "ai-tts-clone-dl").apply { isDaemon = true } }
   private val cueExecutor =
-    Executors.newSingleThreadExecutor { Thread(it, "ai-tts-dl-cue").apply { isDaemon = true } }
+    Executors.newSingleThreadScheduledExecutor { Thread(it, "ai-tts-dl-cue").apply { isDaemon = true } }
 
   private val ttsListeners = CopyOnWriteArraySet<(DownloadState) -> Unit>()
   private val cloneListeners = CopyOnWriteArraySet<(DownloadState) -> Unit>()
@@ -129,15 +131,15 @@ object AiVoiceModels {
     ensureQualityDownloading(context, InternalAiTts.getActiveQuality(context))
   }
 
-  /**
-   * Starts downloading the model corresponding to [quality] if not already installed.
-   * Emits soft rising-pitch audio cues at 10% intervals and a completion chime when ready.
-   */
+  internal fun needsUpgrade(quality: Int, release: Long?): Boolean =
+    quality == InternalAiTts.QUALITY_LOW && release == 5L
+
   fun ensureQualityDownloading(context: Context, quality: Int) {
     val app = context.applicationContext
     cleanupLegacyModelsOnce(app)
     val clamped = InternalAiTts.clampQuality(quality)
-    val installed = isQualityInstalled(app, clamped)
+    val current = TurboLocalTtsBridge.activeModel(app, modelIdForQuality(clamped))
+    val installed = current != null && !needsUpgrade(clamped, current.remoteRelease)
     val lowFirst = clamped != InternalAiTts.QUALITY_LOW && !installed && !isAnyTierReady(app)
     synchronized(ttsLock) {
       if (installed) {
@@ -154,30 +156,25 @@ object AiVoiceModels {
     if (pendingTtsDownloads.size == 1) updateTtsState(DownloadState.Downloading(0, clamped))
     ttsExecutor.execute {
       updateTtsState(DownloadState.Downloading(0, clamped))
-      playProgressCue(0)
-      var lastCueBucket = 0
+      val cues = DownloadCues()
       try {
         val modelId = modelIdForQuality(clamped)
         runBlocking {
           TurboLocalTtsBridge.downloadRemoteModel(app, modelId) { pct ->
             val clampedPct = pct.coerceIn(0, 99)
             updateTtsState(DownloadState.Downloading(clampedPct, clamped))
-            val bucket = clampedPct / 10
-            if (bucket > lastCueBucket && bucket in 1..9) {
-              lastCueBucket = bucket
-              playProgressCue(clampedPct)
-            }
+            cues.percent = clampedPct
           }
         }
         if (!isQualityInstalled(app, clamped)) {
           throw IOException("Dữ liệu giọng nói tải về chưa đầy đủ.")
         }
         finishDownload(clamped, DownloadState.Ready)
-        playReadyChime()
+        cues.finish(true)
       } catch (e: Exception) {
         LogUtils.e(TAG, e, "Failed to download voice data for quality=$clamped")
         finishDownload(clamped, DownloadState.Failed(safeErrorMessage(e)))
-        playErrorChime()
+        cues.finish(false)
       }
     }
   }
@@ -200,30 +197,25 @@ object AiVoiceModels {
       if (cloneState is DownloadState.Downloading) return
       updateCloneState(DownloadState.Downloading(0))
     }
-    playProgressCue(0)
     cloneExecutor.execute {
-      var lastCueBucket = 0
+      val cues = DownloadCues()
       try {
         runBlocking {
           TurboLocalTtsBridge.downloadCloneAuxiliary(app) { pct ->
             val clampedPct = pct.coerceIn(0, 99)
             updateCloneState(DownloadState.Downloading(clampedPct))
-            val bucket = clampedPct / 10
-            if (bucket > lastCueBucket && bucket in 1..9) {
-              lastCueBucket = bucket
-              playProgressCue(clampedPct)
-            }
+            cues.percent = clampedPct
           }
         }
         if (!isCloneReady(app)) {
           throw IOException("Dữ liệu nhân bản giọng tải về chưa đầy đủ.")
         }
         updateCloneState(DownloadState.Ready)
-        playReadyChime()
+        cues.finish(true)
       } catch (e: Exception) {
         LogUtils.e(TAG, e, "Failed to download voice cloning data")
         updateCloneState(DownloadState.Failed(safeErrorMessage(e)))
-        playErrorChime()
+        cues.finish(false)
       }
     }
   }
@@ -231,7 +223,7 @@ object AiVoiceModels {
   private fun cleanupLegacyModelsOnce(app: Context) {
     if (legacyCleaned) return
     legacyCleaned = true
-    cueExecutor.execute {
+    cloneExecutor.execute {
       runCatching { File(app.filesDir, "ai_tts_fp32").deleteRecursively() }
       runCatching { File(app.filesDir, "ai_tts_clone").deleteRecursively() }
     }
@@ -253,27 +245,42 @@ object AiVoiceModels {
     }
   }
 
-  /** Plays a soft, rising-pitch sine pip (440 Hz -> 880 Hz) indicating download progress. */
-  private fun playProgressCue(percent: Int) {
-    val freq = 440.0 + (percent.coerceIn(0, 100) / 100.0) * 440.0
-    cueExecutor.execute {
-      playToneSequence(listOf(freq to 55))
+  internal fun progressPitch(percent: Int): Double = 440.0 + 6.6 * percent.coerceIn(0, 100)
+
+  private class DownloadCues {
+    @Volatile var percent = 0
+    private var lastBucket = 0
+    private var lastPlayed = 0L
+
+    init {
+      cueExecutor.execute {
+        playToneSequence(listOf(progressPitch(0) to 110))
+        lastPlayed = SystemClock.elapsedRealtime()
+      }
+    }
+
+    private val pulse = cueExecutor.scheduleWithFixedDelay({
+      val value = percent
+      val now = SystemClock.elapsedRealtime()
+      if (value / 5 > lastBucket || now - lastPlayed >= 3000L) {
+        lastBucket = value / 5
+        lastPlayed = now
+        playToneSequence(listOf(progressPitch(value) to 90))
+      }
+    }, 350L, 350L, TimeUnit.MILLISECONDS)
+
+    fun finish(success: Boolean) {
+      pulse.cancel(false)
+      cueExecutor.execute {
+        if (success) playToneSequence(listOf(1108.73 to 90, 1318.51 to 145))
+        else playToneSequence(listOf(392.0 to 90, 261.63 to 130))
+      }
     }
   }
 
-  /** Plays a pleasant two-note ascending chime when voice data is ready. */
-  private fun playReadyChime() {
-    cueExecutor.execute {
-      playToneSequence(listOf(523.25 to 85, 783.99 to 130))
-    }
-  }
-
-  /** Plays a low two-note descending tone on download failure. */
-  private fun playErrorChime() {
-    cueExecutor.execute {
-      playToneSequence(listOf(392.0 to 90, 261.63 to 130))
-    }
-  }
+  internal fun prepareStaticCue(state: Int, samples: Int, write: () -> Int): Boolean =
+    (state == AudioTrack.STATE_NO_STATIC_DATA || state == AudioTrack.STATE_INITIALIZED) &&
+      samples > 0 && write() == samples
 
   private fun playToneSequence(notes: List<Pair<Double, Int>>) {
     runCatching {
@@ -283,7 +290,7 @@ object AiVoiceModels {
       if (totalSamples <= 0) return
       val pcm = ShortArray(totalSamples)
       var offset = 0
-      val amplitude = 0.16 * Short.MAX_VALUE
+      val amplitude = 0.27 * Short.MAX_VALUE
       for ((idx, pair) in notes.withIndex()) {
         val (freq, durationMs) = pair
         val len = (sampleRate * durationMs) / 1000
@@ -319,16 +326,19 @@ object AiVoiceModels {
         .setBufferSizeInBytes(bufBytes)
         .build()
       try {
-        if (track.state == AudioTrack.STATE_INITIALIZED) {
-          track.write(pcm, 0, pcm.size)
-          track.play()
-          Thread.sleep((totalSamples * 1000L / sampleRate) + 40L)
+        check(prepareStaticCue(track.state, pcm.size) { track.write(pcm, 0, pcm.size) })
+        check(track.state == AudioTrack.STATE_INITIALIZED)
+        track.play()
+        val deadline = SystemClock.elapsedRealtime() + totalSamples * 1000L / sampleRate + 600L
+        while (track.playbackHeadPosition < totalSamples && SystemClock.elapsedRealtime() < deadline) {
+          Thread.sleep(10L)
         }
+        Thread.sleep(40L)
       } finally {
         runCatching { track.stop() }
         runCatching { track.release() }
       }
-    }
+    }.onFailure { LogUtils.e(TAG, it, "Could not play voice download cue") }
   }
 
   private fun safeErrorMessage(e: Exception): String =

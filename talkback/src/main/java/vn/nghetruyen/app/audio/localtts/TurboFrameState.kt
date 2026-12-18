@@ -8,14 +8,15 @@ internal object TurboFrameState {
 
     fun validatePolicy(generatedCodebooks: Int, referenceFrames: Int) {
         require(
-            (generatedCodebooks == 8 && referenceFrames == 10) ||
+            ((generatedCodebooks == 8 || generatedCodebooks == 10) && referenceFrames == 10) ||
                 ((generatedCodebooks == 14 || generatedCodebooks == 16) && referenceFrames in 16..128)
         )
     }
 
     fun update(codes: IntArray, histories: Array<IntArray>, queues: Array<ArrayDeque<Int>>, pad: Int,
                generatedCodebooks: Int = GENERATED_CODEBOOKS) {
-        require(generatedCodebooks == 8 || generatedCodebooks == 14 || generatedCodebooks == 16)
+        require(generatedCodebooks == 8 || generatedCodebooks == 10 ||
+            generatedCodebooks == 14 || generatedCodebooks == 16)
         require(codes.size == 16 && histories.size == 16 && queues.size == 16)
         require(codes.take(generatedCodebooks).all { it in 0 until pad })
         require(codes.drop(generatedCodebooks).all { it == pad })

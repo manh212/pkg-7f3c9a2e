@@ -69,7 +69,7 @@ class AiVoicePipelineTest {
         }
 
         assertEquals(
-            "https://github.com/manh212/meridian-data/releases/download/vieneu-int4-cb8-r5/manifest.json",
+            "https://github.com/manh212/meridian-data/releases/download/vieneu-int4-cb10-r6/manifest.json",
             RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_LOW_ID),
         )
         assertTrue(
@@ -99,6 +99,60 @@ class AiVoicePipelineTest {
         }
         codes[8] = 0
         assertTrue(runCatching { TurboFrameState.update(codes, histories, queues, 1024, 8) }.isFailure)
+    }
+
+    @Test
+    fun cb10UsesTenHistoriesAndKeepsTheRemainingChannelsPadded() {
+        TurboFrameState.validatePolicy(10, 10)
+        assertTrue(runCatching { TurboFrameState.validatePolicy(10, 9) }.isFailure)
+        val codes = IntArray(16) { if (it < 10) it else 1024 }
+        val histories = Array(16) { IntArray(1024) }
+        val queues = Array(16) { java.util.ArrayDeque<Int>() }
+        TurboFrameState.update(codes, histories, queues, 1024, 10)
+        for (i in codes.indices) assertEquals(if (i < 10) 1 else 0, histories[i].sum())
+        assertTrue(AiVoiceModels.needsUpgrade(InternalAiTts.QUALITY_LOW, 5L))
+        assertFalse(AiVoiceModels.needsUpgrade(InternalAiTts.QUALITY_LOW, 6L))
+        assertFalse(AiVoiceModels.needsUpgrade(InternalAiTts.QUALITY_MEDIUM, 5L))
+        assertFalse(AiVoiceModels.needsUpgrade(InternalAiTts.QUALITY_HIGH, 5L))
+    }
+
+    @Test
+    fun staticCueReceivesSamplesBeforePlaybackAndPitchRises() {
+        var writes = 0
+        assertTrue(AiVoiceModels.prepareStaticCue(android.media.AudioTrack.STATE_NO_STATIC_DATA, 32) {
+            writes++
+            32
+        })
+        assertEquals(1, writes)
+        assertFalse(AiVoiceModels.prepareStaticCue(android.media.AudioTrack.STATE_UNINITIALIZED, 32) {
+            error("Uninitialized track")
+        })
+        assertFalse(AiVoiceModels.prepareStaticCue(android.media.AudioTrack.STATE_INITIALIZED, 32) { 10 })
+        for (i in 1..100) assertTrue(AiVoiceModels.progressPitch(i) > AiVoiceModels.progressPitch(i - 1))
+    }
+
+    @Test
+    fun cb8UpgradeRequiresIntactSharedFiles() {
+        val dir = java.nio.file.Files.createTempDirectory("cb8-upgrade").toFile()
+        try {
+            val shared = File(dir, "voices.json").apply { writeText("abc") }
+            val file = LocalModelFile("voices.json", "", 3L, RemoteModelPackage.hash(shared))
+            val old = LocalTtsModel(TurboInt8Variants.INT4_ID, "test", "test", "r5", "test", 48000,
+                emptyList(), listOf(file), "test", "test", "test", remoteRelease = 5L)
+            val url = "https://github.com/manh212/meridian-data/releases/download/vieneu-int4-cb10-r6/"
+            val part = RemotePackagePart(url + "full.zip", 9L, "a".repeat(64))
+            val patch = JSONObject().put("fromRelease", 5).put("url", url + "cb8-to-cb10.zip")
+                .put("size", 4).put("sha256", "b".repeat(64))
+                .put("files", org.json.JSONArray(listOf("config.json", "vieneu_frame.onnx", "codec/moss_audio_tokenizer_decode_full.onnx")))
+            val descriptor = JSONObject().put("package", JSONObject().put("delta", patch)).toString()
+            val next = RemoteModelRelease(old.copy(revision = "r6", remoteRelease = 6L), 6L, listOf(part), part.sha256, descriptor)
+            assertNotNull(LocalTtsRemoteModels.verifiedUpgrade(next, old, dir) {})
+            assertTrue(LocalTtsRemoteModels.verifiedUpgrade(next, null, dir) {} == null)
+            shared.writeText("abd")
+            assertTrue(LocalTtsRemoteModels.verifiedUpgrade(next, old, dir) {} == null)
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test
