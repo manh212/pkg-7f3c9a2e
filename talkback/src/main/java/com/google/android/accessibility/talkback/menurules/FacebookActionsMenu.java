@@ -157,7 +157,7 @@ public final class FacebookActionsMenu implements NodeMenu {
       Context context, AccessibilityNodeInfoCompat card, List<ContextMenuItem> items) {
     int idx = 0;
     AccessibilityNodeInfoCompat profile =
-        FacebookAccessibilityHelper.findDescendantByDescPrefix(card, "Ảnh đại diện của ", 0);
+        FacebookAccessibilityHelper.findDescendantByDescPrefix(card, "Ảnh đại diện của ", false, 0);
     if (profile != null) {
       items.add(createDirectClickItem(context, CARD_ACTION_ID_BASE + idx++, "Xem trang cá nhân", profile, false));
     }
