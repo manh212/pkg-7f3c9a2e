@@ -38,6 +38,8 @@ object TurboLocalTtsBridge {
 
         fun prepareText(text: String): String = runtime.prepareText(text)
 
+        internal fun forgetVoice(voiceId: String) = runtime.forgetVoice(voiceId)
+
         suspend fun prepareVoice(voiceId: String) {
             runtime.prepareVoice(voiceId)
         }

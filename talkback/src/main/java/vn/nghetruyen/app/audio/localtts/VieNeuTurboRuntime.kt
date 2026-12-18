@@ -157,6 +157,11 @@ internal class VieNeuTurboRuntime(
  close(); throw error }
     }
 
+    internal fun forgetVoice(voice: String) {
+        speakerAnchors.remove(voice)
+        conditioning.remove(voice)
+    }
+
     override suspend fun prepareVoice(voice: String) {
         val profile = conditioning.getOrPut(voice) {
             val custom = customVoice(voice)

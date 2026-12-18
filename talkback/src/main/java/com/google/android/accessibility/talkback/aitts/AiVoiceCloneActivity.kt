@@ -17,6 +17,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.Toast
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.utils.output.InternalAiTts
@@ -76,6 +77,11 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
   val remove = button("Xóa mẫu âm thanh")
   val start = CloneSlider(context)
   val end = CloneSlider(context)
+  val denoise = Switch(context).apply {
+    text = "Lọc ồn"
+    isChecked = true
+    minimumHeight = (48 * resources.displayMetrics.density).toInt()
+  }
   val input = EditText(context).apply {
     hint = "Văn bản nghe thử"
     maxLines = 3
@@ -83,7 +89,7 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
   val preview = button("Nghe thử")
   val save = button("Lưu")
   val saved = button("Giọng đã lưu")
-  private val sampleControls = listOf<View>(listen, remove, start, end, input, preview, save)
+  private val sampleControls = listOf<View>(listen, remove, start, end, denoise, input, preview, save)
 
   init {
     orientation = VERTICAL
@@ -188,6 +194,10 @@ class AiVoiceCloneActivity : Activity() {
     }
     form.start.onMove = { move(it, true) }
     form.end.onMove = { move(it, false) }
+    form.denoise.setOnCheckedChangeListener { _, _ ->
+      stopPlayback()
+      invalidateDraft()
+    }
     AiVoiceModels.addTtsListener(ttsListener)
     AiVoiceModels.addCloneListener(cloneStateListener)
     if (!AiVoiceModels.isCloneReady(this)) requestCloneData()
@@ -198,7 +208,7 @@ class AiVoiceCloneActivity : Activity() {
     if (!text.isNullOrBlank()) Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
   }
 
-  private fun currentConfigKey() = "${selectedUri}|${range.start}|${range.end}"
+  private fun currentConfigKey() = "${selectedUri}|${range.start}|${range.end}|${form.denoise.isChecked}"
 
   private fun invalidateDraft() {
     val old = encodedDraftId
@@ -463,6 +473,7 @@ class AiVoiceCloneActivity : Activity() {
     val app = applicationContext
     val sStart = range.start.toFloat()
     val sEnd = range.end.toFloat()
+    val denoise = form.denoise.isChecked
     Thread({
       var result: AiVoiceCloner.ClonedDraft? = null
       var failure: String? = null
@@ -473,7 +484,7 @@ class AiVoiceCloneActivity : Activity() {
           uri = uri,
           startSeconds = sStart,
           endSeconds = sEnd,
-          denoise = true,
+          denoise = denoise,
           isActive = { !destroyed.get() },
           onStage = { stage = it },
         )

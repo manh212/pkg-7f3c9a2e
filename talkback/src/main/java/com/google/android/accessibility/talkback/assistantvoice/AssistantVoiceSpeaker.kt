@@ -10,6 +10,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.LruCache
+import com.google.android.accessibility.talkback.aitts.VoiceIdleTimer
+import java.util.concurrent.Executor
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -50,7 +52,29 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
       override fun sizeOf(key: String, value: ShortArray): Int = value.size * 2
     }
 
-  private val idleUnloadRunnable = Runnable { synthesizer.close() }
+  private val idle = VoiceIdleTimer.create<Unit>(appContext) {
+    synthExecutor.execute { unloadIdleVoice() }
+  }
+
+  private val voiceWork = Executor { task ->
+    idle.begin(Unit)
+    synthExecutor.execute {
+      try {
+        task.run()
+      } finally {
+        idle.finish(Unit)
+      }
+    }
+  }
+
+  private fun unloadIdleVoice() {
+    var expired = false
+    idle.expire { _, _ -> expired = true }
+    if (!expired) return
+    shortCache.evictAll()
+    synthesizer.close()
+    playExecutor.execute { if (!isSpeaking()) releaseTrack() }
+  }
 
   fun isAvailable(): Boolean = AssistantVoicePrefs.isEnabled(appContext) && models.isInstalled()
 
@@ -65,7 +89,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     if (trimmed.isEmpty() || !models.isInstalled()) return false
     val sentences = KokoroPhonemes.splitForFastPlayback(trimmed)
     if (sentences.isEmpty()) return false
-    cancelIdleUnload()
+    idle.begin(Unit)
     val future =
       synthExecutor.submit<Boolean> {
         try {
@@ -86,7 +110,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           LogUtils.e("AssistantVoice", error, "synthesizeToWavFile failed")
           false
         } finally {
-          scheduleIdleUnload()
+          idle.finish(Unit)
         }
       }
     return runCatching { future.get() }.getOrDefault(false)
@@ -101,13 +125,11 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
 
   fun warmUp() {
     if (!isAvailable()) return
-    cancelIdleUnload()
-    synthExecutor.execute {
+    voiceWork.execute {
       if (isAvailable()) {
         if (synthesizer.ensureLoaded(models)) {
           synthesizer.warmUpInference()
         }
-        scheduleIdleUnload()
       }
     }
   }
@@ -129,8 +151,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         .distinct()
         .toList()
     if (chunks.isEmpty()) return
-    cancelIdleUnload()
-    synthExecutor.execute {
+    voiceWork.execute {
       if (generation.get() != snapshotGen || isInActiveCall()) return@execute
       if (!synthesizer.ensureLoaded(models)) return@execute
       for (chunk in chunks) {
@@ -141,7 +162,6 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           shortCache.put(chunk, pcm)
         }
       }
-      scheduleIdleUnload()
     }
   }
 
@@ -175,7 +195,6 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
       fallback?.invoke()
       return false
     }
-    cancelIdleUnload()
     val token =
       if (interrupt) {
         generation.incrementAndGet().also { interruptPlayback() }
@@ -194,7 +213,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
       }
     }
 
-    synthExecutor.execute {
+    voiceWork.execute {
       var loaded = false
       var synthesizedAny = false
       var synthesisFailed = false
@@ -252,7 +271,6 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           generation.get() == token && onDone != null) {
           main.post { if (generation.get() == token) onDone() }
         }
-        scheduleIdleUnload()
       }
     }
     return true
@@ -337,7 +355,6 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
       fallback?.invoke()
       return false
     }
-    cancelIdleUnload()
     val token =
       if (interrupt) {
         generation.incrementAndGet().also { interruptPlayback() }
@@ -356,7 +373,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
       }
     }
 
-    synthExecutor.execute {
+    voiceWork.execute {
       var loaded = false
       var synthesizedAny = false
       var synthesisFailed = false
@@ -418,7 +435,6 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
           generation.get() == token && onDone != null) {
           main.post { if (generation.get() == token) onDone() }
         }
-        scheduleIdleUnload()
       }
     }
     return true
@@ -433,28 +449,23 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     val missing = entries.filter { !it.second.isFile || it.second.length() <= 44L }
     if (missing.isEmpty()) return
     val snapshotGen = generation.get()
-    cancelIdleUnload()
-    synthExecutor.execute {
+    voiceWork.execute {
       if (generation.get() != snapshotGen || isInActiveCall() || !isAvailable()) return@execute
       if (!synthesizer.ensureLoaded(models)) return@execute
-      try {
-        for ((text, targetFile) in missing) {
-          if (generation.get() != snapshotGen || isInActiveCall() || !isAvailable()) break
-          if (targetFile.isFile && targetFile.length() > 44L) continue
-          val sentences = KokoroPhonemes.splitForFastPlayback(text.trim())
-          if (sentences.isEmpty()) continue
-          val chunks = mutableListOf<ShortArray>()
-          val complete = runCatching {
-            AssistantSpeechChunks.produce(sentences,
-              current = { generation.get() == snapshotGen && !isInActiveCall() && isAvailable() },
-              synthesize = { synthesizer.synthesizePcm16(it) }, emit = { chunks.add(it) })
-          }.getOrDefault(false)
-          if (complete && chunks.size == sentences.size && generation.get() == snapshotGen) {
-            writeWavAtomic(targetFile, concatPcm(chunks))
-          }
+      for ((text, targetFile) in missing) {
+        if (generation.get() != snapshotGen || isInActiveCall() || !isAvailable()) break
+        if (targetFile.isFile && targetFile.length() > 44L) continue
+        val sentences = KokoroPhonemes.splitForFastPlayback(text.trim())
+        if (sentences.isEmpty()) continue
+        val chunks = mutableListOf<ShortArray>()
+        val complete = runCatching {
+          AssistantSpeechChunks.produce(sentences,
+            current = { generation.get() == snapshotGen && !isInActiveCall() && isAvailable() },
+            synthesize = { synthesizer.synthesizePcm16(it) }, emit = { chunks.add(it) })
+        }.getOrDefault(false)
+        if (complete && chunks.size == sentences.size && generation.get() == snapshotGen) {
+          writeWavAtomic(targetFile, concatPcm(chunks))
         }
-      } finally {
-        scheduleIdleUnload()
       }
     }
   }
@@ -527,7 +538,6 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
       activeOwner = null
     }
     interruptPlayback()
-    scheduleIdleUnload()
   }
 
   fun onTrimMemory() {
@@ -545,6 +555,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
   }
 
   private fun playbackStarted(token: Long) {
+    idle.begin(Unit)
     PassiveMicrophoneCapture.pauseForSpeech()
     pendingPlayback.compute(token) { _, pending ->
       (pending ?: AtomicInteger()).also { it.incrementAndGet() }
@@ -552,6 +563,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
   }
 
   private fun playbackFinished(token: Long) {
+    idle.finish(Unit)
     pendingPlayback.computeIfPresent(token) { _, pending ->
       if (pending.decrementAndGet() == 0) null else pending
     }
@@ -693,15 +705,6 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     }
   }
 
-  private fun cancelIdleUnload() {
-    main.removeCallbacks(idleUnloadRunnable)
-  }
-
-  private fun scheduleIdleUnload() {
-    main.removeCallbacks(idleUnloadRunnable)
-    main.postDelayed(idleUnloadRunnable, IDLE_UNLOAD_MS)
-  }
-
   companion object {
     const val OWNER_ASSISTANT = "task_assistant"
     const val OWNER_GREETING = "assistant_greeting"
@@ -714,7 +717,6 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     private const val PLAYBACK_STALL_MS = 1500L
     private const val MAX_CACHE_BYTES = 16 * 1024 * 1024
     private const val MAX_CACHE_CHARS = 220
-    private const val IDLE_UNLOAD_MS = 150_000L
 
     @Volatile private var instance: AssistantVoiceSpeaker? = null
 
@@ -726,4 +728,3 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
         }
   }
 }
-

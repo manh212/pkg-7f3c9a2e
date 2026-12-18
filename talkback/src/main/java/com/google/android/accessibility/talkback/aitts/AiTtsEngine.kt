@@ -101,7 +101,6 @@ object AiTtsEngine : InternalAiTts.Provider {
   private var pooledUsage: Int = -1
   private val mainHandler = Handler(Looper.getMainLooper())
   private val wavLock = ReentrantLock()
-  private val releaseIdleWav = Runnable { releaseIdleModels(false) }
   private val releaseIdleTrackTask = Runnable { releasePooledTrack() }
 
   private val synthTasks = LinkedBlockingDeque<Runnable>()
@@ -225,6 +224,7 @@ object AiTtsEngine : InternalAiTts.Provider {
         val session = synth.cache.activateIfCurrent(
           ReaderAudioCache.Voice(profile, voice, model.id, model.revision), ::current,
         ) ?: return@execute
+        val usage = synth.useVoice(model, voice)
         val work = ReaderPrediction(session, text)
         prediction = work
         try {
@@ -244,6 +244,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           }
         } finally {
           prediction = null
+          usage.close()
         }
       } catch (failure: Exception) {
         trace?.mark("prediction_failed", "type=${failure.javaClass.simpleName}")
@@ -287,7 +288,9 @@ object AiTtsEngine : InternalAiTts.Provider {
         if (model != null) {
           val voice = AiVoiceRegistry.resolveVoiceId(app, InternalAiTts.getActiveVoice(app))
           val synth = sharedSynth(app)
-          synth.prewarm(model, voice, trace) { !cloning.get() && version == warmVersion.get() }
+          synth.useVoice(model, voice).use {
+            synth.prewarm(model, voice, trace) { !cloning.get() && version == warmVersion.get() }
+          }
         }
       }.onFailure {
         trace?.mark("prewarm_failed", "type=${it.javaClass.simpleName}")
@@ -534,6 +537,7 @@ object AiTtsEngine : InternalAiTts.Provider {
   ) {
     warmVersion.incrementAndGet()
     val synth = sharedSynth(app)
+    val voiceUse = synth.useVoice(model, voiceId)
     val profileId = callback.readerProfileId()
     val session = profileId?.let {
       synth.cache.activate(ReaderAudioCache.Voice(it, voiceId, model.id, model.revision))
@@ -565,7 +569,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           }
           chunkQueue.offer(END_MARKER)
         }
-        playPacket(packet)
+        voiceUse.use { playPacket(packet) }
       }
       return
     }
@@ -666,7 +670,7 @@ object AiTtsEngine : InternalAiTts.Provider {
         send(END_MARKER)
       }
     }
-    playWorker.execute { playPacket(packet) }
+    playWorker.execute { voiceUse.use { playPacket(packet) } }
   }
 
   private fun playPacket(packet: UtterancePacket) {
@@ -983,9 +987,8 @@ object AiTtsEngine : InternalAiTts.Provider {
     }
     if (model == null) return false
     fun active() = !caller.isInterrupted && !cloning.get()
-    fun render(synth: AiTtsSynthesizer): Boolean {
+    fun writeSpeech(synth: AiTtsSynthesizer, resolvedVoiceId: String): Boolean {
       if (!active()) return false
-      val resolvedVoiceId = AiVoiceRegistry.resolveVoiceId(app, voiceId)
       val prepared = synth.prepareText(text, model, trace)
       val pieces = TurboLocalTtsBridge.splitSpeech(prepared, CHUNK_MAX_CHARS)
       val pcmParts = ArrayList<ShortArray>(pieces.size * 2)
@@ -1017,6 +1020,10 @@ object AiTtsEngine : InternalAiTts.Provider {
       trace?.mark("wav_ready", "samples=$totalSamples")
       return true
     }
+    fun render(synth: AiTtsSynthesizer): Boolean {
+      val voice = AiVoiceRegistry.resolveVoiceId(app, voiceId)
+      return synth.useVoice(model, voice).use { writeSpeech(synth, voice) }
+    }
     return runCatching {
       try {
         wavLock.lockInterruptibly()
@@ -1029,7 +1036,6 @@ object AiTtsEngine : InternalAiTts.Provider {
         val reader = sharedSynth(app)
         val readerQuality = InternalAiTts.getActiveQuality(app)
         if (!separateWavModel(readerQuality, model.id)) return render(reader)
-        mainHandler.removeCallbacks(releaseIdleWav)
         val separate = wavSynthesizer ?: AiTtsSynthesizer(app).also { wavSynthesizer = it }
         try {
           trace?.mark("wav_separate", "readerQuality=$readerQuality wav=${model.id}")
@@ -1043,8 +1049,6 @@ object AiTtsEngine : InternalAiTts.Provider {
           }
           if (error is java.io.IOException) throw error
           trace?.mark("wav_separate_failed", "type=${error.javaClass.simpleName}")
-        } finally {
-          mainHandler.postDelayed(releaseIdleWav, 45_000L)
         }
         if (!active()) return false
         separate.close()

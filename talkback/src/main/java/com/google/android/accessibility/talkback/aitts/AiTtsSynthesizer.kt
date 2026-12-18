@@ -3,7 +3,10 @@ package com.google.android.accessibility.talkback.aitts
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtException
 import ai.onnxruntime.OrtProvider
+import android.app.AlarmManager
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import kotlinx.coroutines.CancellationException
@@ -16,11 +19,82 @@ import vn.nghetruyen.app.audio.localtts.NeuralTtsMetrics
 import vn.nghetruyen.app.audio.localtts.RemoteModelStore
 import vn.nghetruyen.app.audio.localtts.TurboAudioQuality
 import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
+import java.io.Closeable
+import java.util.concurrent.Executors
 import kotlin.math.roundToInt
+
+internal class VoiceIdleTimer<K>(
+  private val clock: () -> Long,
+  private val schedule: (Long) -> Unit,
+) {
+  private class Usage(var users: Int = 0, var deadline: Long = Long.MAX_VALUE)
+  private val voices = mutableMapOf<K, Usage>()
+  private var scheduled = false
+
+  @Synchronized
+  fun begin(key: K) {
+    val usage = voices.getOrPut(key) { Usage() }
+    usage.users++
+    usage.deadline = Long.MAX_VALUE
+  }
+
+  @Synchronized
+  fun finish(key: K) {
+    val usage = voices.getValue(key)
+    check(usage.users > 0)
+    if (--usage.users == 0) {
+      usage.deadline = clock() + TIMEOUT_MS
+      scheduleOnce(usage.deadline)
+    }
+  }
+
+  private fun scheduleOnce(deadline: Long) {
+    if (scheduled || deadline == Long.MAX_VALUE) return
+    scheduled = true
+    schedule(deadline)
+  }
+
+  @Synchronized
+  fun expire(release: (Set<K>, Set<K>) -> Unit) {
+    val now = clock()
+    scheduled = false
+    val expired = voices.filterValues { it.users == 0 && it.deadline <= now }.keys
+    for (key in expired) voices.remove(key)
+    voices.values.minOfOrNull { it.deadline }?.let(::scheduleOnce)
+    if (expired.isNotEmpty()) release(expired, voices.keys.toSet())
+  }
+
+  companion object {
+    const val TIMEOUT_MS = 15 * 60_000L
+
+    fun <K> create(context: Context, sweep: () -> Unit): VoiceIdleTimer<K> {
+      val main = Handler(Looper.getMainLooper())
+      val alarms = context.getSystemService(AlarmManager::class.java)
+      return VoiceIdleTimer(SystemClock::elapsedRealtime) { deadline ->
+        main.post {
+          val timer = object : Runnable, AlarmManager.OnAlarmListener {
+            private var fired = false
+            override fun onAlarm() = run()
+            override fun run() {
+              if (fired) return
+              fired = true
+              main.removeCallbacks(this)
+              runCatching { alarms?.cancel(this) }
+              sweep()
+            }
+          }
+          main.postDelayed(timer, (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+          runCatching { alarms?.set(AlarmManager.ELAPSED_REALTIME, deadline, "voice-idle", timer, main) }
+        }
+      }
+    }
+  }
+}
 
 class AiTtsSynthesizer(private val context: Context) {
   companion object {
     private const val TAG = "AiTtsSynthesizer"
+    private val cleanup = Executors.newSingleThreadExecutor { Thread(it, "voice-idle").apply { isDaemon = true } }
     const val SAMPLE_RATE = TurboLocalTtsBridge.SAMPLE_RATE
   }
 
@@ -29,6 +103,36 @@ class AiTtsSynthesizer(private val context: Context) {
   private val cpuOnly = mutableMapOf<String, Pair<String, String>>()
 
   internal val cache = ReaderAudioCache()
+
+  private data class Key(val model: String, val revision: String, val voice: String) {
+    fun matches(handle: TurboLocalTtsBridge.RuntimeHandle) =
+      model == handle.modelId && revision == handle.revision
+  }
+
+  private val idle = VoiceIdleTimer.create<Key>(context) { cleanup.execute { expireVoices() } }
+
+  internal fun useVoice(model: LocalTtsModel, voice: String): Closeable {
+    val key = Key(model.id, model.revision, voice)
+    idle.begin(key)
+    return Closeable { idle.finish(key) }
+  }
+
+  private fun expireVoices() {
+    synchronized(runtimeLock) {
+      var obsolete: TurboLocalTtsBridge.RuntimeHandle? = null
+      idle.expire { expired, retained ->
+        for (key in expired) cache.forget(key.voice, key.model, key.revision)
+        val handle = activeRuntime ?: return@expire
+        if (retained.none { it.matches(handle) }) {
+          activeRuntime = null
+          obsolete = handle
+        } else {
+          for (key in expired) if (key.matches(handle)) handle.forgetVoice(key.voice)
+        }
+      }
+      runCatching { obsolete?.close() }
+    }
+  }
 
   internal fun loaded(model: LocalTtsModel): Boolean =
     activeRuntime?.let { it.modelId == model.id && it.revision == model.revision } == true

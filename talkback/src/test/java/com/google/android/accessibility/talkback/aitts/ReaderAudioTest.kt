@@ -169,9 +169,16 @@ class ReaderAudioTest {
     var range = CloneRange(65, 95)
     form.display(range, 120)
     form.showSample(true)
-    assertEquals(listOf(form.pick, form.listen, form.remove, form.start, form.end, form.input, form.preview, form.save), visible())
+    assertEquals(listOf(form.pick, form.listen, form.remove, form.start, form.end, form.denoise, form.input, form.preview, form.save), visible())
     assertEquals("Điểm bắt đầu", form.start.contentDescription)
     assertEquals("Điểm kết thúc", form.end.contentDescription)
+    assertEquals("Lọc ồn", form.denoise.text.toString())
+    assertTrue(form.denoise.isChecked)
+    form.denoise.performClick()
+    assertFalse(form.denoise.isChecked)
+    form.enableControls(false)
+    assertFalse(form.denoise.isEnabled)
+    form.enableControls(true)
     assertEquals("65 giây", form.start.stateDescription)
     assertEquals("95 giây", form.end.stateDescription)
     assertEquals("Văn bản nghe thử", form.input.hint.toString())
@@ -181,6 +188,7 @@ class ReaderAudioTest {
     }
     assertTrue(form.start.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
     assertEquals(CloneRange(66, 95), range)
+    assertFalse(form.denoise.isChecked)
     assertTrue(form.start.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
     assertEquals(CloneRange(65, 95), range)
     form.showSample(false)
@@ -205,6 +213,81 @@ class ReaderAudioTest {
     downloads.onActivityPaused(activity)
     assertFalse(next.isShowing)
     controller.pause().stop().destroy()
+  }
+
+  @Test
+  fun onlyIdleVoicesExpireWhileAnotherProfileKeepsTheModelInUse() {
+    var now = 0L
+    val deadlines = mutableListOf<Long>()
+    val idle = VoiceIdleTimer<String>({ now }) { deadlines.add(it) }
+    idle.begin("news")
+    idle.begin("reader")
+    idle.finish("news")
+    assertEquals(listOf(900_000L), deadlines)
+    now = 899_999L
+    idle.expire { _, _ -> throw AssertionError("early release") }
+    now++
+    var releases = 0
+    idle.expire { expired, retained ->
+      assertEquals(setOf("news"), expired)
+      assertEquals(setOf("reader"), retained)
+      releases++
+    }
+    now += 1_800_000L
+    idle.expire { _, _ -> throw AssertionError("reader still playing") }
+    idle.finish("reader")
+    assertEquals(now + 900_000L, deadlines.last().toLong())
+    now += 900_000L
+    idle.expire { expired, retained ->
+      assertEquals(setOf("reader"), expired)
+      assertTrue(retained.isEmpty())
+      releases++
+    }
+    assertEquals(2, releases)
+  }
+
+  @Test
+  fun overlappingUsesAndCachedReplayRenewTheDeadlineWithoutStaleUnloads() {
+    var now = 0L
+    val deadlines = mutableListOf<Long>()
+    val idle = VoiceIdleTimer<Unit>({ now }) { deadlines.add(it) }
+    idle.begin(Unit)
+    idle.begin(Unit)
+    idle.finish(Unit)
+    assertTrue(deadlines.isEmpty())
+    idle.finish(Unit)
+    now = 899_500L
+    idle.begin(Unit)
+    now += 100L
+    idle.finish(Unit)
+    assertEquals(listOf(900_000L), deadlines)
+    now = 900_000L
+    idle.expire { _, _ -> throw AssertionError("stale release") }
+    assertEquals(listOf(900_000L, 1_799_600L), deadlines)
+    now = 1_799_600L
+    var count = 0
+    idle.expire { _, _ -> count++ }
+    idle.begin(Unit)
+    idle.finish(Unit)
+    now += 950_000L
+    idle.expire { _, _ -> count++ }
+    assertEquals(2, count)
+  }
+
+  @Test
+  fun expiredCacheDropsPcmAndTextPlansOnlyForMatchingVoiceAndRevision() {
+    val cache = ReaderAudioCache()
+    val session = cache.activate(voice)
+    cache.remember(session, "12", listOf(TurboLocalTtsBridge.SpeechPiece("twelve", 0)))
+    cache.put(session, "twelve", clip)
+    cache.forget("another", voice.model, voice.revision)
+    cache.forget(voice.voice, "another", voice.revision)
+    cache.forget(voice.voice, voice.model, "old")
+    assertSame(clip, cache.ready(session, "12"))
+    cache.forget(voice.voice, voice.model, voice.revision)
+    assertEquals(0, cache.bytes)
+    assertNull(cache.plan(session, "12"))
+    assertFalse(cache.active(session))
   }
 
   @Test
