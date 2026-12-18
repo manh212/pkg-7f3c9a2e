@@ -1,0 +1,483 @@
+package com.oai.geminilivetranslate.network
+
+import android.os.SystemClock
+import com.oai.geminilivetranslate.core.ScreenControlProtocol
+import com.oai.geminilivetranslate.core.SessionLogger
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Base64
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+
+class GeminiScreenDescriptionLiveClient(
+    private val apiKey: String,
+    private val outputLanguage: String,
+    private val logger: SessionLogger,
+    private val listener: Listener,
+    private val systemPrompt: String? = null,
+    private val voiceName: String? = null,
+    private val proactiveVideo: Boolean = true,
+    private val model: String = MODEL,
+    private val screenControlEnabled: Boolean = true,
+    private val maxQueuedWireBytes: Long = DEFAULT_MAX_QUEUED_WIRE_BYTES,
+) {
+    interface Listener {
+        fun onSetupComplete()
+        fun onAudio(pcm24kMono: ByteArray)
+        fun onTranscript(text: String)
+        fun onUserSpeech(text: String)
+        fun onDisconnect()
+        fun onTurnComplete() = Unit
+        fun onInterrupted() = Unit
+        fun onToolCall(callId: String, name: String, args: JSONObject) = Unit
+        fun onError(error: Throwable)
+        fun onClosed(reason: String)
+    }
+
+    enum class SendResult {
+        SENT,
+        NOT_READY,
+        BACKPRESSURED,
+        CLOSED,
+        FAILED,
+    }
+
+    private val explicitlyClosed = AtomicBoolean(false)
+    private val terminalDelivered = AtomicBoolean(false)
+    private val setupComplete = AtomicBoolean(false)
+    private val turnInFlight = AtomicBoolean(false)
+    private val latestResumptionHandle = AtomicReference<String?>(null)
+    private val goAwayRequested = AtomicBoolean(false)
+    private val reconnecting = AtomicBoolean(false)
+    private val connectionGeneration = AtomicLong(0L)
+    private val serverFrames = AtomicLong(0L)
+    private val droppedByBackpressure = AtomicLong(0L)
+    private val lastBackpressureLogAt = AtomicLong(0L)
+
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .pingInterval(15, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    @Volatile private var socket: WebSocket? = null
+
+    fun connect() {
+        check(apiKey.isNotBlank()) { "API Key đang trống" }
+        openConnection(resumptionHandle = null, reason = "initial")
+    }
+
+    private fun openConnection(resumptionHandle: String?, reason: String) {
+        if (explicitlyClosed.get()) return
+        val generation = connectionGeneration.incrementAndGet()
+        setupComplete.set(false)
+        turnInFlight.set(false)
+
+        val url = HttpUrl.Builder()
+            .scheme("https")
+            .host(HOST)
+            .addPathSegments("ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .header("x-goog-api-key", apiKey)
+            .build()
+        logger.log(2, TAG, "Mở Gemini Live Bidi generation=$generation reason=$reason model=$model")
+
+        val newSocket = runCatching {
+            httpClient.newWebSocket(request, object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    if (!isCurrentConnection(generation)) {
+                        webSocket.close(1000, "superseded")
+                        return
+                    }
+                    val setupMsg = createSetupMessage(
+                        outputLanguage = outputLanguage,
+                        resumptionHandle = resumptionHandle,
+                        customPrompt = systemPrompt,
+                        voiceName = voiceName,
+                        proactiveVideo = proactiveVideo,
+                        model = model,
+                        screenControlEnabled = screenControlEnabled,
+                    )
+                    if (!webSocket.send(setupMsg)) {
+                        deliverError(IllegalStateException("Không gửi được cấu hình Gemini Live"))
+                    }
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (isCurrentConnection(generation)) parseMessage(text, generation)
+                }
+
+                override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                    if (isCurrentConnection(generation)) parseMessage(bytes.utf8(), generation)
+                }
+
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                    webSocket.close(code, reason)
+                }
+
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                    if (!isCurrentConnection(generation)) return
+                    setupComplete.set(false)
+                    turnInFlight.set(false)
+                    if (explicitlyClosed.get()) return
+                    if (goAwayRequested.get()) {
+                        reconnectFromGoAway("server-closed-after-goaway")
+                        return
+                    }
+                    if (terminalDelivered.compareAndSet(false, true)) {
+                        listener.onClosed("$code: $reason")
+                    }
+                }
+
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    if (!isCurrentConnection(generation)) return
+                    setupComplete.set(false)
+                    turnInFlight.set(false)
+                    if (explicitlyClosed.get()) return
+                    if (goAwayRequested.get()) {
+                        reconnectFromGoAway("failure-after-goaway")
+                        return
+                    }
+                    val error = if (response != null) {
+                        GeminiLiveClient.GeminiApiException(
+                            response.code(),
+                            response.message().ifBlank { t.message.orEmpty() },
+                        )
+                    } else {
+                        t
+                    }
+                    deliverError(error)
+                }
+            })
+        }.getOrElse { error ->
+            reconnecting.set(false)
+            deliverError(error)
+            return
+        }
+        socket = newSocket
+    }
+
+    private fun isCurrentConnection(generation: Long): Boolean =
+        !explicitlyClosed.get() && connectionGeneration.get() == generation
+
+    fun sendAudioChunk(pcm16kMono: ByteArray): SendResult {
+        if (explicitlyClosed.get()) return SendResult.CLOSED
+        if (!setupComplete.get() || goAwayRequested.get()) return SendResult.NOT_READY
+        if (pcm16kMono.isEmpty()) return SendResult.SENT
+        return sendRealtimePayload(createAudioMessage(pcm16kMono), dropOnBackpressure = true)
+    }
+
+    fun sendToolResponse(callId: String, name: String, response: JSONObject): SendResult {
+        if (explicitlyClosed.get()) return SendResult.CLOSED
+        if (!setupComplete.get()) return SendResult.NOT_READY
+        return sendRealtimePayload(createToolResponseMessage(callId, name, response), dropOnBackpressure = false)
+    }
+
+    fun sendVideoFrame(jpeg: ByteArray): SendResult {
+        if (jpeg.isEmpty()) return SendResult.SENT
+        if (explicitlyClosed.get()) return SendResult.CLOSED
+        if (!setupComplete.get()) return SendResult.NOT_READY
+        return sendFrame(jpeg)
+    }
+
+    fun close(graceful: Boolean = true) {
+        if (!explicitlyClosed.compareAndSet(false, true)) return
+        terminalDelivered.set(true)
+        connectionGeneration.incrementAndGet()
+        setupComplete.set(false)
+        turnInFlight.set(false)
+        goAwayRequested.set(false)
+        reconnecting.set(false)
+        latestResumptionHandle.set(null)
+        val current = socket
+        socket = null
+        if (graceful) current?.close(1000, "client stop") else current?.cancel()
+        httpClient.dispatcher().executorService().shutdown()
+        httpClient.connectionPool().evictAll()
+    }
+
+    private var lastVideoAt = -1000L
+    @Synchronized private fun sendFrame(frame: ByteArray): SendResult {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastVideoAt < 1000L) return SendResult.BACKPRESSURED
+        if (explicitlyClosed.get()) return SendResult.CLOSED
+        if (!setupComplete.get() || goAwayRequested.get()) return SendResult.NOT_READY
+        if (!proactiveVideo && !turnInFlight.compareAndSet(false, true)) return SendResult.SENT
+
+        val frameResult = sendRealtimePayload(createVideoMessage(frame), dropOnBackpressure = true)
+        if (frameResult != SendResult.SENT) {
+            if (!proactiveVideo) turnInFlight.set(false)
+            return frameResult
+        }
+        lastVideoAt = now
+        serverFrames.incrementAndGet()
+        if (proactiveVideo) return SendResult.SENT
+
+        val hb = socket?.send(createHeartbeatMessage()) == true
+        if (!hb) {
+            turnInFlight.set(false)
+            return SendResult.FAILED
+        }
+        return SendResult.SENT
+    }
+
+    private fun sendRealtimePayload(payload: String, dropOnBackpressure: Boolean): SendResult {
+        if (explicitlyClosed.get()) return SendResult.CLOSED
+        if (!setupComplete.get()) return SendResult.NOT_READY
+        val current = socket ?: return SendResult.CLOSED
+        val queued = current.queueSize()
+        if (dropOnBackpressure && queued >= maxQueuedWireBytes.coerceAtLeast(MIN_QUEUED_WIRE_BYTES)) {
+            if (dropOnBackpressure) {
+                val dropped = droppedByBackpressure.incrementAndGet()
+                val now = SystemClock.elapsedRealtime()
+                if (dropped == 1L || now - lastBackpressureLogAt.get() >= 5_000L) {
+                    lastBackpressureLogAt.set(now)
+                    logger.log(1, TAG, "Backpressure dropped=$dropped queuedBytes=$queued")
+                }
+            }
+            return SendResult.BACKPRESSURED
+        }
+        return if (current.send(payload)) SendResult.SENT else SendResult.FAILED
+    }
+
+    private fun parseMessage(text: String, generation: Long) {
+        runCatching parse@{
+            if (!isCurrentConnection(generation)) return@parse
+            val root = JSONObject(text)
+            root.optJSONObject("error")?.let { errorObject ->
+                throw GeminiLiveClient.GeminiApiException(
+                    errorObject.optInt("code", 0),
+                    errorObject.optString("message", "Gemini API error"),
+                )
+            }
+
+            root.optJSONObject("sessionResumptionUpdate")?.let { update ->
+                val resumable = update.optBoolean("resumable", false)
+                val newHandle = update.optString("newHandle").takeIf(String::isNotBlank)
+                if (resumable && newHandle != null) {
+                    latestResumptionHandle.set(newHandle)
+                    if (goAwayRequested.get()) maybeReconnectAfterGoAway("resumption-handle-ready")
+                }
+            }
+            root.optJSONObject("goAway")?.let {
+                listener.onDisconnect()
+                goAwayRequested.set(true)
+                maybeReconnectAfterGoAway("goaway-idle")
+            }
+
+            if (root.has("setupComplete")) {
+                setupComplete.set(true)
+                turnInFlight.set(false)
+                reconnecting.set(false)
+                listener.onSetupComplete()
+                return@parse
+            }
+
+            val interrupted = root.has("toolCallCancellation") ||
+                root.optJSONObject("serverContent")?.optBoolean("interrupted", false) == true
+            if (interrupted) listener.onInterrupted()
+            root.optJSONObject("serverContent")?.optJSONObject("inputTranscription")
+                ?.optString("text")?.takeIf(String::isNotBlank)?.let(listener::onUserSpeech)
+            if (!interrupted) root.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.let { calls ->
+                for (index in 0 until calls.length()) {
+                    val call = calls.optJSONObject(index) ?: continue
+                    val callId = call.optString("id")
+                    val fnName = call.optString("name")
+                    val fnArgs = call.optJSONObject("args") ?: JSONObject()
+                    if (callId.isNotBlank() && fnName.isNotBlank()) {
+                        logger.log(2, TAG, "TOOL_CALL id=$callId name=$fnName")
+                        listener.onToolCall(callId, fnName, fnArgs)
+                    }
+                }
+            }
+
+            val serverContent = root.optJSONObject("serverContent") ?: return@parse
+            if (interrupted) return@parse
+
+            serverContent.optJSONObject("outputTranscription")
+                ?.optString("text")
+                ?.takeIf(String::isNotBlank)
+                ?.let { listener.onTranscript(it) }
+
+            val parts = serverContent.optJSONObject("modelTurn")?.optJSONArray("parts")
+            if (parts != null) {
+                for (index in 0 until parts.length()) {
+                    val part = parts.optJSONObject(index) ?: continue
+                    part.optJSONObject("inlineData")?.let { inline ->
+                        val mime = inline.optString("mimeType").lowercase()
+                        val data = inline.optString("data")
+                        if (data.isNotBlank() && (mime.isBlank() || mime.startsWith("audio/"))) {
+                            runCatching { Base64.getDecoder().decode(data) }
+                                .onSuccess { decoded -> if (decoded.isNotEmpty()) listener.onAudio(decoded) }
+                        }
+                    }
+                    part.optString("text").takeIf(String::isNotBlank)?.let { listener.onTranscript(it) }
+                }
+            }
+
+            val interactionStatus = serverContent.optString("interactionStatus").trim().uppercase()
+            val turnComplete = serverContent.optBoolean("turnComplete", false)
+            if (interactionStatus != "IN_PROGRESS" && (turnComplete || interactionStatus == "IDLE")) {
+                turnInFlight.set(false)
+                listener.onTurnComplete()
+                if (goAwayRequested.get()) {
+                    maybeReconnectAfterGoAway("turn-complete")
+                    return@parse
+                }
+            }
+        }.onFailure {
+            logger.log(0, TAG, "Lỗi phân tích thông điệp Gemini Live", it)
+            deliverError(it)
+        }
+    }
+
+    private fun maybeReconnectAfterGoAway(reason: String) {
+        if (!goAwayRequested.get() || explicitlyClosed.get() || turnInFlight.get()) return
+        if (latestResumptionHandle.get().isNullOrBlank()) return
+        reconnectFromGoAway(reason)
+    }
+
+    private fun reconnectFromGoAway(reason: String) {
+        if (explicitlyClosed.get()) return
+        if (!reconnecting.compareAndSet(false, true)) return
+        val handle = latestResumptionHandle.get()
+        val oldSocket = socket
+        goAwayRequested.set(false)
+        setupComplete.set(false)
+        turnInFlight.set(false)
+        openConnection(resumptionHandle = handle, reason = reason)
+        if (oldSocket != null && oldSocket !== socket) {
+            runCatching { oldSocket.close(1000, "session rotation") }
+        }
+    }
+
+    private fun deliverError(error: Throwable) {
+        turnInFlight.set(false)
+        reconnecting.set(false)
+        if (!explicitlyClosed.get() && terminalDelivered.compareAndSet(false, true)) {
+            listener.onError(error)
+        }
+    }
+
+    companion object {
+        const val MODEL = "gemini-live-1"
+        private const val TAG = "LiveScreenBidi"
+        private const val HOST = "generativelanguage.googleapis.com"
+        private const val DEFAULT_MAX_QUEUED_WIRE_BYTES = 512L * 1024L
+        private const val MIN_QUEUED_WIRE_BYTES = 64L * 1024L
+
+        internal fun createSetupMessage(
+            outputLanguage: String,
+            resumptionHandle: String? = null,
+            customPrompt: String? = null,
+            voiceName: String? = null,
+            proactiveVideo: Boolean = true,
+            model: String = MODEL,
+            screenControlEnabled: Boolean = true,
+        ): String {
+            val sessionResumption = JSONObject().apply {
+                resumptionHandle?.takeIf(String::isNotBlank)?.let { put("handle", it) }
+            }
+            val generationConfig = JSONObject()
+                .put("responseModalities", JSONArray().put("AUDIO"))
+            voiceName?.trim()?.takeIf(String::isNotBlank)?.let { chosenVoice ->
+                generationConfig.put(
+                    "speechConfig",
+                    JSONObject().put(
+                        "voiceConfig",
+                        JSONObject().put(
+                            "prebuiltVoiceConfig",
+                            JSONObject().put("voiceName", chosenVoice),
+                        ),
+                    ),
+                )
+            }
+            val instruction = if (screenControlEnabled) {
+                ScreenControlProtocol.controlSystemInstruction(outputLanguage, useNativeTools = true)
+            } else {
+                customPrompt?.trim()?.takeIf(String::isNotBlank)
+                    ?: ScreenControlProtocol.controlSystemInstruction(outputLanguage, useNativeTools = false)
+            }
+            val setup = JSONObject()
+                .put("model", "models/${model.ifBlank { MODEL }}")
+                .put("generationConfig", generationConfig)
+                .put(
+                    "systemInstruction",
+                    JSONObject().put("parts", JSONArray().put(JSONObject().put("text", instruction))),
+                )
+                .put("inputAudioTranscription", JSONObject())
+                .put("outputAudioTranscription", JSONObject())
+                .put("sessionResumption", sessionResumption)
+                .put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
+            if (proactiveVideo) {
+                setup.put(
+                    "proactivity",
+                    JSONObject()
+                        .put("proactiveAudio", true)
+                        .put("proactiveVideo", true),
+                )
+            }
+            if (screenControlEnabled) {
+                setup.put("tools", ScreenControlProtocol.bidiToolsJson())
+            }
+            return JSONObject().put("setup", setup).toString()
+        }
+
+        internal fun createAudioMessage(pcm16kMono: ByteArray): String = JSONObject()
+            .put(
+                "realtimeInput",
+                JSONObject().put(
+                    "audio",
+                    JSONObject()
+                        .put("mimeType", "audio/pcm;rate=16000")
+                        .put("data", Base64.getEncoder().encodeToString(pcm16kMono)),
+                ),
+            )
+            .toString()
+
+        internal fun createToolResponseMessage(callId: String, name: String, response: JSONObject): String =
+            JSONObject()
+                .put(
+                    "toolResponse",
+                    JSONObject().put(
+                        "functionResponses",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("id", callId)
+                                .put("name", name)
+                                .put("response", response),
+                        ),
+                    ),
+                )
+                .toString()
+
+        internal fun createVideoMessage(jpeg: ByteArray): String = JSONObject()
+            .put(
+                "realtimeInput",
+                JSONObject().put(
+                    "video",
+                    JSONObject()
+                        .put("mimeType", "image/jpeg")
+                        .put("data", Base64.getEncoder().encodeToString(jpeg)),
+                ),
+            )
+            .toString()
+
+        private fun createHeartbeatMessage(): String = JSONObject()
+            .put("realtimeInput", JSONObject().put("text", "Quan sát khung hình mới nhất."))
+            .toString()
+    }
+}

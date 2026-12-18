@@ -68,7 +68,7 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
   @Nullable private static volatile TouchMoveListener touchMoveListener;
 
   /** Whether the touch in progress is one Meridian sent, which goes to the app as it is. */
-  private volatile boolean passingSyntheticTouch;
+  private volatile long syntheticToken;
 
   private final AccessibilityService service;
   private final TouchInteractionController controller;
@@ -115,7 +115,7 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
     } catch (RuntimeException ignored) {
       // The controller may already be gone when the service goes away.
     }
-    passingSyntheticTouch = false;
+    syntheticToken = 0L;
     touchPassedToApp = false;
     exploringTouch = false;
   }
@@ -187,27 +187,31 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
   public void onStateChanged(int state) {
     touchPassedToApp = state == TouchInteractionController.STATE_DELEGATING;
     exploringTouch = state == TouchInteractionController.STATE_TOUCH_EXPLORING;
+    if (touchPassedToApp && syntheticToken != 0L) {
+      SyntheticTouches.delegated(syntheticToken);
+    }
+    if (state == TouchInteractionController.STATE_CLEAR) {
+      syntheticToken = 0L;
+    }
   }
 
   @Override
   public void onMotionEvent(MotionEvent event) {
-    // The monitor only tracks the state; motion events are not needed, except for a touch
-    // Meridian sent itself, which goes to the app as it is.
-    if (event.getActionMasked() == MotionEvent.ACTION_DOWN
-        && SyntheticTouches.takeIfExpected()) {
-      // Meridian's own touch, such as the swipe of pull to refresh: the app gets it as it is.
-      passingSyntheticTouch = true;
-      try {
-        controller.requestDelegating();
-      } catch (IllegalStateException ignored) {
-        // The touch is not delegated; it is explored as usual.
+    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+      syntheticToken = SyntheticTouches.takeExpectedToken();
+      if (syntheticToken != 0L) {
+        try {
+          controller.requestDelegating();
+        } catch (IllegalStateException ignored) {
+          return;
+        }
+        return;
       }
-      return;
     }
-    if (passingSyntheticTouch) {
+    if (syntheticToken != 0L) {
       if (event.getActionMasked() == MotionEvent.ACTION_UP
           || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-        passingSyntheticTouch = false;
+        syntheticToken = 0L;
       }
       return;
     }

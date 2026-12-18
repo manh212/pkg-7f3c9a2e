@@ -14,6 +14,9 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlSettings
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment
 
 /**
@@ -43,6 +46,7 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
     } else if (plugin != null) {
       plugin.onSettingsResume(this, MeridianAssistantIntegration.hostCallbacks)
       refreshSystemControls()
+      refreshLiveScreenControlEntry()
     } else {
       rebuildFromPlugin()
     }
@@ -57,18 +61,21 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
     if (plugin != null) {
       plugin.buildSettingsScreen(this, screen, MeridianAssistantIntegration.hostCallbacks)
       addAudioControls()
+      addLiveScreenControlEntry(inMiddle = true)
       addSystemControls()
     } else {
       screen.addPreference(
         Preference(ctx).apply {
           key = "meridian_assistant_install_prompt"
           title = "Cài đặt Trợ lý Meridian"
+          order = 10
           setOnPreferenceClickListener {
             MeridianAssistantIntegration.hostCallbacks.openAppStore(this@TaskAssistantFragment)
             true
           }
         }
       )
+      addLiveScreenControlEntry(inMiddle = false)
     }
   }
 
@@ -96,6 +103,41 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
   }
 
   private var pendingWake = false
+
+  private fun addLiveScreenControlEntry(inMiddle: Boolean) {
+    val ctx = context ?: return
+    val screen = preferenceScreen ?: return
+    if (inMiddle) {
+      findPreference<PreferenceCategory>("assistant_category_behavior")?.order = 10
+      findPreference<PreferenceCategory>("assistant_category_ai")?.order = 20
+      findPreference<PreferenceCategory>("assistant_category_communication")?.order = 40
+      findPreference<PreferenceCategory>("assistant_category_customize")?.order = 50
+    }
+    val category = PreferenceCategory(ctx).apply {
+      key = KEY_LIVE_SCREEN_CONTROL_CATEGORY
+      title = getString(R.string.live_screen_control_category_entry)
+      order = if (inMiddle) 30 else 20
+    }
+    screen.addPreference(category)
+    category.addPreference(
+      Preference(ctx).apply {
+        key = KEY_LIVE_SCREEN_CONTROL_ENTRY
+        title = getString(R.string.title_pref_live_screen_control)
+        fragment = LiveScreenControlFragment::class.java.name
+      }
+    )
+    refreshLiveScreenControlEntry()
+  }
+
+  private fun refreshLiveScreenControlEntry() {
+    val entry = findPreference<Preference>(KEY_LIVE_SCREEN_CONTROL_ENTRY) ?: return
+    entry.isEnabled = LiveScreenControlSettings.isSupported()
+    entry.summary = getString(when {
+      !entry.isEnabled -> R.string.live_screen_control_requires_android_13
+      LiveScreenControlService.isRunning() -> R.string.summary_pref_live_screen_control_on
+      else -> R.string.summary_pref_live_screen_control_off
+    })
+  }
 
   private fun addSystemControls() {
     val ctx = context ?: return
@@ -210,5 +252,7 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
     const val PREF_DEFAULT_CALL_PLATFORM = "pref_assistant_default_call_platform"
     const val PREF_DEFAULT_MESSAGE_PLATFORM = "pref_assistant_default_message_platform"
     const val PREF_CONFIRM_BEFORE_SEND = "pref_assistant_confirm_before_send"
+    const val KEY_LIVE_SCREEN_CONTROL_CATEGORY = "assistant_category_live_screen_control"
+    const val KEY_LIVE_SCREEN_CONTROL_ENTRY = "pref_live_screen_control_entry"
   }
 }

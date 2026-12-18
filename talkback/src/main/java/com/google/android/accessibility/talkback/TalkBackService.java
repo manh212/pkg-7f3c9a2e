@@ -1132,6 +1132,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     com.google.android.accessibility.talkback.timer.TimerKeepAliveService.Companion.stop(this);
     com.google.android.accessibility.talkback.recognition.LotteryCheckReceiver.cancelAlarm(this);
     com.google.android.accessibility.talkback.liveaudio.InternalLiveRecognitionService.stopIfRunning(this);
+    com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService.stop(this);
     LiveRecognition.stop();
     AutomaticTranslation.stop();
     progressBarAnnouncer.stop();
@@ -1259,6 +1260,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     com.google.android.accessibility.talkback.timer.TimerKeepAliveService.Companion.stop(this);
     com.google.android.accessibility.talkback.recognition.LotteryCheckReceiver.cancelAlarm(this);
     com.google.android.accessibility.talkback.liveaudio.InternalLiveRecognitionService.stopIfRunning(this);
+    com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService.stop(this);
     LiveRecognition.stop();
 
     if (audioDeviceRouter != null) {
@@ -1471,6 +1473,9 @@ public class TalkBackService extends AccessibilityServiceCompat
       if (speechController != null) speechController.releaseScreenOnTimeProtection();
       if (voiceCommandActor != null) voiceCommandActor.onUserInteraction();
       recordingFocusGuard.onTouchStart();
+      if (!com.google.android.accessibility.talkback.gesture.SyntheticTouches.isDispatching()) {
+        com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService.interruptCurrentWork("user_touch");
+      }
     }
     if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
       touchInteractionActive = true;
@@ -1863,6 +1868,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
     if (newState != ServiceStateListener.SERVICE_STATE_ACTIVE) {
       com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.stop();
+      com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService.stop(this);
       LiveRecognition.stop();
     }
     for (ServiceStateListener listener : serviceStateListeners) {
@@ -2078,11 +2084,11 @@ public class TalkBackService extends AccessibilityServiceCompat
   /** Handles a key event and returns whether it should be considered consumed. */
   protected boolean onKeyEventInternal(KeyEvent keyEvent) {
     if (keyComboManager != null && keyComboManager.isKeyboardBridgeInjection(keyEvent)) return false;
-    if (volumeMonitor != null
-        && keyEvent.getAction() == KeyEvent.ACTION_DOWN
+    if (keyEvent.getAction() == KeyEvent.ACTION_DOWN
         && (keyEvent.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP
             || keyEvent.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN)) {
-      volumeMonitor.noteUserVolumeKeyPress();
+      if (volumeMonitor != null) volumeMonitor.noteUserVolumeKeyPress();
+      com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService.interruptCurrentWork("volume_key");
     }
     if (keyComboManager != null && keyComboManager.isFixedKeyboardScheme()) {
       handleCtrlTap(keyEvent, Performance.EVENT_ID_UNTRACKED);
@@ -2721,6 +2727,10 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   private boolean handleOnGestureById(
       int displayId, int gestureId, long motionEnd, long callbackUptimeMs) {
+    if (com.google.android.accessibility.talkback.gesture.SyntheticTouches.isAssistantGesture(
+        motionEnd, callbackUptimeMs)) {
+      return true;
+    }
     if (consumePredictiveSwipeDuplicate(gestureId, callbackUptimeMs)) {
       return true;
     }
@@ -3912,6 +3922,7 @@ public class TalkBackService extends AccessibilityServiceCompat
             // Android cancels the touch, which ends with no TYPE_TOUCH_INTERACTION_END.
             forgetTouchInteraction("screen off");
             com.google.android.accessibility.talkback.recognition.ScreenAssistant.stop();
+            com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService.stop(this);
           } else if (singleTapTypingController != null) {
             singleTapTypingController.onScreenInteractive();
           }

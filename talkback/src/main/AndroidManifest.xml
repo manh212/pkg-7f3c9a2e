@@ -251,7 +251,15 @@
             android:name="com.google.android.accessibility.talkback.liveaudio.InternalLiveRecognitionService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
-
+        <activity
+            android:name="com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name="com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone" />
         <service
             android:name="com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceDownloadService"
             android:exported="false"

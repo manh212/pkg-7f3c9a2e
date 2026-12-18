@@ -33,20 +33,25 @@ import com.google.android.accessibility.utils.FeatureSupport
  */
 object SyntheticTouches {
   /** Until when, in uptime, the next touch to go down is SandFly's own. */
-  @Volatile private var expectedUntil = 0L
+  private var expectedUntil = 0L
+  private val receipt = DirectTouchReceipt()
 
   private val handler = Handler(Looper.getMainLooper())
   @Volatile private var dispatchUntil = 0L
   private var dispatchGeneration = 0L
 
   @JvmStatic @Synchronized fun beginDispatch(durationMs: Long): Long {
+    expectedUntil = 0L
     dispatchGeneration++
     dispatchUntil = SystemClock.uptimeMillis() + durationMs.coerceAtLeast(0) + START_MARGIN_MS
     return dispatchGeneration
   }
 
   @JvmStatic @Synchronized fun endDispatch(token: Long) {
-    if (token == dispatchGeneration) dispatchUntil = 0L
+    if (token == dispatchGeneration) {
+      expectedUntil = 0L
+      dispatchUntil = 0L
+    }
   }
 
   @JvmStatic fun isDispatching(): Boolean = dispatchUntil > 0 && SystemClock.uptimeMillis() <= dispatchUntil
@@ -72,43 +77,97 @@ object SyntheticTouches {
     gesture: GestureDescription,
     durationMs: Long,
     onEnd: Runnable? = null,
+  ): Boolean = send(service, gesture, durationMs, false) { onEnd?.run() }
+
+  fun dispatchWithResult(
+    service: AccessibilityService,
+    gesture: GestureDescription,
+    durationMs: Long,
+    result: (Boolean) -> Unit,
+  ): Boolean = send(service, gesture, durationMs, true, result)
+
+  private fun send(
+    service: AccessibilityService,
+    gesture: GestureDescription,
+    durationMs: Long,
+    direct: Boolean,
+    result: (Boolean) -> Unit,
   ): Boolean {
-    if (!isAvailable()) return false
-    val dispatchToken = beginDispatch(durationMs)
-    expectedUntil = SystemClock.uptimeMillis() + durationMs + START_MARGIN_MS
+    val token = synchronized(this) {
+      if (!isAvailable() || (direct && isDispatching())) return false
+      val next = beginDispatch(durationMs)
+      expectedUntil = dispatchUntil
+      receipt.begin(next, direct, SystemClock.uptimeMillis(), dispatchUntil)
+      next
+    }
+    fun finish(completed: Boolean): Boolean = synchronized(this) {
+      val success = receipt.finish(token, completed, SystemClock.uptimeMillis())
+      endDispatch(token)
+      success && token == dispatchGeneration && isAvailable()
+    }
     val callback =
       object : AccessibilityService.GestureResultCallback() {
         override fun onCompleted(description: GestureDescription) {
-          expectedUntil = 0L
-          endDispatch(dispatchToken)
-          onEnd?.run()
+          result(finish(true))
         }
 
         override fun onCancelled(description: GestureDescription) {
-          expectedUntil = 0L
-          endDispatch(dispatchToken)
-          onEnd?.run()
+          result(finish(false))
         }
       }
-    if (!service.dispatchGesture(gesture, callback, handler)) {
-      expectedUntil = 0L
-      endDispatch(dispatchToken)
+    if (!runCatching { service.dispatchGesture(gesture, callback, handler) }.getOrDefault(false)) {
+      finish(false)
       return false
     }
     return true
   }
 
-  /**
-   * Returns whether the touch going down now is one SandFly sent, which is then no longer
-   * expected. Called by touch handling for each touch that starts.
-   */
-  @JvmStatic
-  fun takeIfExpected(): Boolean {
-    if (SystemClock.uptimeMillis() > expectedUntil) return false
+  @JvmStatic @Synchronized
+  fun takeExpectedToken(): Long {
+    if (expectedUntil == 0L || SystemClock.uptimeMillis() > expectedUntil) return 0L
     expectedUntil = 0L
-    return true
+    return dispatchGeneration
   }
+
+  @JvmStatic fun takeIfExpected(): Boolean = takeExpectedToken() != 0L
+
+  @JvmStatic fun delegated(token: Long) = receipt.delegated(token)
+
+  @JvmStatic fun isAssistantGesture(motionEnd: Long, now: Long): Boolean =
+    receipt.matches(motionEnd, now)
 
   /** How long after the gesture is sent its touch may still go down. */
   private const val START_MARGIN_MS = 500L
+}
+
+internal class DirectTouchReceipt {
+  private var generation = 0L
+  private var delegated = false
+  private var pending = false
+  private var direct = false
+  private var start = 0L
+  private var end = 0L
+
+  @Synchronized fun begin(token: Long, assistant: Boolean, from: Long, until: Long) {
+    generation = token
+    delegated = false
+    pending = true
+    direct = assistant
+    start = from
+    end = until
+  }
+
+  @Synchronized fun delegated(token: Long) {
+    if (pending && generation == token) delegated = true
+  }
+
+  @Synchronized fun finish(token: Long, completed: Boolean, now: Long): Boolean {
+    if (!pending || generation != token) return false
+    pending = false
+    end = minOf(end, now)
+    return completed && delegated
+  }
+
+  @Synchronized fun matches(motionEnd: Long, now: Long): Boolean =
+    direct && (if (motionEnd < 0) pending && now in start..end else motionEnd in start..end)
 }

@@ -1,0 +1,552 @@
+package com.google.android.accessibility.talkback.livescreencontrol
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
+import android.os.PowerManager
+import android.app.KeyguardManager
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.google.android.accessibility.talkback.BuildConfig
+import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.gesture.SyntheticTouches
+import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.actor.gemini.GeminiApiKey
+import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
+import com.google.android.accessibility.talkback.pause.PauseController
+import com.google.android.accessibility.talkback.recognition.LiveRecognition
+import com.google.android.accessibility.talkback.recognition.ScreenAssistant
+import com.google.android.accessibility.utils.SharedPreferencesUtils
+import com.oai.geminilivetranslate.audio.StreamingPcmPlayer
+import com.oai.geminilivetranslate.core.SessionLogger
+import com.oai.geminilivetranslate.network.GeminiLiveDuplexScreenClient
+import com.oai.geminilivetranslate.network.GeminiScreenDescriptionLiveClient
+import com.oai.geminilivetranslate.video.ScreenFrameCapture
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
+
+class LiveScreenControlService : Service() {
+    data class UiState(
+        val running: Boolean = false,
+        val status: String = "Đang tắt",
+        val lastError: String? = null,
+    )
+
+    private val logger = SessionLogger()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val stopping = AtomicBoolean(false)
+
+    private var mediaProjection: MediaProjection? = null
+    private var projectionCallback: MediaProjection.Callback? = null
+    @Volatile private var frameCapture: ScreenFrameCapture? = null
+    @Volatile private var bidiClient: GeminiScreenDescriptionLiveClient? = null
+    @Volatile private var duplexClient: GeminiLiveDuplexScreenClient? = null
+    @Volatile private var outputPlayer: StreamingPcmPlayer? = null
+    private var audioManager: AudioManager? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
+    @Volatile private var controlExecutor: LiveScreenControlExecutor? = null
+    @Volatile private var inputs: SessionAudio? = null
+    @Volatile private var online = false
+    @Volatile private var owner: TalkBackService? = null
+
+    private fun permitted(): Boolean {
+        val reader = owner ?: return false
+        return LiveScreenControlSettings.isSupported() && !stopping.get() &&
+            reader === TalkBackService.getInstance() && TalkBackService.isServiceActive() &&
+            !PauseController.isPaused() && MeridianReaderGate.isEnabled(this) &&
+            getSystemService(PowerManager::class.java)?.isInteractive == true &&
+            getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false &&
+            getSystemService(AudioManager::class.java)?.isMicrophoneMute == false &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun allowed(): Boolean = permitted() && SyntheticTouches.isAvailable() && inputs?.healthy() == true &&
+        owner?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.isPassword != true &&
+        owner?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.isPassword != true
+
+    @Volatile private var privacyHold = false
+    private val monitor = object : Runnable {
+        override fun run() {
+            if (stopping.get()) return
+            if (!runCatching { permitted() && inputs?.expired(SystemClock.elapsedRealtime()) != true }.getOrDefault(false)) {
+                failSession("Đã dừng vì micro, âm thanh hoặc trình đọc màn hình không còn sẵn sàng.")
+                return
+            }
+            if (!SyntheticTouches.isAvailable()) {
+                failSession(getString(R.string.live_screen_control_no_direct_touch))
+                return
+            }
+            val privateInput = runCatching {
+                owner?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.isPassword == true ||
+                    owner?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.isPassword == true
+            }.getOrDefault(true)
+            if (privateInput && !privacyHold) controlExecutor?.cancelPending("password")
+            privacyHold = privateInput
+            mainHandler.postDelayed(this, 300)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                clearPendingStart()
+                stopSession("Đang tắt", announce = true)
+            }
+            ACTION_START -> try {
+                startSession(intent)
+            } catch (e: RuntimeException) {
+                clearPendingStart()
+                failSession("Không khởi động được phiên điều khiển.", e)
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        stopSession("Đang tắt", stopSelfAfter = false)
+        super.onDestroy()
+    }
+
+    private fun startSession(intent: Intent) {
+        if (activeInstance != null || uiState.value.running || stopping.get()) return
+        if (!LiveScreenControlSettings.isSupported() || !TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(this)) {
+            clearPendingStart()
+            stopSelf()
+            return
+        }
+        if (!hasPendingStart()) {
+            stopSelf()
+            return
+        }
+
+        val resultCode = intent.getIntExtra(EXTRA_PROJECTION_CODE, Int.MIN_VALUE)
+        @Suppress("DEPRECATION")
+        val projectionData: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(EXTRA_PROJECTION_DATA, Intent::class.java)
+        } else {
+            intent.getParcelableExtra(EXTRA_PROJECTION_DATA)
+        }
+        if (resultCode == Int.MIN_VALUE || projectionData == null) {
+            clearPendingStart()
+            failSession("Thiếu quyền quay màn hình")
+            return
+        }
+
+        val prefs = SharedPreferencesUtils.getSharedPreferences(this)
+        val apiKey = GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY)
+        if (apiKey.isBlank()) {
+            clearPendingStart()
+            failSession("Chưa thiết lập khóa Gemini API dùng chung của trình đọc màn hình")
+            return
+        }
+
+        clearPendingStart()
+        owner = TalkBackService.getInstance()
+        if (!permitted()) {
+            failSession("Cần micro hoạt động và trình đọc màn hình đang bật.")
+            return
+        }
+        if (!SyntheticTouches.isAvailable()) {
+            failSession(getString(R.string.live_screen_control_no_direct_touch))
+            return
+        }
+        ScreenAssistant.stop()
+        LiveRecognition.stopCameraAssistant()
+        privacyHold = false
+        createChannel()
+        startForegroundNow("Đang kiểm tra micro và âm thanh ứng dụng…")
+        activeInstance = this
+        publish(running = false, status = "Đang kiểm tra âm thanh…", error = null)
+
+        val projection = runCatching {
+            requireNotNull(getSystemService(MediaProjectionManager::class.java)).getMediaProjection(resultCode, projectionData)
+        }.getOrElse {
+            failSession("Không tạo được phiên quay màn hình: ${it.message ?: it.javaClass.simpleName}", it)
+            return
+        } ?: run {
+            failSession("Android không trả về phiên quay màn hình")
+            return
+        }
+        mediaProjection = projection
+        val callback = object : MediaProjection.Callback() {
+            override fun onCapturedContentResize(width: Int, height: Int) {
+                if (!stopping.get()) frameCapture?.resize(width, height)
+            }
+            override fun onStop() {
+                if (!stopping.get()) stopSession("Quyền quay màn hình đã kết thúc")
+            }
+        }
+        projectionCallback = callback
+        projection.registerCallback(callback, mainHandler)
+
+        val audioUsage = if (LiveScreenControlSettings.audioChannel(prefs) == LiveScreenControlSettings.CHANNEL_MEDIA) {
+            AudioAttributes.USAGE_MEDIA
+        } else {
+            AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
+        }
+        val player = StreamingPcmPlayer(
+            sampleRate = 24_000,
+            bufferBytes = 12_000,
+            queueCapacity = 16,
+            initialJitterChunks = 1,
+            usage = audioUsage,
+            logger = logger,
+            diagnosticName = "LiveScreenControlAudio",
+        )
+        player.setVolume(LiveScreenControlSettings.voiceVolume(prefs))
+        runCatching { player.start() }.onFailure {
+            failSession("Không khởi tạo được đầu ra âm thanh: ${it.message ?: it.javaClass.simpleName}", it)
+            return
+        }
+        outputPlayer = player
+        if (LiveScreenControlSettings.duckAudio(prefs)) {
+            runCatching {
+                val am = getSystemService(AudioManager::class.java)
+                audioManager = am
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(audioUsage)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build(),
+                        )
+                        .build()
+                    audioFocusRequest = req
+                    am?.requestAudioFocus(req)
+                }
+            }
+        }
+
+        val capture = ScreenFrameCapture(
+            context = this,
+            mediaProjection = projection,
+            logger = logger,
+            canShare = { !privacyHold && allowed() },
+            onFrame = { jpeg ->
+                if (!online || privacyHold || !allowed()) false else {
+                    val duplex = duplexClient
+                    if (duplex != null) duplex.sendVideoFrame(jpeg) == GeminiLiveDuplexScreenClient.SendResult.SENT
+                    else bidiClient?.sendVideoFrame(jpeg) == GeminiScreenDescriptionLiveClient.SendResult.SENT
+                }
+            },
+            onInvalidated = { controlExecutor?.cancelPending("display_changed") },
+            onFailure = { mainHandler.post {
+                if (!stopping.get()) failSession("Không thể ánh xạ toàn màn hình. Hãy bắt đầu lại phiên.")
+            } },
+        )
+        frameCapture = capture
+        controlExecutor = LiveScreenControlExecutor(logger, { online && allowed() }, capture::currentVersion)
+        inputs = SessionAudio(this, projection,
+            onReady = { mainHandler.post {
+                if (!stopping.get()) runCatching { connect(prefs, apiKey) }.onFailure {
+                    failSession("Không kết nối được Gemini.", it)
+                }
+            } },
+            send = { pcm, audible ->
+                if (online && !stopping.get() && !privacyHold) {
+                    val duplex = duplexClient
+                    val sent = if (duplex != null) duplex.sendAudioChunk(pcm) == GeminiLiveDuplexScreenClient.SendResult.SENT
+                        else bidiClient?.sendAudioChunk(pcm) == GeminiScreenDescriptionLiveClient.SendResult.SENT
+                    if (sent && audible) controlExecutor?.micSignal()
+                }
+            },
+            failed = { mainHandler.post {
+                if (!stopping.get()) failSession("Không thu được micro hoặc âm thanh ứng dụng. Đã dừng.")
+            } },
+        ).also { it.start() }
+        mainHandler.post(monitor)
+        mainHandler.postDelayed({
+            if (!stopping.get() && (!online || capture.currentVersion() == null)) {
+                failSession("Quá thời gian chờ kết nối, âm thanh hoặc ảnh màn hình đầu tiên.")
+            }
+        }, 25000)
+    }
+
+    private fun connect(prefs: android.content.SharedPreferences, apiKey: String) {
+        if (!permitted() || inputs?.healthy() != true) return failSession("Micro không hoạt động.")
+        publish(true, "Đang kết nối Gemini…", null)
+        val selectedModel = LiveScreenControlSettings.model(prefs)
+        val voiceName = LiveScreenControlSettings.voiceName(prefs).takeIf { it.isNotBlank() }
+
+        val ready: () -> Unit = {
+            mainHandler.post {
+                if (!stopping.get()) {
+                    if (!permitted() || inputs?.healthy() != true) failSession("Micro không hoạt động.")
+                    else runCatching {
+                        online = true
+                        frameCapture?.start()
+                        updateNotification("Đang điều khiển ($selectedModel)")
+                        publish(true, "Đang hoạt động ($selectedModel)", null)
+                        LiveRecognition.speak("Đã bật trợ lý điều khiển điện thoại.", false)
+                    }.onFailure { failSession("Không bắt đầu được quay màn hình.", it) }
+                }
+            }
+        }
+        val disconnected: () -> Unit = {
+            online = false
+            controlExecutor?.cancelPending("disconnect")
+            mainHandler.postDelayed({
+                if (!online && !stopping.get()) failSession("Mất kết nối với Gemini.")
+            }, 15000)
+        }
+        val handleAudio: (ByteArray) -> Unit = { pcm ->
+            if (!stopping.get()) outputPlayer?.enqueue(pcm)
+        }
+        val handleToolCall: (String, String, JSONObject) -> Unit = { callId, name, args ->
+            if (!stopping.get()) {
+                controlExecutor?.executeToolCallAsync(callId, name, args) { result ->
+                    if (!stopping.get() && online) {
+                        val duplex = duplexClient
+                        val sent = if (duplex != null) duplex.sendToolResponse(callId, name, result) ==
+                            GeminiLiveDuplexScreenClient.SendResult.SENT
+                        else bidiClient?.sendToolResponse(callId, name, result) == GeminiScreenDescriptionLiveClient.SendResult.SENT
+                        if (!sent) mainHandler.post {
+                            if (!stopping.get() && online) failSession("Không gửi được kết quả thao tác. Đã dừng.")
+                        }
+                    }
+                }
+            }
+        }
+        val handleInterrupted = {
+            controlExecutor?.cancelPending("interrupted")
+            outputPlayer?.flush()
+            Unit
+        }
+        val handleError: (Throwable) -> Unit = { err ->
+            mainHandler.post {
+                if (!stopping.get()) {
+                    failSession("Lỗi kết nối Gemini Live: ${err.message ?: err.javaClass.simpleName}", err)
+                }
+            }
+        }
+        val handleClosed: (String) -> Unit = { reason ->
+            mainHandler.post {
+                if (!stopping.get()) failSession("Phiên Gemini Live đã đóng: $reason")
+            }
+        }
+
+        if (selectedModel == LiveScreenControlSettings.MODEL_DUPLEX) {
+            val client = GeminiLiveDuplexScreenClient(
+                apiKey = apiKey,
+                outputLanguage = "tiếng Việt",
+                logger = logger,
+                listener = object : GeminiLiveDuplexScreenClient.Listener {
+                    override fun onSetupComplete() = ready()
+                    override fun onDisconnect() = disconnected()
+                    override fun onUserSpeech(text: String) { controlExecutor?.speech(text) }
+                    override fun onAudio(pcm24kMono: ByteArray) = handleAudio(pcm24kMono)
+                    override fun onTranscript(text: String) = Unit
+                    override fun onInterrupted() = handleInterrupted()
+                    override fun onToolCall(callId: String, name: String, args: JSONObject) =
+                        handleToolCall(callId, name, args)
+                    override fun onError(error: Throwable) = handleError(error)
+                    override fun onClosed(reason: String) = handleClosed(reason)
+                },
+                voiceName = voiceName,
+                voiceLanguage = "vi-VN",
+                screenControlEnabled = true,
+            )
+            duplexClient = client
+            client.connect()
+        } else {
+            val client = GeminiScreenDescriptionLiveClient(
+                apiKey = apiKey,
+                outputLanguage = "tiếng Việt",
+                logger = logger,
+                listener = object : GeminiScreenDescriptionLiveClient.Listener {
+                    override fun onSetupComplete() = ready()
+                    override fun onDisconnect() = disconnected()
+                    override fun onUserSpeech(text: String) { controlExecutor?.speech(text) }
+                    override fun onAudio(pcm24kMono: ByteArray) = handleAudio(pcm24kMono)
+                    override fun onTranscript(text: String) = Unit
+                    override fun onInterrupted() = handleInterrupted()
+                    override fun onToolCall(callId: String, name: String, args: JSONObject) =
+                        handleToolCall(callId, name, args)
+                    override fun onError(error: Throwable) = handleError(error)
+                    override fun onClosed(reason: String) = handleClosed(reason)
+                },
+                voiceName = voiceName,
+                proactiveVideo = true,
+                model = selectedModel,
+                screenControlEnabled = true,
+            )
+            bidiClient = client
+            client.connect()
+        }
+    }
+
+    private fun failSession(message: String, error: Throwable? = null) {
+        logger.log(0, TAG, message, error)
+        publish(running = false, status = message, error = message)
+        LiveRecognition.speak(message, false)
+        stopSession(message, preserveError = true)
+    }
+
+    private fun stopSession(
+        status: String,
+        stopSelfAfter: Boolean = true,
+        preserveError: Boolean = false,
+        announce: Boolean = false,
+    ) {
+        if (!stopping.compareAndSet(false, true)) return
+        clearPendingStart()
+        if (activeInstance === this) activeInstance = null
+        online = false
+        mainHandler.removeCallbacksAndMessages(null)
+        runCatching { inputs?.close() }
+        inputs = null
+        owner = null
+        runCatching { controlExecutor?.close() }
+        controlExecutor = null
+        runCatching { frameCapture?.stop() }
+        frameCapture = null
+        runCatching { duplexClient?.close(graceful = true) }
+        duplexClient = null
+        runCatching { bidiClient?.close(graceful = true) }
+        bidiClient = null
+        runCatching { outputPlayer?.stop() }
+        outputPlayer = null
+        val am = audioManager
+        val req = audioFocusRequest
+        audioManager = null
+        audioFocusRequest = null
+        if (am != null && req != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching { am.abandonAudioFocusRequest(req) }
+        }
+        val projection = mediaProjection
+        val callback = projectionCallback
+        mediaProjection = null
+        projectionCallback = null
+        if (projection != null) {
+            if (callback != null) runCatching { projection.unregisterCallback(callback) }
+            runCatching { projection.stop() }
+        }
+        if (!preserveError) publish(running = false, status = status, error = null)
+        if (announce) LiveRecognition.speak("Đã tắt trợ lý điều khiển điện thoại.", false)
+        if (stopSelfAfter) {
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            stopSelf()
+        }
+    }
+
+    private fun createChannel() {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Trợ lý điều khiển điện thoại",
+            NotificationManager.IMPORTANCE_LOW,
+        )
+        manager.createNotificationChannel(channel)
+    }
+
+    private fun buildNotification(text: String): Notification {
+        val stopIntent = PendingIntent.getService(
+            this,
+            0,
+            Intent(this, LiveScreenControlService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setContentTitle("Trợ lý điều khiển điện thoại")
+            .setContentText(text)
+            .setOngoing(true)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Dừng", stopIntent)
+            .build()
+    }
+
+    private fun updateNotification(text: String) {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        manager.notify(NOTIFICATION_ID, buildNotification(text))
+    }
+
+    @SuppressLint("InlinedApi")
+    private fun startForegroundNow(text: String) {
+        val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+            (if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(text), type)
+    }
+
+    companion object {
+        private const val TAG = "LiveScreenControlSvc"
+        private const val CHANNEL_ID = "meridian_live_screen_control"
+        private const val NOTIFICATION_ID = 63790
+
+        const val ACTION_START = "com.google.android.accessibility.talkback.livescreencontrol.START"
+        const val ACTION_STOP = "com.google.android.accessibility.talkback.livescreencontrol.STOP"
+        const val EXTRA_PROJECTION_CODE = "extra_projection_code"
+        const val EXTRA_PROJECTION_DATA = "extra_projection_data"
+
+        @Volatile
+        private var activeInstance: LiveScreenControlService? = null
+
+        @JvmStatic
+        fun interruptCurrentWork(reason: String) {
+            val instance = activeInstance ?: return
+            if (instance.stopping.get()) return
+            instance.controlExecutor?.cancelPending(reason)
+            instance.outputPlayer?.flush()
+            instance.logger.log(2, TAG, "USER_INTERRUPT reason=$reason")
+        }
+
+        private val pendingStart = AtomicBoolean(false)
+        private val _uiState = MutableStateFlow(UiState())
+        val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+        @JvmStatic
+        fun isRunning(): Boolean = activeInstance != null || _uiState.value.running
+
+        @JvmStatic
+        fun markPendingStart() {
+            pendingStart.set(true)
+        }
+
+        @JvmStatic
+        fun hasPendingStart(): Boolean = pendingStart.get()
+
+        @JvmStatic
+        fun clearPendingStart() {
+            pendingStart.set(false)
+        }
+
+        @JvmStatic
+        fun stop(context: Context) {
+            clearPendingStart()
+            val instance = activeInstance ?: return
+            instance.online = false
+            instance.controlExecutor?.cancelPending("stop")
+            if (Looper.myLooper() == Looper.getMainLooper()) instance.stopSession("Đang tắt")
+            else instance.mainHandler.post { instance.stopSession("Đang tắt") }
+        }
+
+        private fun publish(running: Boolean, status: String, error: String?) {
+            _uiState.value = UiState(running = running, status = status, lastError = error)
+        }
+    }
+}
