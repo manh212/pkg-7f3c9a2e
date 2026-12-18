@@ -19,7 +19,6 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 import android.os.SystemClock
-import com.google.android.accessibility.talkback.gesture.OpenAppActions
 
 internal class LiveScreenTouchDispatcher(
     private val trace: (String) -> Unit,
@@ -41,17 +40,6 @@ internal class LiveScreenTouchDispatcher(
 
     init {
         trace("window available=${window != null}")
-    }
-
-    fun openApp(name: String): ActionResult {
-        val service = activeService() ?: return ActionResult(false, "Dịch vụ đã dừng")
-        val matches = OpenAppActions.apps(service).filter { it.label.trim().equals(name.trim(), true) }
-        trace("app_lookup matches=${matches.size}")
-        val app = matches.distinctBy { it.value }.singleOrNull()
-            ?: return ActionResult(false, if (matches.isEmpty()) "Không tìm thấy ứng dụng" else "Có nhiều ứng dụng trùng tên")
-        val ok = stillHere() && OpenAppActions.open(service, app.value)
-        trace("app_launch requested=$ok")
-        return ActionResult(ok, if (ok) "Đã gửi yêu cầu mở ứng dụng" else "Không mở được ứng dụng")
     }
 
     data class ActionResult(
@@ -78,7 +66,7 @@ internal class LiveScreenTouchDispatcher(
         durationMs: Long = 280L,
     ): ActionResult {
         val service = activeService()
-            ?: return ActionResult(false, "Trình đọc màn hình Meridian chưa sẵn sàng.")
+            ?: return ActionResult(false, "Service unavailable")
         val (w, h) = screenSize(service)
         val sx = normToPixel(x1Norm, w).toFloat()
         val sy = normToPixel(y1Norm, h).toFloat()
@@ -110,9 +98,9 @@ internal class LiveScreenTouchDispatcher(
             .build()
         val ok = dispatchGestureBlocking(service, gesture, safeDur)
         return if (ok) {
-            ActionResult(true, "Đã vuốt 2 ngón từ ($x1Norm,$y1Norm) đến ($x2Norm,$y2Norm)")
+            ActionResult(true, "Two-finger swipe delivered")
         } else {
-            ActionResult(false, "Không phát được vuốt 2 ngón")
+            ActionResult(false, "Two-finger swipe failed")
         }
     }
 
@@ -124,7 +112,7 @@ internal class LiveScreenTouchDispatcher(
         durationMs: Long = 320L,
     ): ActionResult {
         val service = activeService()
-            ?: return ActionResult(false, "Trình đọc màn hình Meridian chưa sẵn sàng.")
+            ?: return ActionResult(false, "Service unavailable")
         val (w, h) = screenSize(service)
         val cx = normToPixel(cxNorm, w).toFloat()
         val cy = normToPixel(cyNorm, h).toFloat()
@@ -147,11 +135,11 @@ internal class LiveScreenTouchDispatcher(
             .addStroke(GestureDescription.StrokeDescription(path2, 0L, safeDur))
             .build()
         val ok = dispatchGestureBlocking(service, gesture, safeDur)
-        val kind = if (endDistanceNorm > startDistanceNorm) "phóng to" else "thu nhỏ"
+        val kind = if (endDistanceNorm > startDistanceNorm) "Zoom in" else "Zoom out"
         return if (ok) {
-            ActionResult(true, "Đã $kind tại ($cxNorm,$cyNorm)")
+            ActionResult(true, "$kind gesture delivered")
         } else {
-            ActionResult(false, "Không phát được thao tác $kind")
+            ActionResult(false, "$kind gesture failed")
         }
     }
 
@@ -173,31 +161,31 @@ internal class LiveScreenTouchDispatcher(
     }
 
     fun tapNormalized(xNorm: Int?, yNorm: Int?, label: String? = null): ActionResult {
-        val service = activeService() ?: return ActionResult(false, "Dịch vụ đã dừng")
-        if (xNorm == null || yNorm == null) return ActionResult(false, "Thiếu tọa độ")
+        val service = activeService() ?: return ActionResult(false, "Service stopped")
+        if (xNorm == null || yNorm == null) return ActionResult(false, "Missing coordinates")
         val (w,h) = screenSize(service)
         val x = normToPixel(xNorm, w)
         val y = normToPixel(yNorm, h)
         val node = findSmallestNodeAtPoint(service,x,y)
-        if (!authorize(node,label,x,y)) return ActionResult(false,"Mục tiêu thay đổi, riêng tư hoặc chưa xác nhận")
+        if (!authorize(node,label,x,y)) return ActionResult(false,"Target changed, private or unconfirmed")
         val ok = dispatchTapPixels(service,x.toFloat(),y.toFloat(),TAP_DURATION_MS)
-        return ActionResult(ok, if (ok) "Đã gửi chạm, chưa kiểm chứng kết quả" else "Đã hủy hoặc không chạm được")
+        return ActionResult(ok, if (ok) "Tap delivered, effect unverified" else "Tap cancelled or failed")
     }
 
     fun longPressNormalized(xNorm: Int, yNorm: Int, durationMs: Long = DEFAULT_LONG_PRESS_MS): ActionResult {
         val service = activeService()
-            ?: return ActionResult(false, "Trình đọc màn hình Meridian chưa sẵn sàng.")
+            ?: return ActionResult(false, "Service unavailable")
         val (w, h) = screenSize(service)
         val px = normToPixel(xNorm, w).toFloat()
         val py = normToPixel(yNorm, h).toFloat()
         if (!authorize(findSmallestNodeAtPoint(service, px.toInt(), py.toInt()), null, px.toInt(), py.toInt()))
-            return ActionResult(false, "Không thể nhấn giữ")
+            return ActionResult(false, "Long press blocked")
         val safeDuration = durationMs.coerceIn(450L, 2_500L)
         val ok = dispatchTapPixels(service, px, py, safeDuration)
         return if (ok) {
-            ActionResult(true, "Đã nhấn giữ tại ($xNorm, $yNorm) trong ${safeDuration}ms")
+            ActionResult(true, "Long press delivered")
         } else {
-            ActionResult(false, "Không thực hiện được nhấn giữ tại ($xNorm, $yNorm)")
+            ActionResult(false, "Long press failed")
         }
     }
 
@@ -209,7 +197,7 @@ internal class LiveScreenTouchDispatcher(
         durationMs: Long = DEFAULT_SWIPE_MS,
     ): ActionResult {
         val service = activeService()
-            ?: return ActionResult(false, "Trình đọc màn hình Meridian chưa sẵn sàng.")
+            ?: return ActionResult(false, "Service unavailable")
         val (w, h) = screenSize(service)
         val x1 = normToPixel(x1Norm, w).toFloat()
         val y1 = normToPixel(y1Norm, h).toFloat()
@@ -219,23 +207,23 @@ internal class LiveScreenTouchDispatcher(
 
         val destination = findSmallestNodeAtPoint(service, x2.toInt(), y2.toInt())
         if (!authorize(destination, null, x2.toInt(), y2.toInt()))
-            return ActionResult(false, "Không thể vuốt đến đích này")
+            return ActionResult(false, "Swipe blocked")
         val path = buildSwipePath(x1, y1, x2, y2, w, h, naturalSwipe)
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, safeDuration))
             .build()
         val ok = dispatchGestureBlocking(service, gesture, safeDuration)
         return if (ok) {
-            ActionResult(true, "Đã vuốt trực tiếp từ ($x1Norm, $y1Norm) đến ($x2Norm, $y2Norm)")
+            ActionResult(true, "Swipe delivered")
         } else {
-            ActionResult(false, "Không thực hiện được thao tác vuốt")
+            ActionResult(false, "Swipe failed")
         }
     }
 
     fun typeText(text: String, xNorm: Int? = null, yNorm: Int? = null): ActionResult {
         val service = activeService()
-            ?: return ActionResult(false, "Trình đọc màn hình Meridian chưa sẵn sàng.")
-        if (text.isEmpty()) return ActionResult(false, "Văn bản cần nhập đang trống.")
+            ?: return ActionResult(false, "Service unavailable")
+        if (text.isEmpty()) return ActionResult(false, "Empty text")
         val (w,h) = screenSize(service)
         val x = xNorm?.let { normToPixel(it,w) }
         val y = yNorm?.let { normToPixel(it,h) }
@@ -254,7 +242,7 @@ internal class LiveScreenTouchDispatcher(
                     if (target.isPassword || isPrivateText(nodeTextSummary(target)) ||
                         isPrivateText(target.hintText?.toString().orEmpty())) {
                         trace("blocked reason=private_field")
-                        return ActionResult(false, "Không tự nhập vào ô riêng tư")
+                        return ActionResult(false, "Private field blocked")
                     }
                     val args = Bundle().apply {
                         putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
@@ -262,18 +250,18 @@ internal class LiveScreenTouchDispatcher(
                     if (!stillHere() || target != service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)) break
                     val ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                     trace("set_text accepted=$ok")
-                    return ActionResult(ok, if (ok) "Đã gửi yêu cầu nhập" else "Ô không nhận văn bản")
+                    return ActionResult(ok, if (ok) "Text insertion requested" else "Field rejected text")
                 }
             }
             Thread.sleep(25)
         } while (SystemClock.elapsedRealtime() < end)
         trace("blocked reason=input_focus_unverified")
-        return ActionResult(false, "Không xác minh được ô đang chọn. Hãy chọn ô rồi đọc lại.")
+        return ActionResult(false, "Cannot verify focus. Ask the user to select the field.")
     }
 
     fun performSystemAction(action: String): ActionResult {
         val service = activeService()
-            ?: return ActionResult(false, "Trình đọc màn hình Meridian chưa sẵn sàng.")
+            ?: return ActionResult(false, "Service unavailable")
         val globalAction = when (action) {
             "back" -> AccessibilityService.GLOBAL_ACTION_BACK
             "home" -> AccessibilityService.GLOBAL_ACTION_HOME
@@ -281,15 +269,15 @@ internal class LiveScreenTouchDispatcher(
             "notifications" -> AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
             else -> {
                 trace("blocked reason=unknown_system_action")
-                return ActionResult(false, "Phím hệ thống không hỗ trợ")
+                return ActionResult(false, "Unsupported system action")
             }
         }
         val ok = stillHere() && service.performGlobalAction(globalAction)
         trace("system_action id=$globalAction accepted=$ok")
         return if (ok) {
-            ActionResult(true, "Đã thực hiện phím hệ thống $action")
+            ActionResult(true, "System action accepted")
         } else {
-            ActionResult(false, "Không thực hiện được phím hệ thống $action")
+            ActionResult(false, "System action failed")
         }
     }
 

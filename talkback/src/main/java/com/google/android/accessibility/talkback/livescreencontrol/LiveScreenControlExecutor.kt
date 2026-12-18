@@ -62,6 +62,11 @@ internal class LiveScreenControlExecutor(
             trace(if (callId.isBlank()) "ignored missing_id" else "ignored duplicate_id")
             return
         }
+        if (name !in ScreenControlProtocol.names) {
+            trace("rejected unsupported_tool")
+            if (!closed.get()) onResult(error("unsupported_tool"))
+            return
+        }
         if (ScreenControlProtocol.isCancellation(name, args)) {
             cancelPending("model_cancel")
             trace("cancel_requested")
@@ -189,14 +194,12 @@ internal class LiveScreenControlExecutor(
         if (keys.any { args.has(it) && args.optNullableInt(it) == null } ||
             args.has("x") != args.has("y") ||
             (name == ScreenControlProtocol.TOOL_TAP && !args.has("x")) ||
-            (name == ScreenControlProtocol.TOOL_OPEN_APP && args.opt("app_name") !is String) ||
             (name == ScreenControlProtocol.TOOL_SYSTEM_ACTION && args.opt("action") !is String) ||
             (name == ScreenControlProtocol.TOOL_TYPE_TEXT && args.opt("text") !is String)) {
             trace("rejected invalid_arguments")
             return JSONObject().put("ok", false).put("message", "invalid_arguments")
         }
         val outcome = when (name) {
-            ScreenControlProtocol.TOOL_OPEN_APP -> dispatcher.openApp(args.optString("app_name"))
             ScreenControlProtocol.TOOL_TAP -> dispatcher.tapNormalized(
                 xNorm = args.optNullableInt("x"),
                 yNorm = args.optNullableInt("y"),
@@ -206,7 +209,7 @@ internal class LiveScreenControlExecutor(
                 val x = args.optNullableInt("x")
                 val y = args.optNullableInt("y")
                 if (x == null || y == null) {
-                    LiveScreenTouchDispatcher.ActionResult(false, "Thiếu tọa độ (x, y)")
+                    LiveScreenTouchDispatcher.ActionResult(false, "Missing coordinates")
                 } else {
                     dispatcher.longPressNormalized(x, y, args.optLong("duration_ms", 650L))
                 }
@@ -217,7 +220,7 @@ internal class LiveScreenControlExecutor(
                 val x2 = args.optNullableInt("x2")
                 val y2 = args.optNullableInt("y2")
                 if (x1 == null || y1 == null || x2 == null || y2 == null) {
-                    LiveScreenTouchDispatcher.ActionResult(false, "Thiếu tọa độ (x1, y1, x2, y2)")
+                    LiveScreenTouchDispatcher.ActionResult(false, "Missing swipe coordinates")
                 } else {
                     dispatcher.swipeNormalized(x1, y1, x2, y2, args.optLong("duration_ms", 280L))
                 }
@@ -228,7 +231,7 @@ internal class LiveScreenControlExecutor(
                 val x2 = args.optNullableInt("x2")
                 val y2 = args.optNullableInt("y2")
                 if (x1 == null || y1 == null || x2 == null || y2 == null) {
-                    LiveScreenTouchDispatcher.ActionResult(false, "Thiếu tọa độ (x1, y1, x2, y2)")
+                    LiveScreenTouchDispatcher.ActionResult(false, "Missing swipe coordinates")
                 } else {
                     dispatcher.twoFingerSwipeNormalized(
                         x1, y1, x2, y2,
@@ -243,7 +246,7 @@ internal class LiveScreenControlExecutor(
                 val startDist = args.optNullableInt("start_distance")
                 val endDist = args.optNullableInt("end_distance")
                 if (cx == null || cy == null || startDist == null || endDist == null) {
-                    LiveScreenTouchDispatcher.ActionResult(false, "Thiếu tham số (cx, cy, start_distance, end_distance)")
+                    LiveScreenTouchDispatcher.ActionResult(false, "Missing pinch coordinates or distances")
                 } else {
                     dispatcher.pinchZoomNormalized(
                         cx, cy, startDist, endDist,
@@ -259,7 +262,7 @@ internal class LiveScreenControlExecutor(
             ScreenControlProtocol.TOOL_SYSTEM_ACTION -> dispatcher.performSystemAction(args.optString("action"))
             else -> {
                 trace("rejected unsupported_tool")
-                LiveScreenTouchDispatcher.ActionResult(false, "Lệnh không hỗ trợ")
+                LiveScreenTouchDispatcher.ActionResult(false, "unsupported_tool")
             }
         }
 

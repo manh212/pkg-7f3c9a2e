@@ -52,8 +52,10 @@ class LiveScreenControlUnitTest {
     fun declarationsUseTheCorrectProtocol() {
         val bidi = ScreenControlProtocol.bidiToolsJson().getJSONObject(0).getJSONArray("functionDeclarations")
         val duplex = ScreenControlProtocol.interactionsToolsJson()
-        val expected = setOf("open_app", "tap_screen", "long_press_screen", "swipe_screen",
+        val expected = setOf("tap_screen", "long_press_screen", "swipe_screen",
             "two_finger_swipe", "pinch_zoom", "type_text", "system_action")
+        assertEquals(expected, ScreenControlProtocol.names)
+        assertFalse("open_app" in ScreenControlProtocol.names)
         assertEquals(expected.size, bidi.length())
         assertEquals(expected.size, duplex.length())
         assertEquals(expected, (0 until bidi.length()).map { bidi.getJSONObject(it).getString("name") }.toSet())
@@ -70,15 +72,22 @@ class LiveScreenControlUnitTest {
     @Test fun nativeToolsAreOfferedOnlyForControlSessions() {
         for (enabled in listOf(true, false)) {
             val duplex = JSONObject(GeminiLiveDuplexScreenClient.createInteractionMessage(
-                "tiếng Việt", screenControlEnabled = enabled))
+                "Vietnamese", screenControlEnabled = enabled))
             val bidi = JSONObject(GeminiScreenDescriptionLiveClient.createSetupMessage(
-                "tiếng Việt", screenControlEnabled = enabled)).getJSONObject("setup")
+                "Vietnamese", screenControlEnabled = enabled)).getJSONObject("setup")
             assertEquals(enabled, duplex.has("tools"))
             assertEquals(enabled, bidi.has("tools"))
             if (enabled) {
+                val prompt = duplex.getString("system_instruction")
+                assertEquals(prompt, bidi.getJSONObject("systemInstruction")
+                    .getJSONArray("parts").getJSONObject(0).getString("text"))
+                assertTrue(prompt.contains("Vietnamese"))
+                assertTrue(prompt.all { it.code < 128 })
+                assertFalse(prompt.contains("open_app"))
+                assertFalse(duplex.getJSONArray("tools").toString().contains("app_name"))
                 val tools = duplex.getJSONArray("tools")
-                assertEquals(8, tools.length())
-                assertEquals(8, bidi.getJSONArray("tools").getJSONObject(0)
+                assertEquals(7, tools.length())
+                assertEquals(7, bidi.getJSONArray("tools").getJSONObject(0)
                     .getJSONArray("functionDeclarations").length())
                 assertEquals("function", tools.getJSONObject(0).getString("type"))
                 assertEquals("tap_screen", tools.getJSONObject(0).getString("name"))
@@ -86,6 +95,49 @@ class LiveScreenControlUnitTest {
                     .getJSONArray("required").let { listOf(it.getString(0), it.getString(1)) })
             }
         }
+    }
+
+    @Test fun duplexCountsEveryEventTypeWithoutRecordingPayloads() {
+        val lines = mutableListOf<String>()
+        val trace = ServerEventTrace("duplex", { true }) { lines.add(it) }
+        repeat(400) {
+            trace.duplex(JSONObject().put("event_type", "output.audio.append").put("data", "privateAudio"))
+        }
+        for (index in 1..6) {
+            trace.duplex(JSONObject().put("event_type", "future.event_$index").put("text", "privateText"))
+        }
+        trace.duplex(JSONObject().put("event_type", "function_call").put("call_id", "privateId")
+            .put("name", "privateName").put("arguments", JSONObject().put("text", "privateText")))
+        trace.duplex(JSONObject().put("event_type", "invalid\nprivateText"))
+        trace.duplex(JSONObject().put("event_type", "AIza" + "X".repeat(35)))
+        trace.duplex(JSONObject().put("name", "privateName"))
+        trace.finish()
+        trace.finish()
+        assertEquals(1, lines.count { it == "duplex total event=output.audio.append count=400" })
+        assertEquals(2, lines.count { it.contains("event=output.audio.append ") })
+        assertTrue("duplex total event=future.event_6 count=1" in lines)
+        assertTrue("duplex total event=function_call count=1" in lines)
+        assertTrue("duplex total event=<invalid> count=2" in lines)
+        assertTrue("duplex total event=<missing> count=1" in lines)
+        assertTrue(lines.none { "private" in it || "AIza" in it })
+    }
+
+    @Test fun bidiLogsTopLevelEventNamesOnlyWhenEnabled() {
+        val lines = mutableListOf<String>()
+        var debug = false
+        val trace = ServerEventTrace("bidi", { debug }) { lines.add(it) }
+        trace.bidi(JSONObject().put("ignored", true))
+        assertTrue(lines.isEmpty())
+        debug = true
+        trace.bidi(JSONObject().put("serverContent", JSONObject().put("privateText", "secret"))
+            .put("sessionResumptionUpdate", JSONObject().put("newHandle", "privateId")))
+        trace.bidi(JSONObject().put("serverContent", JSONObject()).put("futureEvent", 1))
+        trace.finish()
+        assertTrue("bidi total event=serverContent count=2" in lines)
+        assertTrue("bidi total event=sessionResumptionUpdate count=1" in lines)
+        assertTrue("bidi total event=futureEvent count=1" in lines)
+        assertTrue("bidi total event=toolCall count=0" in lines)
+        assertTrue(lines.none { "ignored" in it || "private" in it || "secret" in it })
     }
 
     @Test fun spokenTextCannotInvokeToolsEvenWhenItLooksLikeAFunction() {
@@ -131,10 +183,10 @@ class LiveScreenControlUnitTest {
 
     @Test fun duplexResultCarriesFailureAndCallId() {
         for (ok in listOf(false, true)) {
-            val payload = JSONObject(GeminiLiveDuplexScreenClient.toolResult("call42", "open_app", JSONObject().put("ok", ok)))
+            val payload = JSONObject(GeminiLiveDuplexScreenClient.toolResult("call42", "system_action", JSONObject().put("ok", ok)))
             assertEquals("function_result", payload.getString("event_type"))
             assertEquals("call42", payload.getString("call_id"))
-            assertEquals("open_app", payload.getString("name"))
+            assertEquals("system_action", payload.getString("name"))
             assertEquals(!ok, payload.getBoolean("is_error"))
             assertEquals(ok, payload.getJSONObject("result").getBoolean("ok"))
         }

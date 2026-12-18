@@ -382,7 +382,7 @@ class LiveScreenControlService : Service() {
         if (selectedModel == LiveScreenControlSettings.MODEL_DUPLEX) {
             val client = GeminiLiveDuplexScreenClient(
                 apiKey = apiKey,
-                outputLanguage = "tiếng Việt",
+                outputLanguage = "Vietnamese",
                 logger = logger,
                 listener = object : GeminiLiveDuplexScreenClient.Listener {
                     override fun onSetupComplete() = ready()
@@ -406,7 +406,7 @@ class LiveScreenControlService : Service() {
         } else {
             val client = GeminiScreenDescriptionLiveClient(
                 apiKey = apiKey,
-                outputLanguage = "tiếng Việt",
+                outputLanguage = "Vietnamese",
                 logger = logger,
                 listener = object : GeminiScreenDescriptionLiveClient.Listener {
                     override fun onSetupComplete() = ready()

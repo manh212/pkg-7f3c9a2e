@@ -1,6 +1,7 @@
 package com.oai.geminilivetranslate.network
 
 import com.google.android.accessibility.talkback.livescreencontrol.LiveControlTrace
+import com.google.android.accessibility.talkback.livescreencontrol.ServerEventTrace
 import android.os.SystemClock
 import com.oai.geminilivetranslate.core.ScreenControlProtocol
 import com.oai.geminilivetranslate.core.SessionLogger
@@ -52,6 +53,7 @@ class GeminiScreenDescriptionLiveClient(
         FAILED,
     }
 
+    private val serverEvents = if (screenControlEnabled) ServerEventTrace("bidi") else null
     private val explicitlyClosed = AtomicBoolean(false)
     private val terminalDelivered = AtomicBoolean(false)
     private val setupComplete = AtomicBoolean(false)
@@ -198,6 +200,7 @@ class GeminiScreenDescriptionLiveClient(
 
     fun close(graceful: Boolean = true) {
         if (!explicitlyClosed.compareAndSet(false, true)) return
+        serverEvents?.finish()
         terminalDelivered.set(true)
         connectionGeneration.incrementAndGet()
         setupComplete.set(false)
@@ -260,6 +263,7 @@ class GeminiScreenDescriptionLiveClient(
         runCatching parse@{
             if (!isCurrentConnection(generation)) return@parse
             val root = JSONObject(text)
+            serverEvents?.bidi(root)
             root.optJSONObject("error")?.let { errorObject ->
                 throw GeminiLiveClient.GeminiApiException(
                     errorObject.optInt("code", 0),

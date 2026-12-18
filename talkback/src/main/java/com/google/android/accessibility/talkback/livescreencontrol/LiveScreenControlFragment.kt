@@ -71,7 +71,7 @@ class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_screen_c
                     if (!LiveScreenControlService.hasPendingStart()) {
                         AlertDialog.Builder(requireContext())
                             .setTitle("Bắt đầu điều khiển điện thoại?")
-                            .setMessage("Meridian gửi toàn màn hình, micro và âm thanh ứng dụng được phép thu đến Google, kể cả khi đổi ứng dụng. AI có thể chạm, nhập chữ và mở ứng dụng theo lệnh. Phiên có thể tính phí. Dùng tai nghe, tránh nội dung riêng tư. Chọn Dừng trong thông báo để kết thúc.")
+                            .setMessage("Meridian gửi toàn màn hình, micro và âm thanh ứng dụng được phép thu đến Google, kể cả khi đổi ứng dụng. AI có thể chạm, vuốt, nhập chữ và điều hướng theo lệnh. Phiên có thể tính phí. Dùng tai nghe, tránh nội dung riêng tư. Chọn Dừng trong thông báo để kết thúc.")
                             .setNegativeButton(android.R.string.cancel, null)
                             .setPositiveButton("Bắt đầu") { _, _ -> LiveScreenControlActivity.startSession(ctx) }
                             .show()

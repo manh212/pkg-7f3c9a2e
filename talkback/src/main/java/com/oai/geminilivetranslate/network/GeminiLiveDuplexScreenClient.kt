@@ -1,6 +1,7 @@
 package com.oai.geminilivetranslate.network
 
 import com.google.android.accessibility.talkback.livescreencontrol.LiveControlTrace
+import com.google.android.accessibility.talkback.livescreencontrol.ServerEventTrace
 import android.os.SystemClock
 import com.oai.geminilivetranslate.core.ScreenControlProtocol
 import com.oai.geminilivetranslate.core.SessionLogger
@@ -55,6 +56,7 @@ class GeminiLiveDuplexScreenClient(
         FAILED,
     }
 
+    private val serverEvents = if (screenControlEnabled) ServerEventTrace("duplex") else null
     private val explicitlyClosed = AtomicBoolean(false)
     private val terminalDelivered = AtomicBoolean(false)
     private val setupComplete = AtomicBoolean(false)
@@ -122,6 +124,7 @@ class GeminiLiveDuplexScreenClient(
 
     fun close(graceful: Boolean = true) {
         if (!explicitlyClosed.compareAndSet(false, true)) return
+        serverEvents?.finish()
         setupComplete.set(false)
         stopLoops()
         val ws = activeWebSocket.getAndSet(null)
@@ -218,6 +221,7 @@ class GeminiLiveDuplexScreenClient(
             LiveControlTrace.event("duplex invalid_json")
             return
         }
+        serverEvents?.duplex(json)
         val eventType = json.optString("event_type")
         if (eventType.isBlank() && json.has("error")) {
             val errObj = json.optJSONObject("error")
@@ -303,15 +307,7 @@ class GeminiLiveDuplexScreenClient(
                 stopLoops()
                 deliverError(IllegalStateException(message))
             }
-            else -> {
-                val count = unknownEvents.incrementAndGet()
-                if (count <= 3 || count % 100L == 0L || json.has("call_id")) {
-                    LiveControlTrace.event(
-                        "duplex rx=unknown count=$count hasCallId=${json.has("call_id")} " +
-                            "hasArgs=${json.has("arguments")} hasName=${json.has("name")}"
-                    )
-                }
-            }
+            else -> unknownEvents.incrementAndGet()
         }
     }
 
