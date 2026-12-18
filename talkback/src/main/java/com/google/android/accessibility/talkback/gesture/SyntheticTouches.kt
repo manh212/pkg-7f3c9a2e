@@ -18,9 +18,11 @@ package com.google.android.accessibility.talkback.gesture
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.google.android.accessibility.talkback.TouchInteractionMonitor
 import com.google.android.accessibility.utils.FeatureSupport
 
 /**
@@ -54,7 +56,11 @@ object SyntheticTouches {
    * Returns whether SandFly can send touches that reach the app as they are: only where it
    * recognizes gestures itself, and so sees the touches and can hand them on.
    */
-  @JvmStatic fun isAvailable(): Boolean = FeatureSupport.supportGestureDetection()
+  @JvmStatic
+  fun isAvailable(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      FeatureSupport.supportGestureDetection() &&
+      TouchInteractionMonitor.isActive()
 
   /**
    * Sends [gesture], which lasts [durationMs], to the app under it, and runs [onEnd] when it ends

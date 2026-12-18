@@ -4658,6 +4658,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       menuManager.dismissAll();
     }
     if (extendedGesturesController != null) extendedGesturesController.stop();
+    stopTouchInteractionMonitor();
     if (floatingKeysController != null) floatingKeysController.stop();
     if (!isServiceActive()) {
       LogUtils.e(TAG, "Attempted to suspend while already suspended");
@@ -5681,8 +5682,11 @@ public class TalkBackService extends AccessibilityServiceCompat
     LogUtils.i(TAG, "Screen reader input handoff: %s (%s)", otherReader, competing);
   }
 
-  private void updateTouchInteractionMonitor() {
-    if (isServiceActive()
+  public void updateTouchInteractionMonitor() {
+    boolean extendedActive =
+        extendedGesturesController != null && extendedGesturesController.isActive();
+    if (extendedActive
+        && isServiceActive()
         && !yieldingToOtherScreenReader
         && !PauseController.isPaused()
         && Boolean.TRUE.equals(isTouchExplorationEnabled())) {
@@ -5972,17 +5976,24 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   private void updateExtendedGestures() {
     updateFloatingKeys();
-    if (prefs == null || gestureController == null) return;
+    if (prefs == null || gestureController == null) {
+      updateTouchInteractionMonitor();
+      return;
+    }
     if (extendedGesturesController == null) {
       if (!com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.isEnabled(prefs)
           && !TwoFingerRotationSettings.isEnabled(prefs)
           && !LatencyExperiments.Feature.FAST_DOUBLE_TAP.enabled()
-          && !EdgeGesture.hasAssignments(this, prefs)) return;
+          && !EdgeGesture.hasAssignments(this, prefs)) {
+        updateTouchInteractionMonitor();
+        return;
+      }
       extendedGesturesController =
           new com.google.android.accessibility.talkback.gesture.extended.ExtendedGesturesController(this);
     }
     extendedGesturesController.update(
         isServiceActive() && !PauseController.isPaused() && !yieldingToOtherScreenReader);
+    updateTouchInteractionMonitor();
   }
 
   public void updateFloatingKeys() {
@@ -6223,6 +6234,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (extendedGesturesController != null) {
       extendedGesturesController.stop();
     }
+    stopTouchInteractionMonitor();
     if (floatingKeysController != null) {
       floatingKeysController.stop();
     }
@@ -6358,6 +6370,7 @@ public class TalkBackService extends AccessibilityServiceCompat
           } else {
             extendedGesturesController.refreshEdges(
                 isServiceActive() && !PauseController.isPaused() && !yieldingToOtherScreenReader);
+            updateTouchInteractionMonitor();
           }
           return;
         }

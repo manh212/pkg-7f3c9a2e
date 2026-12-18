@@ -70,6 +70,10 @@ public final class ExtendedGesturesController {
         && backend != null && backend.performClick();
   }
 
+  public boolean isActive() {
+    return Build.VERSION.SDK_INT >= 33 && backend != null;
+  }
+
   public void stop() {
     if (Build.VERSION.SDK_INT >= 33 && backend != null) {
       backend.stop();
@@ -103,6 +107,7 @@ public final class ExtendedGesturesController {
           .putBoolean(LatencyExperiments.Feature.FAST_DOUBLE_TAP.key, false)
           .apply();
       Toast.makeText(service, R.string.fast_double_tap_failed, Toast.LENGTH_LONG).show();
+      service.updateTouchInteractionMonitor();
       return;
     }
     SharedPreferencesUtils.getSharedPreferences(service).edit()
@@ -111,5 +116,6 @@ public final class ExtendedGesturesController {
         .apply();
     Toast.makeText(service, rotationFailed ? R.string.two_finger_rotation_failed :
         R.string.extended_gestures_failed, Toast.LENGTH_LONG).show();
+    service.updateTouchInteractionMonitor();
   }
 }

@@ -55,6 +55,9 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
   private static final float LEVEL2_MIN_VELOCITY_DP_PER_SEC = 350f;
   private static final long LEVEL2_MAX_DURATION_MS = 180L;
 
+  /** Whether the monitor is currently registered on TouchInteractionController. */
+  private static volatile boolean active;
+
   /** Whether a touch is passed to the app, such as the hold of a double-tap and hold. */
   private static volatile boolean touchPassedToApp;
 
@@ -101,10 +104,12 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
   /** Starts listening for touch-interaction state changes. */
   public void start() {
     controller.registerCallback(Runnable::run, this);
+    active = true;
   }
 
   /** Stops listening and clears the passed-to-app state. */
   public void stop() {
+    active = false;
     try {
       controller.unregisterCallback(this);
     } catch (RuntimeException ignored) {
@@ -113,6 +118,11 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
     passingSyntheticTouch = false;
     touchPassedToApp = false;
     exploringTouch = false;
+  }
+
+  /** Returns whether this monitor is currently registered on TouchInteractionController. */
+  public static boolean isActive() {
+    return active;
   }
 
   public static int getLastTouchX() {
