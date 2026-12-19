@@ -50,6 +50,12 @@ of the accessibility node. When a compact caption is abbreviated, a single
 short accessible name may expand it. Icon-only actions need a functional name.
 Keep useful state on controls such as switches separate from the name.
 
+Check what follows the button as well. Move directly to the next action,
+input, or distinct section. Do not follow a button with a paragraph, a
+stack of captions, or a second focus stop explaining its purpose. Give
+necessary status changes their own semantics. Keep help in a separate
+help screen when it is needed.
+
 For each new or changed screen, test the expected Vietnamese names and order
 on actual accessibility nodes. Verify the number of actionable stops, check
 the result of one activation, and check focus after Back or dismissal. Use

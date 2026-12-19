@@ -5,6 +5,7 @@ import xml.etree.ElementTree as ET
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 RESOURCES = Path(__file__).resolve().parents[2] / "talkback" / "src"
+BUTTONS = {"Button", "ImageButton", "MaterialButton", "AppCompatButton", "AppCompatImageButton"}
 COMPACT_NAMES = {
     "notify_screen": ("Màn hình", "Quay màn hình"),
     "notify_camera": ("Video", "Quay video"),
@@ -100,7 +101,66 @@ def label_errors(layout, attrs):
         yield "role or gesture instruction in the name"
 
 
+def trailing_descriptions(root):
+    for parent in root.iter():
+        action = None
+        for view in parent:
+            kind = view.tag.split(".")[-1]
+            if kind in BUTTONS:
+                attrs = attributes(view)
+                action = attrs.get("id") or attrs.get("text") or kind
+                continue
+            if not action or kind in {"Space", "View"}:
+                continue
+            candidate = view
+            while len(candidate) and candidate.tag.split(".")[-1] in {
+                    "LinearLayout", "FrameLayout", "ConstraintLayout"}:
+                candidate = candidate[0]
+            attrs = attributes(candidate)
+            if candidate.tag.split(".")[-1] in {"TextView", "AppCompatTextView", "MaterialTextView"}:
+                if (attrs.get("accessibilityHeading") != "true" and not attrs.get("labelFor")
+                        and attrs.get("clickable") != "true"
+                        and attrs.get("accessibilityLiveRegion") not in {"polite", "assertive"}):
+                    yield (action, attrs.get("id") or attrs.get("text") or "text row")
+                    continue
+            action = None
+
+
 class ButtonLabelTest(unittest.TestCase):
+    def test_rejects_paragraphs_after_a_button_even_when_its_name_is_correct(self):
+        root = ET.fromstring("""
+            <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">
+                <Button android:text="Gửi tin nhắn"/>
+                <TextView android:text="Nút này dùng để gửi tin nhắn tới người nhận."/>
+                <Space/>
+                <TextView android:text="Chạm hai lần để gửi tin nhắn."/>
+                <Button android:text="Hủy"/>
+                <LinearLayout>
+                    <TextView android:text="Bấm vào đây nếu bạn muốn hủy thao tác."/>
+                </LinearLayout>
+            </LinearLayout>
+        """)
+        self.assertEqual(["Gửi tin nhắn", "Gửi tin nhắn", "Hủy"],
+                         [action for action, _ in trailing_descriptions(root)])
+
+    def test_accepts_neighboring_actions_and_a_new_section(self):
+        root = ET.fromstring("""
+            <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">
+                <Button android:text="Gửi tin nhắn"/>
+                <Button android:text="Hủy"/>
+                <TextView android:accessibilityHeading="true" android:text="Tin nhắn đã gửi"/>
+                <TextView android:text="Hẹn gặp lại"/>
+            </LinearLayout>
+        """)
+        self.assertEqual([], list(trailing_descriptions(root)))
+
+    def test_action_rows_have_no_trailing_explanatory_text(self):
+        layouts = sorted(RESOURCES.glob("*/res/layout*/*.xml"))
+        self.assertTrue(layouts)
+        for path in layouts:
+            with self.subTest(layout=str(path)):
+                self.assertEqual([], list(trailing_descriptions(ET.parse(path).getroot())))
+
     def test_rejects_extra_instructions_and_repeated_names(self):
         for attrs in (
             {},
@@ -120,7 +180,7 @@ class ButtonLabelTest(unittest.TestCase):
         strings = vietnamese_strings()
         for path in layouts:
             for view in ET.parse(path).iter():
-                if view.tag.split(".")[-1] not in {"Button", "ImageButton", "MaterialButton", "AppCompatButton"}:
+                if view.tag.split(".")[-1] not in BUTTONS:
                     continue
                 attrs = attributes(view)
                 with self.subTest(layout=str(path), control=attrs.get("id")):

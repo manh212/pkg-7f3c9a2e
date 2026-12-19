@@ -51,6 +51,7 @@ For host settings, check the XML, fragment behavior and TalkBackPreferenceFilter
 | [1 · ID] | [Functional name] | [Button, switch, heading, slider or other role. Include value if relevant.] | [Action → observable change] | [Target] | [Exact words, or none] |
 
 - [ ] Each interactive element has a functional name. An icon-only control uses the action name, such as “Gửi tin nhắn”.
+- [ ] Swipe once past the button. The next stop is the expected control or section. No explanatory text rows follow the button. Include a failing example with extra rows in the regression test.
 - [ ] The label omits repeated role, state and instructions. Expose the actual role and state through Android accessibility semantics.
 - [ ] A row with a switch has a single intentional action path. One activation changes the setting once. Review separately actionable children individually.
 - [ ] A necessary message is brief, occurs once and avoids interrupting current speech. If normal focus feedback conveys the result, omit the extra announcement.
