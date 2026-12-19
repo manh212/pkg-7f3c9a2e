@@ -48,16 +48,28 @@ internal class SentScreenFrame(
         return dark * 100 >= samples.size * 98
     }
 
-    fun changeFrom(before: SentScreenFrame): String {
-        if (display != before.display || samples.isEmpty() || samples.size != before.samples.size) return "unknown"
+    fun changedPixels(before: SentScreenFrame, ignoreTopRows: Int = 0): Int {
+        if (display != before.display || samples.isEmpty() || samples.size != before.samples.size) return -1
+        val side = kotlin.math.sqrt(samples.size.toDouble()).roundToInt()
+        val startIdx = if (ignoreTopRows > 0 && side * side == samples.size) {
+            (ignoreTopRows * side).coerceAtMost(samples.size)
+        } else {
+            0
+        }
         var changed = 0
-        for (index in samples.indices) {
+        for (index in startIdx until samples.size) {
             val a = samples[index]
             val b = before.samples[index]
             if (kotlin.math.abs((a and 255) - (b and 255)) > 24 ||
                 kotlin.math.abs(((a shr 8) and 255) - ((b shr 8) and 255)) > 24 ||
                 kotlin.math.abs(((a shr 16) and 255) - ((b shr 16) and 255)) > 24) changed++
         }
+        return changed
+    }
+
+    fun changeFrom(before: SentScreenFrame): String {
+        val changed = changedPixels(before, ignoreTopRows = 0)
+        if (changed < 0) return "unknown"
         return when {
             changed == 0 -> "no_change_detected"
             changed * 100 < samples.size -> "small_change"
@@ -525,7 +537,7 @@ class ScreenFrameCapture(
         private const val MAX_LONG_EDGE = 1080
         private const val FRAME_INTERVAL_MS = 450L
         private const val RETRY_INTERVAL_MS = 200L
-        private const val FORCE_REPLAY_MIN_GAP_MS = 350L
+        private const val FORCE_REPLAY_MIN_GAP_MS = 250L
         private const val MAX_FRAME_BYTES = 512 * 1024
         private const val FIRST_FRAMES_FULL_TRACE = 10L
         private const val PERIODIC_TRACE_INTERVAL = 30L

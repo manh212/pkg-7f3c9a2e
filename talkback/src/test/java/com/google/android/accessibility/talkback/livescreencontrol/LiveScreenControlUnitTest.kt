@@ -69,7 +69,7 @@ class LiveScreenControlUnitTest {
             val props = schema.getJSONObject("properties")
             for (key in props.keys()) {
                 val field = props.getJSONObject(key)
-                assertTrue(field.getString("type") in setOf("STRING", "INTEGER"))
+                assertTrue(field.getString("type") in setOf("STRING", "INTEGER", "BOOLEAN"))
                 val description = field.getString("description")
                 assertTrue(description.isNotBlank())
                 when (key) {
@@ -89,20 +89,20 @@ class LiveScreenControlUnitTest {
             val prompt = setup.getJSONObject("systemInstruction")
                 .getJSONArray("parts").getJSONObject(0).getString("text")
             assertTrue(prompt.contains("Vietnamese"))
-            assertTrue(prompt.all { it.code < 128 })
+            assertTrue(prompt.contains("người khiếm thị"))
             assertFalse(prompt.contains("open_app"))
             assertEquals(enabled, prompt.contains("tap_screen"))
             if (enabled) {
-                assertTrue(prompt.contains("100 units"))
-                assertTrue(prompt.contains("SINGLE MOST RECENT video frame"))
-                assertTrue(prompt.contains("while calling the first tool"))
+                assertTrue(prompt.contains("100 đơn vị"))
+                assertTrue(prompt.contains("khung hình MỚI NHẤT"))
+                assertTrue(prompt.contains("TUYỆT ĐỐI KHÔNG bảo người dùng tự chạm"))
                 assertTrue(prompt.contains("nearby_centers"))
                 assertTrue(prompt.contains("MISS x,y"))
                 assertTrue(prompt.contains("screen_blank_or_protected"))
                 assertTrue(prompt.contains("repeat_miss_count"))
-                assertTrue(prompt.contains("NEVER call any action tool on your own"))
+                assertTrue(prompt.contains("KHÔNG BAO GIỜ tự ý gọi công cụ"))
                 assertTrue(prompt.contains("[INTERNAL_OCR_MAP]"))
-                assertTrue(prompt.contains("NEVER mention OCR"))
+                assertTrue(prompt.contains("TUYỆT ĐỐI KHÔNG nhắc tới OCR"))
                 val tools = setup.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations")
                 assertFalse(tools.toString().contains("app_name"))
                 assertEquals(7, tools.length())
@@ -120,9 +120,9 @@ class LiveScreenControlUnitTest {
             val proactivity = setup.getJSONObject("proactivity")
             assertTrue(proactivity.getBoolean("proactiveVideo"))
             val prompt = setup.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
-            assertTrue(prompt.contains("Describe the first screen"))
-            assertTrue(prompt.contains("Automatically announce each meaningful screen change"))
-            assertTrue(prompt.contains("Do not repeat unchanged content"))
+            assertTrue(prompt.contains("Đọc ngay màn hình đầu tiên"))
+            assertTrue(prompt.contains("Tự động báo ngắn gọn mỗi khi màn hình có thay đổi đáng kể"))
+            assertTrue(prompt.contains("không lặp lại nội dung chưa đổi"))
             assertTrue(proactivity.getBoolean("proactiveAudio"))
             assertTrue(GeminiScreenDescriptionLiveClient.streamsContinuously(true, requested))
             assertEquals(requested, GeminiScreenDescriptionLiveClient.streamsContinuously(false, requested))
@@ -513,11 +513,21 @@ class LiveScreenControlUnitTest {
         gate.onTurnComplete(5_600L)
         assertTrue(gate.canExecuteTool("tap_screen", tap, 6_000L))
 
-        // Successful tap followed by turnComplete disarms the gate.
+        // Successful tap within a multi-step command keeps a bounded chain window open,
+        // then disarms once the chain window expires or maxChainSteps is reached.
         gate.onToolDispatched()
         gate.onToolFinished(allowFollowUp = false, now = 6_500L)
         gate.onTurnComplete(6_600L)
-        assertFalse(gate.canExecuteTool("tap_screen", tap, 7_000L))
+        assertTrue(gate.canExecuteTool("tap_screen", tap, 7_000L))
+        // After chainWindowMs expires, turnComplete disarms the gate.
+        gate.onTurnComplete(18_000L)
+        assertFalse(gate.canExecuteTool("tap_screen", tap, 18_100L))
+
+        // Barge-in interruption does not wipe out an active user command.
+        gate.onUserSpeech(20_000L)
+        gate.onToolDispatched()
+        gate.onInterrupted()
+        assertTrue(gate.canExecuteTool("tap_screen", tap, 20_500L))
     }
 
     @Test fun silentOcrFormatsNormalizedCoordinatesAndClientContentSilently() {
@@ -570,5 +580,50 @@ class LiveScreenControlUnitTest {
         )
         assertFalse(backNoChange.getString("message").contains("MISS"))
         assertFalse(backNoChange.getString("message").contains("Touch delivered"))
+    }
+
+    @Test fun statusBarChangesAreIgnoredByBodyChangeCountAndOcrSimilarity() {
+        val beforePixels = IntArray(64 * 64) { 0xFF101010.toInt() }
+        val statusBarTick = beforePixels.copyOf().apply {
+            for (i in 0 until 64 * 2) this[i] = 0xFFFFFFFF.toInt()
+        }
+        val before = SentScreenFrame(1, 1, 100, beforePixels)
+        val after = SentScreenFrame(2, 1, 200, statusBarTick)
+        assertEquals(0, after.changedPixels(before, ignoreTopRows = 3))
+
+        val prevOcr = listOf(SilentOcrTarget("IBITLIFE", 500, 100), SilentOcrTarget("Age", 500, 800))
+        val noisyOcr = listOf(SilentOcrTarget("IBITLIEE", 504, 102), SilentOcrTarget("Age", 502, 801))
+        assertTrue(isSimilarOcrTargetList(prevOcr, noisyOcr))
+
+        val boxes = listOf(
+            RawOcrBox("x", 900, 150, 950, 190, 28),
+            RawOcrBox("|", 10, 10, 20, 40, 90),
+            RawOcrBox("Play", 400, 500, 600, 600, 75),
+        )
+        val targets = convertOcrBoxesToTargets(boxes, bitmapW = 1000, bitmapH = 1000)
+        assertEquals(listOf("x", "Play"), targets.map { it.text })
+    }
+
+    @Test fun labelMatchingSupportsVietnameseDiacriticsAndCommonAliases() {
+        assertTrue(LiveScreenTouchDispatcher.labelsMatch("Play Store", "CH Play"))
+        assertTrue(LiveScreenTouchDispatcher.labelsMatch("Cài đặt", "Install"))
+        assertTrue(LiveScreenTouchDispatcher.labelsMatch("Tìm kiếm", "Search"))
+        assertTrue(LiveScreenTouchDispatcher.labelsMatch("Xóa", "Xóa truy vấn"))
+        assertFalse(LiveScreenTouchDispatcher.labelsMatch("CH Play", "Claude"))
+        assertFalse(LiveScreenTouchDispatcher.labelsMatch("Xóa", "Tìm kiếm bằng giọng nói"))
+    }
+
+    @Test fun typeTextSupportsSubmitAndSystemActionSupportsEnter() {
+        val decls = ScreenControlProtocol.bidiToolsJson().getJSONObject(0).getJSONArray("functionDeclarations")
+        val byName = (0 until decls.length()).associate {
+            val obj = decls.getJSONObject(it)
+            obj.getString("name") to obj
+        }
+        val typeProps = byName.getValue("type_text").getJSONObject("parameters").getJSONObject("properties")
+        assertEquals("BOOLEAN", typeProps.getJSONObject("submit").getString("type"))
+        val actionEnum = byName.getValue("system_action").getJSONObject("parameters")
+            .getJSONObject("properties").getJSONObject("action").getJSONArray("enum")
+        val actions = (0 until actionEnum.length()).map { actionEnum.getString(it) }
+        assertTrue("enter" in actions)
     }
 }

@@ -63,7 +63,8 @@ class GeminiScreenDescriptionLiveClient(
     private val latestResumptionHandle = AtomicReference<String?>(null)
     private val goAwayRequested = AtomicBoolean(false)
     private val reconnecting = AtomicBoolean(false)
-    private val recoveredOnce = AtomicBoolean(false)
+    private val consecutiveRecoveries = java.util.concurrent.atomic.AtomicInteger(0)
+    @Volatile private var currentUsedResumption = false
     private val connectionGeneration = AtomicLong(0L)
     private val serverFrames = AtomicLong(0L)
     private val droppedByBackpressure = AtomicLong(0L)
@@ -87,6 +88,7 @@ class GeminiScreenDescriptionLiveClient(
     private fun openConnection(resumptionHandle: String?, reason: String) {
         if (explicitlyClosed.get()) return
         val generation = connectionGeneration.incrementAndGet()
+        currentUsedResumption = !resumptionHandle.isNullOrBlank()
         setupComplete.set(false)
         turnInFlight.set(false)
 
@@ -146,6 +148,7 @@ class GeminiScreenDescriptionLiveClient(
                         return
                     }
                     LiveControlTrace.event("bidi socket_closed code=$code ready=$wasReady")
+                    if (!wasReady && currentUsedResumption && recoverWithoutResumption("close_$code")) return
                     if (wasReady && recoverableClose(code) && recoverConnection()) return
                     if (terminalDelivered.compareAndSet(false, true)) {
                         listener.onClosed("$code: $reason")
@@ -161,6 +164,7 @@ class GeminiScreenDescriptionLiveClient(
                         reconnectFromGoAway("failure-after-goaway")
                         return
                     }
+                    if (!wasReady && currentUsedResumption && recoverWithoutResumption("failure_${t.javaClass.simpleName}")) return
                     if (wasReady && response == null && t is java.io.IOException && recoverConnection()) return
                     val error = if (response != null) {
                         GeminiLiveClient.GeminiApiException(
@@ -182,12 +186,23 @@ class GeminiScreenDescriptionLiveClient(
     }
 
     private fun recoverConnection(): Boolean {
-        if (!screenControlEnabled || explicitlyClosed.get() || terminalDelivered.get() ||
-            !recoveredOnce.compareAndSet(false, true)) return false
+        if (!screenControlEnabled || explicitlyClosed.get() || terminalDelivered.get()) return false
+        val attempt = consecutiveRecoveries.incrementAndGet()
+        if (attempt > MAX_CONSECUTIVE_RECOVERIES) return false
         listener.onDisconnect()
         val handle = latestResumptionHandle.getAndSet(null)
-        LiveControlTrace.event("bidi reconnect attempt=1 resumable=${handle != null}")
+        LiveControlTrace.event("bidi reconnect attempt=$attempt resumable=${handle != null}")
         openConnection(handle, "unexpected-close")
+        return true
+    }
+
+    private fun recoverWithoutResumption(detail: String): Boolean {
+        if (!screenControlEnabled || explicitlyClosed.get() || terminalDelivered.get()) return false
+        val attempt = consecutiveRecoveries.incrementAndGet()
+        if (attempt > MAX_CONSECUTIVE_RECOVERIES) return false
+        latestResumptionHandle.set(null)
+        LiveControlTrace.event("bidi reconnect attempt=$attempt fallback=fresh_session detail=$detail")
+        openConnection(resumptionHandle = null, reason = "resumption-rejected")
         return true
     }
 
@@ -319,6 +334,7 @@ class GeminiScreenDescriptionLiveClient(
                 setupComplete.set(true)
                 turnInFlight.set(false)
                 reconnecting.set(false)
+                consecutiveRecoveries.set(0)
                 listener.onSetupComplete()
                 return@parse
             }
@@ -425,6 +441,7 @@ class GeminiScreenDescriptionLiveClient(
         private const val TAG = "LiveScreenBidi"
         private const val HOST = "generativelanguage.googleapis.com"
         private const val MIN_VIDEO_INTERVAL_MS = 350L
+        private const val MAX_CONSECUTIVE_RECOVERIES = 2
         private const val DEFAULT_MAX_QUEUED_WIRE_BYTES = 1024L * 1024L
         private const val MIN_QUEUED_WIRE_BYTES = 64L * 1024L
 

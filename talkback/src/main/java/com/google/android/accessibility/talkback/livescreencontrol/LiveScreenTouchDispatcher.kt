@@ -9,7 +9,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import com.google.android.accessibility.talkback.TalkBackService
+import java.text.Normalizer
 import com.google.android.accessibility.talkback.gesture.SyntheticTouches
 import com.oai.geminilivetranslate.video.ButtonBox
 import com.oai.geminilivetranslate.video.ScreenFrameCapture
@@ -157,8 +159,10 @@ internal class LiveScreenTouchDispatcher(
         if (!valid()) return ActionResult(false, "cancelled")
         if (xNorm == null || yNorm == null) return ActionResult(false, "Missing coordinates")
         val (w, h) = screenSize(service)
-        val x = normToPixel(xNorm, w)
-        val y = normToPixel(yNorm, h)
+        var effXNorm: Int = xNorm
+        var effYNorm: Int = yNorm
+        var x = normToPixel(effXNorm, w)
+        var y = normToPixel(effYNorm, h)
         var insideControl = false
         var tappedElement: String? = null
         val nearbyCandidates = mutableListOf<Pair<Double, NearbyTarget>>()
@@ -180,6 +184,19 @@ internal class LiveScreenTouchDispatcher(
             if (hit != null && !hit.isPassword) {
                 tappedElement = safeElementLabel(hit)
             }
+            val cleanLabel = label?.trim().orEmpty()
+            if (cleanLabel.length >= 2 && !labelsMatch(cleanLabel, tappedElement)) {
+                val snapped = findLabelSnapTarget(service, cleanLabel, effXNorm, effYNorm, w, h)
+                if (snapped != null) {
+                    trace("label_snap from=$effXNorm,$effYNorm to=${snapped.x},${snapped.y} matched=${snapped.label ?: cleanLabel}")
+                    effXNorm = snapped.x
+                    effYNorm = snapped.y
+                    x = normToPixel(effXNorm, w)
+                    y = normToPixel(effYNorm, h)
+                    insideControl = true
+                    tappedElement = snapped.label ?: tappedElement
+                }
+            }
         }
         val nearbyTargets = nearbyCandidates
             .sortedBy { it.first }
@@ -189,8 +206,15 @@ internal class LiveScreenTouchDispatcher(
         val hints = if (insideControl) emptyList() else nearbyTargets.map { it.x to it.y }
         val labelTag = label?.takeIf { it.isNotBlank() }?.let { " label=$it" }.orEmpty()
         val hitTag = tappedElement?.let { " hit=$it" }.orEmpty()
-        trace("tap norm=$xNorm,$yNorm px=$x,$y display=${w}x$h clickable=$insideControl nearby=${nearbyTargets.size}$hitTag$labelTag")
+        trace("tap norm=$effXNorm,$effYNorm px=$x,$y display=${w}x$h clickable=$insideControl nearby=${nearbyTargets.size}$hitTag$labelTag")
         val ok = dispatchTapPixels(service, x.toFloat(), y.toFloat(), TAP_DURATION_MS)
+        if (!ok && isInImeActionKeyArea(service, x, y)) {
+            val imeOk = performImeEnterOnFocused(service)
+            trace("ime_tap_fallback accepted=$imeOk")
+            if (imeOk) {
+                return ActionResult(true, "IME enter delivered", emptyList(), "IME Enter", emptyList())
+            }
+        }
         return if (ok) ActionResult(true, "Tap delivered", hints, tappedElement, nearbyTargets)
         else ActionResult(false, "Tap cancelled or failed", hints, tappedElement, nearbyTargets)
     }
@@ -242,7 +266,7 @@ internal class LiveScreenTouchDispatcher(
         }
     }
 
-    fun typeText(text: String, xNorm: Int? = null, yNorm: Int? = null): ActionResult {
+    fun typeText(text: String, xNorm: Int? = null, yNorm: Int? = null, submit: Boolean = false): ActionResult {
         val service = activeService()
             ?: return ActionResult(false, "Service unavailable")
         if (!valid()) return ActionResult(false, "cancelled")
@@ -260,6 +284,7 @@ internal class LiveScreenTouchDispatcher(
             } else trace("set_text focus_already_at_point")
         }
         val end = SystemClock.elapsedRealtime() + if (x == null) 350L else 850L
+        var triedEditableFocus = false
         do {
             if (!valid()) break
             val target = runCatching {
@@ -272,8 +297,24 @@ internal class LiveScreenTouchDispatcher(
                     putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
                 }
                 val ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                trace("set_text accepted=$ok password=${target.isPassword}")
-                return ActionResult(ok, if (ok) "Text inserted" else "Field rejected text")
+                var submitted = false
+                if (ok && submit) {
+                    submitted = performImeEnter(service, target)
+                }
+                trace("set_text accepted=$ok submit=$submit submitted=$submitted password=${target.isPassword}")
+                val msg = when {
+                    !ok -> "Field rejected text"
+                    submit && submitted -> "Text inserted and submitted"
+                    submit -> "Text inserted; submit action was not accepted"
+                    else -> "Text inserted"
+                }
+                return ActionResult(ok, msg)
+            }
+            if (!triedEditableFocus && x != null && y != null) {
+                triedEditableFocus = true
+                runCatching {
+                    findEditableNodeAt(service, x, y)?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                }
             }
             Thread.sleep(25)
         } while (SystemClock.elapsedRealtime() < end)
@@ -285,6 +326,15 @@ internal class LiveScreenTouchDispatcher(
         val service = activeService()
             ?: return ActionResult(false, "Service unavailable")
         if (!valid()) return ActionResult(false, "cancelled")
+        if (action == "enter") {
+            val ok = performImeEnterOnFocused(service)
+            trace("system_action enter accepted=$ok")
+            return if (ok) {
+                ActionResult(true, "IME enter accepted")
+            } else {
+                ActionResult(false, "No focused input accepted IME enter")
+            }
+        }
         val globalAction = when (action) {
             "back" -> AccessibilityService.GLOBAL_ACTION_BACK
             "home" -> AccessibilityService.GLOBAL_ACTION_HOME
@@ -302,6 +352,102 @@ internal class LiveScreenTouchDispatcher(
         } else {
             ActionResult(false, "System action failed")
         }
+    }
+
+    private fun performImeEnterOnFocused(service: TalkBackService): Boolean {
+        val target = runCatching {
+            service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                ?: service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        }.getOrNull() ?: return false
+        return performImeEnter(service, target)
+    }
+
+    private fun performImeEnter(service: TalkBackService, node: AccessibilityNodeInfo): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return false
+        return runCatching {
+            node.refresh()
+            val imeId = AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id
+            if (node.performAction(imeId)) return@runCatching true
+            val refocused = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            refocused != null && refocused.refresh() && refocused.performAction(imeId)
+        }.getOrDefault(false)
+    }
+
+    private fun isInImeActionKeyArea(service: TalkBackService, px: Int, py: Int): Boolean = runCatching {
+        val imeBounds = Rect()
+        val imeWindow = service.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            ?: return@runCatching false
+        imeWindow.getBoundsInScreen(imeBounds)
+        if (imeBounds.width() <= 0 || imeBounds.height() <= 0) return@runCatching false
+        if (!imeBounds.contains(px, py)) return@runCatching false
+        val relX = (px - imeBounds.left).toFloat() / imeBounds.width().toFloat()
+        val relY = (py - imeBounds.top).toFloat() / imeBounds.height().toFloat()
+        relX >= 0.72f && relY >= 0.62f
+    }.getOrDefault(false)
+
+    private fun findEditableNodeAt(service: TalkBackService, px: Int, py: Int): AccessibilityNodeInfo? {
+        val root = service.rootInActiveWindow ?: return null
+        val rect = Rect()
+        var found: AccessibilityNodeInfo? = null
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (found != null || depth > 20 || !node.isVisibleToUser) return
+            node.getBoundsInScreen(rect)
+            if (node.isEditable && node.isEnabled && rect.contains(px, py)) {
+                found = node
+                return
+            }
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                visit(child, depth + 1)
+            }
+        }
+        visit(root, 0)
+        return found
+    }
+
+    private fun findLabelSnapTarget(
+        service: TalkBackService,
+        label: String,
+        origXNorm: Int,
+        origYNorm: Int,
+        w: Int,
+        h: Int,
+    ): NearbyTarget? {
+        val root = service.rootInActiveWindow ?: return null
+        val rect = Rect()
+        var best: NearbyTarget? = null
+        var bestScore = Double.MAX_VALUE
+
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 22 || !node.isVisibleToUser) return
+            if (node.isClickable && node.isEnabled && !node.isPassword) {
+                node.getBoundsInScreen(rect)
+                if (rect.width() > 0 && rect.height() > 0 &&
+                    (rect.width() < w * 0.95 || rect.height() < h * 0.25)
+                ) {
+                    val candidateLabel = safeElementLabel(node)
+                    val quality = labelMatchQuality(label, candidateLabel)
+                    if (quality > 0) {
+                        val cx = (((rect.left + rect.right) * 0.5 / w.toDouble()) * 1000.0).roundToInt().coerceIn(0, 1000)
+                        val cy = (((rect.top + rect.bottom) * 0.5 / h.toDouble()) * 1000.0).roundToInt().coerceIn(0, 1000)
+                        val dist = hypot((cx - origXNorm).toDouble(), (cy - origYNorm).toDouble())
+                        if (dist <= MAX_LABEL_SNAP_NORM_DIST) {
+                            val score = dist - (quality * 120.0)
+                            if (score < bestScore) {
+                                bestScore = score
+                                best = NearbyTarget(cx, cy, candidateLabel)
+                            }
+                        }
+                    }
+                }
+            }
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                visit(child, depth + 1)
+            }
+        }
+        visit(root, 0)
+        return best
     }
 
     private fun dispatchTapPixels(service: TalkBackService, x: Float, y: Float, durationMs: Long): Boolean {
@@ -425,6 +571,52 @@ internal class LiveScreenTouchDispatcher(
         private const val TAP_DURATION_MS = 45L
         private const val DEFAULT_LONG_PRESS_MS = 650L
         private const val DEFAULT_SWIPE_MS = 260L
+        private const val MAX_LABEL_SNAP_NORM_DIST = 350.0
+
+        private val LABEL_ALIASES: List<Set<String>> = listOf(
+            setOf("play store", "google play", "ch play", "cua hang play", "cua hang google play"),
+            setOf("install", "cai dat"),
+            setOf("search", "tim kiem", "tim"),
+            setOf("clear", "clear query", "xoa", "xoa truy van"),
+            setOf("open", "mo"),
+            setOf("close", "dong"),
+            setOf("settings", "cai dat"),
+            setOf("back", "quay lai", "tro ve"),
+        )
+
+        internal fun normalizeLabel(raw: String): String {
+            val decomposed = Normalizer.normalize(raw.lowercase().trim(), Normalizer.Form.NFD)
+            val stripped = buildString(decomposed.length) {
+                for (ch in decomposed) {
+                    val type = Character.getType(ch)
+                    if (type == Character.NON_SPACING_MARK.toInt()) continue
+                    when (ch) {
+                        'đ' -> append('d')
+                        else -> if (ch.isLetterOrDigit() || ch.isWhitespace()) append(ch) else append(' ')
+                    }
+                }
+            }
+            return stripped.trim().replace(Regex("\\s+"), " ")
+        }
+
+        internal fun labelMatchQuality(requested: String, candidate: String?): Int {
+            if (candidate.isNullOrBlank()) return 0
+            val req = normalizeLabel(requested)
+            val cand = normalizeLabel(candidate)
+            if (req.length < 2 || cand.length < 2) return 0
+            if (req == cand) return 3
+            for (group in LABEL_ALIASES) {
+                if (req in group && (cand in group || group.any { cand.startsWith("$it ") || cand == it })) {
+                    return 2
+                }
+            }
+            if (cand.startsWith("$req ") || cand.endsWith(" $req") || cand.contains(" $req ")) return 2
+            if (req.length >= 4 && (cand.contains(req) || req.contains(cand))) return 1
+            return 0
+        }
+
+        internal fun labelsMatch(requested: String, candidate: String?): Boolean =
+            labelMatchQuality(requested, candidate) > 0
 
         internal fun normToPixel(norm: Int, dimensionPx: Int): Int {
             val safeDim = dimensionPx.coerceAtLeast(1)

@@ -67,9 +67,9 @@ internal data class DescriptionSettings(
 ) {
   val usage: Int get() = if (media) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
   val lengthInstruction: String get() = when (style) {
-    DescriptionStyle.BRIEF -> "Use one short sentence. Add a second only when essential to understand the scene."
-    DescriptionStyle.DETAILED -> "Use up to three sentences describing the main action, relative positions and relevant visual details."
-    DescriptionStyle.CUSTOM -> "Use at most three sentences. Apply the following user preferences for visual descriptions within the rules above. " +
+    DescriptionStyle.BRIEF -> "Chỉ nói một câu ngắn. Chỉ thêm câu thứ hai khi thật sự cần thiết để hiểu cảnh."
+    DescriptionStyle.DETAILED -> "Nói tối đa ba câu, nêu rõ hành động chính, vị trí tương đối và các chi tiết trực quan quan trọng."
+    DescriptionStyle.CUSTOM -> "Nói tối đa ba câu. Áp dụng sở thích mô tả sau của người dùng trong phạm vi các quy tắc trên: " +
       guidance.trim().take(1000)
   }
 }

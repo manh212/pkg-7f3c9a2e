@@ -39,6 +39,7 @@ import com.google.android.accessibility.talkback.recognition.LiveRecognition
 import com.google.android.accessibility.talkback.recognition.ScreenAssistant
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.oai.geminilivetranslate.audio.StreamingPcmPlayer
+import com.oai.geminilivetranslate.core.ScreenControlProtocol
 import com.oai.geminilivetranslate.core.SessionLogger
 import com.oai.geminilivetranslate.network.GeminiScreenDescriptionLiveClient
 import com.oai.geminilivetranslate.video.ButtonBox
@@ -441,7 +442,8 @@ class LiveScreenControlService : Service() {
                 commandGate.onToolDispatched()
                 executor.executeToolCallAsync(number, callId, name, args) { result ->
                     val allowFollowUp = !result.optBoolean("ok", true) ||
-                        result.optString("visual_change") in setOf("no_change_detected", "no_fresh_frame")
+                        result.optString("visual_change") in setOf("no_change_detected", "no_fresh_frame") ||
+                        name == ScreenControlProtocol.TOOL_TYPE_TEXT
                     commandGate.onToolFinished(allowFollowUp, SystemClock.elapsedRealtime())
                     if (!stopping.get() && online) {
                         val status = bidiClient?.sendToolResponse(callId, name, result)?.name ?: "OFFLINE"
@@ -455,7 +457,7 @@ class LiveScreenControlService : Service() {
         }
         val handleInterrupted = {
             stats.summary("interrupted")
-            commandGate.reset()
+            commandGate.onInterrupted()
             controlExecutor?.cancelPending("interrupted")
             outputPlayer?.flush()
             Unit

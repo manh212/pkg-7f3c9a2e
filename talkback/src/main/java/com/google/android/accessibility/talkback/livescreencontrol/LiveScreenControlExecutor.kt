@@ -329,14 +329,32 @@ internal class LiveScreenControlExecutor(
                         val dispatcher = LiveScreenTouchDispatcher(::trace, valid)
                         val outcome = executeNow(dispatcher, name, args, ::trace)
                         if (!outcome.ok) {
+                            requestFrame(false)
                             error(outcome.message)
                         } else {
                             val completed = now
                             trace("delivered hints=${outcome.centers.size} targets=${outcome.nearbyTargets.size}")
                             onActionCompleted()
-                            val (after, visualChange) = awaitPostActionReview(before, completed, number, valid)
+                            val (after, rawVisualChange) = awaitPostActionReview(before, completed, number, valid)
                             val isTapAction = name == ScreenControlProtocol.TOOL_TAP ||
                                 name == ScreenControlProtocol.TOOL_LONG_PRESS
+                            val visualChange = if (
+                                isTapAction &&
+                                rawVisualChange == "small_change" &&
+                                after != null &&
+                                before != null &&
+                                (outcome.tappedElement == null || outcome.tappedElement.equals("Game view", ignoreCase = true))
+                            ) {
+                                val bodyChanged = after.changedPixels(before, ignoreTopRows = 3)
+                                if (bodyChanged in 0 until MIN_TAP_BODY_CHANGE_PIXELS) {
+                                    trace("review downgraded small_change->no_change_detected bodyChanged=$bodyChanged")
+                                    "no_change_detected"
+                                } else {
+                                    rawVisualChange
+                                }
+                            } else {
+                                rawVisualChange
+                            }
                             val tappedCoords = if (isTapAction) {
                                 val tx = args.optNullableInt("x")
                                 val ty = args.optNullableInt("y")
@@ -497,6 +515,7 @@ internal class LiveScreenControlExecutor(
                 text = args.optString("text"),
                 xNorm = args.optNullableInt("x"),
                 yNorm = args.optNullableInt("y"),
+                submit = args.optBoolean("submit", false),
             )
             ScreenControlProtocol.TOOL_SYSTEM_ACTION -> dispatcher.performSystemAction(args.optString("action"))
             else -> {
@@ -519,5 +538,6 @@ internal class LiveScreenControlExecutor(
         private const val REVIEW_SETTLE_WAIT_MS = 450L
         private const val REPEAT_MISS_RADIUS = 45
         private const val MISS_MARKER_TTL_MS = 6_000L
+        private const val MIN_TAP_BODY_CHANGE_PIXELS = 10
     }
 }

@@ -48,12 +48,12 @@ class DescriptionSettingsTest {
     assertEquals("Puck", screen.getJSONObject("generationConfig").getJSONObject("speechConfig")
       .getJSONObject("voiceConfig").getJSONObject("prebuiltVoiceConfig").getString("voiceName"))
     assertTrue(screen.getJSONObject("systemInstruction").toString().contains(settings.guidance))
-    assertTrue(screen.getJSONObject("systemInstruction").toString().contains("Never read passwords"))
+    assertTrue(screen.getJSONObject("systemInstruction").toString().contains("TUYỆT ĐỐI KHÔNG đọc mật khẩu"))
     assertFalse(screen.has("inputAudioTranscription"))
     val camera = setup(false, settings.copy(gemini = false, style = DescriptionStyle.DETAILED))
     assertFalse(camera.getJSONObject("generationConfig").has("speechConfig"))
     assertFalse(camera.toString().contains(settings.guidance))
-    assertTrue(camera.toString().contains("three sentences"))
+    assertTrue(camera.toString().contains("tối đa ba câu"))
     assertTrue(camera.has("outputAudioTranscription"))
   }
 

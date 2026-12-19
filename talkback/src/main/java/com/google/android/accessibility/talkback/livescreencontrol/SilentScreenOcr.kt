@@ -24,11 +24,14 @@ internal class UserCommandGate(
     private val startupGuardMs: Long = STARTUP_TTS_GUARD_MS,
     private val modelEchoGuardMs: Long = MODEL_ECHO_GUARD_MS,
     private val followUpWindowMs: Long = FOLLOW_UP_WINDOW_MS,
+    private val chainWindowMs: Long = CHAIN_WINDOW_MS,
+    private val maxChainSteps: Int = MAX_CHAIN_STEPS,
 ) {
     private var connectedAt = 0L
     private var lastModelAudioAt = Long.MIN_VALUE / 4
     private var armed = false
     private var inFlightTools = 0
+    private var chainSteps = 0
     private var followUpUntil = 0L
 
     @Synchronized fun onConnected(now: Long) {
@@ -36,11 +39,13 @@ internal class UserCommandGate(
         lastModelAudioAt = Long.MIN_VALUE / 4
         armed = false
         inFlightTools = 0
+        chainSteps = 0
         followUpUntil = 0L
     }
 
     @Synchronized fun onUserSpeech(now: Long) {
         armed = true
+        chainSteps = 0
         followUpUntil = maxOf(followUpUntil, now + followUpWindowMs)
     }
 
@@ -49,6 +54,7 @@ internal class UserCommandGate(
         if (now - connectedAt < startupGuardMs) return
         if (now - lastModelAudioAt < modelEchoGuardMs) return
         armed = true
+        chainSteps = 0
         followUpUntil = maxOf(followUpUntil, now + followUpWindowMs)
     }
 
@@ -63,6 +69,7 @@ internal class UserCommandGate(
 
     @Synchronized fun onToolDispatched() {
         inFlightTools++
+        chainSteps++
     }
 
     @Synchronized fun onToolFinished(allowFollowUp: Boolean, now: Long) {
@@ -71,7 +78,11 @@ internal class UserCommandGate(
             armed = true
             followUpUntil = maxOf(followUpUntil, now + followUpWindowMs)
         } else if (inFlightTools == 0) {
-            followUpUntil = 0L
+            if (chainSteps < maxChainSteps) {
+                followUpUntil = maxOf(followUpUntil, now + chainWindowMs)
+            } else {
+                followUpUntil = 0L
+            }
         }
     }
 
@@ -81,9 +92,16 @@ internal class UserCommandGate(
         }
     }
 
+    @Synchronized fun onInterrupted() {
+        // User barge-in emits serverContent.interrupted; clear in-flight tool count
+        // without disarming the user's new or active command.
+        inFlightTools = 0
+    }
+
     @Synchronized fun reset() {
         armed = false
         inFlightTools = 0
+        chainSteps = 0
         followUpUntil = 0L
     }
 
@@ -91,6 +109,8 @@ internal class UserCommandGate(
         const val STARTUP_TTS_GUARD_MS = 2_500L
         const val MODEL_ECHO_GUARD_MS = 700L
         const val FOLLOW_UP_WINDOW_MS = 10_000L
+        const val CHAIN_WINDOW_MS = 6_000L
+        const val MAX_CHAIN_STEPS = 4
     }
 }
 
@@ -202,9 +222,12 @@ internal fun convertOcrBoxesToTargets(
     if (bitmapW <= 0 || bitmapH <= 0 || boxes.isEmpty()) return emptyList()
     val raw = ArrayList<SilentOcrTarget>(boxes.size)
     for (box in boxes) {
-        if (box.confidence in 0 until MIN_OCR_CONFIDENCE) continue
         val cleaned = LiveControlTrace.redactSensitive(box.text).trim()
         if (cleaned.isBlank()) continue
+        val isShortActionGlyph = cleaned in SHORT_ACTION_GLYPHS
+        val minConf = if (isShortActionGlyph) MIN_GLYPH_CONFIDENCE else MIN_OCR_CONFIDENCE
+        if (box.confidence in 0 until minConf) continue
+        if (!isShortActionGlyph && cleaned.none { it.isLetterOrDigit() }) continue
         if (box.right <= box.left || box.bottom <= box.top) continue
         val centerX = (box.left + box.right) * 0.5f
         val centerY = (box.top + box.bottom) * 0.5f
@@ -230,7 +253,29 @@ internal fun formatSilentOcrContext(targets: List<SilentOcrTarget>): String {
     }.trimEnd()
 }
 
-private const val MIN_OCR_CONFIDENCE = 35
+internal fun isSimilarOcrTargetList(
+    previous: List<SilentOcrTarget>,
+    current: List<SilentOcrTarget>,
+): Boolean {
+    if (previous.isEmpty() || current.isEmpty()) return false
+    if (kotlin.math.abs(previous.size - current.size) > 2) return false
+    var matched = 0
+    for (item in current) {
+        val norm = item.text.lowercase()
+        val found = previous.any { prev ->
+            kotlin.math.abs(prev.x - item.x) <= 22 &&
+                kotlin.math.abs(prev.y - item.y) <= 22 &&
+                (prev.text.lowercase() == norm ||
+                    (norm.length >= 4 && prev.text.lowercase().take(4) == norm.take(4)))
+        }
+        if (found) matched++
+    }
+    return matched * 100 >= current.size * 85
+}
+
+private val SHORT_ACTION_GLYPHS = setOf("x", "X", "+", "-", "×", "✕", "<", ">")
+private const val MIN_GLYPH_CONFIDENCE = 25
+private const val MIN_OCR_CONFIDENCE = 40
 private const val MAX_LABEL_LEN = 42
 
 /**
@@ -255,6 +300,7 @@ internal class SilentScreenOcr(context: Context) {
     @Volatile private var lastScanAt = 0L
     @Volatile private var lastScannedFrame: SentScreenFrame? = null
     @Volatile private var lastSentContext: String = ""
+    @Volatile private var lastSentTargets: List<SilentOcrTarget> = emptyList()
 
     fun maybeScanAsync(
         frame: SentScreenFrame,
@@ -269,14 +315,24 @@ internal class SilentScreenOcr(context: Context) {
                 latest.set(null)
                 lastScannedFrame = null
                 lastSentContext = ""
+                lastSentTargets = emptyList()
             }
             return
         }
         val now = SystemClock.elapsedRealtime()
         if (now - lastScanAt < MIN_SCAN_INTERVAL_MS) return
         val prev = lastScannedFrame
-        if (prev != null && prev.display == frame.display && frame.changeFrom(prev) == "no_change_detected") {
-            return
+        if (prev != null && prev.display == frame.display) {
+            val change = frame.changeFrom(prev)
+            if (change == "no_change_detected") return
+            if (change == "small_change") {
+                val bodyChanged = frame.changedPixels(prev, ignoreTopRows = 3)
+                if (bodyChanged in 0 until MIN_BODY_OCR_CHANGE_PIXELS ||
+                    now - lastScanAt < SMALL_CHANGE_RESCAN_INTERVAL_MS
+                ) {
+                    return
+                }
+            }
         }
         if (!scanning.compareAndSet(false, true)) return
         lastScanAt = now
@@ -298,8 +354,12 @@ internal class SilentScreenOcr(context: Context) {
                         lastScannedFrame = frame
                         latest.set(Snapshot(displayVersion, targets))
                         val contextText = formatSilentOcrContext(targets)
-                        if (contextText.isNotEmpty() && contextText != lastSentContext) {
+                        if (contextText.isNotEmpty() &&
+                            contextText != lastSentContext &&
+                            !isSimilarOcrTargetList(lastSentTargets, targets)
+                        ) {
                             lastSentContext = contextText
+                            lastSentTargets = targets
                             LiveControlTrace.event("silent_ocr targets=${targets.size} ms=$elapsedMs")
                             onContextReady(targets, contextText)
                         }
@@ -309,6 +369,7 @@ internal class SilentScreenOcr(context: Context) {
                 } catch (_: Throwable) {
                     // Fail silently by design; never disrupt live screen control.
                 } finally {
+                    lastScanAt = SystemClock.elapsedRealtime()
                     scanning.set(false)
                 }
             }
@@ -336,6 +397,7 @@ internal class SilentScreenOcr(context: Context) {
         latest.set(null)
         lastScannedFrame = null
         lastSentContext = ""
+        lastSentTargets = emptyList()
     }
 
     fun close() {
@@ -345,6 +407,8 @@ internal class SilentScreenOcr(context: Context) {
     }
 
     companion object {
-        private const val MIN_SCAN_INTERVAL_MS = 900L
+        private const val MIN_SCAN_INTERVAL_MS = 1_800L
+        private const val SMALL_CHANGE_RESCAN_INTERVAL_MS = 8_000L
+        private const val MIN_BODY_OCR_CHANGE_PIXELS = 12
     }
 }
