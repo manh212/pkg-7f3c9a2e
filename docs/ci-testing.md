@@ -5,6 +5,10 @@ Android artifacts. `scripts/select_ci_tests.py` produces `test-plan.json`, the
 `test-plan` artifact and the run's Test selection summary. The summary includes
 the selected classes, module scopes and reasons for widening coverage.
 
+## Additional checks for a full audit
+
+The Android selection counts unit test classes. Run [Standalone tests](../.github/workflows/standalone-tests.yml) as well when checking the entire repository. It runs spatial and analyzer C++ tests, the issuer's complete protocol suite including PluginPackagerTest, and Firebase database rules in a demo emulator. This workflow has read-only repository access and does not build a release. Check the main Build workflow separately for the application result. Tests in androidTest still need a device.
+
 ## Comparison baseline
 
 For a push to `master`, compare the checkout with the commit in the published

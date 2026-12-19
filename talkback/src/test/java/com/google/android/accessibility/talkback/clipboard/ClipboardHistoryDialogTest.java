@@ -103,7 +103,10 @@ public class ClipboardHistoryDialogTest {
         context.getString(R.string.clipboard_history_clear_all));
     assertSingleButtonName(cancel, context.getString(R.string.text_collection_cancel));
     assertSingleButtonName(clear, context.getString(R.string.clipboard_history_clear_all));
-    assertEquals(clear.getParent(), cancel.getParent());
+    ViewGroup actions = (ViewGroup) clear.getParent();
+    assertEquals(2, actions.getChildCount());
+    assertEquals(clear, actions.getChildAt(0));
+    assertEquals(cancel, actions.getChildAt(1));
     cancel.performClick();
     assertFalse(dialog.isShowing());
   }
@@ -116,6 +119,9 @@ public class ClipboardHistoryDialogTest {
     Button add = findButton(parent.getWindow().getDecorView(),
         context.getString(R.string.favorites_add));
     assertSingleButtonName(add, context.getString(R.string.favorites_add));
+    ViewGroup rows = (ViewGroup) add.getParent();
+    assertEquals(add, rows.getChildAt(0));
+    assertTrue(rows.getChildAt(1) instanceof EditText);
     assertNull(findButton(parent.getWindow().getDecorView(),
         context.getString(R.string.clipboard_history_scroll_up)));
     assertNull(findButton(parent.getWindow().getDecorView(),

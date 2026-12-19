@@ -73,7 +73,11 @@ class CommandsSearchTest {
     val root = fragment().requireView() as LinearLayout
     val buttons = (0 until root.childCount).map { root.getChildAt(it) }.filterIsInstance<Button>()
     val button = buttons.single()
+    assertEquals(5, root.childCount)
+    assertTrue(root.getChildAt(0) is SearchView)
     assertEquals(root.getChildAt(1), button)
+    assertTrue(root.getChildAt(2) is Spinner)
+    assertTrue(root.getChildAt(3) is Spinner)
     val node = button.createAccessibilityNodeInfo()
     assertEquals("Tùy chọn khác", node.text.toString())
     assertTrue(node.isClickable)
