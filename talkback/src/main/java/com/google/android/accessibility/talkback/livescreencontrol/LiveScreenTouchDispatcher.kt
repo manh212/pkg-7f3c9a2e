@@ -19,6 +19,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
+internal data class NearbyTarget(
+    val x: Int,
+    val y: Int,
+    val label: String?,
+)
+
 internal class LiveScreenTouchDispatcher(
     private val trace: (String) -> Unit,
     private val valid: () -> Boolean,
@@ -43,6 +49,8 @@ internal class LiveScreenTouchDispatcher(
         val ok: Boolean,
         val message: String,
         val centers: List<Pair<Int, Int>> = emptyList(),
+        val tappedElement: String? = null,
+        val nearbyTargets: List<NearbyTarget> = emptyList(),
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -151,27 +159,40 @@ internal class LiveScreenTouchDispatcher(
         val (w, h) = screenSize(service)
         val x = normToPixel(xNorm, w)
         val y = normToPixel(yNorm, h)
-        val centers = linkedSetOf<Pair<Int, Int>>()
         var insideControl = false
+        var tappedElement: String? = null
+        val nearbyCandidates = mutableListOf<Pair<Double, NearbyTarget>>()
         runCatching {
-            findSmallestNodeAtPoint(service, x, y) { candidate, bounds ->
+            val hit = scanNodesNearPoint(service, x, y, w, h) { candidate, bounds ->
                 if (candidate.isClickable && candidate.isEnabled && !candidate.isPassword) {
                     if (bounds.contains(x, y)) {
                         if (bounds.width() < w * 0.95 || bounds.height() < h * 0.2) insideControl = true
-                    } else if (centers.size < 3) {
+                    } else {
                         val box = ButtonBox(bounds.left, bounds.top, bounds.right, bounds.bottom)
-                        val center = box.nearbyCenter(x, y, w, h)
-                        if (center != null) centers.add(center)
+                        val center = box.nearbyWithin(x, y, w, h)
+                        if (center != null) {
+                            val summary = safeElementLabel(candidate)
+                            nearbyCandidates.add(box.distanceToPoint(x, y) to NearbyTarget(center.first, center.second, summary))
+                        }
                     }
                 }
             }
+            if (hit != null && !hit.isPassword) {
+                tappedElement = safeElementLabel(hit)
+            }
         }
-        val hints = if (insideControl) emptyList() else centers.toList()
+        val nearbyTargets = nearbyCandidates
+            .sortedBy { it.first }
+            .map { it.second }
+            .distinctBy { it.x to it.y }
+            .take(4)
+        val hints = if (insideControl) emptyList() else nearbyTargets.map { it.x to it.y }
         val labelTag = label?.takeIf { it.isNotBlank() }?.let { " label=$it" }.orEmpty()
-        trace("tap norm=$xNorm,$yNorm px=$x,$y display=${w}x$h clickable=$insideControl nearby=${hints.size}$labelTag")
+        val hitTag = tappedElement?.let { " hit=$it" }.orEmpty()
+        trace("tap norm=$xNorm,$yNorm px=$x,$y display=${w}x$h clickable=$insideControl nearby=${nearbyTargets.size}$hitTag$labelTag")
         val ok = dispatchTapPixels(service, x.toFloat(), y.toFloat(), TAP_DURATION_MS)
-        return if (ok) ActionResult(true, "Tap delivered", hints)
-        else ActionResult(false, "Tap cancelled or failed")
+        return if (ok) ActionResult(true, "Tap delivered", hints, tappedElement, nearbyTargets)
+        else ActionResult(false, "Tap cancelled or failed", hints, tappedElement, nearbyTargets)
     }
 
     fun longPressNormalized(xNorm: Int, yNorm: Int, durationMs: Long = DEFAULT_LONG_PRESS_MS): ActionResult {
@@ -328,21 +349,32 @@ internal class LiveScreenTouchDispatcher(
         }
     }
 
-    private fun findSmallestNodeAtPoint(
+    private fun scanNodesNearPoint(
         service: TalkBackService,
         px: Int,
         py: Int,
+        w: Int,
+        h: Int,
         observe: ((AccessibilityNodeInfo, Rect) -> Unit)? = null,
     ): AccessibilityNodeInfo? {
         val root = service.rootInActiveWindow ?: return null
         var best: AccessibilityNodeInfo? = null
         var bestArea = Long.MAX_VALUE
+        val marginX = (w * 0.14).roundToInt().coerceAtLeast(48)
+        val marginY = (h * 0.14).roundToInt().coerceAtLeast(48)
+        val searchBox = Rect(
+            (px - marginX).coerceAtLeast(0),
+            (py - marginY).coerceAtLeast(0),
+            (px + marginX).coerceAtMost(w),
+            (py + marginY).coerceAtMost(h),
+        )
         val rect = Rect()
 
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > 22) return
             if (node.isVisibleToUser) {
                 node.getBoundsInScreen(rect)
+                if (!Rect.intersects(rect, searchBox)) return
                 observe?.invoke(node, rect)
                 if (rect.contains(px, py)) {
                     val area = rect.width().toLong() * rect.height().toLong()
@@ -350,15 +382,33 @@ internal class LiveScreenTouchDispatcher(
                         bestArea = area
                         best = node
                     }
-                    for (i in 0 until node.childCount) {
-                        val child = node.getChild(i) ?: continue
-                        visit(child, depth + 1)
-                    }
+                }
+                for (i in 0 until node.childCount) {
+                    val child = node.getChild(i) ?: continue
+                    visit(child, depth + 1)
                 }
             }
         }
         visit(root, 0)
         return best
+    }
+
+    private fun safeElementLabel(node: AccessibilityNodeInfo): String? {
+        if (node.isPassword) return null
+        val raw = nodeTextSummary(node).ifBlank {
+            var childLabel = ""
+            for (i in 0 until minOf(node.childCount, 4)) {
+                val child = node.getChild(i) ?: continue
+                if (!child.isPassword) {
+                    childLabel = nodeTextSummary(child)
+                    if (childLabel.isNotBlank()) break
+                }
+            }
+            childLabel
+        }
+        val redacted = LiveControlTrace.redactSensitive(raw)
+        if (redacted.isBlank()) return null
+        return if (redacted.length > 48) redacted.take(48) + "..." else redacted
     }
 
     private fun nodeTextSummary(node: AccessibilityNodeInfo): String {

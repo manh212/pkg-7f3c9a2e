@@ -73,6 +73,7 @@ class LiveScreenControlService : Service() {
     @Volatile private var inputs: SessionAudio? = null
     @Volatile private var online = false
     @Volatile private var owner: TalkBackService? = null
+    private var directTouchLostAt = 0L
 
     private fun permitted(): Boolean {
         val reader = owner ?: return false
@@ -113,8 +114,16 @@ class LiveScreenControlService : Service() {
                 return
             }
             if (!SyntheticTouches.isAvailable()) {
-                failSession("direct_touch_unavailable", getString(R.string.live_screen_control_no_direct_touch))
-                return
+                if (directTouchLostAt == 0L) {
+                    directTouchLostAt = now
+                    LiveControlTrace.event("direct_touch transiently_unavailable graceMs=$DIRECT_TOUCH_GRACE_MS")
+                } else if (now - directTouchLostAt >= DIRECT_TOUCH_GRACE_MS) {
+                    failSession("direct_touch_unavailable", getString(R.string.live_screen_control_no_direct_touch))
+                    return
+                }
+            } else if (directTouchLostAt != 0L) {
+                LiveControlTrace.event("direct_touch recovered afterMs=${now - directTouchLostAt}")
+                directTouchLostAt = 0L
             }
             val privateInput = runCatching {
                 owner?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.isPassword == true ||
@@ -156,6 +165,7 @@ class LiveScreenControlService : Service() {
 
     private fun startSession(intent: Intent) {
         if (activeInstance != null || uiState.value.running || stopping.get()) return
+        directTouchLostAt = 0L
         LiveControlTrace.event("service start directTouch=${SyntheticTouches.isAvailable()}")
         if (!LiveScreenControlSettings.isSupported() || !TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(this)) {
             clearPendingStart()
@@ -297,6 +307,7 @@ class LiveScreenControlService : Service() {
                 ButtonBox(bounds.left, bounds.top, bounds.right, bounds.bottom)
             } else null
         }
+        capture.missedTap = { controlExecutor?.currentMissedTap() }
         capture.onSent = { frame ->
             inactivity.screenReady(SystemClock.elapsedRealtime())
             controlExecutor?.observe(frame)
@@ -306,9 +317,9 @@ class LiveScreenControlService : Service() {
             blockedBy = { if (online) blockedBy() else "offline" },
             version = capture::currentVersion,
             latestFrame = capture::latestFrame,
+            requestFrame = { redrawOverlay -> frameCapture?.requestImmediateFrame(redrawOverlay) },
             onActionCompleted = {
                 inactivity.active(SystemClock.elapsedRealtime())
-                mainHandler.postDelayed({ frameCapture?.requestImmediateFrame() }, 180L)
             },
         )
         inputs = SessionAudio(this, projection,
@@ -458,6 +469,7 @@ class LiveScreenControlService : Service() {
         announce: Boolean = false,
     ) {
         if (!stopping.compareAndSet(false, true)) return
+        directTouchLostAt = 0L
         stats.summary(if (preserveError) "session_failed" else "session_stopped")
         clearPendingStart()
         if (activeInstance === this) activeInstance = null
@@ -544,6 +556,7 @@ class LiveScreenControlService : Service() {
     companion object {
         private const val CHANNEL_ID = "meridian_live_screen_control"
         private const val NOTIFICATION_ID = 63790
+        private const val DIRECT_TOUCH_GRACE_MS = 1_500L
 
         const val ACTION_START = "com.google.android.accessibility.talkback.livescreencontrol.START"
         const val ACTION_STOP = "com.google.android.accessibility.talkback.livescreencontrol.STOP"

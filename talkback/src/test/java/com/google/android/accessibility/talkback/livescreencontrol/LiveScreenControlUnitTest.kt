@@ -97,6 +97,9 @@ class LiveScreenControlUnitTest {
                 assertTrue(prompt.contains("SINGLE MOST RECENT video frame"))
                 assertTrue(prompt.contains("while calling the first tool"))
                 assertTrue(prompt.contains("nearby_centers"))
+                assertTrue(prompt.contains("MISS x,y"))
+                assertTrue(prompt.contains("screen_blank_or_protected"))
+                assertTrue(prompt.contains("repeat_miss_count"))
                 val tools = setup.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations")
                 assertFalse(tools.toString().contains("app_name"))
                 assertEquals(7, tools.length())
@@ -136,6 +139,13 @@ class LiveScreenControlUnitTest {
         assertTrue(SentScreenFrame(6, 1, 201, intArrayOf(0)).follows(before, 200))
     }
 
+    @Test fun blackFrameDetectionIdentifiesFlagSecureScreens() {
+        val black = SentScreenFrame(1, 1, 100, IntArray(100) { 0xFF000000.toInt() })
+        assertTrue(black.isMostlyBlack())
+        val normal = SentScreenFrame(2, 1, 200, IntArray(100) { if (it < 10) 0xFFFFFFFF.toInt() else 0xFF000000.toInt() })
+        assertFalse(normal.isMostlyBlack())
+    }
+
     @Test fun deliveryReportsSuccessAndAllowsImmediateFollowUp() {
         val before = SentScreenFrame(1, 1, 100, IntArray(400))
         val result = deliveryResult(before, emptyList())
@@ -156,7 +166,46 @@ class LiveScreenControlUnitTest {
         }
     }
 
-    @Test fun portraitMissesReturnNearbyCenterHints() {
+    @Test fun deliveryReportsNoChangeRepeatedMissAndProtectedScreen() {
+        val before = SentScreenFrame(10, 1, 100, IntArray(100) { 0xFF202020.toInt() })
+        val after = SentScreenFrame(11, 1, 250, IntArray(100) { 0xFF202020.toInt() })
+        val repeated = deliveryResult(
+            before = before,
+            after = after,
+            visualChange = "no_change_detected",
+            centers = listOf(500 to 565),
+            nearbyTargets = listOf(NearbyTarget(500, 565, "Age")),
+            tappedElement = "Stats",
+            tappedCoords = 500 to 700,
+            repeatMissCount = 2,
+            screenBlank = false,
+        )
+        assertFalse(repeated.getBoolean("screen_changed"))
+        assertEquals("no_change_detected", repeated.getString("visual_change"))
+        assertEquals(11L, repeated.getLong("frame_after"))
+        assertEquals(2, repeated.getInt("repeat_miss_count"))
+        assertEquals("Stats", repeated.getString("tapped_element"))
+        assertEquals(500, repeated.getJSONArray("avoid_point").getInt(0))
+        assertEquals(700, repeated.getJSONArray("avoid_point").getInt(1))
+        assertEquals("Age", repeated.getJSONArray("nearby_targets").getJSONObject(0).getString("label"))
+        assertTrue(repeated.getString("message").contains("MISS"))
+
+        val protectedScreen = deliveryResult(
+            before = before,
+            after = SentScreenFrame(12, 1, 300, IntArray(100) { 0xFF000000.toInt() }),
+            visualChange = "screen_changed",
+            centers = emptyList(),
+            nearbyTargets = emptyList(),
+            tappedElement = null,
+            tappedCoords = 500 to 440,
+            repeatMissCount = 0,
+            screenBlank = true,
+        )
+        assertTrue(protectedScreen.getBoolean("screen_blank_or_protected"))
+        assertTrue(protectedScreen.getString("message").contains("FLAG_SECURE"))
+    }
+
+    @Test fun portraitMissesReturnNearbyCenterHintsAndDiagonalMatches() {
         val x = LiveScreenTouchDispatcher.normToPixel(488, 1280)
         val y = LiveScreenTouchDispatcher.normToPixel(307, 2772)
         assertEquals(625, x)
@@ -170,6 +219,10 @@ class LiveScreenControlUnitTest {
         assertTrue(ButtonBox(0, 0, 1280, 2772).center(1280, 2772) == null)
         assertTrue(LiveScreenTouchDispatcher.normToPixel(center.second, 2772) in 705 until 829)
         assertEquals(732 to 218, right.nearbyCenter(842, 471, 1280, 2772))
+        // Diagonal adjacent icon (e.g. Nekogram next to Threads) is found by nearbyWithin.
+        val nekogram = ButtonBox(780, 260, 990, 440)
+        val diagonal = requireNotNull(nekogram.nearbyWithin(705, 238, 1280, 2772))
+        assertEquals(691 to 126, diagonal)
         val result = deliveryResult(SentScreenFrame(1, 1, 1, intArrayOf(0)), listOf(center))
         val hint = result.getJSONArray("nearby_centers").getJSONArray(0)
         assertEquals(2, hint.length())

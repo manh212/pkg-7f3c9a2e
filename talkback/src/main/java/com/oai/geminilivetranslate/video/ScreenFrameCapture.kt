@@ -34,6 +34,20 @@ internal class SentScreenFrame(
     fun follows(before: SentScreenFrame, completedAt: Long): Boolean =
         display == before.display && number > before.number && acquiredAt > completedAt
 
+    fun isMostlyBlack(): Boolean {
+        if (samples.isEmpty()) return false
+        var dark = 0
+        for (pixel in samples) {
+            val r = (pixel shr 16) and 255
+            val g = (pixel shr 8) and 255
+            val b = pixel and 255
+            if (r <= BLACK_CHANNEL_THRESHOLD && g <= BLACK_CHANNEL_THRESHOLD && b <= BLACK_CHANNEL_THRESHOLD) {
+                dark++
+            }
+        }
+        return dark * 100 >= samples.size * 98
+    }
+
     fun changeFrom(before: SentScreenFrame): String {
         if (display != before.display || samples.isEmpty() || samples.size != before.samples.size) return "unknown"
         var changed = 0
@@ -49,6 +63,10 @@ internal class SentScreenFrame(
             changed * 100 < samples.size -> "small_change"
             else -> "screen_changed"
         }
+    }
+
+    companion object {
+        private const val BLACK_CHANNEL_THRESHOLD = 8
     }
 }
 
@@ -76,8 +94,12 @@ class ScreenFrameCapture(
     @Volatile private var lastEncodedJpeg: ByteArray? = null
     @Volatile private var lastEncodedVersion = -1L
     @Volatile private var forceNext = false
+    private var lastRawBitmap: Bitmap? = null
+    private var lastRawVersion = -1L
+    private var lastBlankState = false
     internal fun latestFrame(): SentScreenFrame? = lastSent?.takeIf { !closed.get() && it.display == version.get() }
     @Volatile internal var focusedButton: (() -> ButtonBox?)? = null
+    @Volatile internal var missedTap: (() -> MissedTapMarker?)? = null
     @Volatile internal var onSent: ((SentScreenFrame) -> Unit)? = null
     private var capturedSize: Pair<Int, Int>? = null
     private var pendingAt = 0L
@@ -100,8 +122,10 @@ class ScreenFrameCapture(
     /**
      * Requests an immediate frame push (e.g. when the user speaks or right after an action)
      * so Gemini always evaluates the freshest visual state instead of stale frames.
+     * When [redrawOverlay] is true and the screen is static, re-encodes the latest captured bitmap
+     * with updated overlays (such as the red MISS tap marker) and pushes it immediately.
      */
-    fun requestImmediateFrame() {
+    fun requestImmediateFrame(redrawOverlay: Boolean = false) {
         if (closed.get() || !started) return
         worker.post {
             if (closed.get() || !canShare()) return@post
@@ -119,9 +143,20 @@ class ScreenFrameCapture(
                 scheduled = true
                 worker.post(deliver)
             } else {
-                val cached = lastEncodedJpeg
                 val serial = version.get()
                 val now = SystemClock.elapsedRealtime()
+                if (redrawOverlay && drawCoordinateGrid && lastRawBitmap != null && lastRawVersion == serial &&
+                    currentRotation() == rotation) {
+                    val redrawn = runCatching { encodeOverlayFromRaw(lastRawBitmap!!, ++count) }.getOrNull()
+                    if (redrawn != null && redrawn.isNotEmpty() && onFrame(redrawn, true)) {
+                        forceNext = false
+                        lastAt = now
+                        lastEncodedJpeg = redrawn
+                        lastEncodedVersion = serial
+                        return@post
+                    }
+                }
+                val cached = lastEncodedJpeg
                 if (cached != null && lastEncodedVersion == serial && currentRotation() == rotation &&
                     now - lastAt >= FORCE_REPLAY_MIN_GAP_MS) {
                     forceNext = false
@@ -177,7 +212,10 @@ class ScreenFrameCapture(
         lastEncodedJpeg = null
         lastEncodedVersion = -1L
         onInvalidated()
-        worker.post { applyMapping(w, h, serial, 0) }
+        worker.post {
+            clearRawBitmap()
+            applyMapping(w, h, serial, 0)
+        }
     }
 
     private fun applyMapping(w: Int, h: Int, serial: Long, attempt: Int) {
@@ -196,6 +234,7 @@ class ScreenFrameCapture(
             if (closed.get() || serial != version.get()) return
             val oldReader = imageReader
             clearPending()
+            clearRawBitmap()
             rotation = currentRotation()
             displaySize = w to h
             val size = fitWithin(w, h, MAX_LONG_EDGE)
@@ -264,7 +303,7 @@ class ScreenFrameCapture(
                 return@Runnable
             }
             val pixels = IntArray(SAMPLE_SIDE * SAMPLE_SIDE)
-            val jpeg = requireNotNull(encodeJpeg(image, ++count, pixels))
+            val jpeg = requireNotNull(encodeJpeg(image, ++count, pixels, readerVersion))
             check(jpeg.isNotEmpty())
             if (!closed.get() && readerVersion == version.get() && currentRotation() == rotation && onFrame(jpeg, force)) {
                 forceNext = false
@@ -273,6 +312,11 @@ class ScreenFrameCapture(
                     lastEncodedJpeg = jpeg
                     lastEncodedVersion = readerVersion
                     val frame = SentScreenFrame(count, readerVersion, pendingAt, pixels)
+                    val isBlank = frame.isMostlyBlack()
+                    if (isBlank != lastBlankState) {
+                        lastBlankState = isBlank
+                        LiveControlTrace.event("screen frame_blank=$isBlank frame=${frame.number}")
+                    }
                     lastSent = frame
                     onSent?.invoke(frame)
                 }
@@ -295,6 +339,12 @@ class ScreenFrameCapture(
         pending = null
     }
 
+    private fun clearRawBitmap() {
+        lastRawBitmap?.recycle()
+        lastRawBitmap = null
+        lastRawVersion = -1L
+    }
+
     fun stop() {
         if (!closed.compareAndSet(false, true)) return
         lastSent = null
@@ -302,9 +352,11 @@ class ScreenFrameCapture(
         lastEncodedVersion = -1L
         onSent = null
         focusedButton = null
+        missedTap = null
         runCatching { manager.unregisterDisplayListener(listener) }
         worker.post {
             runCatching { clearPending() }
+            runCatching { clearRawBitmap() }
             runCatching { imageReader?.setOnImageAvailableListener(null, null) }
             runCatching { virtualDisplay?.setSurface(null) }
             runCatching { virtualDisplay?.release() }
@@ -315,7 +367,19 @@ class ScreenFrameCapture(
         }
     }
 
-    private fun encodeJpeg(image: Image, candidateId: Long, pixels: IntArray): ByteArray? {
+    private fun encodeOverlayFromRaw(raw: Bitmap, candidateId: Long): ByteArray {
+        val target = requireNotNull(raw.copy(Bitmap.Config.ARGB_8888, true))
+        return try {
+            val focus = runCatching { focusedButton?.invoke() }.getOrNull()
+            val miss = runCatching { missedTap?.invoke() }.getOrNull()
+            ScreenCoordinateGrid.drawOnto(target, focus, displaySize, miss)
+            encodeBounded(target, candidateId)
+        } finally {
+            target.recycle()
+        }
+    }
+
+    private fun encodeJpeg(image: Image, candidateId: Long, pixels: IntArray, serial: Long): ByteArray? {
         val plane = image.planes.firstOrNull()
         if (plane == null) {
             logger.log(1, TAG, "FRAME_TRACE candidate=$candidateId stage=encode-reject reason=no-plane planes=${image.planes.size}")
@@ -365,10 +429,18 @@ class ScreenFrameCapture(
                 if (preview !== cropped) preview.recycle()
             }
             if (drawCoordinateGrid) {
+                // Keep a clean copy so static screens can be re-encoded with updated overlays (e.g. MISS marker).
+                val rawCopy = runCatching { cropped.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+                if (rawCopy != null) {
+                    clearRawBitmap()
+                    lastRawBitmap = rawCopy
+                    lastRawVersion = serial
+                }
                 val target = if (cropped.isMutable) cropped else requireNotNull(cropped.copy(Bitmap.Config.ARGB_8888, true))
                 try {
                     val focus = runCatching { focusedButton?.invoke() }.getOrNull()
-                    ScreenCoordinateGrid.drawOnto(target, focus, displaySize)
+                    val miss = runCatching { missedTap?.invoke() }.getOrNull()
+                    ScreenCoordinateGrid.drawOnto(target, focus, displaySize, miss)
                     encodeBounded(target, candidateId)
                 } finally {
                     if (target !== cropped) target.recycle()
@@ -425,14 +497,14 @@ class ScreenFrameCapture(
 
         private const val TAG = "ScreenFrameCapture"
         private const val SAMPLE_SIDE = 64
-        private const val MAX_LONG_EDGE = 960
+        private const val MAX_LONG_EDGE = 1080
         private const val FRAME_INTERVAL_MS = 450L
         private const val RETRY_INTERVAL_MS = 200L
         private const val FORCE_REPLAY_MIN_GAP_MS = 350L
         private const val MAX_FRAME_BYTES = 512 * 1024
         private const val FIRST_FRAMES_FULL_TRACE = 10L
         private const val PERIODIC_TRACE_INTERVAL = 30L
-        private val JPEG_QUALITIES = intArrayOf(72, 62, 52)
+        private val JPEG_QUALITIES = intArrayOf(75, 65, 55)
 
         internal fun fitWithin(width: Int, height: Int, maxLongEdge: Int): Pair<Int, Int> {
             val safeWidth = width.coerceAtLeast(1)

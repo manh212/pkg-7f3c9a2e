@@ -4,16 +4,19 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import com.oai.geminilivetranslate.core.ScreenControlProtocol
+import com.oai.geminilivetranslate.video.MissedTapMarker
 import com.oai.geminilivetranslate.video.SentScreenFrame
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 
 internal class ToolSequence {
     private val generation = AtomicLong()
@@ -32,40 +35,149 @@ internal class ToolSequence {
 internal fun deliveryResult(
     before: SentScreenFrame?,
     centers: List<Pair<Int, Int>>,
+): JSONObject = deliveryResult(
+    before = before,
+    after = null,
+    visualChange = "unknown",
+    centers = centers,
+    nearbyTargets = emptyList(),
+    tappedElement = null,
+    tappedCoords = null,
+    repeatMissCount = 0,
+    screenBlank = false,
+)
+
+internal fun deliveryResult(
+    before: SentScreenFrame?,
+    after: SentScreenFrame?,
+    visualChange: String,
+    centers: List<Pair<Int, Int>>,
+    nearbyTargets: List<NearbyTarget>,
+    tappedElement: String?,
+    tappedCoords: Pair<Int, Int>?,
+    repeatMissCount: Int,
+    screenBlank: Boolean,
 ): JSONObject {
+    val noChange = visualChange == "no_change_detected" || visualChange == "no_fresh_frame"
+    val changed = visualChange == "screen_changed" || visualChange == "small_change"
+    val coordsText = tappedCoords?.let { "(${it.first},${it.second})" } ?: "that spot"
+
+    val message = when {
+        screenBlank ->
+            "Action delivered, but the newest screen frame is solid black (likely Android FLAG_SECURE screen-capture protection). " +
+                "Tell the user this app screen is protected and cannot be seen; do NOT say it is loading."
+        noChange && repeatMissCount >= 2 ->
+            "WARNING: Tapping near $coordsText produced NO screen change $repeatMissCount times in a row. " +
+                "That coordinate is NOT hitting the target. Look at the red MISS marker on the newest frame, " +
+                "re-measure the target on the 4-edge grid (especially Y), and tap a clearly different coordinate, " +
+                "or tell the user the tap had no effect. Do NOT say it is loading or succeeded."
+        noChange ->
+            "Touch delivered at $coordsText, but NO screen change was detected. " +
+                "You likely missed the interactive target or tapped an inactive area. " +
+                "Inspect the red MISS marker and grid on the newest frame and retry with adjusted coordinates, " +
+                "or tell the user nothing happened. Do NOT say it is loading or succeeded."
+        changed && !tappedElement.isNullOrBlank() ->
+            "Action delivered on '$tappedElement' and the screen updated. Inspect the newest frame for the new state."
+        changed ->
+            "Action delivered and the screen updated. Inspect the newest frame for the new state."
+        else ->
+            "Action delivered. Inspect the newest screen frame for the updated state."
+    }
+
     val result = JSONObject()
         .put("ok", true)
         .put("delivery", "delivered")
         .put("retry_allowed", true)
-        .put("message", "Action delivered. Inspect the newest screen frame for the updated state.")
+        .put("message", message)
+
+    if (visualChange != "unknown") {
+        result.put("visual_change", visualChange)
+        result.put("screen_changed", changed)
+    }
     if (before != null) {
         result.put("frame_before", before.number)
+    }
+    if (after != null) {
+        result.put("frame_after", after.number)
+    }
+    if (!tappedElement.isNullOrBlank()) {
+        result.put("tapped_element", tappedElement)
+    }
+    if (screenBlank) {
+        result.put("screen_blank_or_protected", true)
+    }
+    if (noChange && repeatMissCount >= 2 && tappedCoords != null) {
+        result.put("repeat_miss_count", repeatMissCount)
+        result.put("avoid_point", JSONArray().put(tappedCoords.first).put(tappedCoords.second))
     }
     if (centers.isNotEmpty()) {
         result.put("nearby_centers", JSONArray().apply {
             for ((x, y) in centers) put(JSONArray().put(x).put(y))
         })
     }
+    if (nearbyTargets.isNotEmpty()) {
+        result.put("nearby_targets", JSONArray().apply {
+            for (target in nearbyTargets) {
+                val obj = JSONObject().put("x", target.x).put("y", target.y)
+                if (!target.label.isNullOrBlank()) obj.put("label", target.label)
+                put(obj)
+            }
+        })
+    }
     return result
 }
 
 internal class FrameReview(val before: SentScreenFrame, val completedAt: Long, val number: Long) {
+    private val changedLatch = CountDownLatch(1)
+    private val firstLatch = CountDownLatch(1)
+    @Volatile var latestAfter: SentScreenFrame? = null
+        private set
+    @Volatile var latestChange: String? = null
+        private set
+
     fun change(frame: SentScreenFrame): String? =
         if (frame.follows(before, completedAt)) frame.changeFrom(before) else null
+
+    fun record(frame: SentScreenFrame): String? {
+        val result = change(frame) ?: return null
+        latestAfter = frame
+        latestChange = result
+        firstLatch.countDown()
+        if (result == "screen_changed" || result == "small_change") {
+            changedLatch.countDown()
+        }
+        return result
+    }
+
+    fun cancel() {
+        firstLatch.countDown()
+        changedLatch.countDown()
+    }
+
+    fun awaitFirst(timeoutMs: Long): Boolean =
+        firstLatch.await(timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
+
+    fun awaitChange(timeoutMs: Long): Boolean =
+        changedLatch.await(timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
 }
 
 internal class LiveScreenControlExecutor(
     private val blockedBy: () -> String?,
     private val version: () -> Long?,
     private val latestFrame: () -> SentScreenFrame?,
+    private val requestFrame: (Boolean) -> Unit = {},
     private val onActionCompleted: () -> Unit = {},
 ) {
+    private data class MissedPoint(val x: Int, val y: Int, val display: Long)
+
     private val calls = ToolSequence()
     private val review = AtomicReference<FrameReview?>(null)
     private val active = AtomicBoolean(false)
     private val main = Handler(Looper.getMainLooper())
     private val now get() = SystemClock.elapsedRealtime()
     private val closed = AtomicBoolean(false)
+    private val recentMisses = ArrayList<MissedPoint>()
+    @Volatile private var missedMarker: MissedTapMarker? = null
     private val worker = ThreadPoolExecutor(
         1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue<Runnable>(32),
         java.util.concurrent.ThreadFactory { runnable ->
@@ -73,25 +185,74 @@ internal class LiveScreenControlExecutor(
         },
     )
 
-    fun observe(frame: SentScreenFrame) {
-        val item = review.get() ?: return
-        val change = item.change(frame) ?: return
-        if (review.compareAndSet(item, null)) {
-            LiveControlTrace.event(
-                "call=${item.number} review before=${item.before.number} after=${frame.number} " +
-                    "delayMs=${now - item.completedAt} change=$change",
-            )
+    fun currentMissedTap(): MissedTapMarker? {
+        val marker = missedMarker ?: return null
+        if (now - marker.createdAt > MISS_MARKER_TTL_MS) {
+            missedMarker = null
+            return null
         }
+        return marker
     }
 
-    private fun reviewInBackground(item: FrameReview) {
+    private fun clearMissHistory() {
+        synchronized(recentMisses) { recentMisses.clear() }
+        missedMarker = null
+    }
+
+    private fun recordMiss(x: Int, y: Int, display: Long): Int {
+        val count = synchronized(recentMisses) {
+            recentMisses.removeAll { it.display != display }
+            if (recentMisses.size >= 12) recentMisses.removeAt(0)
+            recentMisses.add(MissedPoint(x, y, display))
+            recentMisses.count { abs(it.x - x) <= REPEAT_MISS_RADIUS && abs(it.y - y) <= REPEAT_MISS_RADIUS }
+        }
+        missedMarker = MissedTapMarker(x, y, now)
+        return count
+    }
+
+    fun observe(frame: SentScreenFrame) {
+        val item = review.get() ?: return
+        item.record(frame)
+    }
+
+    private fun awaitPostActionReview(
+        before: SentScreenFrame?,
+        completedAt: Long,
+        number: Long,
+        valid: () -> Boolean,
+    ): Pair<SentScreenFrame?, String> {
+        if (before == null) return null to "unknown"
+        val item = FrameReview(before, completedAt, number)
         review.set(item)
-        latestFrame()?.let(::observe)
-        main.postDelayed({
-            if (review.compareAndSet(item, null)) {
-                LiveControlTrace.event("call=${item.number} review no_fresh_frame")
+        try {
+            latestFrame()?.let { item.record(it) }
+            if (item.latestChange == null) {
+                main.postDelayed({ if (review.get() === item) requestFrame(false) }, FIRST_CAPTURE_DELAY_MS)
+                main.postDelayed({ if (review.get() === item) requestFrame(false) }, SECOND_CAPTURE_DELAY_MS)
             }
-        }, 1800L)
+            if (item.latestChange != "screen_changed" && item.latestChange != "small_change" && valid()) {
+                item.awaitFirst(REVIEW_FIRST_WAIT_MS)
+                val firstChange = item.latestChange
+                if ((firstChange == null || firstChange == "no_change_detected") && valid()) {
+                    val elapsed = now - completedAt
+                    val remaining = (REVIEW_SETTLE_WAIT_MS - elapsed).coerceAtLeast(0L)
+                    if (remaining > 0L) {
+                        item.awaitChange(remaining)
+                    }
+                }
+            }
+            val after = item.latestAfter
+            val change = item.latestChange ?: "no_fresh_frame"
+            val delayMs = now - completedAt
+            val blank = after?.isMostlyBlack() ?: before.isMostlyBlack()
+            LiveControlTrace.event(
+                "call=$number review before=${before.number} after=${after?.number ?: -1} " +
+                    "delayMs=$delayMs change=$change blank=$blank",
+            )
+            return after to change
+        } finally {
+            review.compareAndSet(item, null)
+        }
     }
 
     fun executeToolCallAsync(
@@ -167,12 +328,38 @@ internal class LiveScreenControlExecutor(
                             error(outcome.message)
                         } else {
                             val completed = now
-                            trace("delivered hints=${outcome.centers.size}")
-                            if (before != null) {
-                                reviewInBackground(FrameReview(before, completed, number))
-                            }
+                            trace("delivered hints=${outcome.centers.size} targets=${outcome.nearbyTargets.size}")
                             onActionCompleted()
-                            deliveryResult(before, outcome.centers)
+                            val (after, visualChange) = awaitPostActionReview(before, completed, number, valid)
+                            val isTapAction = name == ScreenControlProtocol.TOOL_TAP ||
+                                name == ScreenControlProtocol.TOOL_LONG_PRESS
+                            val tappedCoords = if (isTapAction) {
+                                val tx = args.optNullableInt("x")
+                                val ty = args.optNullableInt("y")
+                                if (tx != null && ty != null) tx to ty else null
+                            } else null
+                            val noChange = visualChange == "no_change_detected" || visualChange == "no_fresh_frame"
+                            val screenBlank = (after ?: before)?.isMostlyBlack() == true
+                            val repeatMissCount = if (isTapAction && noChange && tappedCoords != null && before != null) {
+                                val count = recordMiss(tappedCoords.first, tappedCoords.second, before.display)
+                                // Push a frame with the red MISS marker so Gemini sees exactly where it landed.
+                                requestFrame(true)
+                                count
+                            } else {
+                                if (!noChange) clearMissHistory()
+                                0
+                            }
+                            deliveryResult(
+                                before = before,
+                                after = after,
+                                visualChange = visualChange,
+                                centers = outcome.centers,
+                                nearbyTargets = outcome.nearbyTargets,
+                                tappedElement = outcome.tappedElement,
+                                tappedCoords = tappedCoords,
+                                repeatMissCount = repeatMissCount,
+                                screenBlank = screenBlank,
+                            )
                         }
                     }
                 } catch (_: InterruptedException) {
@@ -203,9 +390,11 @@ internal class LiveScreenControlExecutor(
     }
 
     fun cancelPending(reason: String) {
-        val hadWork = active.get() || worker.queue.isNotEmpty() || review.get() != null
+        val currentReview = review.getAndSet(null)
+        currentReview?.cancel()
+        val hadWork = active.get() || worker.queue.isNotEmpty() || currentReview != null
         val next = calls.cancel()
-        review.set(null)
+        if (reason == "display_changed") clearMissHistory()
         val cause = when (reason) {
             "user_touch", "volume_key", "password", "stop", "display_changed",
             "disconnect", "interrupted", "close", "model_cancel" -> reason
@@ -219,6 +408,7 @@ internal class LiveScreenControlExecutor(
     fun close() {
         if (!closed.compareAndSet(false, true)) return
         cancelPending("close")
+        clearMissHistory()
         val discarded = worker.shutdownNow().size
         LiveControlTrace.event("executor_closed discarded=$discarded")
     }
@@ -310,5 +500,14 @@ internal class LiveScreenControlExecutor(
         if (!has(key) || isNull(key)) return null
         val n = (opt(key) as? Number)?.toDouble() ?: return null
         return n.toInt().takeIf { it in 0..1000 && it.toDouble() == n }
+    }
+
+    companion object {
+        private const val FIRST_CAPTURE_DELAY_MS = 110L
+        private const val SECOND_CAPTURE_DELAY_MS = 260L
+        private const val REVIEW_FIRST_WAIT_MS = 400L
+        private const val REVIEW_SETTLE_WAIT_MS = 450L
+        private const val REPEAT_MISS_RADIUS = 45
+        private const val MISS_MARKER_TTL_MS = 6_000L
     }
 }
