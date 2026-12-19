@@ -181,7 +181,6 @@ class CommandsFragment : TalkbackBaseFragment() {
     val moreBtn =
       Button(context).apply {
         text = getString(R.string.commands_more_options)
-        contentDescription = getString(R.string.commands_more_options)
         isAllCaps = false
         setOnClickListener { showMoreOptionsMenu(this) }
       }

@@ -42,6 +42,21 @@ Examples:
 - Wrong: a button named "Gửi tin nhắn" plus a description "Nút gửi tin nhắn,
   chạm để gửi tin nhắn" — the description only repeats the name.
 
+## Button acceptance tests
+
+Use one button for one action. A text button uses its visible functional name.
+Leave duplicate descriptions, hints, tooltips and instructional suffixes out
+of the accessibility node. When a compact caption is abbreviated, a single
+short accessible name may expand it. Icon-only actions need a functional name.
+Keep useful state on controls such as switches separate from the name.
+
+For each new or changed screen, test the expected Vietnamese names and order
+on actual accessibility nodes. Verify the number of actionable stops, check
+the result of one activation, and check focus after Back or dismissal. Use
+CommandsSearchTest, ClipboardHistoryDialogTest and the data repository's
+SettingsScreenTest as examples. The XML check covers static attributes only.
+The owner verifies actual spoken output and swipe traversal on a phone.
+
 ## Spoken announcements
 
 - Keep announcements to the minimum. Announce only when it is truly necessary.

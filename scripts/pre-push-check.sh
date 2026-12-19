@@ -152,6 +152,9 @@ fi
 echo "  $problems problem(s)"
 if [ "$problems" -eq 0 ]; then echo "(d) PASS"; else echo "(d) FAIL"; fail=1; fi
 
+echo "== Button labels and accessibility descriptions =="
+python3 -m unittest discover -s scripts/tests -p 'test_ui_labels.py' -v || fail=1
+
 if [ "$fail" -eq 0 ]; then
     echo "ALL CHECKS PASSED"
 else

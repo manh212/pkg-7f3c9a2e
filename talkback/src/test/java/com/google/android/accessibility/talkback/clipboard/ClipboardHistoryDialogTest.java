@@ -75,6 +75,18 @@ public class ClipboardHistoryDialogTest {
     assertEquals(0, ClipboardHistoryDialog.filterEntries(entries, "xyz").size());
   }
 
+  private static void assertSingleButtonName(Button button, String name) {
+    assertNotNull(button);
+    android.view.accessibility.AccessibilityNodeInfo node = button.createAccessibilityNodeInfo();
+    assertEquals(name, node.getText().toString());
+    assertNull(node.getContentDescription());
+    assertNull(node.getHintText());
+    assertNull(node.getTooltipText());
+    assertNull(node.getStateDescription());
+    assertNull(button.getHint());
+    assertNull(button.getTooltipText());
+  }
+
   @Test
   public void emptyClipboardStillHasCancelNextToClearAll() {
     android.content.Context context = RuntimeEnvironment.getApplication();
@@ -87,8 +99,8 @@ public class ClipboardHistoryDialogTest {
         context.getString(R.string.text_collection_cancel));
     Button clear = findButton(dialog.getWindow().getDecorView(),
         context.getString(R.string.clipboard_history_clear_all));
-    assertNotNull(cancel);
-    assertNotNull(clear);
+    assertSingleButtonName(cancel, context.getString(R.string.text_collection_cancel));
+    assertSingleButtonName(clear, context.getString(R.string.clipboard_history_clear_all));
     assertEquals(clear.getParent(), cancel.getParent());
     cancel.performClick();
     assertFalse(dialog.isShowing());
@@ -101,7 +113,7 @@ public class ClipboardHistoryDialogTest {
     AlertDialog parent = ShadowAlertDialog.getLatestAlertDialog();
     Button add = findButton(parent.getWindow().getDecorView(),
         context.getString(R.string.favorites_add));
-    assertNotNull(add);
+    assertSingleButtonName(add, context.getString(R.string.favorites_add));
     assertNull(findButton(parent.getWindow().getDecorView(),
         context.getString(R.string.clipboard_history_scroll_up)));
     assertNull(findButton(parent.getWindow().getDecorView(),

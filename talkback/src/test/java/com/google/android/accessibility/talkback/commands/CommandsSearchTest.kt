@@ -69,6 +69,24 @@ class CommandsSearchTest {
   }
 
   @Test
+  fun moreOptionsHasOneNameAndOneButtonInTheHeader() {
+    val root = fragment().requireView() as LinearLayout
+    val buttons = (0 until root.childCount).map { root.getChildAt(it) }.filterIsInstance<Button>()
+    val button = buttons.single()
+    assertEquals(root.getChildAt(1), button)
+    val node = button.createAccessibilityNodeInfo()
+    assertEquals("Tùy chọn khác", node.text.toString())
+    assertTrue(node.isClickable)
+    assertTrue(node.isFocusable)
+    assertNull(node.contentDescription)
+    assertNull(node.hintText)
+    assertNull(node.tooltipText)
+    assertNull(node.stateDescription)
+    assertNull(button.hint)
+    assertNull(button.tooltipText)
+  }
+
+  @Test
   fun launcherSearchUsesTheCommandShownInMeridian() {
     val context = controller.get()
     val command = LauncherCommandActions.Action.SCREEN_RECORDING
