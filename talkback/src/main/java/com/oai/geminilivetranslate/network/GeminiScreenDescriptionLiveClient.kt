@@ -63,6 +63,7 @@ class GeminiScreenDescriptionLiveClient(
     private val latestResumptionHandle = AtomicReference<String?>(null)
     private val goAwayRequested = AtomicBoolean(false)
     private val reconnecting = AtomicBoolean(false)
+    private val recoveredOnce = AtomicBoolean(false)
     private val connectionGeneration = AtomicLong(0L)
     private val serverFrames = AtomicLong(0L)
     private val droppedByBackpressure = AtomicLong(0L)
@@ -137,13 +138,15 @@ class GeminiScreenDescriptionLiveClient(
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                     if (!isCurrentConnection(generation)) return
-                    setupComplete.set(false)
+                    val wasReady = setupComplete.getAndSet(false)
                     turnInFlight.set(false)
                     if (explicitlyClosed.get()) return
                     if (goAwayRequested.get()) {
                         reconnectFromGoAway("server-closed-after-goaway")
                         return
                     }
+                    LiveControlTrace.event("bidi socket_closed code=$code ready=$wasReady")
+                    if (wasReady && recoverableClose(code) && recoverConnection()) return
                     if (terminalDelivered.compareAndSet(false, true)) {
                         listener.onClosed("$code: $reason")
                     }
@@ -151,13 +154,14 @@ class GeminiScreenDescriptionLiveClient(
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     if (!isCurrentConnection(generation)) return
-                    setupComplete.set(false)
+                    val wasReady = setupComplete.getAndSet(false)
                     turnInFlight.set(false)
                     if (explicitlyClosed.get()) return
                     if (goAwayRequested.get()) {
                         reconnectFromGoAway("failure-after-goaway")
                         return
                     }
+                    if (wasReady && response == null && t is java.io.IOException && recoverConnection()) return
                     val error = if (response != null) {
                         GeminiLiveClient.GeminiApiException(
                             response.code(),
@@ -175,6 +179,16 @@ class GeminiScreenDescriptionLiveClient(
             return
         }
         socket = newSocket
+    }
+
+    private fun recoverConnection(): Boolean {
+        if (!screenControlEnabled || explicitlyClosed.get() || terminalDelivered.get() ||
+            !recoveredOnce.compareAndSet(false, true)) return false
+        listener.onDisconnect()
+        val handle = latestResumptionHandle.getAndSet(null)
+        LiveControlTrace.event("bidi reconnect attempt=1 resumable=${handle != null}")
+        openConnection(handle, "unexpected-close")
+        return true
     }
 
     private fun isCurrentConnection(generation: Long): Boolean =
@@ -330,8 +344,7 @@ class GeminiScreenDescriptionLiveClient(
                 }
             }
 
-            val serverContent = root.optJSONObject("serverContent") ?: return@parse
-            if (interrupted || (screenControlEnabled && root.has("toolCall"))) return@parse
+            val serverContent = playableContent(root) ?: return@parse
 
             serverContent.optJSONObject("outputTranscription")
                 ?.optString("text")
@@ -404,6 +417,13 @@ class GeminiScreenDescriptionLiveClient(
         private const val HOST = "generativelanguage.googleapis.com"
         private const val DEFAULT_MAX_QUEUED_WIRE_BYTES = 512L * 1024L
         private const val MIN_QUEUED_WIRE_BYTES = 64L * 1024L
+
+        internal fun playableContent(event: JSONObject): JSONObject? =
+            event.optJSONObject("serverContent")?.takeUnless {
+                event.has("toolCallCancellation") || it.optBoolean("interrupted", false)
+            }
+
+        internal fun recoverableClose(code: Int) = code in setOf(1000, 1001, 1011, 1012, 1013, 1014)
 
         internal fun streamsContinuously(control: Boolean, proactive: Boolean) = control || proactive
 
@@ -486,6 +506,8 @@ class GeminiScreenDescriptionLiveClient(
                             JSONObject()
                                 .put("id", callId)
                                 .put("name", name)
+                                .put("scheduling", if (response.optString("message") in
+                                    setOf("cancelled", "closed", "offline", "display_changed")) "SILENT" else "WHEN_IDLE")
                                 .put("response", response),
                         ),
                     ),

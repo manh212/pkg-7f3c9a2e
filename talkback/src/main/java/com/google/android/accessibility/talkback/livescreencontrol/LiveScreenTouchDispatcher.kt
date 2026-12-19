@@ -10,6 +10,7 @@ import android.os.Looper
 import android.view.accessibility.AccessibilityNodeInfo
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.gesture.SyntheticTouches
+import com.oai.geminilivetranslate.video.ButtonBox
 import com.oai.geminilivetranslate.video.ScreenFrameCapture
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
@@ -23,6 +24,7 @@ import android.os.SystemClock
 internal class LiveScreenTouchDispatcher(
     private val trace: (String) -> Unit,
     private val valid: () -> Boolean,
+    private val correctionWindow: Int? = null,
     private val confirm: (String) -> Boolean,
 ) {
     private val naturalSwipe = true
@@ -30,7 +32,7 @@ internal class LiveScreenTouchDispatcher(
         val service = TalkBackService.getInstance() ?: return@runCatching null
         service.rootInActiveWindow?.windowId ?: service.windows.firstOrNull { it.isActive }?.id
     }.getOrNull()
-    private val window = windowId()
+    val window = windowId()
     private fun stillHere(): Boolean = valid() && window != null && windowId() == window
 
     private fun reject(reason: String): Boolean {
@@ -45,6 +47,7 @@ internal class LiveScreenTouchDispatcher(
     data class ActionResult(
         val ok: Boolean,
         val message: String,
+        val centers: List<Pair<Int, Int>> = emptyList(),
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -168,11 +171,35 @@ internal class LiveScreenTouchDispatcher(
         val (w,h) = screenSize(service)
         val x = normToPixel(xNorm, w)
         val y = normToPixel(yNorm, h)
-        val node = findSmallestNodeAtPoint(service,x,y)
+        val centers = linkedSetOf<Pair<Int, Int>>()
+        var insideControl = false
+        var centerMatches = false
+        val node = findSmallestNodeAtPoint(service, x, y) { candidate, bounds ->
+            if (candidate.isClickable && candidate.isEnabled && !candidate.isPassword) {
+                if (bounds.contains(x, y)) {
+                    if (bounds.width() < w * 0.95 || bounds.height() < h * 0.2) insideControl = true
+                    if (kotlin.math.abs(bounds.centerX() - x) <= 1 + w / 1000 &&
+                        kotlin.math.abs(bounds.centerY() - y) <= 1 + h / 1000) centerMatches = true
+                } else if (centers.size < 3) {
+                    val box = ButtonBox(bounds.left, bounds.top, bounds.right, bounds.bottom)
+                    val center = box.nearbyCenter(x, y, w, h)
+                    if (center != null) {
+                        val summary = nodeTextSummary(candidate)
+                        if (!isPrivateText(summary) && !isSensitiveText(summary)) centers.add(center)
+                    }
+                }
+            }
+        }
+        if (correctionWindow != null && (window != correctionWindow || !centerMatches)) {
+            trace("blocked reason=correction_target_changed")
+            return ActionResult(false, "Target changed. Inspect a fresh screen.")
+        }
         if (!authorize(node,label,x,y)) return ActionResult(false,"Target changed, private or unconfirmed")
-        trace("tap norm=$xNorm,$yNorm px=$x,$y display=${w}x$h")
+        val hints = if (insideControl) emptyList() else centers.toList()
+        trace("tap norm=$xNorm,$yNorm px=$x,$y display=${w}x$h clickable=$insideControl nearby=${hints.size}")
         val ok = dispatchTapPixels(service,x.toFloat(),y.toFloat(),TAP_DURATION_MS)
-        return ActionResult(ok, if (ok) "Tap delivered, effect unverified" else "Tap cancelled or failed")
+        return if (ok) ActionResult(true, "Tap delivered, effect unverified", hints)
+            else ActionResult(false, "Tap cancelled or failed")
     }
 
     fun longPressNormalized(xNorm: Int, yNorm: Int, durationMs: Long = DEFAULT_LONG_PRESS_MS): ActionResult {
@@ -233,10 +260,15 @@ internal class LiveScreenTouchDispatcher(
         val x = xNorm?.let { normToPixel(it,w) }
         val y = yNorm?.let { normToPixel(it,h) }
         if (x != null && y != null) {
-            val clicked = tapNormalized(xNorm, yNorm)
-            if (!clicked.ok) return clicked
+            val focused = service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            val alreadyFocused = focused != null && focused.isEditable && focused.isFocused &&
+                focused.windowId == window && Rect().also { focused.getBoundsInScreen(it) }.contains(x, y)
+            if (!alreadyFocused) {
+                val clicked = tapNormalized(xNorm, yNorm)
+                if (!clicked.ok) return clicked
+            } else trace("set_text focus_already_at_point")
         }
-        val end = SystemClock.elapsedRealtime() + 650
+        val end = SystemClock.elapsedRealtime() + if (x == null) 350L else 900L
         do {
             if (!stillHere()) break
             val target = service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
@@ -252,7 +284,12 @@ internal class LiveScreenTouchDispatcher(
                     val args = Bundle().apply {
                         putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
                     }
-                    if (!stillHere() || target != service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)) break
+                    if (!stillHere() || target != service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ||
+                        !target.refresh() || !target.isFocused || !target.isEditable || !target.isVisibleToUser ||
+                        !target.isEnabled || target.isPassword || isPrivateText(nodeTextSummary(target)) ||
+                        isPrivateText(target.hintText?.toString().orEmpty())) break
+                    target.getBoundsInScreen(bounds)
+                    if (x != null && y != null && !bounds.contains(x, y)) break
                     val ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                     trace("set_text accepted=$ok")
                     return ActionResult(ok, if (ok) "Text insertion requested" else "Field rejected text")
@@ -331,7 +368,12 @@ internal class LiveScreenTouchDispatcher(
         }
     }
 
-    private fun findSmallestNodeAtPoint(service: TalkBackService, px: Int, py: Int): AccessibilityNodeInfo? {
+    private fun findSmallestNodeAtPoint(
+        service: TalkBackService,
+        px: Int,
+        py: Int,
+        observe: ((AccessibilityNodeInfo, Rect) -> Unit)? = null,
+    ): AccessibilityNodeInfo? {
         val root = service.rootInActiveWindow ?: return null
         var best: AccessibilityNodeInfo? = null
         var bestArea = Long.MAX_VALUE
@@ -341,6 +383,7 @@ internal class LiveScreenTouchDispatcher(
             if (depth > 22) return
             if (node.isVisibleToUser) {
                 node.getBoundsInScreen(rect)
+                observe?.invoke(node, rect)
                 if (rect.contains(px, py)) {
                     val area = rect.width().toLong() * rect.height().toLong()
                     if (area in 1L until bestArea && (node.isClickable || nodeTextSummary(node).isNotBlank())) {

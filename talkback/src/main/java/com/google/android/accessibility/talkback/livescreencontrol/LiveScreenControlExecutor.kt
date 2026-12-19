@@ -2,7 +2,9 @@ package com.google.android.accessibility.talkback.livescreencontrol
 
 import com.oai.geminilivetranslate.core.ScreenControlProtocol
 import com.oai.geminilivetranslate.video.SentScreenFrame
+import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.RejectedExecutionException
@@ -21,22 +23,15 @@ import java.util.concurrent.TimeUnit
 internal class ToolSequence {
     private val generation = AtomicLong()
     private val seen = LinkedHashSet<String>()
-    private val pending = mutableSetOf<String>()
 
     @Synchronized fun register(id: String): Long? {
         if (id.isBlank() || !seen.add(id)) return null
         if (seen.size > 512) seen.remove(seen.first())
-        pending.add(id)
         return generation.get()
     }
 
     fun current(ticket: Long) = ticket == generation.get()
-    @Synchronized fun awaitingResult() = pending.isNotEmpty()
-    @Synchronized fun finish(id: String) = pending.remove(id)
-    @Synchronized fun cancel(): Long {
-        pending.clear()
-        return generation.incrementAndGet()
-    }
+    @Synchronized fun cancel() = generation.incrementAndGet()
 }
 
 internal class TapReview {
@@ -62,40 +57,72 @@ internal class TapReview {
         input = epoch
         lastX = x
         lastY = y
-        noChange = change == "no_change_detected" || change == "small_change"
+        noChange = change in setOf("no_change_detected", "small_change", "nearby")
         stop = sensitive || change == "unknown" || change == "timeout" || (noChange && attempts >= 2)
         return !stop && !sensitive && attempts == 1 && noChange
     }
 }
 
-internal fun visualResult(
+internal fun deliveryResult(
     before: SentScreenFrame,
-    after: SentScreenFrame?,
-    retry: Boolean,
-    change: String = after?.changeFrom(before) ?: "timeout",
+    centers: List<Pair<Int, Int>>,
 ): JSONObject {
-    return JSONObject()
+    val result = JSONObject()
         .put("delivery", "delivered")
         .put("goal_status", "unverified")
         .put("frame_before", before.number)
-        .put("frame_after", after?.number ?: JSONObject.NULL)
-        .put("visual_change", change)
-        .put("retry_allowed", retry && after != null && (change == "no_change_detected" || change == "small_change"))
-        .put("message", if (after == null) "No fresh image. Stop and report uncertainty."
-            else "Inspect the new image for the requested effect. Pixel changes alone do not prove success.")
+        .put("visual_change", "pending")
+        .put("retry_allowed", centers.isNotEmpty())
+        .put("message", "Check the live screen for the requested effect. Delivery alone is not success.")
+    if (centers.isNotEmpty()) {
+        result.put("nearby_centers", JSONArray().apply {
+            for ((x, y) in centers) put(JSONArray().put(x).put(y))
+        })
+    }
+    return result
+}
+
+internal class FrameReview(val before: SentScreenFrame, val completedAt: Long, val number: Long) {
+    fun change(frame: SentScreenFrame): String? =
+        if (frame.follows(before, completedAt)) frame.changeFrom(before) else null
 }
 
 internal class LiveScreenControlExecutor(
     private val blockedBy: () -> String?,
     private val version: () -> Long?,
     private val latestFrame: () -> SentScreenFrame?,
+    private val announceTimeout: () -> Unit = {},
 ) {
     private val calls = ToolSequence()
     private val inputEpoch = AtomicLong()
     private val taps = TapReview()
     private var lastCompletedAt = -1L
 
-    fun awaitingResult() = calls.awaitingResult()
+    private val review = AtomicReference<FrameReview?>(null)
+    private var lastEpoch = -1L
+    private var suggested = emptyList<Pair<Int, Int>>()
+    private var previousWindow: Int? = null
+    private var lastTicket = -1L
+    private var lastReview: FrameReview? = null
+
+    fun observe(frame: SentScreenFrame) {
+        val item = review.get() ?: return
+        val change = item.change(frame) ?: return
+        if (review.compareAndSet(item, null)) {
+            LiveControlTrace.event("call=${item.number} review before=${item.before.number} after=${frame.number} " +
+                "delayMs=${now - item.completedAt} change=$change")
+        }
+    }
+
+    private fun reviewInBackground(item: FrameReview) {
+        review.set(item)
+        latestFrame()?.let(::observe)
+        main.postDelayed({
+            if (review.compareAndSet(item, null)) {
+                LiveControlTrace.event("call=${item.number} review no_fresh_frame goal=unverified")
+            }
+        }, 2200L)
+    }
 
     fun onUserInput() {
         inputEpoch.incrementAndGet()
@@ -130,11 +157,7 @@ internal class LiveScreenControlExecutor(
             return
         }
         fun respond(result: JSONObject) {
-            try {
-                if (!closed.get()) onResult(result)
-            } finally {
-                calls.finish(callId)
-            }
+            if (!closed.get()) onResult(result)
         }
         if (name !in ScreenControlProtocol.names) {
             trace("rejected unsupported_tool")
@@ -145,6 +168,11 @@ internal class LiveScreenControlExecutor(
             cancelPending("model_cancel")
             trace("cancel_requested")
             respond(JSONObject().put("ok", true).put("message", "pending_actions_cancelled"))
+            return
+        }
+        if (dialog != null) {
+            trace("rejected confirmation_pending")
+            respond(error("confirmation_pending_wait_for_user"))
             return
         }
         val serial = runCatching(version).getOrNull()
@@ -174,10 +202,17 @@ internal class LiveScreenControlExecutor(
                     val tap = name == ScreenControlProtocol.TOOL_TAP
                     val x = args.optNullableInt("x")
                     val y = args.optNullableInt("y")
+                    val correction = tap && x != null && y != null && ticket == lastTicket &&
+                        epoch == lastEpoch && (x to y) in suggested
+                    val screenChanged = correction && before != null && lastReview?.change(before) == "screen_changed"
+                    val focusedInput = name == ScreenControlProtocol.TOOL_TYPE_TEXT && !args.has("x") && !args.has("y")
                     when {
                         before == null || before.display != serial -> error("no_current_frame")
-                        received <= lastCompletedAt || (before.acquiredAt <= lastCompletedAt &&
-                            name != ScreenControlProtocol.TOOL_SYSTEM_ACTION) ->
+                        received <= lastCompletedAt -> error("overlapping_action_wait_for_result")
+                        correction && (screenChanged || previousWindow == null || received - lastCompletedAt > 4000L) ->
+                            error("expired_correction_check_screen")
+                        before.acquiredAt <= lastCompletedAt && epoch == lastEpoch &&
+                            name != ScreenControlProtocol.TOOL_SYSTEM_ACTION && !focusedInput && !correction ->
                             error("stale_frame_wait_for_new_screen")
                         tap && x != null && y != null && !taps.canAttempt(epoch, x, y) ->
                             error("repeated_tap_stopped")
@@ -185,13 +220,15 @@ internal class LiveScreenControlExecutor(
                             trace("executing frame=${before.number} frameAgeMs=${now - before.acquiredAt}")
                             val valid = { issue() == null }
                             var sensitive = false
-                            val dispatcher = LiveScreenTouchDispatcher(::trace, valid) { label ->
+                            val dispatcher = LiveScreenTouchDispatcher(::trace, valid,
+                                if (correction) previousWindow else null) { label ->
                                 sensitive = true
                                 if (!valid()) false else {
                                     trace("confirmation requested")
                                     confirm(label, valid, ::trace)
                                 }
                             }
+                            suggested = emptyList()
                             val outcome = executeNow(dispatcher, name, args, ::trace)
                             if (!outcome.ok) {
                                 if (tap && x != null && y != null) taps.record(epoch, x, y, "unknown", sensitive)
@@ -199,13 +236,18 @@ internal class LiveScreenControlExecutor(
                             } else {
                                 val completed = now
                                 lastCompletedAt = completed
-                                trace("delivered awaiting_post_action_frame")
-                                val after = awaitFreshFrame(before, completed, ticket)
-                                val change = after?.changeFrom(before) ?: "timeout"
-                                val retry = tap && x != null && y != null && taps.record(epoch, x, y, change, sensitive)
-                                trace("review before=${before.number} after=${after?.number} " +
-                                    "frameAgeMs=${after?.let { now - it.acquiredAt }} change=$change retry=$retry")
-                                visualResult(before, after, retry, change)
+                                lastEpoch = epoch
+                                lastTicket = ticket
+                                previousWindow = dispatcher.window
+                                val state = if (outcome.centers.isEmpty()) "pending" else "nearby"
+                                if (tap && x != null && y != null && taps.record(epoch, x, y, state, sensitive)) {
+                                    suggested = outcome.centers
+                                }
+                                trace("delivered review=background hints=${suggested.size}")
+                                val observation = FrameReview(before, completed, number)
+                                lastReview = observation
+                                reviewInBackground(observation)
+                                deliveryResult(before, suggested)
                             }
                         }
                     }
@@ -232,16 +274,6 @@ internal class LiveScreenControlExecutor(
         }
     }
 
-    private fun awaitFreshFrame(before: SentScreenFrame, completed: Long, ticket: Long): SentScreenFrame? {
-        val deadline = completed + 2200L
-        while (!closed.get() && calls.current(ticket) && now < deadline) {
-            val frame = latestFrame()
-            if (frame != null && frame.follows(before, completed)) return frame
-            Thread.sleep(20)
-        }
-        return null
-    }
-
     private fun confirm(label: String, valid: () -> Boolean, trace: (String) -> Unit): Boolean {
         val answer = AtomicBoolean()
         val expired = AtomicBoolean()
@@ -255,8 +287,8 @@ internal class LiveScreenControlExecutor(
             }
             runCatching {
                 val question = AlertDialog.Builder(service, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .setTitle("Xác nhận thao tác")
-                    .setMessage("Cho phép một lần thao tác “" + label.take(110) + "”?")
+                    .setTitle("Cần bạn xác nhận trong 12 giây")
+                    .setMessage("Cho phép thao tác “" + label.take(110) + "” một lần? Hết giờ sẽ tự hủy.")
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton("Xác nhận") { _, _ -> if (!expired.get() && valid()) answer.set(true) }
                     .create()
@@ -278,6 +310,11 @@ internal class LiveScreenControlExecutor(
                 approved -> "confirmation approved"
                 else -> "confirmation refused_or_cancelled"
             })
+            if (!completed) main.post {
+                if (!closed.get() && valid()) {
+                    announceTimeout()
+                }
+            }
             approved
         } finally {
             expired.set(true)
@@ -288,6 +325,7 @@ internal class LiveScreenControlExecutor(
     fun cancelPending(reason: String) {
         if (reason == "user_touch" && dialog?.isShowing == true) return
         val next = calls.cancel()
+        review.set(null)
         val previous = dialog
         if (previous != null) main.post { previous.dismiss() }
         val cause = when (reason) {

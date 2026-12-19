@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
@@ -40,6 +41,7 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.oai.geminilivetranslate.audio.StreamingPcmPlayer
 import com.oai.geminilivetranslate.core.SessionLogger
 import com.oai.geminilivetranslate.network.GeminiScreenDescriptionLiveClient
+import com.oai.geminilivetranslate.video.ButtonBox
 import com.oai.geminilivetranslate.video.ScreenFrameCapture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -225,7 +227,7 @@ class LiveScreenControlService : Service() {
             sampleRate = 24_000,
             bufferBytes = 12_000,
             queueCapacity = 24,
-            speechBufferMs = 80,
+            speechBufferMs = 40,
             usage = audioUsage,
             logger = logger,
             diagnosticName = "LiveScreenControlAudio",
@@ -259,7 +261,7 @@ class LiveScreenControlService : Service() {
             context = this,
             mediaProjection = projection,
             logger = logger,
-            canShare = { !privacyHold && allowed() },
+            canShare = { online && !privacyHold && allowed() },
             onFrame = { jpeg ->
                 if (!online || privacyHold || !allowed()) false else {
                     val status = bidiClient?.sendVideoFrame(jpeg)?.name ?: "OFFLINE"
@@ -272,9 +274,21 @@ class LiveScreenControlService : Service() {
                 if (!stopping.get()) failSession("screen_mapping", "Không thể ánh xạ toàn màn hình. Hãy bắt đầu lại phiên.")
             } },
         )
+        capture.focusedButton = {
+            val reader = owner
+            val node = reader?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+            if (node != null && node.isAccessibilityFocused && node.isVisibleToUser &&
+                node.isEnabled && node.isClickable && !node.isPassword &&
+                node.windowId == reader?.rootInActiveWindow?.windowId) {
+                val bounds = Rect().also { node.getBoundsInScreen(it) }
+                ButtonBox(bounds.left, bounds.top, bounds.right, bounds.bottom)
+            } else null
+        }
+        capture.onSent = { frame -> controlExecutor?.observe(frame) }
         frameCapture = capture
         controlExecutor = LiveScreenControlExecutor(
-            { if (online) blockedBy() else "offline" }, capture::currentVersion, capture::latestFrame
+            { if (online) blockedBy() else "offline" }, capture::currentVersion, capture::latestFrame,
+            announceTimeout = { LiveRecognition.speak("Hết giờ xác nhận. Đã hủy thao tác.", false) },
         )
         inputs = SessionAudio(this, projection,
             onReady = { mainHandler.post {
@@ -327,12 +341,13 @@ class LiveScreenControlService : Service() {
             stats.summary("disconnected")
             online = false
             controlExecutor?.cancelPending("disconnect")
+            outputPlayer?.flush()
             mainHandler.postDelayed({
                 if (!online && !stopping.get()) failSession("disconnected", "Mất kết nối với Gemini.")
             }, 15000)
         }
         val handleAudio: (ByteArray) -> Unit = { pcm ->
-            if (!stopping.get() && online && controlExecutor?.awaitingResult() == false) {
+            if (!stopping.get() && online) {
                 stats.output()
                 outputPlayer?.enqueue(pcm)
             }
@@ -344,7 +359,6 @@ class LiveScreenControlService : Service() {
             if (stopping.get() || executor == null) {
                 LiveControlTrace.event("call=$number rejected session_closed")
             } else {
-                outputPlayer?.flush()
                 executor.executeToolCallAsync(number, callId, name, args) { result ->
                     if (!stopping.get() && online) {
                         val status = bidiClient?.sendToolResponse(callId, name, result)?.name ?: "OFFLINE"
@@ -517,7 +531,7 @@ class LiveScreenControlService : Service() {
             val instance = activeInstance ?: return
             if (instance.stopping.get()) return
             instance.controlExecutor?.cancelPending(reason)
-            instance.outputPlayer?.flush()
+            if (reason != "user_touch") instance.outputPlayer?.flush()
         }
 
         private val pendingStart = AtomicBoolean(false)

@@ -1,7 +1,9 @@
 package com.google.android.accessibility.talkback.livescreencontrol
 
 import com.oai.geminilivetranslate.audio.speechPrebufferDelay
+import com.oai.geminilivetranslate.video.ButtonBox
 import com.oai.geminilivetranslate.video.SentScreenFrame
+import com.oai.geminilivetranslate.video.mappingState
 import com.oai.geminilivetranslate.core.ScreenControlProtocol
 import com.oai.geminilivetranslate.video.ScreenFrameCapture
 import org.junit.Assert.assertEquals
@@ -59,7 +61,7 @@ class LiveScreenControlUnitTest {
         assertEquals(expected.size, bidi.length())
         assertEquals(expected, (0 until bidi.length()).map { bidi.getJSONObject(it).getString("name") }.toSet())
         for (index in 0 until bidi.length()) {
-            assertEquals("BLOCKING", bidi.getJSONObject(index).getString("behavior"))
+            assertEquals("NON_BLOCKING", bidi.getJSONObject(index).getString("behavior"))
             val schema = bidi.getJSONObject(index).getJSONObject("parameters")
             assertEquals("OBJECT", schema.getString("type"))
             val props = schema.getJSONObject("properties")
@@ -91,6 +93,9 @@ class LiveScreenControlUnitTest {
             if (enabled) {
                 assertTrue(prompt.contains("100 units"))
                 assertTrue(prompt.contains("fresh screen"))
+                assertTrue(prompt.contains("while calling the first tool"))
+                assertFalse(prompt.contains("before speaking"))
+                assertTrue(prompt.contains("nearby_centers"))
                 val tools = setup.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations")
                 assertFalse(tools.toString().contains("app_name"))
                 assertEquals(7, tools.length())
@@ -126,27 +131,66 @@ class LiveScreenControlUnitTest {
         assertTrue(SentScreenFrame(6, 1, 201, intArrayOf(0)).follows(before, 200))
     }
 
-    @Test fun deliveryAndAnimationCannotProveTheRequestedEffect() {
+    @Test fun deliveryDoesNotWaitForTheFirstFrameOrProveTheRequestedEffect() {
         val before = SentScreenFrame(1, 1, 100, IntArray(400))
+        val result = deliveryResult(before, emptyList())
+        assertEquals("delivered", result.getString("delivery"))
+        assertEquals("unverified", result.getString("goal_status"))
+        assertEquals("pending", result.getString("visual_change"))
+        assertFalse(result.has("ok"))
+        assertFalse(result.has("nearby_centers"))
+        assertFalse(result.getBoolean("retry_allowed"))
+        val review = FrameReview(before, 200, 17)
+        assertTrue(review.change(SentScreenFrame(2, 1, 190, IntArray(400))) == null)
+        assertTrue(review.change(SentScreenFrame(2, 2, 300, IntArray(400))) == null)
         val images = listOf(
             IntArray(400) { 5 } to "no_change_detected",
             IntArray(400).apply { this[2] = 255 } to "small_change",
             IntArray(400) { 0xff0000 } to "screen_changed",
         )
         for ((pixels, change) in images) {
-            val after = SentScreenFrame(2, 1, 300, pixels)
-            val result = visualResult(before, after, false)
-            assertEquals("delivered", result.getString("delivery"))
+            assertEquals(change, review.change(SentScreenFrame(2, 1, 300, pixels)))
             assertEquals("unverified", result.getString("goal_status"))
-            assertEquals(change, result.getString("visual_change"))
-            assertFalse(result.has("ok"))
-            assertFalse(result.getBoolean("retry_allowed"))
         }
-        val timeout = visualResult(before, null, true)
-        assertTrue(timeout.isNull("frame_after"))
-        assertEquals("timeout", timeout.getString("visual_change"))
-        assertFalse(timeout.getBoolean("retry_allowed"))
-        assertFalse(timeout.has("ok"))
+    }
+
+    @Test fun portraitMissesReturnOnlyUnlabeledHintsWithoutMovingTheTap() {
+        val x = LiveScreenTouchDispatcher.normToPixel(488, 1280)
+        val y = LiveScreenTouchDispatcher.normToPixel(307, 2772)
+        assertEquals(625, x)
+        assertEquals(851, y)
+        val wide = ButtonBox(63, 705, 1218, 829)
+        val right = ButtonBox(655, 541, 1218, 665)
+        val center = requireNotNull(wide.nearbyCenter(x, y, 1280, 2772))
+        assertEquals(500 to 277, center)
+        assertEquals(wide.center(1280, 2772), center)
+        assertEquals(277 to 500, ButtonBox(705, 63, 829, 1218).center(2772, 1280))
+        assertTrue(ButtonBox(0, 0, 1280, 2772).center(1280, 2772) == null)
+        assertTrue(LiveScreenTouchDispatcher.normToPixel(center.second, 2772) in 705 until 829)
+        assertEquals(732 to 218, right.nearbyCenter(842, 471, 1280, 2772))
+        assertTrue(wide.nearbyCenter(625, 800, 1280, 2772) == null)
+        assertTrue(wide.nearbyCenter(625, 1400, 1280, 2772) == null)
+        assertTrue(right.nearbyCenter(640, 535, 1280, 2772) == null)
+        assertTrue(right.nearbyCenter(842, 471, 640, 1200) == null)
+        val result = deliveryResult(SentScreenFrame(1, 1, 1, intArrayOf(0)), listOf(center))
+        val hint = result.getJSONArray("nearby_centers").getJSONArray(0)
+        assertEquals(2, hint.length())
+        assertEquals(500, hint.getInt(0))
+        assertEquals(277, hint.getInt(1))
+        assertTrue(result.getBoolean("retry_allowed"))
+        val taps = TapReview()
+        assertTrue(taps.record(0, 488, 307, "nearby", false))
+        assertFalse(taps.canAttempt(0, 488, 307))
+        assertTrue(taps.canAttempt(0, 500, 277))
+        assertFalse(taps.record(0, 500, 277, "nearby", false))
+        assertFalse(taps.canAttempt(0, 510, 280))
+    }
+
+    @Test fun rotationAllowsMetricsToCatchUpButRejectsPersistentPartialSharing() {
+        assertEquals("settling", mappingState(2772, 1280, 1280, 2772, 0))
+        assertEquals("ready", mappingState(2772, 1280, 2772, 1280, 4))
+        assertEquals("invalid", mappingState(960, 720, 2772, 1280, 15))
+        assertEquals("ready", mappingState(1280, 2772, 1280, 2772, 0))
     }
 
     @Test fun oneCorrectedTapRequiresDifferentCoordinates() {
@@ -174,22 +218,30 @@ class LiveScreenControlUnitTest {
         assertFalse(taps.canAttempt(3, 11, 20))
     }
 
-    @Test fun audioWaitsForPendingResultsAndRecoversOnCancellation() {
-        val calls = ToolSequence()
-        assertFalse(calls.awaitingResult())
-        calls.register("one")
-        calls.register("two")
-        calls.finish("one")
-        assertTrue(calls.awaitingResult())
-        calls.finish("two")
-        assertFalse(calls.awaitingResult())
-        calls.register("three")
-        calls.cancel()
-        calls.register("four")
-        calls.finish("three")
-        assertTrue(calls.awaitingResult())
-        calls.cancel()
-        assertFalse(calls.awaitingResult())
+    @Test fun audioAndNativeCallCanArriveTogetherUntilInterrupted() {
+        val call = JSONObject().put("id", "one").put("name", "tap_screen")
+            .put("args", JSONObject().put("x", 500).put("y", 277))
+        val part = JSONObject().put("inlineData", JSONObject().put("mimeType", "audio/pcm").put("data", "AQI="))
+        val content = JSONObject().put("modelTurn", JSONObject().put("parts", JSONArray().put(part)))
+        val event = JSONObject().put("serverContent", content)
+            .put("toolCall", JSONObject().put("functionCalls", JSONArray().put(call)))
+        assertEquals("one", ScreenControlProtocol.bidiCalls(event).single().id)
+        assertTrue(GeminiScreenDescriptionLiveClient.playableContent(event) === content)
+        content.put("interrupted", true)
+        assertTrue(ScreenControlProtocol.bidiCalls(event).isEmpty())
+        assertTrue(GeminiScreenDescriptionLiveClient.playableContent(event) == null)
+        content.remove("interrupted")
+        event.put("toolCallCancellation", JSONObject())
+        assertTrue(GeminiScreenDescriptionLiveClient.playableContent(event) == null)
+    }
+
+    @Test fun reconnectOnlyForRecoverableSocketClosures() {
+        for (code in listOf(1000, 1001, 1011, 1012, 1013)) {
+            assertTrue(GeminiScreenDescriptionLiveClient.recoverableClose(code))
+        }
+        for (code in listOf(1002, 1007, 1008, 4003)) {
+            assertFalse(GeminiScreenDescriptionLiveClient.recoverableClose(code))
+        }
     }
 
     @Test fun prebufferAccountsForTimeAlreadySpentWaiting() {
@@ -280,10 +332,20 @@ class LiveScreenControlUnitTest {
             val payload = JSONObject(GeminiScreenDescriptionLiveClient.createToolResponseMessage(
                 "call42", "system_action", JSONObject().put("ok", ok)))
             val response = payload.getJSONObject("toolResponse").getJSONArray("functionResponses").getJSONObject(0)
+            assertEquals("WHEN_IDLE", response.getString("scheduling"))
             assertEquals("call42", response.getString("id"))
             assertEquals("system_action", response.getString("name"))
             assertEquals(ok, response.getJSONObject("response").getBoolean("ok"))
         }
+    }
+
+    @Test fun cancelledToolsDoNotInterruptTheNextUserTurn() {
+        val message = GeminiScreenDescriptionLiveClient.createToolResponseMessage(
+            "c", "tap_screen", JSONObject().put("message", "cancelled"))
+        val response = JSONObject(message).getJSONObject("toolResponse")
+            .getJSONArray("functionResponses").getJSONObject(0)
+        assertEquals("SILENT", response.getString("scheduling"))
+        assertFalse(response.getJSONObject("response").has("scheduling"))
     }
 
     @Test fun bidiNeedsUserTranscription() {

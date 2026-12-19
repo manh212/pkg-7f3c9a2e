@@ -13,10 +13,17 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
+import com.google.android.accessibility.talkback.livescreencontrol.LiveControlTrace
 import com.oai.geminilivetranslate.core.SessionLogger
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
+
+internal fun mappingState(w: Int, h: Int, fullW: Int, fullH: Int, attempt: Int): String = when {
+    w == fullW && h == fullH -> "ready"
+    attempt < 15 -> "settling"
+    else -> "invalid"
+}
 
 internal class SentScreenFrame(
     val number: Long,
@@ -67,6 +74,9 @@ class ScreenFrameCapture(
     private val version = java.util.concurrent.atomic.AtomicLong()
     @Volatile private var lastSent: SentScreenFrame? = null
     internal fun latestFrame(): SentScreenFrame? = lastSent?.takeIf { !closed.get() && it.display == version.get() }
+    @Volatile internal var focusedButton: (() -> ButtonBox?)? = null
+    @Volatile internal var onSent: ((SentScreenFrame) -> Unit)? = null
+    private var capturedSize: Pair<Int, Int>? = null
     private var pendingAt = 0L
     private var requested: Triple<Int, Int, Int>? = null
     private var pending: Image? = null
@@ -90,65 +100,97 @@ class ScreenFrameCapture(
         override fun onDisplayChanged(id: Int) {
             if (id != 0) return
             val (w,h) = resolveRealDisplayMetrics(appContext)
-            if (currentRotation() != rotation || displaySize != (w to h)) resize(w, h)
+            synchronized(this@ScreenFrameCapture) {
+                if (currentRotation() != rotation || displaySize != (w to h)) {
+                    val target = capturedSize ?: (w to h)
+                    requestMapping(target.first, target.second)
+                }
+            }
         }
     }
 
     @Synchronized fun start() {
-        if (started || closed.get()) return
-        started = true
-        manager.registerDisplayListener(listener, worker)
+        if (closed.get()) return
+        if (!started) {
+            started = true
+            manager.registerDisplayListener(listener, worker)
+        } else {
+            requested = null
+        }
         val (w, h) = resolveRealDisplayMetrics(appContext)
-        resize(w, h)
+        val target = capturedSize ?: (w to h)
+        requestMapping(target.first, target.second)
     }
 
     @Synchronized fun resize(w: Int, h: Int) {
-        if (!started || closed.get() || w <= 0 || h <= 0) return
+        if (closed.get() || w <= 0 || h <= 0) return
+        capturedSize = w to h
+        if (started) requestMapping(w, h)
+    }
+
+    private fun requestMapping(w: Int, h: Int) {
+        if (!started || closed.get()) return
         val target = Triple(w, h, currentRotation())
         if (requested == target) return
         requested = target
         val serial = version.incrementAndGet()
         lastSent = null
         onInvalidated()
-        worker.post {
-            if (closed.get() || serial != version.get()) return@post
-            runCatching {
-                val (fullW, fullH, dpi) = resolveRealDisplayMetrics(appContext)
-                check(fullW == w && fullH == h) { "Cần chia sẻ toàn màn hình" }
-                val oldReader = imageReader
-                clearPending()
-                rotation = target.third
-                displaySize = w to h
-                val size = fitWithin(w, h, MAX_LONG_EDGE)
-                width = size.first
-                height = size.second
-                val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
-                reader.setOnImageAvailableListener({ source ->
-                    if (closed.get() || source !== imageReader || version.get() != serial) return@setOnImageAvailableListener
-                    val next = runCatching { source.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
-                    pending?.close()
-                    pending = next
-                    pendingAt = SystemClock.elapsedRealtime()
-                    schedule()
-                }, worker)
-                try {
-                    val display = virtualDisplay
-                    if (display == null) {
-                        virtualDisplay = requireNotNull(mediaProjection.createVirtualDisplay(
-                            "MeridianControl", width, height, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                            reader.surface, null, worker))
-                    } else {
-                        display.resize(width, height, dpi)
-                        display.setSurface(reader.surface)
-                    }
-                    imageReader = reader
-                    readerVersion = serial
-                } finally {
-                    if (imageReader !== reader) reader.close()
+        worker.post { applyMapping(w, h, serial, 0) }
+    }
+
+    private fun applyMapping(w: Int, h: Int, serial: Long, attempt: Int) {
+        if (closed.get() || serial != version.get()) return
+        runCatching {
+            val (fullW, fullH, dpi) = resolveRealDisplayMetrics(appContext)
+            val state = mappingState(w, h, fullW, fullH, attempt)
+            if (attempt == 0 || state != "settling") {
+                LiveControlTrace.event("mapping capture=${w}x$h display=${fullW}x$fullH state=$state attempt=$attempt")
+            }
+            if (state == "settling") {
+                worker.postDelayed({ applyMapping(w, h, serial, attempt + 1) }, 60L)
+                return
+            }
+            check(state == "ready") { "Cần chia sẻ toàn màn hình" }
+            if (closed.get() || serial != version.get()) return
+            val oldReader = imageReader
+            clearPending()
+            rotation = currentRotation()
+            displaySize = w to h
+            val size = fitWithin(w, h, MAX_LONG_EDGE)
+            width = size.first
+            height = size.second
+            val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
+            reader.setOnImageAvailableListener({ source ->
+                if (closed.get() || source !== imageReader || version.get() != serial) return@setOnImageAvailableListener
+                val next = runCatching { source.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+                pending?.close()
+                pending = next
+                pendingAt = SystemClock.elapsedRealtime()
+                schedule()
+            }, worker)
+            try {
+                val display = virtualDisplay
+                if (display == null) {
+                    virtualDisplay = requireNotNull(mediaProjection.createVirtualDisplay(
+                        "MeridianControl", width, height, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                        reader.surface, null, worker))
+                } else {
+                    display.resize(width, height, dpi)
+                    display.setSurface(reader.surface)
                 }
-                oldReader?.setOnImageAvailableListener(null, null)
-                oldReader?.close()
-            }.onFailure { if (!closed.get() && serial == version.get()) onFailure() }
+                imageReader = reader
+                readerVersion = serial
+            } finally {
+                if (imageReader !== reader) reader.close()
+            }
+            oldReader?.setOnImageAvailableListener(null, null)
+            oldReader?.close()
+        }.onFailure {
+            if (!closed.get() && serial == version.get()) {
+                LiveControlTrace.event("mapping failure type=${it.javaClass.simpleName}")
+                onFailure()
+            }
         }
     }
 
@@ -165,17 +207,19 @@ class ScreenFrameCapture(
         pending = null
         try {
             if (closed.get() || readerVersion != version.get()) return@Runnable
-            if (!canShare()) {
+            if (currentRotation() != rotation || !canShare()) {
                 lastSent = null
                 return@Runnable
             }
             val pixels = IntArray(SAMPLE_SIDE * SAMPLE_SIDE)
             val jpeg = requireNotNull(encodeJpeg(image, ++count, pixels))
             check(jpeg.isNotEmpty())
-            if (!closed.get() && readerVersion == version.get() && onFrame(jpeg)) {
+            if (!closed.get() && readerVersion == version.get() && currentRotation() == rotation && onFrame(jpeg)) {
                 lastAt = SystemClock.elapsedRealtime()
                 if (!closed.get() && readerVersion == version.get()) {
-                    lastSent = SentScreenFrame(count, readerVersion, pendingAt, pixels)
+                    val frame = SentScreenFrame(count, readerVersion, pendingAt, pixels)
+                    lastSent = frame
+                    onSent?.invoke(frame)
                 }
             } else if (!closed.get() && canShare() && readerVersion == version.get()) {
                 pending = image
@@ -199,6 +243,8 @@ class ScreenFrameCapture(
     fun stop() {
         if (!closed.compareAndSet(false, true)) return
         lastSent = null
+        onSent = null
+        focusedButton = null
         runCatching { manager.unregisterDisplayListener(listener) }
         worker.post {
             runCatching { clearPending() }
@@ -264,7 +310,8 @@ class ScreenFrameCapture(
             if (drawCoordinateGrid) {
                 val target = if (cropped.isMutable) cropped else requireNotNull(cropped.copy(Bitmap.Config.ARGB_8888, true))
                 try {
-                    ScreenCoordinateGrid.drawOnto(target)
+                    val focus = runCatching { focusedButton?.invoke() }.getOrNull()
+                    ScreenCoordinateGrid.drawOnto(target, focus, displaySize)
                     encodeBounded(target, candidateId)
                 } finally {
                     if (target !== cropped) target.recycle()
