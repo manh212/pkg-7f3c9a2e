@@ -78,7 +78,7 @@ class RecognitionSettingsStructureTest {
         "pref_ai_services",
         "pref_ai_provider_choice",
       ),
-      rowsOf(R.xml.ai_services_preferences).map { it.first },
+      rowsOf(R.xml.ai_services_preferences).map { it.key },
     )
   }
 
