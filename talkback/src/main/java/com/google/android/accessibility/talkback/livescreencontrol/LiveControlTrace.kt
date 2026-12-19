@@ -10,18 +10,40 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
 object LiveControlTrace {
+    private const val MAX_LINES = 2500
     private val lines = ArrayDeque<String>()
     private val sequence = AtomicLong()
     private val clock by lazy { SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT) }
-    internal fun received(name: String): Long {
+    private val secretPattern = Regex(
+        """(?i)(mật khẩu|mat khau|password|passcode|mã otp|ma otp|\botp\b|mã xác thực|ma xac thuc|mã bảo mật|ma bao mat)\s*(?:là|la|:|=)?\s*([^\s,;]{3,32})"""
+    )
+
+    internal fun redactSensitive(raw: String, isPasswordContext: Boolean = false): String {
+        if (isPasswordContext) return "[REDACTED_PASSWORD]"
+        val normalized = raw.replace('\r', ' ').replace('\n', ' ').trim()
+        if (normalized.isEmpty()) return ""
+        return secretPattern.replace(normalized) { match ->
+            "${match.groupValues[1]} [REDACTED]"
+        }
+    }
+
+    internal fun received(name: String, args: JSONObject? = null, isPasswordContext: Boolean = false): Long {
         val number = sequence.incrementAndGet()
-        event("call=$number received tool=${if (name in ScreenControlProtocol.names) name else "unknown"}")
+        val tool = if (name in ScreenControlProtocol.names) name else "unknown"
+        val argsText = if (args == null) "" else {
+            val safeArgs = JSONObject(args.toString())
+            if (safeArgs.has("text")) {
+                safeArgs.put("text", redactSensitive(safeArgs.optString("text"), isPasswordContext))
+            }
+            " args=$safeArgs"
+        }
+        event("call=$number received tool=$tool$argsText")
         return number
     }
 
     @Synchronized internal fun event(detail: String) {
         if (!LogUtils.isEnabled()) return
-        if (lines.size >= 640) lines.removeFirst()
+        if (lines.size >= MAX_LINES) lines.removeFirst()
         lines.addLast("${clock.format(Date())} $detail")
         LogUtils.i("LiveScreenControl", "%s", detail)
     }
@@ -87,6 +109,8 @@ internal class LiveSessionStats {
     private var tools = 0
     private var lastAudioStatus = ""
     private var lastFrameStatus = ""
+    private val userTranscript = StringBuilder()
+    private val modelTranscript = StringBuilder()
 
     @Synchronized fun frame(status: String) {
         if (status == "SENT") frames++
@@ -102,23 +126,56 @@ internal class LiveSessionStats {
         lastAudioStatus = status
     }
 
-    @Synchronized fun userSpeech() {
+    @Synchronized fun userSpeech(text: String = "", isPasswordContext: Boolean = false) {
         if (++userFragments == 1) LiveControlTrace.event("user transcript_received")
+        if (text.isNotBlank()) {
+            userTranscript.append(text)
+            if (isPasswordContext) {
+                flushUser(isPasswordContext = true)
+            }
+        }
     }
 
-    @Synchronized fun modelText() {
+    @Synchronized fun modelText(text: String = "") {
+        flushUser(isPasswordContext = false)
         if (++modelFragments == 1) LiveControlTrace.event("model transcript_received")
+        if (text.isNotBlank()) {
+            modelTranscript.append(text)
+        }
     }
 
     @Synchronized fun output() {
+        flushUser(isPasswordContext = false)
         if (++audioOut == 1) LiveControlTrace.event("model audio_received")
     }
 
     @Synchronized fun tool() {
+        flushUser(isPasswordContext = false)
+        flushModel()
         tools++
     }
 
+    @Synchronized fun flushTranscripts(isPasswordContext: Boolean = false) {
+        flushUser(isPasswordContext)
+        flushModel()
+    }
+
+    private fun flushUser(isPasswordContext: Boolean) {
+        if (userTranscript.isEmpty()) return
+        val spoken = LiveControlTrace.redactSensitive(userTranscript.toString(), isPasswordContext)
+        userTranscript.setLength(0)
+        if (spoken.isNotEmpty()) LiveControlTrace.event("user_said: $spoken")
+    }
+
+    private fun flushModel() {
+        if (modelTranscript.isEmpty()) return
+        val spoken = LiveControlTrace.redactSensitive(modelTranscript.toString(), isPasswordContext = false)
+        modelTranscript.setLength(0)
+        if (spoken.isNotEmpty()) LiveControlTrace.event("model_said: $spoken")
+    }
+
     @Synchronized fun summary(reason: String) {
+        flushTranscripts()
         if (reason == "response_end" && audioOut + modelFragments + userFragments + tools == 0) return
         LiveControlTrace.event(
             "$reason tools=$tools userFragments=$userFragments modelFragments=$modelFragments " +

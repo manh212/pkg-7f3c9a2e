@@ -21,25 +21,30 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
 
-internal class SpeechInactivity {
-    private var lastSpeech: Long? = null
+internal class SpeechInactivity(private val limitMs: Long = LIMIT_MS) {
+    private var lastActivity: Long? = null
 
     @Synchronized fun screenReady(now: Long) {
-        if (lastSpeech == null) lastSpeech = now
+        if (lastActivity == null) lastActivity = now
     }
 
     @Synchronized fun heard(now: Long) {
-        val last = lastSpeech ?: return
-        if (now >= last && now - last < LIMIT_MS) lastSpeech = now
+        val last = lastActivity ?: return
+        if (now >= last && now - last < limitMs) lastActivity = now
+    }
+
+    @Synchronized fun active(now: Long) {
+        val last = lastActivity ?: return
+        if (now >= last && now - last < limitMs) lastActivity = now
     }
 
     @Synchronized fun remaining(now: Long): Long {
-        val last = lastSpeech ?: return LIMIT_MS
-        return (LIMIT_MS - (now - last)).coerceIn(0L, LIMIT_MS)
+        val last = lastActivity ?: return limitMs
+        return (limitMs - (now - last)).coerceIn(0L, limitMs)
     }
 
     companion object {
-        const val LIMIT_MS = 30_000L
+        const val LIMIT_MS = 300_000L
     }
 }
 

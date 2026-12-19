@@ -21,7 +21,7 @@ import kotlin.math.roundToInt
 
 internal fun mappingState(w: Int, h: Int, fullW: Int, fullH: Int, attempt: Int): String = when {
     w == fullW && h == fullH -> "ready"
-    attempt < 15 -> "settling"
+    attempt < 20 -> "settling"
     else -> "invalid"
 }
 
@@ -56,7 +56,7 @@ class ScreenFrameCapture(
     context: Context,
     private val mediaProjection: MediaProjection,
     private val logger: SessionLogger,
-    private val onFrame: (ByteArray) -> Boolean,
+    private val onFrame: (ByteArray, Boolean) -> Boolean,
     private val canShare: () -> Boolean,
     private val drawCoordinateGrid: Boolean = true,
     private val onInvalidated: () -> Unit,
@@ -73,6 +73,9 @@ class ScreenFrameCapture(
     private var height = 0
     private val version = java.util.concurrent.atomic.AtomicLong()
     @Volatile private var lastSent: SentScreenFrame? = null
+    @Volatile private var lastEncodedJpeg: ByteArray? = null
+    @Volatile private var lastEncodedVersion = -1L
+    @Volatile private var forceNext = false
     internal fun latestFrame(): SentScreenFrame? = lastSent?.takeIf { !closed.get() && it.display == version.get() }
     @Volatile internal var focusedButton: (() -> ButtonBox?)? = null
     @Volatile internal var onSent: ((SentScreenFrame) -> Unit)? = null
@@ -80,7 +83,7 @@ class ScreenFrameCapture(
     private var pendingAt = 0L
     private var requested: Triple<Int, Int, Int>? = null
     private var pending: Image? = null
-    private var lastAt = -1000L
+    private var lastAt = -FRAME_INTERVAL_MS
     private var count = 0L
     private var started = false
     @Volatile private var rotation = -1
@@ -89,9 +92,45 @@ class ScreenFrameCapture(
 
     fun currentVersion(): Long? {
         val serial = version.get()
-        if (closed.get() || lastSent?.display != serial || currentRotation() != rotation) return null
+        if (closed.get() || currentRotation() != rotation) return null
         val (w, h) = resolveRealDisplayMetrics(appContext)
         return serial.takeIf { displaySize == (w to h) && version.get() == serial }
+    }
+
+    /**
+     * Requests an immediate frame push (e.g. when the user speaks or right after an action)
+     * so Gemini always evaluates the freshest visual state instead of stale frames.
+     */
+    fun requestImmediateFrame() {
+        if (closed.get() || !started) return
+        worker.post {
+            if (closed.get() || !canShare()) return@post
+            forceNext = true
+            val reader = imageReader
+            if (pending == null && reader != null && readerVersion == version.get()) {
+                val fresh = runCatching { reader.acquireLatestImage() }.getOrNull()
+                if (fresh != null) {
+                    pending = fresh
+                    pendingAt = SystemClock.elapsedRealtime()
+                }
+            }
+            if (pending != null) {
+                worker.removeCallbacks(deliver)
+                scheduled = true
+                worker.post(deliver)
+            } else {
+                val cached = lastEncodedJpeg
+                val serial = version.get()
+                val now = SystemClock.elapsedRealtime()
+                if (cached != null && lastEncodedVersion == serial && currentRotation() == rotation &&
+                    now - lastAt >= FORCE_REPLAY_MIN_GAP_MS) {
+                    forceNext = false
+                    if (onFrame(cached, true)) {
+                        lastAt = now
+                    }
+                }
+            }
+        }
     }
 
     private val listener = object : DisplayManager.DisplayListener {
@@ -99,7 +138,7 @@ class ScreenFrameCapture(
         override fun onDisplayAdded(id: Int) = Unit
         override fun onDisplayChanged(id: Int) {
             if (id != 0) return
-            val (w,h) = resolveRealDisplayMetrics(appContext)
+            val (w, h) = resolveRealDisplayMetrics(appContext)
             synchronized(this@ScreenFrameCapture) {
                 if (currentRotation() != rotation || displaySize != (w to h)) {
                     val target = capturedSize ?: (w to h)
@@ -135,6 +174,8 @@ class ScreenFrameCapture(
         requested = target
         val serial = version.incrementAndGet()
         lastSent = null
+        lastEncodedJpeg = null
+        lastEncodedVersion = -1L
         onInvalidated()
         worker.post { applyMapping(w, h, serial, 0) }
     }
@@ -148,7 +189,7 @@ class ScreenFrameCapture(
                 LiveControlTrace.event("mapping capture=${w}x$h display=${fullW}x$fullH state=$state attempt=$attempt")
             }
             if (state == "settling") {
-                worker.postDelayed({ applyMapping(w, h, serial, attempt + 1) }, 60L)
+                worker.postDelayed({ applyMapping(w, h, serial, attempt + 1) }, 40L)
                 return
             }
             check(state == "ready") { "Cần chia sẻ toàn màn hình" }
@@ -181,6 +222,7 @@ class ScreenFrameCapture(
                 }
                 imageReader = reader
                 readerVersion = serial
+                forceNext = true
             } finally {
                 if (imageReader !== reader) reader.close()
             }
@@ -199,32 +241,45 @@ class ScreenFrameCapture(
     private fun schedule(): Unit {
         if (scheduled || closed.get()) return
         scheduled = true
-        worker.postDelayed(deliver, (lastAt + FRAME_INTERVAL_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+        val delay = if (forceNext) 0L else (lastAt + FRAME_INTERVAL_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        worker.postDelayed(deliver, delay)
     }
+
     private val deliver: Runnable = Runnable {
         scheduled = false
         val image = pending ?: return@Runnable
         pending = null
+        val force = forceNext
         try {
             if (closed.get() || readerVersion != version.get()) return@Runnable
-            if (currentRotation() != rotation || !canShare()) {
+            if (currentRotation() != rotation) {
                 lastSent = null
+                return@Runnable
+            }
+            if (!canShare()) {
+                // Keep the latest frame buffered and retry shortly instead of permanently dropping it on static screens.
+                pending = image
+                scheduled = true
+                worker.postDelayed(deliver, RETRY_INTERVAL_MS)
                 return@Runnable
             }
             val pixels = IntArray(SAMPLE_SIDE * SAMPLE_SIDE)
             val jpeg = requireNotNull(encodeJpeg(image, ++count, pixels))
             check(jpeg.isNotEmpty())
-            if (!closed.get() && readerVersion == version.get() && currentRotation() == rotation && onFrame(jpeg)) {
+            if (!closed.get() && readerVersion == version.get() && currentRotation() == rotation && onFrame(jpeg, force)) {
+                forceNext = false
                 lastAt = SystemClock.elapsedRealtime()
                 if (!closed.get() && readerVersion == version.get()) {
+                    lastEncodedJpeg = jpeg
+                    lastEncodedVersion = readerVersion
                     val frame = SentScreenFrame(count, readerVersion, pendingAt, pixels)
                     lastSent = frame
                     onSent?.invoke(frame)
                 }
             } else if (!closed.get() && canShare() && readerVersion == version.get()) {
                 pending = image
-                lastAt = SystemClock.elapsedRealtime()
-                schedule()
+                scheduled = true
+                worker.postDelayed(deliver, RETRY_INTERVAL_MS)
             }
         } catch (_: Exception) {
             if (!closed.get()) onFailure()
@@ -243,6 +298,8 @@ class ScreenFrameCapture(
     fun stop() {
         if (!closed.compareAndSet(false, true)) return
         lastSent = null
+        lastEncodedJpeg = null
+        lastEncodedVersion = -1L
         onSent = null
         focusedButton = null
         runCatching { manager.unregisterDisplayListener(listener) }
@@ -368,12 +425,14 @@ class ScreenFrameCapture(
 
         private const val TAG = "ScreenFrameCapture"
         private const val SAMPLE_SIDE = 64
-        private const val MAX_LONG_EDGE = 1280
-        private const val FRAME_INTERVAL_MS = 1_000L
-        private const val MAX_FRAME_BYTES = 900 * 1024
+        private const val MAX_LONG_EDGE = 960
+        private const val FRAME_INTERVAL_MS = 450L
+        private const val RETRY_INTERVAL_MS = 200L
+        private const val FORCE_REPLAY_MIN_GAP_MS = 350L
+        private const val MAX_FRAME_BYTES = 512 * 1024
         private const val FIRST_FRAMES_FULL_TRACE = 10L
         private const val PERIODIC_TRACE_INTERVAL = 30L
-        private val JPEG_QUALITIES = intArrayOf(78, 68, 56)
+        private val JPEG_QUALITIES = intArrayOf(72, 62, 52)
 
         internal fun fitWithin(width: Int, height: Int, maxLongEdge: Int): Pair<Int, Int> {
             val safeWidth = width.coerceAtLeast(1)
@@ -385,7 +444,5 @@ class ScreenFrameCapture(
             val outHeight = (safeHeight * scale).roundToInt().coerceAtLeast(1)
             return outWidth to outHeight
         }
-
-
     }
 }

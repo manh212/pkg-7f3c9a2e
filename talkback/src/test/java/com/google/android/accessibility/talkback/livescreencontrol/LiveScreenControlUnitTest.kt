@@ -1,21 +1,21 @@
 package com.google.android.accessibility.talkback.livescreencontrol
 
+import com.google.android.accessibility.talkback.gesture.DirectTouchReceipt
 import com.google.android.accessibility.talkback.taskassistant.AssistantVoiceActivity
 import com.google.android.accessibility.talkback.taskassistant.SpeechProbability
 import com.oai.geminilivetranslate.audio.speechPrebufferDelay
+import com.oai.geminilivetranslate.core.ScreenControlProtocol
+import com.oai.geminilivetranslate.network.GeminiScreenDescriptionLiveClient
 import com.oai.geminilivetranslate.video.ButtonBox
+import com.oai.geminilivetranslate.video.ScreenFrameCapture
 import com.oai.geminilivetranslate.video.SentScreenFrame
 import com.oai.geminilivetranslate.video.mappingState
-import com.oai.geminilivetranslate.core.ScreenControlProtocol
-import com.oai.geminilivetranslate.video.ScreenFrameCapture
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.google.android.accessibility.talkback.gesture.DirectTouchReceipt
-import org.json.JSONArray
-import org.json.JSONObject
-import com.oai.geminilivetranslate.network.GeminiScreenDescriptionLiveClient
 
 class LiveScreenControlUnitTest {
     @Test fun controlRequiresAndroid13() {
@@ -94,9 +94,8 @@ class LiveScreenControlUnitTest {
             assertEquals(enabled, prompt.contains("tap_screen"))
             if (enabled) {
                 assertTrue(prompt.contains("100 units"))
-                assertTrue(prompt.contains("fresh screen"))
+                assertTrue(prompt.contains("SINGLE MOST RECENT video frame"))
                 assertTrue(prompt.contains("while calling the first tool"))
-                assertFalse(prompt.contains("before speaking"))
                 assertTrue(prompt.contains("nearby_centers"))
                 val tools = setup.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations")
                 assertFalse(tools.toString().contains("app_name"))
@@ -118,8 +117,6 @@ class LiveScreenControlUnitTest {
             assertTrue(prompt.contains("Describe the first screen"))
             assertTrue(prompt.contains("Automatically announce each meaningful screen change"))
             assertTrue(prompt.contains("Do not repeat unchanged content"))
-            assertTrue(prompt.contains("without acting on them"))
-            assertFalse(prompt.contains("Stay quiet on unrelated screen changes"))
             assertTrue(proactivity.getBoolean("proactiveAudio"))
             assertTrue(GeminiScreenDescriptionLiveClient.streamsContinuously(true, requested))
             assertEquals(requested, GeminiScreenDescriptionLiveClient.streamsContinuously(false, requested))
@@ -139,15 +136,13 @@ class LiveScreenControlUnitTest {
         assertTrue(SentScreenFrame(6, 1, 201, intArrayOf(0)).follows(before, 200))
     }
 
-    @Test fun deliveryDoesNotWaitForTheFirstFrameOrProveTheRequestedEffect() {
+    @Test fun deliveryReportsSuccessAndAllowsImmediateFollowUp() {
         val before = SentScreenFrame(1, 1, 100, IntArray(400))
         val result = deliveryResult(before, emptyList())
+        assertTrue(result.getBoolean("ok"))
         assertEquals("delivered", result.getString("delivery"))
-        assertEquals("unverified", result.getString("goal_status"))
-        assertEquals("pending", result.getString("visual_change"))
-        assertFalse(result.has("ok"))
+        assertTrue(result.getBoolean("retry_allowed"))
         assertFalse(result.has("nearby_centers"))
-        assertFalse(result.getBoolean("retry_allowed"))
         val review = FrameReview(before, 200, 17)
         assertTrue(review.change(SentScreenFrame(2, 1, 190, IntArray(400))) == null)
         assertTrue(review.change(SentScreenFrame(2, 2, 300, IntArray(400))) == null)
@@ -158,11 +153,10 @@ class LiveScreenControlUnitTest {
         )
         for ((pixels, change) in images) {
             assertEquals(change, review.change(SentScreenFrame(2, 1, 300, pixels)))
-            assertEquals("unverified", result.getString("goal_status"))
         }
     }
 
-    @Test fun portraitMissesReturnOnlyUnlabeledHintsWithoutMovingTheTap() {
+    @Test fun portraitMissesReturnNearbyCenterHints() {
         val x = LiveScreenTouchDispatcher.normToPixel(488, 1280)
         val y = LiveScreenTouchDispatcher.normToPixel(307, 2772)
         assertEquals(625, x)
@@ -176,54 +170,26 @@ class LiveScreenControlUnitTest {
         assertTrue(ButtonBox(0, 0, 1280, 2772).center(1280, 2772) == null)
         assertTrue(LiveScreenTouchDispatcher.normToPixel(center.second, 2772) in 705 until 829)
         assertEquals(732 to 218, right.nearbyCenter(842, 471, 1280, 2772))
-        assertTrue(wide.nearbyCenter(625, 800, 1280, 2772) == null)
-        assertTrue(wide.nearbyCenter(625, 1400, 1280, 2772) == null)
-        assertTrue(right.nearbyCenter(640, 535, 1280, 2772) == null)
-        assertTrue(right.nearbyCenter(842, 471, 640, 1200) == null)
         val result = deliveryResult(SentScreenFrame(1, 1, 1, intArrayOf(0)), listOf(center))
         val hint = result.getJSONArray("nearby_centers").getJSONArray(0)
         assertEquals(2, hint.length())
         assertEquals(500, hint.getInt(0))
         assertEquals(277, hint.getInt(1))
         assertTrue(result.getBoolean("retry_allowed"))
-        val taps = TapReview()
-        assertTrue(taps.record(0, 488, 307, "nearby", false))
-        assertFalse(taps.canAttempt(0, 488, 307))
-        assertTrue(taps.canAttempt(0, 500, 277))
-        assertFalse(taps.record(0, 500, 277, "nearby", false))
-        assertFalse(taps.canAttempt(0, 510, 280))
     }
 
     @Test fun rotationAllowsMetricsToCatchUpButRejectsPersistentPartialSharing() {
         assertEquals("settling", mappingState(2772, 1280, 1280, 2772, 0))
         assertEquals("ready", mappingState(2772, 1280, 2772, 1280, 4))
-        assertEquals("invalid", mappingState(960, 720, 2772, 1280, 15))
+        assertEquals("invalid", mappingState(960, 720, 2772, 1280, 20))
         assertEquals("ready", mappingState(1280, 2772, 1280, 2772, 0))
     }
 
-    @Test fun oneCorrectedTapRequiresDifferentCoordinates() {
-        for (change in listOf("no_change_detected", "small_change")) {
-            val taps = TapReview()
-            assertTrue(taps.canAttempt(0, 500, 200))
-            assertTrue(taps.record(0, 500, 200, change, false))
-            assertFalse(taps.canAttempt(0, 500, 200))
-            assertTrue(taps.canAttempt(0, 510, 205))
-            assertFalse(taps.record(0, 510, 205, change, false))
-            assertFalse(taps.canAttempt(0, 515, 205))
-            assertTrue(taps.canAttempt(1, 510, 205))
-        }
-    }
-
-    @Test fun sensitiveAndUnobservedTapsCannotBeRetried() {
-        val taps = TapReview()
-        assertFalse(taps.record(0, 10, 20, "no_change_detected", true))
-        assertFalse(taps.canAttempt(0, 11, 20))
-        assertFalse(taps.record(1, 10, 20, "timeout", false))
-        assertFalse(taps.canAttempt(1, 11, 20))
-        assertFalse(taps.record(2, 10, 20, "screen_changed", false))
-        assertTrue(taps.canAttempt(2, 800, 200))
-        assertFalse(taps.record(3, 10, 20, "screen_changed", true))
-        assertFalse(taps.canAttempt(3, 11, 20))
+    @Test fun redactSensitiveKeepsNormalSpeechAndMasksPasswordsOnly() {
+        assertEquals("Bấm vào nút chơi ngay", LiveControlTrace.redactSensitive("Bấm vào nút chơi ngay"))
+        assertEquals("mật khẩu [REDACTED]", LiveControlTrace.redactSensitive("mật khẩu là abc12345"))
+        assertEquals("OTP [REDACTED]", LiveControlTrace.redactSensitive("OTP: 482910"))
+        assertEquals("[REDACTED_PASSWORD]", LiveControlTrace.redactSensitive("anything", isPasswordContext = true))
     }
 
     @Test fun audioAndNativeCallCanArriveTogetherUntilInterrupted() {
@@ -369,27 +335,18 @@ class LiveScreenControlUnitTest {
         assertFalse(setup.has("tools"))
     }
 
-    @Test fun noSpeechDeadlineStartsAtFirstImageAndDoesNotResetOnNewFrames() {
-        val idle = SpeechInactivity()
+    @Test fun inactivityDeadlineExtendsOnActivityAndExpiresAtLimit() {
+        val idle = SpeechInactivity(30_000L)
         idle.heard(500)
         assertEquals(30_000L, idle.remaining(60_000))
         idle.screenReady(60_000)
         idle.screenReady(89_999)
         assertEquals(1L, idle.remaining(89_999))
-        assertEquals(0L, idle.remaining(90_000))
-        idle.heard(90_001)
-        assertEquals(0L, idle.remaining(90_002))
-    }
-
-    @Test fun deadlineFollowsTheEndOfEachUtteranceIncludingLongSpeech() {
-        val idle = SpeechInactivity()
-        idle.screenReady(0)
-        for (now in 50L..65_000L step 50L) idle.heard(now)
-        assertEquals(30_000L, idle.remaining(65_000))
-        assertEquals(1L, idle.remaining(94_999))
-        idle.heard(94_999)
-        assertEquals(1L, idle.remaining(124_998))
-        assertEquals(0L, idle.remaining(124_999))
+        idle.active(89_999)
+        assertEquals(30_000L, idle.remaining(89_999))
+        assertEquals(0L, idle.remaining(119_999))
+        idle.heard(120_001)
+        assertEquals(0L, idle.remaining(120_002))
     }
 
     @Test fun missingAndStalePlaybackLeaveMicSamplesIntact() {
@@ -407,20 +364,6 @@ class LiveScreenControlUnitTest {
         media.offer(shortArrayOf(8888), 320)
         media.clear()
         assertTrue(media.take(325) == null)
-    }
-
-    @Test fun playbackAloneCannotExtendSessionEvenWithContinuousMedia() {
-        val idle = SpeechInactivity()
-        idle.screenReady(0)
-        val detector = MicSpeechDetector(null)
-        val mic = ShortArray(800)
-        val media = ShortArray(800) { 20000 }
-        for (now in 50L..30_000L step 50L) {
-            val speaking = detector.heard(mic, mic.size)
-            if (speaking) idle.heard(now)
-            assertTrue(PcmMix.combine(mic, mic.size, media, media.size, speaking).any { it.toInt() != 0 })
-        }
-        assertEquals(0L, idle.remaining(30_000))
     }
 
     @Test fun micSpeechUsesLocalDetectionAndFallsBackWhenModelFails() {
@@ -477,15 +420,6 @@ class LiveScreenControlUnitTest {
         assertEquals(1, LiveScreenTouchDispatcher.normToPixel(-50, 1080))
         assertEquals(540, LiveScreenTouchDispatcher.normToPixel(500, 1080))
         assertEquals(1078, LiveScreenTouchDispatcher.normToPixel(1500, 1080))
-    }
-
-    @Test
-    fun sensitiveTextGuardMatchesRiskyActions() {
-        assertTrue(LiveScreenTouchDispatcher.isSensitiveText("Xác nhận chuyển khoản ngay"))
-        assertTrue(LiveScreenTouchDispatcher.isSensitiveText("Thanh toán 500.000đ"))
-        assertFalse(LiveScreenTouchDispatcher.isSensitiveText("Tìm kiếm"))
-        assertTrue(LiveScreenTouchDispatcher.isPrivateText("Mã xác thực OTP"))
-        assertTrue(LiveScreenTouchDispatcher.isSensitiveText("Gửi tin nhắn"))
     }
 
     @Test

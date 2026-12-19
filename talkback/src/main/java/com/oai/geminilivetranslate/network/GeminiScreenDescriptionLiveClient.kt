@@ -210,11 +210,11 @@ class GeminiScreenDescriptionLiveClient(
         }
     }
 
-    fun sendVideoFrame(jpeg: ByteArray): SendResult {
+    fun sendVideoFrame(jpeg: ByteArray, force: Boolean = false): SendResult {
         if (jpeg.isEmpty()) return SendResult.SENT
         if (explicitlyClosed.get()) return SendResult.CLOSED
         if (!setupComplete.get()) return SendResult.NOT_READY
-        return sendFrame(jpeg)
+        return sendFrame(jpeg, force)
     }
 
     fun close(graceful: Boolean = true) {
@@ -234,10 +234,10 @@ class GeminiScreenDescriptionLiveClient(
         httpClient.connectionPool().evictAll()
     }
 
-    private var lastVideoAt = -1000L
-    @Synchronized private fun sendFrame(frame: ByteArray): SendResult {
+    private var lastVideoAt = -MIN_VIDEO_INTERVAL_MS
+    @Synchronized private fun sendFrame(frame: ByteArray, force: Boolean): SendResult {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastVideoAt < 1000L) return SendResult.BACKPRESSURED
+        if (!force && now - lastVideoAt < MIN_VIDEO_INTERVAL_MS) return SendResult.BACKPRESSURED
         if (explicitlyClosed.get()) return SendResult.CLOSED
         if (!setupComplete.get() || goAwayRequested.get()) return SendResult.NOT_READY
         val continuous = streamsContinuously(screenControlEnabled, proactiveVideo)
@@ -266,13 +266,11 @@ class GeminiScreenDescriptionLiveClient(
         val current = socket ?: return SendResult.CLOSED
         val queued = current.queueSize()
         if (dropOnBackpressure && queued >= maxQueuedWireBytes.coerceAtLeast(MIN_QUEUED_WIRE_BYTES)) {
-            if (dropOnBackpressure) {
-                val dropped = droppedByBackpressure.incrementAndGet()
-                val now = SystemClock.elapsedRealtime()
-                if (dropped == 1L || now - lastBackpressureLogAt.get() >= 5_000L) {
-                    lastBackpressureLogAt.set(now)
-                    logger.log(1, TAG, "Backpressure dropped=$dropped queuedBytes=$queued")
-                }
+            val dropped = droppedByBackpressure.incrementAndGet()
+            val now = SystemClock.elapsedRealtime()
+            if (dropped == 1L || now - lastBackpressureLogAt.get() >= 5_000L) {
+                lastBackpressureLogAt.set(now)
+                logger.log(1, TAG, "Backpressure dropped=$dropped queuedBytes=$queued")
             }
             return SendResult.BACKPRESSURED
         }
@@ -415,7 +413,8 @@ class GeminiScreenDescriptionLiveClient(
         const val MODEL = "gemini-live-1"
         private const val TAG = "LiveScreenBidi"
         private const val HOST = "generativelanguage.googleapis.com"
-        private const val DEFAULT_MAX_QUEUED_WIRE_BYTES = 512L * 1024L
+        private const val MIN_VIDEO_INTERVAL_MS = 350L
+        private const val DEFAULT_MAX_QUEUED_WIRE_BYTES = 1024L * 1024L
         private const val MIN_QUEUED_WIRE_BYTES = 64L * 1024L
 
         internal fun playableContent(event: JSONObject): JSONObject? =

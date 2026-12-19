@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.livescreencontrol
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,9 +10,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.graphics.Rect
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Rect
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -21,19 +22,18 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.SystemClock
 import android.os.PowerManager
-import android.app.KeyguardManager
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.R
-import com.google.android.accessibility.talkback.gesture.SyntheticTouches
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.actor.gemini.GeminiApiKey
 import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
+import com.google.android.accessibility.talkback.gesture.SyntheticTouches
 import com.google.android.accessibility.talkback.pause.PauseController
 import com.google.android.accessibility.talkback.recognition.LiveRecognition
 import com.google.android.accessibility.talkback.recognition.ScreenAssistant
@@ -90,8 +90,6 @@ class LiveScreenControlService : Service() {
         !SyntheticTouches.isAvailable() -> "direct_touch_unavailable"
         inputs?.healthy() != true -> "mic_unavailable"
         inactivity.remaining(SystemClock.elapsedRealtime()) == 0L -> "speech_timeout"
-        privacyHold || owner?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.isPassword == true ||
-            owner?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.isPassword == true -> "private_field"
         else -> null
     }
 
@@ -104,8 +102,8 @@ class LiveScreenControlService : Service() {
             val now = SystemClock.elapsedRealtime()
             val remaining = inactivity.remaining(now)
             if (remaining == 0L) {
-                LiveControlTrace.event("stop reason=no_mic_speech_30s")
-                val message = "Đã dừng trợ lý sau 30 giây không nghe thấy bạn nói."
+                LiveControlTrace.event("stop reason=no_activity_timeout")
+                val message = "Đã dừng trợ lý sau 5 phút không có tương tác."
                 stopSession(message)
                 LiveRecognition.speak(message, false)
                 return
@@ -121,10 +119,14 @@ class LiveScreenControlService : Service() {
             val privateInput = runCatching {
                 owner?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.isPassword == true ||
                     owner?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.isPassword == true
-            }.getOrDefault(true)
-            if (privateInput && !privacyHold) controlExecutor?.cancelPending("password")
-            if (privateInput != privacyHold) LiveControlTrace.event("privacy_hold active=$privateInput")
-            privacyHold = privateInput
+            }.getOrDefault(false)
+            if (privateInput != privacyHold) {
+                LiveControlTrace.event("privacy_hold active=$privateInput")
+                privacyHold = privateInput
+                if (!privateInput) {
+                    frameCapture?.requestImmediateFrame()
+                }
+            }
             mainHandler.postDelayed(this, minOf(300L, remaining))
         }
     }
@@ -273,9 +275,9 @@ class LiveScreenControlService : Service() {
             mediaProjection = projection,
             logger = logger,
             canShare = { online && !privacyHold && allowed() },
-            onFrame = { jpeg ->
+            onFrame = { jpeg, force ->
                 if (!online || privacyHold || !allowed()) false else {
-                    val status = bidiClient?.sendVideoFrame(jpeg)?.name ?: "OFFLINE"
+                    val status = bidiClient?.sendVideoFrame(jpeg, force)?.name ?: "OFFLINE"
                     stats.frame(status)
                     status == "SENT"
                 }
@@ -301,8 +303,13 @@ class LiveScreenControlService : Service() {
         }
         frameCapture = capture
         controlExecutor = LiveScreenControlExecutor(
-            { if (online) blockedBy() else "offline" }, capture::currentVersion, capture::latestFrame,
-            announceTimeout = { LiveRecognition.speak("Hết giờ xác nhận. Đã hủy thao tác.", false) },
+            blockedBy = { if (online) blockedBy() else "offline" },
+            version = capture::currentVersion,
+            latestFrame = capture::latestFrame,
+            onActionCompleted = {
+                inactivity.active(SystemClock.elapsedRealtime())
+                mainHandler.postDelayed({ frameCapture?.requestImmediateFrame() }, 180L)
+            },
         )
         inputs = SessionAudio(this, projection,
             onReady = { mainHandler.post {
@@ -368,8 +375,9 @@ class LiveScreenControlService : Service() {
             }
         }
         val handleToolCall: (String, String, JSONObject) -> Unit = { callId, name, args ->
+            inactivity.active(SystemClock.elapsedRealtime())
             stats.tool()
-            val number = LiveControlTrace.received(name)
+            val number = LiveControlTrace.received(name, args, privacyHold)
             val executor = controlExecutor
             if (stopping.get() || executor == null) {
                 LiveControlTrace.event("call=$number rejected session_closed")
@@ -377,7 +385,7 @@ class LiveScreenControlService : Service() {
                 executor.executeToolCallAsync(number, callId, name, args) { result ->
                     if (!stopping.get() && online) {
                         val status = bidiClient?.sendToolResponse(callId, name, result)?.name ?: "OFFLINE"
-                        LiveControlTrace.event("call=$number response status=$status")
+                        LiveControlTrace.event("call=$number response status=$status result=$result")
                         if (status != "SENT" && status != "CANCELLED") mainHandler.post {
                             if (!stopping.get() && online) failSession("response_failed", "Không gửi được kết quả thao tác. Đã dừng.")
                         }
@@ -412,12 +420,16 @@ class LiveScreenControlService : Service() {
                 override fun onSetupComplete() = ready()
                 override fun onDisconnect() = disconnected()
                 override fun onUserSpeech(text: String) {
-                    stats.userSpeech()
-                    controlExecutor?.onUserInput()
+                    inactivity.active(SystemClock.elapsedRealtime())
+                    stats.userSpeech(text, privacyHold)
+                    frameCapture?.requestImmediateFrame()
                 }
                 override fun onAudio(pcm24kMono: ByteArray) = handleAudio(pcm24kMono)
-                override fun onTranscript(text: String) = stats.modelText()
-                override fun onTurnComplete() = stats.summary("response_end")
+                override fun onTranscript(text: String) = stats.modelText(text)
+                override fun onTurnComplete() {
+                    inactivity.active(SystemClock.elapsedRealtime())
+                    stats.summary("response_end")
+                }
                 override fun onInterrupted() = handleInterrupted()
                 override fun onToolCall(callId: String, name: String, args: JSONObject) =
                     handleToolCall(callId, name, args)
@@ -545,6 +557,7 @@ class LiveScreenControlService : Service() {
         fun interruptCurrentWork(reason: String) {
             val instance = activeInstance ?: return
             if (instance.stopping.get()) return
+            instance.inactivity.active(SystemClock.elapsedRealtime())
             instance.controlExecutor?.cancelPending(reason)
             if (reason != "user_touch") instance.outputPlayer?.flush()
         }
