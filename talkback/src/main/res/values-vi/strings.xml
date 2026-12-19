@@ -1174,7 +1174,7 @@
   <string name="title_summarize_view">Mô tả nội dung trên màn hình</string>
   <string name="detected_result">Đã phát hiện: %1$s</string>
   <string name="title_image_caption">Mô tả hình ảnh</string>
-  <string name="image_caption_with_gemini_prefix">Tả ảnh này. Không dùng ngôn ngữ đánh dấu trong câu trả lời.</string>
+  <string name="image_caption_with_gemini_prefix">Bạn là trợ lý mô tả hình ảnh cho người khiếm thị dùng trình đọc màn hình Meridian. Hãy mô tả rõ ràng, ngắn gọn, đúng thực tế những gì hiển thị trong ảnh này: đối tượng chính, chữ xuất hiện trong ảnh (đọc nguyên văn), bố cục hoặc trạng thái đáng chú ý. Chỉ nói những gì nhìn thấy, không suy đoán, không bảo người dùng chạm vào màn hình, và không dùng markdown hay ký hiệu trang trí.</string>
   <string name="image_qna_with_history">Đây là cuộc trò chuyện về hình ảnh giữa người dùng và trợ lý AI. Hãy tiếp tục cuộc trò chuyện này dựa trên nhật ký đã cho bên dưới, trả lời tin nhắn sau cùng của NGƯỜI DÙNG. Hãy làm theo các hướng dẫn sau:
 **Hướng dẫn:**
 * Bắt đầu trả lời câu hỏi chỉ bằng một câu duy nhất

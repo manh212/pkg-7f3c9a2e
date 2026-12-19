@@ -684,21 +684,22 @@ public class GeminiActor {
       return;
     }
 
-    if (isSupportImageQna(requestId)) {
-      mainHandler.post(
-          () ->
-              bottomSheetResultOverlay.showImageCaptionResultBottomSheet(
-                  image,
-                  imageDescriptionResult,
-                  iconLabelResult,
-                  ocrTextResult,
-                  isScreenDescription));
+    StringBuilder spoken = new StringBuilder();
+    if (imageDescriptionResult != null && !TextUtils.isEmpty(imageDescriptionResult.text())) {
+      spoken.append(imageDescriptionResult.text().toString().trim());
     } else {
-      mainHandler.post(
-          () ->
-              new CaptionResultDialog(
-                      context, imageDescriptionResult, iconLabelResult, ocrTextResult)
-                  .showDialog());
+      if (iconLabelResult != null && !TextUtils.isEmpty(iconLabelResult.text())) {
+        spoken.append(iconLabelResult.text().toString().trim());
+      }
+      if (ocrTextResult != null && !TextUtils.isEmpty(ocrTextResult.text())) {
+        if (spoken.length() > 0) {
+          spoken.append(". ");
+        }
+        spoken.append(ocrTextResult.text().toString().trim());
+      }
+    }
+    if (spoken.length() > 0) {
+      speak(spoken.toString());
     }
     if (requestIdMap.containsKey(requestId)) {
       requestIdMap.remove(requestId);
@@ -726,24 +727,16 @@ public class GeminiActor {
       if (result.response() instanceof OverviewResponse.Error error) {
         // Spoken, not a toast: Android hides toasts from an app whose notifications are off.
         speak(getErrorMessage(context, error));
-      } else if (isSupportImageQna(result.requestId())) {
-        mainHandler.post(
-            () -> bottomSheetResultOverlay.showScreenOverviewResultBottomSheet(result));
-      } else {
-        // Dialog result without the Q&A feature.
-        if (result.response() instanceof OverviewResponse.Success overview) {
-          mainHandler.post(
-              () ->
-                  new CaptionResultDialog(
-                          context,
-                          Result.create(
-                              CaptionType.SCREEN_OVERVIEW, overview.getOverview().getSummary()))
-                      .showDialog());
+      } else if (result.response() instanceof OverviewResponse.Success overview) {
+        String summary = overview.getOverview().getSummary();
+        if (summary != null && !summary.trim().isEmpty()) {
+          speak(summary.trim());
         }
       }
     } else {
       speak(context.getString(R.string.summary_pref_gemini_support_disabled));
     }
+    requestIdMap.remove(result.requestId());
   }
 
   public void requestDismissDialog() {

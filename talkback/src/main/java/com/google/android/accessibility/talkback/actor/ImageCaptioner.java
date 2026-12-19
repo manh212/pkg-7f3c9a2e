@@ -96,6 +96,7 @@ import com.google.android.accessibility.talkback.PrimesController;
 import com.google.android.accessibility.talkback.PrimesController.TimerAction;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.UserInterface.UserInputEventListener;
+import com.google.android.accessibility.talkback.actor.gemini.GeminiFunctionUtils;
 import com.google.android.accessibility.talkback.actor.gemini.DataFieldUtils;
 import com.google.android.accessibility.talkback.actor.gemini.GeminiActor.ErrorReason;
 import com.google.android.accessibility.talkback.actor.gemini.GeminiActor.FinishReason;
@@ -385,11 +386,7 @@ public class ImageCaptioner extends Handler
             if (nodeToBeDetailDescribed == null) {
               return;
             }
-            if (SharedPreferencesUtils.getBooleanPref(
-                prefs,
-                context.getResources(),
-                R.string.pref_detailed_image_description_key,
-                R.bool.pref_detailed_image_description_default)) {
+            if (GeminiFunctionUtils.hasOnlineImageDescriptionConsent(service, prefs)) {
               pipeline.returnFeedback(
                   EVENT_ID_UNTRACKED,
                   Feedback.performDetailedImageCaption(nodeToBeDetailDescribed));
@@ -860,16 +857,15 @@ public class ImageCaptioner extends Handler
    */
   public boolean geminiOptInForManualTrigger(
       AccessibilityNodeInfoCompat node, @GeminiFeatureType int featureType) {
+    if (featureType == GEMINI_DESCRIBE_IMAGE
+        && (!GeminiFunctionUtils.shouldAskForOnlineImageDescriptionConsent(service, prefs)
+            || !GeminiFunctionUtils.canOfferOnlineImageDescription(service))) {
+      return false;
+    }
     nodeToBeDetailDescribed = node;
     if (featureType == GEMINI_DESCRIBE_IMAGE) {
+      GeminiFunctionUtils.recordOnlineImageDescriptionPromptShown(service, prefs);
       geminiOptInDialog.showDialog();
-      int optInPopCount =
-          prefs.getInt(service.getString(R.string.pref_gemini_repeat_opt_in_pop_key), 0);
-      SharedPreferencesUtils.putIntPref(
-          prefs,
-          service.getResources(),
-          R.string.pref_gemini_repeat_opt_in_pop_key,
-          ++optInPopCount);
       analytics.onGeminiOptInEvent(GEMINI_OPT_IN_SHOW_DIALOG, /* serverSide= */ true);
     } else {
       screenOverviewOptInDialog.showDialog();

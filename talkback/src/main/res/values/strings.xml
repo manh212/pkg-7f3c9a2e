@@ -4201,7 +4201,7 @@
   <!-- The title of menu item to provide captions for an image. [CHAR_LIMIT=60] -->
   <string name="title_image_caption">Describe image</string>
   <!-- The prefix of a Gemini request for image captioning. [CHAR_LIMIT=60] -->
-  <string name="image_caption_with_gemini_prefix">Describe this image. Do not use any markup in the response.</string>
+  <string name="image_caption_with_gemini_prefix">Bạn là trợ lý mô tả hình ảnh cho người khiếm thị dùng trình đọc màn hình Meridian. Hãy mô tả rõ ràng, ngắn gọn, đúng thực tế những gì hiển thị trong ảnh này: đối tượng chính, chữ xuất hiện trong ảnh (đọc nguyên văn), bố cục hoặc trạng thái đáng chú ý. Chỉ nói những gì nhìn thấy, không suy đoán, không bảo người dùng chạm vào màn hình, và không dùng markdown hay ký hiệu trang trí.</string>
   <!-- The prompt of Image Q&A that contains the dialog history. [CHAR_LIMIT=NONE]-->
   <string name="image_qna_with_history">This is a conversation between a user and an AI assistant about the image. Please continue the conversation based on the history provided below, responding to the final USER message. Follow these instructions:
 **Instructions:**

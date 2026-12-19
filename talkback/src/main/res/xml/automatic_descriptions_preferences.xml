@@ -1,11 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-
-  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:key="@string/pref_category_automatic_description_summary_key"
-      android:summary="@string/title_pref_category_automatic_description_summary"
-      android:selectable="false" />
-
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_detailed_image_description_default"
       android:key="@string/pref_detailed_image_description_key"

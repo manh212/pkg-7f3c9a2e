@@ -157,5 +157,7 @@ class SubtitleSettingsFragment : TalkbackBaseFragment(R.xml.subtitle_preferences
     if (!gemini || voice != SubtitleSettings.VOICE_GEMINI) preview.stop()
     findPreference<Preference>(SubtitleSettings.GEMINI_CHANNEL)?.isVisible =
       gemini && voice == SubtitleSettings.VOICE_GEMINI
+    findPreference<Preference>("pref_subtitle_category_voice")?.isVisible = gemini
+    findPreference<Preference>("pref_subtitle_category_translate")?.isVisible = gemini
   }
 }

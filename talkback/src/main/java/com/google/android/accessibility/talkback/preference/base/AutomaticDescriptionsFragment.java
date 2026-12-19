@@ -49,6 +49,7 @@ import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.TalkBackAnalyticsImpl;
 import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.actor.ImageCaptioner;
+import com.google.android.accessibility.talkback.actor.gemini.GeminiFunctionUtils;
 import com.google.android.accessibility.talkback.actor.gemini.AiCoreEndpoint;
 import com.google.android.accessibility.talkback.actor.gemini.AiCoreEndpoint.AiFeatureDownloadCallback;
 import com.google.android.accessibility.talkback.actor.gemini.GeminiConfiguration;
@@ -592,6 +593,7 @@ public class AutomaticDescriptionsFragment extends TalkbackBaseFragment {
             switchDialogResources.switchPreferenceKeys.switchDefaultValue));
     optInPreference.setOnPreferenceChangeListener(
         (preference, newValue) -> {
+          GeminiFunctionUtils.recordOnlineImageDescriptionPromptShown(context, prefs);
           if (Boolean.TRUE.equals(newValue)) {
             new FeatureSwitchDialog(
                 context, switchDialogResources, /* isDeletable= */ false, R.string.enable_gemini) {

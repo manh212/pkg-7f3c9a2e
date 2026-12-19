@@ -30,40 +30,44 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.xmlpull.v1.XmlPullParser
 
-/** The recognition and AI section is a landing page whose rows open their own sub-screens. */
+/** The recognition and AI section is organized into three clean groups with real dropdown controls. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class RecognitionSettingsStructureTest {
   private val context: Context = RuntimeEnvironment.getApplication()
 
   @Test
-  fun recognitionScreen_isSevenRowsInOrder() {
+  fun recognitionScreen_isGroupedCleanlyWithoutRedundantOcrRow() {
     val rows = rowsOf(R.xml.settings_group_screen_info)
     assertEquals(
       listOf(
-        "pref_category_group_screen_info_key",
+        "pref_category_visual_assistants",
+        "pref_screen_assistant_screen",
+        "pref_live_recognition_screen",
         "pref_auto_image_captioning_key",
-        "pref_ai_services_screen",
-        "pref_on_device_ai",
+        "pref_category_screen_and_subtitles",
         "pref_screen_recognition_settings",
         "pref_subtitle_settings_screen",
-        "pref_ocr_settings_screen",
-        "pref_live_recognition_screen",
+        "pref_category_ai_source",
+        "pref_ai_services_screen",
+        "pref_on_device_ai",
       ),
-      rows.map { it.first },
+      rows.map { it.key },
     )
     assertEquals(
       listOf(
         null,
+        "ScreenAssistantSettingsFragment",
+        null,
         "AutomaticDescriptionsFragment",
-        "AiServicesFragment",
-        "OnDeviceAiFragment",
+        null,
         "ScreenRecognitionSettingsFragment",
         "SubtitleSettingsFragment",
-        "OcrSettingsFragment",
         null,
+        "AiServicesFragment",
+        "OnDeviceAiFragment",
       ),
-      rows.map { it.second?.substringAfterLast('.') },
+      rows.map { it.fragment?.substringAfterLast('.') },
     )
   }
 
@@ -79,11 +83,10 @@ class RecognitionSettingsStructureTest {
   }
 
   @Test
-  fun automaticDescriptionsScreen_noLongerHoldsAiServices() {
-    val rows = rowsOf(R.xml.automatic_descriptions_preferences).map { it.first }
+  fun automaticDescriptionsScreen_preservesOnlineImageConsentOffByDefault() {
+    val rows = rowsOf(R.xml.automatic_descriptions_preferences).map { it.key }
     assertEquals(
       listOf(
-        "pref_category_automatic_description_summary_key",
         "pref_detailed_image_description_key",
         "pref_ai_label_suggestion_key",
         "pref_image_description_key",
@@ -92,29 +95,36 @@ class RecognitionSettingsStructureTest {
       ),
       rows,
     )
+    assertFalse(rows.any { it == "pref_category_automatic_description_summary_key" })
     assertFalse(rows.any { it == "pref_ai_services" })
     assertFalse(rows.any { it == "pref_ai_provider_choice" })
+    assertFalse(context.resources.getBoolean(R.bool.pref_detailed_image_description_default))
   }
 
   @Test
-  fun screenRecognitionScreen_hasNoGeminiKeyRow() {
+  fun screenAssistantAndScreenRecognitionAreSeparatedAndUseDropdown() {
     assertEquals(
       listOf(
-        "pref_screen_recognition_method",
-        "screen_recognition_privacy",
         "pref_screen_assistant",
         "pref_screen_assistant_mic",
         "pref_screen_assistant_settings",
       ),
-      rowsOf(R.xml.screen_recognition_preferences).map { it.first },
+      rowsOf(R.xml.screen_assistant_preferences).map { it.key },
     )
+    val screenRecRows = rowsOf(R.xml.screen_recognition_preferences)
+    assertEquals(
+      listOf("pref_screen_recognition_method", "screen_recognition_privacy"),
+      screenRecRows.map { it.key },
+    )
+    assertEquals("androidx.preference.DropDownPreference", screenRecRows.first().tag)
   }
 
   @Test
-  fun subtitleScreen_hasNoGeminiKeyRow() {
-    val rows = rowsOf(R.xml.subtitle_preferences).map { it.first }
+  fun subtitleScreen_isGroupedKeepsOcrDownloadAndUsesDropdowns() {
+    val rows = rowsOf(R.xml.subtitle_preferences)
     assertEquals(
       listOf(
+        "pref_subtitle_category_scan",
         "pref_subtitle_engine",
         "pref_ocr_data_download_key",
         "pref_subtitle_region",
@@ -124,16 +134,30 @@ class RecognitionSettingsStructureTest {
         "pref_subtitle_bottom",
         "pref_subtitle_interval",
         "pref_subtitle_speech",
+        "pref_subtitle_category_voice",
         "pref_subtitle_gemini_voice",
         "pref_subtitle_gemini_channel",
         "pref_subtitle_gemini_preset",
         "pref_subtitle_gemini_preview",
-        "pref_subtitle_glossary",
         "pref_subtitle_duck",
+        "pref_subtitle_category_translate",
+        "pref_subtitle_glossary",
       ),
-      rows,
+      rows.map { it.key },
     )
-    assertFalse(rows.any { it == "pref_gemini_api_key" })
+    assertEquals(
+      listOf(
+        "pref_subtitle_engine",
+        "pref_subtitle_region",
+        "pref_subtitle_interval",
+        "pref_subtitle_speech",
+        "pref_subtitle_gemini_voice",
+        "pref_subtitle_gemini_channel",
+        "pref_subtitle_gemini_preset",
+      ),
+      rows.filter { it.tag == "androidx.preference.DropDownPreference" }.map { it.key },
+    )
+    assertFalse(rows.any { it.key == "pref_gemini_api_key" })
   }
 
   @Test
@@ -143,30 +167,28 @@ class RecognitionSettingsStructureTest {
         "pref_gemini_api_key",
         "pref_gemini_model",
       ),
-      rowsOf(R.xml.gemini_settings_preferences).map { it.first },
+      rowsOf(R.xml.gemini_settings_preferences).map { it.key },
     )
     assertTrue(
-      rowsOf(R.xml.screen_recognition_preferences).none { it.first == "pref_gemini_api_key" })
+      rowsOf(R.xml.screen_recognition_preferences).none { it.key == "pref_gemini_api_key" })
   }
 
-  private fun rowsOf(@XmlRes resId: Int): List<Pair<String, String?>> {
+  private data class Row(val key: String, val tag: String, val fragment: String?)
+
+  private fun rowsOf(@XmlRes resId: Int): List<Row> {
     val parser = context.resources.getXml(resId)
-    val rows = mutableListOf<Pair<String, String?>>()
+    val rows = mutableListOf<Row>()
     while (parser.next() != XmlPullParser.END_DOCUMENT) {
       if (parser.eventType == XmlPullParser.START_TAG && parser.name != "PreferenceScreen") {
         val key = keyOf(parser)
         if (key != null) {
-          rows.add(key to parser.getAttributeValue(NAMESPACE, "fragment"))
+          rows.add(Row(key, parser.name, parser.getAttributeValue(NAMESPACE, "fragment")))
         }
       }
     }
     return rows
   }
 
-  /**
-   * Robolectric's getAttributeValue does not resolve @string keys, so read the resource id
-   * directly from the parser and resolve it instead.
-   */
   private fun keyOf(parser: XmlResourceParser): String? {
     val resId = parser.getAttributeResourceValue(NAMESPACE, "key", 0)
     return if (resId != 0) context.getString(resId) else parser.getAttributeValue(NAMESPACE, "key")

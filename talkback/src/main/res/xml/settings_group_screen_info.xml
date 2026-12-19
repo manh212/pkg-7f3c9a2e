@@ -1,11 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
-      android:key="@string/pref_category_group_screen_info_key">
+      android:key="pref_category_visual_assistants"
+      android:title="Mô tả và trợ lý thị giác">
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:fragment="com.google.android.accessibility.talkback.screenrecognition.ScreenAssistantSettingsFragment"
+        android:key="pref_screen_assistant_screen"
+        android:title="Trợ lý mô tả màn hình" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:key="pref_live_recognition_screen"
+        android:title="@string/live_recognition_title">
+      <intent
+          android:targetPackage="@string/app_id"
+          android:targetClass="com.google.android.accessibility.talkback.recognition.LiveRecognitionActivity" />
+    </com.google.android.accessibility.material.preference.AccessibilitySuitePreference>
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.preference.base.AutomaticDescriptionsFragment"
         android:key="@string/pref_auto_image_captioning_key"
-        android:title="@string/title_pref_auto_image_captioning" />
+        android:title="Mô tả ảnh và biểu tượng tự động" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="pref_category_screen_and_subtitles"
+      android:title="Nhận dạng màn hình và phụ đề">
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:fragment="com.google.android.accessibility.talkback.screenrecognition.ScreenRecognitionSettingsFragment"
+        android:key="pref_screen_recognition_settings"
+        android:title="Nhận dạng màn hình thiếu nhãn" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:fragment="com.google.android.accessibility.talkback.subtitles.SubtitleSettingsFragment"
+        android:key="pref_subtitle_settings_screen"
+        android:title="Nhận dạng và dịch phụ đề" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="pref_category_ai_source"
+      android:title="Nguồn AI">
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.preference.base.AiServicesFragment"
         android:key="pref_ai_services_screen"
@@ -14,24 +44,5 @@
         android:fragment="com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceAiFragment"
         android:key="@string/pref_on_device_ai_key"
         android:title="@string/title_pref_on_device_ai" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:fragment="com.google.android.accessibility.talkback.screenrecognition.ScreenRecognitionSettingsFragment"
-        android:key="pref_screen_recognition_settings"
-        android:title="@string/title_screen_recognition" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:fragment="com.google.android.accessibility.talkback.subtitles.SubtitleSettingsFragment"
-        android:key="pref_subtitle_settings_screen"
-        android:title="@string/subtitle_settings_title" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:fragment="com.google.android.accessibility.talkback.preference.base.OcrSettingsFragment"
-        android:key="pref_ocr_settings_screen"
-        android:title="@string/title_pref_ocr_settings" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="pref_live_recognition_screen"
-        android:title="@string/live_recognition_title">
-      <intent
-          android:targetPackage="@string/app_id"
-          android:targetClass="com.google.android.accessibility.talkback.recognition.LiveRecognitionActivity" />
-    </com.google.android.accessibility.material.preference.AccessibilitySuitePreference>
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 </PreferenceScreen>

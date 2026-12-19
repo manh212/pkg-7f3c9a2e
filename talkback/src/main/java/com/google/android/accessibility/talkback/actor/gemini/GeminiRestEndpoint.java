@@ -169,7 +169,12 @@ public class GeminiRestEndpoint implements GeminiEndpoint {
     String text;
     byte[] imageByteArray;
     GeminiResponseListener geminiResponseListener;
+    boolean localOnlyImage;
     if (command instanceof GeminiCommand.CommonRequest commonRequest) {
+      localOnlyImage =
+          commonRequest.getAction() == GeminiActor.Action.IMAGE_DESCRIPTION
+              && (OnDeviceAiSettings.INSTANCE.isOnDevice(prefs)
+                  || !GeminiFunctionUtils.hasOnlineImageDescriptionConsent(context, prefs));
       text = commonRequest.getText();
       imageByteArray = commonRequest.getScreenshot();
       geminiResponseListener = commonRequest.getListener();
@@ -181,6 +186,11 @@ public class GeminiRestEndpoint implements GeminiEndpoint {
       return false;
     }
 
+    if (localOnlyImage
+        && (!onDeviceAnswersRequests() || !(requestPerformer instanceof AiTextRequestPerformer))) {
+      geminiResponseListener.onError(ErrorReason.DISABLED);
+      return false;
+    }
     if (!checkGeminiAvailability(text, imageByteArray, geminiResponseListener)) {
       return false;
     }
@@ -205,10 +215,7 @@ public class GeminiRestEndpoint implements GeminiEndpoint {
       JSONObject postData =
           DataFieldUtils.createPostDataJson(prefixPrompt + text, encodedImage, safetySettings);
 
-      requestPerformer.performRequest(
-          urls(),
-          apiKey(),
-          postData,
+      GeminiRestResponseCallback callback =
           new GeminiRestResponseCallback() {
             @Override
             public void onResponse(GeminiResponse response) {
@@ -226,20 +233,23 @@ public class GeminiRestEndpoint implements GeminiEndpoint {
                         : response.finishReason());
               }
             }
-
             @Override
             public void onFailure(GeminiFailure failure) {
               // The request performer has logged the failure. The listener speaks the text.
               geminiResponseListener.onResponse(
                   FinishReason.ERROR_RESPONSE, failure.userMessage(context));
             }
-
             @Override
             public void onCancelled() {
               LogUtils.v(TAG, "Cancelled a pending task.");
               geminiResponseListener.onError(ErrorReason.JOB_CANCELLED);
             }
-          });
+          };
+      if (localOnlyImage) {
+        ((AiTextRequestPerformer) requestPerformer).performOnDeviceRequest(postData, callback);
+      } else {
+        requestPerformer.performRequest(urls(), apiKey(), postData, callback);
+      }
     } catch (JSONException e) {
       LogUtils.e(TAG, "Error processing Gemini request: " + e.getMessage());
       return false;

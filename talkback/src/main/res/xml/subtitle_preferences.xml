@@ -1,38 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
-  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
-      android:key="pref_subtitle_engine" android:title="@string/subtitle_engine_title"
-      android:defaultValue="tesseract" android:entries="@array/subtitle_engine_labels" android:entryValues="@array/subtitle_engine_values" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:key="@string/pref_ocr_data_download_key"
-      android:title="@string/ocr_offline_download_title" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
-      android:key="pref_subtitle_region" android:title="@string/subtitle_region_title"
-      android:defaultValue="auto" android:entries="@array/subtitle_region_labels" android:entryValues="@array/subtitle_region_values" />
-  <com.google.android.accessibility.talkback.preference.base.PercentSeekBarPreference android:key="pref_subtitle_left" android:title="@string/subtitle_left" android:defaultValue="0" android:max="100" app:showSeekBarValue="true" />
-  <com.google.android.accessibility.talkback.preference.base.PercentSeekBarPreference android:key="pref_subtitle_top" android:title="@string/subtitle_top" android:defaultValue="0" android:max="100" app:showSeekBarValue="true" />
-  <com.google.android.accessibility.talkback.preference.base.PercentSeekBarPreference android:key="pref_subtitle_right" android:title="@string/subtitle_right" android:defaultValue="100" android:max="100" app:showSeekBarValue="true" />
-  <com.google.android.accessibility.talkback.preference.base.PercentSeekBarPreference android:key="pref_subtitle_bottom" android:title="@string/subtitle_bottom" android:defaultValue="20" android:max="100" app:showSeekBarValue="true" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
-      android:key="pref_subtitle_interval" android:title="@string/subtitle_interval_title"
-      android:defaultValue="750" android:entries="@array/subtitle_interval_labels" android:entryValues="@array/subtitle_interval_values" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
-      android:key="pref_subtitle_speech" android:title="@string/subtitle_speech_title"
-      android:defaultValue="finish" android:entries="@array/subtitle_speech_labels" android:entryValues="@array/subtitle_speech_values" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
-      android:key="pref_subtitle_gemini_voice" android:title="@string/subtitle_gemini_voice_title"
-      android:defaultValue="gemini" android:entries="@array/subtitle_gemini_voice_labels"
-      android:entryValues="@array/subtitle_gemini_voice_values" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
-      android:key="pref_subtitle_gemini_channel" android:title="@string/subtitle_gemini_channel_title"
-      android:defaultValue="media" android:entries="@array/subtitle_gemini_channel_labels"
-      android:entryValues="@array/subtitle_gemini_channel_values" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
-      android:key="pref_subtitle_gemini_preset" android:title="Giọng AI dịch trực tiếp"
-      android:defaultValue="" />
-  <Preference android:key="pref_subtitle_gemini_preview" android:title="Nghe thử giọng AI" />
-  <androidx.preference.EditTextPreference android:key="pref_subtitle_glossary"
-      android:title="Thuật ngữ và hướng dẫn dịch" android:dialogTitle="Thuật ngữ và hướng dẫn dịch" />
-  <androidx.preference.SwitchPreferenceCompat android:key="pref_subtitle_duck"
-      android:title="Tự giảm âm thanh gốc khi đọc bản dịch" android:defaultValue="false" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="pref_subtitle_category_scan"
+      android:title="Quét và vùng phụ đề">
+    <androidx.preference.DropDownPreference
+        android:key="pref_subtitle_engine" android:title="@string/subtitle_engine_title"
+        android:defaultValue="tesseract" android:entries="@array/subtitle_engine_labels" android:entryValues="@array/subtitle_engine_values" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:key="@string/pref_ocr_data_download_key"
+        android:title="@string/ocr_offline_download_title" />
+    <androidx.preference.DropDownPreference
+        android:key="pref_subtitle_region" android:title="@string/subtitle_region_title"
+        android:defaultValue="auto" android:entries="@array/subtitle_region_labels" android:entryValues="@array/subtitle_region_values" />
+    <com.google.android.accessibility.talkback.preference.base.PercentSeekBarPreference android:key="pref_subtitle_left" android:title="@string/subtitle_left" android:defaultValue="0" android:max="100" app:showSeekBarValue="true" />
+    <com.google.android.accessibility.talkback.preference.base.PercentSeekBarPreference android:key="pref_subtitle_top" android:title="@string/subtitle_top" android:defaultValue="0" android:max="100" app:showSeekBarValue="true" />
+    <com.google.android.accessibility.talkback.preference.base.PercentSeekBarPreference android:key="pref_subtitle_right" android:title="@string/subtitle_right" android:defaultValue="100" android:max="100" app:showSeekBarValue="true" />
+    <com.google.android.accessibility.talkback.preference.base.PercentSeekBarPreference android:key="pref_subtitle_bottom" android:title="@string/subtitle_bottom" android:defaultValue="20" android:max="100" app:showSeekBarValue="true" />
+    <androidx.preference.DropDownPreference
+        android:key="pref_subtitle_interval" android:title="@string/subtitle_interval_title"
+        android:defaultValue="750" android:entries="@array/subtitle_interval_labels" android:entryValues="@array/subtitle_interval_values" />
+    <androidx.preference.DropDownPreference
+        android:key="pref_subtitle_speech" android:title="@string/subtitle_speech_title"
+        android:defaultValue="finish" android:entries="@array/subtitle_speech_labels" android:entryValues="@array/subtitle_speech_values" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="pref_subtitle_category_voice"
+      android:title="Giọng đọc và âm lượng">
+    <androidx.preference.DropDownPreference
+        android:key="pref_subtitle_gemini_voice" android:title="@string/subtitle_gemini_voice_title"
+        android:defaultValue="gemini" android:entries="@array/subtitle_gemini_voice_labels"
+        android:entryValues="@array/subtitle_gemini_voice_values" />
+    <androidx.preference.DropDownPreference
+        android:key="pref_subtitle_gemini_channel" android:title="@string/subtitle_gemini_channel_title"
+        android:defaultValue="media" android:entries="@array/subtitle_gemini_channel_labels"
+        android:entryValues="@array/subtitle_gemini_channel_values" />
+    <androidx.preference.DropDownPreference
+        android:key="pref_subtitle_gemini_preset" android:title="Giọng AI dịch trực tiếp"
+        android:defaultValue="" />
+    <Preference android:key="pref_subtitle_gemini_preview" android:title="Nghe thử giọng AI" />
+    <androidx.preference.SwitchPreferenceCompat android:key="pref_subtitle_duck"
+        android:title="Tự giảm âm thanh gốc khi đọc bản dịch" android:defaultValue="false" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="pref_subtitle_category_translate"
+      android:title="Dịch và thuật ngữ">
+    <androidx.preference.EditTextPreference android:key="pref_subtitle_glossary"
+        android:title="Thuật ngữ và hướng dẫn dịch" android:dialogTitle="Thuật ngữ và hướng dẫn dịch" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 </PreferenceScreen>

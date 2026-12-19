@@ -10,8 +10,8 @@
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
  * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
- * License for the specific language governing permissions and
- * limitations under the License.
+ * License for the specific language governing permissions and limitations under
+ * the License.
  */
 
 package com.google.android.accessibility.talkback.actor.gemini
@@ -31,45 +31,25 @@ import com.google.android.accessibility.talkback.actor.gemini.GeminiActor.Finish
 import com.google.android.accessibility.talkback.actor.gemini.GeminiRestRequestPerformer.GeminiRestResponseCallback
 import com.google.android.accessibility.talkback.actor.gemini.screenqa.OverviewResponse
 import com.google.android.accessibility.talkback.actor.gemini.screenqa.ScreenTree
-import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** How a screen request is worded, which depends on who answers it. */
 internal enum class PromptStyle {
-  /** The Gemini API, which handles the full format. */
   CLOUD,
-
-  /**
-   * A model on the phone. It is asked only for what the result screen shows. The controls list is
-   * left out because this build does not show it, and writing it was most of the answer.
-   */
   ON_DEVICE,
-
-  /** [ON_DEVICE], with less detail and a shorter list of the nodes, to answer sooner. */
   ON_DEVICE_SHORT,
-
-  /**
-   * A model on the phone that does not keep to a JSON format. Small models such as FastVLM copy the
-   * example answer or write on without end, so they are asked for plain sentences. For an overview
-   * they get the app's name and the screen's text only as a list to copy names from: given the
-   * list of the nodes, they described made-up things, such as a web browser's search results.
-   * Questions get the shorter list of the nodes.
-   */
   ON_DEVICE_PLAIN,
 }
 
 /**
- * Sends screen overview and screen question requests to the Gemini REST API. Google's release
- * only supports these through its own server, so this builds the prompts and parses the JSON reply
- * into the types that the screen Q&A UI already uses.
+ * Sends screen overview and screen question requests using concise Vietnamese prompts tailored for
+ * blind Meridian users.
  */
 internal class ScreenOverviewRequester(
   private val style: () -> PromptStyle = { PromptStyle.CLOUD },
   private val performRequest: (JSONObject, GeminiRestResponseCallback) -> Unit,
-  /** What to tell the user about a failed request, or null for the general error message. */
   private val describeFailure: (GeminiFailure) -> String? = { null },
-  /** The name of the app with the package name given, or null when it is not known. */
   private val appName: (CharSequence) -> String? = { null },
 ) {
   private val parser = Parser()
@@ -87,14 +67,14 @@ internal class ScreenOverviewRequester(
     val prompt =
       if (instructions == null) {
         val app = command.focusedNode.packageName?.let(appName)
-        val appLine = if (app.isNullOrBlank()) "" else "The app is $app.\n\n"
+        val appLine = if (app.isNullOrBlank()) "" else "Ứng dụng đang mở là $app.\n\n"
         val textLine =
           if (tree.texts.isEmpty()) ""
           else "\n$PLAIN_OVERVIEW_TEXTS ${tree.texts.joinToString("; ")}"
         "$PLAIN_OVERVIEW_START\n\n$appLine$PLAIN_OVERVIEW_INSTRUCTIONS\n${languageInstruction()}" +
           textLine
       } else {
-        "$instructions\n${languageInstruction()}\n\nNodes:\n${nodes(tree, style)}"
+        "$instructions\n${languageInstruction()}\n\nDanh sách thành phần:\n${nodes(tree, style)}"
       }
     send(
       prompt,
@@ -133,8 +113,8 @@ internal class ScreenOverviewRequester(
         PromptStyle.ON_DEVICE_PLAIN -> PLAIN_QUERY_INSTRUCTIONS
       }
     val prompt =
-      "$instructions\n${languageInstruction()}\n\nNodes:\n${nodeList(command.a11yTree, style)}" +
-        "\n\nConversation so far:\n$history\n\nQuestion: ${command.query}"
+      "$instructions\n${languageInstruction()}\n\nDanh sách thành phần:\n${nodeList(command.a11yTree, style)}" +
+        "\n\nHội thoại trước đó:\n$history\n\nCâu hỏi: ${command.query}"
     send(
       prompt,
       style,
@@ -173,7 +153,6 @@ internal class ScreenOverviewRequester(
     listener: GeminiResponseCallback<OverviewResponse>,
     parse: (String) -> OverviewResponse,
     fallback: (String) -> OverviewResponse,
-    /** The result for an answer in plain sentences, for [PromptStyle.ON_DEVICE_PLAIN]. */
     plain: (String) -> OverviewResponse,
   ) {
     if (screenshot.isEmpty()) {
@@ -218,8 +197,6 @@ internal class ScreenOverviewRequester(
             }
             return
           }
-          // An empty answer or "null" parses to null, which fails Kotlin's null check rather than
-          // throwing ParseException.
           val parsed =
             try {
               if (text.isBlank()) null else parse(ScreenJsonRepair.repair(text))
@@ -239,15 +216,12 @@ internal class ScreenOverviewRequester(
                 error(FinishReason.ERROR_PARSING_RESULT),
               )
             } else {
-              // A small model that cannot keep to the format still wrote something useful, so show
-              // that rather than an error.
               listener.onResponse(FinishReason.STOP, fallback(text))
             }
           }
         }
 
         override fun onFailure(failure: GeminiFailure) {
-          // The request performer has logged the failure.
           listener.onResponse(
             FinishReason.ERROR_RESPONSE,
             OverviewResponse.Error(
@@ -279,85 +253,83 @@ internal class ScreenOverviewRequester(
     (tree as? ScreenTree)?.let { nodes(it, style) }.orEmpty()
 
   private fun languageInstruction(): String =
-    "Write all text in ${Locale.getDefault().getDisplayLanguage(Locale.ENGLISH)}. " +
-      "Do not use markdown."
+    "Trả lời hoàn toàn bằng tiếng Việt tự nhiên, không dùng markdown hay ký hiệu trang trí."
 
   companion object {
     private const val TAG = "ScreenOverviewRequester"
     private const val UI_ELEMENT_FORMAT =
-      """Each UI element is an object with these fields:
-- "label": the name of the control as shown on screen.
-- "description": what the control does, in one short sentence.
-- "type": one of button, floating_action_button, text_field, header, checkbox, menu, slider, tab, link.
-- "parent_container": one of tab_bar, top_navigation, bottom_navigation, side_menu, filters, post, list_item, main_content.
-- "potentiallyMatchingNodes": a list of objects like {"uniqueId": 12}, with the numbers of the nodes that match the control, most likely first."""
+      """Mỗi phần tử giao diện là một đối tượng gồm các trường:
+- "label": tên điều khiển hiển thị trên màn hình.
+- "description": công dụng của điều khiển trong một câu ngắn.
+- "type": một trong các giá trị button, floating_action_button, text_field, header, checkbox, menu, slider, tab, link.
+- "parent_container": một trong các giá trị tab_bar, top_navigation, bottom_navigation, side_menu, filters, post, list_item, main_content.
+- "potentiallyMatchingNodes": danh sách các đối tượng dạng {"uniqueId": 12} tương ứng với mã số thành phần khớp nhất."""
 
     private const val OVERVIEW_INSTRUCTIONS =
-      """You help a blind person who uses the TalkBack screen reader understand their phone screen. You get a screenshot and a numbered list of the accessibility nodes on the screen.
+      """Bạn là trợ lý mô tả toàn màn hình cho người khiếm thị dùng trình đọc màn hình Meridian. Bạn nhận được ảnh chụp màn hình và danh sách thành phần giao diện có đánh số.
+Chỉ mô tả đúng những gì đang hiển thị trên màn hình, không suy đoán và không bảo người dùng hãy chạm vào nút hay tự thao tác.
 
-Reply with only a JSON object with these fields:
-- "summary": 2 to 4 sentences about what the screen is for and what is on it. Mention important content that the node list does not describe, such as images, charts, or text in images. Do not list every element.
-- "top_images": up to 3 short descriptions of the most important images on the screen. Use an empty list if there are none.
-- "top_ui_elements": up to 6 of the most useful controls on the screen.
+Chỉ trả về một đối tượng JSON với các trường sau:
+- "summary": 2 đến 4 câu ngắn gọn nêu rõ màn hình đang mở ứng dụng hoặc trang gì, nội dung chính là gì, kể cả hình ảnh, biểu đồ hoặc chữ trong ảnh. Không liệt kê máy móc từng nút.
+- "top_images": tối đa 3 mô tả ngắn về các hình ảnh quan trọng trên màn hình, hoặc danh sách rỗng nếu không có.
+- "top_ui_elements": tối đa 6 điều khiển chính trên màn hình.
 
 $UI_ELEMENT_FORMAT"""
 
     private const val QUERY_INSTRUCTIONS =
-      """You help a blind person who uses the TalkBack screen reader understand their phone screen. You get a screenshot, a numbered list of the accessibility nodes on the screen, the conversation so far, and a question.
+      """Bạn là trợ lý mô tả màn hình cho người khiếm thị dùng trình đọc màn hình Meridian. Bạn nhận được ảnh chụp màn hình, danh sách thành phần giao diện, hội thoại trước đó và câu hỏi.
+Chỉ trả lời dựa trên những gì thực sự thấy trên màn hình, không suy đoán và không bảo người dùng tự chạm vào màn hình.
 
-Reply with only a JSON object with these fields:
-- "answer": the answer to the question, in plain text.
-- "ui_elements": the controls that the answer refers to, or an empty list.
+Chỉ trả về một đối tượng JSON với các trường sau:
+- "answer": câu trả lời rõ ràng, ngắn gọn bằng văn bản thuần.
+- "ui_elements": các điều khiển liên quan đến câu trả lời, hoặc danh sách rỗng.
 
 $UI_ELEMENT_FORMAT"""
 
-    // For a model on the phone. The result screen shows only the summary, the images and the
-    // answer, so nothing else is asked for. The example helps small models keep to the format.
     private const val ON_DEVICE_OVERVIEW_INSTRUCTIONS =
-      """You help a blind person who uses the TalkBack screen reader understand their phone screen. You get a screenshot and a numbered list of the accessibility nodes on the screen.
+      """Bạn là trợ lý mô tả toàn màn hình cho người khiếm thị dùng trình đọc màn hình Meridian. Bạn nhận được ảnh chụp màn hình và danh sách thành phần giao diện.
+Chỉ mô tả đúng những gì thấy trên màn hình, không suy đoán, không bảo người dùng chạm vào nút.
 
-Reply with only a JSON object with these fields:
-- "summary": 2 to 4 sentences about what the screen is for and what is on it. Mention important content that the node list does not describe, such as images, charts, or text in images. Do not list every element.
-- "top_images": up to 3 short descriptions of the most important images on the screen. Use an empty list if there are none.
+Chỉ trả về một đối tượng JSON với các trường:
+- "summary": 2 đến 4 câu ngắn gọn nêu rõ màn hình đang hiển thị gì, gồm cả hình ảnh và chữ trong ảnh. Không liệt kê từng nút.
+- "top_images": tối đa 3 mô tả ngắn về hình ảnh quan trọng trên màn hình, hoặc danh sách rỗng.
 
-Example: {"summary": "A chat with Sam. The last message asks about dinner.", "top_images": ["A photo of a dog on a beach"]}"""
+Ví dụ: {"summary": "Đang ở cuộc trò chuyện với Nam. Tin nhắn mới nhất hỏi về bữa tối.", "top_images": ["Ảnh một chú chó trên bãi biển"]}"""
 
     private const val ON_DEVICE_QUERY_INSTRUCTIONS =
-      """You help a blind person who uses the TalkBack screen reader understand their phone screen. You get a screenshot, a numbered list of the accessibility nodes on the screen, the conversation so far, and a question.
+      """Bạn là trợ lý mô tả màn hình cho người khiếm thị dùng trình đọc màn hình Meridian. Bạn nhận được ảnh chụp màn hình, danh sách thành phần, hội thoại trước đó và câu hỏi.
+Chỉ trả lời đúng những gì hiển thị, không suy đoán, không bảo người dùng tự thao tác.
 
-Reply with only a JSON object with one field, "answer": the answer to the question, in plain text.
+Chỉ trả về một đối tượng JSON với một trường "answer": câu trả lời ngắn gọn bằng văn bản thuần.
 
-Example: {"answer": "The Send button is at the bottom right."}"""
+Ví dụ: {"answer": "Tin nhắn mới nhất gửi lúc 20 giờ 15 phút."}"""
 
     private const val SHORT_OVERVIEW_INSTRUCTIONS =
-      """You help a blind person understand their phone screen. You get a screenshot and a numbered list of the nodes on the screen.
+      """Bạn là trợ lý mô tả màn hình cho người khiếm thị dùng Meridian. Bạn nhận được ảnh chụp màn hình và danh sách thành phần.
+Chỉ mô tả đúng những gì thấy, không suy đoán, không bảo người dùng chạm vào nút.
 
-Reply with only a JSON object with these fields:
-- "summary": 2 or 3 short sentences about what the screen is for and what is on it, including images or text in images that the list does not show.
-- "top_images": up to 2 short descriptions of real pictures on the screen, or an empty list.
+Chỉ trả về một đối tượng JSON với các trường:
+- "summary": 2 đến 3 câu ngắn nêu rõ màn hình đang mở gì và nội dung chính, gồm cả ảnh hoặc chữ trong ảnh.
+- "top_images": tối đa 2 mô tả ngắn về ảnh thật trên màn hình, hoặc danh sách rỗng.
 
-Example: {"summary": "A chat with Sam. The last message asks about dinner.", "top_images": []}"""
+Ví dụ: {"summary": "Đang ở cuộc trò chuyện với Nam. Tin nhắn mới nhất hỏi về bữa tối.", "top_images": []}"""
 
     private const val SHORT_QUERY_INSTRUCTIONS =
-      """You help a blind person understand their phone screen. You get a screenshot, a numbered list of the nodes on the screen, the conversation so far, and a question.
+      """Bạn là trợ lý mô tả màn hình cho người khiếm thị dùng Meridian. Bạn nhận được ảnh chụp màn hình, danh sách thành phần, hội thoại trước đó và câu hỏi.
+Chỉ trả lời đúng những gì thấy, không suy đoán, không bảo người dùng tự thao tác.
 
-Reply with only a JSON object with one field, "answer": a short plain answer to the question.
+Chỉ trả về một đối tượng JSON với một trường "answer": câu trả lời ngắn bằng văn bản thuần.
 
-Example: {"answer": "The Send button is at the bottom right."}"""
+Ví dụ: {"answer": "Nút Gửi nằm ở góc dưới bên phải."}"""
 
-    // No example: small models copy it instead of describing the screen.
-    private const val PLAIN_OVERVIEW_START = "You describe a phone screen for a blind person."
+    private const val PLAIN_OVERVIEW_START = "Bạn mô tả màn hình điện thoại cho người khiếm thị dùng Meridian."
     private const val PLAIN_OVERVIEW_INSTRUCTIONS =
-      "In 2 sentences, say what this screen shows. Only say what you can see. Do not guess. " +
-        "Reply in plain sentences."
-    // The screen's text as a list to copy from, after the instructions. Given as the screen's
-    // content instead, the model made up a story about it.
+      "Trong 2 câu ngắn, hãy nói màn hình này đang hiển thị gì. Chỉ nói những gì nhìn thấy, không suy đoán, không bảo người dùng chạm vào nút. Trả lời bằng câu văn thường."
     private const val PLAIN_OVERVIEW_TEXTS =
-      "When you name something, copy its text exactly from this list:"
+      "Khi nhắc tên mục nào, chép đúng nguyên văn từ danh sách này:"
 
     private const val PLAIN_QUERY_INSTRUCTIONS =
-      """You help a blind person who uses a screen reader understand their phone screen. You get a screenshot, a numbered list of the text and controls on the screen, the conversation so far, and a question.
-
-Answer the question in plain sentences, not JSON."""
+      """Bạn là trợ lý mô tả màn hình cho người khiếm thị dùng Meridian. Bạn nhận được ảnh chụp màn hình, danh sách chữ và điều khiển trên màn hình, hội thoại trước đó và câu hỏi.
+Chỉ trả lời đúng những gì thấy, không bảo người dùng tự thao tác. Trả lời bằng câu văn thường, không dùng JSON."""
   }
 }

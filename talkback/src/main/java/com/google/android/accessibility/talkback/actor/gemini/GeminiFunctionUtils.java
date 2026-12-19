@@ -40,6 +40,7 @@ import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.actor.ImageCaptioner;
 import com.google.android.accessibility.talkback.actor.gemini.GeminiFunctionUtils.DescribeImageDecision.Decision;
 import com.google.android.accessibility.talkback.actor.gemini.local.LocalModelManager;
+import com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceAiSettings;
 import com.google.android.accessibility.talkback.dialog.BaseDialog;
 import com.google.android.accessibility.utils.Filter;
 import com.google.android.accessibility.utils.NetworkUtils;
@@ -60,9 +61,7 @@ public class GeminiFunctionUtils {
   // If the opt-in Gemini dialog is dismissed by [No thanks] for less than the value, the dialog
   // still has a chance to inform user of "Detailed image description".
   public static final int GEMINI_REPEAT_OPT_IN_CONFIRMED_COUNT = 1;
-  // If the pop up of opt-in Gemini dialog is not dismissed by either [OK], or [No thanks],
-  // the dialog will have a second chance to inform user of "Detailed image description".
-  public static final int GEMINI_REPEAT_OPT_IN_POP_COUNT = 2;
+  public static final int GEMINI_REPEAT_OPT_IN_POP_COUNT = 1;
   private static final String TAG = "GeminiFunctionUtils";
   private static final String GEMINI_TOS_URL = "https://policies.google.com/terms";
   // Requests to the Gemini API, with the user's key or the built-in one, are under these terms.
@@ -153,7 +152,7 @@ public class GeminiFunctionUtils {
       new DescribeImageCandidate(Feedback::performGeminiOptIn, "optInServerSide") {
         @Override
         public boolean accept(Context context) {
-          return GeminiConfiguration.isServerSideGeminiImageCaptioningEnabled(context);
+          return canOfferOnlineImageDescription(context);
         }
       };
 
@@ -626,10 +625,42 @@ public class GeminiFunctionUtils {
             >= GEMINI_REPEAT_OPT_IN_POP_COUNT;
   }
 
+  public static boolean hasOnlineImageDescriptionConsent(
+      Context context, SharedPreferences prefs) {
+    return prefs.getBoolean(context.getString(R.string.pref_detailed_image_description_key), false);
+  }
+
+  public static boolean shouldAskForOnlineImageDescriptionConsent(
+      Context context, SharedPreferences prefs) {
+    return !hasOnlineImageDescriptionConsent(context, prefs) && !dontShowPromoteDialog(context, prefs);
+  }
+
+  public static boolean canOfferOnlineImageDescription(Context context) {
+    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
+    return !OnDeviceAiSettings.INSTANCE.isOnDevice(prefs)
+        && GeminiConfiguration.isServerSideGeminiImageCaptioningEnabled(context)
+        && NetworkUtils.isNetworkConnected(context)
+        && AiTextRequests.isSetUp(context);
+  }
+
+  public static void recordOnlineImageDescriptionPromptShown(
+      Context context, SharedPreferences prefs) {
+    String key = context.getString(R.string.pref_gemini_repeat_opt_in_pop_key);
+    if (prefs.getInt(key, 0) < GEMINI_REPEAT_OPT_IN_POP_COUNT) {
+      prefs.edit().putInt(key, GEMINI_REPEAT_OPT_IN_POP_COUNT).apply();
+    }
+  }
+
   public static Feedback.Part.Builder getPreferredImageDescriptionFeedback(
       Context context, ActorState actorState, @Nullable AccessibilityNodeInfoCompat node) {
 
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
+    if (LocalModelManager.Companion.get(context).answersRequests()) {
+      return Feedback.performDetailedImageCaption(node);
+    }
+    if (OnDeviceAiSettings.INSTANCE.isOnDevice(prefs)) {
+      return Feedback.confirmDownloadAndPerformCaptions(node);
+    }
 
     @Nullable List<DescribeImageCandidate> candidates = null;
     for (DescribeImageDecision decision : decisionMap.keySet()) {
@@ -641,11 +672,7 @@ public class GeminiFunctionUtils {
               decision.networkAvailable, NetworkUtils.isNetworkConnected(context))
           && matchDecisionWithConfiguration(
               decision.serverSideGeminiOptedIn,
-              SharedPreferencesUtils.getBooleanPref(
-                  prefs,
-                  context.getResources(),
-                  R.string.pref_detailed_image_description_key,
-                  R.bool.pref_detailed_image_description_default))
+              hasOnlineImageDescriptionConsent(context, prefs))
           && matchDecisionWithConfiguration(
               decision.onDeviceGeminiOptedIn,
               SharedPreferencesUtils.getBooleanPref(

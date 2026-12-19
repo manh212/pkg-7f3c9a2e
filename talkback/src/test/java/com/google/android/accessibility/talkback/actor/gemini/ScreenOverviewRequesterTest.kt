@@ -45,7 +45,6 @@ class ScreenOverviewRequesterTest {
       override fun serialize(): ByteString = ByteString.EMPTY
     }
 
-  /** Asks a question in [style], answers it with [answer], and returns the request and result. */
   private fun ask(style: PromptStyle, answer: String): Pair<JSONObject, OverviewResponse> {
     var request: JSONObject? = null
     var result: OverviewResponse? = null
@@ -66,7 +65,7 @@ class ScreenOverviewRequesterTest {
       GeminiCommand.ScreenQuery(
         screenshot = byteArrayOf(1),
         a11yTree = tree,
-        query = "Which devices are on the list?",
+        query = "Có những thiết bị nào?",
         chatHistory = null,
         listener =
           object : GeminiResponseCallback<OverviewResponse> {
@@ -96,7 +95,7 @@ class ScreenOverviewRequesterTest {
     val (request, result) =
       ask(PromptStyle.ON_DEVICE_PLAIN, " The devices are \"fold7\" and {macbook}. ")
 
-    assertFalse(prompt(request).contains("Example"))
+    assertFalse(prompt(request).contains("Ví dụ:"))
     assertFalse(request.getJSONObject("generationConfig").has("responseMimeType"))
     assertEquals(
       "The devices are \"fold7\" and {macbook}.",
@@ -119,7 +118,7 @@ class ScreenOverviewRequesterTest {
           request = postData
           callback.onResponse(
             GeminiResponse.builder()
-              .setText("The Tailscale app shows two connected devices.")
+              .setText("Ứng dụng Tailscale đang hiển thị hai thiết bị đã kết nối.")
               .setFinishReason(DataFieldUtils.FINISH_REASON_STOP)
               .build()
           )
@@ -143,24 +142,24 @@ class ScreenOverviewRequesterTest {
       )
 
     val prompt = prompt(request!!)
-    assertTrue(prompt.contains("The app is Tailscale."))
-    assertFalse(prompt.contains("Nodes:"))
-    assertTrue(prompt.endsWith("copy its text exactly from this list: Connected"))
+    assertTrue(prompt.contains("Ứng dụng đang mở là Tailscale."))
+    assertFalse(prompt.contains("Danh sách thành phần:"))
+    assertTrue(prompt.endsWith("chép đúng nguyên văn từ danh sách này: Connected"))
     assertEquals(
-      "The Tailscale app shows two connected devices.",
+      "Ứng dụng Tailscale đang hiển thị hai thiết bị đã kết nối.",
       (result as OverviewResponse.Success).overview.summary,
     )
   }
 
   @Test
   fun onDeviceStyleStillReadsJson() {
-    val (request, result) = ask(PromptStyle.ON_DEVICE, """{"answer": "Two devices."}""")
+    val (request, result) = ask(PromptStyle.ON_DEVICE, """{"answer": "Hai thiết bị."}""")
 
     assertEquals(
       "application/json",
       request.getJSONObject("generationConfig").getString("responseMimeType"),
     )
-    assertEquals("Two devices.", (result as OverviewResponse.QueryAnswer).answer.answer)
+    assertEquals("Hai thiết bị.", (result as OverviewResponse.QueryAnswer).answer.answer)
   }
 
   @Test

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+  <androidx.preference.DropDownPreference
       android:key="pref_screen_recognition_method"
       android:title="@string/screen_recognition_method_title"
       android:defaultValue="ocr"
@@ -11,11 +11,4 @@
       android:selectable="false"
       android:title="@string/screen_recognition_ai_privacy_title"
       android:summary="@string/screen_recognition_ai_privacy_summary" />
-  <Preference android:key="pref_screen_assistant" android:title="@string/toggle_screen_assistant" />
-  <androidx.preference.SwitchPreferenceCompat
-      android:key="pref_screen_assistant_mic"
-      android:title="Bật micro cho trợ lý màn hình"
-      android:persistent="false"
-      android:defaultValue="false" />
-  <Preference android:key="pref_screen_assistant_settings" android:title="@string/screen_assistant_settings" />
 </PreferenceScreen>
