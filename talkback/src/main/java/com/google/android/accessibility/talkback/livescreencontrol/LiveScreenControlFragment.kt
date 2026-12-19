@@ -47,7 +47,6 @@ class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_screen_c
             })
             return
         }
-        LiveScreenControlSettings.model(SharedPreferencesUtils.getSharedPreferences(requireContext()))
         super.onCreatePreferences(savedInstanceState, rootKey)
 
         findPreference<SwitchPreferenceCompat>(LiveScreenControlSettings.PREF_TOGGLE)?.apply {

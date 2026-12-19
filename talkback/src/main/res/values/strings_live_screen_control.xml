@@ -9,19 +9,9 @@
     <string name="live_screen_control_toggle_title">Bật trợ lý điều khiển điện thoại</string>
     <string name="live_screen_control_status_stopped">Đang tắt</string>
     <string name="live_screen_control_stop">Dừng</string>
-    <string name="live_screen_control_model_title">Mô hình Gemini Live</string>
     <string name="live_screen_control_api_key_title">Khóa Gemini API</string>
     <string name="live_screen_control_voice_title">Giọng nói Gemini</string>
     <string name="live_screen_control_audio_channel_title">Kênh phát âm thanh phản hồi</string>
-
-    <string-array name="live_screen_control_model_entries">
-        <item>Gemini Live 1 (Bidi, ổn định)</item>
-        <item>Gemini Live Duplex 1 (Interactions)</item>
-    </string-array>
-    <string-array name="live_screen_control_model_values" translatable="false">
-        <item>gemini-live-1</item>
-        <item>gemini-live-duplex-1</item>
-    </string-array>
 
     <string-array name="live_screen_control_voice_entries">
         <item>Mặc định</item>

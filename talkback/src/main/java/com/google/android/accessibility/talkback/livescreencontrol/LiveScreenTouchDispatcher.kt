@@ -256,7 +256,7 @@ internal class LiveScreenTouchDispatcher(
             Thread.sleep(25)
         } while (SystemClock.elapsedRealtime() < end)
         trace("blocked reason=input_focus_unverified")
-        return ActionResult(false, "Cannot verify focus. Ask the user to select the field.")
+        return ActionResult(false, "Input focus unverified. No text entered.")
     }
 
     fun performSystemAction(action: String): ActionResult {

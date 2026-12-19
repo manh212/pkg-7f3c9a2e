@@ -39,7 +39,6 @@ import com.google.android.accessibility.talkback.recognition.ScreenAssistant
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.oai.geminilivetranslate.audio.StreamingPcmPlayer
 import com.oai.geminilivetranslate.core.SessionLogger
-import com.oai.geminilivetranslate.network.GeminiLiveDuplexScreenClient
 import com.oai.geminilivetranslate.network.GeminiScreenDescriptionLiveClient
 import com.oai.geminilivetranslate.video.ScreenFrameCapture
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,7 +63,6 @@ class LiveScreenControlService : Service() {
     private var projectionCallback: MediaProjection.Callback? = null
     @Volatile private var frameCapture: ScreenFrameCapture? = null
     @Volatile private var bidiClient: GeminiScreenDescriptionLiveClient? = null
-    @Volatile private var duplexClient: GeminiLiveDuplexScreenClient? = null
     @Volatile private var outputPlayer: StreamingPcmPlayer? = null
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -264,8 +262,7 @@ class LiveScreenControlService : Service() {
             canShare = { !privacyHold && allowed() },
             onFrame = { jpeg ->
                 if (!online || privacyHold || !allowed()) false else {
-                    val duplex = duplexClient
-                    val status = duplex?.sendVideoFrame(jpeg)?.name ?: bidiClient?.sendVideoFrame(jpeg)?.name ?: "OFFLINE"
+                    val status = bidiClient?.sendVideoFrame(jpeg)?.name ?: "OFFLINE"
                     stats.frame(status)
                     status == "SENT"
                 }
@@ -288,8 +285,7 @@ class LiveScreenControlService : Service() {
             } },
             send = { pcm ->
                 if (online && !stopping.get() && !privacyHold) {
-                    val duplex = duplexClient
-                    val status = duplex?.sendAudioChunk(pcm)?.name ?: bidiClient?.sendAudioChunk(pcm)?.name ?: "OFFLINE"
+                    val status = bidiClient?.sendAudioChunk(pcm)?.name ?: "OFFLINE"
                     stats.input(status)
                 }
             },
@@ -308,7 +304,7 @@ class LiveScreenControlService : Service() {
     private fun connect(prefs: android.content.SharedPreferences, apiKey: String) {
         if (!permitted() || inputs?.healthy() != true) return failSession("mic_unavailable", "Micro không hoạt động.")
         publish(true, "Đang kết nối Gemini…", null)
-        val selectedModel = LiveScreenControlSettings.model(prefs)
+        val selectedModel = GeminiScreenDescriptionLiveClient.MODEL
         LiveControlTrace.event("connecting model=$selectedModel")
         val voiceName = LiveScreenControlSettings.voiceName(prefs).takeIf { it.isNotBlank() }
 
@@ -350,8 +346,7 @@ class LiveScreenControlService : Service() {
             } else {
                 executor.executeToolCallAsync(number, callId, name, args) { result ->
                     if (!stopping.get() && online) {
-                        val status = duplexClient?.sendToolResponse(callId, name, result)?.name
-                            ?: bidiClient?.sendToolResponse(callId, name, result)?.name ?: "OFFLINE"
+                        val status = bidiClient?.sendToolResponse(callId, name, result)?.name ?: "OFFLINE"
                         LiveControlTrace.event("call=$number response status=$status")
                         if (status != "SENT") mainHandler.post {
                             if (!stopping.get() && online) failSession("response_failed", "Không gửi được kết quả thao tác. Đã dừng.")
@@ -379,56 +374,29 @@ class LiveScreenControlService : Service() {
             }
         }
 
-        if (selectedModel == LiveScreenControlSettings.MODEL_DUPLEX) {
-            val client = GeminiLiveDuplexScreenClient(
-                apiKey = apiKey,
-                outputLanguage = "Vietnamese",
-                logger = logger,
-                listener = object : GeminiLiveDuplexScreenClient.Listener {
-                    override fun onSetupComplete() = ready()
-                    override fun onDisconnect() = disconnected()
-                    override fun onUserSpeech(text: String) = stats.userSpeech()
-                    override fun onAudio(pcm24kMono: ByteArray) = handleAudio(pcm24kMono)
-                    override fun onTranscript(text: String) = stats.modelText()
-                    override fun onTurnComplete() = stats.summary("response_end")
-                    override fun onInterrupted() = handleInterrupted()
-                    override fun onToolCall(callId: String, name: String, args: JSONObject) =
-                        handleToolCall(callId, name, args)
-                    override fun onError(error: Throwable) = handleError(error)
-                    override fun onClosed(reason: String) = handleClosed(reason)
-                },
-                voiceName = voiceName,
-                voiceLanguage = "vi-VN",
-                screenControlEnabled = true,
-            )
-            duplexClient = client
-            client.connect()
-        } else {
-            val client = GeminiScreenDescriptionLiveClient(
-                apiKey = apiKey,
-                outputLanguage = "Vietnamese",
-                logger = logger,
-                listener = object : GeminiScreenDescriptionLiveClient.Listener {
-                    override fun onSetupComplete() = ready()
-                    override fun onDisconnect() = disconnected()
-                    override fun onUserSpeech(text: String) = stats.userSpeech()
-                    override fun onAudio(pcm24kMono: ByteArray) = handleAudio(pcm24kMono)
-                    override fun onTranscript(text: String) = stats.modelText()
-                    override fun onTurnComplete() = stats.summary("response_end")
-                    override fun onInterrupted() = handleInterrupted()
-                    override fun onToolCall(callId: String, name: String, args: JSONObject) =
-                        handleToolCall(callId, name, args)
-                    override fun onError(error: Throwable) = handleError(error)
-                    override fun onClosed(reason: String) = handleClosed(reason)
-                },
-                voiceName = voiceName,
-                proactiveVideo = true,
-                model = selectedModel,
-                screenControlEnabled = true,
-            )
-            bidiClient = client
-            client.connect()
-        }
+        val client = GeminiScreenDescriptionLiveClient(
+            apiKey = apiKey,
+            outputLanguage = "Vietnamese",
+            logger = logger,
+            listener = object : GeminiScreenDescriptionLiveClient.Listener {
+                override fun onSetupComplete() = ready()
+                override fun onDisconnect() = disconnected()
+                override fun onUserSpeech(text: String) = stats.userSpeech()
+                override fun onAudio(pcm24kMono: ByteArray) = handleAudio(pcm24kMono)
+                override fun onTranscript(text: String) = stats.modelText()
+                override fun onTurnComplete() = stats.summary("response_end")
+                override fun onInterrupted() = handleInterrupted()
+                override fun onToolCall(callId: String, name: String, args: JSONObject) =
+                    handleToolCall(callId, name, args)
+                override fun onError(error: Throwable) = handleError(error)
+                override fun onClosed(reason: String) = handleClosed(reason)
+            },
+            voiceName = voiceName,
+            proactiveVideo = true,
+            screenControlEnabled = true,
+        )
+        bidiClient = client
+        client.connect()
     }
 
     private fun failSession(reason: String, message: String, error: Throwable? = null) {
@@ -457,8 +425,6 @@ class LiveScreenControlService : Service() {
         controlExecutor = null
         runCatching { frameCapture?.stop() }
         frameCapture = null
-        runCatching { duplexClient?.close(graceful = true) }
-        duplexClient = null
         runCatching { bidiClient?.close(graceful = true) }
         bidiClient = null
         runCatching { outputPlayer?.stop() }

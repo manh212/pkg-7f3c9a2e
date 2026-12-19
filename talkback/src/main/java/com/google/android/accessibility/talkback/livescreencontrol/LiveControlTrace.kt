@@ -37,20 +37,12 @@ object LiveControlTrace {
 }
 
 internal class ServerEventTrace(
-    private val protocol: String,
     private val enabled: () -> Boolean = { LogUtils.isEnabled() },
     private val emit: (String) -> Unit = LiveControlTrace::event,
 ) {
     private val counts = linkedMapOf<String, Long>()
     private val identifier = Regex("[a-z][a-zA-Z0-9_.-]{0,95}")
     private var finished = false
-
-    @Synchronized fun duplex(event: JSONObject) {
-        if (!active()) return
-        val type = event.opt("event_type") as? String
-        val name = type ?: if (event.has("error")) "error" else null
-        record(name, event)
-    }
 
     @Synchronized fun bidi(event: JSONObject) {
         if (!active()) return
@@ -65,7 +57,7 @@ internal class ServerEventTrace(
         return false
     }
 
-    private fun record(raw: String?, event: JSONObject? = null) {
+    private fun record(raw: String?) {
         val name = when {
             raw.isNullOrEmpty() -> "<missing>"
             !identifier.matches(raw) -> "<invalid>"
@@ -74,19 +66,14 @@ internal class ServerEventTrace(
         }
         val count = (counts[name] ?: 0L) + 1
         counts[name] = count
-        if (count == 1L || event?.has("call_id") == true || event?.has("arguments") == true) {
-            val shape = if (event == null) "" else
-                " hasCallId=${event.has("call_id")} hasArgs=${event.has("arguments")} hasName=${event.has("name")}"
-            emit("$protocol event=$name count=$count$shape")
-        }
+        if (count == 1L) emit("bidi event=$name count=$count")
     }
 
     @Synchronized fun finish() {
         if (!active()) return
         finished = true
-        val toolEvent = if (protocol == "duplex") "function_call" else "toolCall"
-        if (toolEvent !in counts) emit("$protocol total event=$toolEvent count=0")
-        counts.forEach { (name, count) -> emit("$protocol total event=$name count=$count") }
+        if ("toolCall" !in counts) emit("bidi total event=toolCall count=0")
+        counts.forEach { (name, count) -> emit("bidi total event=$name count=$count") }
         counts.clear()
     }
 }

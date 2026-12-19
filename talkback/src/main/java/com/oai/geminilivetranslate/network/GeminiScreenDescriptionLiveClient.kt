@@ -53,7 +53,7 @@ class GeminiScreenDescriptionLiveClient(
         FAILED,
     }
 
-    private val serverEvents = if (screenControlEnabled) ServerEventTrace("bidi") else null
+    private val serverEvents = if (screenControlEnabled) ServerEventTrace() else null
     private val explicitlyClosed = AtomicBoolean(false)
     private val terminalDelivered = AtomicBoolean(false)
     private val setupComplete = AtomicBoolean(false)

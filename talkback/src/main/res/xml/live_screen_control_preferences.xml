@@ -18,13 +18,6 @@
             android:title="@string/live_screen_control_api_key_title"
             android:summary="@string/live_screen_control_api_key_shared_ready"
             android:fragment="com.google.android.accessibility.talkback.actor.gemini.GeminiSettingsFragment" />
-        <ListPreference
-            android:key="pref_live_screen_control_model"
-            android:title="@string/live_screen_control_model_title"
-            android:entries="@array/live_screen_control_model_entries"
-            android:entryValues="@array/live_screen_control_model_values"
-            android:defaultValue="gemini-live-duplex-1"
-            android:summary="%s" />
         <Preference
             android:key="pref_live_screen_control_voice_settings"
             android:title="@string/live_screen_control_voice_settings_title"

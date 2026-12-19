@@ -9,7 +9,6 @@
     <string name="live_screen_control_toggle_title">Bật trợ lý điều khiển điện thoại</string>
     <string name="live_screen_control_status_stopped">Đang tắt</string>
     <string name="live_screen_control_stop">Dừng</string>
-    <string name="live_screen_control_model_title">Mô hình Gemini Live</string>
     <string name="live_screen_control_api_key_title">Khóa Gemini API</string>
     <string name="live_screen_control_voice_title">Giọng nói Gemini</string>
     <string name="live_screen_control_audio_channel_title">Kênh phát âm thanh phản hồi</string>
