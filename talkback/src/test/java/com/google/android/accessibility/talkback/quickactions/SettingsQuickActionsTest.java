@@ -28,6 +28,7 @@ import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.calls.CallSettingsFragment;
 import com.google.android.accessibility.talkback.collapse.CollapseScripts;
 import com.google.android.accessibility.talkback.contextmenu.ContextMenuItem;
+import com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures;
 import com.google.android.accessibility.talkback.preference.base.SoundFeedbackFragment;
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceProfileFragment;
@@ -191,7 +192,7 @@ public class SettingsQuickActionsTest {
   }
 
   @Test
-  public void sections_coverAllFiftyActions() {
+  public void sections_coverAllFiftyOneActionsIncludingBothExtendedGestureToggles() {
     int total = 0;
     for (QuickActionSections.Section section : QuickActionSections.Section.values()) {
       List<QuickAction> sectionActions = QuickActionSections.actionsFor(section);
@@ -199,7 +200,22 @@ public class SettingsQuickActionsTest {
       total += sectionActions.size();
     }
 
-    assertEquals(50, total);
+    assertEquals(51, total);
+    List<QuickAction> inputActions =
+        QuickActionSections.actionsFor(QuickActionSections.Section.INPUT);
+    assertEquals(
+        1,
+        inputActions.stream()
+            .filter(action -> ExtendedGestures.ENABLED_THREE_FINGER.equals(action.prefKey))
+            .count());
+    assertEquals(
+        1,
+        inputActions.stream()
+            .filter(action -> ExtendedGestures.ENABLED_FOUR_FINGER.equals(action.prefKey))
+            .count());
+    assertFalse(
+        inputActions.stream()
+            .anyMatch(action -> "pref_extended_two_finger_gestures".equals(action.prefKey)));
   }
 
   @Test
