@@ -470,12 +470,13 @@ class GeminiScreenDescriptionLiveClient(
                 .put("outputAudioTranscription", JSONObject())
                 .put("sessionResumption", sessionResumption)
                 .put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
-            if (screenControlEnabled || proactiveVideo) {
+            val describeChanges = screenControlEnabled || proactiveVideo
+            if (describeChanges) {
                 setup.put(
                     "proactivity",
                     JSONObject()
                         .put("proactiveAudio", true)
-                        .put("proactiveVideo", proactiveVideo && !screenControlEnabled),
+                        .put("proactiveVideo", true),
                 )
             }
             if (screenControlEnabled) {

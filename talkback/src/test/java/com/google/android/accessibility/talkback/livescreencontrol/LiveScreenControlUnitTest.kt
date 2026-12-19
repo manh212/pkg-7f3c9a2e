@@ -1,5 +1,7 @@
 package com.google.android.accessibility.talkback.livescreencontrol
 
+import com.google.android.accessibility.talkback.taskassistant.AssistantVoiceActivity
+import com.google.android.accessibility.talkback.taskassistant.SpeechProbability
 import com.oai.geminilivetranslate.audio.speechPrebufferDelay
 import com.oai.geminilivetranslate.video.ButtonBox
 import com.oai.geminilivetranslate.video.SentScreenFrame
@@ -106,12 +108,18 @@ class LiveScreenControlUnitTest {
         }
     }
 
-    @Test fun quietControlStillStreamsImagesWithoutPromptingForSpeech() {
+    @Test fun controlDescribesNewContentWhileStreamingImagesWithoutTextHeartbeats() {
         for (requested in listOf(true, false)) {
             val setup = JSONObject(GeminiScreenDescriptionLiveClient.createSetupMessage(
                 "Vietnamese", proactiveVideo = requested, screenControlEnabled = true)).getJSONObject("setup")
             val proactivity = setup.getJSONObject("proactivity")
-            assertFalse(proactivity.getBoolean("proactiveVideo"))
+            assertTrue(proactivity.getBoolean("proactiveVideo"))
+            val prompt = setup.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
+            assertTrue(prompt.contains("Describe the first screen"))
+            assertTrue(prompt.contains("Automatically announce each meaningful screen change"))
+            assertTrue(prompt.contains("Do not repeat unchanged content"))
+            assertTrue(prompt.contains("without acting on them"))
+            assertFalse(prompt.contains("Stay quiet on unrelated screen changes"))
             assertTrue(proactivity.getBoolean("proactiveAudio"))
             assertTrue(GeminiScreenDescriptionLiveClient.streamsContinuously(true, requested))
             assertEquals(requested, GeminiScreenDescriptionLiveClient.streamsContinuously(false, requested))
@@ -352,6 +360,89 @@ class LiveScreenControlUnitTest {
         val setup = JSONObject(GeminiScreenDescriptionLiveClient.createSetupMessage("tiếng Việt")).getJSONObject("setup")
         assertTrue(setup.has("inputAudioTranscription"))
         assertEquals("models/gemini-live-1", setup.getString("model"))
+    }
+
+    @Test fun disabledVideoOutsideControlRemainsDisabled() {
+        val setup = JSONObject(GeminiScreenDescriptionLiveClient.createSetupMessage(
+            "Vietnamese", proactiveVideo = false, screenControlEnabled = false)).getJSONObject("setup")
+        assertFalse(setup.has("proactivity"))
+        assertFalse(setup.has("tools"))
+    }
+
+    @Test fun noSpeechDeadlineStartsAtFirstImageAndDoesNotResetOnNewFrames() {
+        val idle = SpeechInactivity()
+        idle.heard(500)
+        assertEquals(30_000L, idle.remaining(60_000))
+        idle.screenReady(60_000)
+        idle.screenReady(89_999)
+        assertEquals(1L, idle.remaining(89_999))
+        assertEquals(0L, idle.remaining(90_000))
+        idle.heard(90_001)
+        assertEquals(0L, idle.remaining(90_002))
+    }
+
+    @Test fun deadlineFollowsTheEndOfEachUtteranceIncludingLongSpeech() {
+        val idle = SpeechInactivity()
+        idle.screenReady(0)
+        for (now in 50L..65_000L step 50L) idle.heard(now)
+        assertEquals(30_000L, idle.remaining(65_000))
+        assertEquals(1L, idle.remaining(94_999))
+        idle.heard(94_999)
+        assertEquals(1L, idle.remaining(124_998))
+        assertEquals(0L, idle.remaining(124_999))
+    }
+
+    @Test fun missingAndStalePlaybackLeaveMicSamplesIntact() {
+        val media = PlaybackBuffer()
+        val mic = shortArrayOf(1200, -1500, 20)
+        val original = PcmMix.combine(mic, mic.size, shortArrayOf(), 0, true)
+        assertTrue(media.take(100) == null)
+        media.offer(shortArrayOf(9000, 2000, 100), 101)
+        assertTrue(media.take(252) == null)
+        val samples = media.take(260) ?: shortArrayOf()
+        assertTrue(original.contentEquals(PcmMix.combine(mic, mic.size, samples, samples.size, true)))
+        media.offer(shortArrayOf(5555), 300)
+        assertEquals(5555, requireNotNull(media.take(310))[0].toInt())
+        assertTrue(media.take(315) == null)
+        media.offer(shortArrayOf(8888), 320)
+        media.clear()
+        assertTrue(media.take(325) == null)
+    }
+
+    @Test fun playbackAloneCannotExtendSessionEvenWithContinuousMedia() {
+        val idle = SpeechInactivity()
+        idle.screenReady(0)
+        val detector = MicSpeechDetector(null)
+        val mic = ShortArray(800)
+        val media = ShortArray(800) { 20000 }
+        for (now in 50L..30_000L step 50L) {
+            val speaking = detector.heard(mic, mic.size)
+            if (speaking) idle.heard(now)
+            assertTrue(PcmMix.combine(mic, mic.size, media, media.size, speaking).any { it.toInt() != 0 })
+        }
+        assertEquals(0L, idle.remaining(30_000))
+    }
+
+    @Test fun micSpeechUsesLocalDetectionAndFallsBackWhenModelFails() {
+        val model = object : SpeechProbability {
+            var fail = false
+            var released = false
+            override fun predict(samples: FloatArray): Float {
+                check(!fail)
+                return 0.95f
+            }
+            override fun close() { released = true }
+        }
+        val detector = MicSpeechDetector(AssistantVoiceActivity(model))
+        val speech = ShortArray(800) { (if (it % 2 == 0) 600 else -600).toShort() }
+        assertFalse(detector.heard(speech, speech.size))
+        assertTrue(detector.heard(speech, speech.size))
+        model.fail = true
+        assertFalse(detector.heard(ShortArray(800) { 4 }, 800))
+        assertTrue(model.released)
+        repeat(2) { detector.heard(speech, speech.size) }
+        assertTrue(detector.heard(speech, speech.size))
+        detector.close()
     }
 
     @Test fun playbackDoesNotChangeMicLevel() {

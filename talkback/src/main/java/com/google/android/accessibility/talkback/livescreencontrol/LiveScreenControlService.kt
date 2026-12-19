@@ -58,6 +58,7 @@ class LiveScreenControlService : Service() {
 
     private val logger = SessionLogger()
     private val stats = LiveSessionStats()
+    private val inactivity = SpeechInactivity()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val stopping = AtomicBoolean(false)
 
@@ -87,7 +88,8 @@ class LiveScreenControlService : Service() {
     private fun blockedBy(): String? = when {
         !permitted() -> "reader_or_permission_lost"
         !SyntheticTouches.isAvailable() -> "direct_touch_unavailable"
-        inputs?.healthy() != true -> "audio_unavailable"
+        inputs?.healthy() != true -> "mic_unavailable"
+        inactivity.remaining(SystemClock.elapsedRealtime()) == 0L -> "speech_timeout"
         privacyHold || owner?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.isPassword == true ||
             owner?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.isPassword == true -> "private_field"
         else -> null
@@ -99,8 +101,17 @@ class LiveScreenControlService : Service() {
     private val monitor = object : Runnable {
         override fun run() {
             if (stopping.get()) return
-            if (!runCatching { permitted() && inputs?.expired(SystemClock.elapsedRealtime()) != true }.getOrDefault(false)) {
-                failSession("session_unavailable", "Đã dừng vì micro, âm thanh hoặc trình đọc màn hình không còn sẵn sàng.")
+            val now = SystemClock.elapsedRealtime()
+            val remaining = inactivity.remaining(now)
+            if (remaining == 0L) {
+                LiveControlTrace.event("stop reason=no_mic_speech_30s")
+                val message = "Đã dừng trợ lý sau 30 giây không nghe thấy bạn nói."
+                stopSession(message)
+                LiveRecognition.speak(message, false)
+                return
+            }
+            if (!runCatching { permitted() && inputs?.expired(now) != true }.getOrDefault(false)) {
+                failSession("session_unavailable", "Đã dừng vì micro hoặc trình đọc màn hình không còn sẵn sàng.")
                 return
             }
             if (!SyntheticTouches.isAvailable()) {
@@ -114,7 +125,7 @@ class LiveScreenControlService : Service() {
             if (privateInput && !privacyHold) controlExecutor?.cancelPending("password")
             if (privateInput != privacyHold) LiveControlTrace.event("privacy_hold active=$privateInput")
             privacyHold = privateInput
-            mainHandler.postDelayed(this, 300)
+            mainHandler.postDelayed(this, minOf(300L, remaining))
         }
     }
 
@@ -189,7 +200,7 @@ class LiveScreenControlService : Service() {
         LiveRecognition.stopCameraAssistant()
         privacyHold = false
         createChannel()
-        startForegroundNow("Đang kiểm tra micro và âm thanh ứng dụng…")
+        startForegroundNow("Đang kiểm tra micro và chia sẻ màn hình…")
         activeInstance = this
         publish(running = false, status = "Đang kiểm tra âm thanh…", error = null)
 
@@ -284,7 +295,10 @@ class LiveScreenControlService : Service() {
                 ButtonBox(bounds.left, bounds.top, bounds.right, bounds.bottom)
             } else null
         }
-        capture.onSent = { frame -> controlExecutor?.observe(frame) }
+        capture.onSent = { frame ->
+            inactivity.screenReady(SystemClock.elapsedRealtime())
+            controlExecutor?.observe(frame)
+        }
         frameCapture = capture
         controlExecutor = LiveScreenControlExecutor(
             { if (online) blockedBy() else "offline" }, capture::currentVersion, capture::latestFrame,
@@ -292,11 +306,12 @@ class LiveScreenControlService : Service() {
         )
         inputs = SessionAudio(this, projection,
             onReady = { mainHandler.post {
-                LiveControlTrace.event("audio mic_ready playback_ready")
+                LiveControlTrace.event("audio mic_ready playback=optional")
                 if (!stopping.get()) runCatching { connect(prefs, apiKey) }.onFailure {
                     failSession("connect", "Không kết nối được Gemini.", it)
                 }
             } },
+            onSpeech = inactivity::heard,
             send = { pcm ->
                 if (online && !stopping.get() && !privacyHold) {
                     val status = bidiClient?.sendAudioChunk(pcm)?.name ?: "OFFLINE"
@@ -304,13 +319,13 @@ class LiveScreenControlService : Service() {
                 }
             },
             failed = { mainHandler.post {
-                if (!stopping.get()) failSession("audio_capture", "Không thu được micro hoặc âm thanh ứng dụng. Đã dừng.")
+                if (!stopping.get()) failSession("mic_capture", "Không thu được tiếng từ micro. Đã dừng trợ lý.")
             } },
         ).also { it.start() }
         mainHandler.post(monitor)
         mainHandler.postDelayed({
             if (!stopping.get() && (!online || capture.currentVersion() == null)) {
-                failSession("setup_timeout", "Quá thời gian chờ kết nối, âm thanh hoặc ảnh màn hình đầu tiên.")
+                failSession("setup_timeout", "Quá thời gian chờ kết nối, micro hoặc ảnh màn hình đầu tiên.")
             }
         }, 25000)
     }
@@ -410,7 +425,7 @@ class LiveScreenControlService : Service() {
                 override fun onClosed(reason: String) = handleClosed(reason)
             },
             voiceName = voiceName,
-            proactiveVideo = false,
+            proactiveVideo = true,
             screenControlEnabled = true,
         )
         bidiClient = client
