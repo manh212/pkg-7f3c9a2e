@@ -43,6 +43,7 @@ import com.google.android.accessibility.talkback.HatsSurveyRequester;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment;
 import com.google.android.accessibility.talkback.appstore.PluginFragmentFactory;
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment;
 import com.google.android.accessibility.talkback.migration.MigrationFiles;
 import com.google.android.accessibility.talkback.preference.base.DeveloperPrefFragment;
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment;
@@ -478,7 +479,8 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
   }
 
   private static PreferenceFragmentCompat getFragmentByName(@Nullable String fragmentName) {
-    if (TextUtils.isEmpty(fragmentName)) {
+    if (TextUtils.isEmpty(fragmentName)
+        || LiveScreenControlFragment.class.getName().equals(fragmentName)) {
       return new TalkBackPreferenceFragment();
     }
 

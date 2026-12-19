@@ -172,6 +172,19 @@ public class SettingsSearchIndexTest {
     assertTrue(entries.stream().anyMatch(entry -> entry.fragment.endsWith("DeveloperPrefFragment") && entry.developer));
   }
 
+  @Test
+  public void phoneControlExperimentIsAbsentFromSearch() {
+    Context context = RuntimeEnvironment.getApplication();
+    List<SettingsSearchIndex.Entry> entries = build(context);
+    assertFalse(
+        entries.stream()
+            .anyMatch(
+                entry ->
+                    entry.fragment.endsWith("LiveScreenControlFragment")
+                        || "pref_live_screen_control_entry".equals(entry.key)
+                        || "assistant_category_live_screen_control".equals(entry.key)));
+  }
+
   private static List<SettingsSearchIndex.Entry> build(Context context) {
     FormFactorUtils.initialize(context);
     SettingsSearchIndex.Builder builder = new SettingsSearchIndex.Builder(context);

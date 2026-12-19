@@ -5,19 +5,22 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
-import androidx.preference.ListPreference
 import androidx.preference.EditTextPreference
-import com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs
-import androidx.preference.PreferenceCategory
-import androidx.preference.SwitchPreferenceCompat
-import com.google.android.accessibility.utils.SharedPreferencesUtils
+import androidx.preference.ListPreference
 import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceGroupAdapter
+import androidx.preference.PreferenceScreen
+import androidx.preference.PreferenceViewHolder
+import androidx.preference.SwitchPreferenceCompat
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment
-import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlSettings
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment
+import com.google.android.accessibility.utils.SharedPreferencesUtils
 
 /**
  * Host shell for "Cài đặt trợ lý". Delegates its entire Settings UI to the dynamically loaded
@@ -37,6 +40,7 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
 
   override fun onResume() {
     super.onResume()
+    openingControls = false
     val ctx = context ?: return
     if (AssistantWakeSettings.enabled(ctx) && AssistantWakeSettings.problem(ctx) == null &&
       ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) AssistantWakeService.start(ctx)
@@ -46,7 +50,6 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
     } else if (plugin != null) {
       plugin.onSettingsResume(this, MeridianAssistantIntegration.hostCallbacks)
       refreshSystemControls()
-      refreshLiveScreenControlEntry()
     } else {
       rebuildFromPlugin()
     }
@@ -61,7 +64,10 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
     if (plugin != null) {
       plugin.buildSettingsScreen(this, screen, MeridianAssistantIntegration.hostCallbacks)
       addAudioControls()
-      addLiveScreenControlEntry(inMiddle = true)
+      findPreference<PreferenceCategory>("assistant_category_behavior")?.order = 10
+      findPreference<PreferenceCategory>("assistant_category_ai")?.order = 20
+      findPreference<PreferenceCategory>("assistant_category_communication")?.order = 40
+      findPreference<PreferenceCategory>("assistant_category_customize")?.order = 50
       addSystemControls()
     } else {
       screen.addPreference(
@@ -75,7 +81,6 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
           }
         }
       )
-      addLiveScreenControlEntry(inMiddle = false)
     }
   }
 
@@ -104,39 +109,54 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
 
   private var pendingWake = false
 
-  private fun addLiveScreenControlEntry(inMiddle: Boolean) {
-    val ctx = context ?: return
-    val screen = preferenceScreen ?: return
-    if (inMiddle) {
-      findPreference<PreferenceCategory>("assistant_category_behavior")?.order = 10
-      findPreference<PreferenceCategory>("assistant_category_ai")?.order = 20
-      findPreference<PreferenceCategory>("assistant_category_communication")?.order = 40
-      findPreference<PreferenceCategory>("assistant_category_customize")?.order = 50
-    }
-    val category = PreferenceCategory(ctx).apply {
-      key = KEY_LIVE_SCREEN_CONTROL_CATEGORY
-      title = getString(R.string.live_screen_control_category_entry)
-      order = if (inMiddle) 30 else 20
-    }
-    screen.addPreference(category)
-    category.addPreference(
-      Preference(ctx).apply {
-        key = KEY_LIVE_SCREEN_CONTROL_ENTRY
-        title = getString(R.string.title_pref_live_screen_control)
-        fragment = LiveScreenControlFragment::class.java.name
+  override fun onCreateAdapter(preferenceScreen: PreferenceScreen): RecyclerView.Adapter<*> {
+    if (!LiveScreenControlSettings.isSupported()) return super.onCreateAdapter(preferenceScreen)
+    return AssistantSettingsAdapter(preferenceScreen) {
+      if (isResumed && !parentFragmentManager.isStateSaved && !openingControls) {
+        openingControls = true
+        rememberReturnFocus(KEY_ASSISTANT_VOICE)
+        parentFragmentManager.beginTransaction()
+          .replace(id, LiveScreenControlFragment())
+          .addToBackStack(null)
+          .commit()
       }
-    )
-    refreshLiveScreenControlEntry()
+    }
   }
 
-  private fun refreshLiveScreenControlEntry() {
-    val entry = findPreference<Preference>(KEY_LIVE_SCREEN_CONTROL_ENTRY) ?: return
-    entry.isEnabled = LiveScreenControlSettings.isSupported()
-    entry.summary = getString(when {
-      !entry.isEnabled -> R.string.live_screen_control_requires_android_13
-      LiveScreenControlService.isRunning() -> R.string.summary_pref_live_screen_control_on
-      else -> R.string.summary_pref_live_screen_control_off
-    })
+  private var openingControls = false
+
+  private class AssistantSettingsAdapter(
+    screen: PreferenceScreen,
+    private val openControls: () -> Unit,
+  ) : PreferenceGroupAdapter(screen) {
+    private val voiceHolders = mutableSetOf<PreferenceViewHolder>()
+
+    override fun onBindViewHolder(holder: PreferenceViewHolder, position: Int) {
+      clearVoiceListener(holder)
+      super.onBindViewHolder(holder, position)
+      val row = getItem(position) ?: return
+      if (row.key != KEY_ASSISTANT_VOICE) return
+      voiceHolders.add(holder)
+      holder.itemView.setOnLongClickListener {
+        val current = holder.bindingAdapterPosition
+        if (current == RecyclerView.NO_POSITION || getItem(current) !== row || !row.isEnabled) {
+          return@setOnLongClickListener false
+        }
+        openControls()
+        true
+      }
+    }
+
+    override fun onViewRecycled(holder: PreferenceViewHolder) {
+      clearVoiceListener(holder)
+      super.onViewRecycled(holder)
+    }
+
+    private fun clearVoiceListener(holder: PreferenceViewHolder) {
+      if (!voiceHolders.remove(holder)) return
+      holder.itemView.setOnLongClickListener(null)
+      holder.itemView.isLongClickable = false
+    }
   }
 
   private fun addSystemControls() {
@@ -198,7 +218,7 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
         summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
         order = 1
       })
-    findPreference<Preference>("assistant_voice")?.order = 0
+    findPreference<Preference>(KEY_ASSISTANT_VOICE)?.order = 0
     findPreference<Preference>(PREF_CONFIRM_BEFORE_SEND)?.apply {
       title = "Xác nhận trước khi làm việc quan trọng"
       summary = null
@@ -249,10 +269,9 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
   }
 
   companion object {
+    private const val KEY_ASSISTANT_VOICE = "assistant_voice"
     const val PREF_DEFAULT_CALL_PLATFORM = "pref_assistant_default_call_platform"
     const val PREF_DEFAULT_MESSAGE_PLATFORM = "pref_assistant_default_message_platform"
     const val PREF_CONFIRM_BEFORE_SEND = "pref_assistant_confirm_before_send"
-    const val KEY_LIVE_SCREEN_CONTROL_CATEGORY = "assistant_category_live_screen_control"
-    const val KEY_LIVE_SCREEN_CONTROL_ENTRY = "pref_live_screen_control_entry"
   }
 }

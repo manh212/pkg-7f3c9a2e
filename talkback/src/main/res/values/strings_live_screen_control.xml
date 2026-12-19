@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="title_pref_live_screen_control">Cài đặt trợ lý điều khiển điện thoại</string>
-    <string name="summary_pref_live_screen_control_off">Một phiên dùng micro, âm thanh ứng dụng được phép chia sẻ và toàn màn hình để thực hiện lệnh của bạn.</string>
-    <string name="summary_pref_live_screen_control_on">Đang chạy · Chạm để mở cài đặt hoặc tắt</string>
-    <string name="live_screen_control_category_entry">Trợ lý điều khiển điện thoại</string>
     <string name="live_screen_control_category_session">Phiên hoạt động</string>
     <string name="live_screen_control_category_ai">Mô hình và giọng nói Gemini Live</string>
     <string name="live_screen_control_toggle_title">Bật trợ lý điều khiển điện thoại</string>

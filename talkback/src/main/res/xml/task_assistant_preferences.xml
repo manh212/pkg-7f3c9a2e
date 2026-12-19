@@ -9,13 +9,6 @@
         <Preference android:key="task_assistant_ai" android:title="Mô hình và dịch vụ AI" />
         <SwitchPreferenceCompat android:key="pref_voice_command_ai_fallback" android:title="Dùng AI khi chưa nhận ra lệnh" android:defaultValue="false" />
     </PreferenceCategory>
-    <PreferenceCategory android:key="assistant_category_live_screen_control" android:title="@string/live_screen_control_category_entry">
-        <Preference
-            android:key="pref_live_screen_control_entry"
-            android:title="@string/title_pref_live_screen_control"
-            android:summary="@string/summary_pref_live_screen_control_off"
-            android:fragment="com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment" />
-    </PreferenceCategory>
     <PreferenceCategory android:key="assistant_category_communication" android:title="Lệnh và liên lạc">
         <ListPreference android:key="pref_assistant_default_call_platform" android:title="Ứng dụng gọi mặc định" android:entries="@array/assistant_call_platform_entries" android:entryValues="@array/assistant_call_platform_values" android:defaultValue="ask" android:summary="%s" />
         <ListPreference android:key="pref_assistant_default_message_platform" android:title="Ứng dụng nhắn tin mặc định" android:entries="@array/assistant_message_platform_entries" android:entryValues="@array/assistant_message_platform_values" android:defaultValue="ask" android:summary="%s" />

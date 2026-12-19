@@ -18,6 +18,13 @@ package com.google.android.accessibility.talkback.preference
 
 import android.content.Intent
 import android.os.Looper
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.preference.Preference
+import androidx.preference.PreferenceGroupAdapter
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService
+import com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment
 import com.google.android.accessibility.talkback.preference.base.SelectorMenuFragment
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment
 import com.google.android.accessibility.utils.FormFactorUtils
@@ -26,6 +33,8 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.preference.BasePreferencesActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -70,6 +79,70 @@ class MainScreenIntentTest {
       ?: controller.get().supportFragmentManager.findFragmentById(android.R.id.content)
 
   private fun backStack() = controller.get().supportFragmentManager.backStackEntryCount
+
+  @Test
+  fun screenControlCannotBeOpenedByFragmentName() {
+    val direct = intent(LiveScreenControlFragment::class.java.name)
+    controller =
+      Robolectric.buildActivity(TalkBackPreferencesActivity.TalkBackSubSettings::class.java, direct)
+        .setup()
+    assertEquals(TalkBackPreferenceFragment::class.java, shown()?.javaClass)
+    controller.newIntent(intent(LiveScreenControlFragment::class.java.name))
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(TalkBackPreferenceFragment::class.java, shown()?.javaClass)
+    assertEquals(0, backStack())
+  }
+
+  @Test
+  fun onlyHoldingTheVoicePreferenceOpensControlSettingsWithoutStartingASession() {
+    controller =
+      Robolectric.buildActivity(
+          TalkBackPreferencesActivity.TalkBackSubSettings::class.java,
+          intent(TaskAssistantFragment::class.java.name),
+        )
+        .setup()
+    val assistant = shown() as TaskAssistantFragment
+    assertNull(assistant.findPreference<Preference>("pref_live_screen_control_entry"))
+    assertNull(assistant.findPreference<Preference>("assistant_category_live_screen_control"))
+    var taps = 0
+    val screen = requireNotNull(assistant.preferenceScreen)
+    screen.removeAll()
+    screen.addPreference(Preference(controller.get()).apply { key = "other" })
+    screen.addPreference(Preference(controller.get()).apply {
+      key = "assistant_voice"
+      title = "Giọng nói trợ lý"
+      summary = "Giọng trình đọc màn hình"
+      setOnPreferenceClickListener {
+        taps++
+        true
+      }
+    })
+    shadowOf(Looper.getMainLooper()).idle()
+    val list = assistant.listView
+    list.measure(
+      View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+      View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY),
+    )
+    list.layout(0, 0, 1080, 2400)
+    val adapter = list.adapter as PreferenceGroupAdapter
+    fun row(key: String): View {
+      val position = (0 until adapter.itemCount).first { adapter.getItem(it)?.key == key }
+      return requireNotNull(list.findViewHolderForAdapterPosition(position)).itemView
+    }
+    assertFalse(row("other").isLongClickable)
+    val voice = row("assistant_voice")
+    voice.performClick()
+    assertEquals(1, taps)
+    assertSame(assistant, shown())
+    assertTrue(voice.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
+    controller.get().supportFragmentManager.executePendingTransactions()
+    assertTrue(shown() is LiveScreenControlFragment)
+    assertEquals(1, taps)
+    assertEquals(1, backStack())
+    assertFalse(LiveScreenControlService.isRunning())
+    controller.get().supportFragmentManager.popBackStackImmediate()
+    assertSame(assistant, shown())
+  }
 
   @Test
   fun appIconOnTheMainScreenKeepsIt() {
