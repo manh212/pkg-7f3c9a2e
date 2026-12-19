@@ -32,7 +32,9 @@ cannot see is still caught within a day; it never builds a release.
 | A test helper or removed test | Its module and dependent modules. |
 | Source in a recognized feature package | Tests in its feature groups plus tests elsewhere that reference symbols from those groups. |
 | Any other source file (core code, shared library code, unclassified packages) | Tests that reference the changed file's symbols; if no test references it, the owning module and modules that depend on it. |
-| Resources, manifests, native code or other non-source files | The owning module and modules that depend on it. |
+| Component-only manifest changes | Related feature groups or references to the named components when matched. Broader changes such as permissions use module fallback. |
+| Main resources | Feature hints or matching names can narrow selection. Common resources such as preferences.xml and unmatched resources use module fallback. |
+| Native code and other unclassified files | The owning module and modules that depend on it. |
 | Shared build files, CI configuration or test-selection scripts | Every test module. |
 | A module without discoverable test coverage or known tested consumers | Broaden to every test module. |
 
@@ -87,7 +89,7 @@ runtime dependency analysis. Reflection, script dispatch and indirect behavior
 can break tests that per-change selection does not run; the nightly scheduled
 run covers every test module to catch that breakage. When introducing such a dependency,
 extend the feature groups and their CI tests, or retain the module fallback.
-Resource, manifest and native changes deliberately use wider coverage.
+Review the selection reasons for resource and manifest changes. The application build also runs the Spatial debug unit tests during payload verification.
 
 The class counts in the plan describe discovered classes, not executed test
 methods. Use the actual test logs and reports when reporting test results.
@@ -95,7 +97,17 @@ A focused green run verifies its selected coverage; it does not claim the
 unselected tests passed. Test compilation and dependency setup can still involve
 more source files than the test classes executed, and build and lint time remain.
 
-Selection failures retain `gradle-log-tail`; build failures retain
-`gradle-log-tail`; test and lint failures retain `gradle-log-tail-tests`
-and `gradle-log-tail-lint` respectively. Read the relevant logs before
-diagnosing or fixing a failed run.
+## Failure evidence
+
+Read the matching logs before diagnosing a failed run.
+
+| Job | Artifact |
+| --- | --- |
+| Plan or build | `gradle-log-tail` |
+| Tests | `gradle-log-tail-tests-shard-N` and `test-reports-shard-N` for the affected shard |
+| Lint | `gradle-log-tail-lint` and the available lint reports |
+
+Record the run, revision, selected and executed tests, any skipped work and
+lint outcome in the [delivery record](work-templates.md#6-delivery-record).
+The scheduled run covers discovered unit-test modules. Device tests and
+independent tool workflows need separate evidence.

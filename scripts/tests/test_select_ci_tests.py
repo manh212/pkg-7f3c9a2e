@@ -132,6 +132,18 @@ class SelectionTests(unittest.TestCase):
         self.assertTrue(plan["application"])
         self.assertTrue(plan["validation"])
 
+    def test_shared_preferences_and_feature_resources_use_different_scopes(self):
+        self.files[TEST_PREFIX + "commands/CommandsSearchTest.kt"] = source(
+            "talkback.commands", "CommandsSearchTest", True
+        )
+        focused = self.plan("talkback/src/main/res/values/strings_unified_commands.xml")
+        self.assertEqual({"com.google.android.accessibility.talkback.commands.CommandsSearchTest"}, self.classes(focused))
+        self.assertEqual("classes", focused["commands"][0]["scope"])
+        combined = self.plan("talkback/src/main/res/values/strings_unified_commands.xml",
+                             "talkback/src/main/res/xml/preferences.xml")
+        self.assertEqual("module", combined["commands"][0]["scope"])
+        self.assertTrue(self.classes(focused) < self.classes(combined))
+
     def test_resources_broaden_only_to_the_owning_module(self):
         plan = self.plan("talkback/src/main/res/xml/preferences.xml")
         self.assertEqual(["talkback"], [command["module"] for command in plan["commands"]])

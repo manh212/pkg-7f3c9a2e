@@ -1,5 +1,3 @@
-\+
-
 # Package
 
 Android application source and build configuration.
@@ -21,6 +19,8 @@ Download `meridian.apk` from the [development release](https://github.com/manh21
 - [Experimental standalone SODA dictation](docs/offline-soda-dictation.md)
 
 ## Development
+
+Use the [work templates](docs/work-templates.md) for feature approval, interface review, regression reports, CI evidence, phone checks and delivery.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md), [agent instructions](AGENTS.md) and [interface guidelines](docs/ux-guidelines.md). They define approval, source review, direct master publication and CI requirements. GitHub Actions handles checks, relevant tests, builds, signing and dev publication. Device testing is performed by the owner.
 

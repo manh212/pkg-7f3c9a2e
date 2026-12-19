@@ -19,7 +19,7 @@ Choose only tests relevant to the approved change and its affected interactions.
   related settings pages.
 - The Navigation landing page also contains topic links only. Do not mix direct
   controls with links to other navigation topics.
-- Keep backup, restore and application reset together in their own main entry.
+- Keep backup, restore and application reset together under **Nâng cao → Sao lưu và đặt lại**. Keep a single link there.
 - Place each setting with the task it affects. Avoid catch-all screens such as
   Verbosity when their controls belong to several different tasks.
 - A nested page must configure its parent topic directly. Remove pages that only
@@ -60,11 +60,23 @@ Examples:
 
 - Add new gestures only within the behavior explicitly approved by the owner.
 
+## State and recovery
+
+Use the [interface review template](work-templates.md#2-interface-and-screen-reader-review).
+Record the route, runtime visibility, first focus, forward and reverse order,
+and return target. For dynamic lists, preserve the user's current position
+when possible. Check dismissal, cancellation and delayed updates. Avoid taking
+focus back after the user has moved. Expose roles, checked states and values
+through accessibility semantics. Keep them out of the action name.
+
 ## Checklist for interface work
 
 - [ ] Every interactive element has a name-only label that fully states its function.
 - [ ] No redundant descriptions or hints anywhere.
 - [ ] Announcements are minimal and short.
-- [ ] Source reviewed for logical focus order.
+- [ ] Source reviewed for logical focus order, including Back and dismiss.
+- [ ] The current value is exposed once. Check saving, cancelling and reopening.
+- [ ] Relevant empty, failure and permission states have an accessible next action.
+- [ ] Long Vietnamese labels and enlarged text leave controls reachable.
 
 The owner performs the on-device checks after receiving the dev build.

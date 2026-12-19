@@ -1,7 +1,7 @@
 # Contributing to this fork
 
 This repository contains the Meridian Android screen reader.
-the open-source Android screen reader. The rules below govern all work in this fork.
+The rules below govern all work in this fork.
 They were set by the fork's owner; change them by editing this file, not by making
 exceptions.
 
@@ -50,6 +50,10 @@ behavior or scope, clarify that change and obtain approval before implementing i
 Routine implementation decisions and CI fixes within the approved behavior do
 not require repeated approval.
 
+Use the relevant [work templates](docs/work-templates.md) to record decisions,
+observable acceptance criteria, test evidence and device checks. Keep short
+changes concise. Ask only about behavior that remains unclear.
+
 ## Test scope
 
 - Run only tests related to the requested feature or change. Include regression
@@ -91,10 +95,9 @@ not require repeated approval.
   the correction.
 - Reading the failure log is automatic, never optional, on every failed
   build — on a branch or on `master`. Before diagnosing or changing
-  anything, read the run's full error output: the automatic failure
-  summary comment on the pull request, the failed run's own
-  `gradle-log-tail` artifact, and the run's log or annotations when the
-  tail does not establish the cause. Never guess at a cause while a log
+  anything, read the failed job's [diagnostic artifacts](docs/ci-testing.md#failure-evidence),
+  any applicable pull request failure summary, and the job log or annotations
+  when the tail does not establish the cause. Never guess at a cause while a log
   exists unread, and never re-run blind. If a needed log is genuinely
   unreachable from where you work, say exactly that in your handoff
   instead of speculating. Never add temporary hooks or workflow steps to

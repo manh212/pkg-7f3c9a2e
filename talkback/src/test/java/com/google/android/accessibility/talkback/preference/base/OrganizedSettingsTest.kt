@@ -344,8 +344,14 @@ class OrganizedSettingsTest {
 
   @Test
   fun backupAndResetActionsAreGroupedAndResetRequiresConfirmation() {
+    val main = TalkBackPreferenceFragment()
+    open(main)
+    assertNull(main.findPreference<Preference>("pref_backup_reset_screen"))
     val advanced = AdvancedGroupFragment()
     open(advanced)
+    val link = requireNotNull(advanced.findPreference<Preference>("pref_backup_reset_screen"))
+    assertTrue(link.isVisible)
+    assertEquals(BackupResetFragment::class.java.name, link.fragment)
     assertTrue(advanced.findPreference<Preference>(activity.getString(R.string.pref_export_settings_key)) == null)
     assertTrue(advanced.findPreference<Preference>(activity.getString(R.string.pref_import_settings_key)) == null)
     assertTrue(advanced.findPreference<Preference>(activity.getString(R.string.pref_reset_latency_settings_key)) == null)

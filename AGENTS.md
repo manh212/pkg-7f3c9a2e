@@ -14,6 +14,9 @@ Use the repository's current guidance instead of relying on earlier conversation
 `CONTRIBUTING.md` is the source of truth for the working agreements; this file is
 the starting point for discovering them.
 
+Use the applicable [work templates](docs/work-templates.md). Keep source review,
+CI results and owner observations separate.
+
 ## Workflow essentials
 
 - Before implementing any requested feature, clarify its related behavior with
@@ -38,8 +41,7 @@ the starting point for discovering them.
 - Leave repository checks, builds, tests, lint, signing and packaging to GitHub
   Actions. Do not run them on the coding machine. The owner performs device
   testing; review focus order and accessibility through the source.
-- Follow CI for the pushed commit. On failure, read the run's `gradle-log-tail`
-  artifact, the pull request failure summary when applicable, and job logs or
+- Follow CI for the pushed commit. On failure, read the [logs for the failed job](docs/ci-testing.md#failure-evidence), the pull request failure summary when applicable, and job logs or
   annotations as needed before diagnosing. Fix the cause, push again and follow
   CI until it succeeds. If required logs are inaccessible, report that limitation.
 - For application changes on `master`, confirm both CI success and successful

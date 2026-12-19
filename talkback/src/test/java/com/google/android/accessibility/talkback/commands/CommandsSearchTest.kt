@@ -76,7 +76,7 @@ class CommandsSearchTest {
     assertEquals(1, matches.count { it.value == command.value })
     assertEquals(context.getString(command.label), matches.single { it.value == command.value }.label)
     search().setQuery("ghi man hinh", false)
-    assertNotNull(fragment().findPreference<Preference>("pref_cmd_row_${command.value}"))
+    assertTrue(isCommandVisible(command.value))
     assertTrue(Commands.searchForLauncher(context, " ").isEmpty())
   }
 
@@ -87,21 +87,23 @@ class CommandsSearchTest {
     val label = controller.get().getString(R.string.shortcut_take_screenshot)
     search.setIconified(false)
     search.setQuery(SearchMatcher.normalize(label).split(" ").reversed().joinToString(" "), false)
-    assertNotNull(fragment.findPreference<Preference>("pref_cmd_row_$value"))
+    assertTrue(isCommandVisible(value))
     val composing = Normalizer.normalize(label, Normalizer.Form.NFD)
     search.setQuery(composing, false)
-    assertNotNull(fragment.findPreference<Preference>("pref_cmd_row_$value"))
+    assertTrue(isCommandVisible(value))
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
-    assertNotNull(fragment.findPreference<Preference>("pref_cmd_row_$value"))
+    assertTrue(isCommandVisible(value))
     assertEquals(composing, search.query.toString())
     search.setQuery("khongco-ketqua-123456", false)
-    assertNotNull(fragment.findPreference<Preference>("pref_commands_no_results"))
+    assertTrue(requireNotNull(fragment.findPreference<Preference>("pref_commands_no_results")).isVisible)
+    assertFalse(isCommandVisible(value))
     search.setQuery(SearchMatcher.normalize(label), false)
     assertNull(fragment.findPreference<Preference>("pref_commands_no_results"))
-    assertNotNull(fragment.findPreference<Preference>("pref_cmd_row_$value"))
+    assertTrue(isCommandVisible(value))
     search.setQuery("", false)
     assertNotNull(fragment.findPreference<Preference>("pref_commands_results"))
-    assertNotNull(fragment.findPreference<Preference>("pref_cmd_row_$value"))
+    assertTrue(isCommandVisible("EDGE_GESTURE_PREVIOUS_RECENT"))
+    assertTrue(isCommandVisible(value))
   }
 
   @Test
@@ -109,12 +111,12 @@ class CommandsSearchTest {
     val query = SearchMatcher.normalize(controller.get().getString(R.string.shortcut_take_screenshot))
     search().setQuery(query, false)
     fragment().setShowAssignedOnlyForTest(true)
-    assertNotNull(fragment().findPreference<Preference>("pref_cmd_row_$value"))
+    assertTrue(isCommandVisible(value))
     controller.recreate()
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
     assertEquals(query, search().query.toString())
     assertEquals(true, fragment().showAssignedOnly)
-    assertNotNull(fragment().findPreference<Preference>("pref_cmd_row_$value"))
+    assertTrue(isCommandVisible(value))
   }
 
   @Test

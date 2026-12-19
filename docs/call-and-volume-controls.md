@@ -1,10 +1,12 @@
 # Call and volume controls
 
-Calls have their own settings under **Cài đặt cách đọc > Cài đặt cuộc gọi**. Their
+Calls have their own settings on the main screen under **Cài đặt cuộc gọi**. Their
 announcement switch, voice profile, repeat count, duration speech, Do Not Disturb
 choice and quiet hours are independent of notification reading settings.
 
-Incoming announcements are on by default and have zero additional repeats.
+The bundled profile and preference reader enable incoming announcements
+with three additional repeats by default. Saved user choices take precedence
+after the initial profile is applied.
 A repeat waits for the previous announcement to finish, then waits three seconds.
 Answering, dismissing or ending the call cancels pending incoming announcements.
 The announcement uses a contact name when contact access is granted, otherwise
@@ -12,7 +14,10 @@ an available number or a short unknown-caller announcement. Notification events
 and listener events for the same call are deduplicated. An ongoing CallStyle
 notification stops notification-based ringing announcements.
 
-End-of-call duration and periodic duration speech are off by default. Periodic
+End-of-call duration speech defaults to on. Periodic speech defaults to off
+(interval 0). If preferences are unavailable, the service can use the
+in-memory fallback with no additional repeats and end-of-call speech off.
+Check this path separately from a fresh installation. Periodic
 choices are 10, 15, 30, 60, 120 and 300 seconds. Telecom call state provides the
 connection time; elapsed time advances with the monotonic clock. A held call
 retains its duration but does not announce periodically until active again.

@@ -1,6 +1,7 @@
 # Settings organization
 
-The main settings screen has sixteen entries. Each stored choice has one owning
+The main screen links to the destinations below. Reconcile preferences.xml with
+TalkBackPreferenceFilter and fragment visibility before counting rows on a device. Each stored choice has one owning
 page. Related pages may link to that owner when a task naturally leads there;
 they do not maintain a second copy of its controls.
 
@@ -12,29 +13,30 @@ they do not maintain a second copy of its controls.
 | Giọng đọc | Speech engine, output options and voice profiles. |
 | Cài đặt cách đọc | Reading style, spoken item information, screen announcements and text reading options. |
 | Điều hướng | Movement, touch activation, direct touch, volume keys and spoken navigation feedback. |
-| Cử chỉ và phím tắt | Gesture and keyboard shortcut assignment. |
+| Commands | Unified command search and bindings. |
+| Input controls | Gesture, edge gesture and keyboard shortcut configuration. |
 | Menu và bảng điều khiển | Meridian menus, selector groups, navigation menu and quick settings panel. |
 | Âm thanh và rung | Sound, vibration, latency and sound themes. |
 | Thông báo | Reading, apps, words, filters, conditions, rules, schedules, list behavior and history. |
 | Nhập liệu | Keyboard echo, typing methods, interruption, keyboard timing and dictation. |
+| Cài đặt cuộc gọi | Incoming announcements, duration and call-specific choices. |
 | Nhận dạng và AI | Image descriptions, on-device AI, screen recognition, subtitles and OCR. |
-| Dịch | Translation providers and translation behavior. |
-| Đồng hồ và bấm giờ | Spoken clock and stopwatch settings and history. |
-| Giao việc cho Meridian | Task assistant and its AI/model choices. |
-| Tập lệnh và nhãn | Scripts and custom labels. |
-| Sao lưu và đặt lại | Settings backup and restore, direct-touch backup, and reset actions. |
-| Hệ thống và trợ giúp | Initial setup, Android accessibility settings, help, resume behavior, installer identity and developer tools. |
+| Tools | Available app shortcuts, translation, clock, timer, task assistant and other tools. |
+| Settings profiles | Saved settings profiles. |
+| Nâng cao | Developer tools, resume options, scripts, labels and the Sao lưu và đặt lại page. |
+| Store | Available packages and updates. |
+| Help center | Initial setup, help, support and Android accessibility settings. |
 
 ## Ownership and duplicate rules
 
 - **Speech and voice profiles:** The reading-content page owns what is spoken. The voice page owns speech output and profile editing. App-specific voice choices only select an existing profile; profile rename and deletion happen in the profile editor.
-- **Navigation and shortcuts:** Navigation owns navigation behavior. The gestures page owns gesture assignments. Navigation links to direct touch for that task; the direct-touch backup route opens the same feature in backup-only mode.
+- **Navigation and shortcuts:** Navigation owns navigation behavior. Commands and input controls provide binding and input configuration. Navigation links to direct touch for that task; the direct-touch backup route opens the same feature in backup-only mode.
 - **Menus and selector groups:** Menu customization has one home. On supported devices the selector row opens the selector-group list. Each group has its own management and item editor screens. The same selector item may belong to several groups without being moved or removed from any other group.
 - **Quick settings:** The panel screen owns both the panel switch and its item order. The old copy in Advanced settings is removed.
 - **Notifications:** The notification landing screen is a topic index. Reading, app rules, word rules, filters, list composition, automation and timing options are each owned by their specific page. History actions open the app or blocked-word owner with a suggested change; history itself does not save those settings.
 - **OCR and subtitles:** Screen recognition's OCR engine and the shared Tesseract data download have one OCR owner. Subtitles keep their own engine choice, recognition region and speech behavior because those options control subtitle scanning; they can link to the shared OCR page for the data download.
-- **Backup and reset:** Export, import and reset actions are grouped together. Gesture and menu resets are invoked here, and keep their existing reset scopes.
-- **Initial setup:** The setup entry is under System and help, separate from timer configuration.
+- **Backup and reset:** Open **Nâng cao → Sao lưu và đặt lại** for export, import and reset actions. Gesture and menu resets are invoked here, and keep their existing reset scopes.
+- **Initial setup:** The setup entry is in the help center, separate from timer configuration.
 - **AI integrations:** The obsolete Gemini voice-command integration is removed. Current provider/model settings and on-device AI remain available from the recognition and assistant tasks that use them.
 
 ## Relocated settings
@@ -60,7 +62,7 @@ CI selects the relevant settings tests from the changed paths. Coverage checks m
 
 ## Call settings
 
-The reading-content page owns **Cài đặt cuộc gọi**: incoming-call speech,
+The main screen opens **Cài đặt cuộc gọi** for incoming-call speech,
 repetitions, final and periodic duration, a selected existing voice profile,
 independent quiet hours and a call-specific Do Not Disturb choice. Initial setup
 owns the related permission requests. See [Call and volume controls](call-and-volume-controls.md).
