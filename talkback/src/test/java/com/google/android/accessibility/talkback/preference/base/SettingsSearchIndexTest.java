@@ -146,6 +146,39 @@ public class SettingsSearchIndexTest {
   }
 
   @Test
+  public void imageAndScreenRecognitionAreIndexedUnderOneSettingsEntry() {
+    Context context = RuntimeEnvironment.getApplication();
+    List<SettingsSearchIndex.Entry> entries = build(context);
+    String fragment = AutomaticDescriptionsFragment.class.getName();
+    String title = context.getString(R.string.title_pref_image_and_screen_recognition);
+    assertEquals(
+        1,
+        entries.stream()
+            .filter(entry -> entry.fragment.equals(fragment) && entry.key.isEmpty())
+            .count());
+    assertTrue(
+        SettingsSearchIndex.search(entries, "nhan dang anh va man hinh").stream()
+            .anyMatch(entry -> entry.fragment.equals(fragment) && entry.title.equals(title)));
+    for (String key :
+        new String[] {
+          context.getString(R.string.pref_image_description_key),
+          "pref_screen_recognition_method"
+        }) {
+      assertTrue(
+          key,
+          entries.stream()
+              .anyMatch(
+                  entry ->
+                      entry.fragment.equals(fragment)
+                          && entry.key.equals(key)
+                          && entry.path.endsWith(title)));
+    }
+    assertFalse(
+        entries.stream()
+            .anyMatch(entry -> entry.fragment.endsWith("ScreenRecognitionSettingsFragment")));
+  }
+
+  @Test
   public void soundSubScreensAreIndexedUnderSoundAndVibration() {
     Context context = RuntimeEnvironment.getApplication();
     List<SettingsSearchIndex.Entry> entries = build(context);

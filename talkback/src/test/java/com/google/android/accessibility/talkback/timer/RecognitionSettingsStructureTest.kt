@@ -20,6 +20,7 @@ import android.content.Context
 import android.content.res.XmlResourceParser
 import androidx.annotation.XmlRes
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.screenrecognition.ScreenRecognitionSettingsFragment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,9 +45,8 @@ class RecognitionSettingsStructureTest {
         "pref_category_visual_assistants",
         "pref_screen_assistant_screen",
         "pref_live_recognition_screen",
-        "pref_auto_image_captioning_key",
-        "pref_category_screen_and_subtitles",
         "pref_screen_recognition_settings",
+        "pref_category_screen_and_subtitles",
         "pref_subtitle_settings_screen",
         "pref_category_ai_source",
         "pref_ai_services_screen",
@@ -60,7 +60,6 @@ class RecognitionSettingsStructureTest {
         null,
         "AutomaticDescriptionsFragment",
         null,
-        "ScreenRecognitionSettingsFragment",
         "SubtitleSettingsFragment",
         null,
         "AiServicesFragment",
@@ -98,7 +97,7 @@ class RecognitionSettingsStructureTest {
   }
 
   @Test
-  fun automaticDescriptionsScreen_removesSummaryAndDetailedToggleWithoutGrantingConsent() {
+  fun combinedRecognitionScreen_retainsAllControlsWithoutGrantingConsent() {
     val rows = rowsOf(R.xml.automatic_descriptions_preferences).map { it.key }
     assertEquals(
       listOf(
@@ -106,6 +105,7 @@ class RecognitionSettingsStructureTest {
         "pref_image_description_key",
         "pref_icon_detection_key",
         "pref_text_recognition_key",
+        "pref_screen_recognition_method",
       ),
       rows,
     )
@@ -117,7 +117,7 @@ class RecognitionSettingsStructureTest {
   }
 
   @Test
-  fun screenAssistantAndScreenRecognitionAreSeparatedAndUseDropdown() {
+  fun screenAssistantStaysSeparateAndRecognitionDropdownUsesTheCombinedScreen() {
     assertEquals(
       listOf(
         "pref_screen_assistant",
@@ -126,9 +126,10 @@ class RecognitionSettingsStructureTest {
       ),
       rowsOf(R.xml.screen_assistant_preferences).map { it.key },
     )
-    val screenRecRows = rowsOf(R.xml.screen_recognition_preferences)
-    assertEquals(listOf("pref_screen_recognition_method"), screenRecRows.map { it.key })
-    assertEquals("androidx.preference.DropDownPreference", screenRecRows.single().tag)
+    val recognition = rowsOf(R.xml.automatic_descriptions_preferences)
+      .single { it.key == "pref_screen_recognition_method" }
+    assertEquals("androidx.preference.DropDownPreference", recognition.tag)
+    assertEquals(R.xml.automatic_descriptions_preferences, ScreenRecognitionSettingsFragment().xmlResId)
   }
 
   @Test
@@ -182,7 +183,7 @@ class RecognitionSettingsStructureTest {
       rowsOf(R.xml.gemini_settings_preferences).map { it.key },
     )
     assertTrue(
-      rowsOf(R.xml.screen_recognition_preferences).none { it.key == "pref_gemini_api_key" })
+      rowsOf(R.xml.automatic_descriptions_preferences).none { it.key == "pref_gemini_api_key" })
   }
 
   private data class Row(val key: String, val tag: String, val fragment: String?)

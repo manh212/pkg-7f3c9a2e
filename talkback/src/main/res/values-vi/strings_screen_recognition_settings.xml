@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+  <string name="title_pref_image_and_screen_recognition">Nhận dạng ảnh và màn hình</string>
   <string name="screen_recognition_method_title">Phương thức nhận dạng màn hình</string>
   <string-array name="screen_recognition_method_entries">
     <item>OCR (mặc định)</item>

@@ -13,4 +13,10 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:key="@string/pref_text_recognition_key"
       android:title="@string/title_pref_text_recognition" />
+  <androidx.preference.DropDownPreference
+      android:key="pref_screen_recognition_method"
+      android:title="@string/screen_recognition_method_title"
+      android:defaultValue="ocr"
+      android:entries="@array/screen_recognition_method_entries"
+      android:entryValues="@array/screen_recognition_method_values" />
 </PreferenceScreen>

@@ -42,6 +42,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.Preference.OnPreferenceClickListener;
 import androidx.preference.TwoStatePreference;
@@ -110,14 +111,18 @@ public class AutomaticDescriptionsFragment extends TalkbackBaseFragment {
 
   @Override
   protected CharSequence getTitle() {
-    return getText(R.string.title_pref_auto_image_captioning);
+    return getText(R.string.title_pref_image_and_screen_recognition);
   }
 
   @Override
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
     super.onCreatePreferences(savedInstanceState, rootKey);
+    ListPreference recognitionMethod = findPreference("pref_screen_recognition_method");
+    if (recognitionMethod != null) {
+      recognitionMethod.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
+    }
     context = getContext();
-    if (context == null) {
+    if (context == null || findPreferenceByResId(R.string.pref_ai_label_suggestion_key) == null) {
       return;
     }
 
@@ -159,6 +164,9 @@ public class AutomaticDescriptionsFragment extends TalkbackBaseFragment {
   @Override
   public void onResume() {
     super.onResume();
+    if (prefs == null) {
+      return;
+    }
 
     // Cancels the download completion notification because users may be led to the settings page by
     // the notification.
@@ -190,7 +198,9 @@ public class AutomaticDescriptionsFragment extends TalkbackBaseFragment {
   @Override
   public void onPause() {
     super.onPause();
-    prefs.unregisterOnSharedPreferenceChangeListener(onSharedPreferenceChangeListener);
+    if (prefs != null) {
+      prefs.unregisterOnSharedPreferenceChangeListener(onSharedPreferenceChangeListener);
+    }
   }
 
   private final OnSharedPreferenceChangeListener onSharedPreferenceChangeListener =

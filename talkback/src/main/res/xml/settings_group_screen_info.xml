@@ -16,17 +16,13 @@
     </com.google.android.accessibility.material.preference.AccessibilitySuitePreference>
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.preference.base.AutomaticDescriptionsFragment"
-        android:key="@string/pref_auto_image_captioning_key"
-        android:title="Mô tả ảnh và biểu tượng tự động" />
+        android:key="pref_screen_recognition_settings"
+        android:title="@string/title_pref_image_and_screen_recognition" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
       android:key="pref_category_screen_and_subtitles"
       android:title="Nhận dạng màn hình và phụ đề">
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:fragment="com.google.android.accessibility.talkback.screenrecognition.ScreenRecognitionSettingsFragment"
-        android:key="pref_screen_recognition_settings"
-        android:title="Nhận dạng màn hình thiếu nhãn" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.subtitles.SubtitleSettingsFragment"
         android:key="pref_subtitle_settings_screen"

@@ -234,8 +234,13 @@ public class TalkBackPreferenceFilter {
         R.string.pref_shortcut_3finger_1tap_hold_key, SHOW_IF_MULTI_FINGER_TAP_AND_HOLD),
     CUSTOMIZE_GESTURE_3FINGER_3TAP_HOLD(
         R.string.pref_shortcut_3finger_3tap_hold_key, SHOW_IF_MULTI_FINGER_TAP_AND_HOLD),
-    AUTOMATIC_DESCRIPTIONS(R.string.pref_auto_image_captioning_key, HIDDEN_ON_TV | HIDDEN_ON_XR),
-    ICON_DETECTION(R.string.pref_icon_detection_key, HIDDEN_ON_WATCH | HIDE_ICON_DETECTION),
+    AUTOMATIC_IMAGE_DESCRIPTION(R.string.pref_image_description_key, HIDDEN_ON_TV | HIDDEN_ON_XR),
+    AUTOMATIC_AI_LABEL_SUGGESTION(
+        R.string.pref_ai_label_suggestion_key, HIDDEN_ON_TV | HIDDEN_ON_XR),
+    AUTOMATIC_TEXT_RECOGNITION(R.string.pref_text_recognition_key, HIDDEN_ON_TV | HIDDEN_ON_XR),
+    ICON_DETECTION(
+        R.string.pref_icon_detection_key,
+        HIDDEN_ON_WATCH | HIDE_ICON_DETECTION | HIDDEN_ON_TV | HIDDEN_ON_XR),
     // A watch cannot hold an on-device model, so descriptions there use the Gemini API.
     ON_DEVICE_AI(R.string.pref_on_device_ai_key, HIDDEN_ON_WATCH),
     ROW_COLUMN_SELECTOR(
