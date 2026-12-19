@@ -5007,7 +5007,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       updateAccessibilityEventSubscriptions(backgroundEventGate.subscribedEventTypes());
     }
     LowLatencyAudio.setSmallBufferEnabled(
-        prefs.getBoolean(LowLatencyAudio.PREF_SMALL_AUDIO_BUFFER, true));
+        prefs.getBoolean(LowLatencyAudio.PREF_SMALL_AUDIO_BUFFER, false));
     AccessibilityFocusMonitor.setFocusFetchReuseEnabled(pinnedLatencyEnabled);
     boolean orderCacheEnabled = prefs.getBoolean("pref_order_cache", true);
     TraversalTreeCache.setEnabled(orderCacheEnabled);

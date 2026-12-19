@@ -55,6 +55,7 @@ import com.google.android.accessibility.talkback.appstore.PluginStateCleaner
 import com.google.android.accessibility.utils.FormFactorUtils
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.labeling.LabelsTable
+import com.google.android.accessibility.utils.output.LowLatencyAudio
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.io.File
 import java.io.IOException
@@ -112,6 +113,7 @@ object SettingsBackup {
   private const val BUNDLED_DEFAULTS_APPLIED = "bundled_defaults_applied"
   private const val EVENT_PROCESSING_LEVEL_RESET = "event_processing_level_reset"
   private const val USAGE_HINTS_RESET = "usage_hints_reset_2"
+  private const val SMALL_AUDIO_BUFFER_RESET = "small_audio_buffer_default_off_applied"
   private const val KEY_EVENT_PROCESSING_LEVEL = "pref_event_processing_level"
   /**
    * The most a settings file can be, for export and for import. Sounds and themes ride
@@ -1246,6 +1248,20 @@ object SettingsBackup {
     }
     if (!statePrefs.edit().putBoolean(USAGE_HINTS_RESET, true).commit()) {
       LogUtils.e(TAG, "Cannot record the usage hints reset")
+    }
+  }
+
+  @JvmStatic
+  fun applySmallAudioBufferResetIfNeeded(context: Context) {
+    val statePrefs = SharedPreferencesUtils.getSharedPreferences(context, MigrationFiles.STATE_PREFS)
+    if (statePrefs.getBoolean(SMALL_AUDIO_BUFFER_RESET, false)) return
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    if (!prefs.edit().putBoolean(LowLatencyAudio.PREF_SMALL_AUDIO_BUFFER, false).commit()) {
+      LogUtils.e(TAG, "Cannot turn off the small audio buffer")
+      return
+    }
+    if (!statePrefs.edit().putBoolean(SMALL_AUDIO_BUFFER_RESET, true).commit()) {
+      LogUtils.e(TAG, "Cannot record the small audio buffer reset")
     }
   }
 

@@ -78,6 +78,7 @@ public class TalkBackApplication extends Application {
       PluginStateCleaner.pruneUninstalled(this);
       SettingsBackup.applyEventProcessingLevelResetIfNeeded(this);
       SettingsBackup.applyUsageHintsResetIfNeeded(this);
+      SettingsBackup.applySmallAudioBufferResetIfNeeded(this);
       DeviceLicenseManager.prepareDirectBoot(this);
       PrefsSelfHeal.healIfVersionChanged(this);
     }

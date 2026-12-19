@@ -38,6 +38,7 @@ import com.google.android.accessibility.talkback.preference.ItemOrder
 import com.google.android.accessibility.talkback.update.Updater
 import com.google.android.accessibility.talkback.utils.VerbosityPreferences
 import com.google.android.accessibility.utils.SharedPreferencesUtils
+import com.google.android.accessibility.utils.output.LowLatencyAudio
 import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -102,6 +103,27 @@ class SettingsBackupTest {
     assertEquals("a", GestureProfiles.activeId(prefs))
     prefs.edit().clear().commit()
     GestureProfiles.load(prefs)
+  }
+
+  @Test
+  fun smallAudioBufferIsTurnedOffOnceAndAChoiceAfterUpgradeSurvives() {
+    val state = SharedPreferencesUtils.getSharedPreferences(context, MigrationFiles.STATE_PREFS)
+    val key = LowLatencyAudio.PREF_SMALL_AUDIO_BUFFER
+    for (previous in listOf(null, false, true)) {
+      state.edit().clear().commit()
+      prefs.edit().clear().putString("unrelated_test_setting", "kept").apply {
+        if (previous != null) putBoolean(key, previous)
+      }.commit()
+
+      SettingsBackup.applySmallAudioBufferResetIfNeeded(context)
+      assertFalse(prefs.getBoolean(key, true))
+      assertEquals("kept", prefs.getString("unrelated_test_setting", null))
+
+      prefs.edit().putBoolean(key, true).commit()
+      SettingsBackup.applySmallAudioBufferResetIfNeeded(context)
+      assertTrue(prefs.getBoolean(key, false))
+      assertFalse(SettingsBackup.export(context).contains("small_audio_buffer_default_off_applied"))
+    }
   }
 
   @Test

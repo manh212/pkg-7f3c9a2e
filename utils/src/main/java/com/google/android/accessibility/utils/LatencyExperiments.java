@@ -163,7 +163,6 @@ public final class LatencyExperiments {
       if (!energyProfile) {
         editor.putBoolean(Feature.FRESH_PREPARED.key, true);
         editor.putBoolean("pref_prepare_second_ahead_speech", true);
-        editor.putBoolean("pref_audio_small_buffer", true);
       }
       editor.putBoolean(OVERHAUL_MIGRATION_V5_KEY, true);
     }

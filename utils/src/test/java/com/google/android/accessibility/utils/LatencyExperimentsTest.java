@@ -94,7 +94,7 @@ public class LatencyExperimentsTest {
     assertTrue(preferences.getBoolean("pref_reduce_window_delay_key", false));
     assertTrue(preferences.getBoolean("pref_prepare_adjacent_speech", false));
     assertTrue(preferences.getBoolean("pref_prepare_second_ahead_speech", false));
-    assertTrue(preferences.getBoolean("pref_audio_small_buffer", false));
+    assertFalse(preferences.getBoolean("pref_audio_small_buffer", false));
     assertTrue(LatencyExperiments.Feature.PCM_SECOND.enabled());
     assertFalse(preferences.contains("pref_latency_web_local_navigation"));
     assertTrue(LatencyExperiments.Feature.FRESH_PREPARED.enabled());
@@ -105,11 +105,13 @@ public class LatencyExperimentsTest {
 
     preferences.edit()
         .putBoolean("pref_prepare_adjacent_speech", false)
+        .putBoolean("pref_audio_small_buffer", true)
         .putBoolean(LatencyExperiments.Feature.PCM_SECOND.key, false)
         .putBoolean(LatencyExperiments.Feature.FRESH_PREPARED.key, false)
         .putBoolean("pref_latency_web_local_navigation", true).commit();
     LatencyExperiments.load(preferences);
     assertFalse(preferences.getBoolean("pref_prepare_adjacent_speech", true));
+    assertTrue(preferences.getBoolean("pref_audio_small_buffer", false));
     assertFalse(LatencyExperiments.Feature.PCM_SECOND.enabled());
     assertFalse(LatencyExperiments.Feature.FRESH_PREPARED.enabled());
     assertFalse(preferences.contains("pref_latency_web_local_navigation"));

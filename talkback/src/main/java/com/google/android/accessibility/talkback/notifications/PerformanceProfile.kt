@@ -61,7 +61,7 @@ object PerformanceProfile {
         putBoolean(DISABLE_LATENCY_PINNED_KEY, energy)
         putBoolean(PREPARE_ADJACENT_KEY, !energy)
         putBoolean(PREPARE_SECOND_AHEAD_KEY, !energy)
-        putBoolean(SMALL_AUDIO_BUFFER_KEY, !energy)
+        putBoolean(SMALL_AUDIO_BUFFER_KEY, false)
         remove("pref_latency_web_local_navigation")
         putBoolean(ORDER_CACHE_KEY, !energy)
         putBoolean(SPLIT_CONTROL_SPEECH_KEY, false)
