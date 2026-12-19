@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-      android:defaultValue="@bool/pref_detailed_image_description_default"
-      android:key="@string/pref_detailed_image_description_key"
-      android:title="@string/title_pref_detailed_image_description" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_ai_label_suggestion_default"
       android:key="@string/pref_ai_label_suggestion_key"
       android:title="@string/title_pref_ai_label_suggestion" />

@@ -1,9 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+  <androidx.preference.DropDownPreference
+      android:key="pref_ai_mode_choice"
+      android:title="Chế độ AI"
+      android:persistent="false"
+      android:defaultValue="online" />
+
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
-      android:key="pref_ai_services">
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_ai_online_group"
+      android:title="AI trực tuyến">
+    <androidx.preference.DropDownPreference
         android:key="pref_ai_provider_choice"
-        android:title="@string/title_pref_ai_provider" />
+        android:title="Nhà cung cấp AI"
+        android:persistent="false" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:key="pref_ai_provider_settings"
+        android:title="Cài đặt nhà cung cấp"
+        android:persistent="false" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="pref_ai_offline_models"
+      android:title="Mô hình AI trên máy">
+    <androidx.preference.DropDownPreference
+        android:key="pref_ai_offline_model"
+        android:title="Chọn mô hình"
+        android:persistent="false" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="pref_ai_offline_perf"
+      android:title="Hiệu năng và tốc độ">
+    <androidx.preference.DropDownPreference
+        android:key="pref_ai_offline_timeout"
+        android:title="@string/pref_on_device_ai_timeout"
+        android:persistent="false" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 </PreferenceScreen>

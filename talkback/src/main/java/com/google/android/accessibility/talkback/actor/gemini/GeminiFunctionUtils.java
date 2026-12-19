@@ -625,6 +625,18 @@ public class GeminiFunctionUtils {
             >= GEMINI_REPEAT_OPT_IN_POP_COUNT;
   }
 
+  private static final String PREF_DESCRIBE_IMAGE_OFFLINE_REQUESTED =
+      "pref_describe_image_offline_requested";
+
+  public static void setImageDescriptionOfflineRequested(SharedPreferences prefs, boolean offline) {
+    prefs.edit().putBoolean(PREF_DESCRIBE_IMAGE_OFFLINE_REQUESTED, offline).apply();
+  }
+
+  public static boolean requiresOnDeviceImageDescription(SharedPreferences prefs) {
+    return prefs.getBoolean(PREF_DESCRIBE_IMAGE_OFFLINE_REQUESTED, false)
+        || OnDeviceAiSettings.INSTANCE.isOnDevice(prefs);
+  }
+
   public static boolean hasOnlineImageDescriptionConsent(
       Context context, SharedPreferences prefs) {
     return prefs.getBoolean(context.getString(R.string.pref_detailed_image_description_key), false);
@@ -632,12 +644,14 @@ public class GeminiFunctionUtils {
 
   public static boolean shouldAskForOnlineImageDescriptionConsent(
       Context context, SharedPreferences prefs) {
-    return !hasOnlineImageDescriptionConsent(context, prefs) && !dontShowPromoteDialog(context, prefs);
+    return !requiresOnDeviceImageDescription(prefs)
+        && !hasOnlineImageDescriptionConsent(context, prefs)
+        && !dontShowPromoteDialog(context, prefs);
   }
 
   public static boolean canOfferOnlineImageDescription(Context context) {
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
-    return !OnDeviceAiSettings.INSTANCE.isOnDevice(prefs)
+    return !requiresOnDeviceImageDescription(prefs)
         && GeminiConfiguration.isServerSideGeminiImageCaptioningEnabled(context)
         && NetworkUtils.isNetworkConnected(context)
         && AiTextRequests.isSetUp(context);
@@ -658,7 +672,7 @@ public class GeminiFunctionUtils {
     if (LocalModelManager.Companion.get(context).answersRequests()) {
       return Feedback.performDetailedImageCaption(node);
     }
-    if (OnDeviceAiSettings.INSTANCE.isOnDevice(prefs)) {
+    if (requiresOnDeviceImageDescription(prefs)) {
       return Feedback.confirmDownloadAndPerformCaptions(node);
     }
 

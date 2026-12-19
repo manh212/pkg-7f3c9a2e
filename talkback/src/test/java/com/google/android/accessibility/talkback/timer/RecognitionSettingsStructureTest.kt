@@ -41,7 +41,7 @@ class RecognitionSettingsStructureTest {
     val rows = rowsOf(R.xml.settings_group_screen_info)
     assertEquals(
       listOf(
-        "pref_category_group_screen_info_key",
+        "pref_category_visual_assistants",
         "pref_screen_assistant_screen",
         "pref_live_recognition_screen",
         "pref_auto_image_captioning_key",
@@ -50,7 +50,6 @@ class RecognitionSettingsStructureTest {
         "pref_subtitle_settings_screen",
         "pref_category_ai_source",
         "pref_ai_services_screen",
-        "pref_on_device_ai",
       ),
       rows.map { it.key },
     )
@@ -65,29 +64,44 @@ class RecognitionSettingsStructureTest {
         "SubtitleSettingsFragment",
         null,
         "AiServicesFragment",
-        "OnDeviceAiFragment",
       ),
       rows.map { it.fragment?.substringAfterLast('.') },
     )
   }
 
   @Test
-  fun aiServicesScreen_holdsProviderChoice() {
+  fun aiServicesScreen_usesRealDropDownPreferencesForModeProviderModelAndTimeout() {
+    val rows = rowsOf(R.xml.ai_services_preferences)
     assertEquals(
       listOf(
-        "pref_ai_services",
+        "pref_ai_mode_choice",
+        "pref_ai_online_group",
         "pref_ai_provider_choice",
+        "pref_ai_provider_settings",
+        "pref_ai_offline_models",
+        "pref_ai_offline_model",
+        "pref_ai_offline_perf",
+        "pref_ai_offline_timeout",
       ),
-      rowsOf(R.xml.ai_services_preferences).map { it.key },
+      rows.map { it.key },
+    )
+    val dropdownKeys = rows.filter { it.tag == "androidx.preference.DropDownPreference" }.map { it.key }
+    assertEquals(
+      listOf(
+        "pref_ai_mode_choice",
+        "pref_ai_provider_choice",
+        "pref_ai_offline_model",
+        "pref_ai_offline_timeout",
+      ),
+      dropdownKeys,
     )
   }
 
   @Test
-  fun automaticDescriptionsScreen_preservesOnlineImageConsentOffByDefault() {
+  fun automaticDescriptionsScreen_removesSummaryAndDetailedToggleWithoutGrantingConsent() {
     val rows = rowsOf(R.xml.automatic_descriptions_preferences).map { it.key }
     assertEquals(
       listOf(
-        "pref_detailed_image_description_key",
         "pref_ai_label_suggestion_key",
         "pref_image_description_key",
         "pref_icon_detection_key",
@@ -96,6 +110,7 @@ class RecognitionSettingsStructureTest {
       rows,
     )
     assertFalse(rows.any { it == "pref_category_automatic_description_summary_key" })
+    assertFalse(rows.any { it == "pref_detailed_image_description_key" })
     assertFalse(rows.any { it == "pref_ai_services" })
     assertFalse(rows.any { it == "pref_ai_provider_choice" })
     assertFalse(context.resources.getBoolean(R.bool.pref_detailed_image_description_default))
@@ -112,12 +127,8 @@ class RecognitionSettingsStructureTest {
       rowsOf(R.xml.screen_assistant_preferences).map { it.key },
     )
     val screenRecRows = rowsOf(R.xml.screen_recognition_preferences)
-    assertEquals(
-      listOf("pref_screen_recognition_method", "pref_ocr_settings_screen", "screen_recognition_privacy"),
-      screenRecRows.map { it.key },
-    )
-    assertEquals("androidx.preference.DropDownPreference", screenRecRows.first().tag)
-    assertEquals("OcrSettingsFragment", screenRecRows[1].fragment?.substringAfterLast('.'))
+    assertEquals(listOf("pref_screen_recognition_method"), screenRecRows.map { it.key })
+    assertEquals("androidx.preference.DropDownPreference", screenRecRows.single().tag)
   }
 
   @Test

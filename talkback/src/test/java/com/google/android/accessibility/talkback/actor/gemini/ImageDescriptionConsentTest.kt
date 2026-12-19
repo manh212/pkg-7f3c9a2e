@@ -33,6 +33,7 @@ class ImageDescriptionConsentTest {
       .remove(context.getString(R.string.pref_gemini_repeat_opt_in_pop_key))
       .apply()
     OnDeviceAiSettings.setOnDevice(prefs, false)
+    GeminiFunctionUtils.setImageDescriptionOfflineRequested(prefs, false)
   }
 
   @Test
@@ -65,6 +66,19 @@ class ImageDescriptionConsentTest {
     prefs.edit().putBoolean(key, true).apply()
     assertFalse(GeminiFunctionUtils.canOfferOnlineImageDescription(context))
     assertBlockedWithoutNetworkDispatch()
+  }
+
+  @Test
+  fun explicitOfflineWhileDownloadIsPendingDoesNotAskOrUploadWithPriorApproval() {
+    GeminiFunctionUtils.setImageDescriptionOfflineRequested(prefs, true)
+    assertFalse(OnDeviceAiSettings.isOnDevice(prefs))
+    assertFalse(GeminiFunctionUtils.shouldAskForOnlineImageDescriptionConsent(context, prefs))
+    assertFalse(GeminiFunctionUtils.canOfferOnlineImageDescription(context))
+    prefs.edit().putBoolean(key, true).apply()
+    assertBlockedWithoutNetworkDispatch()
+    GeminiFunctionUtils.setImageDescriptionOfflineRequested(prefs, false)
+    assertFalse(GeminiFunctionUtils.requiresOnDeviceImageDescription(prefs))
+    assertTrue(GeminiFunctionUtils.hasOnlineImageDescriptionConsent(context, prefs))
   }
 
   private fun assertBlockedWithoutNetworkDispatch() {

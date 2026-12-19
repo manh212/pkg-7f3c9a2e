@@ -173,7 +173,7 @@ public class GeminiRestEndpoint implements GeminiEndpoint {
     if (command instanceof GeminiCommand.CommonRequest commonRequest) {
       localOnlyImage =
           commonRequest.getAction() == GeminiActor.Action.IMAGE_DESCRIPTION
-              && (OnDeviceAiSettings.INSTANCE.isOnDevice(prefs)
+              && (GeminiFunctionUtils.requiresOnDeviceImageDescription(prefs)
                   || !GeminiFunctionUtils.hasOnlineImageDescriptionConsent(context, prefs));
       text = commonRequest.getText();
       imageByteArray = commonRequest.getScreenshot();

@@ -18,10 +18,12 @@ package com.google.android.accessibility.talkback.preference.base;
 
 import android.os.Bundle;
 import com.google.android.accessibility.talkback.R;
-import com.google.android.accessibility.talkback.actor.gemini.AiProviderPreferences;
+import com.google.android.accessibility.talkback.actor.gemini.UnifiedAiSettingsController;
 
-/** The AI services: which service is in use, and a settings screen for each service. */
+/** Unified AI settings screen with Online/Offline and provider/model dropdowns. */
 public class AiServicesFragment extends TalkbackBaseFragment {
+
+  private UnifiedAiSettingsController controller;
 
   public AiServicesFragment() {
     super(R.xml.ai_services_preferences);
@@ -29,18 +31,36 @@ public class AiServicesFragment extends TalkbackBaseFragment {
 
   @Override
   public CharSequence getTitle() {
-    return getText(R.string.title_pref_category_ai_services);
+    return "AI trực tuyến và ngoại tuyến";
+  }
+
+  @Override
+  public void onCreate(Bundle savedInstanceState) {
+    controller = new UnifiedAiSettingsController(this);
+    super.onCreate(savedInstanceState);
   }
 
   @Override
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
     super.onCreatePreferences(savedInstanceState, rootKey);
-    AiProviderPreferences.setUp(this);
+    controller.setUp();
+  }
+
+  @Override
+  public void onStart() {
+    super.onStart();
+    controller.onStart();
+  }
+
+  @Override
+  public void onStop() {
+    controller.onStop();
+    super.onStop();
   }
 
   @Override
   public void onResume() {
     super.onResume();
-    AiProviderPreferences.refresh(this);
+    controller.onResume();
   }
 }
