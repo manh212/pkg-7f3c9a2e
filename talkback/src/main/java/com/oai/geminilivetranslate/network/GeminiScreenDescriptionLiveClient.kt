@@ -46,6 +46,7 @@ class GeminiScreenDescriptionLiveClient(
     }
 
     enum class SendResult {
+        CANCELLED,
         SENT,
         NOT_READY,
         BACKPRESSURED,
@@ -54,6 +55,7 @@ class GeminiScreenDescriptionLiveClient(
     }
 
     private val serverEvents = if (screenControlEnabled) ServerEventTrace() else null
+    private val cancelledCalls = LinkedHashSet<String>()
     private val explicitlyClosed = AtomicBoolean(false)
     private val terminalDelivered = AtomicBoolean(false)
     private val setupComplete = AtomicBoolean(false)
@@ -186,9 +188,12 @@ class GeminiScreenDescriptionLiveClient(
     }
 
     fun sendToolResponse(callId: String, name: String, response: JSONObject): SendResult {
-        if (explicitlyClosed.get()) return SendResult.CLOSED
-        if (!setupComplete.get()) return SendResult.NOT_READY
-        return sendRealtimePayload(createToolResponseMessage(callId, name, response), dropOnBackpressure = false)
+        synchronized(cancelledCalls) {
+            if (callId in cancelledCalls) return SendResult.CANCELLED
+            if (explicitlyClosed.get()) return SendResult.CLOSED
+            if (!setupComplete.get()) return SendResult.NOT_READY
+            return sendRealtimePayload(createToolResponseMessage(callId, name, response), dropOnBackpressure = false)
+        }
     }
 
     fun sendVideoFrame(jpeg: ByteArray): SendResult {
@@ -221,16 +226,17 @@ class GeminiScreenDescriptionLiveClient(
         if (now - lastVideoAt < 1000L) return SendResult.BACKPRESSURED
         if (explicitlyClosed.get()) return SendResult.CLOSED
         if (!setupComplete.get() || goAwayRequested.get()) return SendResult.NOT_READY
-        if (!proactiveVideo && !turnInFlight.compareAndSet(false, true)) return SendResult.SENT
+        val continuous = streamsContinuously(screenControlEnabled, proactiveVideo)
+        if (!continuous && !turnInFlight.compareAndSet(false, true)) return SendResult.SENT
 
         val frameResult = sendRealtimePayload(createVideoMessage(frame), dropOnBackpressure = true)
         if (frameResult != SendResult.SENT) {
-            if (!proactiveVideo) turnInFlight.set(false)
+            if (!continuous) turnInFlight.set(false)
             return frameResult
         }
         lastVideoAt = now
         serverFrames.incrementAndGet()
-        if (proactiveVideo) return SendResult.SENT
+        if (continuous) return SendResult.SENT
 
         val hb = socket?.send(createHeartbeatMessage()) == true
         if (!hb) {
@@ -296,6 +302,16 @@ class GeminiScreenDescriptionLiveClient(
 
             val interrupted = root.has("toolCallCancellation") ||
                 root.optJSONObject("serverContent")?.optBoolean("interrupted", false) == true
+            root.optJSONObject("toolCallCancellation")?.optJSONArray("ids")?.let { ids ->
+                synchronized(cancelledCalls) {
+                    for (i in 0 until ids.length()) {
+                        val id = ids.optString(i)
+                        if (id.isNotBlank()) cancelledCalls.add(id)
+                        if (cancelledCalls.size > 128) cancelledCalls.remove(cancelledCalls.first())
+                    }
+                }
+                LiveControlTrace.event("bidi tool_call_cancelled count=${ids.length()}")
+            }
             if (interrupted) listener.onInterrupted()
             root.optJSONObject("serverContent")?.optJSONObject("inputTranscription")
                 ?.optString("text")?.takeIf(String::isNotBlank)?.let(listener::onUserSpeech)
@@ -315,7 +331,7 @@ class GeminiScreenDescriptionLiveClient(
             }
 
             val serverContent = root.optJSONObject("serverContent") ?: return@parse
-            if (interrupted) return@parse
+            if (interrupted || (screenControlEnabled && root.has("toolCall"))) return@parse
 
             serverContent.optJSONObject("outputTranscription")
                 ?.optString("text")
@@ -389,6 +405,8 @@ class GeminiScreenDescriptionLiveClient(
         private const val DEFAULT_MAX_QUEUED_WIRE_BYTES = 512L * 1024L
         private const val MIN_QUEUED_WIRE_BYTES = 64L * 1024L
 
+        internal fun streamsContinuously(control: Boolean, proactive: Boolean) = control || proactive
+
         internal fun createSetupMessage(
             outputLanguage: String,
             resumptionHandle: String? = null,
@@ -432,12 +450,12 @@ class GeminiScreenDescriptionLiveClient(
                 .put("outputAudioTranscription", JSONObject())
                 .put("sessionResumption", sessionResumption)
                 .put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
-            if (proactiveVideo) {
+            if (screenControlEnabled || proactiveVideo) {
                 setup.put(
                     "proactivity",
                     JSONObject()
                         .put("proactiveAudio", true)
-                        .put("proactiveVideo", true),
+                        .put("proactiveVideo", proactiveVideo && !screenControlEnabled),
                 )
             }
             if (screenControlEnabled) {

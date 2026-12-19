@@ -72,6 +72,7 @@ internal class LiveScreenTouchDispatcher(
         val sy = normToPixel(y1Norm, h).toFloat()
         val ex = normToPixel(x2Norm, w).toFloat()
         val ey = normToPixel(y2Norm, h).toFloat()
+        trace("two_finger norm=$x1Norm,$y1Norm->$x2Norm,$y2Norm px=$sx,$sy->$ex,$ey display=${w}x$h")
         val dx = ex - sx
         val dy = ey - sy
         val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
@@ -116,6 +117,7 @@ internal class LiveScreenTouchDispatcher(
         val (w, h) = screenSize(service)
         val cx = normToPixel(cxNorm, w).toFloat()
         val cy = normToPixel(cyNorm, h).toFloat()
+        trace("pinch norm=$cxNorm,$cyNorm px=$cx,$cy display=${w}x$h")
         val minSide = minOf(w, h)
         val halfStart = (normToPixel(startDistanceNorm.coerceIn(40, 800), minSide) / 2f)
         val halfEnd = (normToPixel(endDistanceNorm.coerceIn(40, 800), minSide) / 2f)
@@ -168,6 +170,7 @@ internal class LiveScreenTouchDispatcher(
         val y = normToPixel(yNorm, h)
         val node = findSmallestNodeAtPoint(service,x,y)
         if (!authorize(node,label,x,y)) return ActionResult(false,"Target changed, private or unconfirmed")
+        trace("tap norm=$xNorm,$yNorm px=$x,$y display=${w}x$h")
         val ok = dispatchTapPixels(service,x.toFloat(),y.toFloat(),TAP_DURATION_MS)
         return ActionResult(ok, if (ok) "Tap delivered, effect unverified" else "Tap cancelled or failed")
     }
@@ -180,6 +183,7 @@ internal class LiveScreenTouchDispatcher(
         val py = normToPixel(yNorm, h).toFloat()
         if (!authorize(findSmallestNodeAtPoint(service, px.toInt(), py.toInt()), null, px.toInt(), py.toInt()))
             return ActionResult(false, "Long press blocked")
+        trace("hold norm=$xNorm,$yNorm px=${px.toInt()},${py.toInt()} display=${w}x$h")
         val safeDuration = durationMs.coerceIn(450L, 2_500L)
         val ok = dispatchTapPixels(service, px, py, safeDuration)
         return if (ok) {
@@ -208,6 +212,7 @@ internal class LiveScreenTouchDispatcher(
         val destination = findSmallestNodeAtPoint(service, x2.toInt(), y2.toInt())
         if (!authorize(destination, null, x2.toInt(), y2.toInt()))
             return ActionResult(false, "Swipe blocked")
+        trace("swipe norm=$x1Norm,$y1Norm->$x2Norm,$y2Norm px=$x1,$y1->$x2,$y2 display=${w}x$h")
         val path = buildSwipePath(x1, y1, x2, y2, w, h, naturalSwipe)
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, safeDuration))

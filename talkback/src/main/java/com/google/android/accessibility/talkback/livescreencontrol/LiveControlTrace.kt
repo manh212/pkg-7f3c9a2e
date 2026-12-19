@@ -21,7 +21,7 @@ object LiveControlTrace {
 
     @Synchronized internal fun event(detail: String) {
         if (!LogUtils.isEnabled()) return
-        if (lines.size >= 320) lines.removeFirst()
+        if (lines.size >= 640) lines.removeFirst()
         lines.addLast("${clock.format(Date())} $detail")
         LogUtils.i("LiveScreenControl", "%s", detail)
     }

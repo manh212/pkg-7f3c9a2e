@@ -25,6 +25,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
+internal fun speechPrebufferDelay(bufferMs: Long, ageMs: Long) =
+    (bufferMs - ageMs.coerceAtLeast(0L)).coerceAtLeast(0L)
+
 class StreamingPcmPlayer(
     private val sampleRate: Int,
     private val bufferBytes: Int,
@@ -33,6 +36,7 @@ class StreamingPcmPlayer(
     private val usage: Int = AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
     private val logger: SessionLogger? = null,
     private val diagnosticName: String = "PcmPlayer",
+    private val speechBufferMs: Long = 0L,
 ) {
     data class PlaybackStats(
         val droppedChunks: Long,
@@ -58,6 +62,16 @@ class StreamingPcmPlayer(
             }
         },
     )
+    private class SpeechChunk(val epoch: Long, val receivedAt: Long, val data: ByteArray)
+    private val speechEpoch = AtomicLong()
+    private val speech = if (speechBufferMs > 0 && !usesOriginalDeadlineQueue) {
+        Channel<SpeechChunk>(
+            capacity = queueCapacity.coerceAtLeast(2),
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+            onUndeliveredElement = { droppedChunks.incrementAndGet() },
+        )
+    } else null
+
     private val paused = AtomicBoolean(false)
     private val pauseLock = Any()
     private val trackLock = Any()
@@ -95,14 +109,20 @@ class StreamingPcmPlayer(
             .build().also {
                 check(it.state == AudioTrack.STATE_INITIALIZED) { "AudioTrack chưa initialized, state=${it.state}" }
                 it.setVolume(volume)
-                it.play()
-                applyPlaybackSpeed(it, playbackSpeed)
+                if (speech == null) {
+                    it.play()
+                    applyPlaybackSpeed(it, playbackSpeed)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    runCatching { it.setStartThresholdInFrames((sampleRate / 25).coerceAtMost(it.bufferCapacityInFrames)) }
+                }
                 logger?.log(2, diagnosticName, "Khởi tạo AudioTrack sampleRate=$sampleRate bufferBytes=$chosenBuffer sessionId=${it.audioSessionId} jitter=$initialJitterChunks speed=${formatSpeed(playbackSpeed)}x usage=$resolvedUsage deadlineQueue=$usesOriginalDeadlineQueue")
             }
         synchronized(trackLock) { track = created }
         worker = scope.launch {
             runCatching {
-                if (usesOriginalDeadlineQueue) {
+                if (speech != null) {
+                    runSpeechWorker(speech)
+                } else if (usesOriginalDeadlineQueue) {
                     runOriginalDeadlineWorker()
                 } else {
                     runStandardWorker()
@@ -117,6 +137,11 @@ class StreamingPcmPlayer(
 
     fun enqueue(data: ByteArray) {
         if (data.isEmpty()) return
+        if (speech != null) {
+            val chunk = SpeechChunk(speechEpoch.get(), SystemClock.elapsedRealtime(), data.copyOf())
+            if (!speech.trySend(chunk).isSuccess) droppedChunks.incrementAndGet()
+            return
+        }
         if (usesOriginalDeadlineQueue) {
             val planner = originalDeadlineQueue ?: return
             val now = SystemClock.elapsedRealtime()
@@ -235,6 +260,18 @@ class StreamingPcmPlayer(
     }
 
     fun flush() {
+        if (speech != null) {
+            synchronized(trackLock) {
+                speechEpoch.incrementAndGet()
+                while (speech.tryReceive().isSuccess) Unit
+                runCatching {
+                    val current = track ?: return@runCatching
+                    if (current.playState == AudioTrack.PLAYSTATE_PLAYING) current.pause()
+                    current.flush()
+                }
+            }
+            return
+        }
         if (usesOriginalDeadlineQueue) {
             val planner = originalDeadlineQueue
             val before = planner?.stats()
@@ -260,6 +297,10 @@ class StreamingPcmPlayer(
         logger?.log(2, diagnosticName, "Xả output queue removed=$removed pausedRemoved=$pausedRemoved")
     }
 
+    internal fun underruns(): Int? = synchronized(trackLock) {
+        runCatching { track?.underrunCount }.getOrNull()
+    }
+
     fun stats(): PlaybackStats = synchronized(pauseLock) {
         PlaybackStats(
             droppedChunks = droppedChunks.get(),
@@ -271,7 +312,7 @@ class StreamingPcmPlayer(
     }
 
     fun stop() {
-        val underruns = synchronized(trackLock) { track?.underrunCount ?: 0 }
+        val underruns = underruns() ?: 0
         val stats = stats()
         val scheduled = originalDeadlineQueue?.stats()
         logger?.log(
@@ -282,6 +323,8 @@ class StreamingPcmPlayer(
         worker?.cancel()
         worker = null
         queue.close()
+        speechEpoch.incrementAndGet()
+        speech?.cancel()
         originalDeadlineQueue?.clear()
         synchronized(pauseLock) {
             pausedBacklog.clear()
@@ -296,6 +339,32 @@ class StreamingPcmPlayer(
             runCatching { current?.release() }
         }
         scope.cancel()
+    }
+
+    private suspend fun runSpeechWorker(source: Channel<SpeechChunk>) {
+        var playing = false
+        var activeEpoch = -1L
+        while (scope.isActive) {
+            val chunk = if (playing) {
+                withTimeoutOrNull(160L) { source.receive() }
+            } else source.receive()
+            if (chunk == null) {
+                synchronized(trackLock) {
+                    if (activeEpoch == speechEpoch.get()) runCatching { track?.stop() }
+                }
+                playing = false
+                continue
+            }
+            if (chunk.epoch != speechEpoch.get()) continue
+            if (!playing || chunk.epoch != activeEpoch) {
+                val age = SystemClock.elapsedRealtime() - chunk.receivedAt
+                delay(speechPrebufferDelay(speechBufferMs, age))
+                if (chunk.epoch != speechEpoch.get()) continue
+                activeEpoch = chunk.epoch
+            }
+            writeBlocking(chunk.data, activeEpoch)
+            playing = activeEpoch == speechEpoch.get()
+        }
     }
 
     private suspend fun runStandardWorker() {
@@ -387,7 +456,7 @@ class StreamingPcmPlayer(
         }
     }
 
-    private suspend fun writeBlocking(data: ByteArray) {
+    private suspend fun writeBlocking(data: ByteArray, epoch: Long? = null) {
         var offset = 0
         while (offset < data.size && scope.isActive) {
             if (paused.get()) {
@@ -396,7 +465,12 @@ class StreamingPcmPlayer(
             }
             val written = synchronized(trackLock) {
                 val audioTrack = track ?: return
-                audioTrack.write(data, offset, data.size - offset, AudioTrack.WRITE_NON_BLOCKING)
+                if (epoch != null && epoch != speechEpoch.get()) return
+                val result = audioTrack.write(data, offset, data.size - offset, AudioTrack.WRITE_NON_BLOCKING)
+                if (epoch != null && result >= 0 && audioTrack.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                    audioTrack.play()
+                }
+                result
             }
             if (written < 0) {
                 logger?.log(0, diagnosticName, "AudioTrack.write thất bại code=$written remaining=${data.size - offset}")

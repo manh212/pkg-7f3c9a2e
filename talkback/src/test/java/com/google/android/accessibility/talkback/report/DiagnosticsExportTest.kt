@@ -20,6 +20,7 @@ import android.content.Context
 import com.google.android.accessibility.talkback.livescreencontrol.LiveControlTrace
 import com.google.android.accessibility.talkback.livescreencontrol.LiveSessionStats
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlExecutor
+import com.oai.geminilivetranslate.video.SentScreenFrame
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
@@ -210,7 +211,8 @@ class DiagnosticsExportTest {
     LogUtils.setEnabled(true)
     val remaining = CountDownLatch(2)
     var blocked: String? = null
-    val executor = LiveScreenControlExecutor({ blocked }, { 1L })
+    val frame = SentScreenFrame(1, 1, 0, intArrayOf(0))
+    val executor = LiveScreenControlExecutor({ blocked }, { 1L }, { frame })
     try {
       for (n in 1L..2L) {
         executor.executeToolCallAsync(n, "private-id-$n", "tap_screen", JSONObject()) {

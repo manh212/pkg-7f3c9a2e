@@ -224,8 +224,8 @@ class LiveScreenControlService : Service() {
         val player = StreamingPcmPlayer(
             sampleRate = 24_000,
             bufferBytes = 12_000,
-            queueCapacity = 16,
-            initialJitterChunks = 1,
+            queueCapacity = 24,
+            speechBufferMs = 80,
             usage = audioUsage,
             logger = logger,
             diagnosticName = "LiveScreenControlAudio",
@@ -274,7 +274,7 @@ class LiveScreenControlService : Service() {
         )
         frameCapture = capture
         controlExecutor = LiveScreenControlExecutor(
-            { if (online) blockedBy() else "offline" }, capture::currentVersion
+            { if (online) blockedBy() else "offline" }, capture::currentVersion, capture::latestFrame
         )
         inputs = SessionAudio(this, projection,
             onReady = { mainHandler.post {
@@ -332,7 +332,7 @@ class LiveScreenControlService : Service() {
             }, 15000)
         }
         val handleAudio: (ByteArray) -> Unit = { pcm ->
-            if (!stopping.get()) {
+            if (!stopping.get() && online && controlExecutor?.awaitingResult() == false) {
                 stats.output()
                 outputPlayer?.enqueue(pcm)
             }
@@ -344,11 +344,12 @@ class LiveScreenControlService : Service() {
             if (stopping.get() || executor == null) {
                 LiveControlTrace.event("call=$number rejected session_closed")
             } else {
+                outputPlayer?.flush()
                 executor.executeToolCallAsync(number, callId, name, args) { result ->
                     if (!stopping.get() && online) {
                         val status = bidiClient?.sendToolResponse(callId, name, result)?.name ?: "OFFLINE"
                         LiveControlTrace.event("call=$number response status=$status")
-                        if (status != "SENT") mainHandler.post {
+                        if (status != "SENT" && status != "CANCELLED") mainHandler.post {
                             if (!stopping.get() && online) failSession("response_failed", "Không gửi được kết quả thao tác. Đã dừng.")
                         }
                     } else LiveControlTrace.event("call=$number response skipped offline_or_stopped")
@@ -381,7 +382,10 @@ class LiveScreenControlService : Service() {
             listener = object : GeminiScreenDescriptionLiveClient.Listener {
                 override fun onSetupComplete() = ready()
                 override fun onDisconnect() = disconnected()
-                override fun onUserSpeech(text: String) = stats.userSpeech()
+                override fun onUserSpeech(text: String) {
+                    stats.userSpeech()
+                    controlExecutor?.onUserInput()
+                }
                 override fun onAudio(pcm24kMono: ByteArray) = handleAudio(pcm24kMono)
                 override fun onTranscript(text: String) = stats.modelText()
                 override fun onTurnComplete() = stats.summary("response_end")
@@ -392,7 +396,7 @@ class LiveScreenControlService : Service() {
                 override fun onClosed(reason: String) = handleClosed(reason)
             },
             voiceName = voiceName,
-            proactiveVideo = true,
+            proactiveVideo = false,
             screenControlEnabled = true,
         )
         bidiClient = client
@@ -427,7 +431,12 @@ class LiveScreenControlService : Service() {
         frameCapture = null
         runCatching { bidiClient?.close(graceful = true) }
         bidiClient = null
-        runCatching { outputPlayer?.stop() }
+        outputPlayer?.let { player ->
+            val audio = player.stats()
+            LiveControlTrace.event("audio writtenBytes=${audio.writtenBytes} dropped=${audio.droppedChunks} " +
+                "underruns=${player.underruns()}")
+            runCatching { player.stop() }
+        }
         outputPlayer = null
         val am = audioManager
         val req = audioFocusRequest

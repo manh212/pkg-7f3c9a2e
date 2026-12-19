@@ -1,6 +1,7 @@
 package com.google.android.accessibility.talkback.livescreencontrol
 
 import com.oai.geminilivetranslate.core.ScreenControlProtocol
+import com.oai.geminilivetranslate.video.SentScreenFrame
 import org.json.JSONObject
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -20,22 +21,86 @@ import java.util.concurrent.TimeUnit
 internal class ToolSequence {
     private val generation = AtomicLong()
     private val seen = LinkedHashSet<String>()
+    private val pending = mutableSetOf<String>()
 
     @Synchronized fun register(id: String): Long? {
         if (id.isBlank() || !seen.add(id)) return null
         if (seen.size > 512) seen.remove(seen.first())
+        pending.add(id)
         return generation.get()
     }
 
     fun current(ticket: Long) = ticket == generation.get()
-    fun cancel() = generation.incrementAndGet()
+    @Synchronized fun awaitingResult() = pending.isNotEmpty()
+    @Synchronized fun finish(id: String) = pending.remove(id)
+    @Synchronized fun cancel(): Long {
+        pending.clear()
+        return generation.incrementAndGet()
+    }
+}
+
+internal class TapReview {
+    private var input = -1L
+    private var attempts = 0
+    private var lastX = -1
+    private var lastY = -1
+    private var stop = false
+    private var noChange = false
+
+    fun canAttempt(epoch: Long, x: Int, y: Int): Boolean {
+        if (epoch != input) return true
+        if (x == lastX && y == lastY) return false
+        if (stop || attempts >= 2) return !near(x, y) && !noChange
+        return true
+    }
+
+    private fun near(x: Int, y: Int) =
+        kotlin.math.abs(lastX - x) <= 45 && kotlin.math.abs(lastY - y) <= 45
+
+    fun record(epoch: Long, x: Int, y: Int, change: String, sensitive: Boolean): Boolean {
+        attempts = if (input == epoch && (noChange || near(x, y))) attempts + 1 else 1
+        input = epoch
+        lastX = x
+        lastY = y
+        noChange = change == "no_change_detected" || change == "small_change"
+        stop = sensitive || change == "unknown" || change == "timeout" || (noChange && attempts >= 2)
+        return !stop && !sensitive && attempts == 1 && noChange
+    }
+}
+
+internal fun visualResult(
+    before: SentScreenFrame,
+    after: SentScreenFrame?,
+    retry: Boolean,
+    change: String = after?.changeFrom(before) ?: "timeout",
+): JSONObject {
+    return JSONObject()
+        .put("delivery", "delivered")
+        .put("goal_status", "unverified")
+        .put("frame_before", before.number)
+        .put("frame_after", after?.number ?: JSONObject.NULL)
+        .put("visual_change", change)
+        .put("retry_allowed", retry && after != null && (change == "no_change_detected" || change == "small_change"))
+        .put("message", if (after == null) "No fresh image. Stop and report uncertainty."
+            else "Inspect the new image for the requested effect. Pixel changes alone do not prove success.")
 }
 
 internal class LiveScreenControlExecutor(
     private val blockedBy: () -> String?,
     private val version: () -> Long?,
+    private val latestFrame: () -> SentScreenFrame?,
 ) {
     private val calls = ToolSequence()
+    private val inputEpoch = AtomicLong()
+    private val taps = TapReview()
+    private var lastCompletedAt = -1L
+
+    fun awaitingResult() = calls.awaitingResult()
+
+    fun onUserInput() {
+        inputEpoch.incrementAndGet()
+    }
+
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var dialog: AlertDialog? = null
     private val now get() = SystemClock.elapsedRealtime()
@@ -55,22 +120,31 @@ internal class LiveScreenControlExecutor(
         onResult: (JSONObject) -> Unit,
     ) {
         val received = now
+        val epoch = inputEpoch.get()
         fun trace(step: String) = LiveControlTrace.event("call=$number +${now - received}ms $step")
-        fun error(reason: String) = JSONObject().put("ok", false).put("message", reason)
+        fun error(reason: String) = JSONObject().put("ok", false).put("goal_status", "unverified")
+            .put("retry_allowed", false).put("message", reason)
         val ticket = calls.register(callId)
         if (ticket == null) {
             trace(if (callId.isBlank()) "ignored missing_id" else "ignored duplicate_id")
             return
         }
+        fun respond(result: JSONObject) {
+            try {
+                if (!closed.get()) onResult(result)
+            } finally {
+                calls.finish(callId)
+            }
+        }
         if (name !in ScreenControlProtocol.names) {
             trace("rejected unsupported_tool")
-            if (!closed.get()) onResult(error("unsupported_tool"))
+            respond(error("unsupported_tool"))
             return
         }
         if (ScreenControlProtocol.isCancellation(name, args)) {
             cancelPending("model_cancel")
             trace("cancel_requested")
-            if (!closed.get()) onResult(JSONObject().put("ok", true).put("message", "pending_actions_cancelled"))
+            respond(JSONObject().put("ok", true).put("message", "pending_actions_cancelled"))
             return
         }
         val serial = runCatching(version).getOrNull()
@@ -85,7 +159,7 @@ internal class LiveScreenControlExecutor(
         val initial = issue()
         if (initial != null) {
             trace("rejected reason=$initial")
-            if (!closed.get()) onResult(error(initial))
+            respond(error(initial))
             return
         }
         trace("queued display=$serial ahead=${worker.queue.size}")
@@ -96,15 +170,45 @@ internal class LiveScreenControlExecutor(
                     trace("skipped reason=$reason")
                     error(reason)
                 } else {
-                    trace("executing")
-                    val valid = { issue() == null }
-                    val dispatcher = LiveScreenTouchDispatcher(::trace, valid) { label ->
-                        if (!valid()) false else {
-                            trace("confirmation requested")
-                            confirm(label, valid, ::trace)
+                    val before = latestFrame()
+                    val tap = name == ScreenControlProtocol.TOOL_TAP
+                    val x = args.optNullableInt("x")
+                    val y = args.optNullableInt("y")
+                    when {
+                        before == null || before.display != serial -> error("no_current_frame")
+                        received <= lastCompletedAt || (before.acquiredAt <= lastCompletedAt &&
+                            name != ScreenControlProtocol.TOOL_SYSTEM_ACTION) ->
+                            error("stale_frame_wait_for_new_screen")
+                        tap && x != null && y != null && !taps.canAttempt(epoch, x, y) ->
+                            error("repeated_tap_stopped")
+                        else -> {
+                            trace("executing frame=${before.number} frameAgeMs=${now - before.acquiredAt}")
+                            val valid = { issue() == null }
+                            var sensitive = false
+                            val dispatcher = LiveScreenTouchDispatcher(::trace, valid) { label ->
+                                sensitive = true
+                                if (!valid()) false else {
+                                    trace("confirmation requested")
+                                    confirm(label, valid, ::trace)
+                                }
+                            }
+                            val outcome = executeNow(dispatcher, name, args, ::trace)
+                            if (!outcome.ok) {
+                                if (tap && x != null && y != null) taps.record(epoch, x, y, "unknown", sensitive)
+                                error(outcome.message)
+                            } else {
+                                val completed = now
+                                lastCompletedAt = completed
+                                trace("delivered awaiting_post_action_frame")
+                                val after = awaitFreshFrame(before, completed, ticket)
+                                val change = after?.changeFrom(before) ?: "timeout"
+                                val retry = tap && x != null && y != null && taps.record(epoch, x, y, change, sensitive)
+                                trace("review before=${before.number} after=${after?.number} " +
+                                    "frameAgeMs=${after?.let { now - it.acquiredAt }} change=$change retry=$retry")
+                                visualResult(before, after, retry, change)
+                            }
                         }
                     }
-                    executeNow(dispatcher, name, args, ::trace)
                 }
             } catch (_: InterruptedException) {
                 trace("worker interrupted")
@@ -113,17 +217,29 @@ internal class LiveScreenControlExecutor(
                 trace("exception type=${e.javaClass.simpleName}")
                 error("action_failed")
             }
+            if (!result.has("delivery")) trace("action_failed reason=${result.optString("message")}")
             val reason = issue()
             val response = if (reason != null) error(reason) else result
-            trace("result ok=${response.optBoolean("ok")} state=${reason ?: "active"}")
-            if (!closed.get()) onResult(response)
+            trace("result delivery=${response.optString("delivery", "unconfirmed")} goal=unverified " +
+                "state=${reason ?: if (response.has("delivery")) "review" else "failed"}")
+            respond(response)
         }
         try {
             worker.execute(task)
         } catch (_: RejectedExecutionException) {
             trace("rejected queue_full_or_closed")
-            if (!closed.get()) onResult(error("queue_full"))
+            respond(error("queue_full"))
         }
+    }
+
+    private fun awaitFreshFrame(before: SentScreenFrame, completed: Long, ticket: Long): SentScreenFrame? {
+        val deadline = completed + 2200L
+        while (!closed.get() && calls.current(ticket) && now < deadline) {
+            val frame = latestFrame()
+            if (frame != null && frame.follows(before, completed)) return frame
+            Thread.sleep(20)
+        }
+        return null
     }
 
     private fun confirm(label: String, valid: () -> Boolean, trace: (String) -> Unit): Boolean {
@@ -189,7 +305,12 @@ internal class LiveScreenControlExecutor(
         LiveControlTrace.event("executor_closed discarded=$discarded")
     }
 
-    private fun executeNow(dispatcher: LiveScreenTouchDispatcher, name: String, args: JSONObject, trace: (String) -> Unit): JSONObject {
+    private fun executeNow(
+        dispatcher: LiveScreenTouchDispatcher,
+        name: String,
+        args: JSONObject,
+        trace: (String) -> Unit,
+    ): LiveScreenTouchDispatcher.ActionResult {
         val keys = setOf("x","y","x1","y1","x2","y2","cx","cy","start_distance","end_distance","finger_spacing")
         if (keys.any { args.has(it) && args.optNullableInt(it) == null } ||
             args.has("x") != args.has("y") ||
@@ -197,9 +318,9 @@ internal class LiveScreenControlExecutor(
             (name == ScreenControlProtocol.TOOL_SYSTEM_ACTION && args.opt("action") !is String) ||
             (name == ScreenControlProtocol.TOOL_TYPE_TEXT && args.opt("text") !is String)) {
             trace("rejected invalid_arguments")
-            return JSONObject().put("ok", false).put("message", "invalid_arguments")
+            return LiveScreenTouchDispatcher.ActionResult(false, "invalid_arguments")
         }
-        val outcome = when (name) {
+        return when (name) {
             ScreenControlProtocol.TOOL_TAP -> dispatcher.tapNormalized(
                 xNorm = args.optNullableInt("x"),
                 yNorm = args.optNullableInt("y"),
@@ -266,9 +387,6 @@ internal class LiveScreenControlExecutor(
             }
         }
 
-        return JSONObject()
-            .put("ok", outcome.ok)
-            .put("message", outcome.message)
     }
 
     private fun JSONObject.optNullableInt(key: String): Int? {

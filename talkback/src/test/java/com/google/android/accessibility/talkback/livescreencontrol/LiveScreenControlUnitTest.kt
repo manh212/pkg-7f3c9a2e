@@ -1,5 +1,7 @@
 package com.google.android.accessibility.talkback.livescreencontrol
 
+import com.oai.geminilivetranslate.audio.speechPrebufferDelay
+import com.oai.geminilivetranslate.video.SentScreenFrame
 import com.oai.geminilivetranslate.core.ScreenControlProtocol
 import com.oai.geminilivetranslate.video.ScreenFrameCapture
 import org.junit.Assert.assertEquals
@@ -57,6 +59,7 @@ class LiveScreenControlUnitTest {
         assertEquals(expected.size, bidi.length())
         assertEquals(expected, (0 until bidi.length()).map { bidi.getJSONObject(it).getString("name") }.toSet())
         for (index in 0 until bidi.length()) {
+            assertEquals("BLOCKING", bidi.getJSONObject(index).getString("behavior"))
             val schema = bidi.getJSONObject(index).getJSONObject("parameters")
             assertEquals("OBJECT", schema.getString("type"))
             val props = schema.getJSONObject("properties")
@@ -96,6 +99,103 @@ class LiveScreenControlUnitTest {
                     .getJSONArray("required").let { listOf(it.getString(0), it.getString(1)) })
             }
         }
+    }
+
+    @Test fun quietControlStillStreamsImagesWithoutPromptingForSpeech() {
+        for (requested in listOf(true, false)) {
+            val setup = JSONObject(GeminiScreenDescriptionLiveClient.createSetupMessage(
+                "Vietnamese", proactiveVideo = requested, screenControlEnabled = true)).getJSONObject("setup")
+            val proactivity = setup.getJSONObject("proactivity")
+            assertFalse(proactivity.getBoolean("proactiveVideo"))
+            assertTrue(proactivity.getBoolean("proactiveAudio"))
+            assertTrue(GeminiScreenDescriptionLiveClient.streamsContinuously(true, requested))
+            assertEquals(requested, GeminiScreenDescriptionLiveClient.streamsContinuously(false, requested))
+        }
+        val frame = JSONObject(GeminiScreenDescriptionLiveClient.createVideoMessage(byteArrayOf(1, 2)))
+            .getJSONObject("realtimeInput")
+        assertEquals(1, frame.length())
+        assertEquals("image/jpeg", frame.getJSONObject("video").getString("mimeType"))
+    }
+
+    @Test fun postActionFrameMustBeNewlyAcquiredOnTheSameDisplay() {
+        val before = SentScreenFrame(5, 1, 100, intArrayOf(0))
+        assertFalse(SentScreenFrame(6, 1, 199, intArrayOf(0)).follows(before, 200))
+        assertFalse(SentScreenFrame(6, 1, 200, intArrayOf(0)).follows(before, 200))
+        assertFalse(SentScreenFrame(5, 1, 201, intArrayOf(0)).follows(before, 200))
+        assertFalse(SentScreenFrame(6, 2, 201, intArrayOf(0)).follows(before, 200))
+        assertTrue(SentScreenFrame(6, 1, 201, intArrayOf(0)).follows(before, 200))
+    }
+
+    @Test fun deliveryAndAnimationCannotProveTheRequestedEffect() {
+        val before = SentScreenFrame(1, 1, 100, IntArray(400))
+        val images = listOf(
+            IntArray(400) { 5 } to "no_change_detected",
+            IntArray(400).apply { this[2] = 255 } to "small_change",
+            IntArray(400) { 0xff0000 } to "screen_changed",
+        )
+        for ((pixels, change) in images) {
+            val after = SentScreenFrame(2, 1, 300, pixels)
+            val result = visualResult(before, after, false)
+            assertEquals("delivered", result.getString("delivery"))
+            assertEquals("unverified", result.getString("goal_status"))
+            assertEquals(change, result.getString("visual_change"))
+            assertFalse(result.has("ok"))
+            assertFalse(result.getBoolean("retry_allowed"))
+        }
+        val timeout = visualResult(before, null, true)
+        assertTrue(timeout.isNull("frame_after"))
+        assertEquals("timeout", timeout.getString("visual_change"))
+        assertFalse(timeout.getBoolean("retry_allowed"))
+        assertFalse(timeout.has("ok"))
+    }
+
+    @Test fun oneCorrectedTapRequiresDifferentCoordinates() {
+        for (change in listOf("no_change_detected", "small_change")) {
+            val taps = TapReview()
+            assertTrue(taps.canAttempt(0, 500, 200))
+            assertTrue(taps.record(0, 500, 200, change, false))
+            assertFalse(taps.canAttempt(0, 500, 200))
+            assertTrue(taps.canAttempt(0, 510, 205))
+            assertFalse(taps.record(0, 510, 205, change, false))
+            assertFalse(taps.canAttempt(0, 515, 205))
+            assertTrue(taps.canAttempt(1, 510, 205))
+        }
+    }
+
+    @Test fun sensitiveAndUnobservedTapsCannotBeRetried() {
+        val taps = TapReview()
+        assertFalse(taps.record(0, 10, 20, "no_change_detected", true))
+        assertFalse(taps.canAttempt(0, 11, 20))
+        assertFalse(taps.record(1, 10, 20, "timeout", false))
+        assertFalse(taps.canAttempt(1, 11, 20))
+        assertFalse(taps.record(2, 10, 20, "screen_changed", false))
+        assertTrue(taps.canAttempt(2, 800, 200))
+        assertFalse(taps.record(3, 10, 20, "screen_changed", true))
+        assertFalse(taps.canAttempt(3, 11, 20))
+    }
+
+    @Test fun audioWaitsForPendingResultsAndRecoversOnCancellation() {
+        val calls = ToolSequence()
+        assertFalse(calls.awaitingResult())
+        calls.register("one")
+        calls.register("two")
+        calls.finish("one")
+        assertTrue(calls.awaitingResult())
+        calls.finish("two")
+        assertFalse(calls.awaitingResult())
+        calls.register("three")
+        calls.cancel()
+        calls.register("four")
+        calls.finish("three")
+        assertTrue(calls.awaitingResult())
+        calls.cancel()
+        assertFalse(calls.awaitingResult())
+    }
+
+    @Test fun prebufferAccountsForTimeAlreadySpentWaiting() {
+        assertEquals(80L, speechPrebufferDelay(80, 0))
+        assertEquals(55L, speechPrebufferDelay(80, 25))
+        assertEquals(0L, speechPrebufferDelay(80, 200))
     }
 
     @Test fun gridCoordinatesScaleIndependentlyInBothOrientations() {

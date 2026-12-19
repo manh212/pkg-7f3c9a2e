@@ -18,6 +18,33 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
+internal class SentScreenFrame(
+    val number: Long,
+    val display: Long,
+    val acquiredAt: Long,
+    private val samples: IntArray,
+) {
+    fun follows(before: SentScreenFrame, completedAt: Long): Boolean =
+        display == before.display && number > before.number && acquiredAt > completedAt
+
+    fun changeFrom(before: SentScreenFrame): String {
+        if (display != before.display || samples.isEmpty() || samples.size != before.samples.size) return "unknown"
+        var changed = 0
+        for (index in samples.indices) {
+            val a = samples[index]
+            val b = before.samples[index]
+            if (kotlin.math.abs((a and 255) - (b and 255)) > 24 ||
+                kotlin.math.abs(((a shr 8) and 255) - ((b shr 8) and 255)) > 24 ||
+                kotlin.math.abs(((a shr 16) and 255) - ((b shr 16) and 255)) > 24) changed++
+        }
+        return when {
+            changed == 0 -> "no_change_detected"
+            changed * 100 < samples.size -> "small_change"
+            else -> "screen_changed"
+        }
+    }
+}
+
 class ScreenFrameCapture(
     context: Context,
     private val mediaProjection: MediaProjection,
@@ -38,7 +65,10 @@ class ScreenFrameCapture(
     private var width = 0
     private var height = 0
     private val version = java.util.concurrent.atomic.AtomicLong()
-    @Volatile private var sentVersion = -1L
+    @Volatile private var lastSent: SentScreenFrame? = null
+    internal fun latestFrame(): SentScreenFrame? = lastSent?.takeIf { !closed.get() && it.display == version.get() }
+    private var pendingAt = 0L
+    private var requested: Triple<Int, Int, Int>? = null
     private var pending: Image? = null
     private var lastAt = -1000L
     private var count = 0L
@@ -49,7 +79,7 @@ class ScreenFrameCapture(
 
     fun currentVersion(): Long? {
         val serial = version.get()
-        if (closed.get() || sentVersion != serial || currentRotation() != rotation) return null
+        if (closed.get() || lastSent?.display != serial || currentRotation() != rotation) return null
         val (w, h) = resolveRealDisplayMetrics(appContext)
         return serial.takeIf { displaySize == (w to h) && version.get() == serial }
     }
@@ -72,41 +102,52 @@ class ScreenFrameCapture(
         resize(w, h)
     }
 
-    fun resize(w: Int, h: Int) {
-        if (closed.get() || w <= 0 || h <= 0) return
-        if (displaySize == (w to h) && rotation == currentRotation() && readerVersion == version.get()) return
+    @Synchronized fun resize(w: Int, h: Int) {
+        if (!started || closed.get() || w <= 0 || h <= 0) return
+        val target = Triple(w, h, currentRotation())
+        if (requested == target) return
+        requested = target
         val serial = version.incrementAndGet()
+        lastSent = null
         onInvalidated()
         worker.post {
             if (closed.get() || serial != version.get()) return@post
             runCatching {
                 val (fullW, fullH, dpi) = resolveRealDisplayMetrics(appContext)
                 check(fullW == w && fullH == h) { "Cần chia sẻ toàn màn hình" }
-                clearImages()
-                rotation = currentRotation()
+                val oldReader = imageReader
+                clearPending()
+                rotation = target.third
                 displaySize = w to h
                 val size = fitWithin(w, h, MAX_LONG_EDGE)
                 width = size.first
                 height = size.second
                 val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
-                imageReader = reader
                 reader.setOnImageAvailableListener({ source ->
                     if (closed.get() || source !== imageReader || version.get() != serial) return@setOnImageAvailableListener
                     val next = runCatching { source.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
                     pending?.close()
                     pending = next
+                    pendingAt = SystemClock.elapsedRealtime()
                     schedule()
                 }, worker)
-                val display = virtualDisplay
-                if (display == null) {
-                    virtualDisplay = requireNotNull(mediaProjection.createVirtualDisplay(
-                        "MeridianControl", width, height, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                        reader.surface, null, worker))
-                } else {
-                    display.resize(width, height, dpi)
-                    display.setSurface(reader.surface)
+                try {
+                    val display = virtualDisplay
+                    if (display == null) {
+                        virtualDisplay = requireNotNull(mediaProjection.createVirtualDisplay(
+                            "MeridianControl", width, height, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                            reader.surface, null, worker))
+                    } else {
+                        display.resize(width, height, dpi)
+                        display.setSurface(reader.surface)
+                    }
+                    imageReader = reader
+                    readerVersion = serial
+                } finally {
+                    if (imageReader !== reader) reader.close()
                 }
-                readerVersion = serial
+                oldReader?.setOnImageAvailableListener(null, null)
+                oldReader?.close()
             }.onFailure { if (!closed.get() && serial == version.get()) onFailure() }
         }
     }
@@ -124,12 +165,18 @@ class ScreenFrameCapture(
         pending = null
         try {
             if (closed.get() || readerVersion != version.get()) return@Runnable
-            if (!canShare()) return@Runnable
-            val jpeg = requireNotNull(encodeJpeg(image, ++count))
+            if (!canShare()) {
+                lastSent = null
+                return@Runnable
+            }
+            val pixels = IntArray(SAMPLE_SIDE * SAMPLE_SIDE)
+            val jpeg = requireNotNull(encodeJpeg(image, ++count, pixels))
             check(jpeg.isNotEmpty())
             if (!closed.get() && readerVersion == version.get() && onFrame(jpeg)) {
                 lastAt = SystemClock.elapsedRealtime()
-                sentVersion = readerVersion
+                if (!closed.get() && readerVersion == version.get()) {
+                    lastSent = SentScreenFrame(count, readerVersion, pendingAt, pixels)
+                }
             } else if (!closed.get() && canShare() && readerVersion == version.get()) {
                 pending = image
                 lastAt = SystemClock.elapsedRealtime()
@@ -142,29 +189,30 @@ class ScreenFrameCapture(
         }
     }
 
-    private fun clearImages() {
+    private fun clearPending() {
         worker.removeCallbacks(deliver)
         scheduled = false
         pending?.close()
         pending = null
-        virtualDisplay?.setSurface(null)
-        imageReader?.setOnImageAvailableListener(null, null)
-        imageReader?.close()
-        imageReader = null
     }
 
     fun stop() {
         if (!closed.compareAndSet(false, true)) return
+        lastSent = null
         runCatching { manager.unregisterDisplayListener(listener) }
         worker.post {
-            runCatching { clearImages() }
+            runCatching { clearPending() }
+            runCatching { imageReader?.setOnImageAvailableListener(null, null) }
+            runCatching { virtualDisplay?.setSurface(null) }
             runCatching { virtualDisplay?.release() }
             virtualDisplay = null
+            runCatching { imageReader?.close() }
+            imageReader = null
             workerThread.quitSafely()
         }
     }
 
-    private fun encodeJpeg(image: Image, candidateId: Long): ByteArray? {
+    private fun encodeJpeg(image: Image, candidateId: Long, pixels: IntArray): ByteArray? {
         val plane = image.planes.firstOrNull()
         if (plane == null) {
             logger.log(1, TAG, "FRAME_TRACE candidate=$candidateId stage=encode-reject reason=no-plane planes=${image.planes.size}")
@@ -207,6 +255,12 @@ class ScreenFrameCapture(
         }
 
         return try {
+            val preview = Bitmap.createScaledBitmap(cropped, SAMPLE_SIDE, SAMPLE_SIDE, true)
+            try {
+                preview.getPixels(pixels, 0, SAMPLE_SIDE, 0, 0, SAMPLE_SIDE, SAMPLE_SIDE)
+            } finally {
+                if (preview !== cropped) preview.recycle()
+            }
             if (drawCoordinateGrid) {
                 val target = if (cropped.isMutable) cropped else requireNotNull(cropped.copy(Bitmap.Config.ARGB_8888, true))
                 try {
@@ -266,6 +320,7 @@ class ScreenFrameCapture(
         }
 
         private const val TAG = "ScreenFrameCapture"
+        private const val SAMPLE_SIDE = 64
         private const val MAX_LONG_EDGE = 1280
         private const val FRAME_INTERVAL_MS = 1_000L
         private const val MAX_FRAME_BYTES = 900 * 1024
