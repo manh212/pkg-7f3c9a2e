@@ -6,6 +6,10 @@
       android:defaultValue="ocr"
       android:entries="@array/screen_recognition_method_entries"
       android:entryValues="@array/screen_recognition_method_values" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:fragment="com.google.android.accessibility.talkback.preference.base.OcrSettingsFragment"
+      android:key="pref_ocr_settings_screen"
+      android:title="@string/title_pref_ocr_settings" />
   <Preference
       android:key="screen_recognition_privacy"
       android:selectable="false"

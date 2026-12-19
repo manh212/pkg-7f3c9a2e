@@ -214,7 +214,7 @@ pref_call_repeats
 pref_call_settings
 pref_call_voice_profile
 pref_capital_letters
-pref_category_automatic_description_summary_key
+pref_category_ai_source
 pref_category_battery_management
 pref_category_developer
 pref_category_diagnostics
@@ -229,6 +229,7 @@ pref_category_group_tools_key
 pref_category_group_typing_key
 pref_category_group_voice_key
 pref_category_manage_selector_menu
+pref_category_screen_and_subtitles
 pref_category_support_actions
 pref_category_voice_general_key
 pref_check_for_updates
@@ -499,6 +500,7 @@ pref_screen_announcements
 pref_screen_announcements_screen_off_category
 pref_screen_announcements_screen_on_category
 pref_screen_announcements_unlock_category
+pref_screen_assistant_screen
 pref_screen_off_ringer_mode
 pref_screen_off_say_screen_off
 pref_screen_on_airplane_mode
@@ -635,6 +637,9 @@ pref_stopwatch_speech
 pref_stopwatch_vibration
 pref_stopwatch_voice_profile
 pref_subtitle_bottom
+pref_subtitle_category_scan
+pref_subtitle_category_translate
+pref_subtitle_category_voice
 pref_subtitle_duck
 pref_subtitle_engine
 pref_subtitle_gemini_channel

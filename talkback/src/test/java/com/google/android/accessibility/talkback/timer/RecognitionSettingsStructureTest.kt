@@ -41,7 +41,7 @@ class RecognitionSettingsStructureTest {
     val rows = rowsOf(R.xml.settings_group_screen_info)
     assertEquals(
       listOf(
-        "pref_category_visual_assistants",
+        "pref_category_group_screen_info_key",
         "pref_screen_assistant_screen",
         "pref_live_recognition_screen",
         "pref_auto_image_captioning_key",
@@ -113,10 +113,11 @@ class RecognitionSettingsStructureTest {
     )
     val screenRecRows = rowsOf(R.xml.screen_recognition_preferences)
     assertEquals(
-      listOf("pref_screen_recognition_method", "screen_recognition_privacy"),
+      listOf("pref_screen_recognition_method", "pref_ocr_settings_screen", "screen_recognition_privacy"),
       screenRecRows.map { it.key },
     )
     assertEquals("androidx.preference.DropDownPreference", screenRecRows.first().tag)
+    assertEquals("OcrSettingsFragment", screenRecRows[1].fragment?.substringAfterLast('.'))
   }
 
   @Test

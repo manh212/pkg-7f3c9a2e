@@ -13,10 +13,13 @@ class ScreenRecognitionSettingsFragment : TalkbackBaseFragment(R.xml.screen_reco
     super.onCreatePreferences(savedInstanceState, rootKey)
     val method = findPreference<ListPreference>("pref_screen_recognition_method")
     val privacy = findPreference<Preference>("screen_recognition_privacy")
+    val ocr = findPreference<Preference>("pref_ocr_settings_screen")
     method?.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
     privacy?.isVisible = method?.value == "ai"
+    ocr?.isVisible = method?.value != "ai"
     method?.setOnPreferenceChangeListener { _, value ->
       privacy?.isVisible = value == "ai"
+      ocr?.isVisible = value != "ai"
       true
     }
   }

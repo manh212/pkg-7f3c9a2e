@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
-      android:key="pref_category_visual_assistants"
+      android:key="@string/pref_category_group_screen_info_key"
       android:title="Mô tả và trợ lý thị giác">
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.screenrecognition.ScreenAssistantSettingsFragment"
