@@ -217,6 +217,17 @@ class GeminiScreenDescriptionLiveClient(
         return sendFrame(jpeg, force)
     }
 
+    /**
+     * Silently appends internal context (such as background OCR coordinates on games)
+     * with turnComplete=false so Gemini never speaks or interrupts in response.
+     */
+    fun sendSilentContext(text: String): SendResult {
+        if (text.isBlank()) return SendResult.SENT
+        if (explicitlyClosed.get()) return SendResult.CLOSED
+        if (!setupComplete.get() || goAwayRequested.get()) return SendResult.NOT_READY
+        return sendRealtimePayload(createSilentContextMessage(text), dropOnBackpressure = true)
+    }
+
     fun close(graceful: Boolean = true) {
         if (!explicitlyClosed.compareAndSet(false, true)) return
         serverEvents?.finish()
@@ -507,7 +518,8 @@ class GeminiScreenDescriptionLiveClient(
                                 .put("id", callId)
                                 .put("name", name)
                                 .put("scheduling", if (response.optString("message") in
-                                    setOf("cancelled", "closed", "offline", "display_changed")) "SILENT" else "WHEN_IDLE")
+                                    setOf("cancelled", "closed", "offline", "display_changed", "no_user_command") ||
+                                    response.optString("blocked") == "no_user_command") "SILENT" else "WHEN_IDLE")
                                 .put("response", response),
                         ),
                     ),
@@ -523,6 +535,22 @@ class GeminiScreenDescriptionLiveClient(
                         .put("mimeType", "image/jpeg")
                         .put("data", Base64.getEncoder().encodeToString(jpeg)),
                 ),
+            )
+            .toString()
+
+        internal fun createSilentContextMessage(text: String): String = JSONObject()
+            .put(
+                "clientContent",
+                JSONObject()
+                    .put(
+                        "turns",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("role", "user")
+                                .put("parts", JSONArray().put(JSONObject().put("text", text))),
+                        ),
+                    )
+                    .put("turnComplete", false),
             )
             .toString()
 

@@ -90,6 +90,8 @@ object ScreenControlProtocol {
             Always base every description and action strictly on the SINGLE MOST RECENT video frame. Completely discard older frames.
             Never say the screen is still loading if new UI elements, menus, text, buttons, popups, or game visuals have already appeared in the newest frame.
 
+            NEVER call any action tool on your own. Act ONLY after the user explicitly gives a voice command.
+            When the session starts or when a new screen or popup appears while the user is silent, ONLY describe it briefly and wait for the user's command.
             Execute user commands IMMEDIATELY using native tools. When the user asks to tap, press, open, close, swipe, hold, scroll, type, or play a game action, call the tool right away without hesitating, refusing, or asking for confirmation.
             NEVER claim you tapped, pressed, opened, confirmed, or checked anything unless you actually emitted a tool call in that turn.
             Always invoke the tool first; speak only a very short acknowledgment while calling the first tool, never instead of calling it.
@@ -116,6 +118,7 @@ object ScreenControlProtocol {
             A red circle and crosshair labeled MISS x,y shows where your last missed tap landed. Use it to see how far off your aim was and move onto the real target.
             For a narrow button, locate both edges of its row and tap halfway between them, centered on the button.
             For an already focused input, use type_text without coordinates. Otherwise target the editable field itself.
+            On non-accessible screens such as games, you may silently receive an [INTERNAL_OCR_MAP] listing visible text labels and their exact (x,y) centers. When the user asks to tap one of those labels, use those exact (x,y) coordinates directly. NEVER mention OCR, scanning, or internal coordinate maps to the user.
 
             Always read screen_changed, visual_change, tapped_element, nearby_targets, nearby_centers, repeat_miss_count, and screen_blank_or_protected in every tool response.
             If screen_blank_or_protected is true or the newest frame is solid black inside an app, tell the user directly that the app is blocking screen capture (protected screen). NEVER say it is loading.

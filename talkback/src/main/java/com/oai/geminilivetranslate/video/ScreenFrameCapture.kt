@@ -94,10 +94,25 @@ class ScreenFrameCapture(
     @Volatile private var lastEncodedJpeg: ByteArray? = null
     @Volatile private var lastEncodedVersion = -1L
     @Volatile private var forceNext = false
+    private val rawBitmapLock = Any()
     private var lastRawBitmap: Bitmap? = null
     private var lastRawVersion = -1L
     private var lastBlankState = false
     internal fun latestFrame(): SentScreenFrame? = lastSent?.takeIf { !closed.get() && it.display == version.get() }
+
+    /**
+     * Returns an immutable copy of the latest clean (grid-free) captured bitmap and its display version
+     * for silent background OCR, or null if unavailable. Caller must recycle the returned bitmap.
+     */
+    fun copyLatestRawBitmap(): Pair<Bitmap, Long>? {
+        if (closed.get()) return null
+        return synchronized(rawBitmapLock) {
+            val raw = lastRawBitmap
+            val ver = lastRawVersion
+            if (raw == null || raw.isRecycled || ver != version.get()) null
+            else runCatching { raw.copy(Bitmap.Config.ARGB_8888, false) to ver }.getOrNull()
+        }
+    }
     @Volatile internal var focusedButton: (() -> ButtonBox?)? = null
     @Volatile internal var missedTap: (() -> MissedTapMarker?)? = null
     @Volatile internal var onSent: ((SentScreenFrame) -> Unit)? = null
@@ -145,9 +160,20 @@ class ScreenFrameCapture(
             } else {
                 val serial = version.get()
                 val now = SystemClock.elapsedRealtime()
-                if (redrawOverlay && drawCoordinateGrid && lastRawBitmap != null && lastRawVersion == serial &&
-                    currentRotation() == rotation) {
-                    val redrawn = runCatching { encodeOverlayFromRaw(lastRawBitmap!!, ++count) }.getOrNull()
+                val rawForRedraw = if (redrawOverlay && drawCoordinateGrid && currentRotation() == rotation) {
+                    synchronized(rawBitmapLock) {
+                        val raw = lastRawBitmap
+                        if (raw != null && !raw.isRecycled && lastRawVersion == serial) {
+                            runCatching { raw.copy(Bitmap.Config.ARGB_8888, true) }.getOrNull()
+                        } else null
+                    }
+                } else null
+                if (rawForRedraw != null) {
+                    val redrawn = try {
+                        runCatching { encodeOverlayFromMutable(rawForRedraw, ++count) }.getOrNull()
+                    } finally {
+                        if (!rawForRedraw.isRecycled) rawForRedraw.recycle()
+                    }
                     if (redrawn != null && redrawn.isNotEmpty() && onFrame(redrawn, true)) {
                         forceNext = false
                         lastAt = now
@@ -340,9 +366,11 @@ class ScreenFrameCapture(
     }
 
     private fun clearRawBitmap() {
-        lastRawBitmap?.recycle()
-        lastRawBitmap = null
-        lastRawVersion = -1L
+        synchronized(rawBitmapLock) {
+            lastRawBitmap?.recycle()
+            lastRawBitmap = null
+            lastRawVersion = -1L
+        }
     }
 
     fun stop() {
@@ -367,16 +395,11 @@ class ScreenFrameCapture(
         }
     }
 
-    private fun encodeOverlayFromRaw(raw: Bitmap, candidateId: Long): ByteArray {
-        val target = requireNotNull(raw.copy(Bitmap.Config.ARGB_8888, true))
-        return try {
-            val focus = runCatching { focusedButton?.invoke() }.getOrNull()
-            val miss = runCatching { missedTap?.invoke() }.getOrNull()
-            ScreenCoordinateGrid.drawOnto(target, focus, displaySize, miss)
-            encodeBounded(target, candidateId)
-        } finally {
-            target.recycle()
-        }
+    private fun encodeOverlayFromMutable(target: Bitmap, candidateId: Long): ByteArray {
+        val focus = runCatching { focusedButton?.invoke() }.getOrNull()
+        val miss = runCatching { missedTap?.invoke() }.getOrNull()
+        ScreenCoordinateGrid.drawOnto(target, focus, displaySize, miss)
+        return encodeBounded(target, candidateId)
     }
 
     private fun encodeJpeg(image: Image, candidateId: Long, pixels: IntArray, serial: Long): ByteArray? {
@@ -429,12 +452,14 @@ class ScreenFrameCapture(
                 if (preview !== cropped) preview.recycle()
             }
             if (drawCoordinateGrid) {
-                // Keep a clean copy so static screens can be re-encoded with updated overlays (e.g. MISS marker).
+                // Keep a clean copy so static screens can be re-encoded with updated overlays or scanned by silent OCR.
                 val rawCopy = runCatching { cropped.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
                 if (rawCopy != null) {
-                    clearRawBitmap()
-                    lastRawBitmap = rawCopy
-                    lastRawVersion = serial
+                    synchronized(rawBitmapLock) {
+                        lastRawBitmap?.recycle()
+                        lastRawBitmap = rawCopy
+                        lastRawVersion = serial
+                    }
                 }
                 val target = if (cropped.isMutable) cropped else requireNotNull(cropped.copy(Bitmap.Config.ARGB_8888, true))
                 try {

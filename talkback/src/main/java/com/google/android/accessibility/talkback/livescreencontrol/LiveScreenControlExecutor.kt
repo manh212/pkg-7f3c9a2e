@@ -71,6 +71,9 @@ internal fun deliveryResult(
                 "That coordinate is NOT hitting the target. Look at the red MISS marker on the newest frame, " +
                 "re-measure the target on the 4-edge grid (especially Y), and tap a clearly different coordinate, " +
                 "or tell the user the tap had no effect. Do NOT say it is loading or succeeded."
+        noChange && tappedCoords == null ->
+            "Action delivered, but NO screen change was detected. " +
+                "Tell the user nothing happened or try a different visible control. Do NOT say it is loading or succeeded."
         noChange ->
             "Touch delivered at $coordsText, but NO screen change was detected. " +
                 "You likely missed the interactive target or tapped an inactive area. " +
@@ -167,6 +170,7 @@ internal class LiveScreenControlExecutor(
     private val latestFrame: () -> SentScreenFrame?,
     private val requestFrame: (Boolean) -> Unit = {},
     private val onActionCompleted: () -> Unit = {},
+    private val ocrTargetsProvider: (Int, Int, Long) -> List<NearbyTarget> = { _, _, _ -> emptyList() },
 ) {
     private data class MissedPoint(val x: Int, val y: Int, val display: Long)
 
@@ -349,12 +353,18 @@ internal class LiveScreenControlExecutor(
                                 if (!noChange) clearMissHistory()
                                 0
                             }
+                            val effectiveNearbyTargets =
+                                if (isTapAction && outcome.nearbyTargets.isEmpty() && tappedCoords != null && before != null) {
+                                    ocrTargetsProvider(tappedCoords.first, tappedCoords.second, before.display)
+                                } else {
+                                    outcome.nearbyTargets
+                                }
                             deliveryResult(
                                 before = before,
                                 after = after,
                                 visualChange = visualChange,
                                 centers = outcome.centers,
-                                nearbyTargets = outcome.nearbyTargets,
+                                nearbyTargets = effectiveNearbyTargets,
                                 tappedElement = outcome.tappedElement,
                                 tappedCoords = tappedCoords,
                                 repeatMissCount = repeatMissCount,

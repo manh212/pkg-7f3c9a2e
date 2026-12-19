@@ -100,6 +100,9 @@ class LiveScreenControlUnitTest {
                 assertTrue(prompt.contains("MISS x,y"))
                 assertTrue(prompt.contains("screen_blank_or_protected"))
                 assertTrue(prompt.contains("repeat_miss_count"))
+                assertTrue(prompt.contains("NEVER call any action tool on your own"))
+                assertTrue(prompt.contains("[INTERNAL_OCR_MAP]"))
+                assertTrue(prompt.contains("NEVER mention OCR"))
                 val tools = setup.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations")
                 assertFalse(tools.toString().contains("app_name"))
                 assertEquals(7, tools.length())
@@ -480,5 +483,92 @@ class LiveScreenControlUnitTest {
         val (w, h) = ScreenFrameCapture.fitWithin(1080, 2400, 1280)
         assertEquals(576, w)
         assertEquals(1280, h)
+    }
+
+    @Test fun userCommandGateBlocksAutonomousActionsAndAllowsExplicitCommands() {
+        val gate = UserCommandGate(startupGuardMs = 2_500L, modelEchoGuardMs = 700L, followUpWindowMs = 10_000L)
+        val tap = JSONObject().put("x", 500).put("y", 500)
+        val cancel = JSONObject().put("action", "cancel")
+
+        gate.onConnected(1_000L)
+        assertFalse(gate.canExecuteTool("tap_screen", tap, 1_500L))
+        assertTrue(gate.canExecuteTool("system_action", cancel, 1_500L))
+
+        // Startup TTS echo via mic must not arm the gate.
+        gate.onMicSpeech(2_000L)
+        assertFalse(gate.canExecuteTool("tap_screen", tap, 2_100L))
+
+        // Model speaking echo via mic must not arm the gate.
+        gate.onModelAudio(4_000L)
+        gate.onMicSpeech(4_300L)
+        assertFalse(gate.canExecuteTool("tap_screen", tap, 4_400L))
+
+        // Explicit user transcript arms immediately.
+        gate.onUserSpeech(5_000L)
+        assertTrue(gate.canExecuteTool("tap_screen", tap, 5_100L))
+
+        // Missed tap keeps follow-up window open for retry.
+        gate.onToolDispatched()
+        gate.onToolFinished(allowFollowUp = true, now = 5_500L)
+        gate.onTurnComplete(5_600L)
+        assertTrue(gate.canExecuteTool("tap_screen", tap, 6_000L))
+
+        // Successful tap followed by turnComplete disarms the gate.
+        gate.onToolDispatched()
+        gate.onToolFinished(allowFollowUp = false, now = 6_500L)
+        gate.onTurnComplete(6_600L)
+        assertFalse(gate.canExecuteTool("tap_screen", tap, 7_000L))
+    }
+
+    @Test fun silentOcrFormatsNormalizedCoordinatesAndClientContentSilently() {
+        val boxes = listOf(
+            RawOcrBox("OK", 400, 1400, 600, 1600, 92),
+            RawOcrBox("Age", 450, 1700, 550, 1900, 88),
+            RawOcrBox("noise", 0, 0, 10, 10, 20),
+            RawOcrBox("   ", 10, 10, 50, 50, 99),
+        )
+        val targets = convertOcrBoxesToTargets(boxes, bitmapW = 1000, bitmapH = 2000)
+        assertEquals(2, targets.size)
+        assertEquals("OK", targets[0].text)
+        assertEquals(500, targets[0].x)
+        assertEquals(750, targets[0].y)
+        assertEquals("Age", targets[1].text)
+        assertEquals(500, targets[1].x)
+        assertEquals(900, targets[1].y)
+
+        val formatted = formatSilentOcrContext(targets)
+        assertTrue(formatted.startsWith("[INTERNAL_OCR_MAP"))
+        assertTrue(formatted.contains("\"OK\"@(500,750)"))
+        assertTrue(formatted.contains("\"Age\"@(500,900)"))
+
+        val wire = JSONObject(GeminiScreenDescriptionLiveClient.createSilentContextMessage(formatted))
+        val clientContent = wire.getJSONObject("clientContent")
+        assertFalse(clientContent.getBoolean("turnComplete"))
+        val turn = clientContent.getJSONArray("turns").getJSONObject(0)
+        assertEquals("user", turn.getString("role"))
+        assertEquals(formatted, turn.getJSONArray("parts").getJSONObject(0).getString("text"))
+    }
+
+    @Test fun blockedAutonomousToolUsesSilentSchedulingAndNonTapNoChangeSkipsMissText() {
+        val blockedPayload = JSONObject(GeminiScreenDescriptionLiveClient.createToolResponseMessage(
+            "c9", "tap_screen", JSONObject().put("ok", false).put("blocked", "no_user_command").put("message", "no_user_command")))
+        val response = blockedPayload.getJSONObject("toolResponse").getJSONArray("functionResponses").getJSONObject(0)
+        assertEquals("SILENT", response.getString("scheduling"))
+
+        val before = SentScreenFrame(10, 1, 100, IntArray(100) { 0xFF202020.toInt() })
+        val after = SentScreenFrame(11, 1, 250, IntArray(100) { 0xFF202020.toInt() })
+        val backNoChange = deliveryResult(
+            before = before,
+            after = after,
+            visualChange = "no_change_detected",
+            centers = emptyList(),
+            nearbyTargets = emptyList(),
+            tappedElement = null,
+            tappedCoords = null,
+            repeatMissCount = 0,
+            screenBlank = false,
+        )
+        assertFalse(backNoChange.getString("message").contains("MISS"))
+        assertFalse(backNoChange.getString("message").contains("Touch delivered"))
     }
 }

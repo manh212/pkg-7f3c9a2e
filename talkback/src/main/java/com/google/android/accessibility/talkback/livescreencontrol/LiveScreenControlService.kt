@@ -59,6 +59,7 @@ class LiveScreenControlService : Service() {
     private val logger = SessionLogger()
     private val stats = LiveSessionStats()
     private val inactivity = SpeechInactivity()
+    private val commandGate = UserCommandGate()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val stopping = AtomicBoolean(false)
 
@@ -70,6 +71,7 @@ class LiveScreenControlService : Service() {
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     @Volatile private var controlExecutor: LiveScreenControlExecutor? = null
+    @Volatile private var silentOcr: SilentScreenOcr? = null
     @Volatile private var inputs: SessionAudio? = null
     @Volatile private var online = false
     @Volatile private var owner: TalkBackService? = null
@@ -132,7 +134,9 @@ class LiveScreenControlService : Service() {
             if (privateInput != privacyHold) {
                 LiveControlTrace.event("privacy_hold active=$privateInput")
                 privacyHold = privateInput
-                if (!privateInput) {
+                if (privateInput) {
+                    silentOcr?.invalidate()
+                } else {
                     frameCapture?.requestImmediateFrame()
                 }
             }
@@ -292,7 +296,10 @@ class LiveScreenControlService : Service() {
                     status == "SENT"
                 }
             },
-            onInvalidated = { controlExecutor?.cancelPending("display_changed") },
+            onInvalidated = {
+                silentOcr?.invalidate()
+                controlExecutor?.cancelPending("display_changed")
+            },
             onFailure = { mainHandler.post {
                 if (!stopping.get()) failSession("screen_mapping", "Không thể ánh xạ toàn màn hình. Hãy bắt đầu lại phiên.")
             } },
@@ -308,9 +315,28 @@ class LiveScreenControlService : Service() {
             } else null
         }
         capture.missedTap = { controlExecutor?.currentMissedTap() }
+        val ocrScanner = SilentScreenOcr(applicationContext)
+        silentOcr = ocrScanner
         capture.onSent = { frame ->
             inactivity.screenReady(SystemClock.elapsedRealtime())
             controlExecutor?.observe(frame)
+            if (online && !privacyHold && !stopping.get()) {
+                val (dw, dh, _) = ScreenFrameCapture.resolveRealDisplayMetrics(this)
+                val hasNativeUi = runCatching {
+                    NativeUiInspector.hasNativeAccessibilityTargets(owner?.rootInActiveWindow, dw, dh)
+                }.getOrDefault(false)
+                ocrScanner.maybeScanAsync(
+                    frame = frame,
+                    displayVersion = frame.display,
+                    hasNativeUi = hasNativeUi,
+                    copyRawBitmap = capture::copyLatestRawBitmap,
+                ) { targets, contextText ->
+                    if (online && !privacyHold && !stopping.get()) {
+                        val status = bidiClient?.sendSilentContext(contextText)?.name ?: "OFFLINE"
+                        LiveControlTrace.event("silent_ocr sent status=$status targets=${targets.size}")
+                    }
+                }
+            }
         }
         frameCapture = capture
         controlExecutor = LiveScreenControlExecutor(
@@ -321,6 +347,7 @@ class LiveScreenControlService : Service() {
             onActionCompleted = {
                 inactivity.active(SystemClock.elapsedRealtime())
             },
+            ocrTargetsProvider = { x, y, ver -> ocrScanner.nearbyTargetsFor(x, y, ver) },
         )
         inputs = SessionAudio(this, projection,
             onReady = { mainHandler.post {
@@ -329,7 +356,10 @@ class LiveScreenControlService : Service() {
                     failSession("connect", "Không kết nối được Gemini.", it)
                 }
             } },
-            onSpeech = inactivity::heard,
+            onSpeech = { now ->
+                inactivity.heard(now)
+                commandGate.onMicSpeech(now)
+            },
             send = { pcm ->
                 if (online && !stopping.get() && !privacyHold) {
                     val status = bidiClient?.sendAudioChunk(pcm)?.name ?: "OFFLINE"
@@ -361,6 +391,7 @@ class LiveScreenControlService : Service() {
                     if (!permitted() || inputs?.healthy() != true) failSession("mic_unavailable", "Micro không hoạt động.")
                     else runCatching {
                         LiveControlTrace.event("connected model=$selectedModel")
+                        commandGate.onConnected(SystemClock.elapsedRealtime())
                         online = true
                         frameCapture?.start()
                         updateNotification("Đang điều khiển ($selectedModel)")
@@ -373,6 +404,8 @@ class LiveScreenControlService : Service() {
         val disconnected: () -> Unit = {
             stats.summary("disconnected")
             online = false
+            commandGate.reset()
+            silentOcr?.invalidate()
             controlExecutor?.cancelPending("disconnect")
             outputPlayer?.flush()
             mainHandler.postDelayed({
@@ -381,6 +414,7 @@ class LiveScreenControlService : Service() {
         }
         val handleAudio: (ByteArray) -> Unit = { pcm ->
             if (!stopping.get() && online) {
+                commandGate.onModelAudio(SystemClock.elapsedRealtime())
                 stats.output()
                 outputPlayer?.enqueue(pcm)
             }
@@ -390,10 +424,25 @@ class LiveScreenControlService : Service() {
             stats.tool()
             val number = LiveControlTrace.received(name, args, privacyHold)
             val executor = controlExecutor
+            val callNow = SystemClock.elapsedRealtime()
             if (stopping.get() || executor == null) {
                 LiveControlTrace.event("call=$number rejected session_closed")
+            } else if (!commandGate.canExecuteTool(name, args, callNow)) {
+                LiveControlTrace.event("call=$number blocked no_user_command")
+                val blocked = JSONObject()
+                    .put("ok", false)
+                    .put("blocked", "no_user_command")
+                    .put("message", "no_user_command")
+                if (!stopping.get() && online) {
+                    val status = bidiClient?.sendToolResponse(callId, name, blocked)?.name ?: "OFFLINE"
+                    LiveControlTrace.event("call=$number response status=$status result=$blocked")
+                }
             } else {
+                commandGate.onToolDispatched()
                 executor.executeToolCallAsync(number, callId, name, args) { result ->
+                    val allowFollowUp = !result.optBoolean("ok", true) ||
+                        result.optString("visual_change") in setOf("no_change_detected", "no_fresh_frame")
+                    commandGate.onToolFinished(allowFollowUp, SystemClock.elapsedRealtime())
                     if (!stopping.get() && online) {
                         val status = bidiClient?.sendToolResponse(callId, name, result)?.name ?: "OFFLINE"
                         LiveControlTrace.event("call=$number response status=$status result=$result")
@@ -406,6 +455,7 @@ class LiveScreenControlService : Service() {
         }
         val handleInterrupted = {
             stats.summary("interrupted")
+            commandGate.reset()
             controlExecutor?.cancelPending("interrupted")
             outputPlayer?.flush()
             Unit
@@ -431,14 +481,18 @@ class LiveScreenControlService : Service() {
                 override fun onSetupComplete() = ready()
                 override fun onDisconnect() = disconnected()
                 override fun onUserSpeech(text: String) {
-                    inactivity.active(SystemClock.elapsedRealtime())
+                    val now = SystemClock.elapsedRealtime()
+                    inactivity.active(now)
+                    if (text.isNotBlank()) commandGate.onUserSpeech(now)
                     stats.userSpeech(text, privacyHold)
                     frameCapture?.requestImmediateFrame()
                 }
                 override fun onAudio(pcm24kMono: ByteArray) = handleAudio(pcm24kMono)
                 override fun onTranscript(text: String) = stats.modelText(text)
                 override fun onTurnComplete() {
-                    inactivity.active(SystemClock.elapsedRealtime())
+                    val now = SystemClock.elapsedRealtime()
+                    inactivity.active(now)
+                    commandGate.onTurnComplete(now)
                     stats.summary("response_end")
                 }
                 override fun onInterrupted() = handleInterrupted()
@@ -478,6 +532,9 @@ class LiveScreenControlService : Service() {
         runCatching { inputs?.close() }
         inputs = null
         owner = null
+        commandGate.reset()
+        runCatching { silentOcr?.close() }
+        silentOcr = null
         runCatching { controlExecutor?.close() }
         controlExecutor = null
         runCatching { frameCapture?.stop() }
