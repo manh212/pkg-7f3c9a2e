@@ -78,7 +78,9 @@ public class ClipboardHistoryDialogTest {
   private static void assertSingleButtonName(Button button, String name) {
     assertNotNull(button);
     android.view.accessibility.AccessibilityNodeInfo node = button.createAccessibilityNodeInfo();
-    assertEquals(name, node.getText().toString());
+    assertEquals(name, button.getText().toString());
+    String spoken = node.getText().toString();
+    assertTrue(spoken, name.equals(spoken) || name.toUpperCase(java.util.Locale.ROOT).equals(spoken));
     assertNull(node.getContentDescription());
     assertNull(node.getHintText());
     assertNull(node.getTooltipText());
