@@ -3,6 +3,10 @@
     <PreferenceCategory
         android:key="@string/pref_keymap_category_key"
         android:title="@string/keycombo_menu_category_select_keymap">
+        <SwitchPreference
+            android:key="@string/pref_use_external_keyboard_key"
+            android:title="@string/title_pref_use_external_keyboard"
+            android:defaultValue="@bool/pref_use_external_keyboard_default" />
         <ListPreference
             android:key="@string/pref_select_keymap_key"
             android:title="@string/keycombo_menu_select_keymap"

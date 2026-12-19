@@ -15,7 +15,8 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils;
 public final class ExtendedGesturesController {
   private final TalkBackService service;
   private ExtendedTouchBackend backend;
-  private boolean activeExtendedGestures;
+  private boolean activeExtendedThreeFinger;
+  private boolean activeExtendedFourFinger;
   private boolean activeRotation;
   private boolean activeFastDoubleTap;
   private boolean activeEdges;
@@ -29,12 +30,19 @@ public final class ExtendedGesturesController {
     boolean available = active && info != null &&
         (info.flags & AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE) != 0;
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(service);
-    boolean extended = available && ExtendedGestures.isEnabled(prefs);
+    boolean extendedThreeFinger = available && ExtendedGestures.isThreeFingerEnabled(prefs);
+    boolean extendedFourFinger = available && ExtendedGestures.isFourFingerEnabled(prefs);
     boolean rotation = available && TwoFingerRotationSettings.isEnabled(prefs);
     boolean fastDoubleTap = available && LatencyExperiments.Feature.FAST_DOUBLE_TAP.enabled();
     boolean edges = available && !edgesFailed && EdgeGesture.hasAssignments(service, prefs);
-    if (!extended && !rotation && !fastDoubleTap && !edges) { stop(); return; }
-    if (backend != null && extended == activeExtendedGestures && rotation == activeRotation
+    if (!extendedThreeFinger && !extendedFourFinger && !rotation && !fastDoubleTap && !edges) {
+      stop();
+      return;
+    }
+    if (backend != null
+        && extendedThreeFinger == activeExtendedThreeFinger
+        && extendedFourFinger == activeExtendedFourFinger
+        && rotation == activeRotation
         && fastDoubleTap == activeFastDoubleTap) {
       if (activeEdges != edges) {
         backend.updateEdgeGestures(edges);
@@ -44,11 +52,13 @@ public final class ExtendedGesturesController {
     }
     stop();
     try {
-      activeExtendedGestures = extended;
+      activeExtendedThreeFinger = extendedThreeFinger;
+      activeExtendedFourFinger = extendedFourFinger;
       activeRotation = rotation;
       activeFastDoubleTap = fastDoubleTap;
       activeEdges = edges;
-      backend = new ExtendedTouchBackend(service, this::failed, rotation, extended, fastDoubleTap);
+      backend = new ExtendedTouchBackend(
+          service, this::failed, rotation, extendedThreeFinger, extendedFourFinger, fastDoubleTap);
       backend.updateEdgeGestures(edges);
       backend.start();
     } catch (RuntimeException error) {
@@ -79,7 +89,8 @@ public final class ExtendedGesturesController {
       backend.stop();
       backend = null;
     }
-    activeExtendedGestures = false;
+    activeExtendedThreeFinger = false;
+    activeExtendedFourFinger = false;
     activeRotation = false;
     activeFastDoubleTap = false;
     activeEdges = false;
@@ -111,7 +122,8 @@ public final class ExtendedGesturesController {
       return;
     }
     SharedPreferencesUtils.getSharedPreferences(service).edit()
-        .putBoolean(ExtendedGestures.ENABLED, false)
+        .putBoolean(ExtendedGestures.ENABLED_THREE_FINGER, false)
+        .putBoolean(ExtendedGestures.ENABLED_FOUR_FINGER, false)
         .putBoolean(TwoFingerRotationSettings.ENABLED, false)
         .apply();
     Toast.makeText(service, rotationFailed ? R.string.two_finger_rotation_failed :

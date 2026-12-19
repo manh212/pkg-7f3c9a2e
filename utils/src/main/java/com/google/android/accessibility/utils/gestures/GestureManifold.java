@@ -229,7 +229,7 @@ public class GestureManifold implements GestureMatcher.StateChangeListener {
       singlePointerMoveMatchers.clear();
       for (GestureMatcher matcher : gestures) {
         if (matcher.getState() != GestureMatcher.STATE_GESTURE_CANCELED
-            && !(matcher instanceof TwoFingerDirectionalGesture)) {
+            && !(matcher instanceof MultiFingerDirectionalGesture)) {
           singlePointerMoveMatchers.add(matcher);
         }
       }
@@ -267,7 +267,7 @@ public class GestureManifold implements GestureMatcher.StateChangeListener {
       }
     }
     for (GestureMatcher matcher : gestures) {
-      if (action == MotionEvent.ACTION_MOVE && matcher instanceof TwoFingerDirectionalGesture) {
+      if (action == MotionEvent.ACTION_MOVE && matcher instanceof MultiFingerDirectionalGesture) {
         continue;
       }
       if (action == MotionEvent.ACTION_UP && isSimpleSwipe(matcher.getGestureId())) {

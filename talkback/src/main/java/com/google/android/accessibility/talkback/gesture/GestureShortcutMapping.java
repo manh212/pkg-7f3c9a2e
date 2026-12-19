@@ -208,18 +208,30 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
         MULTI_FINGER,
         R.string.pref_shortcut_1finger_2tap_hold_key,
         R.string.pref_shortcut_1finger_2tap_hold_default),
-    EXTENDED_UP_DOWN(10001, MULTI_FINGER, R.string.pref_extended_gesture_up_down_key, R.string.shortcut_value_unassigned),
-    EXTENDED_DOWN_UP(10002, MULTI_FINGER, R.string.pref_extended_gesture_down_up_key, R.string.shortcut_value_unassigned),
-    EXTENDED_LEFT_RIGHT(10003, MULTI_FINGER, R.string.pref_extended_gesture_left_right_key, R.string.shortcut_value_unassigned),
-    EXTENDED_RIGHT_LEFT(10004, MULTI_FINGER, R.string.pref_extended_gesture_right_left_key, R.string.shortcut_value_unassigned),
-    EXTENDED_UP_LEFT(10005, MULTI_FINGER, R.string.pref_extended_gesture_up_left_key, R.string.shortcut_value_unassigned),
-    EXTENDED_UP_RIGHT(10006, MULTI_FINGER, R.string.pref_extended_gesture_up_right_key, R.string.shortcut_value_unassigned),
-    EXTENDED_DOWN_LEFT(10007, MULTI_FINGER, R.string.pref_extended_gesture_down_left_key, R.string.shortcut_value_unassigned),
-    EXTENDED_DOWN_RIGHT(10008, MULTI_FINGER, R.string.pref_extended_gesture_down_right_key, R.string.shortcut_value_unassigned),
-    EXTENDED_LEFT_UP(10009, MULTI_FINGER, R.string.pref_extended_gesture_left_up_key, R.string.shortcut_value_unassigned),
-    EXTENDED_LEFT_DOWN(10010, MULTI_FINGER, R.string.pref_extended_gesture_left_down_key, R.string.shortcut_value_unassigned),
-    EXTENDED_RIGHT_UP(10011, MULTI_FINGER, R.string.pref_extended_gesture_right_up_key, R.string.shortcut_value_unassigned),
-    EXTENDED_RIGHT_DOWN(10012, MULTI_FINGER, R.string.pref_extended_gesture_right_down_key, R.string.shortcut_value_unassigned),
+    EXTENDED_3F_UP_DOWN(10101, MULTI_FINGER, R.string.pref_extended_3finger_up_down_key, R.string.shortcut_value_unassigned),
+    EXTENDED_3F_DOWN_UP(10102, MULTI_FINGER, R.string.pref_extended_3finger_down_up_key, R.string.shortcut_value_unassigned),
+    EXTENDED_3F_LEFT_RIGHT(10103, MULTI_FINGER, R.string.pref_extended_3finger_left_right_key, R.string.shortcut_value_unassigned),
+    EXTENDED_3F_RIGHT_LEFT(10104, MULTI_FINGER, R.string.pref_extended_3finger_right_left_key, R.string.shortcut_value_unassigned),
+    EXTENDED_3F_UP_LEFT(10105, MULTI_FINGER, R.string.pref_extended_3finger_up_left_key, R.string.shortcut_value_unassigned),
+    EXTENDED_3F_UP_RIGHT(10106, MULTI_FINGER, R.string.pref_extended_3finger_up_right_key, R.string.shortcut_value_unassigned),
+    EXTENDED_3F_DOWN_LEFT(10107, MULTI_FINGER, R.string.pref_extended_3finger_down_left_key, R.string.shortcut_value_unassigned),
+    EXTENDED_3F_DOWN_RIGHT(10108, MULTI_FINGER, R.string.pref_extended_3finger_down_right_key, R.string.shortcut_value_unassigned),
+    EXTENDED_3F_LEFT_UP(10109, MULTI_FINGER, R.string.pref_extended_3finger_left_up_key, R.string.shortcut_value_unassigned),
+    EXTENDED_3F_LEFT_DOWN(10110, MULTI_FINGER, R.string.pref_extended_3finger_left_down_key, R.string.shortcut_value_unassigned),
+    EXTENDED_3F_RIGHT_UP(10111, MULTI_FINGER, R.string.pref_extended_3finger_right_up_key, R.string.shortcut_value_unassigned),
+    EXTENDED_3F_RIGHT_DOWN(10112, MULTI_FINGER, R.string.pref_extended_3finger_right_down_key, R.string.shortcut_value_unassigned),
+    EXTENDED_4F_UP_DOWN(10201, MULTI_FINGER, R.string.pref_extended_4finger_up_down_key, R.string.shortcut_value_unassigned),
+    EXTENDED_4F_DOWN_UP(10202, MULTI_FINGER, R.string.pref_extended_4finger_down_up_key, R.string.shortcut_value_unassigned),
+    EXTENDED_4F_LEFT_RIGHT(10203, MULTI_FINGER, R.string.pref_extended_4finger_left_right_key, R.string.shortcut_value_unassigned),
+    EXTENDED_4F_RIGHT_LEFT(10204, MULTI_FINGER, R.string.pref_extended_4finger_right_left_key, R.string.shortcut_value_unassigned),
+    EXTENDED_4F_UP_LEFT(10205, MULTI_FINGER, R.string.pref_extended_4finger_up_left_key, R.string.shortcut_value_unassigned),
+    EXTENDED_4F_UP_RIGHT(10206, MULTI_FINGER, R.string.pref_extended_4finger_up_right_key, R.string.shortcut_value_unassigned),
+    EXTENDED_4F_DOWN_LEFT(10207, MULTI_FINGER, R.string.pref_extended_4finger_down_left_key, R.string.shortcut_value_unassigned),
+    EXTENDED_4F_DOWN_RIGHT(10208, MULTI_FINGER, R.string.pref_extended_4finger_down_right_key, R.string.shortcut_value_unassigned),
+    EXTENDED_4F_LEFT_UP(10209, MULTI_FINGER, R.string.pref_extended_4finger_left_up_key, R.string.shortcut_value_unassigned),
+    EXTENDED_4F_LEFT_DOWN(10210, MULTI_FINGER, R.string.pref_extended_4finger_left_down_key, R.string.shortcut_value_unassigned),
+    EXTENDED_4F_RIGHT_UP(10211, MULTI_FINGER, R.string.pref_extended_4finger_right_up_key, R.string.shortcut_value_unassigned),
+    EXTENDED_4F_RIGHT_DOWN(10212, MULTI_FINGER, R.string.pref_extended_4finger_right_down_key, R.string.shortcut_value_unassigned),
     ROTATION_CLOCKWISE(ROTATE_CLOCKWISE, MULTI_FINGER, R.string.pref_shortcut_2finger_rotate_clockwise_key, R.string.shortcut_value_select_next_setting),
     ROTATION_COUNTERCLOCKWISE(ROTATE_COUNTERCLOCKWISE, MULTI_FINGER, R.string.pref_shortcut_2finger_rotate_counterclockwise_key, R.string.shortcut_value_select_previous_setting),
     TWO_FINGER_PINCH_IN(PINCH_IN, MULTI_FINGER, R.string.pref_shortcut_2finger_pinch_key, R.string.shortcut_value_unassigned),
@@ -1131,7 +1143,7 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
         if ((gesture.gestureId == ROTATE_CLOCKWISE || gesture.gestureId == ROTATE_COUNTERCLOCKWISE)
             && !prefs.getBoolean(context.getString(R.string.pref_two_finger_rotation_key), true)) continue;
         if (com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.contains(gesture.gestureId)
-            && !com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.isEnabled(prefs)) {
+            && !com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.isEnabledForId(prefs, gesture.gestureId)) {
           continue;
         }
         // For some gestures, we have different behavior if the device is RTL. Skip the value of

@@ -998,7 +998,8 @@
     <!-- Label for the group of two finger gestures. [CHAR_LIMIT=60] -->
     <string name="two_finger_gestures_title">2 fingers</string>
     <!-- Label for the group of two finger two-stroke gestures. [CHAR_LIMIT=60] -->
-    <string name="two_finger_extended_gestures_title">2 fingers, two-stroke</string>
+    <string name="three_finger_extended_gestures_title">3 fingers, two-stroke</string>
+    <string name="four_finger_extended_gestures_title">4 fingers, two-stroke</string>
     <!-- Label for the group of three finger gestures. [CHAR_LIMIT=63] -->
     <string name="three_finger_gestures_title">3 fingers</string>
     <!-- Label for the group of four finger gestures. [CHAR_LIMIT=60] -->
@@ -4712,4 +4713,5 @@
   <string name="dictation_zipformer_download_failed">Could not download the offline voice input model. Check your connection and try again.</string>
   <string name="title_pref_audio_ducking_percent">Background volume level when ducking</string>
   <string name="summary_audio_ducking_accessibility_stream_only">Only available when speech uses the Accessibility volume stream</string>
+  <string name="title_pref_use_external_keyboard">Use external keyboard</string>
 </resources>

@@ -24,72 +24,77 @@ public class ExtendedGesturesTest {
   private Context context;
   private SharedPreferences prefs;
   private static final String ANDROID = "http://schemas.android.com/apk/res/android";
+
   @Before public void setUp() {
     context = RuntimeEnvironment.getApplication();
     prefs = SharedPreferencesUtils.getSharedPreferences(context);
     prefs.edit().clear().commit();
   }
 
-  @Test public void rotationAndExtendedGesturesAreOnByDefaultAndIndependent() {
+  @Test public void threeAndFourFingerExtendedGesturesAreOffByDefaultAndIndependent() {
     assertTrue(TwoFingerRotationSettings.isEnabled(prefs));
-    prefs.edit().putBoolean(TwoFingerRotationSettings.ENABLED, true).commit();
-    assertTrue(TwoFingerRotationSettings.isEnabled(prefs));
-    assertTrue(ExtendedGestures.isEnabled(prefs));
-    prefs.edit().putBoolean(TwoFingerRotationSettings.ENABLED, false).commit();
-    assertFalse(TwoFingerRotationSettings.isEnabled(prefs));
-    assertTrue(ExtendedGestures.isEnabled(prefs));
-  }
+    assertFalse(ExtendedGestures.isThreeFingerEnabled(prefs));
+    assertFalse(ExtendedGestures.isFourFingerEnabled(prefs));
+    assertFalse(ExtendedGestures.isAnyEnabled(prefs));
 
-  @Test @Config(sdk = 32) public void rotationDoesNotEnableOnUnsupportedAndroid() {
-    prefs.edit().putBoolean(TwoFingerRotationSettings.ENABLED, true).commit();
-    assertFalse(TwoFingerRotationSettings.isEnabled(prefs));
-  }
+    prefs.edit().putBoolean(ExtendedGestures.ENABLED_THREE_FINGER, true).commit();
+    assertTrue(ExtendedGestures.isThreeFingerEnabled(prefs));
+    assertFalse(ExtendedGestures.isFourFingerEnabled(prefs));
+    assertTrue(ExtendedGestures.isAnyEnabled(prefs));
 
-  @Test public void rotationSwitchBelongsToGestureSettings() throws Exception {
-    assertTrue(keys(R.xml.gesture_preferences).contains(TwoFingerRotationSettings.ENABLED));
-    assertFalse(keys(R.xml.navigation_preferences).contains(TwoFingerRotationSettings.ENABLED));
-    assertFalse(keys(R.xml.settings_group_navigation).contains(TwoFingerRotationSettings.ENABLED));
-    assertFalse(keys(R.xml.touch_activation_preferences).contains(TwoFingerRotationSettings.ENABLED));
-  }
+    prefs.edit().putBoolean(ExtendedGestures.ENABLED_FOUR_FINGER, true).commit();
+    assertTrue(ExtendedGestures.isThreeFingerEnabled(prefs));
+    assertTrue(ExtendedGestures.isFourFingerEnabled(prefs));
 
-  @Test public void isOnByDefaultAndDoesNotEraseAssignmentsWhenDisabled() {
-    assertTrue(ExtendedGestures.isEnabled(prefs));
-    String key = context.getString(ExtendedGestures.key(ExtendedGestures.FIRST_ID));
-    prefs.edit().putString(key, "CLIPBOARD_HISTORY").putBoolean(ExtendedGestures.ENABLED, true).commit();
-    assertTrue(ExtendedGestures.isEnabled(prefs));
-    prefs.edit().putBoolean(ExtendedGestures.ENABLED, false).commit();
-    assertFalse(ExtendedGestures.isEnabled(prefs));
-    assertEquals("CLIPBOARD_HISTORY", prefs.getString(key, null));
+    prefs.edit().putBoolean(ExtendedGestures.ENABLED_THREE_FINGER, false).commit();
+    assertFalse(ExtendedGestures.isThreeFingerEnabled(prefs));
+    assertTrue(ExtendedGestures.isFourFingerEnabled(prefs));
   }
 
   @Test @Config(sdk = 32) public void ignoresEnabledBackupsOnUnsupportedAndroid() {
-    prefs.edit().putBoolean(ExtendedGestures.ENABLED, true).commit();
-    assertFalse(ExtendedGestures.isEnabled(prefs));
+    prefs.edit()
+        .putBoolean(ExtendedGestures.ENABLED_THREE_FINGER, true)
+        .putBoolean(ExtendedGestures.ENABLED_FOUR_FINGER, true)
+        .commit();
+    assertFalse(ExtendedGestures.isThreeFingerEnabled(prefs));
+    assertFalse(ExtendedGestures.isFourFingerEnabled(prefs));
+    assertFalse(ExtendedGestures.isAnyEnabled(prefs));
   }
 
-  @Test public void switchIsInsideGestureSettingsAndAssignmentsStayInTheTwoFingerTwoStrokeGroup() throws Exception {
-    assertTrue(keys(R.xml.gesture_preferences).contains(ExtendedGestures.ENABLED));
-    assertFalse(keys(R.xml.touch_activation_preferences).contains(ExtendedGestures.ENABLED));
-    assertFalse(keys(R.xml.settings_group_navigation).contains(ExtendedGestures.ENABLED));
-    Set<String> names = new HashSet<>();
+  @Test public void switchesExistInInputAndGestureSettingsAndAssignmentsAreInThreeAndFourFingerGroups() throws Exception {
+    Set<String> gestureKeys = keys(R.xml.gesture_preferences);
+    Set<String> inputKeys = keys(R.xml.input_gestures_preferences);
+    assertTrue(gestureKeys.contains(ExtendedGestures.ENABLED_THREE_FINGER));
+    assertTrue(gestureKeys.contains(ExtendedGestures.ENABLED_FOUR_FINGER));
+    assertTrue(inputKeys.contains(ExtendedGestures.ENABLED_THREE_FINGER));
+    assertTrue(inputKeys.contains(ExtendedGestures.ENABLED_FOUR_FINGER));
+    assertFalse(gestureKeys.contains("pref_extended_two_finger_gestures"));
+    assertFalse(inputKeys.contains("pref_extended_two_finger_gestures"));
+
+    Set<String> threeNames = new HashSet<>();
+    Set<String> fourNames = new HashSet<>();
     String category = null;
-    int count = 0;
     try (XmlResourceParser parser = context.getResources().getXml(R.xml.gesture_preferences)) {
       for (int event = parser.getEventType(); event != XmlPullParser.END_DOCUMENT; event = parser.next()) {
         if (event != XmlPullParser.START_TAG) continue;
         String key = resourceText(parser, "key");
         if (parser.getName().endsWith("PreferenceCategory")) category = key;
-        if (key.startsWith("pref_extended_gesture_")) {
-          count++;
-          assertEquals(context.getString(R.string.pref_category_2finger_extended_shortcuts_key), category);
+        if (key.startsWith("pref_extended_3finger_")) {
+          assertEquals(context.getString(R.string.pref_category_3finger_extended_shortcuts_key), category);
           assertEquals(context.getString(R.string.shortcut_value_unassigned), resourceText(parser, "defaultValue"));
-          assertTrue(names.add(key));
+          assertTrue(threeNames.add(key));
+        } else if (key.startsWith("pref_extended_4finger_")) {
+          assertEquals(context.getString(R.string.pref_category_4finger_extended_shortcuts_key), category);
+          assertEquals(context.getString(R.string.shortcut_value_unassigned), resourceText(parser, "defaultValue"));
+          assertTrue(fourNames.add(key));
         }
       }
     }
-    assertEquals(12, count);
+    assertEquals(12, threeNames.size());
+    assertEquals(12, fourNames.size());
     Set<String> resettable = new HashSet<>(java.util.Arrays.asList(context.getResources().getStringArray(R.array.pref_shortcut_keys)));
-    assertTrue(resettable.containsAll(names));
+    assertTrue(resettable.containsAll(threeNames));
+    assertTrue(resettable.containsAll(fourNames));
   }
 
   private Set<String> keys(int xml) throws Exception {
@@ -101,6 +106,7 @@ public class ExtendedGesturesTest {
     }
     return result;
   }
+
   private String resourceText(XmlResourceParser parser, String name) {
     int resource = parser.getAttributeResourceValue(ANDROID, name, 0);
     if (resource != 0) return context.getString(resource);

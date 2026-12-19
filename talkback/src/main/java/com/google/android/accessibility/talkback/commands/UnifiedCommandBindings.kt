@@ -18,6 +18,9 @@ package com.google.android.accessibility.talkback.commands
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.provider.Settings
+import com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegration
+import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.gesture.AppGestures
 import com.google.android.accessibility.talkback.gesture.CustomMenus
@@ -230,6 +233,138 @@ object UnifiedCommandBindings {
   @JvmStatic
   fun pinnedMeridianMenuCommands(prefs: SharedPreferences): Set<String> =
     prefs.getStringSet(PREF_PINNED_MERIDIAN_MENU_COMMANDS, emptySet()).orEmpty()
+
+  private val REMOVED_DUPLICATE_COMMANDS: Set<String> =
+    setOf(
+      "SYSTEM_NOTIFICATIONS",
+      "SYSTEM_QUICK_SETTINGS",
+      "COPY_MORE",
+      LauncherCommandActions.Action.SYSTEM_ACCESSIBILITY_SHORTCUT.value,
+      LauncherCommandActions.Action.LATEST_ACTIVE_NOTIFICATION.value,
+      LauncherCommandActions.Action.TOGGLE_RING_VIBRATE.value,
+      LauncherCommandActions.Action.DOLBY_ATMOS.value,
+      LauncherCommandActions.Action.QUICK_SHARE.value,
+      LauncherCommandActions.Action.COPY_QUICK_SETTINGS_TILES.value,
+      "MENU_ACTION:recognize_screen_menu",
+      "MENU_ACTION:screen_recognition_app_menu",
+    )
+
+  private val EXTRA_KEYBOARD_ONLY_COMMANDS: Set<String> =
+    setOf(
+      "TOGGLE_ARROW_KEY_NAV",
+      "MENU_ACTION:keyboard_echo_physical_menu",
+      "MENU_ACTION:show_keyboard_shortcuts",
+    )
+
+  private val LAUNCHER_ONLY_COMMANDS: Set<String> =
+    setOf(
+      LauncherCommandActions.Action.OPEN_DRAWER.value,
+      LauncherCommandActions.Action.OPEN_LAUNCHER_SETTINGS.value,
+    )
+
+  fun isExternalKeyboardEnabled(context: Context, prefs: SharedPreferences): Boolean =
+    prefs.getBoolean(
+      context.getString(R.string.pref_use_external_keyboard_key),
+      context.resources.getBoolean(R.bool.pref_use_external_keyboard_default),
+    )
+
+  fun isDeveloperCommandsEnabled(context: Context, prefs: SharedPreferences): Boolean =
+    prefs.getBoolean(context.getString(R.string.pref_tree_debug_key), false)
+
+  fun isBrailleKeyboardEnabled(context: Context): Boolean =
+    try {
+      val enabled =
+        Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_INPUT_METHODS)
+      !enabled.isNullOrEmpty() && enabled.contains("braille", ignoreCase = true)
+    } catch (_: Throwable) {
+      false
+    }
+
+  fun isMeridianLauncherEnabled(context: Context): Boolean =
+    PluginManager.isInstalled(context, MeridianLauncherIntegration.PLUGIN_ID)
+
+  fun isExtendedThreeFingerGesturesEnabled(prefs: SharedPreferences): Boolean =
+    com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.isThreeFingerEnabled(prefs)
+
+  fun isExtendedFourFingerGesturesEnabled(prefs: SharedPreferences): Boolean =
+    com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.isFourFingerEnabled(prefs)
+
+  fun isExtendedThreeFingerSlotKey(key: String): Boolean =
+    stripGestureSetSuffix(key).startsWith("pref_extended_3finger_")
+
+  fun isExtendedFourFingerSlotKey(key: String): Boolean =
+    stripGestureSetSuffix(key).startsWith("pref_extended_4finger_")
+
+  fun filterAvailableTouchSlots(
+    context: Context,
+    prefs: SharedPreferences,
+    allGestureSlots: List<CommandBindings.GestureSlot>,
+  ): List<CommandBindings.GestureSlot> {
+    val threeExtended = isExtendedThreeFingerGesturesEnabled(prefs)
+    val fourExtended = isExtendedFourFingerGesturesEnabled(prefs)
+    return allGestureSlots.filter {
+      !isBackTapKey(context, it.key) &&
+        !isFingerprintKey(context, it.key) &&
+        (threeExtended || !isExtendedThreeFingerSlotKey(it.key)) &&
+        (fourExtended || !isExtendedFourFingerSlotKey(it.key))
+    }
+  }
+
+  fun groupEdgeGesturesForFilter(
+    context: Context,
+    fingers: Int,
+    swipesOnly: Boolean? = null,
+  ): List<SlotGroup<EdgeGesture>> {
+    val items =
+      EdgeGesture.values().filter {
+        it.fingers == fingers &&
+          when (swipesOnly) {
+            true -> it.isSwipe
+            false -> it.isTap
+            null -> true
+          }
+      }
+    return EdgeGesture.Edge.values().mapNotNull { edge ->
+      val sideItems = items.filter { it.edge == edge }
+      if (sideItems.isEmpty()) null
+      else {
+        val edgeName = context.getString(edge.title)
+        val title =
+          when (swipesOnly) {
+            true -> context.getString(R.string.commands_edge_group_swipe_fmt, edgeName)
+            false -> context.getString(R.string.commands_edge_group_tap_fmt, edgeName)
+            null -> edgeName
+          }
+        SlotGroup(title, sideItems)
+      }
+    }
+  }
+
+  fun filterVisibleCategories(
+    context: Context,
+    prefs: SharedPreferences,
+    rawCategories: List<Commands.Category>,
+  ): List<Commands.Category> {
+    val keyboardOn = isExternalKeyboardEnabled(context, prefs)
+    val devOn = isDeveloperCommandsEnabled(context, prefs)
+    val brailleOn = isBrailleKeyboardEnabled(context)
+    val launcherOn = isMeridianLauncherEnabled(context)
+    return rawCategories.mapNotNull { cat ->
+      if (!devOn && cat.titleRes == R.string.title_pref_category_developer_settings) return@mapNotNull null
+      if (!brailleOn && cat.titleRes == R.string.commands_category_braille_keyboard) return@mapNotNull null
+      val filtered =
+        cat.commands.filter { cmd ->
+          if (cmd.value in REMOVED_DUPLICATE_COMMANDS) return@filter false
+          if (!keyboardOn && (cmd.value.startsWith(Commands.KEYBOARD_PREFIX) || cmd.value in EXTRA_KEYBOARD_ONLY_COMMANDS)) {
+            return@filter false
+          }
+          if (!launcherOn && cmd.value in LAUNCHER_ONLY_COMMANDS) return@filter false
+          true
+        }
+      if (filtered.isEmpty()) null
+      else Commands.Category(cat.titleRes, filtered, cat.titleText, cat.id)
+    }
+  }
 
   fun isInMeridianMenu(context: Context, prefs: SharedPreferences, commandValue: String): Boolean {
     val builtin = findBuiltinMenuMapping(context, commandValue)

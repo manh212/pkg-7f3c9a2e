@@ -98,7 +98,8 @@
   <string name="reset_gesture_settings_title">Đặt lại cài đặt cử chỉ</string>
   <string name="one_finger_gestures_title">1 ngón tay</string>
   <string name="two_finger_gestures_title">2 ngón tay</string>
-  <string name="two_finger_extended_gestures_title">2 ngón tay hai nét</string>
+  <string name="three_finger_extended_gestures_title">3 ngón tay hai nét</string>
+  <string name="four_finger_extended_gestures_title">4 ngón tay hai nét</string>
   <string name="three_finger_gestures_title">3 ngón tay</string>
   <string name="four_finger_gestures_title">4 ngón tay</string>
   <string name="pref_verbosity_preset_title">Chọn một giá trị đặt trước</string>
@@ -1963,4 +1964,5 @@
   <string name="audio_profile_probe_first_notice">Đang đo các cấu hình âm thanh có sẵn, vui lòng mở lại sau giây lát.</string>
   <string name="title_pref_audio_ducking_percent">Mức âm lượng nền khi giảm</string>
   <string name="summary_audio_ducking_accessibility_stream_only">Chỉ khả dụng khi giọng đọc dùng kênh Trợ năng</string>
+  <string name="title_pref_use_external_keyboard">Sử dụng bàn phím ngoài</string>
 </resources>

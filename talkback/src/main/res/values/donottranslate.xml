@@ -453,7 +453,8 @@
     <string name="pref_reset_gesture_settings_key">pref_reset_gesture_settings</string>
     <string name="pref_category_1finger_shortcuts_key" translatable="false">pref_category_1finger_shortcuts</string>
     <string name="pref_category_2finger_shortcuts_key" translatable="false">pref_category_2finger_shortcuts</string>
-    <string name="pref_category_2finger_extended_shortcuts_key" translatable="false">pref_category_2finger_extended_shortcuts</string>
+    <string name="pref_category_3finger_extended_shortcuts_key" translatable="false">pref_category_3finger_extended_shortcuts</string>
+    <string name="pref_category_4finger_extended_shortcuts_key" translatable="false">pref_category_4finger_extended_shortcuts</string>
     <string name="pref_category_3finger_shortcuts_key" translatable="false">pref_category_3finger_shortcuts</string>
     <string name="pref_category_4finger_shortcuts_key" translatable="false">pref_category_4finger_shortcuts</string>
     <string name="pref_category_fingerprint_touch_shortcuts_key">pref_category_fingerprint_touch_shortcuts_key</string>
@@ -765,18 +766,30 @@
       <item>@string/pref_shortcut_fingerprint_down_key</item>
       <item>@string/pref_shortcut_fingerprint_left_key</item>
       <item>@string/pref_shortcut_fingerprint_right_key</item>
-      <item>@string/pref_extended_gesture_up_down_key</item>
-      <item>@string/pref_extended_gesture_down_up_key</item>
-      <item>@string/pref_extended_gesture_left_right_key</item>
-      <item>@string/pref_extended_gesture_right_left_key</item>
-      <item>@string/pref_extended_gesture_up_left_key</item>
-      <item>@string/pref_extended_gesture_up_right_key</item>
-      <item>@string/pref_extended_gesture_down_left_key</item>
-      <item>@string/pref_extended_gesture_down_right_key</item>
-      <item>@string/pref_extended_gesture_left_up_key</item>
-      <item>@string/pref_extended_gesture_left_down_key</item>
-      <item>@string/pref_extended_gesture_right_up_key</item>
-      <item>@string/pref_extended_gesture_right_down_key</item>
+      <item>@string/pref_extended_3finger_up_down_key</item>
+      <item>@string/pref_extended_3finger_down_up_key</item>
+      <item>@string/pref_extended_3finger_left_right_key</item>
+      <item>@string/pref_extended_3finger_right_left_key</item>
+      <item>@string/pref_extended_3finger_up_left_key</item>
+      <item>@string/pref_extended_3finger_up_right_key</item>
+      <item>@string/pref_extended_3finger_down_left_key</item>
+      <item>@string/pref_extended_3finger_down_right_key</item>
+      <item>@string/pref_extended_3finger_left_up_key</item>
+      <item>@string/pref_extended_3finger_left_down_key</item>
+      <item>@string/pref_extended_3finger_right_up_key</item>
+      <item>@string/pref_extended_3finger_right_down_key</item>
+      <item>@string/pref_extended_4finger_up_down_key</item>
+      <item>@string/pref_extended_4finger_down_up_key</item>
+      <item>@string/pref_extended_4finger_left_right_key</item>
+      <item>@string/pref_extended_4finger_right_left_key</item>
+      <item>@string/pref_extended_4finger_up_left_key</item>
+      <item>@string/pref_extended_4finger_up_right_key</item>
+      <item>@string/pref_extended_4finger_down_left_key</item>
+      <item>@string/pref_extended_4finger_down_right_key</item>
+      <item>@string/pref_extended_4finger_left_up_key</item>
+      <item>@string/pref_extended_4finger_left_down_key</item>
+      <item>@string/pref_extended_4finger_right_up_key</item>
+      <item>@string/pref_extended_4finger_right_down_key</item>
       <item>@string/pref_shortcut_2finger_pinch_key</item>
       <item>@string/pref_shortcut_2finger_spread_key</item>
       <item>@string/pref_shortcut_back_tap_double_key</item>
@@ -2062,4 +2075,6 @@
     <string name="shortcut_value_next_engine_voice" translatable="false">NEXT_ENGINE_VOICE</string>
     <string name="shortcut_value_previous_engine_voice" translatable="false">PREVIOUS_ENGINE_VOICE</string>
     <string name="ocr_offline_downloading" translatable="false">Đang tải mô hình nhận dạng chữ. Hãy thử lại khi tải xong.</string>
+    <string name="pref_use_external_keyboard_key" translatable="false">pref_use_external_keyboard_key</string>
+    <bool name="pref_use_external_keyboard_default">false</bool>
 </resources>

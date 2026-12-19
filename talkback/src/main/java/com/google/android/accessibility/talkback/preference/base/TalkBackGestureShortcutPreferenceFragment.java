@@ -213,21 +213,45 @@ public class TalkBackGestureShortcutPreferenceFragment extends TalkbackBaseFragm
   private void updateExtendedGestureVisibility() {
     boolean gestureSetEnabled = GestureShortcutMapping.isGestureSetEnabled(requireContext(), prefs,
         R.string.pref_multiple_gesture_set_key, R.bool.pref_multiple_gesture_set_default);
-    for (int id = com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.FIRST_ID;
-        id <= com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.LAST_ID; id++) {
+    int gestureSet = gestureSetEnabled
+        ? SharedPreferencesUtils.getIntFromStringPref(prefs, getResources(),
+            R.string.pref_gesture_set_key, R.string.pref_gesture_set_value_default)
+        : 0;
+    boolean threeEnabled = ExtendedGestures.isThreeFingerEnabled(prefs);
+    boolean fourEnabled = ExtendedGestures.isFourFingerEnabled(prefs);
+
+    Preference threeCat = findPreference(getString(R.string.pref_category_3finger_extended_shortcuts_key));
+    if (threeCat != null) {
+      threeCat.setVisible(threeEnabled);
+    }
+    for (int id = ExtendedGestures.FIRST_THREE_FINGER_ID;
+        id <= ExtendedGestures.LAST_THREE_FINGER_ID; id++) {
       String key = GestureShortcutMapping.getPrefKeyWithGestureSet(
-          getString(com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.key(id)),
-          gestureSetEnabled ? SharedPreferencesUtils.getIntFromStringPref(prefs, getResources(),
-              R.string.pref_gesture_set_key, R.string.pref_gesture_set_value_default) : 0);
+          getString(ExtendedGestures.key(id)), gestureSet);
       Preference extended = findPreference(key);
       if (extended != null) {
-        extended.setVisible(com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.isEnabled(prefs));
+        extended.setVisible(threeEnabled);
+      }
+    }
+
+    Preference fourCat = findPreference(getString(R.string.pref_category_4finger_extended_shortcuts_key));
+    if (fourCat != null) {
+      fourCat.setVisible(fourEnabled);
+    }
+    for (int id = ExtendedGestures.FIRST_FOUR_FINGER_ID;
+        id <= ExtendedGestures.LAST_FOUR_FINGER_ID; id++) {
+      String key = GestureShortcutMapping.getPrefKeyWithGestureSet(
+          getString(ExtendedGestures.key(id)), gestureSet);
+      Preference extended = findPreference(key);
+      if (extended != null) {
+        extended.setVisible(fourEnabled);
       }
     }
   }
 
   private void updateTwoFingerSwitches() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+    boolean supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU;
+    if (!supported) {
       Preference rotation =
           findPreference(getString(R.string.pref_two_finger_rotation_key));
       if (rotation != null) {
@@ -235,11 +259,14 @@ public class TalkBackGestureShortcutPreferenceFragment extends TalkbackBaseFragm
         rotation.setSummary(R.string.extended_gestures_unsupported);
       }
     }
-    Preference extended = findPreference(ExtendedGestures.ENABLED);
-    if (extended != null) {
-      extended.setEnabled(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU);
-      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        extended.setSummary(R.string.extended_gestures_unsupported);
+    for (String prefKey : new String[] {
+        ExtendedGestures.ENABLED_THREE_FINGER, ExtendedGestures.ENABLED_FOUR_FINGER}) {
+      Preference extended = findPreference(prefKey);
+      if (extended != null) {
+        extended.setEnabled(supported);
+        if (!supported) {
+          extended.setSummary(R.string.extended_gestures_unsupported);
+        }
       }
     }
   }
@@ -311,7 +338,7 @@ public class TalkBackGestureShortcutPreferenceFragment extends TalkbackBaseFragm
           updatePreferenceKey(Integer.parseInt(newValueString));
         } else if (key == null || TextUtils.equals(key, ReverseSwipeSettings.KEY)) {
           updateSwipeTitles(getPreferenceScreen());
-        } else if (TextUtils.equals(key, ExtendedGestures.ENABLED)) {
+        } else if (ExtendedGestures.isPreferenceKey(key)) {
           updateExtendedGestureVisibility();
         }
       };

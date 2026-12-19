@@ -106,12 +106,18 @@ class CommandBindingsTest {
       })
       assertTrue(groups[index].items.all { it.fingerCount == index + 1 })
     }
-    val extended = slots.filter {
+    val extended3 = slots.filter {
       UnifiedCommandBindings.stripGestureSetSuffix(it.key) ==
-        activity.getString(R.string.pref_extended_gesture_up_down_key)
+        activity.getString(R.string.pref_extended_3finger_up_down_key)
     }
-    assertTrue(extended.isNotEmpty())
-    assertTrue(groups[1].items.containsAll(extended))
+    val extended4 = slots.filter {
+      UnifiedCommandBindings.stripGestureSetSuffix(it.key) ==
+        activity.getString(R.string.pref_extended_4finger_up_down_key)
+    }
+    assertTrue(extended3.isNotEmpty())
+    assertTrue(extended4.isNotEmpty())
+    assertTrue(groups[2].items.containsAll(extended3))
+    assertTrue(groups[3].items.containsAll(extended4))
   }
 
   @Test

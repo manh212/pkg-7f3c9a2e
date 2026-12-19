@@ -1,17 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="pref_extended_gesture_up_down_key" translatable="false">pref_extended_gesture_up_down</string>
-  <string name="pref_extended_gesture_down_up_key" translatable="false">pref_extended_gesture_down_up</string>
-  <string name="pref_extended_gesture_left_right_key" translatable="false">pref_extended_gesture_left_right</string>
-  <string name="pref_extended_gesture_right_left_key" translatable="false">pref_extended_gesture_right_left</string>
-  <string name="pref_extended_gesture_up_left_key" translatable="false">pref_extended_gesture_up_left</string>
-  <string name="pref_extended_gesture_up_right_key" translatable="false">pref_extended_gesture_up_right</string>
-  <string name="pref_extended_gesture_down_left_key" translatable="false">pref_extended_gesture_down_left</string>
-  <string name="pref_extended_gesture_down_right_key" translatable="false">pref_extended_gesture_down_right</string>
-  <string name="pref_extended_gesture_left_up_key" translatable="false">pref_extended_gesture_left_up</string>
-  <string name="pref_extended_gesture_left_down_key" translatable="false">pref_extended_gesture_left_down</string>
-  <string name="pref_extended_gesture_right_up_key" translatable="false">pref_extended_gesture_right_up</string>
-  <string name="pref_extended_gesture_right_down_key" translatable="false">pref_extended_gesture_right_down</string>
+  <string name="pref_extended_3finger_up_down_key" translatable="false">pref_extended_3finger_up_down</string>
+  <string name="pref_extended_3finger_down_up_key" translatable="false">pref_extended_3finger_down_up</string>
+  <string name="pref_extended_3finger_left_right_key" translatable="false">pref_extended_3finger_left_right</string>
+  <string name="pref_extended_3finger_right_left_key" translatable="false">pref_extended_3finger_right_left</string>
+  <string name="pref_extended_3finger_up_left_key" translatable="false">pref_extended_3finger_up_left</string>
+  <string name="pref_extended_3finger_up_right_key" translatable="false">pref_extended_3finger_up_right</string>
+  <string name="pref_extended_3finger_down_left_key" translatable="false">pref_extended_3finger_down_left</string>
+  <string name="pref_extended_3finger_down_right_key" translatable="false">pref_extended_3finger_down_right</string>
+  <string name="pref_extended_3finger_left_up_key" translatable="false">pref_extended_3finger_left_up</string>
+  <string name="pref_extended_3finger_left_down_key" translatable="false">pref_extended_3finger_left_down</string>
+  <string name="pref_extended_3finger_right_up_key" translatable="false">pref_extended_3finger_right_up</string>
+  <string name="pref_extended_3finger_right_down_key" translatable="false">pref_extended_3finger_right_down</string>
+  <string name="pref_extended_4finger_up_down_key" translatable="false">pref_extended_4finger_up_down</string>
+  <string name="pref_extended_4finger_down_up_key" translatable="false">pref_extended_4finger_down_up</string>
+  <string name="pref_extended_4finger_left_right_key" translatable="false">pref_extended_4finger_left_right</string>
+  <string name="pref_extended_4finger_right_left_key" translatable="false">pref_extended_4finger_right_left</string>
+  <string name="pref_extended_4finger_up_left_key" translatable="false">pref_extended_4finger_up_left</string>
+  <string name="pref_extended_4finger_up_right_key" translatable="false">pref_extended_4finger_up_right</string>
+  <string name="pref_extended_4finger_down_left_key" translatable="false">pref_extended_4finger_down_left</string>
+  <string name="pref_extended_4finger_down_right_key" translatable="false">pref_extended_4finger_down_right</string>
+  <string name="pref_extended_4finger_left_up_key" translatable="false">pref_extended_4finger_left_up</string>
+  <string name="pref_extended_4finger_left_down_key" translatable="false">pref_extended_4finger_left_down</string>
+  <string name="pref_extended_4finger_right_up_key" translatable="false">pref_extended_4finger_right_up</string>
+  <string name="pref_extended_4finger_right_down_key" translatable="false">pref_extended_4finger_right_down</string>
   <string-array name="extended_standard_gestures" translatable="false">
     <item>MAPPER_GESTURE_DOUBLE_TAP</item>
     <item>MAPPER_GESTURE_DOUBLE_TAP_AND_HOLD</item>

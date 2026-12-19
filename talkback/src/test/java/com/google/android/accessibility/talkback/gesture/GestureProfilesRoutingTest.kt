@@ -68,10 +68,11 @@ class GestureProfilesRoutingTest {
   }
 
   @Test fun extendedGesturesAndRotationHaveAssignableProfileKeys() {
-    val extended = context.getString(R.string.pref_extended_gesture_up_down_key)
+    prefs.edit().putBoolean("pref_extended_three_finger_gestures", true).commit()
+    val extended = context.getString(R.string.pref_extended_3finger_up_down_key)
     val rotation = context.getString(R.string.pref_shortcut_2finger_rotate_clockwise_key)
     select(mapOf(extended to "EXTENDED", rotation to "ROTATION"))
-    assertEquals("EXTENDED", mapping.getActionKeyFromGestureId(10001))
+    assertEquals("EXTENDED", mapping.getActionKeyFromGestureId(10101))
     assertEquals("ROTATION", mapping.getActionKeyFromGestureId(GestureShortcutMapping.ROTATE_CLOCKWISE))
     assertTrue(mapping.hasGestureOverride(GestureShortcutMapping.ROTATE_CLOCKWISE))
   }

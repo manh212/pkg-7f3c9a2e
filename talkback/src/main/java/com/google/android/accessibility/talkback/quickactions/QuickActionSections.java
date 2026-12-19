@@ -432,9 +432,14 @@ public final class QuickActionSections {
             false),
         QuickAction.toggle(
             Section.INPUT,
-            R.string.extended_gestures_title,
-            ExtendedGestures.ENABLED,
-            true));
+            R.string.extended_3finger_gestures_title,
+            ExtendedGestures.ENABLED_THREE_FINGER,
+            false),
+        QuickAction.toggle(
+            Section.INPUT,
+            R.string.extended_4finger_gestures_title,
+            ExtendedGestures.ENABLED_FOUR_FINGER,
+            false));
   }
 
   private static List<QuickAction> notificationActions() {

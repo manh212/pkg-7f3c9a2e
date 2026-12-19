@@ -117,15 +117,18 @@ public class ReverseSwipeSettingsTest {
       GESTURE_2_FINGER_SINGLE_TAP, GESTURE_3_FINGER_SINGLE_TAP,
       GESTURE_4_FINGER_SINGLE_TAP, -1, -2, 0};
     for (int id : other) assertEquals(id, ReverseSwipeSettings.mapTouchGesture(id, true));
-    for (int id = 10001; id <= 10012; id++) {
+    for (int id = 10101; id <= 10112; id++) {
       assertEquals(id, ReverseSwipeSettings.mapTouchGesture(id, true));
     }
-    prefs.edit().putBoolean("pref_extended_two_finger_gestures", true)
-        .putString(context.getString(R.string.pref_extended_gesture_up_down_key), "two_finger_turn")
+    for (int id = 10201; id <= 10212; id++) {
+      assertEquals(id, ReverseSwipeSettings.mapTouchGesture(id, true));
+    }
+    prefs.edit().putBoolean("pref_extended_three_finger_gestures", true)
+        .putString(context.getString(R.string.pref_extended_3finger_up_down_key), "three_finger_turn")
         .putString(context.getString(R.string.pref_shortcut_3finger_swipe_right_key), "three_finger_right")
         .commit();
     Map<Integer, String> before = mapping.getGestureActions();
-    assertEquals("two_finger_turn", before.get(10001));
+    assertEquals("three_finger_turn", before.get(10101));
     assertEquals("three_finger_right", before.get(GESTURE_3_FINGER_SWIPE_RIGHT));
     prefs.edit().putBoolean(ReverseSwipeSettings.KEY, true).commit();
     Map<Integer, String> after = mapping.getGestureActions();

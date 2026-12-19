@@ -2767,7 +2767,11 @@
           "type": "boolean",
           "value": true
         },
-        "pref_extended_two_finger_gestures": {
+        "pref_extended_three_finger_gestures": {
+          "type": "boolean",
+          "value": false
+        },
+        "pref_extended_four_finger_gestures": {
           "type": "boolean",
           "value": false
         },

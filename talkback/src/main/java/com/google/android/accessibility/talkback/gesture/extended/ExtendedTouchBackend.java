@@ -31,7 +31,7 @@ import com.google.android.accessibility.utils.LatencyExperiments;
 import com.google.android.accessibility.utils.Performance;
 import com.google.android.accessibility.utils.gestures.GestureConfiguration;
 import com.google.android.accessibility.utils.gestures.GestureManifold;
-import com.google.android.accessibility.utils.gestures.TwoFingerDirectionalGesture;
+import com.google.android.accessibility.utils.gestures.MultiFingerDirectionalGesture;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import com.google.common.collect.ImmutableList;
 import java.util.ArrayDeque;
@@ -55,14 +55,13 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   private float otherStartX;
   private float otherStartY;
   private boolean twoFingerTracking;
-  private boolean twoFingerMoved;
-  private boolean heldTwoFingerGesture;
   private boolean pinchConsumed;
   private boolean notificationShadeGesture;
   private float statusBarHeight;
   private final Runnable failure;
   private final boolean rotationEnabled;
-  private final boolean extendedEnabled;
+  private final boolean extendedThreeFingerEnabled;
+  private final boolean extendedFourFingerEnabled;
   private final boolean fastDoubleTapEnabled;
   private final TwoFingerRotationTracker rotationTracker;
   private final ArrayDeque<MotionEvent> queued = new ArrayDeque<>();
@@ -96,12 +95,6 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   private int minimumTouchExplorationMoveTimeMs;
   private int state = TouchInteractionController.STATE_CLEAR;
   private final Runnable transitionTimeout = () -> recoverTransition("no state callback");
-  private final Runnable armExtendedAfterHold = () -> {
-    if (active && twoFingerTracking && !twoFingerMoved && !completedInteraction
-        && canTrackTwoFingers()) {
-      heldTwoFingerGesture = true;
-    }
-  };
   private final Runnable explore = () -> {
     if (active && !gestureStarted && controllerState() == TouchInteractionController.STATE_TOUCH_INTERACTING) {
       requestExploration();
@@ -118,20 +111,35 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   }
 
   ExtendedTouchBackend(TalkBackService service, Runnable failure) {
-    this(service, failure, false, true);
+    this(service, failure, false, false, false, false);
   }
 
   ExtendedTouchBackend(
       TalkBackService service, Runnable failure, boolean rotationEnabled, boolean extendedEnabled) {
-    this(service, failure, rotationEnabled, extendedEnabled, false);
+    this(service, failure, rotationEnabled, extendedEnabled, extendedEnabled, false);
   }
 
-  ExtendedTouchBackend(TalkBackService service, Runnable failure, boolean rotationEnabled,
-      boolean extendedEnabled, boolean fastDoubleTapEnabled) {
+  ExtendedTouchBackend(
+      TalkBackService service,
+      Runnable failure,
+      boolean rotationEnabled,
+      boolean extendedEnabled,
+      boolean fastDoubleTapEnabled) {
+    this(service, failure, rotationEnabled, extendedEnabled, extendedEnabled, fastDoubleTapEnabled);
+  }
+
+  ExtendedTouchBackend(
+      TalkBackService service,
+      Runnable failure,
+      boolean rotationEnabled,
+      boolean extendedThreeFingerEnabled,
+      boolean extendedFourFingerEnabled,
+      boolean fastDoubleTapEnabled) {
     this.service = service;
     this.failure = failure;
     this.rotationEnabled = rotationEnabled;
-    this.extendedEnabled = extendedEnabled;
+    this.extendedThreeFingerEnabled = extendedThreeFingerEnabled;
+    this.extendedFourFingerEnabled = extendedFourFingerEnabled;
     this.fastDoubleTapEnabled = fastDoubleTapEnabled;
     float touchSlop = ViewConfiguration.get(service).getScaledTouchSlop();
     rotationTracker =
@@ -167,9 +175,19 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         ImmutableList.copyOf(service.getResources().getStringArray(R.array.extended_standard_gestures)));
     detector.setMultiFingerGesturesEnabled(true);
     detector.setTwoFingerPassthroughEnabled(true);
-    if (extendedEnabled) {
-      for (int id = ExtendedGestures.FIRST_ID; id <= ExtendedGestures.LAST_ID; id++) {
-        detector.addGestureMatcher(new TwoFingerDirectionalGesture(service, id,
+    if (extendedThreeFingerEnabled) {
+      for (int id = ExtendedGestures.FIRST_THREE_FINGER_ID;
+          id <= ExtendedGestures.LAST_THREE_FINGER_ID;
+          id++) {
+        detector.addGestureMatcher(new MultiFingerDirectionalGesture(service, 3, id,
+            ExtendedGestures.first(id), ExtendedGestures.second(id), detector, event -> {}));
+      }
+    }
+    if (extendedFourFingerEnabled) {
+      for (int id = ExtendedGestures.FIRST_FOUR_FINGER_ID;
+          id <= ExtendedGestures.LAST_FOUR_FINGER_ID;
+          id++) {
+        detector.addGestureMatcher(new MultiFingerDirectionalGesture(service, 4, id,
             ExtendedGestures.first(id), ExtendedGestures.second(id), detector, event -> {}));
       }
     }
@@ -468,7 +486,6 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
           return;
         }
         if (rotationTracker.isScroll()
-            && !heldTwoFingerGesture
             && !KeyboardIntegration.takesVietnameseTwoFingerGestures()
             && state == TouchInteractionController.STATE_TOUCH_INTERACTING
             && event.getPointerCount() == 2) {
@@ -483,7 +500,6 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
       }
       if (event.getPointerCount() == 2
           && event.getActionMasked() == MotionEvent.ACTION_MOVE
-          && !heldTwoFingerGesture
           && !KeyboardIntegration.takesVietnameseTwoFingerGestures()
           && !(rotationEnabled && rotationTracker.isPossibleRotation())
           && distorted(event)) {
@@ -507,7 +523,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
       }
       if (event.getActionMasked() == MotionEvent.ACTION_MOVE && trackTwoFingerScroll(event)) return;
       if (canDetectGesture()) {
-        if (extendedEnabled && event.getPointerCount() == 1) {
+        if ((extendedThreeFingerEnabled || extendedFourFingerEnabled) && event.getPointerCount() == 1) {
           detector.onSingleFingerMotionEvent(Performance.EVENT_ID_UNTRACKED, event);
         } else {
           detector.onMotionEvent(Performance.EVENT_ID_UNTRACKED, event);
@@ -533,7 +549,6 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         }
       }
       if (event.getActionMasked() == MotionEvent.ACTION_POINTER_UP) {
-        handler.removeCallbacks(armExtendedAfterHold);
         twoFingerTracking = false;
       }
       if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
@@ -695,7 +710,6 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   private void completeGesture(AccessibilityGestureEvent event) {
     if (!active || completedInteraction || state == TouchInteractionController.STATE_DELEGATING || state == TouchInteractionController.STATE_DRAGGING) return;
     int id = event.getGestureId();
-    if (ExtendedGestures.contains(id) && !heldTwoFingerGesture) return;
     handler.removeCallbacks(explore);
     cancelStationaryTouchExploration();
     if (id == GestureManifold.GESTURE_TOUCH_EXPLORE || id == GestureManifold.GESTURE_TAP_UP_TOUCH_EXPLORE) {
@@ -781,13 +795,10 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
     dragStartY = event.getY(0);
     otherStartX = event.getX(1);
     otherStartY = event.getY(1);
-    if (extendedEnabled) {
-      handler.postDelayed(armExtendedAfterHold, ViewConfiguration.getLongPressTimeout());
-    }
   }
 
   private boolean trackTwoFingerScroll(MotionEvent event) {
-    if (!twoFingerTracking || heldTwoFingerGesture || event.getPointerCount() != 2
+    if (!twoFingerTracking || event.getPointerCount() != 2
         || KeyboardIntegration.takesVietnameseTwoFingerGestures()
         || controllerState() != TouchInteractionController.STATE_TOUCH_INTERACTING) return false;
     int first = event.findPointerIndex(dragPointerId);
@@ -799,10 +810,6 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
     float dy2 = event.getY(second) - otherStartY;
     float distance1 = (float) Math.hypot(dx1, dy1);
     float distance2 = (float) Math.hypot(dx2, dy2);
-    if (distance1 >= dragSlop || distance2 >= dragSlop) {
-      twoFingerMoved = true;
-      handler.removeCallbacks(armExtendedAfterHold);
-    }
     if (distance1 < dragSlop || distance2 < dragSlop) return false;
     if ((dx1 * dx2 + dy1 * dy2) / (distance1 * distance2) < .7f) return false;
     if (startsNotificationShade(dragStartY, otherStartY, dx1, dy1, dx2, dy2, statusBarHeight)
@@ -850,10 +857,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   }
 
   private void resetTwoFingerTracking() {
-    handler.removeCallbacks(armExtendedAfterHold);
     twoFingerTracking = false;
-    twoFingerMoved = false;
-    heldTwoFingerGesture = false;
     pinchConsumed = false;
     dragPointerId = -1;
     otherPointerId = -1;

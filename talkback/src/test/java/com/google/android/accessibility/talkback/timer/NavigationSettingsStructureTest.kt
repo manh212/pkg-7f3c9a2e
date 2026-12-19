@@ -56,8 +56,12 @@ class NavigationSettingsStructureTest {
   fun gestureScreen_startsWithTwoFingerSwitchesAndHasNoMultiTapTimeout() {
     val rows = rowsOf(R.xml.gesture_preferences)
     assertEquals(
-      listOf("pref_extended_two_finger_gestures", "pref_two_finger_rotation"),
-      rows.take(2).map { it.first },
+      listOf(
+        "pref_extended_three_finger_gestures",
+        "pref_extended_four_finger_gestures",
+        "pref_two_finger_rotation",
+      ),
+      rows.take(3).map { it.first },
     )
     assertFalse(rows.any { it.first == "pref_multi_tap_timeout" })
   }
@@ -74,7 +78,7 @@ class NavigationSettingsStructureTest {
       ),
       rows.map { it.first },
     )
-    assertFalse(rows.any { it.first == "pref_extended_two_finger_gestures" })
+    assertFalse(rows.any { it.first == "pref_extended_three_finger_gestures" })
   }
 
   @Test

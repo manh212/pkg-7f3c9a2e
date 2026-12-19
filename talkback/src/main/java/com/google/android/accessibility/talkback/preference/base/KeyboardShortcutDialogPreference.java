@@ -318,11 +318,24 @@ public class KeyboardShortcutDialogPreference extends Preference
   }
 
   /** Handles key combo when fragment closes. */
+  private Runnable onInlineDialogClosed;
+
+  /** Opens the key-combo assignment dialog directly without navigating to a separate screen. */
+  public void showInlineDialog(Runnable onClosed) {
+    this.onInlineDialogClosed = onClosed;
+    showSetUpKeyComboDialog();
+  }
+
   private void onSetUpKeyComboDialogClosed() {
     setTemporaryKeyCombo(getKeyComboForKey(getKey()));
 
     keyComboManager.setMatchKeyCombo(true);
     setKeyEventSource(KEY_EVENT_SOURCE_ACTIVITY);
+    if (onInlineDialogClosed != null) {
+      Runnable callback = onInlineDialogClosed;
+      onInlineDialogClosed = null;
+      callback.run();
+    }
   }
 
   /**
@@ -571,18 +584,11 @@ public class KeyboardShortcutDialogPreference extends Preference
 
   /** Shows dialog if there is duplicate key assigned. */
   private void showOverrideKeyComboDialog(final String key) {
-    final Preference currentActionPreference = getPreferenceManager().findPreference(key);
-    if (currentActionPreference == null) {
+    CharSequence currentAction = titleOf(key);
+    CharSequence newAction = getTitle() != null ? getTitle() : titleOf(getKey());
+    if (TextUtils.isEmpty(currentAction) || TextUtils.isEmpty(newAction)) {
       return;
     }
-
-    final Preference newActionPreference = getPreferenceManager().findPreference(getKey());
-    if (newActionPreference == null) {
-      return;
-    }
-
-    CharSequence currentAction = currentActionPreference.getTitle();
-    CharSequence newAction = newActionPreference.getTitle();
     setKeyEventSource(KEY_EVENT_SOURCE_ACTIVITY);
     showOverrideKeyComboDialog(
         currentAction,
@@ -655,6 +661,9 @@ public class KeyboardShortcutDialogPreference extends Preference
   }
 
   private void notifyListener(String key, Object newValue) {
+    if (getPreferenceManager() == null) {
+      return;
+    }
     Preference preference = getPreferenceManager().findPreference(key);
     if (!(preference instanceof KeyboardShortcutDialogPreference)) {
       return;
@@ -669,7 +678,8 @@ public class KeyboardShortcutDialogPreference extends Preference
   private void showSetUpKeyComboDialog() {
     savingEnterDownTime = NO_SAVING_ENTER;
     if (supportedSequenceKeyInfra) {
-      CharSequence title = getPreferenceManager().findPreference(getKey()).getTitle();
+      Preference foundPref = getPreferenceManager() != null ? getPreferenceManager().findPreference(getKey()) : null;
+      CharSequence title = foundPref != null ? foundPref.getTitle() : getTitle();
       A11yAlertDialogWrapper wrapper =
           A11yAlertDialogWrapper.materialDialogBuilder(getContext())
               .setTitle(getContext().getString(R.string.keyboard_assignment_dialog_title, title))
@@ -937,14 +947,10 @@ public class KeyboardShortcutDialogPreference extends Preference
   }
 
   private void handleDuplicateShortcut(TextView errorTextView, String conflictingKey) {
-    final Preference currentActionPreference =
-        getPreferenceManager().findPreference(conflictingKey);
-
-    if (currentActionPreference == null) {
+    CharSequence currentAction = titleOf(conflictingKey);
+    if (TextUtils.isEmpty(currentAction)) {
       return;
     }
-
-    CharSequence currentAction = currentActionPreference.getTitle();
     String message = getContext().getString(R.string.already_in_use_error_message, currentAction);
     showError(errorTextView, message);
   }

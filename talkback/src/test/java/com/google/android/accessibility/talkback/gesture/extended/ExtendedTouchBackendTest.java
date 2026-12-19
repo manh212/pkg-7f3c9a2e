@@ -119,7 +119,7 @@ public class ExtendedTouchBackendTest {
     touchSpeechWasEnabled = FocusFeedbackMapper.isTouchStopsSpeechEnabled();
     service = Robolectric.buildService(TestService.class).create().get();
     touch = Shadow.extract(service.getTouchInteractionController(Display.DEFAULT_DISPLAY));
-    backend = new ExtendedTouchBackend(service, () -> { throw new AssertionError("Gesture backend failed"); });
+    backend = new ExtendedTouchBackend(service, () -> { throw new AssertionError("Gesture backend failed"); }, false, true, true, false);
     backend.start();
   }
 
@@ -293,20 +293,24 @@ public class ExtendedTouchBackendTest {
     assertNextSwipeWorks();
   }
 
-  @Test public void queuedSecondFingerKeepsHeldGesturesAfterExplorationStarts() {
-    requestExplorationWithoutStateCallback();
+  @Test public void queuedMultiFingerKeepsExtendedGesturesAfterExplorationStarts() {
+    setStationaryTouchDelay(100);
+    motionAt(MotionEvent.ACTION_DOWN, 200, 300);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS);
     dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
-        2, 400, 700);
+        2, 200, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (2 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        3, 200, 300);
     changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
-    Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-        ViewConfiguration.getLongPressTimeout() + 50L, TimeUnit.MILLISECONDS);
-    dragMotion(MotionEvent.ACTION_MOVE, 2, 400, 600);
-    dragMotion(MotionEvent.ACTION_MOVE, 2, 400, 700);
+    dragMotion(MotionEvent.ACTION_MOVE, 3, 200, 200);
+    dragMotion(MotionEvent.ACTION_MOVE, 3, 200, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (2 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        3, 200, 300);
     dragMotion(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
-        2, 400, 700);
-    dragMotion(MotionEvent.ACTION_UP, 1, 400, 700);
+        2, 200, 300);
+    dragMotion(MotionEvent.ACTION_UP, 1, 200, 300);
 
-    assertEquals(List.of(ExtendedGestures.FIRST_ID), service.gestures);
+    assertEquals(List.of(ExtendedGestures.FIRST_THREE_FINGER_ID), service.gestures);
     assertTrue(touch.draggedPointers.isEmpty());
   }
 
@@ -324,42 +328,48 @@ public class ExtendedTouchBackendTest {
     assertTrue(service.actions.isEmpty());
   }
 
-  @Test public void aNewQueuedContactUsesItsOwnFirstPointerPositionForHeldGestures() {
+  @Test public void aNewQueuedContactUsesItsOwnFirstPointerPositionForExtendedGestures() {
     requestExplorationWithoutStateCallback();
     motion(MotionEvent.ACTION_UP, 700);
-    motionAt(MotionEvent.ACTION_DOWN, 200, 500);
+    motionAt(MotionEvent.ACTION_DOWN, 200, 300);
     dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
-        2, 200, 500);
+        2, 200, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (2 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        3, 200, 300);
     changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
-    Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-        ViewConfiguration.getLongPressTimeout() + 50L, TimeUnit.MILLISECONDS);
-    dragMotion(MotionEvent.ACTION_MOVE, 2, 200, 400);
-    dragMotion(MotionEvent.ACTION_MOVE, 2, 200, 500);
+    dragMotion(MotionEvent.ACTION_MOVE, 3, 200, 200);
+    dragMotion(MotionEvent.ACTION_MOVE, 3, 200, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (2 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        3, 200, 300);
     dragMotion(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
-        2, 200, 500);
-    dragMotion(MotionEvent.ACTION_UP, 1, 200, 500);
+        2, 200, 300);
+    dragMotion(MotionEvent.ACTION_UP, 1, 200, 300);
 
-    assertEquals(List.of(ExtendedGestures.FIRST_ID), service.gestures);
+    assertEquals(List.of(ExtendedGestures.FIRST_THREE_FINGER_ID), service.gestures);
     assertTrue(touch.draggedPointers.isEmpty());
   }
 
   @Test public void aLateDuplicateCallbackKeepsTheRecoveredMultiFingerGesture() {
-    requestExplorationWithoutStateCallback();
+    setStationaryTouchDelay(100);
+    motionAt(MotionEvent.ACTION_DOWN, 200, 300);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS);
     dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
-        2, 400, 700);
+        2, 200, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (2 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        3, 200, 300);
     touch.state = TouchInteractionController.STATE_TOUCH_EXPLORING;
     waitForTransitionTimeout();
     changeState(TouchInteractionController.STATE_TOUCH_EXPLORING);
-    Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-        ViewConfiguration.getLongPressTimeout() + 50L, TimeUnit.MILLISECONDS);
-    dragMotion(MotionEvent.ACTION_MOVE, 2, 400, 600);
-    dragMotion(MotionEvent.ACTION_MOVE, 2, 400, 700);
+    dragMotion(MotionEvent.ACTION_MOVE, 3, 200, 200);
+    dragMotion(MotionEvent.ACTION_MOVE, 3, 200, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (2 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+        3, 200, 300);
     dragMotion(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
-        2, 400, 700);
-    dragMotion(MotionEvent.ACTION_UP, 1, 400, 700);
+        2, 200, 300);
+    dragMotion(MotionEvent.ACTION_UP, 1, 200, 300);
 
     assertEquals(1, touch.explorationRequests);
-    assertEquals(List.of(ExtendedGestures.FIRST_ID), service.gestures);
+    assertEquals(List.of(ExtendedGestures.FIRST_THREE_FINGER_ID), service.gestures);
   }
 
   @Test public void queuedSplitTapKeepsTheOriginalFirstFingerDownTime() {
@@ -839,26 +849,31 @@ public class ExtendedTouchBackendTest {
     assertTrue(service.scrolls.isEmpty());
   }
 
-  @Test public void normalTwoFingerSwipeCannotDispatchAsAnExtendedGesture() {
-    dragMotion(MotionEvent.ACTION_DOWN, 1, 400, 500);
-    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, 400, 500);
-    dragMotion(MotionEvent.ACTION_MOVE, 2, 400, 300);
-    backend.onGestureCompleted(new AccessibilityGestureEvent(
-        ExtendedGestures.FIRST_ID, Display.DEFAULT_DISPLAY, List.of()));
-    assertEquals(List.of(0), touch.draggedPointers);
-    assertTrue(service.gestures.isEmpty());
+  @Test public void threeFingerTwoStrokeDispatchesExtendedGestureImmediately() {
+    dragMotion(MotionEvent.ACTION_DOWN, 1, 200, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, 200, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (2 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 3, 200, 300);
+    dragMotion(MotionEvent.ACTION_MOVE, 3, 200, 200);
+    dragMotion(MotionEvent.ACTION_MOVE, 3, 200, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (2 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 3, 200, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, 200, 300);
+    dragMotion(MotionEvent.ACTION_UP, 1, 200, 300);
+    assertEquals(List.of(ExtendedGestures.FIRST_THREE_FINGER_ID), service.gestures);
+    assertTrue(touch.draggedPointers.isEmpty());
   }
 
-  @Test public void holdingTwoFingersBeforeTurningDispatchesExtendedGestureWithoutDragging() {
-    dragMotion(MotionEvent.ACTION_DOWN, 1, 400, 500);
-    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, 400, 500);
-    Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-        android.view.ViewConfiguration.getLongPressTimeout() + 50L, TimeUnit.MILLISECONDS);
-    dragMotion(MotionEvent.ACTION_MOVE, 2, 400, 400);
-    dragMotion(MotionEvent.ACTION_MOVE, 2, 400, 500);
-    dragMotion(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, 400, 500);
-    dragMotion(MotionEvent.ACTION_UP, 1, 400, 500);
-    assertEquals(List.of(ExtendedGestures.FIRST_ID), service.gestures);
+  @Test public void fourFingerTwoStrokeDispatchesExtendedGestureImmediately() {
+    dragMotion(MotionEvent.ACTION_DOWN, 1, 150, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, 150, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (2 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 3, 150, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_DOWN | (3 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 4, 150, 300);
+    dragMotion(MotionEvent.ACTION_MOVE, 4, 150, 200);
+    dragMotion(MotionEvent.ACTION_MOVE, 4, 150, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (3 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 4, 150, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (2 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 3, 150, 300);
+    dragMotion(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, 150, 300);
+    dragMotion(MotionEvent.ACTION_UP, 1, 150, 300);
+    assertEquals(List.of(ExtendedGestures.FIRST_FOUR_FINGER_ID), service.gestures);
     assertTrue(touch.draggedPointers.isEmpty());
   }
 

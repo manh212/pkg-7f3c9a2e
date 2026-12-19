@@ -5995,7 +5995,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       return;
     }
     if (extendedGesturesController == null) {
-      if (!com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.isEnabled(prefs)
+      if (!com.google.android.accessibility.talkback.gesture.extended.ExtendedGestures.isAnyEnabled(prefs)
           && !TwoFingerRotationSettings.isEnabled(prefs)
           && !LatencyExperiments.Feature.FAST_DOUBLE_TAP.enabled()
           && !EdgeGesture.hasAssignments(this, prefs)) {

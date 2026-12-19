@@ -104,10 +104,11 @@ object CommandBindings {
           GestureShortcutMapping.getSwipePreferenceTitle(context, it.key, com.google.android.accessibility.talkback.gesture.ReverseSwipeSettings.isEnabled(prefs)) ?: it.title ?: it.key,
           it.defaultValue,
           when (it.parent?.key) {
-            context.getString(R.string.pref_category_2finger_shortcuts_key),
-            context.getString(R.string.pref_category_2finger_extended_shortcuts_key) -> 2
-            context.getString(R.string.pref_category_3finger_shortcuts_key) -> 3
-            context.getString(R.string.pref_category_4finger_shortcuts_key) -> 4
+            context.getString(R.string.pref_category_2finger_shortcuts_key) -> 2
+            context.getString(R.string.pref_category_3finger_shortcuts_key),
+            context.getString(R.string.pref_category_3finger_extended_shortcuts_key) -> 3
+            context.getString(R.string.pref_category_4finger_shortcuts_key),
+            context.getString(R.string.pref_category_4finger_extended_shortcuts_key) -> 4
             else -> 1
           },
         )

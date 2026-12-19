@@ -54,6 +54,7 @@ import com.google.android.accessibility.talkback.gesture.TapTextEditor
 import com.google.android.accessibility.talkback.gesture.extended.EdgeGesture
 import com.google.android.accessibility.talkback.keyboard.KeyComboManager
 import com.google.android.accessibility.talkback.preference.PreferencesActivityUtils
+import com.google.android.accessibility.talkback.preference.base.KeyboardShortcutDialogPreference
 import com.google.android.accessibility.talkback.preference.base.SearchMatcher
 import com.google.android.accessibility.talkback.preference.base.TalkBackGestureShortcutPreferenceFragment
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
@@ -81,13 +82,30 @@ class CommandsFragment : TalkbackBaseFragment() {
     private set
   private var searchQuery: String = ""
   private var selectedCommandValue: String? = null
+  private data class TargetFilterOption(
+    val id: String,
+    val label: String,
+  )
+
   private var selectedFilterId: String = FILTER_ALL_KEY
+  private var selectedTargetFilterId: String = TARGET_FILTER_ALL
   private var search: SearchView? = null
   private var moreOptionsButton: Button? = null
   private var groupFilterSpinner: Spinner? = null
+  private var targetFilterSpinner: Spinner? = null
   private var filterOptions: List<GroupFilterOption> = emptyList()
+  private var targetFilterOptions: List<TargetFilterOption> = emptyList()
   private var updatingSpinner: Boolean = false
+  private var updatingTargetSpinner: Boolean = false
+  private data class MergedGroup(
+    val id: String,
+    val title: String,
+    val commands: List<Commands.Command>,
+    val sourceCategoryIds: Set<String>,
+  )
+
   private var categories: List<Commands.Category> = emptyList()
+  private var mergedGroups: List<MergedGroup> = emptyList()
   private var bindingIndex: Map<String, List<BindingEntry>> = emptyMap()
   private var tapTextCommands: List<Commands.Command> = emptyList()
   private var searchableCommands: Map<String, String> = emptyMap()
@@ -108,6 +126,8 @@ class CommandsFragment : TalkbackBaseFragment() {
         ?: ""
     showAssignedOnly = savedInstanceState?.getBoolean(STATE_ASSIGNED_ONLY) ?: false
     selectedFilterId = savedInstanceState?.getString(STATE_SELECTED_FILTER) ?: FILTER_ALL_KEY
+    selectedTargetFilterId =
+      savedInstanceState?.getString(STATE_SELECTED_TARGET_FILTER) ?: TARGET_FILTER_ALL
     selectedCommandValue =
       if (savedInstanceState != null) savedInstanceState.getString(ARG_COMMAND_VALUE)
       else arguments?.getString(ARG_COMMAND_VALUE)
@@ -189,6 +209,24 @@ class CommandsFragment : TalkbackBaseFragment() {
       }
     groupFilterSpinner = spinner
 
+    // 4. Target / Gesture Filter Dropdown (fourth)
+    val targetSpinner =
+      Spinner(context, Spinner.MODE_DROPDOWN).apply {
+        contentDescription = "Chọn nhóm cử chỉ hoặc đích gán nhanh"
+        setPadding(horizontalPad, verticalPad, horizontalPad, verticalPad)
+        onItemSelectedListener =
+          object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+              if (updatingTargetSpinner) return
+              val chosen = targetFilterOptions.getOrNull(position) ?: return
+              selectedTargetFilterId = chosen.id
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+          }
+      }
+    targetFilterSpinner = targetSpinner
+
     return LinearLayout(context).apply {
       orientation = LinearLayout.VERTICAL
       addView(
@@ -213,6 +251,15 @@ class CommandsFragment : TalkbackBaseFragment() {
           ViewGroup.LayoutParams.MATCH_PARENT,
           ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply {
+          setMargins(horizontalPad, 0, horizontalPad, verticalPad / 2)
+        },
+      )
+      addView(
+        targetSpinner,
+        LinearLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply {
           setMargins(horizontalPad, 0, horizontalPad, verticalPad)
         },
       )
@@ -228,6 +275,7 @@ class CommandsFragment : TalkbackBaseFragment() {
     outState.putString(ARG_SEARCH_QUERY, searchQuery)
     outState.putBoolean(STATE_ASSIGNED_ONLY, showAssignedOnly)
     outState.putString(STATE_SELECTED_FILTER, selectedFilterId)
+    outState.putString(STATE_SELECTED_TARGET_FILTER, selectedTargetFilterId)
     outState.putString(ARG_COMMAND_VALUE, selectedCommandValue)
   }
 
@@ -238,6 +286,8 @@ class CommandsFragment : TalkbackBaseFragment() {
     moreOptionsButton = null
     groupFilterSpinner?.onItemSelectedListener = null
     groupFilterSpinner = null
+    targetFilterSpinner?.onItemSelectedListener = null
+    targetFilterSpinner = null
     super.onDestroyView()
   }
 
@@ -281,6 +331,7 @@ class CommandsFragment : TalkbackBaseFragment() {
       when (item.itemId) {
         MENU_FILTER_ASSIGNED -> {
           showAssignedOnly = !showAssignedOnly
+          updateFilterSpinner()
           renderCommands()
           true
         }
@@ -321,7 +372,8 @@ class CommandsFragment : TalkbackBaseFragment() {
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     val manager = CommandBindings.keyComboManager(context)
     keyComboManager = manager
-    categories = Commands.categories(context)
+    categories = UnifiedCommandBindings.filterVisibleCategories(context, prefs, Commands.categories(context))
+    mergedGroups = buildMergedGroups(context, categories)
     val staticCommands = categories.flatMap { it.commands }
     bindingIndex =
       UnifiedCommandBindings.buildBindingIndex(
@@ -367,46 +419,179 @@ class CommandsFragment : TalkbackBaseFragment() {
         isSelectable = false
         title = getString(R.string.commands_no_results)
       }
-    val allCommands = staticCommands + tapTextCommands
-    for (cmd in allCommands) {
+    val nonAppCommands =
+      categories.filter { it.titleRes != R.string.shortcut_title_open_app }.flatMap { it.commands } +
+        tapTextCommands
+    val openAppCommands =
+      categories.filter { it.titleRes == R.string.shortcut_title_open_app }.flatMap { it.commands }
+    val orderedCommands = nonAppCommands + openAppCommands
+    for ((idx, cmd) in orderedCommands.withIndex()) {
       val row = createCommandRow(cmd, bindingIndex[cmd.value].orEmpty(), prefs, manager)
+      row.order = idx
       resultsCat.addPreference(row)
       commandRows[cmd.value] = row
     }
     updateFilterSpinner()
+    updateTargetFilterSpinner()
     renderCommands()
+  }
+
+  /** Updates only the changed command row in place so accessibility focus is not reset. */
+  private fun refreshCommand(commandValue: String) {
+    val context = context ?: return
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val manager = keyComboManager ?: CommandBindings.keyComboManager(context)
+    val staticCommands = categories.flatMap { it.commands }
+    val newIndex =
+      UnifiedCommandBindings.buildBindingIndex(
+        context,
+        prefs,
+        allGestureSlots,
+        manager,
+        staticCommands,
+      )
+    bindingIndex = newIndex
+    val newTapText = UnifiedCommandBindings.collectTapTextCommands(context, newIndex)
+    if (newTapText.size != tapTextCommands.size ||
+      newTapText.any { !commandRows.containsKey(it.value) }
+    ) {
+      rebuild()
+      return
+    }
+    tapTextCommands = newTapText
+    val command = (staticCommands + tapTextCommands).firstOrNull { it.value == commandValue }
+    val row = commandRows[commandValue]
+    if (command == null || row == null) {
+      rebuild()
+      return
+    }
+    val bindings = newIndex[commandValue].orEmpty()
+    val categoryTitle =
+      categories.firstOrNull { cat -> cat.commands.any { it.value == commandValue } }?.resolveTitle(context)
+        ?: getString(R.string.tap_text_title)
+    searchableCommands =
+      searchableCommands.toMutableMap().apply {
+        put(
+          commandValue,
+          SearchMatcher.normalize(
+            command.label + " " + categoryTitle + " " +
+              bindings.joinToString(" ") { it.displayLabel }
+          ),
+        )
+      }
+    row.updateState(
+      bindings = bindings,
+      hasBindings = bindings.isNotEmpty(),
+      canEdit = bindings.any { it.kind != TargetKind.MERIDIAN_MENU && it.kind != TargetKind.CUSTOM_MENU },
+      summaryText =
+        bindings.joinToString(", ") { it.displayLabel }.ifEmpty {
+          getString(R.string.commands_unassigned_summary)
+        },
+    )
+    if (showAssignedOnly) {
+      updateFilterSpinner()
+    }
+    renderCommands()
+  }
+
+  private fun buildMergedGroups(
+    context: Context,
+    rawCategories: List<Commands.Category>,
+  ): List<MergedGroup> {
+    val screenNavRes =
+      setOf(
+        R.string.title_pref_navigation,
+        R.string.commands_category_object_navigation,
+        R.string.commands_category_screen_review,
+      )
+    val textElemRes =
+      setOf(
+        R.string.shortcut_title_navigate_by_text,
+        R.string.shortcut_title_navigate_by_element,
+      )
+    val tableWebRes =
+      setOf(
+        R.string.commands_category_tables,
+        R.string.commands_category_web,
+      )
+    val readingRes =
+      setOf(
+        R.string.shortcut_title_reading_control,
+        R.string.title_pref_category_selector_menu,
+        R.string.commands_category_setting_values_vi,
+      )
+    val speechFeedbackRes =
+      setOf(
+        R.string.commands_category_speech,
+        R.string.commands_category_feedback_verbosity,
+      )
+    val aiDescRes =
+      setOf(
+        R.string.commands_category_descriptions_extended,
+        R.string.commands_category_live_recognition,
+        R.string.commands_category_translation,
+      )
+    val meridianTimeRes =
+      setOf(
+        R.string.commands_category_sandfly,
+        R.string.commands_category_clock_timer,
+      )
+    val buckets = LinkedHashMap<String, Triple<String, MutableList<Commands.Command>, MutableSet<String>>>()
+    fun addToBucket(id: String, title: String, cat: Commands.Category) {
+      val entry = buckets.getOrPut(id) { Triple(title, mutableListOf(), mutableSetOf()) }
+      entry.second.addAll(cat.commands)
+      entry.third.add(cat.id)
+    }
+    for (cat in rawCategories) {
+      when (cat.titleRes) {
+        in screenNavRes -> addToBucket("merged:screen_nav", "Điều hướng màn hình", cat)
+        in textElemRes -> addToBucket("merged:text_elem", "Di chuyển theo văn bản và thành phần", cat)
+        in tableWebRes -> addToBucket("merged:table_web", "Bảng và trang web", cat)
+        in readingRes -> addToBucket("merged:reading", "Đọc và bộ điều khiển đọc", cat)
+        in speechFeedbackRes -> addToBucket("merged:speech_feedback", "Giọng nói, âm thanh và phản hồi", cat)
+        in aiDescRes -> addToBucket("merged:ai_desc", "AI, mô tả, nhận dạng và dịch", cat)
+        in meridianTimeRes -> addToBucket("merged:meridian_time", "Tiện ích Meridian và thời gian", cat)
+        else -> addToBucket(cat.id, cat.resolveTitle(context), cat)
+      }
+    }
+    return buckets.map { (id, triple) ->
+      MergedGroup(id = id, title = triple.first, commands = triple.second, sourceCategoryIds = triple.third)
+    }
   }
 
   private fun updateFilterSpinner() {
     val context = context ?: return
     val spinner = groupFilterSpinner ?: return
-    val staticCount = categories.sumOf { it.commands.size }
-    val totalCount = staticCount + tapTextCommands.size
+    fun isCounted(cmd: Commands.Command): Boolean =
+      !showAssignedOnly || bindingIndex[cmd.value].orEmpty().isNotEmpty()
     val viCollator = Collator.getInstance(Locale("vi", "VN")).apply {
       strength = Collator.PRIMARY
     }
 
     val groupEntries = mutableListOf<GroupFilterOption>()
-    for (category in categories) {
-      val title = category.resolveTitle(context)
-      val count = category.commands.size
+    var staticCount = 0
+    for (group in mergedGroups) {
+      val count = group.commands.count(::isCounted)
+      if (count == 0) continue
+      staticCount += count
       groupEntries += GroupFilterOption(
-        id = category.id,
-        title = title,
+        id = group.id,
+        title = group.title,
         totalCount = count,
-        displayLabel = getString(R.string.commands_filter_group_count, title, count),
+        displayLabel = getString(R.string.commands_filter_group_count, group.title, count),
       )
     }
-    if (tapTextCommands.isNotEmpty()) {
+    val tapTextCount = tapTextCommands.count(::isCounted)
+    if (tapTextCount > 0) {
       val title = getString(R.string.tap_text_title)
-      val count = tapTextCommands.size
       groupEntries += GroupFilterOption(
         id = FILTER_TAP_TEXT_KEY,
         title = title,
-        totalCount = count,
-        displayLabel = getString(R.string.commands_filter_group_count, title, count),
+        totalCount = tapTextCount,
+        displayLabel = getString(R.string.commands_filter_group_count, title, tapTextCount),
       )
     }
+    val totalCount = staticCount + tapTextCount
     groupEntries.sortWith { a, b -> viCollator.compare(a.title, b.title) }
 
     val options = buildList {
@@ -445,6 +630,67 @@ class CommandsFragment : TalkbackBaseFragment() {
     }
   }
 
+  private fun updateTargetFilterSpinner() {
+    val context = context ?: return
+    val spinner = targetFilterSpinner ?: return
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val touchSlots = UnifiedCommandBindings.filterAvailableTouchSlots(context, prefs, allGestureSlots)
+    val options = buildList {
+      add(TargetFilterOption(TARGET_FILTER_ALL, "Tất cả đích gán"))
+      if (touchSlots.any { it.fingerCount == 1 }) add(TargetFilterOption("touch:1", "Chạm — 1 ngón tay"))
+      if (touchSlots.any { it.fingerCount == 2 }) add(TargetFilterOption("touch:2", "Chạm — 2 ngón tay"))
+      if (touchSlots.any { it.fingerCount == 3 }) add(TargetFilterOption("touch:3", "Chạm — 3 ngón tay"))
+      if (touchSlots.any { it.fingerCount == 4 }) add(TargetFilterOption("touch:4", "Chạm — 4 ngón tay"))
+      add(TargetFilterOption("edge:1:swipe", "Cạnh — 1 ngón tay (Vuốt)"))
+      add(TargetFilterOption("edge:1:tap", "Cạnh — 1 ngón tay (Chạm)"))
+      add(TargetFilterOption("edge:2", "Cạnh — 2 ngón tay"))
+      add(TargetFilterOption("edge:3", "Cạnh — 3 ngón tay"))
+      add(TargetFilterOption("edge:4", "Cạnh — 4 ngón tay"))
+      if (UnifiedCommandBindings.supportsFingerprintGestures(context)) {
+        add(TargetFilterOption("fingerprint", context.getString(R.string.commands_target_fingerprint_gesture)))
+      }
+      add(TargetFilterOption("back_tap", context.getString(R.string.commands_target_back_tap)))
+      add(TargetFilterOption("volume", context.getString(R.string.commands_target_volume_key)))
+      if (UnifiedCommandBindings.activeFloatingKeySlots(context, prefs).isNotEmpty()) {
+        add(TargetFilterOption("floating", context.getString(R.string.commands_target_floating_key)))
+      }
+      if (UnifiedCommandBindings.isExternalKeyboardEnabled(context, prefs)) {
+        add(TargetFilterOption("keyboard", context.getString(R.string.commands_target_keyboard_shortcut)))
+      }
+      add(TargetFilterOption("meridian_menu", context.getString(R.string.commands_target_meridian_menu)))
+      if (CustomMenus.menus(context).isNotEmpty()) {
+        add(TargetFilterOption("custom_menu", context.getString(R.string.commands_target_custom_menu)))
+      }
+      if (GestureProfiles.read(prefs).isNotEmpty()) {
+        add(TargetFilterOption("gesture_profile", context.getString(R.string.commands_target_gesture_profile)))
+      }
+      if (AppGestures.read(prefs).isNotEmpty()) {
+        add(TargetFilterOption("app_gesture", context.getString(R.string.commands_target_app_gesture)))
+      }
+    }
+    targetFilterOptions = options
+    val selectedIndex = options.indexOfFirst { it.id == selectedTargetFilterId }.let {
+      if (it >= 0) it else {
+        selectedTargetFilterId = TARGET_FILTER_ALL
+        0
+      }
+    }
+    updatingTargetSpinner = true
+    try {
+      val adapter = ArrayAdapter(
+        context,
+        android.R.layout.simple_spinner_item,
+        options.map { it.label },
+      ).apply {
+        setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+      }
+      spinner.adapter = adapter
+      spinner.setSelection(selectedIndex, false)
+    } finally {
+      updatingTargetSpinner = false
+    }
+  }
+
   private fun renderCommands() {
     if (keyComboManager == null) return
     val resultsCat = resultsCategory ?: return
@@ -455,12 +701,19 @@ class CommandsFragment : TalkbackBaseFragment() {
         selectedCommandValue != null -> categories.flatMap { it.commands } + tapTextCommands
         selectedFilterId == FILTER_ALL_KEY -> categories.flatMap { it.commands } + tapTextCommands
         selectedFilterId == FILTER_TAP_TEXT_KEY -> tapTextCommands
-        else -> categories.firstOrNull { it.id == selectedFilterId }?.commands.orEmpty()
+        else ->
+          mergedGroups.firstOrNull {
+            it.id == selectedFilterId || selectedFilterId in it.sourceCategoryIds
+          }?.commands.orEmpty()
       }
 
+    val context = context ?: return
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val externalKeyboardEnabled = UnifiedCommandBindings.isExternalKeyboardEnabled(context, prefs)
     val q = SearchMatcher.normalize(searchQuery)
     val matchedValues = HashSet<String>(scopedCommands.size)
     for (cmd in scopedCommands) {
+      if (!externalKeyboardEnabled && cmd.value.startsWith(Commands.KEYBOARD_PREFIX)) continue
       val bindings = bindingIndex[cmd.value].orEmpty()
       val matchesFilter = !showAssignedOnly || bindings.isNotEmpty()
       if (!matchesFilter) continue
@@ -502,7 +755,9 @@ class CommandsFragment : TalkbackBaseFragment() {
     keyComboManager: KeyComboManager,
   ): CommandRowPreference {
     val context = requireContext()
-    return CommandRowPreference(
+    lateinit var row: CommandRowPreference
+    row =
+      CommandRowPreference(
         context = context,
         hasBindings = bindings.isNotEmpty(),
         canEdit = bindings.any { it.kind != TargetKind.MERIDIAN_MENU && it.kind != TargetKind.CUSTOM_MENU },
@@ -514,8 +769,8 @@ class CommandsFragment : TalkbackBaseFragment() {
             allGestureSlots = allGestureSlots,
             keyComboManager = keyComboManager,
             command = command,
-            bindings = bindings,
-            onChanged = { rebuild() },
+            bindings = row.currentBindings,
+            onChanged = { refreshCommand(command.value) },
           )
         },
         onRemoveAction = {
@@ -524,14 +779,15 @@ class CommandsFragment : TalkbackBaseFragment() {
             prefs = prefs,
             keyComboManager = keyComboManager,
             command = command,
-            bindings = bindings,
-            onChanged = { rebuild() },
+            bindings = row.currentBindings,
+            onChanged = { refreshCommand(command.value) },
           )
         },
         onPinToHomeAction = {
           CommandShortcuts.pinCommand(context, command.value, command.label)
         },
       ).apply {
+        currentBindings = bindings
         key = "pref_cmd_row_${command.value}"
         isPersistent = false
         isIconSpaceReserved = false
@@ -541,19 +797,32 @@ class CommandsFragment : TalkbackBaseFragment() {
             getString(R.string.commands_unassigned_summary)
           }
         setOnPreferenceClickListener {
-          // Tapping any command (assigned or unassigned) directly opens Add Binding.
-          UnifiedCommandDialogs.onCommandAddClicked(
-            fragment = this@CommandsFragment,
-            context = context,
-            prefs = prefs,
-            allGestureSlots = allGestureSlots,
-            keyComboManager = keyComboManager,
-            command = command,
-            onChanged = { rebuild() },
-          )
+          if (selectedTargetFilterId == TARGET_FILTER_ALL) {
+            UnifiedCommandDialogs.onCommandAddClicked(
+              fragment = this@CommandsFragment,
+              context = context,
+              prefs = prefs,
+              allGestureSlots = allGestureSlots,
+              keyComboManager = keyComboManager,
+              command = command,
+              onChanged = { refreshCommand(command.value) },
+            )
+          } else {
+            UnifiedCommandDialogs.onCommandQuickAssignClicked(
+              fragment = this@CommandsFragment,
+              context = context,
+              prefs = prefs,
+              allGestureSlots = allGestureSlots,
+              keyComboManager = keyComboManager,
+              command = command,
+              targetFilterId = selectedTargetFilterId,
+              onChanged = { refreshCommand(command.value) },
+            )
+          }
           true
         }
       }
+    return row
   }
 
   private fun dismissKeyboard() {
@@ -568,6 +837,8 @@ class CommandsFragment : TalkbackBaseFragment() {
     const val ARG_COMMAND_VALUE = "commands_command_value"
     private const val STATE_ASSIGNED_ONLY = "commands_assigned_only"
     private const val STATE_SELECTED_FILTER = "commands_selected_filter"
+    private const val STATE_SELECTED_TARGET_FILTER = "selected_target_filter"
+    private const val TARGET_FILTER_ALL = "all"
     internal const val FILTER_ALL = 0
     internal const val FILTER_TAP_TEXT = -101
     private const val FILTER_ALL_KEY = "all"
@@ -584,12 +855,26 @@ class CommandsFragment : TalkbackBaseFragment() {
  */
 private class CommandRowPreference(
   context: Context,
-  private val hasBindings: Boolean,
-  private val canEdit: Boolean,
+  private var hasBindings: Boolean,
+  private var canEdit: Boolean,
   private val onEditAction: () -> Unit,
   private val onRemoveAction: () -> Unit,
   private val onPinToHomeAction: () -> Unit,
 ) : AccessibilitySuitePreference(context) {
+  var currentBindings: List<BindingEntry> = emptyList()
+
+  fun updateState(
+    bindings: List<BindingEntry>,
+    hasBindings: Boolean,
+    canEdit: Boolean,
+    summaryText: CharSequence,
+  ) {
+    this.currentBindings = bindings
+    this.hasBindings = hasBindings
+    this.canEdit = canEdit
+    this.summary = summaryText
+    notifyChanged()
+  }
 
   override fun onBindViewHolder(holder: PreferenceViewHolder) {
     super.onBindViewHolder(holder)
@@ -696,7 +981,8 @@ class CommandCategoryFragment : TalkbackBaseFragment() {
     screen.removeAll()
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     val manager = CommandBindings.keyComboManager(context)
-    val categories = Commands.categories(context)
+    val categories =
+      UnifiedCommandBindings.filterVisibleCategories(context, prefs, Commands.categories(context))
     val staticCommands = categories.flatMap { it.commands }
     val bindingIndex =
       UnifiedCommandBindings.buildBindingIndex(context, prefs, allGestureSlots, manager, staticCommands)
@@ -776,6 +1062,93 @@ class CommandCategoryFragment : TalkbackBaseFragment() {
 /** Shared assignment, edit, remove, and reset dialogs for [CommandsFragment] and [CommandCategoryFragment]. */
 internal object UnifiedCommandDialogs {
 
+  fun onCommandQuickAssignClicked(
+    fragment: TalkbackBaseFragment,
+    context: Context,
+    prefs: SharedPreferences,
+    allGestureSlots: List<CommandBindings.GestureSlot>,
+    keyComboManager: KeyComboManager,
+    command: Commands.Command,
+    targetFilterId: String,
+    onChanged: () -> Unit,
+  ) {
+    if (TapTextActions.isSentinel(command.value)) {
+      TapTextEditor.show(context, null) { value ->
+        val created = Commands.Command(value, TapTextActions.label(context, value) ?: value, null)
+        onCommandQuickAssignClicked(
+          fragment, context, prefs, allGestureSlots, keyComboManager, created, targetFilterId, onChanged,
+        )
+      }
+      return
+    }
+    when (targetFilterId) {
+      "touch:1", "touch:2", "touch:3", "touch:4" -> {
+        val fingers = targetFilterId.substringAfter(':').toInt()
+        val slots =
+          UnifiedCommandBindings.filterAvailableTouchSlots(context, prefs, allGestureSlots)
+            .filter { it.fingerCount == fingers }
+        val titleRes =
+          when (fingers) {
+            1 -> R.string.commands_touch_group_one_finger
+            2 -> R.string.commands_touch_group_two_finger
+            3 -> R.string.commands_touch_group_three_finger
+            else -> R.string.commands_touch_group_four_finger
+          }
+        pickGestureSlot(context, prefs, slots, command, titleRes) { slot ->
+          prefs.edit().putString(slot.key, command.value).apply()
+          onChanged()
+          announceAssigned(context, slot.name.toString(), command.label)
+        }
+      }
+      "edge:1:swipe" -> pickEdgeGroups(context, prefs, "Cạnh — 1 ngón tay (Vuốt)", UnifiedCommandBindings.groupEdgeGesturesForFilter(context, 1, swipesOnly = true), command, onChanged)
+      "edge:1:tap" -> pickEdgeGroups(context, prefs, "Cạnh — 1 ngón tay (Chạm)", UnifiedCommandBindings.groupEdgeGesturesForFilter(context, 1, swipesOnly = false), command, onChanged)
+      "edge:2" -> pickEdgeGroups(context, prefs, "Cạnh — 2 ngón tay", UnifiedCommandBindings.groupEdgeGesturesForFilter(context, 2), command, onChanged)
+      "edge:3" -> pickEdgeGroups(context, prefs, "Cạnh — 3 ngón tay", UnifiedCommandBindings.groupEdgeGesturesForFilter(context, 3), command, onChanged)
+      "edge:4" -> pickEdgeGroups(context, prefs, "Cạnh — 4 ngón tay", UnifiedCommandBindings.groupEdgeGesturesForFilter(context, 4), command, onChanged)
+      "fingerprint" -> dispatchTargetAssignment(fragment, context, prefs, allGestureSlots, keyComboManager, command, TargetKind.FINGERPRINT_GESTURE, onChanged)
+      "back_tap" -> dispatchTargetAssignment(fragment, context, prefs, allGestureSlots, keyComboManager, command, TargetKind.BACK_TAP, onChanged)
+      "volume" -> dispatchTargetAssignment(fragment, context, prefs, allGestureSlots, keyComboManager, command, TargetKind.VOLUME_KEY, onChanged)
+      "floating" -> dispatchTargetAssignment(fragment, context, prefs, allGestureSlots, keyComboManager, command, TargetKind.FLOATING_KEY, onChanged)
+      "keyboard" -> dispatchTargetAssignment(fragment, context, prefs, allGestureSlots, keyComboManager, command, TargetKind.KEYBOARD_SHORTCUT, onChanged)
+      "meridian_menu" -> dispatchTargetAssignment(fragment, context, prefs, allGestureSlots, keyComboManager, command, TargetKind.MERIDIAN_MENU, onChanged)
+      "custom_menu" -> dispatchTargetAssignment(fragment, context, prefs, allGestureSlots, keyComboManager, command, TargetKind.CUSTOM_MENU, onChanged)
+      "gesture_profile" -> dispatchTargetAssignment(fragment, context, prefs, allGestureSlots, keyComboManager, command, TargetKind.GESTURE_PROFILE, onChanged)
+      "app_gesture" -> dispatchTargetAssignment(fragment, context, prefs, allGestureSlots, keyComboManager, command, TargetKind.APP_GESTURE, onChanged)
+      else -> showChooseTargetDialog(fragment, context, prefs, allGestureSlots, keyComboManager, command, onChanged)
+    }
+  }
+
+  private fun pickEdgeGroups(
+    context: Context,
+    prefs: SharedPreferences,
+    title: String,
+    groups: List<UnifiedCommandBindings.SlotGroup<com.google.android.accessibility.talkback.gesture.extended.EdgeGesture>>,
+    command: Commands.Command,
+    onChanged: () -> Unit,
+  ) {
+    val unassigned = context.getString(R.string.shortcut_value_unassigned)
+    showGroupedPickerDialog(
+      context = context,
+      title = title,
+      groups = groups,
+      itemLabel = { edge ->
+        val current = edge.action(prefs, unassigned)
+        val name = UnifiedCommandBindings.edgeSlotLabel(context, edge)
+        if (current.isNullOrEmpty() || current == unassigned) name
+        else "$name: ${Commands.label(context, current) ?: current}"
+      },
+      onPicked = { edge ->
+        val current = edge.action(prefs, unassigned)
+        val slotLabel = UnifiedCommandBindings.edgeSlotLabel(context, edge)
+        confirmReplaceIfOccupied(context, slotLabel, current, unassigned, command) {
+          UnifiedCommandBindings.assignEdgeGesture(prefs, edge, command.value)
+          onChanged()
+          announceAssigned(context, slotLabel, command.label)
+        }
+      },
+    )
+  }
+
   fun onCommandAddClicked(
     fragment: TalkbackBaseFragment,
     context: Context,
@@ -846,18 +1219,20 @@ internal object UnifiedCommandDialogs {
     onChanged: () -> Unit,
   ) {
     if (entry.kind == TargetKind.KEYBOARD_SHORTCUT) {
-      openKeyboardShortcutScreen(fragment, command)
+      openKeyboardShortcutDialog(context, keyComboManager, command, onChanged)
     } else {
-      UnifiedCommandBindings.removeBinding(context, prefs, keyComboManager, command.value, entry)
       dispatchTargetAssignment(
-        fragment,
-        context,
-        prefs,
-        allGestureSlots,
-        keyComboManager,
-        command,
-        entry.kind,
-        onChanged,
+        fragment = fragment,
+        context = context,
+        prefs = prefs,
+        allGestureSlots = allGestureSlots,
+        keyComboManager = keyComboManager,
+        command = command,
+        kind = entry.kind,
+        onChanged = onChanged,
+        onBeforeAssign = {
+          UnifiedCommandBindings.removeBinding(context, prefs, keyComboManager, command.value, entry)
+        },
       )
     }
   }
@@ -928,17 +1303,32 @@ internal object UnifiedCommandDialogs {
     }
     options.add(TargetKind.EDGE_GESTURE to context.getString(R.string.commands_target_edge_gesture))
     options.add(TargetKind.BACK_TAP to context.getString(R.string.commands_target_back_tap))
-    options.add(
-      TargetKind.KEYBOARD_SHORTCUT to context.getString(R.string.commands_target_keyboard_shortcut)
-    )
+    val keyModel = keyComboManager.keyComboModel
+    val canAssignKeyboard =
+      UnifiedCommandBindings.isExternalKeyboardEnabled(context, prefs) &&
+        keyModel != null &&
+        CommandBindings.isCustomizable(context, CommandBindings.keyboardKey(context, keyModel, command))
+    if (canAssignKeyboard) {
+      options.add(
+        TargetKind.KEYBOARD_SHORTCUT to context.getString(R.string.commands_target_keyboard_shortcut)
+      )
+    }
     options.add(TargetKind.VOLUME_KEY to context.getString(R.string.commands_target_volume_key))
-    options.add(TargetKind.FLOATING_KEY to context.getString(R.string.commands_target_floating_key))
+    if (UnifiedCommandBindings.activeFloatingKeySlots(context, prefs).isNotEmpty()) {
+      options.add(TargetKind.FLOATING_KEY to context.getString(R.string.commands_target_floating_key))
+    }
     options.add(TargetKind.MERIDIAN_MENU to context.getString(R.string.commands_target_meridian_menu))
-    options.add(TargetKind.CUSTOM_MENU to context.getString(R.string.commands_target_custom_menu))
-    options.add(
-      TargetKind.GESTURE_PROFILE to context.getString(R.string.commands_target_gesture_profile)
-    )
-    options.add(TargetKind.APP_GESTURE to context.getString(R.string.commands_target_app_gesture))
+    if (CustomMenus.menus(context).isNotEmpty()) {
+      options.add(TargetKind.CUSTOM_MENU to context.getString(R.string.commands_target_custom_menu))
+    }
+    if (GestureProfiles.read(prefs).isNotEmpty()) {
+      options.add(
+        TargetKind.GESTURE_PROFILE to context.getString(R.string.commands_target_gesture_profile)
+      )
+    }
+    if (AppGestures.read(prefs).isNotEmpty()) {
+      options.add(TargetKind.APP_GESTURE to context.getString(R.string.commands_target_app_gesture))
+    }
 
     AlertDialog.Builder(context)
       .setTitle(context.getString(R.string.commands_choose_target_title, command.label))
@@ -991,15 +1381,13 @@ internal object UnifiedCommandDialogs {
     command: Commands.Command,
     kind: TargetKind,
     onChanged: () -> Unit,
+    onBeforeAssign: (() -> Unit)? = null,
   ) {
     when (kind) {
       TargetKind.TOUCH_GESTURE -> {
-        val slots =
-          allGestureSlots.filter {
-            !UnifiedCommandBindings.isBackTapKey(context, it.key) &&
-              !UnifiedCommandBindings.isFingerprintKey(context, it.key)
-          }
+        val slots = UnifiedCommandBindings.filterAvailableTouchSlots(context, prefs, allGestureSlots)
         pickGestureSlot(context, prefs, slots, command, R.string.command_choose_gesture) { slot ->
+          onBeforeAssign?.invoke()
           prefs.edit().putString(slot.key, command.value).apply()
           onChanged()
           announceAssigned(context, slot.name.toString(), command.label)
@@ -1015,6 +1403,7 @@ internal object UnifiedCommandDialogs {
           command,
           R.string.commands_target_fingerprint_gesture,
         ) { slot ->
+          onBeforeAssign?.invoke()
           prefs.edit().putString(slot.key, command.value).apply()
           onChanged()
           announceAssigned(context, slot.name.toString(), command.label)
@@ -1023,6 +1412,7 @@ internal object UnifiedCommandDialogs {
       TargetKind.BACK_TAP -> {
         val slots = allGestureSlots.filter { UnifiedCommandBindings.isBackTapKey(context, it.key) }
         pickGestureSlot(context, prefs, slots, command, R.string.commands_target_back_tap) { slot ->
+          onBeforeAssign?.invoke()
           prefs.edit().putString(slot.key, command.value).apply()
           onChanged()
           announceAssigned(context, slot.name.toString(), command.label)
@@ -1042,9 +1432,14 @@ internal object UnifiedCommandDialogs {
             else "$name: ${Commands.label(context, current) ?: current}"
           },
           onPicked = { edge ->
-            UnifiedCommandBindings.assignEdgeGesture(prefs, edge, command.value)
-            onChanged()
-            announceAssigned(context, UnifiedCommandBindings.edgeSlotLabel(context, edge), command.label)
+            val current = edge.action(prefs, unassigned)
+            val slotLabel = UnifiedCommandBindings.edgeSlotLabel(context, edge)
+            confirmReplaceIfOccupied(context, slotLabel, current, unassigned, command) {
+              onBeforeAssign?.invoke()
+              UnifiedCommandBindings.assignEdgeGesture(prefs, edge, command.value)
+              onChanged()
+              announceAssigned(context, slotLabel, command.label)
+            }
           },
         )
       }
@@ -1061,9 +1456,13 @@ internal object UnifiedCommandDialogs {
             else "${slot.label}: ${Commands.label(context, current) ?: current}"
           },
           onPicked = { slot ->
-            UnifiedCommandBindings.assignVolumeSlot(prefs, slot.key, command.value)
-            onChanged()
-            announceAssigned(context, slot.label, command.label)
+            val current = prefs.getString(slot.key, unassigned) ?: unassigned
+            confirmReplaceIfOccupied(context, slot.label, current, unassigned, command) {
+              onBeforeAssign?.invoke()
+              UnifiedCommandBindings.assignVolumeSlot(prefs, slot.key, command.value)
+              onChanged()
+              announceAssigned(context, slot.label, command.label)
+            }
           },
         )
       }
@@ -1087,14 +1486,18 @@ internal object UnifiedCommandDialogs {
           .setTitle(R.string.commands_target_floating_key)
           .setItems(slotLabels.toTypedArray()) { _, which ->
             val chosen = activeSlots[which]
-            UnifiedCommandBindings.assignFloatingKeySlot(prefs, chosen.slot, command.value)
-            onChanged()
-            announceAssigned(context, chosen.label, command.label)
+            val current = FloatingKeySettings.assignedCommand(context, prefs, chosen.slot)
+            confirmReplaceIfOccupied(context, chosen.label, current, unassigned, command) {
+              onBeforeAssign?.invoke()
+              UnifiedCommandBindings.assignFloatingKeySlot(prefs, chosen.slot, command.value)
+              onChanged()
+              announceAssigned(context, chosen.label, command.label)
+            }
           }
           .setNegativeButton(android.R.string.cancel, null)
           .show()
       }
-      TargetKind.KEYBOARD_SHORTCUT -> openKeyboardShortcutScreen(fragment, command)
+      TargetKind.KEYBOARD_SHORTCUT -> openKeyboardShortcutDialog(context, keyComboManager, command, onChanged)
       TargetKind.MERIDIAN_MENU -> {
         val currentlyIn = UnifiedCommandBindings.isInMeridianMenu(context, prefs, command.value)
         UnifiedCommandBindings.setInMeridianMenu(context, prefs, command.value, !currentlyIn)
@@ -1139,8 +1542,7 @@ internal object UnifiedCommandDialogs {
             .show()
           return
         }
-        val touchSlots =
-          allGestureSlots.filter { !UnifiedCommandBindings.isFingerprintKey(context, it.key) }
+        val touchSlots = UnifiedCommandBindings.filterAvailableTouchSlots(context, prefs, allGestureSlots)
         AlertDialog.Builder(context)
           .setTitle(R.string.commands_target_gesture_profile)
           .setItems(profiles.map { it.name }.toTypedArray()) { _, which ->
@@ -1157,9 +1559,14 @@ internal object UnifiedCommandDialogs {
               .setItems(slotLabels.toTypedArray()) { _, slotIdx ->
                 val slot = touchSlots[slotIdx]
                 val baseKey = UnifiedCommandBindings.stripGestureSetSuffix(slot.key)
-                UnifiedCommandBindings.assignToProfile(prefs, profile.id, baseKey, command.value)
-                onChanged()
-                announceAssigned(context, "${profile.name}: ${slot.name}", command.label)
+                val existing = profile.gestures[baseKey]
+                val slotLabel = "${profile.name}: ${slot.name}"
+                confirmReplaceIfOccupied(context, slotLabel, existing, "", command) {
+                  onBeforeAssign?.invoke()
+                  UnifiedCommandBindings.assignToProfile(prefs, profile.id, baseKey, command.value)
+                  onChanged()
+                  announceAssigned(context, slotLabel, command.label)
+                }
               }
               .setNegativeButton(android.R.string.cancel, null)
               .show()
@@ -1178,8 +1585,7 @@ internal object UnifiedCommandDialogs {
           return
         }
         val entries = appsMap.entries.toList()
-        val touchSlots =
-          allGestureSlots.filter { !UnifiedCommandBindings.isFingerprintKey(context, it.key) }
+        val touchSlots = UnifiedCommandBindings.filterAvailableTouchSlots(context, prefs, allGestureSlots)
         AlertDialog.Builder(context)
           .setTitle(R.string.commands_target_app_gesture)
           .setItems(entries.map { it.value.name }.toTypedArray()) { _, which ->
@@ -1196,9 +1602,14 @@ internal object UnifiedCommandDialogs {
               .setItems(slotLabels.toTypedArray()) { _, slotIdx ->
                 val slot = touchSlots[slotIdx]
                 val baseKey = UnifiedCommandBindings.stripGestureSetSuffix(slot.key)
-                UnifiedCommandBindings.assignToApp(prefs, pkg, app.name, baseKey, command.value)
-                onChanged()
-                announceAssigned(context, "${app.name}: ${slot.name}", command.label)
+                val existing = app.gestures[baseKey]
+                val slotLabel = "${app.name}: ${slot.name}"
+                confirmReplaceIfOccupied(context, slotLabel, existing, "", command) {
+                  onBeforeAssign?.invoke()
+                  UnifiedCommandBindings.assignToApp(prefs, pkg, app.name, baseKey, command.value)
+                  onChanged()
+                  announceAssigned(context, slotLabel, command.label)
+                }
               }
               .setNegativeButton(android.R.string.cancel, null)
               .show()
@@ -1323,18 +1734,48 @@ internal object UnifiedCommandDialogs {
       .show()
   }
 
-  private fun openKeyboardShortcutScreen(
-    fragment: TalkbackBaseFragment,
+  private fun confirmReplaceIfOccupied(
+    context: Context,
+    slotName: String,
+    current: String?,
+    unassigned: String,
     command: Commands.Command,
+    onConfirmed: () -> Unit,
   ) {
-    val target = CommandFragment().apply {
-      arguments = Bundle().apply { putString(CommandFragment.ARG_COMMAND, command.value) }
+    if (current.isNullOrEmpty() || current == unassigned || current == command.value) {
+      onConfirmed()
+      return
     }
-    fragment.parentFragmentManager
-      .beginTransaction()
-      .replace(fragment.id, target)
-      .addToBackStack(null)
-      .commit()
+    AlertDialog.Builder(context)
+      .setMessage(
+        context.getString(
+          R.string.command_replace_gesture,
+          slotName,
+          Commands.label(context, current) ?: current,
+          command.label,
+        )
+      )
+      .setPositiveButton(R.string.command_replace) { _, _ -> onConfirmed() }
+      .setNegativeButton(android.R.string.cancel, null)
+      .show()
+  }
+
+  private fun openKeyboardShortcutDialog(
+    context: Context,
+    keyComboManager: KeyComboManager,
+    command: Commands.Command,
+    onChanged: () -> Unit,
+  ) {
+    val model = keyComboManager.keyComboModel ?: return
+    val key = CommandBindings.keyboardKey(context, model, command)
+    if (!TalkBackService.isServiceActive()) {
+      Toast.makeText(context, R.string.commands_pin_shortcut_service_inactive, Toast.LENGTH_SHORT).show()
+      return
+    }
+    if (!CommandBindings.isCustomizable(context, key)) {
+      return
+    }
+    KeyboardShortcutDialogPreference(context, key, command.label).showInlineDialog { onChanged() }
   }
 
   fun showResetDialog(
