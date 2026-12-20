@@ -24,8 +24,6 @@ import com.google.android.accessibility.talkback.appstore.KeyboardIntegration
 import com.google.android.accessibility.talkback.appstore.KeyboardModule
 import com.google.android.accessibility.talkback.directtouch.DirectTouchSettings
 import com.google.android.accessibility.talkback.gesture.BackTapCommands
-import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlActivity
-import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlSettings
 import com.google.android.accessibility.talkback.notificationlist.NotificationListActivity
 import com.google.android.accessibility.talkback.notifications.NotificationHistoryFragment
@@ -169,25 +167,12 @@ object ExtendedCommandActions {
   @JvmStatic
   fun perform(context: Context, action: String?, speak: Consumer<String>): Boolean {
     if (action.isNullOrEmpty()) return false
-    if (action == ACTION_SCREEN_ASSISTANT) {
-      com.google.android.accessibility.talkback.recognition.ScreenAssistant.toggle(context)
-      return true
-    }
-    if (action == ACTION_LIVE_SCREEN_CONTROL) {
-      if (!LiveScreenControlSettings.isSupported()) {
+    if (action == ACTION_SCREEN_ASSISTANT || action == ACTION_LIVE_SCREEN_CONTROL) {
+      val control = action == ACTION_LIVE_SCREEN_CONTROL
+      if (control && !LiveScreenControlSettings.isSupported()) {
         speak.accept(context.getString(R.string.live_screen_control_requires_android_14))
-        return true
-      }
-      if (LiveScreenControlService.isRunning() || LiveScreenControlService.hasPendingStart()) {
-        LiveScreenControlService.clearPendingStart()
-        if (LiveScreenControlService.isRunning()) {
-          context.startService(
-            Intent(context, LiveScreenControlService::class.java)
-              .setAction(LiveScreenControlService.ACTION_STOP)
-          )
-        }
       } else {
-        LiveScreenControlActivity.startSession(context)
+        com.google.android.accessibility.talkback.recognition.ScreenAssistant.toggle(context, control)
       }
       return true
     }

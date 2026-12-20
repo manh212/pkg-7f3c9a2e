@@ -75,13 +75,14 @@ internal class DuplexPlayback(
   private val settings: DescriptionSettings,
   private val speech: (Int) -> Unit,
   private val failure: () -> Unit,
-  private val onWritten: (AudioTrack, ByteArray, Int, Int) -> Unit = { _, _, _, _ -> },
+  private val onWritten: (AudioTrack, ByteArray, Int, Int, Int) -> Unit = { _, _, _, _, _ -> },
 ) : AutoCloseable {
   private val lock = Object()
   private val queue = NarrationBuffer()
   @Volatile private var closed = false
   private var track: AudioTrack? = null
   private var drops = 0L
+  private var framesWritten = 0L
   private var volume = settings.volume.coerceIn(0, 100) / 100f
   private val worker = Thread({ play() }, "MeridianNarration")
 
@@ -130,13 +131,17 @@ internal class DuplexPlayback(
       val pcm = AudioFormat.ENCODING_PCM_16BIT
       val minimum = AudioTrack.getMinBufferSize(24000, mono, pcm)
       check(minimum > 0)
-      val output = AudioTrack.Builder()
+      val builder = AudioTrack.Builder()
         .setAudioAttributes(AudioAttributes.Builder().setUsage(settings.usage)
           .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
         .setAudioFormat(AudioFormat.Builder().setEncoding(pcm).setSampleRate(24000).setChannelMask(mono).build())
         .setTransferMode(AudioTrack.MODE_STREAM)
-        .setBufferSizeInBytes(maxOf(19200, minimum * 2))
-        .build()
+        .setBufferSizeInBytes(maxOf(4800, minimum * 2))
+      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+      }
+      val output = builder.build()
+      framesWritten = 0L
       device = output
       check(output.state == AudioTrack.STATE_INITIALIZED)
       synchronized(lock) {
@@ -178,7 +183,10 @@ internal class DuplexPlayback(
       val written = output.write(block, offset, size - offset, AudioTrack.WRITE_BLOCKING)
       if (closed) return
       check(written > 0)
-      onWritten(output, block, offset, written)
+      framesWritten += written / 2L
+      val head = output.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+      val queuedMs = ((framesWritten - head).coerceAtLeast(0L) / 24L).toInt().coerceIn(20, 250)
+      onWritten(output, block, offset, written, queuedMs)
       offset += written
     }
   }

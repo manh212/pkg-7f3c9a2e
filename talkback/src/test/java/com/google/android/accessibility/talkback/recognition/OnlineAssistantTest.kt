@@ -18,7 +18,13 @@ class OnlineAssistantTest {
     converter.append(pcm.array(), 2, 476, 24000)
     assertTrue(frames.isEmpty())
     converter.append(pcm.array(), 478, 2, 24000)
-    assertArrayEquals(FloatArray(160) { if (it % 2 == 0) -30000f else 250.5f }, frames.single(), 0f)
+    val frame = frames.single()
+    assertEquals(160, frame.size)
+    // First output sample is unfiltered (-30000f); subsequent frames reflect the 3-tap [0.25, 0.5, 0.25] low-pass filter
+    assertEquals(-30000f, frame[0], 0.01f)
+    assertEquals(-14687.125f, frame[1], 0.01f)
+    assertEquals(-7499.75f, frame[2], 0.01f)
+    assertEquals(-10999.625f, frame[3], 0.01f)
   }
 
   @Test fun hardwareDelayUsesTrackCapacityWithBoundsAndFallback() {
@@ -39,6 +45,15 @@ class OnlineAssistantTest {
     val speech = ByteArray(640) { 7 }
     assertArrayEquals(audio.copyOfRange(audio.size - 8000, audio.size) + speech, preRoll.accept(speech, true))
     assertArrayEquals(speech, preRoll.accept(speech, true))
+  }
+
+  @Test fun screenStartsWithNarrationAndBothOptionsOff() {
+    val defaults = ScreenOptions()
+    assertFalse(defaults.microphone)
+    assertFalse(defaults.control)
+    assertFalse(defaults.reminder)
+    assertFalse(defaults.actions)
+    assertTrue(defaults.instruction().contains("Chỉ mô tả màn hình"))
   }
 
   @Test fun onlyBothOptionsPermitActions() {

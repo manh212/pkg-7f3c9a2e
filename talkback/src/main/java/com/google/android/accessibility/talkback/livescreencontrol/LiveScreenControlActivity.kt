@@ -118,7 +118,7 @@ class LiveScreenControlActivity : ComponentActivity() {
             "Đang bật chế độ làm tối màn hình. Hãy tắt làm tối màn hình trước khi bật trợ lý màn hình."
 
         @JvmStatic
-        fun startSession(context: Context, control: Boolean = true, microphone: Boolean = false) {
+        fun startSession(context: Context, control: Boolean = false, microphone: Boolean = false) {
             LiveControlTrace.event("start requested sdk=${Build.VERSION.SDK_INT}")
             if (control && !LiveScreenControlSettings.isSupported()) {
                 Toast.makeText(context, R.string.live_screen_control_requires_android_14, Toast.LENGTH_LONG).show()

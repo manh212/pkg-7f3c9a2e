@@ -54,6 +54,20 @@ class CommandCatalogCoverageTest {
   }
 
   @Test
+  fun oneScreenAssistantIsAssignableAndLegacyControlBindingsStillResolve() {
+    val screen = ExtendedCommandActions.ACTION_SCREEN_ASSISTANT
+    val legacy = ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL
+    val commands = Commands.categoriesWithoutApps(context).flatMap { it.commands }
+    val gestures = GestureListPreference.getAssignableGestureActions(context)
+    val label = "Bật hoặc tắt trợ lý điều khiển và mô tả màn hình"
+    assertEquals(label, commands.single { it.value == screen }.label)
+    assertTrue(screen in gestures.keys)
+    assertFalse(legacy in gestures.keys)
+    assertFalse(commands.any { it.value == legacy })
+    assertEquals(legacy, Commands.find(context, legacy)?.value)
+  }
+
+  @Test
   fun guidedPhotoHasOneSearchableCommandWithItsOwnName() {
     val action = ExtendedCommandActions.liveRecognitionModeAction(RecognitionMode.GUIDED_PHOTO)
     assertTrue(Commands.categoriesWithoutApps(context).flatMap { it.commands }.none { it.value == action })

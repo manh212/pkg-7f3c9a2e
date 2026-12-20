@@ -46,10 +46,12 @@ internal class DescriptionMicrophone(
       val input = AudioRecord(duplex.source, 16000, format, encoding, maxOf(6400, min))
       source = input
       check(input.state == AudioRecord.STATE_INITIALIZED)
-      if (!duplex.softwareEcho) echo = runCatching { AcousticEchoCanceler.create(input.audioSessionId) }.getOrNull()
-      noise = runCatching { NoiseSuppressor.create(input.audioSessionId) }.getOrNull()
-      runCatching { echo?.setEnabled(true) }
-      runCatching { noise?.setEnabled(true) }
+      if (!duplex.softwareEcho) {
+        echo = runCatching { AcousticEchoCanceler.create(input.audioSessionId) }.getOrNull()
+        noise = runCatching { NoiseSuppressor.create(input.audioSessionId) }.getOrNull()
+        runCatching { echo?.setEnabled(true) }
+        runCatching { noise?.setEnabled(true) }
+      }
       val buffer = ShortArray(320)
       val packet = java.io.ByteArrayOutputStream(3200)
       var filled = 0

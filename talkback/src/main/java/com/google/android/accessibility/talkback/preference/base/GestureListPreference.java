@@ -374,6 +374,9 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
     }
     String value = getCurrentValue();
     if (TextUtils.equals(value, GestureProfiles.DEFAULT_VALUE)) return defaultText();
+    if (ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL.equals(value)) {
+      return getContext().getString(R.string.toggle_live_screen_control);
+    }
     String profileLabel = GestureProfiles.label(getContext(), SharedPreferencesUtils.getSharedPreferences(getContext()), value);
     if (profileLabel != null) return profileLabel;
     @Nullable String customMenuLabel = CustomMenus.label(getContext(), value);
@@ -1124,8 +1127,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
 
     builder.add(new ActionItem(resources.getString(R.string.toggle_screen_assistant),
         ExtendedCommandActions.ACTION_SCREEN_ASSISTANT, TYPE_ACTION_ITEM));
-    builder.add(new ActionItem(resources.getString(R.string.toggle_live_screen_control),
-        ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL, TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.toggle_camera_assistant),
         ExtendedCommandActions.ACTION_CAMERA_ASSISTANT, TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.shortcut_read_captcha),
