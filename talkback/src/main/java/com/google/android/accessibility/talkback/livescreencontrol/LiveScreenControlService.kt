@@ -255,6 +255,10 @@ class LiveScreenControlService : Service() {
             return
         }
         profile = OnlineVoice.load(prefs)
+        LiveControlTrace.event(
+            "audio_profile channel=${if (profile.media) "media" else "accessibility"} " +
+                "usage=${profile.usage} volume=${profile.volume} duck=${profile.duck} gemini=${profile.gemini}"
+        )
         LiveRecognition.stopCameraAssistant()
         privacyHold = false
         createChannel()

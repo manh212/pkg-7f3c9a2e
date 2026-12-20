@@ -147,11 +147,16 @@ internal class SessionAudio(
                 .setAudioSource(duplex.source).build()
             input = mic
             check(mic.state == AudioRecord.STATE_INITIALIZED)
-            if (!duplex.softwareEcho) echo = runCatching { AcousticEchoCanceler.create(mic.audioSessionId) }.getOrNull()
-            noise = runCatching { NoiseSuppressor.create(mic.audioSessionId) }.getOrNull()
-            runCatching { echo?.setEnabled(true) }
-            runCatching { noise?.setEnabled(true) }
-            LiveControlTrace.event("audio aec=${echo?.enabled == true} ns=${noise?.enabled == true}")
+            if (!duplex.softwareEcho) {
+                echo = runCatching { AcousticEchoCanceler.create(mic.audioSessionId) }.getOrNull()
+                noise = runCatching { NoiseSuppressor.create(mic.audioSessionId) }.getOrNull()
+                runCatching { echo?.setEnabled(true) }
+                runCatching { noise?.setEnabled(true) }
+            }
+            LiveControlTrace.event(
+                "audio hwAec=${echo?.enabled == true} hwNs=${noise?.enabled == true} " +
+                    "aec3=${duplex.softwareEcho} silero=${duplex.hasSilero} headset=${duplex.isHeadset} source=${duplex.source}"
+            )
             if (closed.get()) return
             mic.startRecording()
             recordingStarted = SystemClock.elapsedRealtime()
@@ -159,6 +164,7 @@ internal class SessionAudio(
             var filled = 0
             val packet = java.io.ByteArrayOutputStream(3200)
             var ready = false
+            var lastDiag = SystemClock.elapsedRealtime()
             while (!closed.get()) {
                 val count = mic.read(samples, filled, samples.size - filled, AudioRecord.READ_BLOCKING)
                 if (closed.get()) break
@@ -181,6 +187,10 @@ internal class SessionAudio(
                     if (!closed.get()) send(packet.toByteArray())
                     packet.reset()
                 }
+                if (now - lastDiag >= 15_000L) {
+                    lastDiag = now
+                    LiveControlTrace.event("audio duplex_stats ${duplex.summary()}")
+                }
             }
         } catch (error: Exception) {
             if (!closed.get()) {
@@ -189,6 +199,7 @@ internal class SessionAudio(
             }
         } finally {
             closed.set(true)
+            pipeline?.let { LiveControlTrace.event("audio duplex_end ${it.summary()}") }
             pipeline?.close()
             runCatching { echo?.release() }
             runCatching { noise?.release() }
