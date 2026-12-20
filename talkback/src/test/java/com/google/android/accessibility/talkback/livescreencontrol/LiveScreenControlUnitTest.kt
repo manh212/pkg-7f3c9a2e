@@ -18,9 +18,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LiveScreenControlUnitTest {
-    @Test fun controlRequiresAndroid13() {
-        for (sdk in listOf(26, 29, 31, 32)) assertFalse(LiveScreenControlSettings.isSupported(sdk))
-        for (sdk in listOf(33, 34, 35, 36)) assertTrue(LiveScreenControlSettings.isSupported(sdk))
+    @Test fun controlRequiresAndroid14() {
+        for (sdk in 26..33) assertFalse(LiveScreenControlSettings.isSupported(sdk))
+        for (sdk in 34..36) assertTrue(LiveScreenControlSettings.isSupported(sdk))
     }
 
     @Test fun completedGestureRequiresMatchingDelegation() {

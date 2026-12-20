@@ -7,7 +7,7 @@ import com.google.android.accessibility.talkback.subtitles.GeminiVoices
 
 object LiveScreenControlSettings {
     @JvmStatic @JvmOverloads fun isSupported(sdk: Int = Build.VERSION.SDK_INT): Boolean =
-        sdk >= Build.VERSION_CODES.TIRAMISU
+        sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
     const val PREF_TOGGLE = "pref_live_screen_control_toggle"
     const val PREF_VOICE_SETTINGS = "pref_live_screen_control_voice_settings"

@@ -22,6 +22,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroupAdapter
+import androidx.preference.SwitchPreferenceCompat
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService
 import com.google.android.accessibility.talkback.preference.base.AssistantsGroupFragment
@@ -47,6 +48,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 
 /** Checks that opening the main settings screen again leaves nothing behind it for Back. */
 @RunWith(RobolectricTestRunner::class)
@@ -145,7 +147,41 @@ class MainScreenIntentTest {
   }
 
   @Test
+  @Config(sdk = [32, 33])
+  fun unsupportedAndroidShowsControlSwitchAndRejectsActivation() {
+    val group = openControlSettings()
+    val control = shown() as LiveScreenControlFragment
+    val toggle = requireNotNull(
+      control.findPreference<SwitchPreferenceCompat>("pref_live_screen_control_toggle")
+    )
+    assertTrue(toggle.isVisible)
+    assertTrue(toggle.isEnabled)
+    assertEquals("Bật trợ lý điều khiển điện thoại", toggle.title.toString())
+    assertFalse(toggle.isChecked)
+    toggle.performClick()
+    assertEquals(
+      "Phiên bản Android này không được hỗ trợ. Cần Android 14 trở lên.",
+      ShadowToast.getTextOfLatestToast(),
+    )
+    assertFalse(toggle.isChecked)
+    assertFalse(LiveScreenControlService.hasPendingStart())
+    assertFalse(LiveScreenControlService.isRunning())
+    assertNull(shadowOf(controller.get()).nextStartedActivity)
+    controller.get().supportFragmentManager.popBackStackImmediate()
+    assertSame(group, shown())
+  }
+
+  @Test
+  @Config(sdk = [34, 35])
   fun assistantsGroupOpensControlSettingsWithoutStartingASessionAndBackReturnsToGroup() {
+    val group = openControlSettings()
+    val control = shown() as LiveScreenControlFragment
+    assertTrue(requireNotNull(control.findPreference<Preference>("pref_live_screen_control_voice_settings")).isVisible)
+    controller.get().supportFragmentManager.popBackStackImmediate()
+    assertSame(group, shown())
+  }
+
+  private fun openControlSettings(): AssistantsGroupFragment {
     controller =
       Robolectric.buildActivity(
           TalkBackPreferencesActivity.TalkBackSubSettings::class.java,
@@ -158,8 +194,7 @@ class MainScreenIntentTest {
     assertTrue(shown() is LiveScreenControlFragment)
     assertEquals(1, backStack())
     assertFalse(LiveScreenControlService.isRunning())
-    controller.get().supportFragmentManager.popBackStackImmediate()
-    assertSame(group, shown())
+    return group
   }
 
   @Test

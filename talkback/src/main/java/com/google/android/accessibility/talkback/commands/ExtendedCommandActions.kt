@@ -127,11 +127,7 @@ object ExtendedCommandActions {
     if (action.isNullOrEmpty()) return null
     if (action == ACTION_SCREEN_ASSISTANT) return context.getString(R.string.toggle_screen_assistant)
     if (action == ACTION_LIVE_SCREEN_CONTROL) {
-      return if (LiveScreenControlSettings.isSupported()) {
-        context.getString(R.string.toggle_live_screen_control)
-      } else {
-        null
-      }
+      return context.getString(R.string.toggle_live_screen_control)
     }
     if (action == ACTION_LIVE_RECOGNITION_OPEN) {
       return context.getString(R.string.command_live_recognition_open)
@@ -178,7 +174,10 @@ object ExtendedCommandActions {
       return true
     }
     if (action == ACTION_LIVE_SCREEN_CONTROL) {
-      if (!LiveScreenControlSettings.isSupported()) return false
+      if (!LiveScreenControlSettings.isSupported()) {
+        speak.accept(context.getString(R.string.live_screen_control_requires_android_14))
+        return true
+      }
       if (LiveScreenControlService.isRunning() || LiveScreenControlService.hasPendingStart()) {
         LiveScreenControlService.clearPendingStart()
         if (LiveScreenControlService.isRunning()) {

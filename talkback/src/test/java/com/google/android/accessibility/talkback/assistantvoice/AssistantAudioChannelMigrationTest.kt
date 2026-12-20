@@ -117,9 +117,22 @@ class AssistantAudioChannelMigrationTest {
   }
 
   @Test
-  fun liveScreenControlCommandHasLabelOnAndroid13Plus() {
+  @Config(sdk = [32, 33, 34])
+  fun liveScreenControlCommandRemainsDiscoverable() {
     val context = RuntimeEnvironment.getApplication()
     val label = ExtendedCommandActions.labelFor(context, ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL)
-    assertFalse(label.isNullOrBlank())
+    assertEquals("Bật hoặc tắt trợ lý điều khiển điện thoại", label)
+  }
+
+  @Test
+  @Config(sdk = [32, 33])
+  fun unsupportedScreenControlCommandAnnouncesAndroidRequirementOnce() {
+    val feedback = mutableListOf<String>()
+    val handled = ExtendedCommandActions.perform(
+      RuntimeEnvironment.getApplication(),
+      ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL,
+    ) { feedback.add(it) }
+    assertTrue(handled)
+    assertEquals(listOf("Phiên bản Android này không được hỗ trợ. Cần Android 14 trở lên."), feedback)
   }
 }

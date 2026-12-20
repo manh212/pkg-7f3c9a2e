@@ -105,7 +105,7 @@ class LiveScreenControlActivity : ComponentActivity() {
 
     private fun readerAvailable(): Boolean {
         if (!LiveScreenControlSettings.isSupported()) {
-            reject(getString(R.string.live_screen_control_requires_android_13))
+            reject(getString(R.string.live_screen_control_requires_android_14))
             return false
         }
         if (MeridianReaderGate.isEnabled(this) && TalkBackService.isServiceActive()) {
@@ -144,7 +144,7 @@ class LiveScreenControlActivity : ComponentActivity() {
         fun startSession(context: Context) {
             LiveControlTrace.event("start requested sdk=${Build.VERSION.SDK_INT}")
             if (!LiveScreenControlSettings.isSupported()) {
-                Toast.makeText(context, R.string.live_screen_control_requires_android_13, Toast.LENGTH_LONG).show()
+                Toast.makeText(context, R.string.live_screen_control_requires_android_14, Toast.LENGTH_LONG).show()
                 return
             }
             val prefs = SharedPreferencesUtils.getSharedPreferences(context)

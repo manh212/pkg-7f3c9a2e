@@ -38,19 +38,22 @@ class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_screen_c
     override fun getTitle(): CharSequence = getText(R.string.title_pref_live_screen_control)
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        super.onCreatePreferences(savedInstanceState, rootKey)
+        val toggle = findPreference<SwitchPreferenceCompat>(LiveScreenControlSettings.PREF_TOGGLE)
+        toggle?.isPersistent = false
         if (!LiveScreenControlSettings.isSupported()) {
-            super.onCreatePreferences(savedInstanceState, rootKey)
-            preferenceScreen?.removeAll()
-            preferenceScreen?.addPreference(Preference(requireContext()).apply {
-                title = getString(R.string.live_screen_control_requires_android_13)
-                isEnabled = false
-            })
+            findPreference<Preference>(LiveScreenControlSettings.PREF_VOICE_SETTINGS)?.isVisible = false
+            toggle?.apply {
+                isChecked = false
+                setOnPreferenceChangeListener { _, _ ->
+                    Toast.makeText(context, R.string.live_screen_control_requires_android_14, Toast.LENGTH_LONG).show()
+                    false
+                }
+            }
             return
         }
-        super.onCreatePreferences(savedInstanceState, rootKey)
 
-        findPreference<SwitchPreferenceCompat>(LiveScreenControlSettings.PREF_TOGGLE)?.apply {
-            isPersistent = false
+        toggle?.apply {
             setOnPreferenceChangeListener { _, newValue ->
                 val ctx = context
                 val enable = newValue == true

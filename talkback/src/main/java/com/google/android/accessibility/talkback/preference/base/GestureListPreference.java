@@ -1124,11 +1124,8 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
 
     builder.add(new ActionItem(resources.getString(R.string.toggle_screen_assistant),
         ExtendedCommandActions.ACTION_SCREEN_ASSISTANT, TYPE_ACTION_ITEM));
-    if (com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlSettings
-        .isSupported()) {
-      builder.add(new ActionItem(resources.getString(R.string.toggle_live_screen_control),
-          ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL, TYPE_ACTION_ITEM));
-    }
+    builder.add(new ActionItem(resources.getString(R.string.toggle_live_screen_control),
+        ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL, TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.toggle_camera_assistant),
         ExtendedCommandActions.ACTION_CAMERA_ASSISTANT, TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.shortcut_read_captcha),
